@@ -63,3 +63,9 @@ The picker's bottom-right arrows reuse the shared Pagination component in compac
 A manual folder row has a Remove action separate from physical ejection. Its opaque native token is accepted only while destination admission is idle and only for a registered folder row. Forgetting removes its retained folder identity, target and inventory row and retires any prepared preview; later discovery cannot restore that manual grant. It never removes, modifies or ejects the directory or its contents. Unknown/retired tokens, physical volumes and active transfer work are refused.
 
 When no destination is selected, the conversion recipe resets to unchanged originals, verification enabled and replacement disabled; its controls are unavailable until another selection. Confirmed discovery losing a selected token also clears it. An in-progress discovery alone does not retire its current selection. Source music selection remains independent. The existing iPod automatic profile and MTP replacement restrictions still apply when choosing another adapter.
+
+## iPhone and iPad boundary
+
+The current mounted-folder, MTP and podkit adapters do not provide iPhone/iPad synchronization. For Apple's Music library, Phémios can already prepare compatible MP3/AAC files in a user-selected desktop folder; importing that selection and syncing through [Finder or Apple Devices](https://support.apple.com/en-us/108311) remains a separate Apple-operated step. Copying arbitrary files does not register them in that library.
+
+A dedicated future target for an iOS player such as VLC is feasible through that app's document/file-sharing or Wi-Fi upload interface. [VLC documents both methods](https://docs.videolan.me/vlc-ios-user/gettingstarted/media_synchronization.html); this does not imply access to Apple's Music database. No iOS adapter, phone pairing, additional dependency or physical iPhone transfer is implemented or accepted here.

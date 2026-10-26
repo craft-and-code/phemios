@@ -4,7 +4,7 @@
 
 Phémios includes an explicit browser product alongside the desktop application. `npm run web:dev` and `npm run web:build` enable it. Ordinary `npm run dev` remains the non-authenticating fictional component/application preview; Tauri retains the native bridge. The browser product reuses the existing catalogue, queue, transport controller and views. No separate catalogue/query engine is introduced.
 
-The initial profile offers Albums/Cover Flow, artist and track browsing, catalogue filters, the transient queue, transport, volume, favourites/ratings/tags and interface preferences. Native-only sources, devices and administration are unavailable or hidden. This is an initial Web profile, not complete desktop feature parity.
+The initial profile offers Albums/Cover Flow, artist and track browsing, catalogue filters, the transient queue, transport, volume, favourites/ratings/tags and interface preferences. Native-only sources, devices and administration are unavailable or hidden. This is an initial Web profile, not complete desktop feature parity. Radio, podcasts and statistics were omitted from this first bridge profile, not because WebAssembly categorically forbids them. Radio discovery/resolution and podcast feed lookup/private storage currently use native commands that have no browser implementation. Browser playback also needs reachable secure streams and a compatible CORS/measurement route; podcast feeds often need a controlled server fetch rather than direct browser access. Catalogue statistics can reuse Aède's statistics API, while the public demonstration needs a report derived from its own catalogue. Enabling menus alone does not supply those adapters or facts.
 
 ## Shared audio boundary
 
