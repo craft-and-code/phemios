@@ -1,4 +1,4 @@
-import { webEnabled } from "../web/runtime";
+import { webEnabled, webMode } from "../web/runtime";
 import { WebSettings } from "../web/WebSettings";
 import { useLibrary } from "../library/context";
 import type { createCollectionMenuChoices } from "../library/collection-menu-choices";
@@ -49,7 +49,16 @@ export function SettingsPage(props: {
   ].filter(
     (item) =>
       !webEnabled() ||
-      ["libraries", "language", "appearance", "navigation", "shortcuts", "about"].includes(item.id),
+      [
+        "libraries",
+        "language",
+        "appearance",
+        "navigation",
+        "shortcuts",
+        "backup",
+        "about",
+      ].includes(item.id) ||
+      (webMode() === "personal" && ["accounts", "parental", "aede", "tags"].includes(item.id)),
   );
   return (
     <section class="page settings-page">

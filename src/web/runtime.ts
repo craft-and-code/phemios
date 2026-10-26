@@ -13,19 +13,13 @@ export function webMode(): "demo" | "personal" {
   if (publicWebDemo()) return "demo";
   return localStorage.getItem("phemios.web.mode.v1") === "personal" ? "personal" : "demo";
 }
+/** Native hardware/provider secrets stay unavailable. Other domain views reuse a connected Aède.
+ * The public catalogue has no invented analyses, moods, history or server administration.
+ */
 export const webUnavailable = new Set([
-  "moods",
-  "collections",
-  "history",
-  "radio",
-  "podcasts",
   "cd",
   "concerts",
-  "doctor",
-  "players",
-  "achievements",
-  "statistics",
-  "relations",
-  "encyclopedia",
-  "analysis",
+  ...(webEnabled() && webMode() === "demo"
+    ? ["moods", "collections", "history", "doctor", "achievements", "relations"]
+    : []),
 ]);

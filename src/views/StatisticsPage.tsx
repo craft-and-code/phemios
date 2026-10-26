@@ -1,9 +1,10 @@
+import { webEnabled, webMode } from "../web/runtime";
 import { RefreshButton } from "../components/RefreshButton";
 import { StickyHeader } from "../components/StickyHeader";
 import { DownloadButton } from "../components/DownloadButton";
 import { StatisticsContent } from "../components/StatisticsContent";
 import { Feedback } from "../components/Feedback";
-import { exportStatistics, isNative } from "../platform/desktop";
+import { exportStatistics, hasWebServices } from "../platform/desktop";
 import { csvDocument, statisticsCsv, type CsvRow } from "../library/statistics-csv";
 import { locale } from "../i18n";
 import { t } from "../i18n";
@@ -52,8 +53,12 @@ export function StatisticsPage(props: {
   );
   const doctor = createDiagnosticRead(
     () =>
-      library.session()
-        ? { session: library.session(), source: library.source(), refresh: refresh() }
+      library.session() && !(webEnabled() && webMode() === "demo")
+        ? {
+            session: library.session(),
+            source: library.source(),
+            refresh: refresh(),
+          }
         : false,
     async (key) =>
       parseDiagnosis(await requestAede("/api/v1/doctor", { limit: "1" }, "GET", null, key.source)),
@@ -178,7 +183,7 @@ export function StatisticsPage(props: {
             <DownloadButton
               label={t("Télécharger toutes les statistiques en CSV")}
               identity={exportScope()}
-              disabled={report.loading() || doctor.loading() || !isNative()}
+              disabled={report.loading() || doctor.loading() || !hasWebServices()}
               busy={exporting()}
               onClick={downloadCsv}
             />
@@ -226,7 +231,7 @@ export function StatisticsPage(props: {
             )}
           </For>
         </div>
-        <Show when={library.session()}>
+        <Show when={library.session() && !(webEnabled() && webMode() === "demo")}>
           <section>
             <h2>{t("Intégrité et analyses enregistrées")}</h2>
             <Show when={doctor.error()}>
@@ -346,8 +351,10 @@ export function StatisticsPage(props: {
           {(value) => (
             <>
               <p class="muted">
-                {t("Catalogue scanné le")}{" "}
-                {new Date(value.scanned_at * 1000).toLocaleString(locale())}
+                <Show when={!(webEnabled() && webMode() === "demo")}>
+                  {t("Catalogue scanné le")}{" "}
+                  {new Date(value.scanned_at * 1000).toLocaleString(locale())}
+                </Show>
                 {t(". Les artistes crédités comprennent aussi les interprètes et auteurs.")}{" "}
               </p>
               <section class="stat-completeness">

@@ -11,7 +11,7 @@ import {
   exportPreferences,
   readPersonalBackup,
   restorePersonalBackup,
-  isNative,
+  hasWebServices,
 } from "../platform/desktop";
 import { announceSetting } from "../library/saved-settings";
 import { applyPreferences, readPreferences } from "../library/preferences";
@@ -87,7 +87,7 @@ export function SettingsBackup() {
         <ActionButton
           icon="download"
           busy={transfer.action() === "export"}
-          disabled={!isNative() || busy()}
+          disabled={!hasWebServices() || busy()}
           onClick={() => void transfer.run(true)}
         >
           {t("Exporter les préférences")}
@@ -95,7 +95,7 @@ export function SettingsBackup() {
         <ActionButton
           icon="upload"
           busy={transfer.action() === "import"}
-          disabled={!isNative() || busy()}
+          disabled={!hasWebServices() || busy()}
           onClick={() => void transfer.run(false)}
         >
           {t("Importer les préférences")}

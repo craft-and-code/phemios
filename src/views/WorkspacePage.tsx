@@ -1,3 +1,5 @@
+import { webEnabled } from "../web/runtime";
+import { WebPlayersPage } from "../web/WebPlayersPage";
 import { CollectionMenuPage } from "./CollectionMenuPage";
 import type { AlbumCatalogControls } from "./AlbumCatalog";
 import type { createCollectionAlbums } from "../library/collection-albums";
@@ -131,7 +133,9 @@ export function WorkspacePage(props: {
           <AnalysisPage query={props.query} />
         </Match>
         <Match when={props.section === "players"}>
-          <PlayersPage />
+          <Show when={webEnabled()} fallback={<PlayersPage />}>
+            <WebPlayersPage />
+          </Show>
         </Match>
         <Match when={["favourites", "collections", "history"].includes(props.section)}>
           <PersonalPage

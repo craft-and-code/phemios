@@ -12,7 +12,7 @@ import {
   readPodcastFeed,
   resolvePodcastFeed,
   downloadPodcastEpisode,
-  isNative,
+  hasWebServices,
 } from "../platform/desktop";
 import { RefreshButton } from "../components/RefreshButton";
 import { PodcastEpisodeList } from "../components/PodcastEpisodeList";
@@ -92,7 +92,7 @@ export function PodcastsPage(props: { query: string }) {
         <PodcastSubscribeForm
           url={url()}
           busy={busy() === "subscribe"}
-          disabled={!!busy() || !isNative() || !subscriptions.writable()}
+          disabled={!!busy() || !hasWebServices() || !subscriptions.writable()}
           onInput={setUrl}
           onSubscribe={() => void load(url())}
         />
@@ -149,7 +149,9 @@ export function PodcastsPage(props: { query: string }) {
                     label={t("Actualiser les épisodes")}
                     busy={busy() === "refresh"}
                     disabled={
-                      (!!busy() && busy() !== "refresh") || !isNative() || !subscriptions.writable()
+                      (!!busy() && busy() !== "refresh") ||
+                      !hasWebServices() ||
+                      !subscriptions.writable()
                     }
                     onCancel={cancelLoad}
                     onRefresh={() => load(current().url, "refresh")}
@@ -201,7 +203,7 @@ export function PodcastsPage(props: { query: string }) {
                         label={t("Télécharger {0}", row.title)}
                         identity={owner()}
                         disabled={
-                          !isNative() ||
+                          !hasWebServices() ||
                           !library.parental.available() ||
                           !!library.parental.status()?.policy.enabled ||
                           (!!downloads.busy() && downloads.busy() !== row.url)

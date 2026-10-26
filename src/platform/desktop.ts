@@ -39,6 +39,8 @@ export async function getRuntimeInfo(): Promise<RuntimeInfo> {
 
 /** All native data operations carry the bridge version and stay on typed IPC. */
 export const isNative = () => isTauri();
+/** Browser-adapted public services and explicit file exchange; never implies native device access. */
+export const hasWebServices = () => isNative() || webEnabled();
 async function nativeCall<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
   if (!isTauri()) {
     if (webEnabled()) return (await import("../web/bridge")).webCall<T>(command, args);

@@ -2369,5 +2369,11 @@
   "Identifiant": "Username",
   "Connecté : {0}": "Connected: {0}",
   "Utiliser Phémios chez soi": "Use Phémios at home",
-  "Cette démonstration fonctionne sans compte. Pour votre collection, installez Phémios ou hébergez la version Web avec votre serveur Aède.": "This demo works without an account. For your collection, install Phémios or host the Web version with your Aède server."
+  "Cette démonstration fonctionne sans compte. Pour votre collection, installez Phémios ou hébergez la version Web avec votre serveur Aède.": "This demo works without an account. For your collection, install Phémios or host the Web version with your Aède server.",
+  "Connectez Aède pour calculer la forme d’onde.": "Connect Aède to calculate the waveform.",
+  "Copie des originaux dans un dossier choisi, y compris un disque USB monté. Un nouveau sous-dossier est créé à chaque transfert ; les fichiers existants sont conservés.": "Copy originals to a chosen folder, including a mounted USB drive. Each transfer creates a new subfolder; existing files are preserved.",
+  "Ce navigateur ne permet pas l’écriture dans un dossier. Utilisez un navigateur compatible avec File System Access ou l’application desktop.": "This browser cannot write to a chosen folder. Use a browser supporting File System Access or the desktop application.",
+  "La conversion, MTP, les iPod Apple et l’éjection nécessitent l’application desktop.": "Conversion, MTP, Apple iPods and ejection require the desktop application.",
+  "Lancer la copie": "Start copying",
+  "Choisir un dossier": "Choose a folder"
 }

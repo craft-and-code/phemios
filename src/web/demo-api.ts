@@ -1,3 +1,4 @@
+import { demoStatistics } from "./statistics";
 import properties from "./properties.json";
 import waveforms from "./waveforms.json";
 import { demoAccount, demoAuthor, demoMusic, demoSnapshot } from "./catalog";
@@ -35,6 +36,44 @@ export function demoRequest(
     total: items.length,
     scanned_at: 1,
   });
+  if (path === "/api/v1/presentation/analysis")
+    return {
+      ...page(
+        snapshot.albums
+          .filter((row) =>
+            matches(`${row.title} ${demoAuthor(row.artist.replace("artist:web-demo-", "")).name}`),
+          )
+          .sort((a, b) => {
+            const title = a.title
+              .normalize("NFKD")
+              .toLowerCase()
+              .localeCompare(b.title.normalize("NFKD").toLowerCase());
+            return (
+              (query.sort === "title" && query.direction === "desc" ? -title : title) ||
+              a.reference.localeCompare(b.reference)
+            );
+          })
+          .map((row) => ({
+            reference: row.reference,
+            title: row.title,
+            artist: row.artist,
+            tracks: 1,
+            current: 0,
+            stale: 0,
+            failed: 0,
+            missing: 1,
+            spectra: 0,
+          })),
+      ),
+      summary: {
+        files: snapshot.tracks.length,
+        current: 0,
+        stale: 0,
+        failed: 0,
+        missing: snapshot.tracks.length,
+      },
+    };
+  if (path === "/api/v1/stats") return demoStatistics(server, offset);
   if (path === "/api/auth/v1/session") return demoAccount;
   if (path === "/api/v1/library") return { scanned_at: 1 };
   if (path === "/api/v1/status")
@@ -45,6 +84,9 @@ export function demoRequest(
         "track_catalog_pages",
         "album_track_pages",
         "track_waveform",
+        "analysis_coverage",
+        "analysis_coverage_sort",
+        "analysis_integrity",
       ],
       versions: {},
     };

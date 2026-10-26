@@ -358,12 +358,6 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
   stroke: var(--accent);
   stroke-width: 1;
 }
-.waveform-loader {
-  position: absolute;
-  right: 4px;
-  top: 4px;
-  pointer-events: none;
-}
 .waveform-warning {
   position: absolute;
   left: 50%;

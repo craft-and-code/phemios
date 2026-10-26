@@ -197,7 +197,7 @@ export class WebSession {
       tracks,
     };
   }
-  async media(reference: string, signal: AbortSignal) {
+  async original(reference: string, signal: AbortSignal) {
     const owner = this.account;
     signal.throwIfAborted();
     const plan = (await this.request(
@@ -210,7 +210,7 @@ export class WebSession {
       },
       false,
       signal,
-    )) as { items: { reference: string; stamp: string; bytes: number }[] };
+    )) as { items: { reference: string; stamp: string; bytes: number; components?: string[] }[] };
     signal.throwIfAborted();
     if (!owner || owner !== this.account) throw new Error("Session remplacée ou déconnectée.");
     const row = plan.items?.find((row) => row.reference === reference);
@@ -232,6 +232,11 @@ export class WebSession {
     )) as ArrayBuffer;
     signal.throwIfAborted();
     if (owner !== this.account) throw new Error("Session remplacée ou déconnectée.");
+    if (bytes.byteLength !== row.bytes) throw new Error("Fichier audio incomplet.");
+    return { bytes, components: row.components };
+  }
+  async media(reference: string, signal: AbortSignal) {
+    const { bytes } = await this.original(reference, signal);
     const url = URL.createObjectURL(new Blob([bytes]));
     return { url, release: () => URL.revokeObjectURL(url) };
   }

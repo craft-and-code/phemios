@@ -13,7 +13,7 @@ import {
   updateArticleState,
   readEncyclopediaTitle,
   readCachedBiography,
-  isNative,
+  hasWebServices,
 } from "../platform/desktop";
 import { Feedback } from "../components/Feedback";
 import { AlbumCount } from "../components/AlbumCount";
@@ -157,9 +157,9 @@ export function ArtistPage(props: {
                   <Show when={biography.target()}>
                     <BiographyMore
                       busy={biography.busy()}
-                      disabled={!isNative()}
+                      disabled={!hasWebServices()}
                       onOpen={() => {
-                        if (isNative()) void biography.open();
+                        if (hasWebServices()) void biography.open();
                       }}
                     />
                   </Show>
@@ -253,7 +253,7 @@ export function ArtistPage(props: {
     >
       {(article) => {
         const saved = createAccountSavedArticles(
-          () => (isNative() ? library.session() : undefined),
+          () => (hasWebServices() ? library.session() : undefined),
           library.source,
           {
             read: readArticleState,
@@ -268,14 +268,14 @@ export function ArtistPage(props: {
             }}
             saved={articleRetained(article(), saved.rows())}
             saving={saved.pending()}
-            saveDisabled={!isNative() || !saved.writable()}
+            saveDisabled={!hasWebServices() || !saved.writable()}
             saveUnavailable={
               !library.session()
                 ? t("Connectez-vous pour accéder aux données de votre compte.")
                 : undefined
             }
             saveError={saved.error()}
-            onDownload={isNative() ? downloadEncyclopedia : undefined}
+            onDownload={hasWebServices() ? downloadEncyclopedia : undefined}
             renderText={(text) => (
               <BiographyText
                 onYear={props.onYear}

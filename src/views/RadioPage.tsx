@@ -1,3 +1,4 @@
+import { webEnabled } from "../web/runtime";
 import { createRadioDialTransport } from "../radio/dial-transport";
 import { RadioWave } from "../components/RadioWave";
 import { radioBrowseSession } from "../radio/browse-session";
@@ -24,7 +25,7 @@ import { t, countryName } from "../i18n";
 import { createSignal, createEffect, For, Show, onMount, onCleanup } from "solid-js";
 import { Icon } from "../components/Icon";
 import { useLibrary } from "../library/context";
-import { isNative, radioStatistics, searchRadio, requestAede } from "../platform/desktop";
+import { hasWebServices, radioStatistics, searchRadio, requestAede } from "../platform/desktop";
 
 /** An Internet-station dial indexes the current directory page, without inventing FM frequencies. */
 export function RadioPage(props: { query: string }) {
@@ -161,7 +162,7 @@ export function RadioPage(props: { query: string }) {
       setCountry(systemRadioCountry(navigator.languages));
       setPreferenceError(String(failure));
     }
-    if (isNative()) void search(0, true, false);
+    if (hasWebServices()) void search(0, true, false);
   });
   return (
     <section class="page radio-page radio-explorer">
@@ -177,12 +178,12 @@ export function RadioPage(props: { query: string }) {
             setName(home.name);
             setTag(home.tag);
             directory.clear();
-            if (isNative()) void search(0, true);
+            if (hasWebServices()) void search(0, true);
             return home.country;
           }}
           onSelect={(value) => {
             setCountry(value ?? "");
-            if (isNative()) void search(0, true);
+            if (hasWebServices()) void search(0, true);
           }}
         />
         <Show when={library.session()}>
@@ -202,6 +203,7 @@ export function RadioPage(props: { query: string }) {
       <div class="radio-results">
         <p class="intro">{t("Explorez les radios Internet du monde entier.")}</p>
         <RadioSearch
+          httpsOnly={webEnabled()}
           value={{ name: name(), country: country(), tag: tag(), secureOnly: secureOnly() }}
           change={(value) => {
             if (value.name !== undefined) setName(value.name);
@@ -211,10 +213,10 @@ export function RadioPage(props: { query: string }) {
           }}
           submit={() => void search(0, true)}
           busy={busy()}
-          available={isNative()}
+          available={hasWebServices()}
         />
 
-        <Show when={!isNative()}>
+        <Show when={!hasWebServices()}>
           <p class="notice">
             {t("L’annuaire et l’écoute Internet sont disponibles dans l’application desktop.")}{" "}
           </p>

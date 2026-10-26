@@ -7,6 +7,7 @@ export function RadioSearch(props: {
   change: (value: Partial<RadioCriteria>) => void;
   submit: () => void;
   busy: boolean;
+  httpsOnly?: boolean;
   available: boolean;
 }) {
   return (
@@ -53,7 +54,8 @@ export function RadioSearch(props: {
         <label class="radio-secure">
           <input
             type="checkbox"
-            checked={props.value.secureOnly}
+            checked={props.httpsOnly || props.value.secureOnly}
+            disabled={props.httpsOnly}
             onChange={(event) => props.change({ secureOnly: event.currentTarget.checked })}
           />
           {t("Flux HTTPS uniquement")}

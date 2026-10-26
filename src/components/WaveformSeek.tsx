@@ -1,35 +1,67 @@
+import { createWaveformPrefetch } from "../library/waveform-prefetch";
 import { createWaveformPointer } from "../library/waveform-pointer";
 import { cdReference } from "../cd/model";
-import { createMemo, createResource, Show } from "solid-js";
+import { createMemo, createResource, onCleanup, Show } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
+import { WaveformCache } from "../library/waveform-cache";
+import { referenceSource } from "../library/sources";
 import { requestAede } from "../platform/desktop";
 import { createWaveformPresentation } from "../library/waveform-presentation";
 import { createWaveformHover } from "../library/waveform-hover";
 import { parseWaveform, waveformPosition } from "../library/waveform";
 /** Retains the full envelope on pause; an ordinary keyboard range supplies accessible seeking. */
 export function WaveformSeek() {
-  const player = useLibrary().player;
-  const [result] = createResource(
-    () =>
-      (!cdReference(player.state().reference) &&
-        ["playing", "paused", "connecting"].includes(player.state().status) &&
-        player.state().reference) ||
-      false,
-    async (reference) => {
-      try {
-        return {
-          waveform: parseWaveform(
-            await requestAede("/api/v1/waveform", { ref: reference }),
-            reference,
-          ),
-          reference,
-        };
-      } catch (failure) {
-        return { error: String(failure), reference };
-      }
+  const library = useLibrary(),
+    player = library.player;
+  // A catalogue refresh or exact login replacement creates a separate cache lifetime.
+  const cache = createMemo(() => {
+    const owners = {
+      local: library.localSession(),
+      server: library.serverSession(),
+      localStamp: library.publicSnapshot("local")?.scannedAt,
+      serverStamp: library.publicSnapshot("server")?.scannedAt,
+    };
+    const held = new WaveformCache(async (reference) => {
+      const source = referenceSource(reference),
+        owner = owners[source];
+      if (!owner) throw new Error(t("Connectez Aède pour calculer la forme d’onde."));
+      return parseWaveform(
+        await requestAede("/api/v1/waveform", { ref: reference }, "GET", null, source, owner),
+        reference,
+      );
+    });
+    onCleanup(() => held.retire());
+    return held;
+  });
+  const target = createMemo(
+    () => {
+      const state = player.state();
+      return !cdReference(state.reference) &&
+        ["playing", "paused", "connecting"].includes(state.status) &&
+        state.reference
+        ? { reference: state.reference, cache: cache() }
+        : false;
+    },
+    undefined,
+    {
+      equals: (a, b) =>
+        a === b || (!!a && !!b && a.reference === b.reference && a.cache === b.cache),
     },
   );
+  const [result] = createResource(target, async ({ reference, cache: held }) => {
+    try {
+      return { waveform: await held.get(reference), reference, cache: held };
+    } catch (failure) {
+      return { error: String(failure), reference, cache: held };
+    }
+  });
+  createWaveformPrefetch({
+    state: player.state,
+    queue: player.queue,
+    cache,
+    ready: () => !result.loading && !!result()?.waveform,
+  });
   const duration = () => display().duration_ms || player.state().duration_ms || 0;
   function position(event: PointerEvent & { currentTarget: HTMLInputElement }) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -42,7 +74,9 @@ export function WaveformSeek() {
           reference: state.reference,
           ...(state.cd_waveform ? { waveform: state.cd_waveform } : {}),
         }
-      : result.latest;
+      : result.latest?.cache === cache()
+        ? result.latest
+        : undefined;
   });
   const path = createMemo(() => display().path);
   const disabled = () =>
@@ -136,9 +170,6 @@ export function WaveformSeek() {
         onLostPointerCapture={gesture.cancel}
         onBlur={gesture.cancel}
       />
-      <Show when={result.loading}>
-        <span class="spinner waveform-loader" aria-label={t("Calcul de la forme d’onde…")} />
-      </Show>
       <Show when={display().error}>
         <span class="waveform-warning" role="status">
           {t("Forme d’onde indisponible")}

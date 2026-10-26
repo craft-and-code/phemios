@@ -1,0 +1,83 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+const state = vi.hoisted(() => ({
+  mode: "personal",
+  owner: {
+    nativeSession: "9",
+    server: "https://music.example",
+    account: { id: "alice", username: "Alice", role: "user" },
+  },
+  download: vi.fn(() => "Downloads"),
+  storage: vi.fn(async () => ({ podcasts: { feeds: [], episodes: [] }, articles: [] })),
+}));
+vi.mock("./runtime", () => ({ webMode: () => state.mode, assertPersonalWeb() {} }));
+vi.mock("./files", () => ({ webDownload: state.download, webImportJson: vi.fn() }));
+vi.mock("./player", () => ({
+  WebPlayer: class {
+    stop() {}
+  },
+}));
+vi.mock("./session", () => ({
+  WebSession: class {
+    current() {
+      return state.owner;
+    }
+  },
+}));
+vi.mock("./private-data", async (original) => ({
+  ...(await original<typeof import("./private-data")>()),
+  webPrivateTransaction: state.storage,
+}));
+beforeEach(() => {
+  state.mode = "personal";
+  state.download.mockClear();
+  state.storage.mockClear();
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("location", { origin: "https://music.example" });
+});
+afterEach(() => vi.unstubAllGlobals());
+it("refuses a captured backup export that reaches the bridge after its login retired", async () => {
+  const { webCall } = await import("./bridge");
+  await expect(
+    webCall("preferences_export", {
+      session: "8",
+      source: "server",
+      document: "retired private backup",
+    }),
+  ).rejects.toThrow("Session");
+  expect(state.download).not.toHaveBeenCalled();
+});
+it("reserves a distinct synthetic ticket so a named login cannot write into the demo account", async () => {
+  state.mode = "demo";
+  const { webCall } = await import("./bridge");
+  const demo = await webCall<{ nativeSession: string }>("aede_session", { source: "server" });
+  expect(demo.nativeSession).not.toBe("1");
+  await expect(webCall("article_state", { source: "server", session: "1" })).rejects.toThrow(
+    "Session",
+  );
+  expect(state.storage).not.toHaveBeenCalled();
+});
+
+it("retains current-owner exports and demo storage while refusing conflicting ticket fields", async () => {
+  const { webCall } = await import("./bridge");
+  await expect(
+    webCall("preferences_export", { session: "9", source: "server", document: "current backup" }),
+  ).resolves.toBe("Downloads");
+  expect(state.download).toHaveBeenCalledExactlyOnceWith(
+    "current backup",
+    "Sauvegarde-Phemios.json",
+    "application/json",
+  );
+  await expect(
+    webCall("preferences_export", { session: "9", expectedSession: "8", document: "conflict" }),
+  ).rejects.toThrow("Session");
+  state.mode = "demo";
+  await expect(webCall("article_state", { source: "server", session: "0" })).resolves.toEqual({
+    version: 1,
+    articles: [],
+  });
+  expect(state.storage).toHaveBeenCalledWith(
+    expect.stringContaining("web-demo"),
+    expect.any(AbortSignal),
+    undefined,
+  );
+});

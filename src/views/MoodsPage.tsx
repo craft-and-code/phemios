@@ -6,7 +6,7 @@ import { QueueAppend } from "../components/QueueAppend";
 import { retainedMoodPage, retainedMoodReply, type MoodReply } from "../library/retained-mood-page";
 import { MoodFeatures } from "../components/MoodFeatures";
 import { Feedback } from "../components/Feedback";
-import { isNative } from "../platform/desktop";
+import { hasWebServices } from "../platform/desktop";
 import { ResultCount } from "../components/ResultCount";
 import { StickyHeader } from "../components/StickyHeader";
 import { AccountNotice } from "../components/AccountNotice";
@@ -304,7 +304,7 @@ export function MoodsPage(props: { query: string }) {
           coverage={current()?.acoustic}
           {...(featureJob() ? { job: featureJob()! } : {})}
           admin={
-            isNative() &&
+            hasWebServices() &&
             !!currentReply()?.extractable &&
             library.session()?.account.role === "admin"
           }

@@ -16,3 +16,10 @@ No pending additions.
 ## Changed
 
 No pending changes.
+
+## Browser capabilities and waveform anticipation
+
+- Add browser radio discovery/playback, RSS/Apple podcast acquisition subject to provider CORS, private subscriptions/listening marks and Wikipedia saved copies, JSON analysis import and catalogue statistics derived from real demo recordings.
+- Reuse Aède HTTP domain/account/generation views in the personal same-origin profile; retain hardware, protected-provider and supervised-playback limits.
+- Add browser JSON/CSV/text exports, private-data backups and original-file copying into a user-chosen folder where File System Access is supported. No native conversion, MTP/iPod or ejection support is implied.
+- Remove transition waveform spinners and prepare the next queue occurrence through an owner/catalogue-scoped, bounded envelope cache, without decoding the entire queue.

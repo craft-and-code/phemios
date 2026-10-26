@@ -5,7 +5,7 @@ import { Feedback } from "../components/Feedback";
 import { Icon } from "../components/Icon";
 import { announceSetting } from "../library/saved-settings";
 import { readTheme, writeTheme } from "../library/themes";
-import { importTheme, exportTheme, isNative } from "../platform/desktop";
+import { importTheme, exportTheme, hasWebServices } from "../platform/desktop";
 import { t } from "../i18n";
 import { createSignal, For, onMount, onCleanup, Show } from "solid-js";
 import {
@@ -163,7 +163,7 @@ export function SettingsAppearance() {
       </label>
       <div class="settings-actions">
         <button
-          disabled={busy() || !isNative()}
+          disabled={busy() || !hasWebServices()}
           onClick={async () => {
             const held = interfaceProfileIdentity(),
               current = () => alive && interfaceProfileIdentity() === held;
@@ -183,7 +183,7 @@ export function SettingsAppearance() {
           {t("Enregistrer le thème")}
         </button>
         <button
-          disabled={busy() || !isNative()}
+          disabled={busy() || !hasWebServices()}
           onClick={async () => {
             const held = interfaceProfileIdentity(),
               current = () => alive && interfaceProfileIdentity() === held;

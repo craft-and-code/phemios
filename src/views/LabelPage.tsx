@@ -11,7 +11,7 @@ import {
   downloadEncyclopedia,
   readEncyclopediaTitle,
   readCachedBiography,
-  isNative,
+  hasWebServices,
 } from "../platform/desktop";
 import { Feedback } from "../components/Feedback";
 import { PageLoader } from "../components/PageLoader";
@@ -183,9 +183,9 @@ export function LabelPage(props: {
                       <Show when={biography.target()}>
                         <BiographyMore
                           busy={biography.busy()}
-                          disabled={!isNative()}
+                          disabled={!hasWebServices()}
                           onOpen={() => {
-                            if (isNative()) void biography.open();
+                            if (hasWebServices()) void biography.open();
                           }}
                         />
                       </Show>
@@ -254,7 +254,7 @@ export function LabelPage(props: {
       {(article) => (
         <ArtistBiography
           article={article()}
-          onDownload={isNative() ? downloadEncyclopedia : undefined}
+          onDownload={hasWebServices() ? downloadEncyclopedia : undefined}
           artist={detail()?.name ?? ""}
           renderText={(text) => (
             <BiographyText

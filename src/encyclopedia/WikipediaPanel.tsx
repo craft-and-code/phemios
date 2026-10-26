@@ -10,7 +10,7 @@ import {
   readEncyclopedia,
   translateEncyclopedia,
   downloadEncyclopedia,
-  isNative,
+  hasWebServices,
   readArticleState,
   updateArticleState,
 } from "../platform/desktop";
@@ -118,12 +118,12 @@ export function WikipediaPanel(props: {
                   type="submit"
                   icon="search"
                   busy={state.busy() === "search"}
-                  disabled={!isNative() || !!state.busy() || !term().trim()}
+                  disabled={!hasWebServices() || !!state.busy() || !term().trim()}
                 >
                   {t("Rechercher")}
                 </ActionButton>
               </InlineActionForm>
-              <Show when={!isNative()}>
+              <Show when={!hasWebServices()}>
                 <p class="subtle">
                   {t(
                     "La recherche Wikipédia nécessite l’application desktop. Les fiches et copies locales restent consultables.",
@@ -212,7 +212,7 @@ export function WikipediaPanel(props: {
             saving={saved.pending()}
             loading={state.busy() === "article"}
             downloading={state.busy() === "download"}
-            native={isNative()}
+            native={hasWebServices()}
             onBack={state.back}
             onSave={() => void state.save()}
             onDownload={state.download}

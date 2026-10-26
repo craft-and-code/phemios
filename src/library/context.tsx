@@ -1,3 +1,4 @@
+import { bindWebMediaRetirement } from "../web/media-retirement";
 import { webEnabled, webMode } from "../web/runtime";
 import { demoArtwork } from "../web/catalog";
 import { activeNativeSessionConflict } from "./connection-recovery";
@@ -398,6 +399,13 @@ export function LibraryProvider(props: ParentProps) {
     player.rememberVolume,
     player.unmutedVolume,
   );
+  if (webEnabled())
+    onCleanup(
+      bindWebMediaRetirement(() => {
+        radio.stop();
+        podcast.stop();
+      }),
+    );
   createEffect(() => radioGuard.observe(radio.status()));
   createEffect(() => podcastGuard.observe(podcast.status()));
 
