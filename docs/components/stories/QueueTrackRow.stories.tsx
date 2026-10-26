@@ -55,6 +55,7 @@ function Demo(props: { count: number; covers?: boolean; download?: boolean }) {
                   ) : undefined
                 }
                 status={row.index === 0 ? "playing" : undefined}
+                level={0.7}
                 reorderable={enabled()}
                 playable
                 drag={drag}
@@ -98,6 +99,16 @@ type Story = StoryObj<typeof meta>;
 export const PlacementAndRemoval: Story = {
   play: async ({ canvasElement }) => {
     expect(canvasElement.querySelector(".queue-track-cover")).toBeNull();
+    const activity = within(canvasElement).getByRole("img", {
+      name: "Niveau audio du titre en lecture",
+    });
+    expect(activity.children).toHaveLength(4);
+    expect(canvasElement.querySelector(".queue-track-state svg")).toBeNull();
+    expect(
+      new Set(Array.from(activity.children).map((bar) => bar.getBoundingClientRect().left)).size,
+    ).toBe(4);
+    await userEvent.click(activity);
+    expect(within(canvasElement).getByLabelText("Starts")).toHaveTextContent("0");
     const canvas = within(canvasElement),
       remove = canvas.getByRole("button", {
         name: "Retirer Northern Lights de la liste de lecture",

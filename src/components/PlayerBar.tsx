@@ -73,12 +73,17 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
               <Show when={player.current()}>
                 {(row) => (
                   <span class="playing-position">
-                    {row().number}/{row().albumTotal} ·{" "}
+                    {row().number}/{row().albumTotal}
                   </span>
                 )}
               </Show>
               <PlayingBars reference={player.current()?.reference ?? ""} />
-              <Show when={displayed()} fallback={t("Aucun morceau en lecture")}>
+              <Show
+                when={displayed()}
+                fallback={
+                  <span class="playing-title-placeholder">{t("Aucun morceau en lecture")}</span>
+                }
+              >
                 {(row) => (
                   <a
                     class="playing-track-link"
@@ -239,6 +244,7 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
         >
           <a
             class="icon-button quiet playback-view-action"
+            classList={{ "playback-view-playing": state().status === "playing" }}
             href="#/playback"
             data-view-toggle="playback"
             aria-current={props.playbackView ? "page" : undefined}

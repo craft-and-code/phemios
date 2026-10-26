@@ -8,7 +8,10 @@ No pending additions.
 
 ## Fixed
 
-No pending fixes.
+- Align the footer track number, measured audio bars and title on one vertical center; remove the separator dot while retaining title truncation.
+- Join the first About card to the settings tabs with square top corners.
+- Replace the queue's speaker/pause glyph with the shared four-bar measured-output indicator, centered over the complete title/artist row, inset from the right edge and flat while paused.
+- Breathe the Playback-view icon slowly between white and gray only while music is playing on another view; keep its steady green accent on the Playback view and respect reduced-motion preferences.
 
 ## Changed
 

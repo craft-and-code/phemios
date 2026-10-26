@@ -643,8 +643,19 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
   align-items: center;
   min-height: 20px;
 }
-.playback-queue .queue-track-state svg {
-  margin-top: 2px;
+.playback-queue .queue-track-state {
+  align-self: center;
+  cursor: default;
+}
+.playback-queue .queue-track-state .playing-bars {
+  display: inline-flex;
+  flex: 0 0 14px;
+  gap: 2px;
+  margin-right: 0;
+}
+.playback-queue .queue-track-state .playing-bars > span {
+  display: block;
+  flex: none;
 }
 .playback-queue strong {
   line-height: 20px;

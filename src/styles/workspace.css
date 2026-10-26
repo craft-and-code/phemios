@@ -436,6 +436,7 @@ main > .playback-page:not(.playlist-page) {
   grid-template-columns: minmax(0, 1fr) 16px;
   gap: 4px;
   padding: var(--queue-leading-inset) 2px;
+  padding-right: 10px;
 }
 .playback-page .playback-queue .queue-track-description {
   gap: 2px;

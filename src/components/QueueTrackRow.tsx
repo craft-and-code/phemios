@@ -1,3 +1,4 @@
+import { PlayingBarsView } from "./PlayingBarsView";
 import { children, Show, onCleanup, type JSX } from "solid-js";
 import { t } from "../i18n";
 import type { PlayableSelection } from "../library/playback-selection";
@@ -11,6 +12,8 @@ export function QueueTrackRow(props: {
   /** Resident decorative artwork is supplied by the standalone editor only. */
   cover?: JSX.Element;
   status?: "playing" | "paused" | "connecting" | undefined;
+  /** Measured output level for the selected occurrence only. */
+  level?: number;
   reorderable: boolean;
   playable: boolean;
   drag: QueueDrag;
@@ -93,9 +96,13 @@ export function QueueTrackRow(props: {
             {props.row.artist} · {props.row.album?.title}
           </small>
         </span>
-        <span class="queue-track-state">
+        <span class="queue-track-state" onClick={(event) => event.stopPropagation()}>
           <Show when={props.status}>
-            <Icon name={props.status === "playing" ? "volume" : "pause"} />
+            <PlayingBarsView
+              reference={props.row.reference}
+              playing={props.status === "playing"}
+              level={props.level ?? 0}
+            />
           </Show>
         </span>
       </button>

@@ -199,6 +199,7 @@ export function PlaybackQueue(props: {
                   ? (player.state().status as "playing" | "paused" | "connecting")
                   : undefined
               }
+              level={player.state().level}
               reorderable={reorderable()}
               playable={player.canStart(row.reference) && !player.busy()}
               drag={drag}

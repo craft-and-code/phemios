@@ -155,3 +155,5 @@ Storybook uses actual presentation implementations. This inventory includes ever
 SourceReviewCard: Catalog/SourceReviewCard provides pending, accepted, rejected and busy states with fictional evidence and presentation-only decisions.
 
 `Shell/NavigationScroll` covers independent Artists/Albums viewport memory, the nested artist-card viewport and delayed list restoration using the actual navigation controller and DOM observers with fictional rows. It does not connect to a library or modify browser history.
+
+[PlayingBarsView](../../src/components/PlayingBarsView.tsx) shares the measured four-bar presentation between the footer, track lists and queue. [PlayingBars](stories/PlayingBars.stories.tsx) checks a silent signal, a changed level input, distinct envelopes and a flat paused state; it does not synthesize or play audio.

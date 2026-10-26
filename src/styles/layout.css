@@ -623,7 +623,22 @@ legend {
   min-width: 0;
 }
 .player-bar .playing-title-line strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
+}
+.player-bar .playing-title-line .playing-position {
+  flex: 0 0 auto;
+}
+.player-bar .playing-title-line .playing-bars {
+  margin-right: 0;
+}
+.player-bar .playing-title-line .playing-track-link,
+.player-bar .playing-title-line .playing-title-placeholder {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .playing-favourite {
   display: inline-flex;
@@ -796,4 +811,24 @@ legend {
 .settings-button[aria-current="page"],
 .player-options .playback-view-action[aria-current="page"] {
   color: var(--accent);
+}
+
+/* Off-view playback gently draws attention; the displayed Playback view keeps its steady accent. */
+.player-options .playback-view-action.playback-view-playing:not([aria-current="page"]) {
+  color: #f5f5f5;
+  animation: playback-view-breathe 3.6s ease-in-out infinite;
+}
+@keyframes playback-view-breathe {
+  0%,
+  100% {
+    color: #f5f5f5;
+  }
+  50% {
+    color: #909090;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .player-options .playback-view-action.playback-view-playing:not([aria-current="page"]) {
+    animation: none;
+  }
 }
