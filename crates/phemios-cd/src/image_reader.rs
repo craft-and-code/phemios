@@ -8,7 +8,7 @@ use std::{
 };
 enum Decoder {
     Native(decoded::Decoded),
-    Ape(ape::Ape),
+    Ape(Box<ape::Ape>),
 }
 pub(crate) struct ImageReader<'a> {
     image: &'a Image,
@@ -47,14 +47,14 @@ impl AudioSectorReader for ImageReader<'_> {
                 .decoder
                 .lock()
                 .map_err(|_| CdReaderError::Parse("Image unavailable".into()))?;
-            let replace = decoder.as_ref().is_none_or(|(i, d)| {
-                *i != index || matches!(d, Decoder::Ape(a) if a.position != frame)
-            });
+            let replace = decoder.as_ref().is_none_or(|(i, _)| *i != index);
             if replace {
-                // Drop an obsolete process before admitting another bounded reader.
+                // Retire the previous file decoder before admitting another reader.
                 *decoder = None;
                 let opened = if binary.extension == "ape" {
-                    Decoder::Ape(ape::Ape::open(&file, frame).map_err(CdReaderError::Parse)?)
+                    Decoder::Ape(Box::new(
+                        ape::Ape::open(&file).map_err(CdReaderError::Parse)?,
+                    ))
                 } else {
                     Decoder::Native(
                         decoded::Decoded::open(
@@ -68,7 +68,7 @@ impl AudioSectorReader for ImageReader<'_> {
             }
             return match decoder.as_mut().map(|(_, d)| d) {
                 Some(Decoder::Native(d)) => d.read(frame, count as usize * 588),
-                Some(Decoder::Ape(d)) => d.read(count as usize * 588),
+                Some(Decoder::Ape(d)) => d.read(frame, count as usize * 588),
                 None => Err(decoded::FAILED.into()),
             }
             .map_err(CdReaderError::Parse);

@@ -52,9 +52,6 @@ transfer_engine_suffix=""
 if [[ "$transfer_engine_triple" == *-windows-* ]]; then transfer_engine_suffix=".exe"; fi
 export PHEMIOS_TRANSFER_ENGINE="$PWD/src-tauri/binaries/phemios-aede-$transfer_engine_triple$transfer_engine_suffix"
 cargo fmt --all -- --check
-if command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1; then
-    export PHEMIOS_REQUIRE_FFMPEG=1
-fi
 cargo test --workspace --locked
 if [[ "$(uname -s)" == Linux ]]; then
     cargo test -p phemios-glib-regression --release --locked

@@ -32,6 +32,7 @@
         "type": "downloadBootstrapper"
       }
     },
+    "resources": ["../crates/phemios-cd/THIRD_PARTY_NOTICES.txt"],
     "externalBin": ["binaries/phemios-aede"],
     "macOS": {
       "signingIdentity": "-"

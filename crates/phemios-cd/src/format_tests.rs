@@ -78,17 +78,19 @@ fn real_flac_and_wave_images_preserve_every_sample_across_track_bounds_and_seeks
 }
 #[test]
 fn compressed_images_are_revalidated_and_invalid_replacements_preserve_the_selection() {
-    let fixture = Fixture::new("flac");
-    let mut library = Library::default();
-    library.open_image(&fixture.0.join("disc.cue")).unwrap();
-    let disc = fixture.disc();
-    std::fs::write(fixture.0.join("disc.flac"), [0; 64]).unwrap();
-    assert!(
-        disc.with_stream(1, || true, |r| r.next_chunk().map(|_| ()))
-            .is_err()
-    );
-    assert!(library.open_image(&fixture.0.join("disc.cue")).is_err());
-    assert_eq!(library.snapshot().len(), 1);
+    for extension in ["flac", "ape"] {
+        let fixture = Fixture::new(extension);
+        let mut library = Library::default();
+        library.open_image(&fixture.0.join("disc.cue")).unwrap();
+        let disc = fixture.disc();
+        std::fs::write(fixture.0.join(format!("disc.{extension}")), [0; 64]).unwrap();
+        assert!(
+            disc.with_stream(1, || true, |r| r.next_chunk().map(|_| ()))
+                .is_err()
+        );
+        assert!(library.open_image(&fixture.0.join("disc.cue")).is_err());
+        assert_eq!(library.snapshot().len(), 1);
+    }
 }
 #[test]
 fn non_cd_quality_wave_is_refused_without_resampling_or_truncating() {
@@ -106,23 +108,7 @@ fn non_cd_quality_wave_is_refused_without_resampling_or_truncating() {
     }
 }
 #[test]
-fn ape_images_use_real_ffmpeg_and_accurate_seeks_when_available() {
-    if std::process::Command::new("ffmpeg")
-        .arg("-version")
-        .output()
-        .is_err()
-        || std::process::Command::new("ffprobe")
-            .arg("-version")
-            .output()
-            .is_err()
-    {
-        assert!(
-            std::env::var_os("PHEMIOS_REQUIRE_FFMPEG").is_none(),
-            "APE acceptance requires installed FFmpeg and FFprobe"
-        );
-        eprintln!("APE acceptance not run: FFmpeg/FFprobe unavailable");
-        return;
-    }
+fn ape_images_preserve_every_sample_without_optional_external_tools() {
     exact_source("ape");
 }
 
@@ -172,4 +158,33 @@ fn mismatched_cue_storage_and_corrupt_container_headers_are_refused() {
     )
     .unwrap();
     assert!(Image::open(&fixture.0.join("disc.cue"), "x".into()).is_err());
+}
+
+#[test]
+fn mixed_ape_and_flac_files_keep_independent_decoder_origins() {
+    let fixture = Fixture::new("ape");
+    std::fs::copy(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ramp.flac"),
+        fixture.0.join("second.flac"),
+    )
+    .unwrap();
+    std::fs::write(fixture.0.join("disc.cue"),"FILE disc.ape APE\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nFILE second.flac FLAC\nTRACK 02 AUDIO\nINDEX 01 00:00:00").unwrap();
+    let disc = fixture.disc();
+    for track in [1, 2, 1] {
+        disc.with_stream(
+            track,
+            || true,
+            |reader| {
+                reader.seek(73729)?;
+                let first = reader.next_chunk()?.unwrap().frames().next().unwrap();
+                let sample = (73729 % 30001) as i16 - 15000;
+                assert_eq!(
+                    first,
+                    [f32::from(sample) / 32768., -f32::from(sample) / 32768.]
+                );
+                Ok(())
+            },
+        )
+        .unwrap();
+    }
 }

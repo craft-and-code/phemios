@@ -24,10 +24,10 @@ fn oversized_probe_output_is_refused_without_retaining_an_unbounded_buffer() {
     assert!(process.text().unwrap_err().contains("volumineuses"));
 }
 #[test]
-fn a_stalled_external_decoder_has_a_total_read_deadline() {
+fn a_stalled_system_probe_has_a_total_read_deadline() {
     let mut process = Process::spawn(fixture("stall"), 1024).unwrap();
     let start = std::time::Instant::now();
-    assert!(process.read(65536).is_err());
+    assert!(process.text().is_err());
     assert!(start.elapsed() >= Duration::from_secs(4));
     assert!(start.elapsed() < Duration::from_secs(8));
 }

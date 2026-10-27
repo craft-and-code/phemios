@@ -2,6 +2,7 @@
 #![warn(missing_docs)]
 mod access;
 mod ape;
+mod ape_header;
 mod cdtext;
 #[cfg(test)]
 mod cdtext_fixtures;
@@ -29,6 +30,7 @@ mod macos_registry;
 #[cfg(target_os = "macos")]
 mod macos_tray;
 mod physical;
+#[cfg(any(target_os = "macos", test))]
 mod process;
 mod stream;
 #[cfg(any(target_os = "windows", test))]
