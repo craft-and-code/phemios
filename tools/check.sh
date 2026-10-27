@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ $# -eq 1 && "$1" == "--sources-only" ]]; then
+    exec bash tools/check-sources.sh
+fi
 no_native_build=0
 web=0
 for option in "$@"; do
     case "$option" in
         --no-native-build) no_native_build=1 ;;
         --web) web=1 ;;
-        *) echo "Usage: tools/check.sh [--no-native-build] [--web]" >&2; exit 2 ;;
+        *) echo "Usage: tools/check.sh [--sources-only | --no-native-build [--web] | --web]" >&2; exit 2 ;;
     esac
 done
 if [[ "$web" == 1 ]]; then
