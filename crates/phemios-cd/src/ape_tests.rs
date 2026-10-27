@@ -39,9 +39,9 @@ fn native_admission_requires_cd_precision_rate_channels_and_integral_sectors() {
     }
 }
 #[test]
-fn native_admission_refuses_legacy_versions_bad_seek_tables_and_truncation() {
+fn native_admission_refuses_unsupported_versions_bad_seek_tables_and_truncation() {
     let mut old = SOURCE.to_vec();
-    old[4..6].copy_from_slice(&3970u16.to_le_bytes());
+    old[4..6].copy_from_slice(&3790u16.to_le_bytes());
     assert!(
         frames(&Fixture::new(&old).file())
             .unwrap_err()
@@ -108,4 +108,27 @@ fn distributed_notices_match_the_linked_shared_decoders() {
         include_str!("../THIRD_PARTY_NOTICES.txt"),
         aede_audio::native::THIRD_PARTY_NOTICES
     );
+}
+
+#[test]
+fn historical_cd_images_preserve_exact_frames_seeks_and_refuse_non_cd_properties() {
+    let original = include_bytes!("../tests/fixtures/silence-3970.ape");
+    let fixture = Fixture::new(original);
+    assert_eq!(frames(&fixture.file()).unwrap(), 882000);
+    let mut ape = Ape::open(&fixture.file()).unwrap();
+    for start in [0, 294911, 294912, 294913, 589824, 881999, 882000, 588] {
+        let count = (882000 - start).min(588) as usize;
+        assert_eq!(ape.read(start, count).unwrap(), vec![0; count * 4]);
+    }
+    for (at, value, width) in [(10, 1u32, 2), (12, 48000, 4), (8, 42, 2), (28, 292177, 4)] {
+        let mut b = original.to_vec();
+        b[at..at + width].copy_from_slice(&value.to_le_bytes()[..width]);
+        assert!(frames(&Fixture::new(&b).file()).is_err());
+    }
+    let mut b = original.to_vec();
+    b[44] ^= 1;
+    let fixture = Fixture::new(&b);
+    let mut ape = Ape::open(&fixture.file()).unwrap();
+    assert!(ape.read(0, 588).is_err());
+    assert!(ape.read(294912, 588).is_err());
 }
