@@ -1,0 +1,22 @@
+--- a/src/platform/linux/sg_io.rs
++++ b/src/platform/linux/sg_io.rs
+@@ -85,7 +85,7 @@
+         info: 0,
+     };
+ 
+-    let result = unsafe { libc::ioctl(fd, SG_IO, &mut header as *mut _) };
++    let result = unsafe { libc::ioctl(fd, SG_IO as _, &mut header as *mut _) };
+     if result < 0 {
+         return Err(CdReaderError::Io(std::io::Error::last_os_error()));
+     }
+--- a/src/platform/linux/speed.rs
++++ b/src/platform/linux/speed.rs
+@@ -20,7 +20,7 @@
+ }
+ 
+ fn execute_request_read_speed(fd: RawFd, multiplier: u8) -> Result<(), CdReaderError> {
+-    let result = unsafe { libc::ioctl(fd, CDROM_SELECT_SPEED, multiplier as libc::c_ulong) };
++    let result = unsafe { libc::ioctl(fd, CDROM_SELECT_SPEED as _, multiplier as libc::c_ulong) };
+     if result < 0 {
+         Err(CdReaderError::Io(std::io::Error::last_os_error()))
+     } else {

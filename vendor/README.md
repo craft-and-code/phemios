@@ -1,6 +1,6 @@
 # Reviewed third-party sources
 
-Only GLib 0.18.5 is vendored. It retains the exact published version and API; it is not relabeled as a newer fixed release. The registry archive SHA-256 is `233daaf6e83ae6a12a52055f568f9d7cf4671dabb78ff9560ab6da230ce00ee5`, checked against the prior Cargo.lock before import. Original VCS revision: `42b9caf98e03ded086362d9653ca58fe94dc8658`. [Published archive](https://static.crates.io/crates/glib/glib-0.18.5.crate).
+The initial reviewed import is GLib 0.18.5. It retains the exact published version and API; it is not relabeled as a newer fixed release. The registry archive SHA-256 is `233daaf6e83ae6a12a52055f568f9d7cf4671dabb78ff9560ab6da230ce00ee5`, checked against the prior Cargo.lock before import. Original VCS revision: `42b9caf98e03ded086362d9653ca58fe94dc8658`. [Published archive](https://static.crates.io/crates/glib/glib-0.18.5.crate).
 
 The 121 published files are retained. Only `glib/src/variant_iter.rs` differs: two lines from [upstream soundness fix #1343](https://github.com/gtk-rs/gtk-rs-core/pull/1343), merge `05dff0ee696f9bcd8617cd48c4b812d046d440cb`, make the C out-pointer mutable and pass `&mut p`. No new unsafe block, null-check workaround or unrelated modernization. The existing unsafe block now supplies the mutable out-argument required by the C API; borrowed results retain the original Variant lifetime. The exact local diff is in [patches/glib-0.18.5-variant-str-iter.patch](patches/glib-0.18.5-variant-str-iter.patch).
 
@@ -35,6 +35,10 @@ This is a local source migration, not an upstream fix cherry-pick. Its patch rec
 
 `node scripts/keepawake-regression.mjs --fetch` bootstraps a disposable, product-lock-seeded harness and two private dbus-daemon instances; subsequent runs can remain offline. It compiles the actual Linux module and tests cookie/FD lifetimes, refusal/disconnection/partial rollback, deadlines and nested-runtime callers. Linux runs it in the full gate; optional Mac execution establishes Unix protocol/module behavior, not Linux App/desktop acceptance. The service feature and mirrored private Options are test-only. See [Lot 4 validation](../docs/quality/lot-4-validation.md).
 
-All four local package identities remain in supplemental advisory matching. The three retired D-Bus packages are removed from the real graph; GLib's upstream advisory remains explicit pending Linux validation. Maintain fresh upstream monitoring, patches/hashes/licenses and test evidence. Replace this local source with a compatible validated upstream keepawake release when available.
+All reviewed local package identities remain in supplemental advisory matching. The three retired D-Bus packages are removed from the real graph; GLib's upstream advisory remains explicit pending Linux validation. Maintain fresh upstream monitoring, patches/hashes/licenses and test evidence. Replace this local source with a compatible validated upstream keepawake release when available.
 
 Git attributes preserve the exact LF/CRLF bytes of inventoried vendor source and original distributed license copies. Do not normalize those files: their byte hashes are part of provenance. This does not disable Git whitespace checks or advisory matching.
+
+## CD reader musl request types
+
+Published cd-da-reader 1.0.0 is retained at its original version, MIT license and archive identity. Only two Linux ioctl request arguments change: their existing constant values are cast to the target libc signature's inferred request type. glibc uses an unsigned long request; musl uses an int. Both request numbers fit either representation. No new unsafe block, request number, buffer, device behavior or dependency version is introduced. The two-line local diff and exact original/current hashes are registered in manifest.json; this is a local portability correction, not an upstream fix claim. Windows/Linux GNU and both musl architectures require compilation checks; physical optical-drive acceptance remains separate.

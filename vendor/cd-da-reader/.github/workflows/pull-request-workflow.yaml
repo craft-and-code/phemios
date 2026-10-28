@@ -1,0 +1,35 @@
+name: codebase-health-checks
+run-name: Formatting, Clippy and Tests checks
+
+on:
+  push:
+        branches:
+            - main
+  pull_request:
+
+jobs:
+  run-tests:
+    name: Formatting, Clippy and Tests checks
+    strategy:
+      matrix:
+          os: [macos-latest, ubuntu-latest, windows-latest]
+
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Run tests
+        run: cargo test
+        env:
+          RUST_BACKTRACE: 1

@@ -18,6 +18,7 @@ vendor/glib/
 vendor/glib-macros/
 vendor/gtk3-macros/
 vendor/keepawake/
+vendor/cd-da-reader/
 
 # Generated Web output and mirrored desktop static assets.
 dist-web/
