@@ -1,3 +1,4 @@
+import { DsdSourceFacts } from "../components/DsdSourceFacts";
 import { Feedback } from "../components/Feedback";
 import { createCatalogDetail } from "../library/catalog-detail";
 import { referenceSource } from "../library/sources";
@@ -132,6 +133,7 @@ export function TrackPage(props: {
                   <dd>{fileSize(row().size)}</dd>
                 </div>
               </dl>
+              <DsdSourceFacts properties={row().properties} />
               <Show when={row().path}>
                 <p class="track-path">{row().path}</p>
               </Show>

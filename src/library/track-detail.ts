@@ -1,3 +1,4 @@
+import { parseDsdCapabilities, type DsdCapabilities } from "./dsd-capabilities";
 import { t } from "../i18n";
 import { record } from "./track-page";
 import type { Track } from "./server";
@@ -15,6 +16,7 @@ export interface TrackDetail extends Track {
     channels: number | null;
     bitrate_kbps: number | null;
     lossless: boolean | null;
+    dsd?: DsdCapabilities | null;
   };
   tags: Record<string, string[]>;
   credits: { reference: string; name: string; role: string; source: string }[];
@@ -45,6 +47,7 @@ export function parseTrackDetail(value: unknown, reference: string): TrackDetail
     !Object.values(tags).every((v) => Array.isArray(v) && v.every((s) => typeof s === "string"))
   )
     throw new Error(t("Détail de piste invalide ; mettez à jour puis redémarrez Aède."));
+  if (p.dsd !== undefined && p.dsd !== null) parseDsdCapabilities(p.dsd);
   for (const v of r.credits) {
     const c = record(v);
     if (

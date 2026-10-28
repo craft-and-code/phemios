@@ -35,6 +35,21 @@ it("preserves albumless metadata, tags and credited sources while refusing malfo
   expect(() =>
     parseTrackDetail({ ...row, properties: { ...row.properties, channels: "two" } }, row.reference),
   ).toThrow();
+  const dsd = {
+    label: "DSD64",
+    native_pcm: true,
+    listening_rate: 88200,
+    measurement_rate: 352800,
+    reason: null,
+  };
+  const dsdRow = { ...row, properties: { ...row.properties, codec: "dsd", dsd } };
+  expect(parseTrackDetail(dsdRow, row.reference).properties.dsd).toEqual(dsd);
+  expect(() =>
+    parseTrackDetail(
+      { ...dsdRow, properties: { ...dsdRow.properties, dsd: { ...dsd, listening_rate: null } } },
+      row.reference,
+    ),
+  ).toThrow();
   expect(() => parseTrackDetail({ ...row, tags: { mood: [false] } }, row.reference)).toThrow();
   expect(() => parseTrackDetail(row, "track:other")).toThrow();
 });

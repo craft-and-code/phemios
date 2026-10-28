@@ -2375,5 +2375,14 @@
   "Ce navigateur ne permet pas l’écriture dans un dossier. Utilisez un navigateur compatible avec File System Access ou l’application desktop.": "This browser cannot write to a chosen folder. Use a browser supporting File System Access or the desktop application.",
   "La conversion, MTP, les iPod Apple et l’éjection nécessitent l’application desktop.": "Conversion, MTP, Apple iPods and ejection require the desktop application.",
   "Lancer la copie": "Start copying",
-  "Choisir un dossier": "Choose a folder"
+  "Choisir un dossier": "Choose a folder",
+  "Capacités DSD Aède invalides.": "Invalid Aède DSD capabilities.",
+  "Capacités DSD non renseignées par Aède.": "DSD capabilities were not supplied by Aède.",
+  "Analyse et spectrogramme natifs indisponibles pour ce profil.": "Native analysis and spectrograms are unavailable for this profile.",
+  "Conversion en PCM à {0} Hz": "Converted PCM at {0} Hz",
+  "Mesure native en PCM à {0} Hz": "Native measurement PCM at {0} Hz",
+  "Format et capacités DSD": "DSD format and capabilities",
+  "Analyse et spectrogramme": "Analysis and spectrogram",
+  "La lecture est convertie en PCM ; ce n’est pas une sortie DSD native.": "Playback is converted to PCM; this is not native DSD output.",
+  "Conversion native DSD vers PCM indisponible pour ce profil.": "Native DSD to PCM conversion is unavailable for this profile."
 }

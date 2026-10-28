@@ -1,3 +1,5 @@
+import nativeStandard from "../fixtures/native-spectrum-1200.png";
+import nativeLarge from "../fixtures/native-spectrum-1800.png";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, within } from "storybook/test";
 import { TrackResultPanel } from "../../../src/components/TrackResultPanel";
@@ -81,4 +83,29 @@ export const AnalysisAndSpectrum: Story = {
       within(frame as HTMLElement).getByRole("button", { name: "Télécharger le spectre" }),
     ).toBeVisible();
   },
+};
+
+export const NativePngSizes: Story = {
+  render: () => (
+    <section style={{ display: "grid", gap: "20px" }}>
+      {(
+        [
+          ["Standard", nativeStandard],
+          ["Large", nativeLarge],
+        ] as const
+      ).map(([title, source]) => (
+        <TrackResultPanel
+          title={title}
+          framed
+          actions={
+            <a href={source} download={`native-spectrum-${title.toLowerCase()}.png`}>
+              {title}
+            </a>
+          }
+        >
+          <img class="spectrum" src={source} alt={`Native Rust spectrum ${title}`} />
+        </TrackResultPanel>
+      ))}
+    </section>
+  ),
 };
