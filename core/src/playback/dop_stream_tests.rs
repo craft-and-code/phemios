@@ -553,3 +553,133 @@ fn private_cursor_presentation_uses_wide_arithmetic_and_refuses_a_zero_clock() {
     snapshot.source_rate = 0;
     assert!(publish(&state, snapshot, "track:dsd", 0).is_err());
 }
+
+#[test]
+fn commands_after_the_final_ack_wait_for_history_and_never_reopen_the_sealed_epoch() {
+    for action in ["seek", "pause", "next", "output", "stop"] {
+        let (tx, rx) = mpsc::sync_channel(4);
+        let late = Arc::new(Mutex::new(Vec::new()));
+        let seen = late.clone();
+        let (client, peer) = serve(move |mut socket| {
+            text(&mut socket);
+            announce(&mut socket, header(2822400, 1, 33, 0, 0));
+            socket
+                .send(Message::Binary(vec![1, 0, 2, 0, 3, 0].into()))
+                .unwrap();
+            announce(&mut socket, json!({"type":"eof", "epoch":0, "frames":3}));
+            assert_eq!(
+                text(&mut socket),
+                json!({"type":"ack", "epoch":0, "frames":3})
+            );
+            tx.send(match action {
+                "seek" => Command::Seek(0, 42),
+                "pause" => Command::Pause,
+                "next" => Command::Next,
+                "output" => Command::Output("@dop/coreaudio:next".into()),
+                _ => Command::Stop,
+            })
+            .unwrap();
+            // Wake a blocked read. The queued command is observed before the
+            // following confirmation; a second ping makes the ordering visible.
+            socket.send(Message::Ping(vec![1].into())).unwrap();
+            loop {
+                match socket.read().unwrap() {
+                    Message::Pong(bytes) if bytes.as_ref() == [1] => {
+                        announce(&mut socket, json!({"type":"saved"}));
+                        socket.send(Message::Ping(vec![2].into())).unwrap();
+                    }
+                    Message::Pong(bytes) if bytes.as_ref() == [2] => break,
+                    Message::Text(value) => {
+                        seen.lock().unwrap().push(value.to_string());
+                        announce(
+                            &mut socket,
+                            json!({"type":"error", "message":"epoch already completed"}),
+                        );
+                        break;
+                    }
+                    other => panic!("unexpected frame: {other:?}"),
+                }
+            }
+            socket.close(None).unwrap();
+        });
+        let record = Arc::new(Record::default());
+        let capture = record.clone();
+        let state = state();
+        let result = run_with(
+            &client,
+            "track:dsd",
+            0,
+            "@dop/coreaudio:test",
+            &rx,
+            &state,
+            &Arc::new(Signals::default()),
+            move |header, _| Ok(Box::new(mock(header, capture.clone()))),
+        );
+        peer.join().unwrap();
+        {
+            let late = late.lock().unwrap();
+            assert!(late.is_empty(), "{action}: {late:?}");
+        }
+        let retained = match result {
+            Ok(Some(command)) => command,
+            other => panic!("{action}: lost terminal command: {:?}", other.err()),
+        };
+        assert!(match (action, retained) {
+            ("seek", Command::Seek(0, 42))
+            | ("pause", Command::Pause)
+            | ("next", Command::Next)
+            | ("stop", Command::Stop) => true,
+            ("output", Command::Output(device)) => device == "@dop/coreaudio:next",
+            _ => false,
+        });
+        assert!(state.lock().unwrap().confirmed);
+        assert!(record.closed.load(Ordering::Acquire));
+        assert_eq!(record.opens.lock().unwrap().len(), 1);
+    }
+}
+
+#[test]
+fn a_failed_confirmation_after_final_ack_preserves_the_error_without_a_late_stop() {
+    let late = Arc::new(Mutex::new(Vec::new()));
+    let seen = late.clone();
+    let (client, peer) = serve(move |mut socket| {
+        text(&mut socket);
+        announce(&mut socket, header(2822400, 1, 33, 0, 0));
+        socket
+            .send(Message::Binary(vec![1, 0, 2, 0, 3, 0].into()))
+            .unwrap();
+        announce(&mut socket, json!({"type":"eof", "epoch":0, "frames":3}));
+        assert_eq!(
+            text(&mut socket),
+            json!({"type":"ack", "epoch":0, "frames":3})
+        );
+        announce(
+            &mut socket,
+            json!({"type":"error", "message":"history verification failed"}),
+        );
+        if let Ok(Message::Text(value)) = socket.read() {
+            seen.lock().unwrap().push(value.to_string());
+        }
+    });
+    let (_tx, rx) = mpsc::sync_channel(4);
+    let state = state();
+    let record = Arc::new(Record::default());
+    let capture = record.clone();
+    let result = run_with(
+        &client,
+        "track:dsd",
+        0,
+        "@dop/coreaudio:test",
+        &rx,
+        &state,
+        &Arc::new(Signals::default()),
+        move |header, _| Ok(Box::new(mock(header, capture.clone()))),
+    );
+    peer.join().unwrap();
+    let error = result.err().expect("history failure must remain visible");
+    assert!(error.contains("history verification failed"), "{error}");
+    let late = late.lock().unwrap();
+    assert!(late.is_empty(), "{late:?}");
+    assert!(!state.lock().unwrap().confirmed);
+    assert!(record.closed.load(Ordering::Acquire));
+}

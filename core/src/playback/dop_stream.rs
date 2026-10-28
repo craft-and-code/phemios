@@ -201,6 +201,7 @@ fn run_with(
     let mut seek_sent = false;
     let mut seek_ticket = None;
     let mut deferred = None;
+    let mut terminal_command = None;
     let mut reset_position = None;
     let mut pending: Vec<Payload> = Vec::new();
     let mut pending_at = 0;
@@ -215,13 +216,22 @@ fn run_with(
     let result = (|| {
         loop {
             current()?;
-            let command = if !seeking && header.is_some() && deferred.is_some() {
+            let command = if terminal_command.is_some() {
+                Err(mpsc::TryRecvError::Empty)
+            } else if !seeking && header.is_some() && deferred.is_some() {
                 deferred.take().ok_or(mpsc::TryRecvError::Empty)
             } else {
                 commands.try_recv()
             };
             match command {
                 Ok(Command::Crossfade(0)) | Ok(Command::Policy(Policy::Dop)) => {}
+                // The successful final ACK seals this epoch. Keep the next
+                // actor action while history closes; never send a new seek or
+                // Stop to a visit the server has already completed.
+                Ok(command) if final_ack => terminal_command = Some(command),
+                Err(mpsc::TryRecvError::Disconnected) if final_ack => {
+                    terminal_command = Some(Command::Stop);
+                }
                 Ok(Command::Seek(ms, ticket)) if !seeking && header.is_some() => {
                     let frames = close(&mut output, state, reference, occurrence)?;
                     output = None;
@@ -286,7 +296,7 @@ fn run_with(
                     final_ack = complete;
                 }
                 if closed && snapshot.completed && eof == Some(consumed) && final_ack {
-                    return Ok(None);
+                    return Ok(terminal_command.take());
                 }
             }
             if progress.elapsed() > Duration::from_secs(12) {
@@ -456,6 +466,7 @@ fn run_with(
     // receives the final consumed count, while both failures remain visible.
     let frames = output.as_ref().map_or(0, |sink| sink.consumed());
     let stopped = if !closed
+        && !final_ack
         && !seeking
         && (result.as_ref().is_ok_and(|command| command.is_some())
             || (result.is_err() && header.is_some()))
