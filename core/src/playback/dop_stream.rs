@@ -518,6 +518,29 @@ fn run_with(
         }
     }
     if errors.is_empty() {
+        // Pause and output replacement keep this occurrence. A seek not yet
+        // published by a new format is still the user's resume destination,
+        // just like a seek queued while the actor is already paused. Retain
+        // its ticket after retirement, without counting the skipped prefix.
+        if matches!(
+            result.as_ref(),
+            Ok(Some(Command::Pause | Command::Output(_)))
+        ) {
+            let pending = match deferred.as_ref() {
+                Some(Command::Seek(position, ticket)) => Some((*position, *ticket)),
+                _ => match (target, seek_ticket) {
+                    (Some(Target::Ms(position)), Some(ticket)) => Some((position, ticket)),
+                    _ => None,
+                },
+            };
+            if let Some((position, ticket)) = pending {
+                update(state, |s| {
+                    s.position = position;
+                    s.dsd = None;
+                    s.seek_id = ticket;
+                })?;
+            }
+        }
         result
     } else {
         Err(errors.join("; "))

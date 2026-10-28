@@ -876,3 +876,172 @@ fn a_runtime_seek_releases_the_new_visit_after_admission_despite_the_retained_co
     assert_eq!(state.lock().unwrap().seek_id, 42);
     assert!(state.lock().unwrap().confirmed);
 }
+
+#[test]
+fn an_interrupted_seek_keeps_its_requested_cursor_for_pause_and_output_change() {
+    for (wanted, ticket, pause) in [
+        (2000, 42, true),
+        (2000, 42, false),
+        (3000, 43, true),
+        (3000, 43, false),
+    ] {
+        let (tx, rx) = mpsc::sync_channel(4);
+        let during_open = tx.clone();
+        let _commands = tx.clone();
+        let record = Arc::new(Record::default());
+        let (client, peer) = serve(move |mut socket| {
+            text(&mut socket);
+            announce(&mut socket, header(2822400, 1, 28_224_000, 0, 0));
+            assert_eq!(
+                text(&mut socket),
+                json!({
+                    "type":"seek", "epoch":0, "frames":0, "position_ms":2000
+                })
+            );
+            if ticket == 43 {
+                tx.send(Command::Seek(wanted, ticket)).unwrap();
+            }
+            tx.send(if pause {
+                Command::Pause
+            } else {
+                Command::Output("@dop/coreaudio:next".into())
+            })
+            .unwrap();
+            socket.send(Message::Ping(vec![1].into())).unwrap();
+            loop {
+                match socket.read() {
+                    Ok(Message::Pong(_)) => {}
+                    Ok(Message::Close(_)) | Err(tungstenite::Error::ConnectionClosed) => break,
+                    other => panic!(
+                        "reset retirement must close without an old-epoch command: {other:?}"
+                    ),
+                }
+            }
+        });
+        let capture = record.clone();
+        let state = state();
+        let result = run_with(
+            &client,
+            "track:dsd",
+            0,
+            "@dop/coreaudio:test",
+            &rx,
+            &state,
+            &Arc::new(Signals::default()),
+            move |header, _| {
+                during_open.send(Command::Seek(2000, 42)).unwrap();
+                Ok(Box::new(mock(header, capture.clone())))
+            },
+        );
+        peer.join().unwrap();
+        assert!(if pause {
+            matches!(result, Ok(Some(Command::Pause)))
+        } else {
+            matches!(result, Ok(Some(Command::Output(ref id))) if id == "@dop/coreaudio:next")
+        });
+        assert!(record.closed.load(Ordering::Acquire));
+        assert!(record.words.lock().unwrap().is_empty());
+        let state = state.lock().unwrap();
+        assert_eq!(
+            state.position, wanted,
+            "the actor must resume at the user's requested destination"
+        );
+        assert_eq!(
+            state.seek_id, ticket,
+            "the paused/output-replacement cursor must acknowledge its ticket"
+        );
+        assert!(
+            state.dsd.is_none(),
+            "the old exact cursor must not override the pending destination"
+        );
+    }
+}
+
+#[test]
+fn interruption_after_reset_retains_a_newer_seek_only_after_successful_retirement() {
+    for pause in [true, false] {
+        for history_failure in [false, true] {
+            let (tx, rx) = mpsc::sync_channel(4);
+            let during_open = tx.clone();
+            let _commands = tx.clone();
+            let record = Arc::new(Record::default());
+            let (client, peer) = serve(move |mut socket| {
+                text(&mut socket);
+                announce(&mut socket, header(2822400, 1, 28_224_000, 0, 0));
+                assert_eq!(
+                    text(&mut socket),
+                    json!({
+                        "type":"seek", "epoch":0, "frames":0, "position_ms":2000
+                    })
+                );
+                announce(
+                    &mut socket,
+                    json!({
+                        "type":"reset", "epoch":1, "position_samples":5_644_800, "position_ms":2000
+                    }),
+                );
+                assert_eq!(text(&mut socket), json!({"type":"reset_ack", "epoch":1}));
+                // The old visit is retired, and the replacement format has
+                // not arrived. A newer seek still precedes Pause/output.
+                tx.send(Command::Seek(3000, 43)).unwrap();
+                tx.send(if pause {
+                    Command::Pause
+                } else {
+                    Command::Output("@dop/coreaudio:next".into())
+                })
+                .unwrap();
+                socket.send(Message::Ping(vec![1].into())).unwrap();
+                assert_eq!(
+                    text(&mut socket),
+                    json!({"type":"stop", "epoch":1, "frames":0})
+                );
+                announce(
+                    &mut socket,
+                    if history_failure {
+                        json!({"type":"error", "message":"history failure"})
+                    } else {
+                        json!({"type":"saved"})
+                    },
+                );
+                socket.close(None).unwrap();
+            });
+            let capture = record.clone();
+            let state = state();
+            let result = run_with(
+                &client,
+                "track:dsd",
+                0,
+                "@dop/coreaudio:test",
+                &rx,
+                &state,
+                &Arc::new(Signals::default()),
+                move |header, _| {
+                    during_open.send(Command::Seek(2000, 42)).unwrap();
+                    Ok(Box::new(mock(header, capture.clone())))
+                },
+            );
+            peer.join().unwrap();
+            let state = state.lock().unwrap();
+            if history_failure {
+                assert!(result.err().unwrap().contains("history failure"));
+                assert_eq!(
+                    state.seek_id, 0,
+                    "failed retirement cannot confirm a pending cursor"
+                );
+                assert_eq!(state.position, 0);
+                assert!(state.dsd.is_some());
+            } else {
+                assert!(if pause {
+                    matches!(result, Ok(Some(Command::Pause)))
+                } else {
+                    matches!(result, Ok(Some(Command::Output(..))))
+                });
+                assert_eq!(state.seek_id, 43);
+                assert_eq!(state.position, 3000);
+                assert!(state.dsd.is_none());
+            }
+            assert_eq!(record.opens.lock().unwrap().len(), 1);
+            assert!(record.words.lock().unwrap().is_empty());
+        }
+    }
+}
