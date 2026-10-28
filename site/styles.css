@@ -223,6 +223,7 @@ h1 span {
 
 .promise-strip {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 24px;
   list-style: none;

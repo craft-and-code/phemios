@@ -4,6 +4,12 @@ The footer stays available while browsing. Its cover opens the album, its title 
 
 The current DSP mode requests album loudness normalization; bass and treble stay neutral. It does not deliberately color the sound. With no usable normalization gain/measurement, or only a small correction, it may sound indistinguishable from Without DSP. Changing mode preserves the current track and already preloaded tracks: the selected mode applies to subsequent source preparation without restarting playback. Crossfade is used only in DSP mode with a duration above zero.
 
+## Gapless playback
+
+In the desktop App, library queues preload the next track and retain a continuous audio output on compatible formats and outputs. Tracks can follow one another without added silence, including in Without DSP mode. Gapless playback does not mix two tracks: crossfade is a separate setting.
+
+Silence already present in a file remains audible. Continuity also depends on formats, file availability and the selected output; this support does not automatically extend to browser playback, audio CDs, HQPlayer or every network device.
+
 ## Essential controls
 
 Play/pause, previous, next and Stop control the active source. Space starts or pauses audio outside editing fields and dialogs. Click the speaker to mute or unmute; volume remains adjustable before playback and its level is retained.
@@ -41,3 +47,5 @@ For **Cast**, inspect the certificate, verify its fingerprint on your trusted ne
 For **SlimProto**, open **Add a SlimProto player**, enter the player's IPv4 address and add it to the same selector. After starting, connect Squeezelite to the indicated server, for example `squeezelite -s AEDE_ADDRESS:3483`. The connection window is one minute; a player attached to another server requires deliberate reconfiguration. Its volume is preserved and may initially be muted.
 
 **Stop network player** requests shutdown and reports missing confirmation. These profiles are experimental: footer controls remain local and do not control the remote player's volume, crossfade or DSP. File transfers never imply listening history. Losing the session or heartbeat requests shutdown but cannot guarantee the device discarded buffered audio. [Profile details in Aède](https://craft-and-code.github.io/aede/).
+
+Speex playback currently preserves coded frame padding rather than trimming the original encoder delay and tail; it is not qualified for sample-exact gapless joins.

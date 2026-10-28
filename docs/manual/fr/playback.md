@@ -4,6 +4,12 @@ Le lecteur du bas reste disponible pendant la navigation. Sa pochette ouvre l’
 
 Le mode DSP actuel demande une normalisation de volume par album ; les réglages de graves et d’aigus restent neutres. Il ne cherche pas à colorer le son. Sans gain ou mesure de normalisation exploitable, ou si la correction est faible, la différence avec Sans DSP peut être imperceptible. La sélection du mode conserve le titre en cours et les pistes déjà préchargées : elle s’applique aux prochaines préparations, sans redémarrer la lecture. Le fondu n’est utilisé qu’en mode DSP avec une durée supérieure à zéro.
 
+## Lecture gapless
+
+Dans l’App desktop, les listes de lecture de bibliothèque préchargent la piste suivante et conservent une sortie audio continue sur les formats et sorties compatibles. Les titres peuvent ainsi s’enchaîner sans silence ajouté, y compris en mode Sans DSP. Le gapless ne mélange pas deux morceaux : le fondu est un réglage distinct.
+
+Un silence déjà présent dans un fichier reste audible. La continuité dépend aussi des formats, de la disponibilité des fichiers et de la sortie utilisée ; cette prise en charge ne vaut pas automatiquement pour la lecture dans le navigateur, les CD audio, HQPlayer ou chaque appareil réseau.
+
 ## Les commandes essentielles
 
 Lecture/pause, précédent, suivant et Stop contrôlent la source active. Espace lance ou suspend la lecture hors des champs de saisie et fenêtres de dialogue. Un clic sur le haut-parleur coupe ou rétablit le son ; le volume reste réglable avant de jouer et son niveau est mémorisé.
@@ -41,3 +47,5 @@ Pour **Cast**, inspectez le certificat, vérifiez son empreinte sur votre résea
 Pour **SlimProto**, ouvrez **Ajouter un lecteur SlimProto**, renseignez l’IPv4 du lecteur et ajoutez-le au même sélecteur. Après le lancement, connectez Squeezelite au serveur indiqué, par exemple `squeezelite -s ADRESSE_AEDE:3483`. La connexion est attendue pendant une minute ; un lecteur déjà connecté à un autre serveur doit être reconfiguré volontairement. Son volume est conservé et peut être initialement muet.
 
 **Arrêter le lecteur réseau** demande l’arrêt ; un arrêt non confirmé reste signalé. Ces profils sont expérimentaux : les commandes du bas restent locales et ne pilotent pas le volume, le fondu ou le DSP du lecteur réseau. Aucun historique d’écoute n’est déduit du transfert. La perte de connexion ou de session demande l’arrêt, sans garantir que le lecteur a vidé ses données en mémoire. [Détails des profils dans Aède](https://craft-and-code.github.io/aede/).
+
+La lecture Speex conserve actuellement les trames codées de remplissage sans retrancher le délai initial et la fin ajoutés par l’encodeur ; les enchaînements exacts à l’échantillon ne sont pas qualifiés pour ce format.
