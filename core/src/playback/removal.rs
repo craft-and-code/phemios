@@ -38,7 +38,7 @@ pub(super) fn edit(state: &mut State, occurrence: usize, paused: bool) -> Result
         Ok(Outcome::Stop)
     }
 }
-/// Reserve both voices before producing overlap PCM, atomically against occurrence edits.
+/// Reserve both voices before processing a shared boundary or overlap PCM, atomically against occurrence edits.
 pub(super) fn reserve_mix(
     state: &Mutex<State>,
     current: usize,
@@ -68,7 +68,8 @@ impl Player {
         }
         if occurrence != state.index && state.protected.contains(&occurrence) {
             return Err(
-                "Ce titre participe au fondu en cours. Réessayez à la fin du fondu.".into(),
+                "Ce titre participe à la transition en cours. Réessayez après la transition."
+                    .into(),
             );
         }
         if occurrence != state.index {

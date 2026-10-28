@@ -40,12 +40,32 @@ pub(super) struct Source {
     failure: Option<String>,
 }
 impl Source {
+    #[cfg(test)]
     pub fn open(
         client: &Client,
         reference: String,
         rate: u32,
         initial: u64,
         policy: Policy,
+    ) -> Self {
+        Self::open_mode(client, reference, rate, initial, policy, None)
+    }
+    pub fn open_native(
+        client: &Client,
+        reference: String,
+        initial: u64,
+        policy: Policy,
+        settings: super::dsp_settings::DspSettings,
+    ) -> Self {
+        Self::open_mode(client, reference, 48000, initial, policy, Some(settings))
+    }
+    fn open_mode(
+        client: &Client,
+        reference: String,
+        rate: u32,
+        initial: u64,
+        policy: Policy,
+        native: Option<super::dsp_settings::DspSettings>,
     ) -> Self {
         let client = client.clone();
         let (tx, packets) = mpsc::sync_channel(4);
@@ -58,7 +78,15 @@ impl Source {
         });
         let held = clock.clone();
         let handle = std::thread::spawn(move || {
-            let result = pump(&client, &reference, (rate, policy), initial, &tx, &held);
+            let result = pump(
+                &client,
+                &reference,
+                (rate, policy),
+                initial,
+                &tx,
+                &held,
+                native,
+            );
             if let Err(error) = &result {
                 let _ = tx.try_send(Envelope {
                     generation: held.generation.load(Ordering::Acquire),
@@ -160,13 +188,18 @@ fn pump(
     initial: u64,
     tx: &SyncSender<Envelope>,
     clock: &Clock,
+    native: Option<super::dsp_settings::DspSettings>,
 ) -> Result<(), String> {
     let (rate, policy) = output;
     let mut socket = socket::connect(client)?;
     send(
         &mut socket,
-        serde_json::from_str(&protocol::start(reference, rate, policy)?)
-            .map_err(|_| "Démarrage de fondu invalide.")?,
+        serde_json::from_str(&if let Some(settings) = native {
+            protocol::start_native(reference, policy, settings)?
+        } else {
+            protocol::start(reference, rate, policy)?
+        })
+        .map_err(|_| "Démarrage de fondu invalide.")?,
     )?;
     let mut feedback = Feedback {
         epoch: 0,
@@ -200,7 +233,15 @@ fn pump(
                     // format/EOF cannot revive the visit or fail its confirmation.
                     Some("format" | "eof") if feedback.stopped => continue,
                     Some("format") => {
-                        let format = protocol::format(&value, reference, rate)?;
+                        let negotiated = if native.is_some() {
+                            u32::try_from(protocol::unsigned(&value, "sample_rate")?)
+                                .ok()
+                                .filter(|v| (8000..=384000).contains(v))
+                                .ok_or("Fréquence source PCM invalide.")?
+                        } else {
+                            rate
+                        };
+                        let format = protocol::format(&value, reference, negotiated)?;
                         feedback.epoch = format.epoch;
                         if seeking && !seek_sent {
                             send(

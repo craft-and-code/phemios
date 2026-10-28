@@ -1,18 +1,18 @@
 type Scope = { lifetime: number; profile: object };
-type Worker = Scope & { pending: number | undefined; running: boolean; completion: Promise<void> };
-/** Coalesce unsent numeric audio settings within one transport/profile lifetime.
+type Worker<T> = Scope & { pending: T | undefined; running: boolean; completion: Promise<void> };
+/** Coalesce unsent audio settings within one transport/profile lifetime.
  * Retired IPC may finish; it cannot block a successor or drain its pending choice.
  * Apply must admit acknowledgements and errors with current(), and handle its failures.
  * settled() waits for the current scope only, without changing nonblocking coalesced calls.
  */
-export function createAudioSettingQueue(
+export function createAudioSettingQueue<T = number>(
   scope: () => Scope,
-  apply: (value: number, current: () => boolean, pending: () => boolean) => Promise<void>,
+  apply: (value: T, current: () => boolean, pending: () => boolean) => Promise<void>,
 ) {
-  let worker: Worker | undefined;
+  let worker: Worker<T> | undefined;
   const matches = (left: Scope, right: Scope) =>
     left.lifetime === right.lifetime && left.profile === right.profile;
-  const enqueue = async (value: number) => {
+  const enqueue = async (value: T) => {
     const captured = scope();
     if (!worker || !matches(worker, captured))
       worker = { ...captured, pending: undefined, running: false, completion: Promise.resolve() };

@@ -53,8 +53,14 @@ fn a_failed_inaudible_preload_is_retained_until_its_turn() {
         &client,
         "track:unavailable".into(),
         1,
-        (48000, super::super::Policy::WithoutEffects),
+        (
+            48000,
+            super::super::Policy::WithoutEffects,
+            Default::default(),
+            false,
+        ),
         0,
+        1,
     );
     let deadline = Instant::now() + Duration::from_secs(3);
     let result = loop {
@@ -116,8 +122,14 @@ fn cancelling_a_failed_preload_does_not_depend_on_polling_its_error_first() {
             &client,
             "track:future".into(),
             1,
-            (48000, super::super::Policy::WithoutEffects),
+            (
+                48000,
+                super::super::Policy::WithoutEffects,
+                Default::default(),
+                false,
+            ),
             0,
+            1,
         );
         server.join().unwrap();
         assert!(next.start.is_none());

@@ -684,3 +684,30 @@ fn signed_24_bit_output_represents_full_scale_without_crossing_its_positive_limi
         assert_eq!(consumed.load(Ordering::Relaxed), 3);
     }
 }
+
+#[test]
+fn low_level_integer_output_is_dithered_without_biasing_the_signal() {
+    let n = 30000;
+    let (mut producer, mut consumer) = RingBuffer::new(n + 1);
+    for _ in 0..n {
+        producer.push([0.25 / 32768.; 2]).unwrap();
+    }
+    let signals = completed_signals();
+    signals.paused.store(false, Ordering::Release);
+    signals.volume.store(1_f32.to_bits(), Ordering::Relaxed);
+    let mut transport = super::super::transport::Transport::new(48000, Arc::default());
+    let mut spectrum = super::super::spectrum::Spectrum::new(48000);
+    let mut data = vec![0_i16; n * 2];
+    render(
+        &mut data,
+        2,
+        &mut consumer,
+        &signals,
+        &AtomicU64::new(0),
+        &mut spectrum,
+        &mut transport,
+    );
+    let mean = data.iter().map(|&x| f64::from(x)).sum::<f64>() / data.len() as f64;
+    assert!((mean - 0.25).abs() < 0.02, "mean {mean}");
+    assert!(data.iter().any(|&x| x < 0) && data.iter().any(|&x| x > 0));
+}

@@ -2,6 +2,9 @@
 //! Run `cargo run --release -p phemios-core --example audio_callback_profile`.
 //! No device is opened. This harness is excluded from behavioral test builds.
 #[cfg(not(test))]
+#[path = "../src/playback/conversion.rs"]
+mod conversion;
+#[cfg(not(test))]
 #[path = "../src/playback/spectrum.rs"]
 mod spectrum;
 #[cfg(not(test))]

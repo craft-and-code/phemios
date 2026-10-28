@@ -58,7 +58,7 @@ export function parsePreferenceBackup(raw: string): PreferenceBackup {
   const parsed = parseAccountSettings({ values: { "phemios.keep-awake": true, ...values } });
   for (const [key, allowed] of [
     ["phemios.navigation.v1", ["version", "order", "hidden", "labels"]],
-    ["phemios.audio.v1", ["crossfadeMs", "repeat", "policy", "volume"]],
+    ["phemios.audio.v1", ["crossfadeMs", "repeat", "policy", "volume", "dsp"]],
   ] as const)
     if (Object.keys(parsed[key] as object).some((field) => !allowed.some((name) => name === field)))
       throw new Error(t("Sauvegarde des préférences invalide."));

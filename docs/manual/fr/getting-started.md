@@ -27,7 +27,7 @@ npm ci
 npm run tauri dev
 ```
 
-La préparation sélectionne automatiquement la dernière version stable publiée d’[Aède](https://craft-and-code.github.io/aede/), récupère ses dépendances verrouillées et compile le moteur intégré depuis cette source exacte. Elle nécessite le réseau pendant la préparation ; la compilation utilise ensuite les dépendances verrouillées hors ligne. Aucun dépôt voisin ni installation séparée d’Aède n’est nécessaire.
+Le développement utilise la révision exacte d’Aède déjà épinglée dans Cargo.toml/Cargo.lock et compile le moteur intégré correspondant, sans sélectionner une autre version ni réécrire les manifestes. Un dépôt Git voisin peut fournir les commits non publiés ; sinon les sources épinglées sont récupérées. Les dépendances manquantes nécessitent le réseau pendant la préparation ; la compilation reste verrouillée et hors ligne. Les builds de publication sélectionnent toujours la dernière version stable publiée d’[Aède](https://craft-and-code.github.io/aede/).
 
 ## Votre première bibliothèque
 

@@ -5,14 +5,17 @@ mod cd_authority;
 mod cd_reader;
 mod cd_stream;
 mod cd_waveform;
+mod conversion;
 mod crossfade;
 mod crossfade_feedback;
 mod crossfade_mix;
 mod crossfade_source;
 mod dop_protocol;
 mod dop_stream;
+mod dsp_settings;
 mod music_clock;
 mod output;
+mod processing;
 mod protocol;
 mod queue;
 mod removal;
@@ -20,6 +23,7 @@ mod socket;
 mod spectrum;
 mod stream;
 mod transport;
+mod voice;
 use crate::network::Client;
 use output::Signals;
 use serde_json::{Value, json};
@@ -93,6 +97,7 @@ struct State {
     shuffled: bool,
     repeat: &'static str,
     crossfade_ms: u64,
+    dsp: dsp_settings::DspSettings,
     queue: Vec<usize>,
     tracks: Vec<String>,
     protected: Vec<usize>,
@@ -105,6 +110,7 @@ impl State {
             policy: self.policy,
             repeat: self.repeat,
             crossfade_ms: self.crossfade_ms,
+            dsp: self.dsp,
             error: std::mem::take(&mut self.error),
             ..State::default()
         };
@@ -194,7 +200,7 @@ impl Player {
             [0.; 24]
         };
         Ok(
-            json!({"transport":if s.policy==Policy::Dop { "dop" } else { "pcm" },"source_rate":s.dsd.as_ref().filter(|p|p.occurrence==s.index && p.reference==s.reference).map(|p|p.rate),"dop_muted":self.signals.dop_muted.load(Ordering::Acquire),"source":if s.local_cd { "cd" } else { "aede" },"cd_disc":s.cd_disc,"cd_waveform":if s.local_cd { s.cd_waveform.as_ref().filter(|wave| wave.reference == s.reference).map(|wave| wave.snapshot()) } else { None },"underrun_frames":if s.policy==Policy::Dop {0} else {self.signals.underrun_frames.load(Ordering::Relaxed)},"spectrum":spectrum,"spectrum_hz":spectrum::frequencies(),"crossfade_ms":s.crossfade_ms,"repeat":if s.repeat.is_empty() { "off" } else { s.repeat },"queue_id":s.queue_id,"shuffled":s.shuffled,"queue":s.queue,"protected_occurrences":s.protected,"seek_id":s.seek_id,"level":level,"levels":levels,"status":s.status,"reference":s.reference,"index":s.index,"total":s.total,"position_ms":s.position,"duration_ms":s.duration,"sample_rate":s.rate,"error":s.error,"history_confirmed":s.confirmed,"device":s.device,"policy":s.policy.name(),"volume":f32::from_bits(self.signals.volume.load(Ordering::Relaxed))}),
+            json!({"dsp_settings":s.dsp.value(),"transport":if s.policy==Policy::Dop { "dop" } else { "pcm" },"source_rate":s.dsd.as_ref().filter(|p|p.occurrence==s.index && p.reference==s.reference).map(|p|p.rate),"dop_muted":self.signals.dop_muted.load(Ordering::Acquire),"source":if s.local_cd { "cd" } else { "aede" },"cd_disc":s.cd_disc,"cd_waveform":if s.local_cd { s.cd_waveform.as_ref().filter(|wave| wave.reference == s.reference).map(|wave| wave.snapshot()) } else { None },"underrun_frames":if s.policy==Policy::Dop {0} else {self.signals.underrun_frames.load(Ordering::Relaxed)},"spectrum":spectrum,"spectrum_hz":spectrum::frequencies(),"crossfade_ms":s.crossfade_ms,"repeat":if s.repeat.is_empty() { "off" } else { s.repeat },"queue_id":s.queue_id,"shuffled":s.shuffled,"queue":s.queue,"protected_occurrences":s.protected,"seek_id":s.seek_id,"level":level,"levels":levels,"status":s.status,"reference":s.reference,"index":s.index,"total":s.total,"position_ms":s.position,"duration_ms":s.duration,"sample_rate":s.rate,"error":s.error,"history_confirmed":s.confirmed,"device":s.device,"policy":s.policy.name(),"volume":f32::from_bits(self.signals.volume.load(Ordering::Relaxed))}),
         )
     }
     /// Replace an explicit ordered selection after stopping its previous stream and device.
@@ -257,6 +263,11 @@ impl Player {
         let (tx, rx) = mpsc::sync_channel(32);
         let state = self.state.clone();
         let signals = self.signals.clone();
+        let dsp = self
+            .state
+            .lock()
+            .map_err(|_| "État audio indisponible.")?
+            .dsp;
         let crossfade_ms = self
             .state
             .lock()
@@ -272,6 +283,7 @@ impl Player {
             cd_disc,
             repeat,
             crossfade_ms,
+            dsp,
             status: "connecting",
             total: tracks.len(),
             index,
@@ -412,6 +424,13 @@ impl Player {
     }
     /// Narrow transport controls; unsupported values are explicit errors.
     pub fn control(&self, action: &str, value: Value) -> Result<(), String> {
+        if action == "dsp_settings" {
+            let settings = dsp_settings::DspSettings::parse(&value)?;
+            if self.dop_active()? {
+                return Err("Le DSP PCM est indisponible en DoP.".into());
+            }
+            return update(&self.state, |s| s.dsp = settings);
+        }
         if action == "mute" {
             let direct = {
                 self.state

@@ -27,7 +27,7 @@ npm ci
 npm run tauri dev
 ```
 
-Preparation automatically selects the latest published stable [Aède](https://craft-and-code.github.io/aede/) release, fetches its locked dependencies and builds the bundled engine from that exact source. It requires network access during preparation; compilation then runs locked/offline. No sibling checkout or separate Aède installation is required.
+Development resolves the exact Aède revision already pinned in Cargo.toml/Cargo.lock and builds its matching embedded engine, without selecting another release or rewriting the manifests. A sibling Git repository can supply unpublished commits; otherwise the pinned sources are fetched. Missing dependencies require network access during preparation; compilation then runs locked/offline. Release builds continue to select the latest published stable [Aède](https://craft-and-code.github.io/aede/) release.
 
 ## Your first library
 

@@ -218,8 +218,8 @@ fn synchronize(queue: &mut super::queue::Queue, state: &Mutex<State>) -> Result<
 }
 
 /// Album queues keep one output open even without effects or overlap.
-fn continuous_queue(policy: super::Policy, total: usize) -> bool {
-    policy != super::Policy::Dop && (total > 1 || matches!(policy, super::Policy::Dsp))
+fn continuous_queue(policy: super::Policy, _total: usize) -> bool {
+    policy != super::Policy::Dop
 }
 #[cfg(test)]
 #[path = "actor_tests.rs"]

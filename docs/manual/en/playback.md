@@ -20,6 +20,8 @@ Click the waveform to seek. A pointer line marks the target. Click duration to s
 
 Audio settings selects a recognized output device. Without DSP and DSP are distinct policies; bit-perfect availability depends on transport and hardware. Selecting a label cannot make a remote PCM stream bit-perfect.
 
+Desktop Settings → Playback also exposes normalization (off, per track or per album), bass, treble and preamplification. These settings apply to the next prepared library tracks in DSP mode; Without DSP, CD, DoP and HQPlayer do not use these controls. Positive tone boosts reserve headroom; positive preamplification can still cause clipping. The final integer output uses TPDF dither only for samples needing reduced precision; float output and exactly representable samples remain unchanged.
+
 Crossfade is configured in DSP mode. Mixing two tracks necessarily transforms their signal. Engine processing and output limitations belong to [Aède](https://craft-and-code.github.io/aede/docs/en/dsp/start.html). HQPlayer needs a separate installation and access to the files; Phémios does not include HQPlayer.
 
 ## DSD playback without PCM conversion

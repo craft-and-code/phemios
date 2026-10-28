@@ -16,6 +16,26 @@ pub(super) fn start(reference: &str, rate: u32, policy: super::Policy) -> Result
     }
     Ok(value)
 }
+/// Let the engine negotiate its original decoded PCM clock; device adaptation stays continuous locally.
+pub(super) fn start_native(
+    reference: &str,
+    policy: super::Policy,
+    settings: super::dsp_settings::DspSettings,
+) -> Result<String, String> {
+    let mut value: Value = serde_json::from_str(&start(reference, 48000, policy)?)
+        .map_err(|_| "Lancement PCM invalide.")?;
+    let object = value.as_object_mut().ok_or("Lancement PCM invalide.")?;
+    object.remove("sample_rate");
+    object.insert(
+        "normalize".into(),
+        json!(if policy == super::Policy::Dsp {
+            settings.normalize
+        } else {
+            "off"
+        }),
+    );
+    Ok(value.to_string())
+}
 pub(super) fn pcm(bytes: &[u8], channels: usize) -> Result<Vec<[f32; 2]>, String> {
     if !(1..=2).contains(&channels)
         || bytes.is_empty()
@@ -61,6 +81,7 @@ pub(super) fn milliseconds(value: &Value, key: &str, rate: u32) -> Result<u64, S
 #[path = "protocol_tests.rs"]
 mod tests;
 pub(super) struct Format {
+    pub rate: u32,
     pub channels: usize,
     pub epoch: u64,
     pub position: u64,
@@ -81,6 +102,7 @@ pub(super) fn format(value: &Value, reference: &str, rate: u32) -> Result<Format
         Some(milliseconds(value, "duration_ms", rate)?)
     };
     Ok(Format {
+        rate,
         channels: channels as usize,
         epoch: unsigned(value, "epoch")?,
         position: milliseconds(value, "position_ms", rate)?,

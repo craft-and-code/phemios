@@ -2395,5 +2395,16 @@
   "Volume contrôlé par le DAC en DoP": "Volume is controlled by the DAC with DoP",
   "DoP transmet uniquement le DSD64/128 non compressé mono/stéréo. Choisissez un DAC compatible ; volume au DAC, aucun DSP ni fondu. Les autres fichiers sont refusés sans repli PCM.": "DoP transmits uncompressed mono/stereo DSD64/128 only. Select a compatible DAC; control volume at the DAC, with no DSP or crossfade. Other files are refused without PCM fallback.",
   "Lecture en PCM": "PCM playback",
-  "Les modes Sans DSP et DSP convertissent le DSD en PCM. Le mode DSD via DoP conserve les bits DSD et exige une App, un moteur Aède et un DAC compatibles.": "Without DSP and DSP modes convert DSD to PCM. DSD over DoP preserves the DSD bits and requires a compatible App, Aède engine and DAC."
+  "Les modes Sans DSP et DSP convertissent le DSD en PCM. Le mode DSD via DoP conserve les bits DSD et exige une App, un moteur Aède et un DAC compatibles.": "Without DSP and DSP modes convert DSD to PCM. DSD over DoP preserves the DSD bits and requires a compatible App, Aède engine and DAC.",
+  "Traitements audio": "Audio processing",
+  "Les réglages DSP s’appliquent aux prochains titres préparés. Sans effets, ils restent désactivés.": "DSP settings apply to the next prepared tracks. They are disabled in Without effects mode.",
+  "Les corrections positives réservent de la marge. Une préamplification positive peut toutefois provoquer un écrêtage.": "Positive tone corrections reserve headroom. Positive preamplification can still cause clipping.",
+  "Normalisation": "Normalization",
+  "Désactivée": "Off",
+  "Par titre": "Per track",
+  "Par album": "Per album",
+  "Graves": "Bass",
+  "Aigus": "Treble",
+  "Préamplification": "Preamplification",
+  "Réglages DSP invalides.": "Invalid DSP settings."
 }

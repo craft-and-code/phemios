@@ -23,3 +23,8 @@ No pending changes.
 - Reuse Aède HTTP domain/account/generation views in the personal same-origin profile; retain hardware, protected-provider and supervised-playback limits.
 - Add browser JSON/CSV/text exports, private-data backups and original-file copying into a user-chosen folder where File System Access is supported. No native conversion, MTP/iPod or ejection support is implied.
 - Remove transition waveform spinners and prepare the next queue occurrence through an owner/catalogue-scoped, bounded envelope cache, without decoding the entire queue.
+
+## Native PCM processing and development
+
+- Preserve native PCM conversion and tone history across compatible library tracks, expose the existing normalization/tone/preamp settings, and use the shared TPDF quantizer for precision-reducing integer output. Keep DoP and explicit overlaps separate.
+- Prepare `npm run tauri dev` from the exact workspace audio revision and its matching embedded engine, including unpublished locally available commits, without rewriting the pins to a published release.

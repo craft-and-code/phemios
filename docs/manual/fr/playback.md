@@ -20,6 +20,8 @@ Cliquez dans la forme d’onde pour déplacer la tête de lecture. Le trait sous
 
 L’icône des réglages audio choisit la sortie, selon les périphériques reconnus. Sans DSP et DSP correspondent à des politiques distinctes ; la disponibilité du bit-perfect dépend du transport et du matériel. Un flux PCM distant ne devient pas bit-perfect par un simple choix d’étiquette.
 
+Dans l’App desktop, Paramètres → Lecture propose aussi la normalisation (désactivée, par titre ou par album), les graves, les aigus et la préamplification. Ces réglages concernent les prochains titres de bibliothèque préparés en mode DSP ; Sans DSP, CD, DoP et HQPlayer ne les utilisent pas. Les corrections positives réservent de la marge ; une préamplification positive peut toutefois provoquer un écrêtage. La sortie entière finale utilise un dither TPDF uniquement pour les échantillons dont la précision doit être réduite ; la sortie flottante et les valeurs exactement représentables restent inchangées.
+
 Le fondu entre les titres se règle en mode DSP. Mélanger deux morceaux transforme nécessairement leur signal. Les explications du moteur et les limites de sortie se trouvent chez [Aède](https://craft-and-code.github.io/aede/docs/fr/dsp/start.html). HQPlayer nécessite une installation distincte et un accès aux fichiers ; Phémios ne fournit pas HQPlayer.
 
 ## Écouter le DSD sans conversion PCM

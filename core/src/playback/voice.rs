@@ -1,0 +1,209 @@
+//! One authenticated source retains its own clock while processing uses the device clock.
+use super::{
+    Policy,
+    crossfade_mix::played,
+    crossfade_source::{Packet, Source},
+    dsp_settings::DspSettings,
+    processing::{Part, Processing},
+    protocol,
+};
+use crate::network::Client;
+use std::{
+    collections::VecDeque,
+    sync::{atomic::Ordering, mpsc::TryRecvError},
+};
+pub(super) struct Voice {
+    pub source: Source,
+    pub policy: Policy,
+    pub settings: DspSettings,
+    pub token: usize,
+    pub independent: bool,
+    pub output_rate: u32,
+    pub format: Option<protocol::Format>,
+    pub raw: VecDeque<[f32; 2]>,
+    pub frames: VecDeque<[f32; 2]>,
+    pub source_ended: bool,
+    pub started_processing: bool,
+    pub sealed: bool,
+    pub reserved: bool,
+    pub received: u64,
+    pub converted: u64,
+    pub own: Option<Processing>,
+    pub ended: bool,
+    pub failure: Option<String>,
+    pub index: usize,
+    pub start: Option<u64>,
+    pub supplied: u64,
+}
+impl Voice {
+    pub fn open(
+        client: &Client,
+        reference: String,
+        index: usize,
+        output: (u32, Policy, DspSettings, bool),
+        position: u64,
+        token: usize,
+    ) -> Self {
+        Self {
+            source: Source::open_native(client, reference, position, output.1, output.2),
+            policy: output.1,
+            settings: output.2,
+            token,
+            independent: output.3,
+            output_rate: output.0,
+            format: None,
+            raw: VecDeque::new(),
+            frames: VecDeque::new(),
+            source_ended: false,
+            started_processing: false,
+            sealed: false,
+            reserved: false,
+            received: 0,
+            converted: 0,
+            own: None,
+            ended: false,
+            failure: None,
+            index,
+            start: None,
+            supplied: 0,
+        }
+    }
+    /// Captured FIR lookahead cannot be discarded by a later queue/repeat edit.
+    pub fn superseded(&self, successor: Option<usize>) -> bool {
+        !self.reserved && Some(self.index) != successor
+    }
+    pub fn poll(&mut self) -> Result<(), String> {
+        if let Some(error) = &self.failure {
+            return Err(error.clone());
+        }
+        while self.raw.len() < 4096 && self.frames.len() < 16384 {
+            match self.source.try_recv() {
+                Ok(Ok(Packet::Format(format))) if self.format.is_none() => {
+                    self.format = Some(format)
+                }
+                Ok(Ok(Packet::Samples(frames))) if self.format.is_some() && !self.source_ended => {
+                    self.received = self
+                        .received
+                        .checked_add(frames.len() as u64)
+                        .ok_or("Longueur PCM invalide.")?;
+                    self.raw.extend(frames);
+                }
+                Ok(Ok(Packet::End)) if !self.source_ended => self.source_ended = true,
+                Ok(Err(error)) => return Err(error),
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) if self.source_ended => break,
+                Err(TryRecvError::Disconnected) => {
+                    return Err("Le flux de fondu a été interrompu.".into());
+                }
+                _ => return Err("Séquence du fondu invalide.".into()),
+            }
+        }
+        Ok(())
+    }
+    pub fn poll_preload(&mut self) -> Result<(), String> {
+        if self.start.is_some() || self.reserved {
+            return self.poll();
+        }
+        if self.failure.is_none()
+            && let Err(error) = self.poll()
+        {
+            self.failure = Some(error);
+        }
+        Ok(())
+    }
+    pub fn controls(&self) -> Result<(aede_audio::dsp::ToneControls, f32), String> {
+        if self.policy == Policy::Dsp {
+            Ok((self.settings.tone()?, self.settings.gain()?))
+        } else {
+            Ok((aede_audio::dsp::ToneControls::FLAT, 0.))
+        }
+    }
+    pub fn accept(&mut self, part: Part) -> Result<(), String> {
+        if part.token != self.token {
+            return Err("Attribution PCM incohérente.".into());
+        }
+        self.converted = self
+            .converted
+            .checked_add(part.frames.len() as u64)
+            .ok_or("Longueur PCM invalide.")?;
+        self.frames.extend(part.frames);
+        self.ended |= part.complete;
+        Ok(())
+    }
+    pub fn process_own(&mut self) -> Result<(), String> {
+        if self.format.is_none()
+            || self.failure.is_some()
+            || self.frames.len() >= 16384
+            || self.sealed
+        {
+            return Ok(());
+        }
+        let mut p = self
+            .own
+            .take()
+            .unwrap_or_else(|| Processing::new(self.output_rate));
+        let mut parts = Vec::new();
+        if !self.started_processing {
+            let (tone, gain) = self.controls()?;
+            parts.extend(p.begin(
+                self.token,
+                self.format.as_ref().ok_or("Format PCM absent.")?.rate,
+                tone,
+                gain,
+            )?);
+            self.started_processing = true;
+        }
+        if !self.raw.is_empty() {
+            let raw: Vec<_> = self.raw.drain(..self.raw.len().min(1024)).collect();
+            parts.extend(p.push(&raw)?);
+        }
+        if self.raw.is_empty() && self.source_ended {
+            parts.extend(p.end()?);
+            parts.extend(p.finish()?);
+            self.sealed = true;
+        }
+        for part in parts {
+            self.accept(part)?;
+        }
+        self.own = Some(p);
+        Ok(())
+    }
+    pub fn native_played(&self, consumed: u64) -> u64 {
+        let heard = played(consumed, self.start, self.supplied);
+        if self.ended
+            && self.start.is_some_and(|start| start <= consumed)
+            && heard == self.converted
+        {
+            return self.received;
+        }
+        let rate = self.format.as_ref().map_or(self.output_rate, |f| f.rate);
+        ((u128::from(heard) * u128::from(rate) / u128::from(self.output_rate))
+            .min(u128::from(self.received))) as u64
+    }
+    pub fn acknowledge(&self, consumed: u64) {
+        self.source
+            .clock
+            .consumed
+            .store(self.native_played(consumed), Ordering::Relaxed);
+    }
+    pub fn position(&self, consumed: u64, rate: u32) -> u64 {
+        self.format.as_ref().map_or(0, |f| f.position)
+            + played(consumed, self.start, self.supplied) * 1000 / u64::from(rate)
+    }
+    pub fn retire(&mut self) -> Result<bool, String> {
+        match self.source.retire() {
+            Err(_) if self.start.is_none() && self.supplied == 0 => Ok(true),
+            result => result,
+        }
+    }
+    pub fn finish(&mut self) -> Result<(), String> {
+        match self.source.finish() {
+            Err(_) if self.start.is_none() && self.supplied == 0 => Ok(()),
+            result => result,
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "voice_tests.rs"]
+mod tests;

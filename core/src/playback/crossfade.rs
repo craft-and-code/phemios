@@ -1,111 +1,22 @@
 //! Continuous native output; prebuffered voices never become listening history before rendering.
+#[path = "crossfade_processing.rs"]
+mod continuity;
 use super::crossfade_mix::{VoiceSlot, audible, blend, overlap, played};
-use super::crossfade_source::{Packet, Source};
 use super::output::{Output, Signals};
-use super::{Command, State, protocol, update};
+use super::processing::Processing;
+use super::voice::Voice;
+use super::{Command, State, update};
 use crate::network::Client;
-use std::collections::VecDeque;
 use std::sync::{
     Arc, Mutex,
     atomic::Ordering,
     mpsc::{Receiver, TryRecvError},
 };
 use std::time::{Duration, Instant};
-struct Voice {
-    source: Source,
-    policy: super::Policy,
-    format: Option<protocol::Format>,
-    frames: VecDeque<[f32; 2]>,
-    ended: bool,
-    failure: Option<String>,
-    index: usize,
-    start: Option<u64>,
-    supplied: u64,
-}
-impl Voice {
-    fn open(
-        client: &Client,
-        reference: String,
-        index: usize,
-        output: (u32, super::Policy),
-        position: u64,
-    ) -> Self {
-        Self {
-            source: Source::open(client, reference, output.0, position, output.1),
-            policy: output.1,
-            format: None,
-            frames: VecDeque::new(),
-            ended: false,
-            failure: None,
-            index,
-            start: None,
-            supplied: 0,
-        }
-    }
-    fn poll(&mut self) -> Result<(), String> {
-        if let Some(error) = &self.failure {
-            return Err(error.clone());
-        }
-        while self.frames.len() < 16384 {
-            match self.source.try_recv() {
-                Ok(Ok(Packet::Format(format))) if self.format.is_none() => {
-                    self.format = Some(format)
-                }
-                Ok(Ok(Packet::Samples(frames))) if self.format.is_some() && !self.ended => {
-                    self.frames.extend(frames)
-                }
-                Ok(Ok(Packet::End)) if !self.ended => self.ended = true,
-                Ok(Err(error)) => return Err(error),
-                Err(TryRecvError::Empty) => break,
-                Err(TryRecvError::Disconnected) if self.ended => break,
-                Err(TryRecvError::Disconnected) => {
-                    return Err("Le flux de fondu a été interrompu.".into());
-                }
-                _ => return Err("Séquence du fondu invalide.".into()),
-            }
-        }
-        Ok(())
-    }
-    fn poll_preload(&mut self) -> Result<(), String> {
-        // A reserved incoming voice is no longer a speculative preload:
-        // failures must interrupt the active overlap rather than time out.
-        if self.start.is_some() {
-            return self.poll();
-        }
-        if self.failure.is_none()
-            && let Err(error) = self.poll()
-        {
-            self.failure = Some(error);
-        }
-        Ok(())
-    }
-    // Cancellation must not depend on whether the mixer observed the worker's
-    // error packet first. An unplayed visit has no consumed audio to confirm.
-    fn retire(&mut self) -> Result<bool, String> {
-        match self.source.retire() {
-            Err(_) if self.start.is_none() && self.supplied == 0 => Ok(true),
-            result => result,
-        }
-    }
-    fn finish(&mut self) -> Result<(), String> {
-        match self.source.finish() {
-            Err(_) if self.start.is_none() && self.supplied == 0 => Ok(()),
-            result => result,
-        }
-    }
-    fn acknowledge(&self, consumed: u64) {
-        self.source.clock.consumed.store(
-            played(consumed, self.start, self.supplied),
-            Ordering::Relaxed,
-        );
-    }
-    fn position(&self, consumed: u64, rate: u32) -> u64 {
-        self.format.as_ref().map_or(0, |format| format.position)
-            + played(consumed, self.start, self.supplied) * 1000 / u64::from(rate)
-    }
-}
 struct Mixer<'a> {
     client: &'a Client,
+    processing: Processing,
+    next_token: usize,
     state: &'a Mutex<State>,
     signals: &'a Arc<Signals>,
     output: Output,
@@ -149,7 +60,8 @@ impl Mixer<'_> {
             VoiceSlot::Retired => self.retired.as_ref().ok_or("Voix du fondu indisponible.")?,
             VoiceSlot::Current => &self.current,
         };
-        let protected = if self.mixing.is_some()
+        let protected = if self.next.as_ref().is_some_and(|v| v.reserved)
+            || self.mixing.is_some()
             || self
                 .retired
                 .as_ref()
@@ -159,7 +71,7 @@ impl Mixer<'_> {
                 .into_iter()
                 .chain(self.next.iter())
                 .chain(self.retired.iter())
-                .filter(|voice| voice.start.is_some())
+                .filter(|voice| voice.start.is_some() || voice.reserved)
                 .map(|voice| voice.index)
                 .collect()
         } else {
@@ -223,7 +135,7 @@ impl Mixer<'_> {
         if self
             .next
             .as_ref()
-            .is_some_and(|voice| Some(voice.index) != successor)
+            .is_some_and(|voice| voice.superseded(successor))
             && let Some(mut voice) = self.next.take()
         {
             // A removed preload has no audible identity, but its confirmation
@@ -240,7 +152,9 @@ impl Mixer<'_> {
             })
         });
         if self.next.is_none()
-            && (self.current.ended || remaining.is_some_and(|value| value <= ms + 3000))
+            && (self.current.source_ended
+                || self.current.ended
+                || remaining.is_some_and(|value| value <= ms + 3000))
             && let Some(index) = successor
             && let Some(reference) = preload_reference(self.state, index)?
         {
@@ -248,9 +162,22 @@ impl Mixer<'_> {
                 self.client,
                 reference,
                 index,
-                (self.output.rate, self.policy),
+                (
+                    self.output.rate,
+                    self.policy,
+                    self.state
+                        .lock()
+                        .map_err(|_| "État audio indisponible.")?
+                        .dsp,
+                    fade_duration(self.policy, ms) > 0,
+                ),
                 0,
+                self.next_token,
             ));
+            self.next_token = self
+                .next_token
+                .checked_add(1)
+                .ok_or("Identité de piste épuisée.")?;
         }
         Ok(())
     }
@@ -301,12 +228,20 @@ impl Mixer<'_> {
         for voice in self.next.iter_mut().chain(self.retired.iter_mut()) {
             voice.finish()?;
         }
-        self.current.source.seek(
-            position,
-            played(consumed, self.current.start, self.current.supplied),
-        )?;
+        self.current
+            .source
+            .seek(position, self.current.native_played(consumed))?;
         self.current.format = None;
         self.current.frames.clear();
+        self.current.raw.clear();
+        self.current.source_ended = false;
+        self.current.started_processing = false;
+        self.current.sealed = false;
+        self.current.reserved = false;
+        self.current.received = 0;
+        self.current.converted = 0;
+        self.current.own = None;
+        self.processing = Processing::new(self.output.rate);
         self.current.ended = false;
         self.current.start = None;
         self.current.supplied = 0;
@@ -376,6 +311,7 @@ impl Mixer<'_> {
                 if let Some(next) = &mut self.next {
                     next.poll_preload()?;
                 }
+                self.process_sources()?;
             }
             if self.current.ended && self.current.frames.is_empty() {
                 if self.next.as_ref().is_some_and(|next| {
@@ -425,6 +361,8 @@ impl Mixer<'_> {
             }
             if self.mixing.is_none()
                 && let Some(next) = &mut self.next
+                && self.current.independent
+                && next.independent
                 && self.current.policy == self.policy
                 && next.policy == self.policy
                 && next.failure.is_none()
@@ -521,13 +459,21 @@ pub(super) fn stream(
         client,
         reference,
         initial.0,
-        (output.rate, policy),
+        (
+            output.rate,
+            policy,
+            state.lock().map_err(|_| "État audio indisponible.")?.dsp,
+            fade_duration(policy, ms) > 0,
+        ),
         initial.1,
+        0,
     );
     let mut mixer = Mixer {
         client,
         state,
         signals,
+        processing: Processing::new(output.rate),
+        next_token: 1,
         output,
         policy,
         current,

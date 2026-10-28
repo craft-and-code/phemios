@@ -1,8 +1,9 @@
 #[path = "output_transition.rs"]
 mod transition;
+use super::conversion::DeviceSample;
 use aede_audio::ring::{Consumer, Producer, RingBuffer};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{Device, FromSample, SampleFormat, SizedSample, StreamConfig, SupportedStreamConfig};
+use cpal::{Device, SampleFormat, StreamConfig, SupportedStreamConfig};
 use serde_json::{Value, json};
 use std::sync::{
     Arc,
@@ -129,16 +130,7 @@ pub(super) fn devices() -> Result<Value, String> {
     }
     Ok(Value::Array(rows))
 }
-fn device_sample<T: SizedSample + FromSample<f32>>(value: f32) -> T {
-    // I24's unchecked conversion cannot represent the inclusive +1 PCM endpoint.
-    let value = if T::FORMAT == SampleFormat::I24 {
-        value.min(8_388_607. / 8_388_608.)
-    } else {
-        value
-    };
-    T::from_sample(value)
-}
-fn render<T: SizedSample + FromSample<f32>>(
+fn render<T: DeviceSample>(
     output: &mut [T],
     channels: usize,
     ring: &mut Consumer<[f32; 2]>,
@@ -197,14 +189,14 @@ fn render<T: SizedSample + FromSample<f32>>(
             output_squares += f64::from(value).powi(2);
             rendered.silent_tail = value == 0.;
             rendered.audio |= !rendered.silent_tail;
-            target[0] = device_sample(value);
+            target[0] = T::from_pcm(value, &mut transport.quantizer);
         } else {
             output_squares +=
                 f64::from(audible[0] * gain).powi(2) + f64::from(audible[1] * gain).powi(2);
             rendered.silent_tail = audible.iter().all(|value| value * gain == 0.);
             rendered.audio |= !rendered.silent_tail;
-            target[0] = device_sample(audible[0] * gain);
-            target[1] = device_sample(audible[1] * gain);
+            target[0] = T::from_pcm(audible[0] * gain, &mut transport.quantizer);
+            target[1] = T::from_pcm(audible[1] * gain, &mut transport.quantizer);
         }
     }
     // Publish this block before acknowledging a reset: no old-epoch frame may

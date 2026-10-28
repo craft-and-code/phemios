@@ -4,6 +4,9 @@ import { interfacePreferences, interfaceProfileIdentity } from "./account-prefer
 import {
   audioPreferenceKey,
   defaultAudioPreferences,
+  defaultDspSettings,
+  parseDspSettings,
+  type DspSettings,
   parseAudioPreferences,
   type AudioPreferences,
 } from "./audio-preferences";
@@ -62,16 +65,20 @@ export function createPlayback(
     [policy, setPolicy] = createSignal("without-effects");
   const [discTarget, setDiscTarget] = createSignal<CdDisc>();
   const [audio, setAudio] = createSignal<AudioPreferences>({ ...defaultAudioPreferences });
+  const [dsp, setDsp] = createSignal<DspSettings>({ ...defaultDspSettings });
   const [crossfade, setCrossfade] = createSignal(defaultAudioPreferences.crossfadeMs);
   let audibleVolume = 0.5,
     volumeRevision = 0,
     volumeLifetime = 0,
+    appliedDsp = { ...defaultDspSettings },
     appliedCrossfade = defaultAudioPreferences.crossfadeMs,
     appliedRepeat = defaultAudioPreferences.repeat;
   function restoreAudio() {
     try {
       const next = parseAudioPreferences(interfacePreferences.getItem(audioPreferenceKey));
       setAudio(next);
+      appliedDsp = next.dsp ?? { ...defaultDspSettings };
+      setDsp(appliedDsp);
       appliedRepeat = next.repeat;
       appliedCrossfade = next.crossfadeMs;
       setCrossfade(appliedCrossfade);
@@ -100,6 +107,12 @@ export function createPlayback(
       if (epoch !== generation) return;
       await playbackControl("mute", state().dop_muted ?? false);
       return;
+    }
+    if (nativeReady() && !isCd()) {
+      await writeDsp.settled();
+      if (epoch !== generation) return;
+      await playbackControl("dsp_settings", appliedDsp);
+      if (epoch !== generation) return;
     }
     await playbackControl("crossfade", appliedCrossfade);
     if (epoch !== generation) return;
@@ -139,6 +152,37 @@ export function createPlayback(
       }
     },
   );
+  const writeDsp = createAudioSettingQueue<DspSettings>(
+    audioSettingScope,
+    async (settings, current, pending) => {
+      try {
+        if (ready() && nativeReady() && device() !== "@hqplayer" && !isCd() && policy() !== "dop")
+          await playbackControl("dsp_settings", settings);
+        if (current()) {
+          appliedDsp = settings;
+          if (!pending()) setDsp(settings);
+          saveAudio({ ...audio(), dsp: settings });
+        }
+      } catch (failure) {
+        if (current() && !pending()) {
+          setDsp(appliedDsp);
+          setError(message(failure));
+        }
+      }
+    },
+  );
+  async function chooseDsp(next: DspSettings) {
+    if (busy() || !nativeReady() || isCd() || policy() === "dop" || device() === "@hqplayer")
+      return;
+    try {
+      setError("");
+      const valid = parseDspSettings(next);
+      setDsp(valid);
+      await writeDsp(valid);
+    } catch (failure) {
+      setError(message(failure));
+    }
+  }
   async function chooseCrossfade(ms: number) {
     if (busy()) return;
     try {
@@ -199,6 +243,7 @@ export function createPlayback(
         }
         await writeCrossfade.settled();
         await writeVolume.settled();
+        await writeDsp.settled();
         if (epoch !== generation) return;
         if (
           ["playing", "paused", "connecting"].includes(state().status) ||
@@ -904,6 +949,8 @@ export function createPlayback(
     cancel();
     const epoch = generation;
     appliedRepeat = audio().repeat;
+    appliedDsp = audio().dsp ?? { ...defaultDspSettings };
+    setDsp(appliedDsp);
     appliedCrossfade = audio().crossfadeMs;
     setCrossfade(appliedCrossfade);
     batch(() => {
@@ -960,6 +1007,8 @@ export function createPlayback(
     cancel();
     setBusy(false);
     appliedRepeat = audio().repeat;
+    appliedDsp = audio().dsp ?? { ...defaultDspSettings };
+    setDsp(appliedDsp);
     appliedCrossfade = audio().crossfadeMs;
     setCrossfade(appliedCrossfade);
     batch(() => {
@@ -1087,6 +1136,8 @@ export function createPlayback(
     isDop: () => policy() === "dop",
     choosePolicy,
     chooseCrossfade,
+    dsp,
+    chooseDsp,
     crossfade,
     toggleMute,
     state,

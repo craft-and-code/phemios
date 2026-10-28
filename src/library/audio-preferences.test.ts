@@ -30,3 +30,16 @@ it("migrates old audio preferences and rejects invalid retained volumes", () => 
   for (const volume of [-0.1, 1.01, "0.5", null])
     expect(() => parseAudioPreferences(JSON.stringify({ ...old, volume }))).toThrow();
 });
+
+it("retains validated DSP profiles while accepting older profiles without DSP settings", () => {
+  const profile = { normalize: "track", bass: 6, treble: -3, preamp: -2 };
+  const base = { crossfadeMs: 0, repeat: "off", policy: "dsp", volume: 0.5 };
+  expect(parseAudioPreferences(JSON.stringify({ ...base, dsp: profile })).dsp).toEqual(profile);
+  for (const dsp of [
+    { ...profile, bass: 13 },
+    { ...profile, normalize: "auto" },
+    { ...profile, unknown: true },
+    null,
+  ])
+    expect(() => parseAudioPreferences(JSON.stringify({ ...base, dsp }))).toThrow();
+});

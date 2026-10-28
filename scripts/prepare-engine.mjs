@@ -2,14 +2,17 @@ import { mkdirSync, copyFileSync, chmodSync, writeFileSync, readFileSync } from 
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { prepareAudioSource, runCommand, selectedRelease } from "./audio-source.mjs";
+import { prepareDevelopmentAudioSource } from "./development-audio-source.mjs";
 import { requireEngineVersions } from "./engine-policy.mjs";
 
-/** The embedded executable and client PCM primitives come from one selected stable source. */
+/** The embedded executable and client PCM primitives come from one exact selected source. */
 export async function prepareEngine({
   root = resolve(import.meta.dirname, ".."),
   env = process.env,
   run = runCommand,
   prepare = prepareAudioSource,
+  development = false,
+  prepareDevelopment = prepareDevelopmentAudioSource,
 } = {}) {
   if (env.PHEMIOS_AEDE_BINARY || env.PHEMIOS_AEDE_SOURCE)
     throw new Error(
@@ -18,8 +21,13 @@ export async function prepareEngine({
   const release = env.AEDE_AUDIO_RELEASE
     ? selectedRelease(JSON.parse(env.AEDE_AUDIO_RELEASE))
     : undefined;
-  const selected = await prepare({ root, release, engine: true, run });
-  const triple = run("rustc", ["-vV"], root)
+  if (development && release)
+    throw new Error("A development pin cannot also select a stable release.");
+  const selected = development
+    ? await prepareDevelopment({ root, run, env })
+    : await prepare({ root, release, engine: true, run });
+  const execute = (command, args, cwd) => run(command, args, cwd, selected.environment ?? {});
+  const triple = execute("rustc", ["-vV"], root)
     .split("\n")
     .find((line) => line.startsWith("host: "))
     ?.slice(6);
@@ -27,7 +35,7 @@ export async function prepareEngine({
   const extension = process.platform === "win32" ? ".exe" : "";
   // A host sidecar must not reuse an old binary when Cargo configuration redirects artifacts.
   const target = join(selected.source, "target");
-  run(
+  execute(
     "cargo",
     [
       "build",
@@ -44,9 +52,9 @@ export async function prepareEngine({
     selected.source,
   );
   const binary = join(target, triple, "release", `aede${extension}`);
-  const versions = JSON.parse(run(binary, ["--version", "--json"], root));
+  const versions = JSON.parse(execute(binary, ["--version", "--json"], root));
   if (versions.aede !== selected.version)
-    throw new Error("The embedded engine does not match the selected stable Aède version.");
+    throw new Error("The embedded engine does not match the selected Aède version.");
   requireEngineVersions(
     versions,
     JSON.parse(readFileSync(join(root, "engines.required.json"), "utf8")),
@@ -64,7 +72,9 @@ export async function prepareEngine({
     }),
   );
   if (process.platform !== "win32") chmodSync(output, 0o755);
-  console.log(`[Phémios] Stable Aède ${selected.tag} prepared for ${triple}.`);
+  console.log(
+    `[Phémios] ${selected.development ? `Development Aède ${selected.revision}` : `Stable Aède ${selected.tag}`} prepared for ${triple}.`,
+  );
   return selected;
 }
 

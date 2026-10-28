@@ -1,6 +1,6 @@
 import { DisplayAwakeSettings } from "../components/DisplayAwakeSettings";
 import { Feedback } from "../components/Feedback";
-import { createSignal, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { t } from "../i18n";
 import { Icon } from "../components/Icon";
 import { connectHqPlayer, disconnectHqPlayer, isNative } from "../platform/desktop";
@@ -70,6 +70,74 @@ export function SettingsPlayback() {
         error={library.displayAwake.error()}
         onChange={library.displayAwake.setEnabled}
       />
+      <Show when={isNative()}>
+        <section class="settings-card">
+          <h2>{t("Traitements audio")}</h2>
+          <p class="muted">
+            {t(
+              "Les réglages DSP s’appliquent aux prochains titres préparés. Sans effets, ils restent désactivés.",
+            )}
+          </p>
+          <p class="muted">
+            {t(
+              "Les corrections positives réservent de la marge. Une préamplification positive peut toutefois provoquer un écrêtage.",
+            )}
+          </p>
+          <label>
+            {t("Normalisation")}
+            <select
+              value={library.player.dsp().normalize}
+              disabled={
+                library.player.busy() ||
+                library.player.policy() !== "dsp" ||
+                library.player.isCd() ||
+                library.player.device() === "@hqplayer"
+              }
+              onChange={(e) => {
+                const normalize = e.currentTarget.value;
+                if (normalize === "off" || normalize === "track" || normalize === "album")
+                  void library.player.chooseDsp({ ...library.player.dsp(), normalize });
+              }}
+            >
+              <option value="off">{t("Désactivée")}</option>
+              <option value="track">{t("Par titre")}</option>
+              <option value="album">{t("Par album")}</option>
+            </select>
+          </label>
+          <For
+            each={[
+              { key: "bass" as const, label: "Graves" },
+              { key: "treble" as const, label: "Aigus" },
+              { key: "preamp" as const, label: "Préamplification" },
+            ]}
+          >
+            {(item) => (
+              <label>
+                {t(item.label)} · {library.player.dsp()[item.key]} dB
+                <input
+                  type="range"
+                  min="-12"
+                  max="12"
+                  step="0.5"
+                  value={library.player.dsp()[item.key]}
+                  disabled={
+                    library.player.busy() ||
+                    library.player.policy() !== "dsp" ||
+                    library.player.isCd() ||
+                    library.player.device() === "@hqplayer"
+                  }
+                  onChange={(e) =>
+                    void library.player.chooseDsp({
+                      ...library.player.dsp(),
+                      [item.key]: Number(e.currentTarget.value),
+                    })
+                  }
+                />
+              </label>
+            )}
+          </For>
+        </section>
+      </Show>
       <section class="settings-card">
         <h2>{t("Fondu entre les morceaux")}</h2>
         <label>

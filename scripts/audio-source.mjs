@@ -20,13 +20,14 @@ const sha = /^[0-9a-f]{40}$/;
 const tag = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 /** Execute argument arrays without a shell; subprocess output never selects another source. */
-export function runCommand(command, args, cwd) {
+export function runCommand(command, args, cwd, environment = {}) {
   const result = spawnSync(command, args, {
     cwd,
+    env: { ...process.env, ...environment },
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
     timeout: 600_000,
-    maxBuffer: 2 * 1024 * 1024,
+    maxBuffer: 16 * 1024 * 1024,
   });
   if (result.error || result.status !== 0)
     throw new Error(`${command} failed during stable audio preparation.`);

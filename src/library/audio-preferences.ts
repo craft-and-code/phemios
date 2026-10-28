@@ -1,6 +1,34 @@
 import { t } from "../i18n";
 export const audioPreferenceKey = "phemios.audio.v1";
+export interface DspSettings {
+  normalize: "off" | "track" | "album";
+  bass: number;
+  treble: number;
+  preamp: number;
+}
+export const defaultDspSettings: DspSettings = {
+  normalize: "album",
+  bass: 0,
+  treble: 0,
+  preamp: 0,
+};
+/** Validate the complete native music profile before saving or sending it. */
+export function parseDspSettings(value: unknown): DspSettings {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw Error(t("Réglages DSP invalides."));
+  const v = value as DspSettings;
+  if (
+    Object.keys(v).some((k) => !["normalize", "bass", "treble", "preamp"].includes(k)) ||
+    !["off", "track", "album"].includes(v.normalize) ||
+    [v.bass, v.treble, v.preamp].some(
+      (n) => typeof n !== "number" || !Number.isFinite(n) || n < -12 || n > 12,
+    )
+  )
+    throw Error(t("Réglages DSP invalides."));
+  return { normalize: v.normalize, bass: v.bass, treble: v.treble, preamp: v.preamp };
+}
 export interface AudioPreferences {
+  dsp?: DspSettings;
   volume: number;
   crossfadeMs: number;
   repeat: "off" | "one" | "all";
@@ -36,5 +64,6 @@ export function parseAudioPreferences(raw: string | null): AudioPreferences {
     repeat: value.repeat,
     policy: value.policy,
     volume: value.volume ?? 0.5,
+    ...(value.dsp === undefined ? {} : { dsp: parseDspSettings(value.dsp) }),
   };
 }
