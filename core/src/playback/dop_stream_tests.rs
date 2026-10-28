@@ -7,6 +7,7 @@ struct Record {
     opens: Mutex<Vec<wire::Header>>,
     closed: AtomicBool,
     muted: AtomicBool,
+    paused: AtomicBool,
     completed: AtomicBool,
 }
 struct Mock {
@@ -43,7 +44,7 @@ impl Sink for Mock {
     }
     fn poll(&mut self, current: &dyn Fn() -> Result<(), String>) -> Result<Snapshot, String> {
         current()?;
-        if self.eof {
+        if self.eof && !self.record.paused.load(Ordering::Acquire) {
             self.consumed = self.supplied;
             self.polls += 1;
             if self.polls >= self.complete_after {
@@ -64,7 +65,7 @@ impl Sink for Mock {
             completed: self.eof
                 && self.record.completed.load(Ordering::Acquire)
                 && self.consumed == self.header.frames(),
-            paused: false,
+            paused: self.record.paused.load(Ordering::Acquire),
             muted: self.record.muted.load(Ordering::Relaxed),
             error: None,
         }
@@ -72,7 +73,15 @@ impl Sink for Mock {
     fn consumed(&self) -> u64 {
         self.consumed
     }
-    fn pause(&self) {}
+    fn is_admitted(&self) -> bool {
+        true
+    }
+    fn pause(&self) {
+        self.record.paused.store(true, Ordering::Release);
+    }
+    fn resume(&self) {
+        self.record.paused.store(false, Ordering::Release);
+    }
     fn mute(&self, value: bool) {
         self.record.muted.store(value, Ordering::Relaxed);
     }
@@ -682,4 +691,188 @@ fn a_failed_confirmation_after_final_ack_preserves_the_error_without_a_late_stop
     assert!(late.is_empty(), "{late:?}");
     assert!(!state.lock().unwrap().confirmed);
     assert!(record.closed.load(Ordering::Acquire));
+}
+
+struct PreparingControl {
+    sink: Mock,
+    polls: u32,
+    admitted: bool,
+    held: AtomicBool,
+    signals: Arc<Signals>,
+    command: Option<(mpsc::SyncSender<Command>, Command)>,
+}
+impl Sink for PreparingControl {
+    fn write(&mut self, words: &[Payload]) -> Result<usize, String> {
+        self.sink.write(words)
+    }
+    fn finish(&mut self) -> Result<(), String> {
+        self.sink.finish()
+    }
+    fn poll(&mut self, current: &dyn Fn() -> Result<(), String>) -> Result<Snapshot, String> {
+        if self.sink.eof {
+            self.polls += 1;
+            self.admitted = self.polls >= 3;
+            if self.admitted
+                && let Some((sender, command)) = self.command.take()
+            {
+                // Player::control/stop sets this immediate flag while the actor
+                // is still in native preparation and retains its old identity.
+                self.signals.paused.store(true, Ordering::Release);
+                sender.send(command).unwrap();
+            }
+            current()?;
+            if self.admitted && !self.held.load(Ordering::Acquire) {
+                self.sink.consumed = self.sink.supplied;
+            }
+        }
+        Ok(self.sink.snapshot())
+    }
+    fn snapshot(&self) -> Snapshot {
+        self.sink.snapshot()
+    }
+    fn consumed(&self) -> u64 {
+        self.sink.consumed()
+    }
+    fn is_admitted(&self) -> bool {
+        self.admitted
+    }
+    fn pause(&self) {
+        self.held.store(true, Ordering::Release);
+    }
+    fn resume(&self) {
+        self.held.store(false, Ordering::Release);
+    }
+    fn mute(&self, value: bool) {
+        self.sink.mute(value);
+    }
+    fn close(&mut self) -> Result<(), String> {
+        self.sink.close()
+    }
+}
+#[test]
+fn a_control_during_native_preparation_cannot_admit_original_words_before_retirement() {
+    for action in ["stop", "pause", "next", "output"] {
+        let (tx, rx) = mpsc::sync_channel(4);
+        let delivered = Arc::new(Mutex::new(None));
+        let seen = delivered.clone();
+        let (client, peer) = serve(move |mut socket| {
+            text(&mut socket);
+            announce(&mut socket, header(2822400, 1, 33, 0, 0));
+            socket
+                .send(Message::Binary(vec![1, 0, 2, 0, 3, 0].into()))
+                .unwrap();
+            announce(&mut socket, json!({"type":"eof", "epoch":0, "frames":3}));
+            loop {
+                let command = text(&mut socket);
+                if command["type"] == "stop" {
+                    *seen.lock().unwrap() = command["frames"].as_u64();
+                    break;
+                }
+                assert_eq!(command["type"], "ack");
+            }
+            announce(&mut socket, json!({"type":"saved"}));
+            socket.close(None).unwrap();
+        });
+        let signals = Arc::new(Signals::default());
+        let shared = signals.clone();
+        let record = Arc::new(Record::default());
+        let result = run_with(
+            &client,
+            "track:dsd",
+            0,
+            "@dop/coreaudio:test",
+            &rx,
+            &state(),
+            &signals,
+            move |header, _| {
+                Ok(Box::new(PreparingControl {
+                    sink: mock(header, record.clone()),
+                    polls: 0,
+                    admitted: false,
+                    held: AtomicBool::new(false),
+                    signals: shared.clone(),
+                    command: Some((
+                        tx.clone(),
+                        match action {
+                            "pause" => Command::Pause,
+                            "next" => Command::Next,
+                            "output" => Command::Output("@dop/coreaudio:next".into()),
+                            _ => Command::Stop,
+                        },
+                    )),
+                }))
+            },
+        );
+        peer.join().unwrap();
+        assert!(
+            matches!(result, Ok(Some(_))),
+            "{action}: {:?}",
+            result.err()
+        );
+        assert_eq!(
+            *delivered.lock().unwrap(),
+            Some(0),
+            "{action}: programme escaped before retirement"
+        );
+    }
+}
+
+#[test]
+fn a_runtime_seek_releases_the_new_visit_after_admission_despite_the_retained_control_flag() {
+    let (tx, rx) = mpsc::sync_channel(4);
+    let _commands = tx.clone();
+    let record = Arc::new(Record::default());
+    let observed = record.clone();
+    let signals = Arc::new(Signals::default());
+    let controls = signals.clone();
+    let (client, peer) = serve(move |mut socket| {
+        text(&mut socket);
+        announce(&mut socket, header(2822400, 1, 100, 0, 0));
+        socket
+            .send(Message::Binary(vec![1, 0, 2, 0].into()))
+            .unwrap();
+        let until = Instant::now() + Duration::from_secs(2);
+        while observed.words.lock().unwrap().len() < 2 {
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        // Player.seek retains this PCM callback flag until its new format.
+        // Native DoP must use command ownership, not latch that old flag.
+        controls.paused.store(true, Ordering::Release);
+        tx.send(Command::Seek(0, 42)).unwrap();
+        socket.send(Message::Ping(vec![1].into())).unwrap();
+        assert_eq!(
+            text(&mut socket),
+            json!({"type":"seek", "epoch":0, "frames":0, "position_ms":0})
+        );
+        announce(
+            &mut socket,
+            json!({"type":"reset", "epoch":1, "position_samples":0, "position_ms":0}),
+        );
+        assert_eq!(text(&mut socket), json!({"type":"reset_ack", "epoch":1}));
+        announce(&mut socket, header(2822400, 1, 100, 0, 1));
+        socket
+            .send(Message::Binary(
+                vec![3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0].into(),
+            ))
+            .unwrap();
+        finish(&mut socket, 1, 7);
+    });
+    let capture = record.clone();
+    let state = state();
+    let result = run_with(
+        &client,
+        "track:dsd",
+        0,
+        "@dop/coreaudio:test",
+        &rx,
+        &state,
+        &signals,
+        move |header, _| Ok(Box::new(mock(header, capture.clone()))),
+    );
+    peer.join().unwrap();
+    assert!(matches!(result, Ok(None)), "{:?}", result.err());
+    assert_eq!(record.opens.lock().unwrap().len(), 2);
+    assert_eq!(state.lock().unwrap().seek_id, 42);
+    assert!(state.lock().unwrap().confirmed);
 }

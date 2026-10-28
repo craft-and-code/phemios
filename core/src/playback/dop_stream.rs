@@ -28,7 +28,9 @@ trait Sink {
     fn poll(&mut self, current: &dyn Fn() -> Result<(), String>) -> Result<Snapshot, String>;
     fn snapshot(&self) -> Snapshot;
     fn consumed(&self) -> u64;
+    fn is_admitted(&self) -> bool;
     fn pause(&self);
+    fn resume(&self);
     fn mute(&self, value: bool);
     fn close(&mut self) -> Result<(), String>;
 }
@@ -48,8 +50,14 @@ impl Sink for StreamOutput {
     fn consumed(&self) -> u64 {
         self.consumed_frames()
     }
+    fn is_admitted(&self) -> bool {
+        StreamOutput::is_admitted(self)
+    }
     fn pause(&self) {
         StreamOutput::pause(self);
+    }
+    fn resume(&self) {
+        StreamOutput::resume(self);
     }
     fn mute(&self, value: bool) {
         self.set_muted(value);
@@ -263,6 +271,24 @@ fn run_with(
                     }
                 }
                 let snapshot = sink.poll(&current)?;
+                // Preparation can finish between command polls. Keep its
+                // initial pause until admission, and process any intervening
+                // command before releasing words or sending the final ACK.
+                if terminal_command.is_none() && deferred.is_none() {
+                    match commands.try_recv() {
+                        Ok(command) => deferred = Some(command),
+                        Err(mpsc::TryRecvError::Disconnected) => deferred = Some(Command::Stop),
+                        Err(mpsc::TryRecvError::Empty) => {}
+                    }
+                    if deferred.is_some() {
+                        sink.pause();
+                        continue;
+                    }
+                }
+                if terminal_command.is_none() && sink.is_admitted() {
+                    sink.mute(signals.dop_muted.load(Ordering::Acquire));
+                    sink.resume();
+                }
                 let consumed = sink.consumed();
                 publish(state, snapshot.clone(), reference, occurrence)?;
                 if header.is_some_and(|header| snapshot.position_samples > header.position_samples)
@@ -347,7 +373,9 @@ fn run_with(
                                 seek_sent = true;
                             } else if !seeking {
                                 current()?;
-                                output = Some(factory(next, device)?);
+                                let prepared = factory(next, device)?;
+                                prepared.pause();
+                                output = Some(prepared);
                                 header = Some(next);
                                 update(state, |s| {
                                     s.status = "connecting";
