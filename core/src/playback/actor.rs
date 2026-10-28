@@ -57,7 +57,11 @@ pub(super) fn run(
                     disc, &reference, position, &device, &commands, state, signals, denied,
                 )
             } else if let Source::Remote(client) = &source {
-                if continuous_queue(
+                if policy == super::Policy::Dop {
+                    super::dop_stream::stream(
+                        client, &reference, position, &device, &commands, state, signals,
+                    )
+                } else if continuous_queue(
                     policy,
                     state.lock().map_err(|_| "État audio indisponible.")?.total,
                 ) {
@@ -96,6 +100,7 @@ pub(super) fn run(
                         true,
                     ) {
                         position = 0;
+                        update(state, |s| s.dsd = None)?;
                         continue;
                     }
                     update(state, |s| s.status = "ended")?;
@@ -114,6 +119,7 @@ pub(super) fn run(
         synchronize(&mut queue, state)?;
         match action {
             Command::Jump(value) => {
+                update(state, |s| s.dsd = None)?;
                 if !queue.jump(value) {
                     return Err("Position de file invalide.".into());
                 }
@@ -131,6 +137,7 @@ pub(super) fn run(
                         return Ok(());
                     }
                     Ok(super::removal::Outcome::Advance(next)) => {
+                        update(state, |s| s.dsd = None)?;
                         position = 0;
                         queue.jump(next);
                         synchronize(&mut queue, state)?;
@@ -164,10 +171,12 @@ pub(super) fn run(
                 if state.lock().map_err(|_| "État audio indisponible.")?.status == "ended" {
                     queue.first();
                     position = 0;
+                    update(state, |s| s.dsd = None)?;
                 }
                 paused = false;
             }
             Command::Next => {
+                update(state, |s| s.dsd = None)?;
                 if queue.advance(
                     state.lock().map_err(|_| "État audio indisponible.")?.repeat,
                     false,
@@ -180,6 +189,7 @@ pub(super) fn run(
                 }
             }
             Command::Previous => {
+                update(state, |s| s.dsd = None)?;
                 if position <= 3000 {
                     queue.previous();
                 }
@@ -190,6 +200,7 @@ pub(super) fn run(
                 position = value;
                 update(state, |s| {
                     s.position = position;
+                    s.dsd = None;
                     s.seek_id = ticket;
                 })?;
             }
@@ -208,7 +219,7 @@ fn synchronize(queue: &mut super::queue::Queue, state: &Mutex<State>) -> Result<
 
 /// Album queues keep one output open even without effects or overlap.
 fn continuous_queue(policy: super::Policy, total: usize) -> bool {
-    total > 1 || matches!(policy, super::Policy::Dsp)
+    policy != super::Policy::Dop && (total > 1 || matches!(policy, super::Policy::Dsp))
 }
 #[cfg(test)]
 #[path = "actor_tests.rs"]

@@ -1,5 +1,7 @@
 # Native PCM continuity and resource boundaries
 
+The explicit [original DSD/DoP route](dsd-dop.md) has separate framing, native admission and history clocks. The PCM gapless and metering contract below does not apply to that output.
+
 Phémios consumes Aède PCM through a fixed-capacity ring. CPAL owns its consumer; the socket actor or DSP crossfade mixer owns its producer. The device callback performs no allocation, lock, network operation, logging or thread join. Audio format selection remains explicit and limited to supported mono/stereo output at 8–192 kHz.
 
 ## Scheduling reserve and consumption evidence

@@ -8,11 +8,11 @@ The current DSP mode requests album loudness normalization; bass and treble stay
 
 In the desktop App, library queues preload the next track and retain a continuous audio output on compatible formats and outputs. Tracks can follow one another without added silence, including in Without DSP mode. Gapless playback does not mix two tracks: crossfade is a separate setting.
 
-Silence already present in a file remains audible. Continuity also depends on formats, file availability and the selected output; this support does not automatically extend to browser playback, audio CDs, HQPlayer or every network device.
+Silence already present in a file remains audible. Continuity also depends on formats, file availability and the selected output; this support does not automatically extend to DSD over DoP, browser playback, audio CDs, HQPlayer or every network device.
 
 ## Essential controls
 
-Play/pause, previous, next and Stop control the active source. Space starts or pauses audio outside editing fields and dialogs. Click the speaker to mute or unmute; volume remains adjustable before playback and its level is retained.
+Play/pause, previous, next and Stop control the active source. Space starts or pauses audio outside editing fields, dialogs and focused interactive controls. On a focused button or link, Space retains that control’s own action. Click the speaker to mute or unmute; volume remains adjustable before playback and its level is retained.
 
 Click the waveform to seek. A pointer line marks the target. Click duration to switch between total and remaining time. Live radio has no recorded-track seeking.
 
@@ -21,6 +21,14 @@ Click the waveform to seek. A pointer line marks the target. Click duration to s
 Audio settings selects a recognized output device. Without DSP and DSP are distinct policies; bit-perfect availability depends on transport and hardware. Selecting a label cannot make a remote PCM stream bit-perfect.
 
 Crossfade is configured in DSP mode. Mixing two tracks necessarily transforms their signal. Engine processing and output limitations belong to [Aède](https://craft-and-code.github.io/aede/docs/en/dsp/start.html). HQPlayer needs a separate installation and access to the files; Phémios does not include HQPlayer.
+
+## DSD playback without PCM conversion
+
+In an updated desktop App, select **DSD over DoP · compatible DAC required**, refresh outputs, then explicitly choose your DAC. Aède must also be updated and restarted. This choice belongs to the current Phémios process; it does not synchronize to a browser or another machine.
+
+This route carries the original bits of uncompressed mono/stereo DSD64/128 DSF/DFF files. The DAC must recognize DoP and accept a 176,400 or 352,800 Hz carrier. The footer distinguishes the DSD source clock from this carrier. Adjust volume at the DAC; Mute sends framed DSD silence. DSP, normalization and crossfade remain unavailable. Other formats, levels or channel counts are refused, with no automatic PCM fallback.
+
+**Without DSP** and **DSP** retain PCM listening. Browser playback, CDs/CUE images, radios and podcasts do not use the DoP output. A DSD queue opens an output per track; uninterrupted transitions are not qualified on this route. Driver and hardware compatibility require verification on each system; selecting the mode does not certify the DAC.
 
 ## Retrieve lyrics
 

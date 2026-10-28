@@ -6,6 +6,7 @@ import { DurationToggle } from "./DurationToggle";
 import { PlayerTransport } from "./PlayerTransport";
 import { playbackToggleAction, repeatDisabled } from "../navigation/contextual-play";
 import { playbackDisplay } from "../library/playback-display";
+import { playbackTransport } from "../library/playback-transport";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { WaveformSeek } from "./WaveformSeek";
 import { PlayingFavourite } from "./PlayingFavourite";
@@ -32,6 +33,8 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
   const position = player.seekPosition;
   const displayed = () => playbackDisplay(player.current(), state(), player.queue());
   const cover = () => displayed()?.album;
+  const direct = () => player.policy() === "dop";
+  const muted = () => (direct() ? (state().dop_muted ?? false) : state().volume === 0);
   const active = () => ["playing", "paused"].includes(state().status);
   const timelineVisible = () => ["playing", "paused", "connecting"].includes(state().status);
   const toggleAction = () => playbackToggleAction(state().status);
@@ -113,6 +116,9 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
             {player.current() ? "· " : ""}
             <Show when={player.current() || !displayed()}>{status()}</Show>
           </small>
+          <Show when={playbackTransport(state())}>
+            {(transport) => <small>{transport()}</small>}
+          </Show>
           <Show when={issue()}>
             <small class="playback-error" role="alert" title={issue()}>
               {issue()}
@@ -291,7 +297,11 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
                   }}
                   onChange={(value) => void player.chooseOutput(value)}
                   options={[
-                    { value: "", label: t("Sortie système") },
+                    {
+                      value: "",
+                      label: t(direct() ? "Choisir un DAC compatible DoP" : "Sortie système"),
+                      disabled: direct(),
+                    },
                     ...player.outputs().map((output) => ({
                       value: output.id,
                       label: output.name + (output.default ? t(" (par défaut)") : ""),
@@ -331,6 +341,11 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
                 options={[
                   { value: "hqplayer", label: t("Traitement HQPlayer"), disabled: true },
                   { value: "without-effects", label: t("Sans DSP") },
+                  {
+                    value: "dop",
+                    label: t("DSD via DoP · DAC compatible requis"),
+                    disabled: webEnabled(),
+                  },
                   { value: "dsp", label: t("DSP · normalisation album"), disabled: webEnabled() },
                   {
                     value: "bit-perfect",
@@ -341,9 +356,20 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
               />
             </label>
             <Show
-              when={["playing", "paused", "connecting"].includes(state().status) && !player.isCd()}
+              when={
+                !direct() &&
+                ["playing", "paused", "connecting"].includes(state().status) &&
+                !player.isCd()
+              }
             >
               <small>{t("Mode appliqué aux prochains titres, sans interrompre la lecture.")}</small>
+            </Show>
+            <Show when={direct()}>
+              <small>
+                {t(
+                  "DoP transmet uniquement le DSD64/128 non compressé mono/stéréo. Choisissez un DAC compatible ; volume au DAC, aucun DSP ni fondu. Les autres fichiers sont refusés sans repli PCM.",
+                )}
+              </small>
             </Show>
             <label>
               {t("Fondu entre les titres")} · {player.crossfade() / 1000} s
@@ -373,11 +399,11 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
         </details>
         <button
           class="speaker-button"
-          aria-label={state().volume === 0 ? t("Rétablir le son") : t("Couper le son")}
-          aria-pressed={state().volume === 0}
+          aria-label={muted() ? t("Rétablir le son") : t("Couper le son")}
+          aria-pressed={muted()}
           onClick={() => void player.toggleMute()}
         >
-          <Icon name={state().volume === 0 ? "muted" : "volume"} />
+          <Icon name={muted() ? "muted" : "volume"} />
         </button>
         <input
           type="range"
@@ -386,6 +412,8 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
           step="0.01"
           value={state().volume}
           aria-label={t("Volume")}
+          disabled={direct()}
+          title={direct() ? t("Volume contrôlé par le DAC en DoP") : undefined}
           onInput={(e) => void player.volume(Number(e.currentTarget.value))}
         />
       </div>

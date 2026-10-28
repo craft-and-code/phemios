@@ -9,6 +9,8 @@ mod crossfade;
 mod crossfade_feedback;
 mod crossfade_mix;
 mod crossfade_source;
+mod dop_protocol;
+mod dop_stream;
 mod output;
 mod protocol;
 mod queue;
@@ -45,12 +47,14 @@ pub(super) enum Policy {
     #[default]
     WithoutEffects,
     Dsp,
+    Dop,
 }
 impl Policy {
     fn parse(value: &str) -> Result<Self, String> {
         match value {
             "without-effects" => Ok(Self::WithoutEffects),
             "dsp" => Ok(Self::Dsp),
+            "dop" => Ok(Self::Dop),
             _ => Err("Le flux PCM ne prend pas en charge ce mode de lecture.".into()),
         }
     }
@@ -58,6 +62,7 @@ impl Policy {
         match self {
             Self::WithoutEffects => "without-effects",
             Self::Dsp => "dsp",
+            Self::Dop => "dop",
         }
     }
 }
@@ -67,6 +72,7 @@ struct Worker {
 }
 #[derive(Default)]
 struct State {
+    dsd: Option<dop_stream::Position>,
     local_cd: bool,
     cd_disc: Option<String>,
     cd_waveform: Option<cd_waveform::Envelope>,
@@ -126,14 +132,40 @@ impl Default for Player {
     }
 }
 impl Player {
+    fn dop_active(&self) -> Result<bool, String> {
+        let worker = self.worker.lock().map_err(|_| "Lecteur indisponible.")?;
+        Ok(worker
+            .as_ref()
+            .is_some_and(|worker| !worker.handle.is_finished())
+            && self
+                .state
+                .lock()
+                .map_err(|_| "État audio indisponible.")?
+                .policy
+                == Policy::Dop)
+    }
     /// Discover current native outputs only on an explicit client request.
     pub fn devices(&self) -> Result<Value, String> {
-        output::devices()
+        self.devices_for("without-effects")
+    }
+    /// DoP discovery remains separate from PCM so no guessed/default DAC is selected.
+    pub fn devices_for(&self, policy: &str) -> Result<Value, String> {
+        if Policy::parse(policy)? != Policy::Dop {
+            return output::devices();
+        }
+        let devices = aede_audio::dop::output::devices()?;
+        if devices.len() > 64 {
+            return Err("Trop de sorties audio annoncées.".into());
+        }
+        Ok(Value::Array(devices.into_iter().map(|(id,name)|json!({"id":format!("{}{}",dop_protocol::PREFIX,id),"name":name,"default":false,"dop":true})).collect()))
     }
     /// Return public player state, never source paths, session credentials or buffered PCM.
     pub fn snapshot(&self) -> Result<Value, String> {
         let s = self.state.lock().map_err(|_| "État audio indisponible.")?;
-        let levels = if s.status == "playing" && !self.signals.paused.load(Ordering::Relaxed) {
+        let levels = if s.policy != Policy::Dop
+            && s.status == "playing"
+            && !self.signals.paused.load(Ordering::Relaxed)
+        {
             self.signals
                 .levels
                 .each_ref()
@@ -141,12 +173,18 @@ impl Player {
         } else {
             [0.; 4]
         };
-        let level = if s.status == "playing" && !self.signals.paused.load(Ordering::Relaxed) {
+        let level = if s.policy != Policy::Dop
+            && s.status == "playing"
+            && !self.signals.paused.load(Ordering::Relaxed)
+        {
             f32::from_bits(self.signals.level.load(Ordering::Relaxed))
         } else {
             0.
         };
-        let spectrum = if s.status == "playing" && !self.signals.paused.load(Ordering::Relaxed) {
+        let spectrum = if s.policy != Policy::Dop
+            && s.status == "playing"
+            && !self.signals.paused.load(Ordering::Relaxed)
+        {
             self.signals
                 .spectrum
                 .each_ref()
@@ -155,7 +193,7 @@ impl Player {
             [0.; 24]
         };
         Ok(
-            json!({"source":if s.local_cd { "cd" } else { "aede" },"cd_disc":s.cd_disc,"cd_waveform":if s.local_cd { s.cd_waveform.as_ref().filter(|wave| wave.reference == s.reference).map(|wave| wave.snapshot()) } else { None },"underrun_frames":self.signals.underrun_frames.load(Ordering::Relaxed),"spectrum":spectrum,"spectrum_hz":spectrum::frequencies(),"crossfade_ms":s.crossfade_ms,"repeat":if s.repeat.is_empty() { "off" } else { s.repeat },"queue_id":s.queue_id,"shuffled":s.shuffled,"queue":s.queue,"protected_occurrences":s.protected,"seek_id":s.seek_id,"level":level,"levels":levels,"status":s.status,"reference":s.reference,"index":s.index,"total":s.total,"position_ms":s.position,"duration_ms":s.duration,"sample_rate":s.rate,"error":s.error,"history_confirmed":s.confirmed,"device":s.device,"policy":s.policy.name(),"volume":f32::from_bits(self.signals.volume.load(Ordering::Relaxed))}),
+            json!({"transport":if s.policy==Policy::Dop { "dop" } else { "pcm" },"source_rate":s.dsd.as_ref().filter(|p|p.occurrence==s.index && p.reference==s.reference).map(|p|p.rate),"dop_muted":self.signals.dop_muted.load(Ordering::Acquire),"source":if s.local_cd { "cd" } else { "aede" },"cd_disc":s.cd_disc,"cd_waveform":if s.local_cd { s.cd_waveform.as_ref().filter(|wave| wave.reference == s.reference).map(|wave| wave.snapshot()) } else { None },"underrun_frames":if s.policy==Policy::Dop {0} else {self.signals.underrun_frames.load(Ordering::Relaxed)},"spectrum":spectrum,"spectrum_hz":spectrum::frequencies(),"crossfade_ms":s.crossfade_ms,"repeat":if s.repeat.is_empty() { "off" } else { s.repeat },"queue_id":s.queue_id,"shuffled":s.shuffled,"queue":s.queue,"protected_occurrences":s.protected,"seek_id":s.seek_id,"level":level,"levels":levels,"status":s.status,"reference":s.reference,"index":s.index,"total":s.total,"position_ms":s.position,"duration_ms":s.duration,"sample_rate":s.rate,"error":s.error,"history_confirmed":s.confirmed,"device":s.device,"policy":s.policy.name(),"volume":f32::from_bits(self.signals.volume.load(Ordering::Relaxed))}),
         )
     }
     /// Replace an explicit ordered selection after stopping its previous stream and device.
@@ -171,7 +209,7 @@ impl Player {
         if tracks.is_empty()
             || tracks.len() > 4096
             || index >= tracks.len()
-            || device.len() > 2048
+            || !valid_device(policy, &device)
             || tracks
                 .iter()
                 .any(|r| protocol::start(r, 48000, policy).is_err())
@@ -213,9 +251,7 @@ impl Player {
         self.signals.paused.store(true, Ordering::Relaxed);
         if let Some(old) = slot.take() {
             let _ = old.commands.send(Command::Stop);
-            old.handle
-                .join()
-                .map_err(|_| "Arrêt du lecteur interrompu.")?;
+            self.join_retired(old.handle, "Arrêt du lecteur interrompu.")?;
         }
         let (tx, rx) = mpsc::sync_channel(32);
         let state = self.state.clone();
@@ -325,10 +361,7 @@ impl Player {
                 .map_err(|_| "Lecteur occupé, réessayez.")?;
         }
         if let Some(worker) = slot.take() {
-            worker
-                .handle
-                .join()
-                .map_err(|_| "Arrêt audio interrompu.")?;
+            self.join_retired(worker.handle, "Arrêt audio interrompu.")?;
         }
         update(&self.state, |s| {
             if clear {
@@ -339,6 +372,24 @@ impl Player {
                 s.protected.clear();
             }
         })
+    }
+    // The actor publishes cleanup failures before its thread exits. A successful
+    // join only retires that worker; it does not certify native restoration or
+    // history. Report its error before any replacement/clear can reset State.
+    // Taking the worker first lets a later explicit retry acknowledge the error.
+    fn join_retired(&self, handle: JoinHandle<()>, interrupted: &str) -> Result<(), String> {
+        if handle.join().is_err() {
+            update(&self.state, |state| {
+                state.status = "error";
+                state.error = interrupted.into();
+            })?;
+        }
+        let state = self.state.lock().map_err(|_| "État audio indisponible.")?;
+        if state.status == "error" && !state.error.is_empty() {
+            Err(state.error.clone())
+        } else {
+            Ok(())
+        }
     }
     /// Queue a seek and return its ticket; snapshots acknowledge it only after the actor applies it.
     pub fn seek(&self, position: u64) -> Result<u64, String> {
@@ -360,11 +411,40 @@ impl Player {
     }
     /// Narrow transport controls; unsupported values are explicit errors.
     pub fn control(&self, action: &str, value: Value) -> Result<(), String> {
+        if action == "mute" {
+            let direct = {
+                self.state
+                    .lock()
+                    .map_err(|_| "État audio indisponible.")?
+                    .policy
+                    == Policy::Dop
+            };
+            let allowed = direct
+                || self
+                    .worker
+                    .lock()
+                    .map_err(|_| "Lecteur indisponible.")?
+                    .as_ref()
+                    .is_none_or(|worker| worker.handle.is_finished());
+            if !allowed {
+                return Err("Le silence DoP nécessite le mode DSD via DoP.".into());
+            }
+            let muted = if value.is_null() {
+                !self.signals.dop_muted.load(Ordering::Acquire)
+            } else {
+                value.as_bool().ok_or("Silence DoP invalide.")?
+            };
+            self.signals.dop_muted.store(muted, Ordering::Release);
+            return Ok(());
+        }
         if action == "crossfade" {
             let ms = value
                 .as_u64()
                 .filter(|ms| *ms <= 10000)
                 .ok_or("Durée du fondu invalide.")?;
+            if ms > 0 && self.dop_active()? {
+                return Err("Le fondu n’est pas disponible en DoP.".into());
+            }
             let worker = self.worker.lock().map_err(|_| "Lecteur indisponible.")?;
             if let Some(worker) = worker
                 .as_ref()
@@ -389,6 +469,9 @@ impl Player {
             return update(&self.state, |s| s.repeat = repeat);
         }
         if action == "volume" {
+            if self.dop_active()? {
+                return Err("Le volume logiciel est indisponible en DoP ; utilisez le DAC.".into());
+            }
             let volume = value
                 .as_f64()
                 .filter(|v| v.is_finite() && (0.0..=1.0).contains(v))
@@ -474,6 +557,17 @@ impl Player {
             }
             return Err("Le traitement DSP n’est pas disponible pour les CD.".into());
         }
+        if action == "policy" {
+            let requested = Policy::parse(value.as_str().ok_or("Mode invalide.")?)?;
+            let retained = self
+                .state
+                .lock()
+                .map_err(|_| "État audio indisponible.")?
+                .policy;
+            if (requested == Policy::Dop) != (retained == Policy::Dop) {
+                return Err("Arrêtez la lecture avant de changer le transport DSD/PCM.".into());
+            }
+        }
         let command = match action {
             "policy" => Command::Policy(Policy::parse(value.as_str().ok_or("Mode invalide.")?)?),
             "pause" => Command::Pause,
@@ -494,7 +588,11 @@ impl Player {
             "output" => Command::Output(
                 value
                     .as_str()
-                    .filter(|v| v.len() <= 2048)
+                    .filter(|v| {
+                        self.state
+                            .lock()
+                            .is_ok_and(|state| valid_device(state.policy, v))
+                    })
                     .ok_or("Sortie invalide.")?
                     .into(),
             ),
@@ -516,6 +614,13 @@ impl Player {
             self.signals.paused.store(true, Ordering::Relaxed);
         }
         Ok(())
+    }
+}
+fn valid_device(policy: Policy, value: &str) -> bool {
+    if policy == Policy::Dop {
+        dop_protocol::device(value).is_ok()
+    } else {
+        value.len() <= 2048 && !value.starts_with(dop_protocol::PREFIX)
     }
 }
 impl Drop for Player {

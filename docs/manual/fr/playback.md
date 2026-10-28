@@ -8,11 +8,11 @@ Le mode DSP actuel demande une normalisation de volume par album ; les réglages
 
 Dans l’App desktop, les listes de lecture de bibliothèque préchargent la piste suivante et conservent une sortie audio continue sur les formats et sorties compatibles. Les titres peuvent ainsi s’enchaîner sans silence ajouté, y compris en mode Sans DSP. Le gapless ne mélange pas deux morceaux : le fondu est un réglage distinct.
 
-Un silence déjà présent dans un fichier reste audible. La continuité dépend aussi des formats, de la disponibilité des fichiers et de la sortie utilisée ; cette prise en charge ne vaut pas automatiquement pour la lecture dans le navigateur, les CD audio, HQPlayer ou chaque appareil réseau.
+Un silence déjà présent dans un fichier reste audible. La continuité dépend aussi des formats, de la disponibilité des fichiers et de la sortie utilisée ; cette prise en charge ne vaut pas automatiquement pour la lecture DSD via DoP, dans le navigateur, les CD audio, HQPlayer ou chaque appareil réseau.
 
 ## Les commandes essentielles
 
-Lecture/pause, précédent, suivant et Stop contrôlent la source active. Espace lance ou suspend la lecture hors des champs de saisie et fenêtres de dialogue. Un clic sur le haut-parleur coupe ou rétablit le son ; le volume reste réglable avant de jouer et son niveau est mémorisé.
+Lecture/pause, précédent, suivant et Stop contrôlent la source active. Espace lance ou suspend la lecture hors des champs de saisie, fenêtres de dialogue et contrôles interactifs focalisés. Sur un bouton ou un lien focalisé, elle conserve l’action propre de ce contrôle. Un clic sur le haut-parleur coupe ou rétablit le son ; le volume reste réglable avant de jouer et son niveau est mémorisé.
 
 Cliquez dans la forme d’onde pour déplacer la tête de lecture. Le trait sous la souris indique la cible. Le clic sur la durée alterne temps total et temps restant. Une radio n’offre pas de déplacement dans un morceau enregistré.
 
@@ -21,6 +21,14 @@ Cliquez dans la forme d’onde pour déplacer la tête de lecture. Le trait sous
 L’icône des réglages audio choisit la sortie, selon les périphériques reconnus. Sans DSP et DSP correspondent à des politiques distinctes ; la disponibilité du bit-perfect dépend du transport et du matériel. Un flux PCM distant ne devient pas bit-perfect par un simple choix d’étiquette.
 
 Le fondu entre les titres se règle en mode DSP. Mélanger deux morceaux transforme nécessairement leur signal. Les explications du moteur et les limites de sortie se trouvent chez [Aède](https://craft-and-code.github.io/aede/docs/fr/dsp/start.html). HQPlayer nécessite une installation distincte et un accès aux fichiers ; Phémios ne fournit pas HQPlayer.
+
+## Écouter le DSD sans conversion PCM
+
+Dans l’App desktop mise à jour, choisissez **DSD via DoP · DAC compatible requis**, actualisez les sorties, puis sélectionnez explicitement votre DAC. Aède doit aussi être à jour et redémarré. Ce choix est local à cette exécution de Phémios ; il ne se synchronise pas vers le navigateur ou une autre machine.
+
+Ce chemin transmet les bits originaux des DSF/DFF non compressés DSD64/128 mono ou stéréo. Le DAC doit reconnaître DoP et accepter la porteuse 176 400 ou 352 800 Hz. La barre du lecteur distingue la fréquence DSD de cette porteuse. Le volume se règle au DAC ; le bouton Silence utilise des trames DSD silencieuses. Le DSP, la normalisation et le fondu restent indisponibles. Les autres formats, niveaux ou canaux sont refusés : aucun passage silencieux en PCM ne suit un échec.
+
+Les modes **Sans DSP** et **DSP** conservent leur écoute en PCM. Le navigateur, les CD/images CUE, les radios et podcasts n’empruntent pas cette sortie DoP. Une file DSD ouvre une sortie par titre ; l’absence de coupure entre titres n’est pas qualifiée pour ce chemin. La compatibilité des pilotes et du matériel doit être vérifiée sur chaque système ; le choix du mode ne certifie pas le DAC.
 
 ## Récupérer les paroles
 

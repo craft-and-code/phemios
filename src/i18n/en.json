@@ -2384,5 +2384,16 @@
   "Format et capacités DSD": "DSD format and capabilities",
   "Analyse et spectrogramme": "Analysis and spectrogram",
   "La lecture est convertie en PCM ; ce n’est pas une sortie DSD native.": "Playback is converted to PCM; this is not native DSD output.",
-  "Conversion native DSD vers PCM indisponible pour ce profil.": "Native DSD to PCM conversion is unavailable for this profile."
+  "Conversion native DSD vers PCM indisponible pour ce profil.": "Native DSD to PCM conversion is unavailable for this profile.",
+  "Mettez à jour Phémios pour utiliser une sortie DSD via DoP.": "Update Phémios to use DSD over DoP output.",
+  "Mettez à jour puis redémarrez Aède pour lire le DSD via DoP.": "Update and restart Aède to play DSD over DoP.",
+  "Le volume logiciel est indisponible en DoP ; utilisez le DAC.": "Software volume is unavailable with DoP; use the DAC.",
+  "Cette sortie ne correspond pas au transport DSD/PCM choisi.": "This output does not match the selected DSD/PCM transport.",
+  "DSD via DoP · sans conversion PCM": "DSD over DoP · no PCM conversion",
+  "Choisir un DAC compatible DoP": "Select a DoP-compatible DAC",
+  "DSD via DoP · DAC compatible requis": "DSD over DoP · compatible DAC required",
+  "Volume contrôlé par le DAC en DoP": "Volume is controlled by the DAC with DoP",
+  "DoP transmet uniquement le DSD64/128 non compressé mono/stéréo. Choisissez un DAC compatible ; volume au DAC, aucun DSP ni fondu. Les autres fichiers sont refusés sans repli PCM.": "DoP transmits uncompressed mono/stereo DSD64/128 only. Select a compatible DAC; control volume at the DAC, with no DSP or crossfade. Other files are refused without PCM fallback.",
+  "Lecture en PCM": "PCM playback",
+  "Les modes Sans DSP et DSP convertissent le DSD en PCM. Le mode DSD via DoP conserve les bits DSD et exige une App, un moteur Aède et un DAC compatibles.": "Without DSP and DSP modes convert DSD to PCM. DSD over DoP preserves the DSD bits and requires a compatible App, Aède engine and DAC."
 }

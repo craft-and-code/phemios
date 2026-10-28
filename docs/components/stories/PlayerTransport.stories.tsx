@@ -110,8 +110,11 @@ export const StopBadge: Story = {
     expect(s.height).toBe(a.height);
     expect(s.bottom - p.bottom).toBe(5);
     expect(s.right - p.right).toBe(7);
-    for (const key of ["backgroundColor", "border", "padding", "boxShadow"] as const)
+    for (const key of ["backgroundColor", "padding", "boxShadow"] as const)
       expect(getComputedStyle(stop)[key]).toBe(getComputedStyle(add)[key]);
+    // Add deliberately lost its inner border; Stop retains the outlined badge.
+    expect(getComputedStyle(add).borderTopWidth).toBe("0px");
+    expect(getComputedStyle(stop).borderTopWidth).toBe("1px");
     expect(stop.querySelector("svg")!.getBoundingClientRect().width).toBe(
       add.querySelector("svg")!.getBoundingClientRect().width,
     );

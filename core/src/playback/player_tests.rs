@@ -243,3 +243,206 @@ fn mode_changes_never_suspend_the_current_audio_or_rewrite_its_position() {
         assert!(matches!(command, Ok(Command::Policy(_))));
     }
 }
+
+#[test]
+fn dop_controls_mute_original_frames_and_reject_gain_processing_and_pcm_routes() {
+    let player = Player::default();
+    let (commands, receiver) = mpsc::sync_channel(32);
+    let (release, wait) = mpsc::channel();
+    *player.worker.lock().unwrap() = Some(Worker {
+        commands,
+        handle: std::thread::spawn(move || {
+            let _ = wait.recv();
+        }),
+    });
+    {
+        let mut state = player.state.lock().unwrap();
+        state.policy = Policy::Dop;
+        state.status = "playing";
+    }
+    let gain = player.control("volume", json!(0.2));
+    let fade = player.control("crossfade", json!(200));
+    let policy = player.control("policy", json!("dsp"));
+    let pcm = player.control("output", json!("pcm-device"));
+    player.control("mute", json!(true)).unwrap();
+    let muted = player.snapshot().unwrap()["dop_muted"].clone();
+    let empty = receiver.try_recv();
+    release.send(()).unwrap();
+    player.halt().unwrap();
+    assert!(gain.is_err());
+    assert!(fade.is_err());
+    assert!(policy.is_err());
+    assert!(pcm.is_err());
+    assert_eq!(muted, true);
+    assert!(matches!(empty, Err(mpsc::TryRecvError::Empty)));
+    // Once the exclusive owner has retired, future PCM settings are usable.
+    player.control("volume", json!(0.2)).unwrap();
+    player.control("crossfade", json!(200)).unwrap();
+    assert_eq!(player.snapshot().unwrap()["volume"], json!(0.2_f32));
+    assert_eq!(player.snapshot().unwrap()["crossfade_ms"], 200);
+}
+
+#[test]
+fn dop_snapshot_never_presents_retained_pcm_measurements_as_dsd_output() {
+    let player = Player::default();
+    {
+        let mut state = player.state.lock().unwrap();
+        state.policy = Policy::Dop;
+        state.status = "playing";
+    }
+    player.signals.paused.store(false, Ordering::Relaxed);
+    player
+        .signals
+        .level
+        .store(0.8_f32.to_bits(), Ordering::Relaxed);
+    for level in &player.signals.levels {
+        level.store(0.8_f32.to_bits(), Ordering::Relaxed);
+    }
+    for band in &player.signals.spectrum {
+        band.store(0.8_f32.to_bits(), Ordering::Relaxed);
+    }
+    player.signals.underrun_frames.store(123, Ordering::Relaxed);
+    let snapshot = player.snapshot().unwrap();
+    assert_eq!(snapshot["level"], 0.);
+    assert_eq!(snapshot["levels"], json!(vec![0.; 4]));
+    assert_eq!(snapshot["spectrum"], json!(vec![0.; 24]));
+    assert_eq!(snapshot["underrun_frames"], 0);
+}
+
+fn worker_with_cleanup_failure(player: &Player) {
+    let (commands, received) = mpsc::sync_channel(4);
+    let state = player.state.clone();
+    {
+        let mut held = state.lock().unwrap();
+        held.status = "playing";
+        held.reference = "track:old".into();
+        held.queue_id = 7;
+        held.total = 1;
+        held.tracks = vec!["track:old".into()];
+        held.queue = vec![0];
+        held.position = 1234;
+        held.policy = Policy::Dop;
+    }
+    *player.worker.lock().unwrap() = Some(Worker {
+        commands,
+        handle: std::thread::spawn(move || {
+            assert!(matches!(received.recv().unwrap(), Command::Stop));
+            let mut held = state.lock().unwrap();
+            held.status = "error";
+            held.error = "native restoration failed; history not saved".into();
+        }),
+    });
+}
+#[test]
+fn replacement_reports_retired_cleanup_failure_before_starting_another_owner() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let client =
+        crate::network::test_support::client(format!("http://{}", listener.local_addr().unwrap()));
+    let (started, receiving) = mpsc::channel();
+    let peer = std::thread::spawn(move || {
+        let tcp = listener.accept().unwrap().0;
+        tcp.set_read_timeout(Some(std::time::Duration::from_secs(3)))
+            .unwrap();
+        let mut socket = tungstenite::accept(tcp).unwrap();
+        let request: Value =
+            serde_json::from_str(socket.read().unwrap().to_text().unwrap()).unwrap();
+        assert_eq!(request["type"], "start");
+        // No format/payload is sent: the replacement cannot open physical audio.
+        started.send(()).unwrap();
+        let stop: Value = serde_json::from_str(socket.read().unwrap().to_text().unwrap()).unwrap();
+        assert_eq!(stop, json!({"type":"stop","epoch":0,"frames":0}));
+        socket
+            .send(tungstenite::Message::Text(
+                json!({"type":"saved"}).to_string().into(),
+            ))
+            .unwrap();
+        socket.close(None).unwrap();
+    });
+    let player = Player::default();
+    worker_with_cleanup_failure(&player);
+    let launch = |client| {
+        player.launch(
+            actor::Source::Remote(client),
+            vec!["track:new".into()],
+            "@dop/coreaudio:test".into(),
+            0,
+            Policy::Dop,
+            None,
+        )
+    };
+    let first = launch(client.clone());
+    let observed = player.snapshot().unwrap();
+    let retired = player.worker.lock().unwrap().is_none();
+    // On the old implementation the first launch already starts this socket.
+    // Always retire it, so the failing regression leaves no detached worker.
+    let retry = if first.is_err() {
+        launch(client)
+    } else {
+        Ok(())
+    };
+    receiving
+        .recv_timeout(std::time::Duration::from_secs(3))
+        .unwrap();
+    let final_stop = player.halt();
+    peer.join().unwrap();
+    assert!(
+        first
+            .as_ref()
+            .is_err_and(|error| error.contains("native restoration failed")
+                && error.contains("history not saved")),
+        "{first:?}"
+    );
+    assert!(retired);
+    assert_eq!(observed["status"], "error");
+    assert_eq!(observed["reference"], "track:old");
+    assert_eq!(observed["position_ms"], 1234);
+    assert_eq!(observed["queue_id"], 7);
+    assert!(retry.is_ok());
+    assert!(final_stop.is_ok(), "{final_stop:?}");
+}
+#[test]
+fn stop_and_clear_report_a_new_cleanup_failure_once_before_an_explicit_retry() {
+    for clear in [false, true] {
+        let player = Player::default();
+        worker_with_cleanup_failure(&player);
+        let first = if clear { player.clear() } else { player.halt() };
+        let observed = player.snapshot().unwrap();
+        let retired = player.worker.lock().unwrap().is_none();
+        let retry = if clear { player.clear() } else { player.halt() };
+        assert!(
+            first
+                .as_ref()
+                .is_err_and(|error| error.contains("native restoration failed")
+                    && error.contains("history not saved")),
+            "{first:?}"
+        );
+        assert!(retired);
+        assert_eq!(observed["status"], "error");
+        assert_eq!(observed["reference"], "track:old");
+        assert_eq!(observed["position_ms"], 1234);
+        assert!(retry.is_ok());
+        assert_eq!(player.snapshot().unwrap()["status"], "idle");
+    }
+}
+#[test]
+fn an_already_failed_retired_worker_is_reported_once_and_an_explicit_retry_can_acknowledge_it() {
+    let player = Player::default();
+    {
+        let mut state = player.state.lock().unwrap();
+        state.status = "error";
+        state.error = "already failed restoration".into();
+    }
+    let (commands, _received) = mpsc::sync_channel(4);
+    let handle = std::thread::spawn(|| {});
+    while !handle.is_finished() {
+        std::thread::yield_now();
+    }
+    *player.worker.lock().unwrap() = Some(Worker { commands, handle });
+    let first = player.halt();
+    let observed = player.snapshot().unwrap();
+    let retry = player.halt();
+    assert_eq!(first, Err("already failed restoration".into()));
+    assert_eq!(observed["status"], "error");
+    assert!(retry.is_ok());
+    assert_eq!(player.snapshot().unwrap()["status"], "idle");
+}

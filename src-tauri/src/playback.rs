@@ -8,12 +8,13 @@ use tauri::State;
 pub(crate) async fn playback_devices(
     version: u32,
     player: State<'_, Arc<Player>>,
+    policy: Option<String>,
     hq: State<'_, crate::hqplayer::HqPlayer>,
 ) -> Result<Value, String> {
     bridge(version)?;
     let player = player.inner().clone();
     let available = hq.controller.connected();
-    blocking(move || {let mut outputs=player.devices()?; if available {outputs.as_array_mut().ok_or("Sorties audio invalides.")?.push(serde_json::json!({"id":phemios_core::hqplayer::OUTPUT,"name":"HQPlayer","default":false}));} Ok(outputs)}).await
+    blocking(move || {let mut outputs=player.devices_for(policy.as_deref().unwrap_or("without-effects"))?; if available && policy.as_deref()!=Some("dop") {outputs.as_array_mut().ok_or("Sorties audio invalides.")?.push(serde_json::json!({"id":phemios_core::hqplayer::OUTPUT,"name":"HQPlayer","default":false}));} Ok(outputs)}).await
 }
 #[tauri::command]
 pub(crate) async fn playback_state(

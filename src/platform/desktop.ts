@@ -223,7 +223,8 @@ export const startCd = (token: string, tracks: readonly string[], device: string
 
 /** PCM credentials and device callbacks stay native; only bounded transport controls cross IPC. */
 export const playbackState = () => nativeCall<unknown>("playback_state");
-export const playbackOutputs = () => nativeCall<unknown>("playback_devices");
+export const playbackOutputs = (policy = "without-effects") =>
+  nativeCall<unknown>("playback_devices", { policy });
 export const playbackStart = (
   tracks: readonly string[],
   device: string,

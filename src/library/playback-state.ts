@@ -3,6 +3,9 @@ import { parseCdWaveform } from "../cd/waveform";
 import type { Waveform } from "./waveform";
 /** Public native playback state. Its clock counts source frames consumed by the callback. */
 export interface PlaybackState {
+  transport?: "pcm" | "dop";
+  source_rate?: number | null;
+  dop_muted?: boolean;
   /** Physical CD playback never inherits a remote account/reference namespace. */
   source?: "aede" | "cd";
   cd_waveform?: Waveform | null;
@@ -30,6 +33,7 @@ export interface PlaybackState {
   levels: readonly number[];
 }
 export interface AudioOutput {
+  dop?: boolean;
   id: string;
   name: string;
   default: boolean;
@@ -64,6 +68,12 @@ const count = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) &
 export function parsePlayback(value: unknown): PlaybackState {
   const v = object(value);
   if (
+    (v.transport !== undefined && v.transport !== "pcm" && v.transport !== "dop") ||
+    (v.dop_muted !== undefined && typeof v.dop_muted !== "boolean") ||
+    (v.source_rate !== undefined &&
+      v.source_rate !== null &&
+      v.source_rate !== 2822400 &&
+      v.source_rate !== 5644800) ||
     (v.source !== undefined && v.source !== "aede" && v.source !== "cd") ||
     !(["idle", "connecting", "playing", "paused", "ended", "error"] as unknown[]).includes(
       v.status,
@@ -155,13 +165,21 @@ export function parseOutputs(value: unknown): AudioOutput[] {
     if (
       typeof v.id !== "string" ||
       !v.id ||
-      v.id.length > 2048 ||
+      (v.dop === true ? new TextEncoder().encode(v.id).length > 4111 : v.id.length > 2048) ||
+      (v.dop !== undefined && typeof v.dop !== "boolean") ||
+      (v.dop === true && !v.id.startsWith("@dop/")) ||
+      (v.dop !== true && v.id.startsWith("@dop/")) ||
       seen.has(v.id) ||
       typeof v.name !== "string" ||
       typeof v.default !== "boolean"
     )
       throw new Error(t("Sorties audio invalides."));
     seen.add(v.id);
-    return { id: v.id, name: v.name, default: v.default };
+    return {
+      id: v.id,
+      name: v.name,
+      default: v.default,
+      ...(v.dop === undefined ? {} : { dop: v.dop as boolean }),
+    };
   });
 }

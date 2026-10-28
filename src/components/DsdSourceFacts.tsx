@@ -13,7 +13,7 @@ export function DsdSourceFacts(props: {
           <h3>{row().label}</h3>
           <dl class="track-facts">
             <div>
-              <dt>{t("Lecture")}</dt>
+              <dt>{t("Lecture en PCM")}</dt>
               <dd>{row().playback}</dd>
             </div>
             <Show when={row().measurement}>
@@ -25,7 +25,9 @@ export function DsdSourceFacts(props: {
           </dl>
           <Show when={row().converted}>
             <p class="notice">
-              {t("La lecture est convertie en PCM ; ce n’est pas une sortie DSD native.")}
+              {t(
+                "Les modes Sans DSP et DSP convertissent le DSD en PCM. Le mode DSD via DoP conserve les bits DSD et exige une App, un moteur Aède et un DAC compatibles.",
+              )}
             </p>
           </Show>
         </section>

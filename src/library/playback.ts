@@ -11,6 +11,7 @@ import { announceSetting } from "./saved-settings";
 import { t } from "../i18n";
 import { batch, createMemo, createSignal, onCleanup, type Accessor } from "solid-js";
 import {
+  getRuntimeInfo,
   startCd,
   playbackAppend,
   playbackControl,
@@ -74,7 +75,7 @@ export function createPlayback(
       appliedRepeat = next.repeat;
       appliedCrossfade = next.crossfadeMs;
       setCrossfade(appliedCrossfade);
-      setPolicy(next.policy);
+      if (policy() !== "dop") setPolicy(next.policy);
       volumeRevision++;
       setState((current) => ({ ...current, volume: next.volume }));
       audibleVolume = next.volume > 0 ? next.volume : 0.5;
@@ -94,6 +95,12 @@ export function createPlayback(
     if (device() === "@hqplayer") return;
     await writeCrossfade.settled();
     if (epoch !== generation) return;
+    if (policy() === "dop") {
+      await playbackControl("repeat", appliedRepeat);
+      if (epoch !== generation) return;
+      await playbackControl("mute", state().dop_muted ?? false);
+      return;
+    }
     await playbackControl("crossfade", appliedCrossfade);
     if (epoch !== generation) return;
     await playbackControl("repeat", appliedRepeat);
@@ -172,7 +179,52 @@ export function createPlayback(
       }
   }
   async function choosePolicy(value: string) {
-    if (!["without-effects", "dsp"].includes(value) || busy()) return;
+    if (!["without-effects", "dsp", "dop"].includes(value) || busy() || value === policy()) return;
+    if (value === "dop" || policy() === "dop") {
+      setBusy(true);
+      setError("");
+      cancelDiscovery();
+      cancel();
+      const epoch = generation;
+      try {
+        if (value === "dop") {
+          const runtime = await getRuntimeInfo();
+          if (epoch !== generation) return;
+          if (
+            !nativeReady() ||
+            !runtime.native ||
+            !runtime.capabilities?.includes("native_dsd_dop")
+          )
+            throw new Error(t("Mettez à jour Phémios pour utiliser une sortie DSD via DoP."));
+        }
+        await writeCrossfade.settled();
+        await writeVolume.settled();
+        if (epoch !== generation) return;
+        if (
+          ["playing", "paused", "connecting"].includes(state().status) ||
+          state().device === "@hqplayer"
+        )
+          await playbackControl("stop", null);
+        if (epoch !== generation) return;
+        if (value === "dop") await playbackControl("mute", false);
+        await refresh(epoch);
+        if (epoch !== generation) return;
+        setPolicy(value);
+        setDevice("");
+        setOutputs([]);
+        // A native DAC is chosen in this process, never synchronized into the browser or another machine.
+        if (value !== "dop") saveAudio({ ...audio(), policy: value as AudioPreferences["policy"] });
+      } catch (failure) {
+        if (epoch === generation) setError(message(failure));
+      } finally {
+        if (epoch === generation) {
+          setBusy(false);
+          if (!timer && ["playing", "paused", "connecting"].includes(state().status))
+            void refresh(epoch);
+        }
+      }
+      return;
+    }
     setPolicy(value);
     try {
       saveAudio({ ...audio(), policy: value as AudioPreferences["policy"] });
@@ -184,7 +236,13 @@ export function createPlayback(
   /** Public cache visibility does not grant another source's session or playback permission. */
   function canStart(reference = target()) {
     if (cdReference(reference))
-      return nativeReady() && localCd?.allowed() === true && device() !== "@hqplayer";
+      return (
+        nativeReady() &&
+        localCd?.allowed() === true &&
+        device() !== "@hqplayer" &&
+        policy() !== "dop"
+      );
+    if (policy() === "dop" && (!nativeReady() || !device().startsWith("@dop/"))) return false;
     if (!reference || !ready() || (availableFor && !availableFor(reference))) return false;
     return !sessionFor || ["user", "admin"].includes(sessionFor(reference)?.account.role ?? "");
   }
@@ -193,7 +251,29 @@ export function createPlayback(
     // A new run may retain the same reference/index (HQPlayer has no queue ticket).
     // Retire unsent seeks before startup IO, rather than waiting for its first snapshot.
     progress.reset();
+    // Startup belongs to this source before capability IO can race a logout.
     setPendingReference(rows[index]?.reference ?? rows[0]?.reference ?? "");
+    if (policy() === "dop") {
+      const reference = rows[index]?.reference ?? rows[0]?.reference ?? "";
+      const runtime = await getRuntimeInfo();
+      if (epoch !== generation) return;
+      if (!runtime.native || !runtime.capabilities?.includes("native_dsd_dop"))
+        throw new Error(t("Mettez à jour Phémios pour utiliser une sortie DSD via DoP."));
+      const info = await requestAede<{ capabilities?: unknown }>(
+        "/api/v1/status",
+        {},
+        "GET",
+        null,
+        referenceSource(reference),
+        sessionFor?.(reference),
+      );
+      if (epoch !== generation) return;
+      if (
+        !Array.isArray(info?.capabilities) ||
+        !info.capabilities.includes("dsd_original_playback")
+      )
+        throw new Error(t("Mettez à jour puis redémarrez Aède pour lire le DSD via DoP."));
+    }
     await configureAudio(epoch);
     if (epoch !== generation) return;
     if (rows.some((row) => !canStart(row.reference))) throw new Error(t("Lecture indisponible."));
@@ -613,7 +693,7 @@ export function createPlayback(
       discoveryTimer = setTimeout(resolve, 1000);
     });
     try {
-      const value = parseOutputs(await playbackOutputs());
+      const value = parseOutputs(await playbackOutputs(policy()));
       if (current()) setOutputs(value);
     } catch (failure) {
       if (current()) setError(message(failure));
@@ -660,6 +740,10 @@ export function createPlayback(
     }
   }
   async function volume(value: number) {
+    if (policy() === "dop") {
+      setError(t("Le volume logiciel est indisponible en DoP ; utilisez le DAC."));
+      return;
+    }
     if (!Number.isFinite(value) || value < 0 || value > 1) return;
     if (!outputReady()) {
       rememberVolume(value);
@@ -669,7 +753,8 @@ export function createPlayback(
     await writeVolume(value);
   }
   async function toggleMute() {
-    if (state().device === "@hqplayer") await action("mute");
+    if (policy() === "dop") await action("mute", !(state().dop_muted ?? false));
+    else if (state().device === "@hqplayer") await action("mute");
     else {
       const intent = requestedVolume;
       const latest =
@@ -681,6 +766,10 @@ export function createPlayback(
   }
   async function chooseOutput(id: string) {
     if (busy()) return;
+    if ((policy() === "dop") !== id.startsWith("@dop/") && id !== "") {
+      setError(t("Cette sortie ne correspond pas au transport DSD/PCM choisi."));
+      return;
+    }
     const previous = device(),
       held = lifetime,
       profile = interfaceProfileIdentity();
@@ -995,6 +1084,7 @@ export function createPlayback(
     remaining,
     toggleTime,
     policy,
+    isDop: () => policy() === "dop",
     choosePolicy,
     chooseCrossfade,
     crossfade,

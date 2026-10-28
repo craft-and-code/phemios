@@ -8,6 +8,7 @@ use std::sync::{
 };
 pub(super) struct Signals {
     pub volume: AtomicU32,
+    pub dop_muted: AtomicBool,
     pub paused: AtomicBool,
     pub finished: AtomicBool,
     // Intended output frames held by starvation/recovery; exclude startup, seek, pause and EOF.
@@ -20,6 +21,7 @@ impl Default for Signals {
     fn default() -> Self {
         Self {
             volume: AtomicU32::new(0.5_f32.to_bits()),
+            dop_muted: AtomicBool::new(false),
             paused: AtomicBool::new(true),
             finished: AtomicBool::new(false),
             underrun_frames: AtomicU64::new(0),

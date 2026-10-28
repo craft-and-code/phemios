@@ -12,6 +12,7 @@ import {
   reconcileCollectionMenus,
 } from "./navigation/collection-menu";
 import { controlAudioShortcut, toggleAudioShortcut } from "./navigation/audio-shortcut";
+import { shortcutTargetIsEditing } from "./navigation/shortcut-target";
 import { ConnectionNotice } from "./components/ConnectionNotice";
 import type { BiographyReturn } from "./library/biography-navigation";
 import { CatalogSearch } from "./components/CatalogSearch";
@@ -300,15 +301,10 @@ function AppContent() {
     );
     onCleanup(() => window.clearInterval(recentClock));
     function key(event: KeyboardEvent) {
-      const editing =
-        event.target instanceof Element &&
-        (!!event.target.closest(
-          "input:not([type=range]), textarea, select, [contenteditable], dialog[open]",
-        ) ||
-          (event.code !== "Space" && !!event.target.closest("input[type=range]")) ||
-          (!(event.metaKey || event.ctrlKey) &&
-            event.code !== "Space" &&
-            !!event.target.closest("button, a, summary, [role=button]")));
+      const editing = shortcutTargetIsEditing(
+        event,
+        event.target instanceof Element ? event.target : null,
+      );
       const action = shortcutAction(event, shortcuts.value(), editing);
       if (!action) return;
       event.preventDefault();

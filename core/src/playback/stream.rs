@@ -14,7 +14,7 @@ fn send(socket: &mut socket::Socket, value: Value) -> Result<(), String> {
         .send(Message::Text(value.to_string().into()))
         .map_err(|_| "Commande audio interrompue.".into())
 }
-fn stop(
+pub(super) fn stop(
     socket: &mut socket::Socket,
     epoch: u64,
     frames: u64,

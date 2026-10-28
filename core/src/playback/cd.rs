@@ -22,7 +22,7 @@ impl Player {
         if tracks.is_empty()
             || tracks.len() > 4096
             || index >= tracks.len()
-            || device.len() > 2048
+            || !valid_device(Policy::WithoutEffects, &device)
             || device == crate::hqplayer::OUTPUT
             || tracks
                 .iter()
