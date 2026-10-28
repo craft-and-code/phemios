@@ -570,3 +570,117 @@ fn device_and_backend_faults_remain_fatal_after_a_later_reroute() {
         assert!(failed.load(Ordering::Relaxed));
     }
 }
+
+#[test]
+fn an_available_original_clock_precedes_the_default_but_cd_admission_stays_exact() {
+    let config = |rate| {
+        cpal::SupportedStreamConfig::new(
+            2,
+            rate,
+            cpal::SupportedBufferSize::Unknown,
+            cpal::SampleFormat::F32,
+        )
+    };
+    assert_eq!(
+        choose_clock(config(48000), Some(config(44100)), false)
+            .unwrap()
+            .sample_rate(),
+        44100
+    );
+    assert_eq!(
+        choose_clock(config(48000), None, false)
+            .unwrap()
+            .sample_rate(),
+        48000
+    );
+    assert!(choose_clock(config(48000), None, true).is_err());
+}
+
+#[test]
+fn an_explicit_new_segment_ramps_once_while_compatible_track_joins_stay_exact() {
+    let rate = 48000;
+    let fade = rate as usize / 200 + 1;
+    let source: Vec<[f32; 2]> = (0..fade + 137)
+        .map(|i| {
+            if i < fade + 37 {
+                [0.75, -0.5]
+            } else {
+                [-0.25, 0.125]
+            }
+        })
+        .collect();
+    let (mut producer, mut consumer) = RingBuffer::new(source.len() + 1);
+    for frame in &source {
+        producer.push(*frame).unwrap();
+    }
+    let signals = completed_signals();
+    signals.paused.store(false, Ordering::Release);
+    signals.volume.store(1_f32.to_bits(), Ordering::Relaxed);
+    let consumed = AtomicU64::new(0);
+    let mut spectrum = super::super::spectrum::Spectrum::new(rate);
+    let mut transport = segment_transport(rate, Arc::default());
+    let mut first = vec![0_f32; fade * 2];
+    render(
+        &mut first,
+        2,
+        &mut consumer,
+        &signals,
+        &consumed,
+        &mut spectrum,
+        &mut transport,
+    );
+    assert_eq!(first[0], 0.);
+    assert_eq!(&first[first.len() - 2..], &[0.75, -0.5]);
+    let mut joined = vec![0_f32; 137 * 2];
+    render(
+        &mut joined,
+        2,
+        &mut consumer,
+        &signals,
+        &consumed,
+        &mut spectrum,
+        &mut transport,
+    );
+    assert_eq!(
+        joined.iter().map(|s| s.to_bits()).collect::<Vec<_>>(),
+        source[fade..]
+            .iter()
+            .flatten()
+            .map(|s| s.to_bits())
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(consumed.load(Ordering::Acquire), source.len() as u64);
+}
+
+#[test]
+fn signed_24_bit_output_represents_full_scale_without_crossing_its_positive_limit() {
+    for channels in [1, 2] {
+        let (mut producer, mut consumer) = RingBuffer::new(4);
+        for value in [-1., 0., 1.] {
+            producer.push([value; 2]).unwrap();
+        }
+        let signals = completed_signals();
+        signals.paused.store(false, Ordering::Release);
+        signals.volume.store(1_f32.to_bits(), Ordering::Relaxed);
+        let consumed = AtomicU64::new(0);
+        let mut spectrum = super::super::spectrum::Spectrum::new(44100);
+        let mut transport = super::super::transport::Transport::new(44100, Arc::default());
+        let mut output = vec![cpal::I24::new(0).unwrap(); 3 * channels];
+        render(
+            &mut output,
+            channels,
+            &mut consumer,
+            &signals,
+            &consumed,
+            &mut spectrum,
+            &mut transport,
+        );
+        let raw: Vec<_> = output.iter().map(|sample| sample.inner()).collect();
+        let expected: Vec<_> = [-8_388_608, 0, 8_388_607]
+            .into_iter()
+            .flat_map(|value| std::iter::repeat_n(value, channels))
+            .collect();
+        assert_eq!(raw, expected);
+        assert_eq!(consumed.load(Ordering::Relaxed), 3);
+    }
+}

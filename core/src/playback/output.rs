@@ -1,3 +1,5 @@
+#[path = "output_transition.rs"]
+mod transition;
 use aede_audio::ring::{Consumer, Producer, RingBuffer};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, FromSample, SampleFormat, SizedSample, StreamConfig, SupportedStreamConfig};
@@ -37,6 +39,9 @@ pub(super) struct Output {
     pub consumed: Arc<AtomicU64>,
     pub failed: Arc<AtomicBool>,
     reset: Arc<super::transport::Reset>,
+    signals: Arc<Signals>,
+    quiescence: Arc<transition::Quiescence>,
+    frozen: std::cell::Cell<bool>,
     _stream: cpal::Stream,
 }
 fn record_error(failed: &AtomicBool, kind: cpal::ErrorKind) {
@@ -49,6 +54,7 @@ fn record_error(failed: &AtomicBool, kind: cpal::ErrorKind) {
 fn select(
     id: &str,
     requested_rate: Option<u32>,
+    required_rate: bool,
 ) -> Result<(Device, SupportedStreamConfig), String> {
     let host = cpal::default_host();
     let device = if id.is_empty() {
@@ -66,18 +72,21 @@ fn select(
         if default.sample_rate() == rate && (1..=2).contains(&default.channels()) {
             default
         } else {
-            device
-                .supported_output_configs()
-                .map_err(|_| "Formats de sortie audio indisponibles.")?
-                .filter(|config| (1..=2).contains(&config.channels()))
-                .filter_map(|config| config.try_with_sample_rate(rate))
-                .max_by_key(|config| {
-                    (
-                        config.channels() == 2,
-                        config.sample_format() == default.sample_format(),
-                    )
-                })
-                .ok_or("Cette sortie ne permet pas la lecture CD à 44,1 kHz.")?
+            let available = device.supported_output_configs();
+            let candidate = match available {
+                Ok(configs) => configs
+                    .filter(|config| (1..=2).contains(&config.channels()))
+                    .filter_map(|config| config.try_with_sample_rate(rate))
+                    .max_by_key(|config| {
+                        (
+                            config.channels() == 2,
+                            config.sample_format() == default.sample_format(),
+                        )
+                    }),
+                Err(_) if !required_rate => None,
+                Err(_) => return Err("Formats de sortie audio indisponibles.".into()),
+            };
+            choose_clock(default, candidate, required_rate)?
         }
     } else {
         default
@@ -86,6 +95,17 @@ fn select(
         return Err("Cette sortie nécessite un format audio non pris en charge.".into());
     }
     Ok((device, config))
+}
+fn choose_clock(
+    default: SupportedStreamConfig,
+    original: Option<SupportedStreamConfig>,
+    required: bool,
+) -> Result<SupportedStreamConfig, String> {
+    match original {
+        Some(config) => Ok(config),
+        None if !required => Ok(default),
+        None => Err("Cette sortie ne permet pas la lecture CD à 44,1 kHz.".into()),
+    }
 }
 pub(super) fn devices() -> Result<Value, String> {
     let host = cpal::default_host();
@@ -109,6 +129,15 @@ pub(super) fn devices() -> Result<Value, String> {
     }
     Ok(Value::Array(rows))
 }
+fn device_sample<T: SizedSample + FromSample<f32>>(value: f32) -> T {
+    // I24's unchecked conversion cannot represent the inclusive +1 PCM endpoint.
+    let value = if T::FORMAT == SampleFormat::I24 {
+        value.min(8_388_607. / 8_388_608.)
+    } else {
+        value
+    };
+    T::from_sample(value)
+}
 fn render<T: SizedSample + FromSample<f32>>(
     output: &mut [T],
     channels: usize,
@@ -117,7 +146,11 @@ fn render<T: SizedSample + FromSample<f32>>(
     consumed: &AtomicU64,
     spectrum: &mut super::spectrum::Spectrum,
     transport: &mut super::transport::Transport,
-) {
+) -> transition::Rendered {
+    let mut rendered = transition::Rendered {
+        audio: false,
+        silent_tail: false,
+    };
     let gain = f32::from_bits(signals.volume.load(Ordering::Relaxed));
     let mut frames = 0;
     let mut missing = 0;
@@ -162,12 +195,16 @@ fn render<T: SizedSample + FromSample<f32>>(
         if channels == 1 {
             let value = (audible[0] + audible[1]) * 0.5 * gain;
             output_squares += f64::from(value).powi(2);
-            target[0] = T::from_sample(value);
+            rendered.silent_tail = value == 0.;
+            rendered.audio |= !rendered.silent_tail;
+            target[0] = device_sample(value);
         } else {
             output_squares +=
                 f64::from(audible[0] * gain).powi(2) + f64::from(audible[1] * gain).powi(2);
-            target[0] = T::from_sample(audible[0] * gain);
-            target[1] = T::from_sample(audible[1] * gain);
+            rendered.silent_tail = audible.iter().all(|value| value * gain == 0.);
+            rendered.audio |= !rendered.silent_tail;
+            target[0] = device_sample(audible[0] * gain);
+            target[1] = device_sample(audible[1] * gain);
         }
     }
     // Publish this block before acknowledging a reset: no old-epoch frame may
@@ -207,6 +244,15 @@ fn render<T: SizedSample + FromSample<f32>>(
     signals
         .level
         .store((rms * 4.).min(1.).to_bits(), Ordering::Relaxed);
+    rendered
+}
+fn segment_transport(
+    rate: u32,
+    reset: Arc<super::transport::Reset>,
+) -> super::transport::Transport {
+    let mut transport = super::transport::Transport::new(rate, reset);
+    transport.fade_in();
+    transport
 }
 impl Output {
     /// Request a callback-owned flush after a 5 ms stop ramp; return only previously consumed PCM.
@@ -222,17 +268,51 @@ impl Output {
         Ok(self.reset.consumed.load(Ordering::Relaxed))
     }
     pub fn freeze(&self) -> Result<(), String> {
-        self._stream
-            .pause()
-            .map_err(|_| "Impossible de suspendre la sortie audio.".into())
+        if self.frozen.get() {
+            return Ok(());
+        }
+        self.quiescence.request();
+        self.signals.paused.store(true, Ordering::Release);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+        transition::suspend(
+            || {
+                if self.failed.load(Ordering::Acquire) {
+                    return Err("La sortie audio a été interrompue.".into());
+                }
+                if self.quiescence.ready(self.quiescence.elapsed()) {
+                    return Ok(true);
+                }
+                if std::time::Instant::now() >= deadline {
+                    return Err("La sortie audio ne confirme pas la rampe d’arrêt.".into());
+                }
+                Ok(false)
+            },
+            || std::thread::sleep(std::time::Duration::from_millis(1)),
+            || {
+                self._stream
+                    .pause()
+                    .map_err(|_| "Impossible de suspendre la sortie audio.".into())
+            },
+        )?;
+        self.frozen.set(true);
+        Ok(())
     }
-    pub fn open(id: &str, signals: Arc<Signals>) -> Result<Self, String> {
-        Self::open_rate(id, signals, None)
+    pub fn open_preferred(
+        id: &str,
+        signals: Arc<Signals>,
+        rate: Option<u32>,
+    ) -> Result<Self, String> {
+        Self::open_rate(id, signals, rate, false)
     }
     pub fn open_cd(id: &str, signals: Arc<Signals>) -> Result<Self, String> {
-        Self::open_rate(id, signals, Some(phemios_cd::SAMPLE_RATE))
+        Self::open_rate(id, signals, Some(phemios_cd::SAMPLE_RATE), true)
     }
-    fn open_rate(id: &str, signals: Arc<Signals>, rate: Option<u32>) -> Result<Self, String> {
+    fn open_rate(
+        id: &str,
+        signals: Arc<Signals>,
+        rate: Option<u32>,
+        required_rate: bool,
+    ) -> Result<Self, String> {
         signals.finished.store(false, Ordering::Release);
         signals.underrun_frames.store(0, Ordering::Relaxed);
         signals.level.store(0_f32.to_bits(), Ordering::Relaxed);
@@ -242,7 +322,7 @@ impl Output {
         for level in &signals.spectrum {
             level.store(0_f32.to_bits(), Ordering::Relaxed);
         }
-        let (device, supported) = select(id, rate)?;
+        let (device, supported) = select(id, rate, required_rate)?;
         let rate = supported.sample_rate();
         let format = supported.sample_format();
         let config: StreamConfig = supported.into();
@@ -252,15 +332,19 @@ impl Output {
         let failed = Arc::new(AtomicBool::new(false));
         let mut spectrum = super::spectrum::Spectrum::new(rate);
         let reset = Arc::new(super::transport::Reset::default());
-        let mut transport = super::transport::Transport::new(rate, reset.clone());
+        let mut transport = segment_transport(rate, reset.clone());
+        let quiescence = Arc::new(transition::Quiescence::default());
+        let callback_quiet = quiescence.clone();
+        let control_signals = signals.clone();
         let count = consumed.clone();
         let failure = failed.clone();
         macro_rules! build {
             ($sample:ty) => {
                 device.build_output_stream(
                     config,
-                    move |data: &mut [$sample], _| {
-                        render(
+                    move |data: &mut [$sample], info| {
+                        let at = callback_quiet.elapsed();
+                        let rendered = render(
                             data,
                             channels,
                             &mut ring,
@@ -268,7 +352,17 @@ impl Output {
                             &count,
                             &mut spectrum,
                             &mut transport,
-                        )
+                        );
+                        let timestamp = info.timestamp();
+                        callback_quiet.observe(
+                            at,
+                            rendered,
+                            signals.paused.load(Ordering::Acquire),
+                            timestamp.playback.duration_since(timestamp.callback),
+                            std::time::Duration::from_secs_f64(
+                                (data.len() / channels) as f64 / f64::from(rate),
+                            ),
+                        );
                     },
                     move |error| record_error(&failure, error.kind()),
                     None,
@@ -299,6 +393,9 @@ impl Output {
             consumed,
             failed,
             reset,
+            signals: control_signals,
+            quiescence,
+            frozen: std::cell::Cell::new(false),
             _stream: stream,
         })
     }

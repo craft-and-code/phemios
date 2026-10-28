@@ -11,6 +11,7 @@ mod crossfade_mix;
 mod crossfade_source;
 mod dop_protocol;
 mod dop_stream;
+mod music_clock;
 mod output;
 mod protocol;
 mod queue;

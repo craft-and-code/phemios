@@ -6,6 +6,8 @@ The aligned shared-audio source adds bounded native historical APE 3.80–3.98 t
 
 The DSD track-detail candidate displays original source facts separately from Aède's native listening/measurement PCM capabilities, explicitly describes conversion, and distinguishes older-engine unknown support from native refusal. Actual shared Rust PNGs retain standard/large geometry in the local component explorer. See [DSD presentation](../design/dsd-presentation.md). Installed App and embedded-engine delivery remain pending.
 
+The unpublished PCM transition follow-up prefers an available original PCM clock for ordinary music, so compatible CD-rate albums can avoid per-visit 44.1→48 kHz conversion. Native suspension waits for the existing five-millisecond ramp and the host's predicted buffer playback; explicit new segments fade in once, while natural joins remain unmodified. Source/fallback and physical acceptance limits are recorded in [PCM transitions](../design/pcm-transitions.md). Installed Apps remain unchanged until rebuilt.
+
 ## Product and architecture
 
 Phémios is a SolidJS/TypeScript/Tauri 2 desktop client with a framework-independent Rust core. Aède owns catalogue identities, query rules, accounts, analyses, copies and authenticated PCM. Local embedded and remote libraries can coexist in one source-qualified catalogue. Public catalogue/artwork caches are shared within an authority/catalogue; private data belongs to the exact source/account. Audio files and their tags are never modified.

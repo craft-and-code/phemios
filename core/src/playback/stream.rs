@@ -63,7 +63,11 @@ pub(super) fn stream(
 ) -> Result<Option<Command>, String> {
     let (device, policy) = output_settings;
     signals.paused.store(true, Ordering::Relaxed);
-    let mut output = Output::open(device, signals.clone())?;
+    let preferred = match super::music_clock::prepare(client, reference, policy, commands)? {
+        super::music_clock::Prepared::Rate(rate) => rate,
+        super::music_clock::Prepared::Control(command) => return Ok(Some(command)),
+    };
+    let mut output = Output::open_preferred(device, signals.clone(), preferred)?;
     let mut socket = socket::connect(client)?;
     socket
         .send(Message::Text(

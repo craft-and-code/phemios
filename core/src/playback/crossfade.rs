@@ -511,8 +511,12 @@ pub(super) fn stream(
 ) -> Result<Option<Command>, String> {
     let (device, policy) = route;
     signals.paused.store(true, Ordering::Relaxed);
-    let output = Output::open(device, signals.clone())?;
     let reference = state.lock().map_err(|_| "État audio indisponible.")?.tracks[initial.0].clone();
+    let preferred = match super::music_clock::prepare(client, &reference, policy, commands)? {
+        super::music_clock::Prepared::Rate(rate) => rate,
+        super::music_clock::Prepared::Control(command) => return Ok(Some(command)),
+    };
+    let output = Output::open_preferred(device, signals.clone(), preferred)?;
     let current = Voice::open(
         client,
         reference,
