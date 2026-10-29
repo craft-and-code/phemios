@@ -1,3 +1,4 @@
+@import "../packages/ui/tokens.css";
 @import "./styles/object-list.css";
 @import "./styles/source-review.css";
 @import "./styles/transfers.css";
@@ -22,19 +23,10 @@
 @import "./styles/radio.css";
 
 :root {
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-family: var(--font-ui);
   color: var(--text);
   background: var(--background);
   color-scheme: dark;
-  --background: #111213;
-  --accent-text: #17191a;
-  --text: #f1f0eb;
-  --accent: #d8f36a;
-  --muted: #a4a6a7;
-  --border: #303234;
-  --surface: #1a1c1d;
-  --form-control-height: 38px;
-  --control-gap: 8px;
   --pagination-gap: 16px;
   --page-end-gap: 24px;
   --page-inline-padding: 36px;
@@ -45,10 +37,7 @@
   --header-summary-size: 0.85rem;
   --empty-state-icon-size: 38px;
   --empty-state-gap: 14px;
-  --error: #d47777;
   --compact-control-gap: 4px;
-  --row-action-size: 30px;
-  --row-action-icon-size: 18px;
   --sidebar: #151718;
   --player: #1a1c1d;
   font-synthesis: none;

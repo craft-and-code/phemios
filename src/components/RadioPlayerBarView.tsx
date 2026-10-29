@@ -1,3 +1,4 @@
+import { PlayButton } from "../../packages/ui";
 import { Feedback } from "./Feedback";
 import { PlayerTransport } from "./PlayerTransport";
 import { t } from "../i18n";
@@ -46,18 +47,17 @@ export function RadioPlayerBarView(props: {
         controls={
           <>
             <div class="play-control">
-              <button
+              <PlayButton
                 class="play-button"
-                aria-label={
+                label={
                   props.status === "playing"
                     ? t("Mettre la radio en pause")
                     : t("Reprendre la radio en direct")
                 }
                 disabled={props.status === "connecting"}
                 onClick={() => (props.status === "playing" ? props.onPause() : props.onResume())}
-              >
-                <Icon name={props.status === "playing" ? "pause" : "play"} />
-              </button>
+                state={props.status === "playing" ? "pause" : "play"}
+              />
               <button
                 class="icon-button transport-stop"
                 aria-label={t("Arrêter la radio")}

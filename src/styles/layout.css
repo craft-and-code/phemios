@@ -301,17 +301,6 @@ legend {
   height: 30px;
   padding: 5px;
 }
-.play-button {
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #161913;
-  padding: 0;
-  border: 0;
-}
 .playback-progress {
   display: flex;
   align-items: center;
@@ -552,12 +541,6 @@ legend {
   .player-bar:not(.radio-player) .transport-buttons > button:nth-child(5) {
     display: none;
   }
-}
-
-/* Keep the transport glyph visible on its accent tile during pointer hover. */
-.play-button:hover:not(:disabled) {
-  color: #161913;
-  background: var(--accent);
 }
 
 /* Equal outer columns and fixed rows keep every transport on the same footer axes. */

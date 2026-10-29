@@ -1,5 +1,7 @@
 # Phémios — Current state
 
+The shared presentation package now lives in `packages/ui`: canonical buttons, transport controls, badges, drop invitations and design tokens are used by Phémios and its component explorer. FlacCompagnon consumes a versioned source snapshot with per-file hashes and no sibling-checkout requirement. Domain behavior, account access and native playback remain owned by their hosts.
+
 The expanded audio source follow-up accepts DSD256/512 playback states and labels their original clocks/carriers without relaxing unknown-rate rejection. Aède’s new shared source also covers expanded FLAC/AAC/PCM/ALAC/APE/WavPack/Musepack and Matroska decoding while withdrawing Speex. The existing dependency anchors and installed engine/App remain unchanged until the normal publication/rebuild.
 
 The aligned shared-audio source also includes native Opus family-one multistream (1–8 speakers) and explicit Apple ALAC surround layouts (3–8 speakers). Aède owns catalogue PCM decoding; source alignment does not update the installed embedded engine or App.

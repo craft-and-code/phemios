@@ -1,24 +1,21 @@
-import { Show, splitProps, type JSX } from "solid-js";
+import { splitProps, type JSX } from "solid-js";
+import { Button } from "../../packages/ui";
 import { Icon } from "./Icon";
-/** Form actions share icon/label geometry and replace their glyph during confirmed work. */
+
+/** Preserve the application icon vocabulary around the shared presentation control. */
 export function ActionButton(
   props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & { icon?: string; busy?: boolean },
 ) {
-  const [own, rest] = splitProps(props, ["icon", "busy", "class", "children", "disabled"]);
+  const [own, rest] = splitProps(props, ["icon", "busy", "class", "children"]);
   return (
-    <button
+    <Button
       {...rest}
       class={`action-button ${own.icon ? "action-button-with-icon" : ""} ${own.class ?? ""}`}
-      disabled={own.disabled || own.busy}
-      aria-busy={own.busy || undefined}
+      icon={own.icon ? <Icon name={own.icon} /> : undefined}
+      busy={own.busy}
+      tone={own.class?.split(/\s+/).includes("primary") ? "primary" : "secondary"}
     >
-      <Show
-        when={own.busy}
-        fallback={<Show when={own.icon}>{(icon) => <Icon name={icon()} />}</Show>}
-      >
-        <span class="spinner" aria-hidden="true" />
-      </Show>
-      <span>{own.children}</span>
-    </button>
+      {own.children}
+    </Button>
   );
 }

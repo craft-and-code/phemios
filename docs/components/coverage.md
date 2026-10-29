@@ -158,3 +158,7 @@ SourceReviewCard: Catalog/SourceReviewCard provides pending, accepted, rejected 
 `Shell/NavigationScroll` covers independent Artists/Albums viewport memory, the nested artist-card viewport and delayed list restoration using the actual navigation controller and DOM observers with fictional rows. It does not connect to a library or modify browser history.
 
 [PlayingBarsView](../../src/components/PlayingBarsView.tsx) shares the measured four-bar presentation between the footer, track lists and queue. [PlayingBars](stories/PlayingBars.stories.tsx) checks a silent signal, a changed level input, distinct envelopes and a flat paused state; it does not synthesize or play audio.
+
+## Shared companion controls
+
+`Shared UI/Companions` imports the canonical `packages/ui` controls also consumed by FlacCompagnon: form actions, compact icon actions, Play/Pause/Cancel, evidence badges and the native-drop invitation. The package is presentation-only; native drop routing, accounts and audio ownership stay in each application.

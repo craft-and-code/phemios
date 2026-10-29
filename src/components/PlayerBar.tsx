@@ -1,3 +1,4 @@
+import { PlayButton } from "../../packages/ui";
 import { webEnabled } from "../web/runtime";
 import { RefreshButton } from "./RefreshButton";
 import { NetworkAudio } from "./NetworkAudio";
@@ -149,10 +150,10 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
             </button>
 
             <div class="play-control">
-              <button
+              <PlayButton
                 class="play-button"
                 disabled={!player.canTogglePlayback()}
-                aria-label={
+                label={
                   toggleAction() === "pause"
                     ? t("Mettre en pause")
                     : toggleAction() === "resume"
@@ -160,9 +161,8 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
                       : t("Lancer la lecture")
                 }
                 onClick={() => void player.togglePlayback()}
-              >
-                <Icon name={toggleAction() === "pause" ? "pause" : "play"} />
-              </button>
+                state={toggleAction() === "pause" ? "pause" : "play"}
+              />
               <button
                 class="icon-button transport-stop"
                 disabled={

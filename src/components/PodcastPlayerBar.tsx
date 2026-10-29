@@ -1,3 +1,4 @@
+import { PlayButton } from "../../packages/ui";
 import { PlayerTransport } from "./PlayerTransport";
 import { useLibrary } from "../library/context";
 import { t } from "../i18n";
@@ -35,18 +36,17 @@ export function PodcastPlayerBar() {
         controls={
           <>
             <div class="play-control">
-              <button
+              <PlayButton
                 class="play-button"
-                aria-label={
+                label={
                   player.status() === "playing" ? t("Mettre en pause") : t("Reprendre l’épisode")
                 }
                 disabled={player.status() === "connecting"}
                 onClick={() =>
                   void (player.status() === "playing" ? player.pause() : player.resume())
                 }
-              >
-                <Icon name={player.status() === "playing" ? "pause" : "play"} />
-              </button>
+                state={player.status() === "playing" ? "pause" : "play"}
+              />
               <button
                 class="icon-button transport-stop"
                 aria-label={t("Arrêter le podcast")}
