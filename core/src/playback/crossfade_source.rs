@@ -194,8 +194,8 @@ fn pump(
     let mut socket = socket::connect(client)?;
     send(
         &mut socket,
-        serde_json::from_str(&if let Some(settings) = native {
-            protocol::start_native(reference, policy, settings)?
+        serde_json::from_str(&if let Some(settings) = &native {
+            protocol::start_native(reference, policy, settings.clone())?
         } else {
             protocol::start(reference, rate, policy)?
         })
@@ -212,6 +212,9 @@ fn pump(
         deadline: None,
     };
     let mut channels = None;
+    let requested_headroom =
+        policy == Policy::Dsp && native.as_ref().is_some_and(|s| s.effects.active());
+    let mut unclipped = false;
     let mut seeking = initial > 0;
     let mut seek_sent = false;
     let mut sent = 0_u64;
@@ -242,6 +245,13 @@ fn pump(
                             rate
                         };
                         let format = protocol::format(&value, reference, negotiated)?;
+                        if format.client_dsp != requested_headroom {
+                            return Err(
+                                "Le moteur Aède ne confirme pas le profil DSP flottant demandé."
+                                    .into(),
+                            );
+                        }
+                        unclipped = format.client_dsp;
                         feedback.epoch = format.epoch;
                         if seeking && !seek_sent {
                             send(
@@ -291,7 +301,11 @@ fn pump(
                 }
             }
             Ok(Message::Binary(bytes)) if !seeking && !feedback.stopped => {
-                let frames = protocol::pcm(&bytes, channels.ok_or("PCM avant son format.")?)?;
+                let frames = protocol::pcm_with_headroom(
+                    &bytes,
+                    channels.ok_or("PCM avant son format.")?,
+                    unclipped,
+                )?;
                 sent += frames.len() as u64;
                 feedback.publish(&mut socket, clock, tx, Ok(Packet::Samples(frames)))?;
             }

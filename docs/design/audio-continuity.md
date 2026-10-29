@@ -79,3 +79,7 @@ The footer, track views and active queue occurrence reuse `PlayingBarsView`, who
 ## Waveform anticipation
 
 The footer no longer draws a spinner while an envelope is being acquired. It retains correct-reference presentation and never paints the previous track's envelope as the next one. One exact-login/catalogue cache holds at most 24 validated envelopes of at most 2,048 peaks each, not audio buffers; failures stay retryable. After the current envelope is ready and playback has remained active for one second, the next queue occurrence is prepared. Actual reordered/shuffled occurrences and repeat-all wrap are honored; repeat-one and optical tracks do not trigger speculative reads. Clock polling does not postpone this timer. Pause, disposal and scope replacement retire scheduling/results. Only one speculative decode runs per cache; an active playback read can proceed independently. Existing Aède source guards and its persisted waveform cache remain authoritative. An uncached arbitrary jump or a slow server can still need time; no all-queue decode storm or acoustic gaplessness claim follows from this change.
+
+## Shared optional post-mix profile
+
+Native library playback additionally captures shared preventive headroom, true-peak protection, local FIR and headphone crossfeed at output opening. Default/without-effects/DoP paths remain separate. See [PCM effects and qualification](pcm-transitions.md#captured-post-mix-effects) for order, bounded buffering, tail attribution and limits.

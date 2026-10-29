@@ -28,6 +28,7 @@ pub(super) struct Voice {
     pub reserved: bool,
     pub received: u64,
     pub converted: u64,
+    pub tail_frames: u64,
     pub own: Option<Processing>,
     pub ended: bool,
     pub failure: Option<String>,
@@ -45,7 +46,7 @@ impl Voice {
         token: usize,
     ) -> Self {
         Self {
-            source: Source::open_native(client, reference, position, output.1, output.2),
+            source: Source::open_native(client, reference, position, output.1, output.2.clone()),
             policy: output.1,
             settings: output.2,
             token,
@@ -60,6 +61,7 @@ impl Voice {
             reserved: false,
             received: 0,
             converted: 0,
+            tail_frames: 0,
             own: None,
             ended: false,
             failure: None,
@@ -113,10 +115,24 @@ impl Voice {
     }
     pub fn controls(&self) -> Result<(aede_audio::dsp::ToneControls, f32), String> {
         if self.policy == Policy::Dsp {
-            Ok((self.settings.tone()?, self.settings.gain()?))
+            let mut gain = self.settings.gain()?;
+            if self.settings.effects.active() {
+                gain += self.headroom()?.gain_db;
+            }
+            Ok((self.settings.tone()?, gain))
         } else {
             Ok((aede_audio::dsp::ToneControls::FLAT, 0.))
         }
+    }
+    pub fn headroom(&self) -> Result<aede_audio::dsp::effects::Headroom, String> {
+        let peak = self.format.as_ref().and_then(|f| f.pcm_peak);
+        aede_audio::dsp::effects::preventive_headroom(
+            peak,
+            self.settings.effects.preventive_ceiling_db(),
+            self.settings.preamp,
+            self.settings.effects.filter_bound(),
+        )
+        .map_err(|e| e.to_string())
     }
     pub fn accept(&mut self, part: Part) -> Result<(), String> {
         if part.token != self.token {
@@ -145,11 +161,12 @@ impl Voice {
         let mut parts = Vec::new();
         if !self.started_processing {
             let (tone, gain) = self.controls()?;
-            parts.extend(p.begin(
+            parts.extend(p.begin_output(
                 self.token,
                 self.format.as_ref().ok_or("Format PCM absent.")?.rate,
                 tone,
                 gain,
+                self.policy == Policy::Dsp && self.settings.effects.active(),
             )?);
             self.started_processing = true;
         }
@@ -177,8 +194,13 @@ impl Voice {
             return self.received;
         }
         let rate = self.format.as_ref().map_or(self.output_rate, |f| f.rate);
-        ((u128::from(heard) * u128::from(rate) / u128::from(self.output_rate))
-            .min(u128::from(self.received))) as u64
+        let mapped = ((u128::from(heard) * u128::from(rate) / u128::from(self.output_rate))
+            .min(u128::from(self.received))) as u64;
+        if self.ended && heard < self.converted && mapped == self.received {
+            mapped.saturating_sub(1)
+        } else {
+            mapped
+        }
     }
     pub fn acknowledge(&self, consumed: u64) {
         self.source
@@ -188,7 +210,10 @@ impl Voice {
     }
     pub fn position(&self, consumed: u64, rate: u32) -> u64 {
         self.format.as_ref().map_or(0, |f| f.position)
-            + played(consumed, self.start, self.supplied) * 1000 / u64::from(rate)
+            + played(consumed, self.start, self.supplied)
+                .min(self.converted.saturating_sub(self.tail_frames))
+                * 1000
+                / u64::from(rate)
     }
     pub fn retire(&mut self) -> Result<bool, String> {
         match self.source.retire() {

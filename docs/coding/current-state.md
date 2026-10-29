@@ -8,6 +8,10 @@ The DSD track-detail candidate displays original source facts separately from A�
 
 The unpublished PCM transition follow-up prefers an available original PCM clock for ordinary music and retains the existing shared converter/tone state across compatible native visits when conversion is required. Native settings expose off/track/album normalization, bass/treble and preamp, captured per prepared visit; precision-reducing integer output uses the shared TPDF quantizer. Native suspension waits for the existing five-millisecond ramp and the host's predicted buffer playback; explicit new segments fade in once, while natural joins remain unmodified. Source/fallback and physical acceptance limits are recorded in [PCM transitions](../design/pcm-transitions.md). Development resolves the exact workspace audio revision and prepares its matching engine; release preparation retains published stable selection. Installed Apps remain unchanged until rebuilt.
 
+## Optional shared music DSP
+
+Native library playback now offers an opt-in shared profile: preventive attenuation from current FlacCompagnon peaks, linked true-peak protection, local bounded WAV FIR convolution and moderate headphone crossfeed. Advanced changes apply at the next output opening; old/default, CD, without-effects, HQPlayer and DoP routes remain separate. Source-clock float headroom requires explicit engine confirmation, with final post-mix protection and retained natural-join histories. See [processing contract and limits](../design/pcm-transitions.md#captured-post-mix-effects). This source change does not imply an App/embedded-engine rebuild, published source availability or hardware acceptance.
+
 ## Product and architecture
 
 Phémios is a SolidJS/TypeScript/Tauri 2 desktop client with a framework-independent Rust core. Aède owns catalogue identities, query rules, accounts, analyses, copies and authenticated PCM. Local embedded and remote libraries can coexist in one source-qualified catalogue. Public catalogue/artwork caches are shared within an authority/catalogue; private data belongs to the exact source/account. Audio files and their tags are never modified.

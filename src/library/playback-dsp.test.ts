@@ -4,9 +4,15 @@ import { createPlayback } from "./playback";
 import { activateInterfaceProfile, interfacePreferences } from "./account-preferences";
 import { defaultDspSettings, audioPreferenceKey } from "./audio-preferences";
 import { idlePlayback } from "./playback-state";
-import { playbackControl, playbackStart, playbackState } from "../platform/desktop";
+import {
+  playbackControl,
+  playbackStart,
+  playbackState,
+  playbackImportImpulse,
+} from "../platform/desktop";
 vi.mock("../platform/desktop", () => ({
   playbackControl: vi.fn(),
+  playbackImportImpulse: vi.fn(),
   playbackStart: vi.fn(),
   playbackState: vi.fn(),
   playbackOutputs: vi.fn(),
@@ -149,6 +155,50 @@ it("keeps offline choices local and browser output sends no native DSP command",
     await web.chooseDsp({ ...settings, bass: 9 });
     await web.start(tracks, album, "Artist");
     expect(playbackControl).not.toHaveBeenCalledWith("dsp_settings", expect.anything());
+    dispose();
+  });
+});
+
+it("discards a late impulse dialog result after account retirement", async () => {
+  await createRoot(async (dispose) => {
+    activateInterfaceProfile("first", (values) => values);
+    const p = player();
+    await p.choosePolicy("dsp");
+    let release!: (value: boolean) => void;
+    vi.mocked(playbackImportImpulse).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    const selecting = p.importImpulse();
+    expect(playbackImportImpulse).toHaveBeenCalledOnce();
+    activateInterfaceProfile("second", (values) => values);
+    p.reset();
+    release(true);
+    await selecting;
+    expect(p.state().convolution).toBeUndefined();
+    expect(p.busy()).toBe(false);
+    dispose();
+  });
+});
+
+it("refreshes admitted impulse settings through the source-qualified playback state route", async () => {
+  await createRoot(async (dispose) => {
+    const p = player();
+    await p.choosePolicy("dsp");
+    vi.mocked(playbackImportImpulse).mockResolvedValue(true);
+    vi.mocked(playbackState).mockResolvedValue({
+      ...idlePlayback,
+      reference: "remote:track:one",
+      total: 1,
+      status: "playing",
+      convolution: { sample_rate: 48000, channels: 1, frames: 3 },
+    });
+    await p.importImpulse();
+    expect(p.state().reference).toBe("remote:track:one");
+    expect(p.state().convolution?.frames).toBe(3);
+    expect(p.error()).toBe("");
     dispose();
   });
 });

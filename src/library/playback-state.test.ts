@@ -90,3 +90,23 @@ it("bounds protected crossfade occurrences without inventing reservations for le
   expect(() => parsePlayback({ ...state, protected_occurrences: [2] })).toThrow();
   expect(() => parsePlayback({ ...state, protected_occurrences: "0" })).toThrow();
 });
+
+it("keeps measured headroom distinct from unknown peaks and rejects corrupt effects telemetry", () => {
+  const extra = {
+    dsp_processing_active: true,
+    dsp_guarded_samples: 0,
+    preventive_headroom: { gain_db: -2, measured: true },
+    convolution: { sample_rate: 48000, channels: 1, frames: 1024 },
+  };
+  expect(parsePlayback({ ...state, ...extra }).preventive_headroom).toEqual(
+    extra.preventive_headroom,
+  );
+  for (const change of [
+    { dsp_guarded_samples: -1 },
+    { dsp_guarded_samples: "0" },
+    { preventive_headroom: { gain_db: 1, measured: true } },
+    { convolution: { ...extra.convolution, channels: "1" } },
+    { convolution: { ...extra.convolution, frames: 65537 } },
+  ])
+    expect(() => parsePlayback({ ...state, ...extra, ...change })).toThrow();
+});

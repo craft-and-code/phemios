@@ -82,7 +82,15 @@ fn native_source_is_processed_locally_and_acknowledges_only_heard_source_frames(
     assert_eq!(voice.native_played(340), 220);
     assert_eq!(voice.native_played(579), 440);
     assert_eq!(voice.native_played(580), 441);
-    voice.acknowledge(580);
+    // A causal convolution tail belongs to the delivered visit but not its source cursor.
+    voice.tail_frames = 256;
+    voice.converted += 256;
+    voice.supplied += 256;
+    assert_eq!(voice.native_played(580), 440);
+    assert_eq!(voice.native_played(835), 440);
+    assert_eq!(voice.position(835, 48000), 10);
+    assert_eq!(voice.native_played(836), 441);
+    voice.acknowledge(836);
     voice.finish().unwrap();
     server.join().unwrap();
 }

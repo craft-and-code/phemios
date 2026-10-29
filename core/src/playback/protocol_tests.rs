@@ -108,3 +108,28 @@ fn reset_positions_share_timing_admission_without_restricting_epoch_counters() {
     );
     assert!(milliseconds(&json!({"position_ms":0}), "position_ms", 0).is_err());
 }
+
+#[test]
+fn floating_headroom_requires_explicit_dsp_policy_and_keeps_original_samples() {
+    let mut settings = super::super::dsp_settings::DspSettings::default();
+    settings.effects.ceiling_db = Some(-1.);
+    for policy in [
+        super::super::Policy::Dsp,
+        super::super::Policy::WithoutEffects,
+    ] {
+        let v: Value =
+            serde_json::from_str(&start_native("track:sample", policy, settings.clone()).unwrap())
+                .unwrap();
+        assert_eq!(
+            v.get("client_dsp").is_some(),
+            policy == super::super::Policy::Dsp
+        );
+        assert!(v.get("sample_rate").is_none());
+    }
+    let bytes = 1.25_f32.to_le_bytes();
+    assert!(pcm(&bytes, 1).is_err());
+    assert_eq!(pcm_with_headroom(&bytes, 1, true).unwrap(), vec![[1.25; 2]]);
+    for sample in [f32::NAN, f32::INFINITY, 1_000_001.] {
+        assert!(pcm_with_headroom(&sample.to_le_bytes(), 1, true).is_err());
+    }
+}

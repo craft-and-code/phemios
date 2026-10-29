@@ -18,6 +18,7 @@ import {
   startCd,
   playbackAppend,
   playbackControl,
+  playbackImportImpulse,
   playbackOutputs,
   playbackStart,
   playbackState,
@@ -181,6 +182,35 @@ export function createPlayback(
       await writeDsp(valid);
     } catch (failure) {
       setError(message(failure));
+    }
+  }
+  async function importImpulse() {
+    if (busy() || !nativeReady() || isCd() || policy() !== "dsp" || device() === "@hqplayer")
+      return;
+    const captured = generation,
+      scope = interfaceProfileIdentity();
+    setError("");
+    setBusy(true);
+    try {
+      const value = await playbackImportImpulse();
+      if (captured !== generation || scope !== interfaceProfileIdentity() || !value) return;
+      await refresh(captured);
+    } catch (failure) {
+      if (captured === generation && scope === interfaceProfileIdentity())
+        setError(message(failure));
+    } finally {
+      if (captured === generation && scope === interfaceProfileIdentity()) setBusy(false);
+    }
+  }
+  async function clearImpulse() {
+    if (busy() || !nativeReady() || policy() !== "dsp") return;
+    const captured = generation;
+    setError("");
+    try {
+      await playbackControl("convolution_clear", null);
+      if (captured === generation) await refresh(generation);
+    } catch (failure) {
+      if (captured === generation) setError(message(failure));
     }
   }
   async function chooseCrossfade(ms: number) {
@@ -1138,6 +1168,8 @@ export function createPlayback(
     chooseCrossfade,
     dsp,
     chooseDsp,
+    importImpulse,
+    clearImpulse,
     crossfade,
     toggleMute,
     state,

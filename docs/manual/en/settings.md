@@ -25,3 +25,9 @@ This file is not a backup of audio or a complete Aède account export. Passwords
 Direct downloads arrive in your system’s **Downloads** folder: full biography/article text, podcast episodes, personal notes, M3Us, JSON reports and spectrum images. Phémios, Local or Server subfolders are not added. Existing filenames receive a suffix; previous files are preserved. Earlier downloads stay in their original location.
 
 **CSV**, **themes** and **preference backups** still open a native save dialog so you can choose their destination. External-player copies retain the explicitly selected destination. Lyrics retrieved by Aède and private application/cache data keep their own storage.
+
+## Optional native music effects
+
+In DSP mode, enable true-peak protection and choose a ceiling (−1 dBTP by default), load a mono/stereo uncompressed WAV impulse response, or adjust headphone crossfeed. All are off by default. The fixed preventive gain reuses current FlacCompagnon analysis when available; unknown peaks retain a cautious reserve. Reduction and clipping diagnostics show what the processor actually did. Strong FIR correction can require substantial attenuation. Protection uses a further 0.5 dB internal reserve; it is not a hardware bit-perfect claim.
+
+Restart playback to apply an advanced profile change. The WAV stays in the current native session, with no account synchronization or source-file modification. Its gain, leading silence and phase are intentional; adaptation to the device clock adds filtering delay and can refuse a response exceeding 65,536 coefficients per channel. Supported files are at most 1 MiB. Pause/stop retain their smooth transition; natural album joins retain the effect histories. Very short file chains and physical device continuity need separate acceptance. CD, HQPlayer, browser output, without-effects and DoP do not run these effects.

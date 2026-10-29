@@ -166,6 +166,7 @@ pub fn run() -> Result<(), tauri::Error> {
             playback::playback_start,
             playback::playback_append,
             playback::playback_control,
+            playback::playback_impulse,
             aede::aede_session,
             aede::aede_login,
             aede::aede_logout,

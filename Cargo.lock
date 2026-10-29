@@ -11,10 +11,10 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 [[package]]
 name = "aede-audio"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=82cefccf3ba96aef466cb57400ac81f8b51831d7#82cefccf3ba96aef466cb57400ac81f8b51831d7"
+source = "git+https://github.com/craft-and-code/aede?rev=26b7d34e31d99e00eea329e0514d2a6e4e8160b1#26b7d34e31d99e00eea329e0514d2a6e4e8160b1"
 dependencies = [
  "aede-dsp",
- "alsa 0.11.0 (git+https://github.com/craft-and-code/aede?rev=82cefccf3ba96aef466cb57400ac81f8b51831d7)",
+ "alsa 0.11.0 (git+https://github.com/craft-and-code/aede?rev=26b7d34e31d99e00eea329e0514d2a6e4e8160b1)",
  "ape-decoder",
  "audiopus",
  "audiopus_sys",
@@ -27,10 +27,11 @@ dependencies = [
 [[package]]
 name = "aede-dsp"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=82cefccf3ba96aef466cb57400ac81f8b51831d7#82cefccf3ba96aef466cb57400ac81f8b51831d7"
+source = "git+https://github.com/craft-and-code/aede?rev=26b7d34e31d99e00eea329e0514d2a6e4e8160b1#26b7d34e31d99e00eea329e0514d2a6e4e8160b1"
 dependencies = [
  "biquad",
  "rubato",
+ "rustfft",
 ]
 
 [[package]]
@@ -72,7 +73,7 @@ dependencies = [
 [[package]]
 name = "alsa"
 version = "0.11.0"
-source = "git+https://github.com/craft-and-code/aede?rev=82cefccf3ba96aef466cb57400ac81f8b51831d7#82cefccf3ba96aef466cb57400ac81f8b51831d7"
+source = "git+https://github.com/craft-and-code/aede?rev=26b7d34e31d99e00eea329e0514d2a6e4e8160b1#26b7d34e31d99e00eea329e0514d2a6e4e8160b1"
 dependencies = [
  "alsa-sys",
  "bitflags 2.13.2",

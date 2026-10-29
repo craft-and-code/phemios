@@ -136,6 +136,167 @@ export function SettingsPlayback() {
               </label>
             )}
           </For>
+          <p class="muted">
+            {t(
+              "La protection, la convolution et le crossfeed s’appliquent à la prochaine ouverture de sortie. Relancez la lecture pour activer le nouveau profil.",
+            )}
+          </p>
+          <Show
+            when={
+              library.player.state().dsp_processing_active &&
+              library.player.state().preventive_headroom
+            }
+          >
+            {(headroom) => (
+              <p>
+                {t(
+                  "Marge préventive : {0} dB · {1}",
+                  headroom().gain_db.toFixed(1),
+                  headroom().measured
+                    ? t("Analyse FlacCompagnon actuelle")
+                    : t("Pic inconnu : réserve prudente"),
+                )}
+              </p>
+            )}
+          </Show>
+          <Show
+            when={
+              library.player.state().dsp_processing_active &&
+              (library.player.state().dsp_guarded_samples ?? 0) > 0
+            }
+          >
+            <p role="alert">
+              {t(
+                "La garde finale a écrêté {0} échantillons. Réduisez le gain ou activez la protection true peak.",
+                library.player.state().dsp_guarded_samples,
+              )}
+            </p>
+          </Show>
+          <label>
+            <input
+              type="checkbox"
+              checked={library.player.dsp().true_peak ?? false}
+              disabled={
+                library.player.busy() ||
+                library.player.policy() !== "dsp" ||
+                library.player.isCd() ||
+                library.player.device() === "@hqplayer"
+              }
+              onChange={(e) =>
+                void library.player.chooseDsp({
+                  ...library.player.dsp(),
+                  true_peak: e.currentTarget.checked,
+                  ceiling_db: library.player.dsp().ceiling_db ?? -1,
+                })
+              }
+            />
+            {t("Protection true peak et marge préventive")}
+          </label>
+          <p class="muted">
+            {t(
+              "Une réserve interne supplémentaire de 0,5 dB couvre la détection et la vérification du plafond.",
+            )}
+          </p>
+          <Show when={library.player.state().protection}>
+            {(protection) => (
+              <p class="muted">
+                {t(
+                  "Marge appliquée : {0} dB · réduction actuelle : {1} dB · maximum : {2} dB",
+                  Math.round((protection().headroom_db ?? 0) * 10) / 10,
+                  Math.round(protection().reduction_db * 10) / 10,
+                  Math.round(protection().maximum_reduction_db * 10) / 10,
+                )}{" "}
+                ·{" "}
+                {protection().measured
+                  ? t("Crête issue des analyses FlacCompagnon.")
+                  : t("Crête inconnue : marge prudente.")}
+              </p>
+            )}
+          </Show>
+          <label>
+            {t("Plafond : {0} dBTP", library.player.dsp().ceiling_db ?? -1)}
+            <input
+              type="range"
+              min="-24"
+              max="-0.1"
+              step="0.1"
+              value={library.player.dsp().ceiling_db ?? -1}
+              disabled={
+                library.player.busy() ||
+                library.player.policy() !== "dsp" ||
+                !library.player.dsp().true_peak ||
+                library.player.isCd() ||
+                library.player.device() === "@hqplayer"
+              }
+              onChange={(e) =>
+                void library.player.chooseDsp({
+                  ...library.player.dsp(),
+                  ceiling_db: Number(e.currentTarget.value),
+                })
+              }
+            />
+          </label>
+          <label>
+            {t("Crossfeed casque : {0} %", Math.round((library.player.dsp().crossfeed ?? 0) * 100))}
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={library.player.dsp().crossfeed ?? 0}
+              disabled={
+                library.player.busy() ||
+                library.player.policy() !== "dsp" ||
+                library.player.isCd() ||
+                library.player.device() === "@hqplayer"
+              }
+              onChange={(e) =>
+                void library.player.chooseDsp({
+                  ...library.player.dsp(),
+                  crossfeed: Number(e.currentTarget.value),
+                })
+              }
+            />
+          </label>
+          <p>
+            {library.player.state().convolution
+              ? t(
+                  "Réponse FIR : {0} coefficients · {1} Hz",
+                  library.player.state().convolution?.frames,
+                  library.player.state().convolution?.sample_rate,
+                )
+              : t("Aucune réponse impulsionnelle sélectionnée.")}
+          </p>
+          <div class="actions">
+            <button
+              type="button"
+              disabled={
+                library.player.busy() ||
+                library.player.policy() !== "dsp" ||
+                library.player.isCd() ||
+                library.player.device() === "@hqplayer"
+              }
+              onClick={() => void library.player.importImpulse()}
+            >
+              {t("Charger une réponse WAV…")}
+            </button>
+            <button
+              type="button"
+              disabled={
+                library.player.busy() ||
+                library.player.policy() !== "dsp" ||
+                !library.player.state().convolution
+              }
+              onClick={() => void library.player.clearImpulse()}
+            >
+              {t("Retirer la réponse")}
+            </button>
+          </div>
+          <p class="muted">
+            {t(
+              "La réponse WAV reste locale à cette session. Son gain et sa fréquence sont conservés ; elle est adaptée à la fréquence de sortie avec une limite de 65 536 coefficients par canal.",
+            )}
+          </p>
         </section>
       </Show>
       <section class="settings-card">

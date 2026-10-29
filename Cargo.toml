@@ -9,7 +9,7 @@ rust-version = "1.90"
 license = "MPL-2.0"
 [workspace.dependencies]
 # Shared audio is immutable and available without a sibling Aède checkout.
-aede-audio = { git = "https://github.com/craft-and-code/aede", rev = "82cefccf3ba96aef466cb57400ac81f8b51831d7", default-features = false }
+aede-audio = { git = "https://github.com/craft-and-code/aede", rev = "26b7d34e31d99e00eea329e0514d2a6e4e8160b1", default-features = false }
 
 [profile.release]
 opt-level = 3

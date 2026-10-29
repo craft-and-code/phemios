@@ -711,3 +711,49 @@ fn low_level_integer_output_is_dithered_without_biasing_the_signal() {
     assert!((mean - 0.25).abs() < 0.02, "mean {mean}");
     assert!(data.iter().any(|&x| x < 0) && data.iter().any(|&x| x > 0));
 }
+
+#[test]
+fn protected_pcm_is_not_multiplied_by_the_device_volume_a_second_time() {
+    let (mut producer, mut consumer) = RingBuffer::new(4);
+    producer.push([0.125, -0.125]).unwrap();
+    let signals = completed_signals();
+    signals.paused.store(false, Ordering::Relaxed);
+    signals.volume.store(0.5_f32.to_bits(), Ordering::Relaxed);
+    signals.processed.store(true, Ordering::Release);
+    let consumed = AtomicU64::new(0);
+    let mut output = [0.; 2];
+    render(
+        &mut output,
+        2,
+        &mut consumer,
+        &signals,
+        &consumed,
+        &mut super::super::spectrum::Spectrum::new(48000),
+        &mut super::super::transport::Transport::new(48000, Arc::default()),
+    );
+    assert_eq!(output, [0.125, -0.125]);
+    assert_eq!(consumed.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn a_short_prefill_can_start_but_never_hides_a_real_underrun() {
+    let (mut producer, mut consumer) = RingBuffer::new(1024);
+    producer.push([0.25; 2]).unwrap();
+    let signals = Signals::default();
+    signals.paused.store(false, Ordering::Relaxed);
+    signals.short_prefill.store(true, Ordering::Release);
+    let consumed = AtomicU64::new(0);
+    let mut output = [0.; 4];
+    render(
+        &mut output,
+        2,
+        &mut consumer,
+        &signals,
+        &consumed,
+        &mut super::super::spectrum::Spectrum::new(48000),
+        &mut super::super::transport::Transport::new(48000, Arc::default()),
+    );
+    assert_eq!(consumed.load(Ordering::Relaxed), 1);
+    assert_eq!(signals.underrun_frames.load(Ordering::Relaxed), 1);
+    assert!(!signals.finished.load(Ordering::Relaxed));
+}

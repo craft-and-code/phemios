@@ -1,6 +1,8 @@
 //! Continuous native output; prebuffered voices never become listening history before rendering.
 #[path = "crossfade_processing.rs"]
 mod continuity;
+#[path = "crossfade_post.rs"]
+mod post;
 use super::crossfade_mix::{VoiceSlot, audible, blend, overlap, played};
 use super::output::{Output, Signals};
 use super::processing::Processing;
@@ -16,6 +18,8 @@ use std::time::{Duration, Instant};
 struct Mixer<'a> {
     client: &'a Client,
     processing: Processing,
+    post: Option<super::post_processing::Post>,
+    delivered: u64,
     next_token: usize,
     state: &'a Mutex<State>,
     signals: &'a Arc<Signals>,
@@ -77,7 +81,17 @@ impl Mixer<'_> {
         } else {
             Vec::new()
         };
+        let guarded = self.post.as_ref().map_or(0, |p| p.guarded_samples());
+        let protection = self.post.as_ref().and_then(|p| p.stats());
+        let preventive = if audible.settings.effects.active() && audible.format.is_some() {
+            Some(audible.headroom()?)
+        } else {
+            None
+        };
         update(self.state, |s| {
+            s.guarded_samples = guarded;
+            s.protection = protection;
+            s.preventive = preventive;
             s.protected = protected;
             s.index = audible.index;
             s.reference = s.tracks[audible.index].clone();
@@ -165,10 +179,7 @@ impl Mixer<'_> {
                 (
                     self.output.rate,
                     self.policy,
-                    self.state
-                        .lock()
-                        .map_err(|_| "État audio indisponible.")?
-                        .dsp,
+                    self.captured_settings()?,
                     fade_duration(self.policy, ms) > 0,
                 ),
                 0,
@@ -240,8 +251,18 @@ impl Mixer<'_> {
         self.current.reserved = false;
         self.current.received = 0;
         self.current.converted = 0;
+        self.current.tail_frames = 0;
         self.current.own = None;
         self.processing = Processing::new(self.output.rate);
+        if let Some(post) = &self.post {
+            self.post = Some(super::post_processing::Post::new(
+                self.output.rate,
+                post.profile.clone(),
+                f32::from_bits(self.signals.volume.load(Ordering::Relaxed)),
+            )?);
+        }
+        self.delivered = 0;
+        self.signals.short_prefill.store(false, Ordering::Release);
         self.current.ended = false;
         self.current.start = None;
         self.current.supplied = 0;
@@ -276,6 +297,18 @@ impl Mixer<'_> {
                         update(self.state, |s| s.crossfade_ms = value)?;
                     }
                     Ok(Command::Policy(value)) => {
+                        if self.post.is_some()
+                            || (value == super::Policy::Dsp
+                                && self
+                                    .state
+                                    .lock()
+                                    .map_err(|_| "État audio indisponible.")?
+                                    .dsp
+                                    .effects
+                                    .active())
+                        {
+                            return Ok(Some(Command::Policy(value)));
+                        }
                         // Do not reconnect audible visits or discard rendered
                         // overlap. Already prepared audio keeps its captured policy.
                         self.policy = value;
@@ -313,6 +346,11 @@ impl Mixer<'_> {
                 }
                 self.process_sources()?;
             }
+            self.deliver_processed()?;
+            if self.post.as_ref().is_some_and(|p| p.buffered() > 0) {
+                std::thread::sleep(Duration::from_millis(1));
+                continue;
+            }
             if self.current.ended && self.current.frames.is_empty() {
                 if self.next.as_ref().is_some_and(|next| {
                     !self
@@ -325,7 +363,14 @@ impl Mixer<'_> {
                 }
                 // A failed future visit must not truncate already queued audio.
                 // Drain the current track before reporting that next-track error.
-                if let Some(error) = self.next.as_ref().and_then(|voice| voice.failure.as_ref()) {
+                if let Some(error) = self
+                    .next
+                    .as_ref()
+                    .and_then(|voice| voice.failure.as_ref())
+                    .cloned()
+                {
+                    self.finish_processed()?;
+                    self.deliver_processed()?;
                     self.signals.finished.store(true, Ordering::Release);
                     if self.output.consumed.load(Ordering::Relaxed) == self.sent {
                         return Err(error.clone());
@@ -338,6 +383,20 @@ impl Mixer<'_> {
                         self.next = Some(next);
                         continue;
                     }
+                    if self.post.as_ref().is_some_and(|p| p.finished) {
+                        let profile = self
+                            .post
+                            .as_ref()
+                            .ok_or("Profil DSP absent.")?
+                            .profile
+                            .clone();
+                        self.post = Some(super::post_processing::Post::new(
+                            self.output.rate,
+                            profile,
+                            f32::from_bits(self.signals.volume.load(Ordering::Relaxed)),
+                        )?);
+                    }
+                    self.signals.short_prefill.store(false, Ordering::Release);
                     self.signals.finished.store(false, Ordering::Release);
                     next.start.get_or_insert(self.sent);
                     self.retired = Some(std::mem::replace(&mut self.current, next));
@@ -345,9 +404,22 @@ impl Mixer<'_> {
                     continue;
                 }
                 if self.successor()?.is_some() {
+                    if let Some(retired) = &self.retired {
+                        let boundary = retired.start.unwrap_or(0).saturating_add(retired.supplied);
+                        // Enough output may already exist to retire the old
+                        // visit. Do not flush a healthy FIR just to fill the
+                        // normal 100 ms startup reserve for short sources.
+                        if self.delivered < boundary {
+                            self.finish_processed()?;
+                            self.deliver_processed()?;
+                        }
+                        self.signals.short_prefill.store(true, Ordering::Release);
+                    }
                     std::thread::sleep(Duration::from_millis(2));
                     continue;
                 }
+                self.finish_processed()?;
+                self.deliver_processed()?;
                 self.signals.finished.store(true, Ordering::Release);
                 if self.output.consumed.load(Ordering::Relaxed) == self.sent {
                     return Ok(None);
@@ -427,13 +499,22 @@ impl Mixer<'_> {
                 *cursor += 1;
                 next.supplied += 1;
             }
-            self.output
-                .producer
-                .push(frame)
-                .map_err(|_| "Tampon du fondu indisponible.".to_owned())?;
             self.sent += 1;
-            if self.sent == 1 {
-                self.signals.paused.store(false, Ordering::Relaxed);
+            if let Some(post) = &mut self.post {
+                post.push(
+                    frame,
+                    f32::from_bits(self.signals.volume.load(Ordering::Relaxed)),
+                )?;
+                self.deliver_processed()?;
+            } else {
+                self.output
+                    .producer
+                    .push(frame)
+                    .map_err(|_| "Tampon du fondu indisponible.".to_owned())?;
+                self.delivered += 1;
+                if self.delivered == 1 {
+                    self.signals.paused.store(false, Ordering::Relaxed);
+                }
             }
         }
     }
@@ -455,16 +536,32 @@ pub(super) fn stream(
         super::music_clock::Prepared::Control(command) => return Ok(Some(command)),
     };
     let output = Output::open_preferred(device, signals.clone(), preferred)?;
+    let mut captured = state
+        .lock()
+        .map_err(|_| "État audio indisponible.")?
+        .dsp
+        .clone();
+    if policy != super::Policy::Dsp {
+        captured.effects = Default::default();
+    }
+    if let Some(ir) = &captured.effects.impulse {
+        captured.effects.impulse = Some(ir.at_rate(output.rate).map_err(|e| e.to_string())?);
+    }
+    let post = if captured.effects.active() {
+        Some(super::post_processing::Post::new(
+            output.rate,
+            captured.effects.clone(),
+            f32::from_bits(signals.volume.load(Ordering::Relaxed)),
+        )?)
+    } else {
+        None
+    };
+    signals.processed.store(post.is_some(), Ordering::Release);
     let current = Voice::open(
         client,
         reference,
         initial.0,
-        (
-            output.rate,
-            policy,
-            state.lock().map_err(|_| "État audio indisponible.")?.dsp,
-            fade_duration(policy, ms) > 0,
-        ),
+        (output.rate, policy, captured, fade_duration(policy, ms) > 0),
         initial.1,
         0,
     );
@@ -473,6 +570,8 @@ pub(super) fn stream(
         state,
         signals,
         processing: Processing::new(output.rate),
+        post,
+        delivered: 0,
         next_token: 1,
         output,
         policy,

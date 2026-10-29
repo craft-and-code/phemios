@@ -287,3 +287,31 @@ fn public_snapshot(
 #[cfg(test)]
 #[path = "playback_cd_tests.rs"]
 mod cd_tests;
+
+/// Only an explicit native dialog can supply a local impulse path.
+#[tauri::command]
+pub(crate) async fn playback_impulse(
+    version: u32,
+    app: tauri::AppHandle,
+    player: State<'_, Arc<Player>>,
+) -> Result<bool, String> {
+    use tauri_plugin_dialog::DialogExt;
+    bridge(version)?;
+    let player = player.inner().clone();
+    blocking(move || {
+        let ticket = player.begin_impulse()?;
+        let Some(file) = app
+            .dialog()
+            .file()
+            .add_filter("Impulse response WAV", &["wav"])
+            .blocking_pick_file()
+        else {
+            return Ok(false);
+        };
+        let path = file
+            .into_path()
+            .map_err(|_| "Réponse impulsionnelle illisible.")?;
+        player.import_impulse_at(&path, ticket).map(|_| true)
+    })
+    .await
+}

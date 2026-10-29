@@ -28,3 +28,5 @@ No pending changes.
 
 - Preserve native PCM conversion and tone history across compatible library tracks, expose the existing normalization/tone/preamp settings, and use the shared TPDF quantizer for precision-reducing integer output. Keep DoP and explicit overlaps separate.
 - Prepare `npm run tauri dev` from the exact workspace audio revision and its matching embedded engine, including unpublished locally available commits, without rewriting the pins to a published release.
+
+- Add optional native music preventive gain from current FlacCompagnon peaks, linked true-peak protection, bounded local WAV FIR convolution and headphone crossfeed through the shared DSP. Preserve natural histories and final tail attribution; require explicit source-clock float-headroom admission. Advanced changes apply on output reopening. App/embedded-engine builds, publication and physical output acceptance remain separate.

@@ -11,6 +11,8 @@ use std::sync::{
 };
 pub(super) struct Signals {
     pub volume: AtomicU32,
+    pub processed: AtomicBool,
+    pub short_prefill: AtomicBool,
     pub dop_muted: AtomicBool,
     pub paused: AtomicBool,
     pub finished: AtomicBool,
@@ -23,6 +25,8 @@ pub(super) struct Signals {
 impl Default for Signals {
     fn default() -> Self {
         Self {
+            processed: AtomicBool::new(false),
+            short_prefill: AtomicBool::new(false),
             volume: AtomicU32::new(0.5_f32.to_bits()),
             dop_muted: AtomicBool::new(false),
             paused: AtomicBool::new(true),
@@ -143,11 +147,18 @@ fn render<T: DeviceSample>(
         audio: false,
         silent_tail: false,
     };
-    let gain = f32::from_bits(signals.volume.load(Ordering::Relaxed));
+    let gain = if signals.processed.load(Ordering::Acquire) {
+        1.
+    } else {
+        f32::from_bits(signals.volume.load(Ordering::Relaxed))
+    };
     let mut frames = 0;
     let mut missing = 0;
     let finished = signals.finished.load(Ordering::Acquire);
-    let ready = transport.ready(ring.slots(), finished);
+    let ready = transport.ready(
+        ring.slots(),
+        finished || signals.short_prefill.load(Ordering::Acquire),
+    );
     let rebuffering = transport.rebuffering();
     let mut squares = [0_f64; 2];
     let mut peaks = [0_f32; 2];
@@ -305,6 +316,8 @@ impl Output {
         rate: Option<u32>,
         required_rate: bool,
     ) -> Result<Self, String> {
+        signals.processed.store(false, Ordering::Release);
+        signals.short_prefill.store(false, Ordering::Release);
         signals.finished.store(false, Ordering::Release);
         signals.underrun_frames.store(0, Ordering::Relaxed);
         signals.level.store(0_f32.to_bits(), Ordering::Relaxed);

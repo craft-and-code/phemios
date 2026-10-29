@@ -12,11 +12,12 @@ fn feed(voice: &mut Voice, processing: &mut Processing) -> Result<Vec<Part>, Str
     let mut parts = Vec::new();
     if !voice.started_processing {
         let (tone, gain) = voice.controls()?;
-        parts.extend(processing.begin(
+        parts.extend(processing.begin_output(
             voice.token,
             voice.format.as_ref().ok_or("Format PCM absent.")?.rate,
             tone,
             gain,
+            voice.policy == super::super::Policy::Dsp && voice.settings.effects.active(),
         )?);
         voice.started_processing = true;
     }

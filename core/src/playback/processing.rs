@@ -25,14 +25,17 @@ fn parts(block: SessionBlock<'_>) -> Vec<Part> {
 pub(super) struct Processing {
     rate: u32,
     session: Option<PcmSession>,
+    unclipped: bool,
 }
 impl Processing {
     pub fn new(rate: u32) -> Self {
         Self {
             rate,
             session: None,
+            unclipped: false,
         }
     }
+    #[cfg(test)]
     pub fn begin(
         &mut self,
         token: usize,
@@ -40,18 +43,35 @@ impl Processing {
         tone: ToneControls,
         gain: f32,
     ) -> Result<Vec<Part>, String> {
+        self.begin_output(token, rate, tone, gain, false)
+    }
+    pub fn begin_output(
+        &mut self,
+        token: usize,
+        rate: u32,
+        tone: ToneControls,
+        gain: f32,
+        unclipped: bool,
+    ) -> Result<Vec<Part>, String> {
         let format = PcmFormat::new(rate, 2).map_err(|e| e.to_string())?;
         let mut output = Vec::new();
         if self
             .session
             .as_ref()
-            .is_some_and(|s| !s.compatible(format, self.rate, tone))
+            .is_some_and(|s| !s.compatible(format, self.rate, tone) || self.unclipped != unclipped)
         {
             output.extend(self.finish()?);
         }
         if self.session.is_none() {
-            self.session =
-                Some(PcmSession::new(format, self.rate, tone).map_err(|e| e.to_string())?);
+            self.session = Some(
+                (if unclipped {
+                    PcmSession::unclipped
+                } else {
+                    PcmSession::new
+                })(format, self.rate, tone)
+                .map_err(|e| e.to_string())?,
+            );
+            self.unclipped = unclipped;
         }
         self.session
             .as_mut()

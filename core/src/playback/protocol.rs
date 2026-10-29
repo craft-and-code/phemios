@@ -26,6 +26,9 @@ pub(super) fn start_native(
         .map_err(|_| "Lancement PCM invalide.")?;
     let object = value.as_object_mut().ok_or("Lancement PCM invalide.")?;
     object.remove("sample_rate");
+    if policy == super::Policy::Dsp && settings.effects.active() {
+        object.insert("client_dsp".into(), json!(true));
+    }
     object.insert(
         "normalize".into(),
         json!(if policy == super::Policy::Dsp {
@@ -37,6 +40,13 @@ pub(super) fn start_native(
     Ok(value.to_string())
 }
 pub(super) fn pcm(bytes: &[u8], channels: usize) -> Result<Vec<[f32; 2]>, String> {
+    pcm_with_headroom(bytes, channels, false)
+}
+pub(super) fn pcm_with_headroom(
+    bytes: &[u8],
+    channels: usize,
+    unclipped: bool,
+) -> Result<Vec<[f32; 2]>, String> {
     if !(1..=2).contains(&channels)
         || bytes.is_empty()
         || bytes.len() > 32768
@@ -54,12 +64,16 @@ pub(super) fn pcm(bytes: &[u8], channels: usize) -> Result<Vec<[f32; 2]>, String
         };
         if !left.is_finite()
             || !right.is_finite()
-            || left.abs() > 1.000001
-            || right.abs() > 1.000001
+            || left.abs() > if unclipped { 1e6 } else { 1.000001 }
+            || right.abs() > if unclipped { 1e6 } else { 1.000001 }
         {
             return Err("Échantillon PCM Aède invalide.".into());
         }
-        frames.push([left.clamp(-1., 1.), right.clamp(-1., 1.)]);
+        frames.push(if unclipped {
+            [left, right]
+        } else {
+            [left.clamp(-1., 1.), right.clamp(-1., 1.)]
+        });
     }
     Ok(frames)
 }
@@ -81,6 +95,8 @@ pub(super) fn milliseconds(value: &Value, key: &str, rate: u32) -> Result<u64, S
 #[path = "protocol_tests.rs"]
 mod tests;
 pub(super) struct Format {
+    pub pcm_peak: Option<f32>,
+    pub client_dsp: bool,
     pub rate: u32,
     pub channels: usize,
     pub epoch: u64,
@@ -101,7 +117,23 @@ pub(super) fn format(value: &Value, reference: &str, rate: u32) -> Result<Format
     } else {
         Some(milliseconds(value, "duration_ms", rate)?)
     };
+    let pcm_peak = value
+        .get("pcm_peak")
+        .map(|v| {
+            v.as_f64()
+                .filter(|v| v.is_finite() && *v >= 0. && *v <= 1e6)
+                .map(|v| v as f32)
+                .ok_or("Crête source PCM invalide.")
+        })
+        .transpose()?;
+    let client_dsp = value
+        .get("client_dsp")
+        .map(|v| v.as_bool().ok_or("Profil source PCM invalide."))
+        .transpose()?
+        .unwrap_or(false);
     Ok(Format {
+        pcm_peak,
+        client_dsp,
         rate,
         channels: channels as usize,
         epoch: unsigned(value, "epoch")?,

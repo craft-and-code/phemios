@@ -43,3 +43,28 @@ it("retains validated DSP profiles while accepting older profiles without DSP se
   ])
     expect(() => parseAudioPreferences(JSON.stringify({ ...base, dsp }))).toThrow();
 });
+
+it("retains optional protection and crossfeed while refusing unbounded effects or embedded IR paths", () => {
+  const profile = {
+    normalize: "album",
+    bass: 0,
+    treble: 0,
+    preamp: 0,
+    true_peak: true,
+    ceiling_db: -1,
+    crossfeed: 0.5,
+  };
+  const base = { crossfadeMs: 0, repeat: "off", policy: "dsp", volume: 0.5 };
+  expect(parseAudioPreferences(JSON.stringify({ ...base, dsp: profile })).dsp).toEqual(profile);
+  for (const change of [
+    { true_peak: "true" },
+    { ceiling_db: 0 },
+    { ceiling_db: -25 },
+    { crossfeed: 1.01 },
+    { crossfeed: -0.1 },
+    { impulse: "private.wav" },
+  ])
+    expect(() =>
+      parseAudioPreferences(JSON.stringify({ ...base, dsp: { ...profile, ...change } })),
+    ).toThrow();
+});

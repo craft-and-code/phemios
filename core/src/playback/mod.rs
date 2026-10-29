@@ -13,8 +13,10 @@ mod crossfade_source;
 mod dop_protocol;
 mod dop_stream;
 mod dsp_settings;
+mod impulse;
 mod music_clock;
 mod output;
+mod post_processing;
 mod processing;
 mod protocol;
 mod queue;
@@ -98,6 +100,10 @@ struct State {
     repeat: &'static str,
     crossfade_ms: u64,
     dsp: dsp_settings::DspSettings,
+    pending_impulse: Option<u64>,
+    guarded_samples: u64,
+    protection: Option<aede_audio::dsp::effects::LimiterStats>,
+    preventive: Option<aede_audio::dsp::effects::Headroom>,
     queue: Vec<usize>,
     tracks: Vec<String>,
     protected: Vec<usize>,
@@ -110,7 +116,7 @@ impl State {
             policy: self.policy,
             repeat: self.repeat,
             crossfade_ms: self.crossfade_ms,
-            dsp: self.dsp,
+            dsp: self.dsp.clone(),
             error: std::mem::take(&mut self.error),
             ..State::default()
         };
@@ -200,7 +206,7 @@ impl Player {
             [0.; 24]
         };
         Ok(
-            json!({"dsp_settings":s.dsp.value(),"transport":if s.policy==Policy::Dop { "dop" } else { "pcm" },"source_rate":s.dsd.as_ref().filter(|p|p.occurrence==s.index && p.reference==s.reference).map(|p|p.rate),"dop_muted":self.signals.dop_muted.load(Ordering::Acquire),"source":if s.local_cd { "cd" } else { "aede" },"cd_disc":s.cd_disc,"cd_waveform":if s.local_cd { s.cd_waveform.as_ref().filter(|wave| wave.reference == s.reference).map(|wave| wave.snapshot()) } else { None },"underrun_frames":if s.policy==Policy::Dop {0} else {self.signals.underrun_frames.load(Ordering::Relaxed)},"spectrum":spectrum,"spectrum_hz":spectrum::frequencies(),"crossfade_ms":s.crossfade_ms,"repeat":if s.repeat.is_empty() { "off" } else { s.repeat },"queue_id":s.queue_id,"shuffled":s.shuffled,"queue":s.queue,"protected_occurrences":s.protected,"seek_id":s.seek_id,"level":level,"levels":levels,"status":s.status,"reference":s.reference,"index":s.index,"total":s.total,"position_ms":s.position,"duration_ms":s.duration,"sample_rate":s.rate,"error":s.error,"history_confirmed":s.confirmed,"device":s.device,"policy":s.policy.name(),"volume":f32::from_bits(self.signals.volume.load(Ordering::Relaxed))}),
+            json!({"preventive_headroom":s.preventive.map(|h|json!({"gain_db":h.gain_db,"measured":h.measured})),"dsp_guarded_samples":s.guarded_samples,"protection":s.protection.map(|p|json!({"reduction_db":p.reduction_db,"maximum_reduction_db":p.maximum_reduction_db,"input_peak_dbtp":p.input_peak_dbtp,"output_peak_dbtp":p.output_peak_dbtp,"headroom_db":s.preventive.map(|h|h.gain_db),"measured":s.preventive.is_some_and(|h|h.measured),"reserve_db":aede_audio::dsp::effects::RESERVE_DB})),"convolution":s.dsp.effects.impulse.as_ref().map(|p|json!({"sample_rate":p.sample_rate(),"channels":p.channels(),"frames":p.frames()})),"dsp_processing_active":s.policy!=Policy::Dop && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused"|"connecting"),"dsp_settings":s.dsp.value(),"transport":if s.policy==Policy::Dop { "dop" } else { "pcm" },"source_rate":s.dsd.as_ref().filter(|p|p.occurrence==s.index && p.reference==s.reference).map(|p|p.rate),"dop_muted":self.signals.dop_muted.load(Ordering::Acquire),"source":if s.local_cd { "cd" } else { "aede" },"cd_disc":s.cd_disc,"cd_waveform":if s.local_cd { s.cd_waveform.as_ref().filter(|wave| wave.reference == s.reference).map(|wave| wave.snapshot()) } else { None },"underrun_frames":if s.policy==Policy::Dop {0} else {self.signals.underrun_frames.load(Ordering::Relaxed)},"spectrum":spectrum,"spectrum_hz":spectrum::frequencies(),"crossfade_ms":s.crossfade_ms,"repeat":if s.repeat.is_empty() { "off" } else { s.repeat },"queue_id":s.queue_id,"shuffled":s.shuffled,"queue":s.queue,"protected_occurrences":s.protected,"seek_id":s.seek_id,"level":level,"levels":levels,"status":s.status,"reference":s.reference,"index":s.index,"total":s.total,"position_ms":s.position,"duration_ms":s.duration,"sample_rate":s.rate,"error":s.error,"history_confirmed":s.confirmed,"device":s.device,"policy":s.policy.name(),"volume":f32::from_bits(self.signals.volume.load(Ordering::Relaxed))}),
         )
     }
     /// Replace an explicit ordered selection after stopping its previous stream and device.
@@ -267,7 +273,8 @@ impl Player {
             .state
             .lock()
             .map_err(|_| "État audio indisponible.")?
-            .dsp;
+            .dsp
+            .clone();
         let crossfade_ms = self
             .state
             .lock()
@@ -424,12 +431,24 @@ impl Player {
     }
     /// Narrow transport controls; unsupported values are explicit errors.
     pub fn control(&self, action: &str, value: Value) -> Result<(), String> {
+        if action == "convolution_clear" {
+            if !value.is_null() {
+                return Err("Commande de convolution invalide.".into());
+            }
+            return update(&self.state, |s| {
+                s.pending_impulse = None;
+                s.dsp.effects.impulse = None;
+            });
+        }
         if action == "dsp_settings" {
-            let settings = dsp_settings::DspSettings::parse(&value)?;
+            let mut settings = dsp_settings::DspSettings::parse(&value)?;
             if self.dop_active()? {
                 return Err("Le DSP PCM est indisponible en DoP.".into());
             }
-            return update(&self.state, |s| s.dsp = settings);
+            return update(&self.state, |s| {
+                settings.effects.impulse = s.dsp.effects.impulse.clone();
+                s.dsp = settings;
+            });
         }
         if action == "mute" {
             let direct = {

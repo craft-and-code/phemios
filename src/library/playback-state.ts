@@ -14,6 +14,19 @@ export interface PlaybackState {
   shuffled: boolean;
   repeat: "off" | "one" | "all";
   queue: readonly number[];
+  protection?: {
+    reduction_db: number;
+    maximum_reduction_db: number;
+    input_peak_dbtp: number | null;
+    output_peak_dbtp: number | null;
+    headroom_db: number | null;
+    measured: boolean;
+    reserve_db: number;
+  } | null;
+  convolution?: { sample_rate: number; channels: number; frames: number } | null;
+  dsp_processing_active?: boolean;
+  dsp_guarded_samples?: number;
+  preventive_headroom?: { gain_db: number; measured: boolean } | null;
   protected_occurrences?: readonly number[];
   status: "idle" | "connecting" | "playing" | "paused" | "ended" | "error";
   reference: string;
@@ -141,6 +154,51 @@ export function parsePlayback(value: unknown): PlaybackState {
   if (v.cd_waveform !== undefined && v.cd_waveform !== null) {
     if (v.source !== "cd") throw new Error(t("Forme d’onde invalide."));
     parseCdWaveform(v.cd_waveform, String(v.reference), v.duration_ms as number | null);
+  }
+  if (v.protection !== undefined && v.protection !== null) {
+    const protection = object(v.protection);
+    if (
+      typeof protection.measured !== "boolean" ||
+      ["reduction_db", "maximum_reduction_db", "reserve_db"].some(
+        (key) =>
+          typeof protection[key] !== "number" ||
+          !Number.isFinite(protection[key]) ||
+          Number(protection[key]) < 0,
+      ) ||
+      ["input_peak_dbtp", "output_peak_dbtp", "headroom_db"].some(
+        (key) =>
+          protection[key] !== null &&
+          (typeof protection[key] !== "number" || !Number.isFinite(protection[key])),
+      )
+    )
+      throw new Error(t("État de lecture invalide."));
+  }
+  if (v.dsp_guarded_samples !== undefined && !count(v.dsp_guarded_samples))
+    throw new Error(t("État de lecture invalide."));
+  if (v.preventive_headroom !== undefined && v.preventive_headroom !== null) {
+    const h = object(v.preventive_headroom);
+    if (
+      typeof h.measured !== "boolean" ||
+      typeof h.gain_db !== "number" ||
+      !Number.isFinite(h.gain_db) ||
+      h.gain_db > 0
+    )
+      throw new Error(t("État de lecture invalide."));
+  }
+  if (v.dsp_processing_active !== undefined && typeof v.dsp_processing_active !== "boolean")
+    throw new Error(t("État de lecture invalide."));
+  if (v.convolution !== undefined && v.convolution !== null) {
+    const ir = object(v.convolution);
+    if (
+      !Number.isInteger(ir.sample_rate) ||
+      Number(ir.sample_rate) < 8000 ||
+      Number(ir.sample_rate) > 384000 ||
+      (ir.channels !== 1 && ir.channels !== 2) ||
+      !Number.isInteger(ir.frames) ||
+      Number(ir.frames) < 1 ||
+      Number(ir.frames) > 65536
+    )
+      throw new Error(t("État de lecture invalide."));
   }
   return {
     ...(v.spectrum === undefined

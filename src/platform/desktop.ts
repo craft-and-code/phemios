@@ -519,3 +519,6 @@ export const openAwakeScope = () => nativeCall<string>("awake_open");
 /** Renew or release this exact scope; native expiry bounds lost UI/controller updates. */
 export const updateAwakeScope = (scope: string, active: boolean) =>
   nativeCall<void>("awake_update", { scope, active });
+
+/** Read a bounded native-dialog-selected WAV impulse; no filesystem path enters JavaScript. */
+export const playbackImportImpulse = () => nativeCall<boolean>("playback_impulse", {});

@@ -1,6 +1,9 @@
 import { t } from "../i18n";
 export const audioPreferenceKey = "phemios.audio.v1";
 export interface DspSettings {
+  true_peak?: boolean;
+  ceiling_db?: number;
+  crossfeed?: number;
   normalize: "off" | "track" | "album";
   bass: number;
   treble: number;
@@ -18,14 +21,38 @@ export function parseDspSettings(value: unknown): DspSettings {
     throw Error(t("Réglages DSP invalides."));
   const v = value as DspSettings;
   if (
-    Object.keys(v).some((k) => !["normalize", "bass", "treble", "preamp"].includes(k)) ||
+    Object.keys(v).some(
+      (k) =>
+        !["normalize", "bass", "treble", "preamp", "true_peak", "ceiling_db", "crossfeed"].includes(
+          k,
+        ),
+    ) ||
     !["off", "track", "album"].includes(v.normalize) ||
+    (v.true_peak !== undefined && typeof v.true_peak !== "boolean") ||
+    (v.ceiling_db !== undefined &&
+      (typeof v.ceiling_db !== "number" ||
+        !Number.isFinite(v.ceiling_db) ||
+        v.ceiling_db < -24 ||
+        v.ceiling_db > -0.1)) ||
+    (v.crossfeed !== undefined &&
+      (typeof v.crossfeed !== "number" ||
+        !Number.isFinite(v.crossfeed) ||
+        v.crossfeed < 0 ||
+        v.crossfeed > 1)) ||
     [v.bass, v.treble, v.preamp].some(
       (n) => typeof n !== "number" || !Number.isFinite(n) || n < -12 || n > 12,
     )
   )
     throw Error(t("Réglages DSP invalides."));
-  return { normalize: v.normalize, bass: v.bass, treble: v.treble, preamp: v.preamp };
+  return {
+    normalize: v.normalize,
+    bass: v.bass,
+    treble: v.treble,
+    preamp: v.preamp,
+    ...(v.true_peak === undefined ? {} : { true_peak: v.true_peak }),
+    ...(v.ceiling_db === undefined ? {} : { ceiling_db: v.ceiling_db }),
+    ...(v.crossfeed === undefined ? {} : { crossfeed: v.crossfeed }),
+  };
 }
 export interface AudioPreferences {
   dsp?: DspSettings;
