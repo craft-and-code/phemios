@@ -1,5 +1,7 @@
 # Phémios — Current state
 
+The expanded audio source follow-up accepts DSD256/512 playback states and labels their original clocks/carriers without relaxing unknown-rate rejection. Aède’s new shared source also covers expanded FLAC/AAC/PCM/ALAC/APE/WavPack/Musepack and Matroska decoding while withdrawing Speex. The existing dependency anchors and installed engine/App remain unchanged until the normal publication/rebuild.
+
 The aligned shared-audio source also includes native Opus family-one multistream (1–8 speakers) and explicit Apple ALAC surround layouts (3–8 speakers). Aède owns catalogue PCM decoding; source alignment does not update the installed embedded engine or App.
 
 The aligned shared-audio source adds bounded native historical APE 3.80–3.98 through the approved static SDK 13.43. CUE keeps exact original PCM16, CD-quality admission, bounded sector reads and permanent failure retirement; no FFmpeg/FFprobe is invoked. Historical empty-PATH playback/seek and CRC refusal are covered by original generated fixtures. See [CUE/APE](../design/cd-playback.md#compressed-and-container-backed-images). Product App/embedded-engine rebuilding and platform/hardware qualification remain separate.

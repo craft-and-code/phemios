@@ -28,7 +28,7 @@ Crossfade is configured in DSP mode. Mixing two tracks necessarily transforms th
 
 In an updated desktop App, select **DSD over DoP · compatible DAC required**, refresh outputs, then explicitly choose your DAC. Aède must also be updated and restarted. This choice belongs to the current Phémios process; it does not synchronize to a browser or another machine.
 
-This route carries the original bits of uncompressed mono/stereo DSD64/128 DSF/DFF files. The DAC must recognize DoP and accept a 176,400 or 352,800 Hz carrier. The footer distinguishes the DSD source clock from this carrier. Adjust volume at the DAC; Mute sends framed DSD silence. DSP, normalization and crossfade remain unavailable. Other formats, levels or channel counts are refused, with no automatic PCM fallback.
+This route carries the original bits of uncompressed mono/stereo DSD64/128/256/512 DSF/DFF files. The DAC must recognize DoP and accept a 176,400, 352,800, 705,600 or 1,411,200 Hz carrier. The footer distinguishes the DSD source clock from this carrier. Adjust volume at the DAC; Mute sends framed DSD silence. DSP, normalization and crossfade remain unavailable. Other formats, levels or channel counts are refused, with no automatic PCM fallback.
 
 **Without DSP** and **DSP** retain PCM listening. Browser playback, CDs/CUE images, radios and podcasts do not use the DoP output. A DSD queue opens an output per track; uninterrupted transitions are not qualified on this route. Driver and hardware compatibility require verification on each system; selecting the mode does not certify the DAC.
 

@@ -206,10 +206,16 @@ it("retains legacy PCM selector bounds and admits the complete UTF-8 native DoP 
   expect(() => parseOutputs(output("@dop/coreaudio:" + "é".repeat(2049), true))).toThrow();
   expect(() => parseOutputs(output("@dop/coreaudio:fixture"))).toThrow();
   expect(() => parseOutputs(output("pcm", true))).toThrow();
-  expect(
-    parsePlayback({ ...idlePlayback, transport: "dop", source_rate: 5644800, dop_muted: true })
-      .source_rate,
-  ).toBe(5644800);
-  for (const change of [{ transport: "dsd" }, { source_rate: 176400 }, { dop_muted: 0 }])
+  for (const source_rate of [2822400, 5644800, 11289600, 22579200])
+    expect(
+      parsePlayback({ ...idlePlayback, transport: "dop", source_rate, dop_muted: true })
+        .source_rate,
+    ).toBe(source_rate);
+  for (const change of [
+    { transport: "dsd" },
+    { source_rate: 176400 },
+    { source_rate: 45158400 },
+    { dop_muted: 0 },
+  ])
     expect(() => parsePlayback({ ...idlePlayback, ...change })).toThrow();
 });

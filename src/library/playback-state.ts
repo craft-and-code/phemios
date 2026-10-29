@@ -86,7 +86,9 @@ export function parsePlayback(value: unknown): PlaybackState {
     (v.source_rate !== undefined &&
       v.source_rate !== null &&
       v.source_rate !== 2822400 &&
-      v.source_rate !== 5644800) ||
+      v.source_rate !== 5644800 &&
+      v.source_rate !== 11289600 &&
+      v.source_rate !== 22579200) ||
     (v.source !== undefined && v.source !== "aede" && v.source !== "cd") ||
     !(["idle", "connecting", "playing", "paused", "ended", "error"] as unknown[]).includes(
       v.status,

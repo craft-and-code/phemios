@@ -2393,7 +2393,7 @@
   "Choisir un DAC compatible DoP": "Select a DoP-compatible DAC",
   "DSD via DoP · DAC compatible requis": "DSD over DoP · compatible DAC required",
   "Volume contrôlé par le DAC en DoP": "Volume is controlled by the DAC with DoP",
-  "DoP transmet uniquement le DSD64/128 non compressé mono/stéréo. Choisissez un DAC compatible ; volume au DAC, aucun DSP ni fondu. Les autres fichiers sont refusés sans repli PCM.": "DoP transmits uncompressed mono/stereo DSD64/128 only. Select a compatible DAC; control volume at the DAC, with no DSP or crossfade. Other files are refused without PCM fallback.",
+  "DoP transmet uniquement le DSD64/128/256/512 non compressé mono/stéréo. Choisissez un DAC compatible ; volume au DAC, aucun DSP ni fondu. Les autres fichiers sont refusés sans repli PCM.": "DoP transmits uncompressed mono/stereo DSD64/128/256/512 only. Select a compatible DAC; control volume at the DAC, with no DSP or crossfade. Other files are refused without PCM fallback.",
   "Lecture en PCM": "PCM playback",
   "Les modes Sans DSP et DSP convertissent le DSD en PCM. Le mode DSD via DoP conserve les bits DSD et exige une App, un moteur Aède et un DAC compatibles.": "Without DSP and DSP modes convert DSD to PCM. DSD over DoP preserves the DSD bits and requires a compatible App, Aède engine and DAC.",
   "Traitements audio": "Audio processing",

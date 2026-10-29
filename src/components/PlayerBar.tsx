@@ -367,7 +367,7 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
             <Show when={direct()}>
               <small>
                 {t(
-                  "DoP transmet uniquement le DSD64/128 non compressé mono/stéréo. Choisissez un DAC compatible ; volume au DAC, aucun DSP ni fondu. Les autres fichiers sont refusés sans repli PCM.",
+                  "DoP transmet uniquement le DSD64/128/256/512 non compressé mono/stéréo. Choisissez un DAC compatible ; volume au DAC, aucun DSP ni fondu. Les autres fichiers sont refusés sans repli PCM.",
                 )}
               </small>
             </Show>

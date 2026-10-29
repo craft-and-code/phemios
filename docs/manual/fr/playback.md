@@ -28,7 +28,7 @@ Le fondu entre les titres se règle en mode DSP. Mélanger deux morceaux transfo
 
 Dans l’App desktop mise à jour, choisissez **DSD via DoP · DAC compatible requis**, actualisez les sorties, puis sélectionnez explicitement votre DAC. Aède doit aussi être à jour et redémarré. Ce choix est local à cette exécution de Phémios ; il ne se synchronise pas vers le navigateur ou une autre machine.
 
-Ce chemin transmet les bits originaux des DSF/DFF non compressés DSD64/128 mono ou stéréo. Le DAC doit reconnaître DoP et accepter la porteuse 176 400 ou 352 800 Hz. La barre du lecteur distingue la fréquence DSD de cette porteuse. Le volume se règle au DAC ; le bouton Silence utilise des trames DSD silencieuses. Le DSP, la normalisation et le fondu restent indisponibles. Les autres formats, niveaux ou canaux sont refusés : aucun passage silencieux en PCM ne suit un échec.
+Ce chemin transmet les bits originaux des DSF/DFF non compressés DSD64/128/256/512 mono ou stéréo. Le DAC doit reconnaître DoP et accepter la porteuse 176 400, 352 800, 705 600 ou 1 411 200 Hz. La barre du lecteur distingue la fréquence DSD de cette porteuse. Le volume se règle au DAC ; le bouton Silence utilise des trames DSD silencieuses. Le DSP, la normalisation et le fondu restent indisponibles. Les autres formats, niveaux ou canaux sont refusés : aucun passage silencieux en PCM ne suit un échec.
 
 Les modes **Sans DSP** et **DSP** conservent leur écoute en PCM. Le navigateur, les CD/images CUE, les radios et podcasts n’empruntent pas cette sortie DoP. Une file DSD ouvre une sortie par titre ; l’absence de coupure entre titres n’est pas qualifiée pour ce chemin. La compatibilité des pilotes et du matériel doit être vérifiée sur chaque système ; le choix du mode ne certifie pas le DAC.
 

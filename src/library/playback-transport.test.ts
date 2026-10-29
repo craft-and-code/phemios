@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { playbackTransport } from "./playback-transport";
 import { idlePlayback } from "./playback-state";
 it("labels the admitted DoP source and carrier separately without relabelling PCM or a desired policy", () => {
-  for (const source_rate of [2822400, 5644800]) {
+  for (const source_rate of [2822400, 5644800, 11289600, 22579200]) {
     const state = {
       ...idlePlayback,
       status: "playing" as const,

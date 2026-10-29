@@ -25,3 +25,7 @@ Frontend capability IO belongs to its initiating source before its first await. 
 ## Verification boundary
 
 Sibling Rust tests run real loopback WebSockets with a mock native sink: original words across both clocks and channel counts, tail/ACK accounting, exact-bit resume, closure before final ACK, delayed drain, malformed/PCM/truncated input and cancellation during reset. Frontend tests cover native/server capabilities, explicit selector, no gain/DSP setup, mute, logout races and return to PCM. Component explorer interaction covers real mouse and focused-key activation. Source checks do not rebuild or replace the product App/embedded engine; actual OS/DAC playback and digital-output capture remain required before claiming hardware acceptance.
+
+## Higher-clock source follow-up
+
+The frontend accepts genuine DSD256/512 source clocks and displays their exact DoP carrier separately. The matching shared-audio source implements these formats; the embedded engine/shared dependency and App require normal publication/rebuild. No high-clock DAC or platform acceptance is implied.
