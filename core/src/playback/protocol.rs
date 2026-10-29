@@ -21,11 +21,15 @@ pub(super) fn start_native(
     reference: &str,
     policy: super::Policy,
     settings: super::dsp_settings::DspSettings,
+    assume_alac_layout: bool,
 ) -> Result<String, String> {
     let mut value: Value = serde_json::from_str(&start(reference, 48000, policy)?)
         .map_err(|_| "Lancement PCM invalide.")?;
     let object = value.as_object_mut().ok_or("Lancement PCM invalide.")?;
     object.remove("sample_rate");
+    if assume_alac_layout {
+        object.insert("assume_alac_layout".into(), json!(true));
+    }
     if policy == super::Policy::Dsp && settings.effects.active() {
         object.insert("client_dsp".into(), json!(true));
     }

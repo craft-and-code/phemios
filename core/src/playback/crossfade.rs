@@ -172,7 +172,7 @@ impl Mixer<'_> {
             && let Some(index) = successor
             && let Some(reference) = preload_reference(self.state, index)?
         {
-            self.next = Some(Voice::open(
+            self.next = Some(Voice::open_with_layout_assumption(
                 self.client,
                 reference,
                 index,
@@ -184,6 +184,10 @@ impl Mixer<'_> {
                 ),
                 0,
                 self.next_token,
+                self.state
+                    .lock()
+                    .map_err(|_| "État audio indisponible.")?
+                    .assume_alac_layout,
             ));
             self.next_token = self
                 .next_token
@@ -557,13 +561,17 @@ pub(super) fn stream(
         None
     };
     signals.processed.store(post.is_some(), Ordering::Release);
-    let current = Voice::open(
+    let current = Voice::open_with_layout_assumption(
         client,
         reference,
         initial.0,
         (output.rate, policy, captured, fade_duration(policy, ms) > 0),
         initial.1,
         0,
+        state
+            .lock()
+            .map_err(|_| "État audio indisponible.")?
+            .assume_alac_layout,
     );
     let mut mixer = Mixer {
         client,

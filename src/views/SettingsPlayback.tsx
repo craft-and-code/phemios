@@ -72,6 +72,58 @@ export function SettingsPlayback() {
       />
       <Show when={isNative()}>
         <section class="settings-card">
+          <h2>{t("Transitions PCM")}</h2>
+          <label>
+            {t("Rampe des commandes (ms)")}
+            <input
+              type="number"
+              min="0"
+              max="100"
+              step="1"
+              value={library.player.rampMs()}
+              disabled={
+                library.player.busy() ||
+                library.player.isDop() ||
+                library.player.device() === "@hqplayer"
+              }
+              onChange={async (event) => {
+                const input = event.currentTarget;
+                await library.player.chooseRampMs(input.valueAsNumber);
+                input.value = String(library.player.rampMs());
+              }}
+            />
+          </label>
+          <p>
+            {t(
+              "5 ms par défaut ; de 0 à 100 ms. Zéro désactive la rampe. S’applique à la prochaine ouverture de sortie PCM, sans modifier les transitions naturelles entre pistes.",
+            )}
+          </p>
+        </section>
+        <section class="settings-card">
+          <h2>{t("Compatibilité ALAC")}</h2>
+          <label>
+            <input
+              type="checkbox"
+              checked={library.player.assumeAlacLayout()}
+              disabled={
+                library.player.busy() ||
+                library.player.isCd() ||
+                library.player.isDop() ||
+                library.player.device() === "@hqplayer"
+              }
+              onChange={(event) =>
+                void library.player.chooseAssumeAlacLayout(event.currentTarget.checked)
+              }
+            />
+            {t("Supposer l’ordre Apple lorsque la disposition des canaux manque")}
+          </label>
+          <p>
+            {t(
+              "Désactivé par défaut. Concerne les ALAC multicanaux et s’applique à la prochaine ouverture du titre. Les dispositions déclarées incohérentes restent refusées.",
+            )}
+          </p>
+        </section>
+        <section class="settings-card">
           <h2>{t("Traitements audio")}</h2>
           <p class="muted">
             {t(

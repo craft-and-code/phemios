@@ -37,6 +37,7 @@ pub(super) struct Voice {
     pub supplied: u64,
 }
 impl Voice {
+    #[cfg(test)]
     pub fn open(
         client: &Client,
         reference: String,
@@ -45,8 +46,26 @@ impl Voice {
         position: u64,
         token: usize,
     ) -> Self {
+        Self::open_with_layout_assumption(client, reference, index, output, position, token, false)
+    }
+    pub fn open_with_layout_assumption(
+        client: &Client,
+        reference: String,
+        index: usize,
+        output: (u32, Policy, DspSettings, bool),
+        position: u64,
+        token: usize,
+        assume_alac_layout: bool,
+    ) -> Self {
         Self {
-            source: Source::open_native(client, reference, position, output.1, output.2.clone()),
+            source: Source::open_native(
+                client,
+                reference,
+                position,
+                output.1,
+                output.2.clone(),
+                assume_alac_layout,
+            ),
             policy: output.1,
             settings: output.2,
             token,

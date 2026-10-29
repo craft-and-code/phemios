@@ -11,6 +11,12 @@ use std::sync::{
 use std::time::{Duration, Instant};
 use tungstenite::Message;
 
+#[derive(Clone)]
+struct NativeRequest {
+    dsp: super::dsp_settings::DspSettings,
+    assume_alac_layout: bool,
+}
+
 pub(super) enum Packet {
     Format(protocol::Format),
     Samples(Vec<[f32; 2]>),
@@ -56,8 +62,19 @@ impl Source {
         initial: u64,
         policy: Policy,
         settings: super::dsp_settings::DspSettings,
+        assume_alac_layout: bool,
     ) -> Self {
-        Self::open_mode(client, reference, 48000, initial, policy, Some(settings))
+        Self::open_mode(
+            client,
+            reference,
+            48000,
+            initial,
+            policy,
+            Some(NativeRequest {
+                dsp: settings,
+                assume_alac_layout,
+            }),
+        )
     }
     fn open_mode(
         client: &Client,
@@ -65,7 +82,7 @@ impl Source {
         rate: u32,
         initial: u64,
         policy: Policy,
-        native: Option<super::dsp_settings::DspSettings>,
+        native: Option<NativeRequest>,
     ) -> Self {
         let client = client.clone();
         let (tx, packets) = mpsc::sync_channel(4);
@@ -188,14 +205,19 @@ fn pump(
     initial: u64,
     tx: &SyncSender<Envelope>,
     clock: &Clock,
-    native: Option<super::dsp_settings::DspSettings>,
+    native: Option<NativeRequest>,
 ) -> Result<(), String> {
     let (rate, policy) = output;
     let mut socket = socket::connect(client)?;
     send(
         &mut socket,
         serde_json::from_str(&if let Some(settings) = &native {
-            protocol::start_native(reference, policy, settings.clone())?
+            protocol::start_native(
+                reference,
+                policy,
+                settings.dsp.clone(),
+                settings.assume_alac_layout,
+            )?
         } else {
             protocol::start(reference, rate, policy)?
         })
@@ -213,7 +235,7 @@ fn pump(
     };
     let mut channels = None;
     let requested_headroom =
-        policy == Policy::Dsp && native.as_ref().is_some_and(|s| s.effects.active());
+        policy == Policy::Dsp && native.as_ref().is_some_and(|s| s.dsp.effects.active());
     let mut unclipped = false;
     let mut seeking = initial > 0;
     let mut seek_sent = false;
@@ -236,6 +258,11 @@ fn pump(
                     // format/EOF cannot revive the visit or fail its confirmation.
                     Some("format" | "eof") if feedback.stopped => continue,
                     Some("format") => {
+                        if native.as_ref().is_some_and(|s| s.assume_alac_layout)
+                            && value["assume_alac_layout"] != json!(true)
+                        {
+                            return Err("Le moteur Aède ne confirme pas l’option ALAC ; mettez-le à jour ou désactivez cette option.".into());
+                        }
                         let negotiated = if native.is_some() {
                             u32::try_from(protocol::unsigned(&value, "sample_rate")?)
                                 .ok()

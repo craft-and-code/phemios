@@ -117,9 +117,10 @@ fn floating_headroom_requires_explicit_dsp_policy_and_keeps_original_samples() {
         super::super::Policy::Dsp,
         super::super::Policy::WithoutEffects,
     ] {
-        let v: Value =
-            serde_json::from_str(&start_native("track:sample", policy, settings.clone()).unwrap())
-                .unwrap();
+        let v: Value = serde_json::from_str(
+            &start_native("track:sample", policy, settings.clone(), false).unwrap(),
+        )
+        .unwrap();
         assert_eq!(
             v.get("client_dsp").is_some(),
             policy == super::super::Policy::Dsp
@@ -132,4 +133,21 @@ fn floating_headroom_requires_explicit_dsp_policy_and_keeps_original_samples() {
     for sample in [f32::NAN, f32::INFINITY, 1_000_001.] {
         assert!(pcm_with_headroom(&sample.to_le_bytes(), 1, true).is_err());
     }
+}
+
+#[test]
+fn explicit_alac_assumption_is_sent_without_enabling_dsp() {
+    let request: serde_json::Value = serde_json::from_str(
+        &start_native(
+            "track:alac",
+            super::super::Policy::WithoutEffects,
+            Default::default(),
+            true,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(request["assume_alac_layout"], true);
+    assert_eq!(request["normalize"], "off");
+    assert!(request.get("client_dsp").is_none());
 }

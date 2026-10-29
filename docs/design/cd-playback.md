@@ -105,3 +105,7 @@ Ejection/replacement and view disposal reject late publication. Stop on an activ
 ## Local musl compilation correction
 
 The reviewed cd-da-reader 1.0.0 source patch preserves its MIT license and package version. Two Linux ioctl calls infer the request argument type from libc, preserving request values on glibc and musl. The original registry source fails type checking on ARM64/x86_64 musl; the local patch is tracked with archive, source and diff hashes in vendor/manifest.json. This source portability check does not establish native drive execution or App packaging.
+
+## SACD physical-media boundary
+
+Audio CD uses CD-DA sectors and stereo PCM16/44.1 kHz. It does not read a physical disc's SACD/DSD layer. A hybrid disc may expose its separate CD layer; that is CD playback. Native SACD ISO library playback and DFF track exports belong to Aède and do not add SACD drive access or change the CUE image contract.

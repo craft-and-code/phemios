@@ -110,3 +110,19 @@ it("keeps measured headroom distinct from unknown peaks and rejects corrupt effe
   ])
     expect(() => parsePlayback({ ...state, ...extra, ...change })).toThrow();
 });
+
+it("accepts legacy native states and validates explicit ALAC and PCM ramp policies", () => {
+  expect(parsePlayback(state).assume_alac_layout).toBeUndefined();
+  expect(parsePlayback(state).ramp_ms).toBeUndefined();
+  for (const ramp_ms of [0, 5, 100]) {
+    for (const assume_alac_layout of [false, true]) {
+      const parsed = parsePlayback({ ...state, ramp_ms, assume_alac_layout });
+      expect(parsed.ramp_ms).toBe(ramp_ms);
+      expect(parsed.assume_alac_layout).toBe(assume_alac_layout);
+    }
+  }
+  for (const ramp_ms of [null, -1, 101, 1.5, Infinity, "5", {}, []])
+    expect(() => parsePlayback({ ...state, ramp_ms })).toThrow();
+  for (const assume_alac_layout of [null, 1, "true", {}, []])
+    expect(() => parsePlayback({ ...state, assume_alac_layout })).toThrow();
+});

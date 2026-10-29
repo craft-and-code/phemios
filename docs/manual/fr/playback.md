@@ -59,3 +59,5 @@ Pour **SlimProto**, ouvrez **Ajouter un lecteur SlimProto**, renseignez l’IPv4
 **Arrêter le lecteur réseau** demande l’arrêt ; un arrêt non confirmé reste signalé. Ces profils sont expérimentaux : les commandes du bas restent locales et ne pilotent pas le volume, le fondu ou le DSP du lecteur réseau. Aucun historique d’écoute n’est déduit du transfert. La perte de connexion ou de session demande l’arrêt, sans garantir que le lecteur a vidé ses données en mémoire. [Détails des profils dans Aède](https://craft-and-code.github.io/aede/).
 
 La lecture Speex conserve actuellement les trames codées de remplissage sans retrancher le délai initial et la fin ajoutés par l’encodeur ; les enchaînements exacts à l’échantillon ne sont pas qualifiés pour ce format.
+
+La section CD Audio lit la couche CD-DA : PCM16 stéréo à 44,1 kHz. Elle ne lit pas la couche SACD/DSD physique. Un disque hybride peut exposer sa couche CD séparée si le lecteur la prend en charge. Les fichiers ISO SACD passent par la bibliothèque, avec pistes distinctes et téléchargements DFF originaux sur un moteur Aède compatible.

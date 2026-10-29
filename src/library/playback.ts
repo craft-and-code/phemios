@@ -67,6 +67,8 @@ export function createPlayback(
   const [discTarget, setDiscTarget] = createSignal<CdDisc>();
   const [audio, setAudio] = createSignal<AudioPreferences>({ ...defaultAudioPreferences });
   const [dsp, setDsp] = createSignal<DspSettings>({ ...defaultDspSettings });
+  const [assumeAlacLayout, setAssumeAlacLayout] = createSignal(false);
+  const [rampMs, setRampMs] = createSignal(5);
   const [crossfade, setCrossfade] = createSignal(defaultAudioPreferences.crossfadeMs);
   let audibleVolume = 0.5,
     volumeRevision = 0,
@@ -78,6 +80,8 @@ export function createPlayback(
     try {
       const next = parseAudioPreferences(interfacePreferences.getItem(audioPreferenceKey));
       setAudio(next);
+      setAssumeAlacLayout(next.assumeAlacLayout ?? false);
+      setRampMs(next.rampMs ?? 5);
       appliedDsp = next.dsp ?? { ...defaultDspSettings };
       setDsp(appliedDsp);
       appliedRepeat = next.repeat;
@@ -88,6 +92,10 @@ export function createPlayback(
       setState((current) => ({ ...current, volume: next.volume }));
       audibleVolume = next.volume > 0 ? next.volume : 0.5;
     } catch (failure) {
+      // An unreadable new profile must not inherit the previous owner's decoder policy.
+      setAssumeAlacLayout(false);
+      setRampMs(5);
+      setAudio((current) => ({ ...current, assumeAlacLayout: false, rampMs: 5 }));
       setError(message(failure));
     }
   }
@@ -109,8 +117,18 @@ export function createPlayback(
       await playbackControl("mute", state().dop_muted ?? false);
       return;
     }
+    if (nativeReady()) {
+      await writeRamp.settled();
+      if (epoch !== generation) return;
+      await playbackControl("ramp_ms", audio().rampMs ?? 5);
+      if (epoch !== generation) return;
+    }
     if (nativeReady() && !isCd()) {
       await writeDsp.settled();
+      if (epoch !== generation) return;
+      await writeAlacLayout.settled();
+      if (epoch !== generation) return;
+      await playbackControl("assume_alac_layout", audio().assumeAlacLayout ?? false);
       if (epoch !== generation) return;
       await playbackControl("dsp_settings", appliedDsp);
       if (epoch !== generation) return;
@@ -172,6 +190,59 @@ export function createPlayback(
       }
     },
   );
+  const writeRamp = createAudioSettingQueue<number>(
+    audioSettingScope,
+    async (ms, current, pending) => {
+      try {
+        if (ready() && nativeReady() && device() !== "@hqplayer" && policy() !== "dop")
+          await playbackControl("ramp_ms", ms);
+        if (current()) {
+          saveAudio({ ...audio(), rampMs: ms });
+          if (!pending()) setRampMs(ms);
+        }
+      } catch (failure) {
+        if (current() && !pending()) {
+          setRampMs(audio().rampMs ?? 5);
+          setError(message(failure));
+        }
+      }
+    },
+  );
+  async function chooseRampMs(ms: number) {
+    if (busy() || !nativeReady() || policy() === "dop" || device() === "@hqplayer") return;
+    if (!Number.isInteger(ms) || ms < 0 || ms > 100) {
+      setError(t("Durée de rampe PCM invalide."));
+      return;
+    }
+    setError("");
+    setRampMs(ms);
+    await writeRamp(ms);
+  }
+  const writeAlacLayout = createAudioSettingQueue<boolean>(
+    audioSettingScope,
+    async (enabled, current, pending) => {
+      try {
+        if (ready() && nativeReady() && device() !== "@hqplayer" && !isCd() && policy() !== "dop")
+          await playbackControl("assume_alac_layout", enabled);
+        if (current()) {
+          saveAudio({ ...audio(), assumeAlacLayout: enabled });
+          if (!pending()) setAssumeAlacLayout(enabled);
+        }
+      } catch (failure) {
+        if (current() && !pending()) {
+          setAssumeAlacLayout(audio().assumeAlacLayout ?? false);
+          setError(message(failure));
+        }
+      }
+    },
+  );
+  async function chooseAssumeAlacLayout(enabled: boolean) {
+    if (busy() || !nativeReady() || isCd() || policy() === "dop" || device() === "@hqplayer")
+      return;
+    setError("");
+    setAssumeAlacLayout(enabled);
+    await writeAlacLayout(enabled);
+  }
   async function chooseDsp(next: DspSettings) {
     if (busy() || !nativeReady() || isCd() || policy() === "dop" || device() === "@hqplayer")
       return;
@@ -1168,6 +1239,10 @@ export function createPlayback(
     chooseCrossfade,
     dsp,
     chooseDsp,
+    assumeAlacLayout,
+    chooseAssumeAlacLayout,
+    rampMs,
+    chooseRampMs,
     importImpulse,
     clearImpulse,
     crossfade,

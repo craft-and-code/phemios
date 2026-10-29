@@ -2424,5 +2424,12 @@
   "Marge préventive : {0} dB · {1}": "Preventive gain: {0} dB · {1}",
   "Analyse FlacCompagnon actuelle": "Current FlacCompagnon analysis",
   "Pic inconnu : réserve prudente": "Unknown peak: conservative reserve",
-  "La garde finale a écrêté {0} échantillons. Réduisez le gain ou activez la protection true peak.": "The final guard clipped {0} samples. Reduce gain or enable true-peak protection."
+  "La garde finale a écrêté {0} échantillons. Réduisez le gain ou activez la protection true peak.": "The final guard clipped {0} samples. Reduce gain or enable true-peak protection.",
+  "Compatibilité ALAC": "ALAC compatibility",
+  "Supposer l’ordre Apple lorsque la disposition des canaux manque": "Assume Apple order when the channel layout is missing",
+  "Désactivé par défaut. Concerne les ALAC multicanaux et s’applique à la prochaine ouverture du titre. Les dispositions déclarées incohérentes restent refusées.": "Off by default. Applies to multichannel ALAC at the next track opening. Conflicting declared layouts are still refused.",
+  "Transitions PCM": "PCM transitions",
+  "Rampe des commandes (ms)": "Transport ramp (ms)",
+  "5 ms par défaut ; de 0 à 100 ms. Zéro désactive la rampe. S’applique à la prochaine ouverture de sortie PCM, sans modifier les transitions naturelles entre pistes.": "Default 5 ms; from 0 to 100 ms. Zero disables the ramp. Applies to the next PCM output opening without changing natural track joins.",
+  "Durée de rampe PCM invalide.": "Invalid PCM ramp duration."
 }

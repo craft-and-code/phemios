@@ -59,3 +59,5 @@ For **SlimProto**, open **Add a SlimProto player**, enter the player's IPv4 addr
 **Stop network player** requests shutdown and reports missing confirmation. These profiles are experimental: footer controls remain local and do not control the remote player's volume, crossfade or DSP. File transfers never imply listening history. Losing the session or heartbeat requests shutdown but cannot guarantee the device discarded buffered audio. [Profile details in Aède](https://craft-and-code.github.io/aede/).
 
 Speex playback currently preserves coded frame padding rather than trimming the original encoder delay and tail; it is not qualified for sample-exact gapless joins.
+
+The Audio CD section reads the CD-DA layer: stereo PCM16 at 44.1 kHz. It does not read the physical SACD/DSD layer. A hybrid disc can expose its separate CD layer when the drive supports it. SACD ISO files use the library route, including separate catalogue tracks and original DFF downloads with a compatible Aède engine.

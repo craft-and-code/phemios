@@ -100,6 +100,7 @@ struct State {
     repeat: &'static str,
     crossfade_ms: u64,
     dsp: dsp_settings::DspSettings,
+    assume_alac_layout: bool,
     pending_impulse: Option<u64>,
     guarded_samples: u64,
     protection: Option<aede_audio::dsp::effects::LimiterStats>,
@@ -117,6 +118,7 @@ impl State {
             repeat: self.repeat,
             crossfade_ms: self.crossfade_ms,
             dsp: self.dsp.clone(),
+            assume_alac_layout: self.assume_alac_layout,
             error: std::mem::take(&mut self.error),
             ..State::default()
         };
@@ -206,7 +208,7 @@ impl Player {
             [0.; 24]
         };
         Ok(
-            json!({"preventive_headroom":s.preventive.map(|h|json!({"gain_db":h.gain_db,"measured":h.measured})),"dsp_guarded_samples":s.guarded_samples,"protection":s.protection.map(|p|json!({"reduction_db":p.reduction_db,"maximum_reduction_db":p.maximum_reduction_db,"input_peak_dbtp":p.input_peak_dbtp,"output_peak_dbtp":p.output_peak_dbtp,"headroom_db":s.preventive.map(|h|h.gain_db),"measured":s.preventive.is_some_and(|h|h.measured),"reserve_db":aede_audio::dsp::effects::RESERVE_DB})),"convolution":s.dsp.effects.impulse.as_ref().map(|p|json!({"sample_rate":p.sample_rate(),"channels":p.channels(),"frames":p.frames()})),"dsp_processing_active":s.policy!=Policy::Dop && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused"|"connecting"),"dsp_settings":s.dsp.value(),"transport":if s.policy==Policy::Dop { "dop" } else { "pcm" },"source_rate":s.dsd.as_ref().filter(|p|p.occurrence==s.index && p.reference==s.reference).map(|p|p.rate),"dop_muted":self.signals.dop_muted.load(Ordering::Acquire),"source":if s.local_cd { "cd" } else { "aede" },"cd_disc":s.cd_disc,"cd_waveform":if s.local_cd { s.cd_waveform.as_ref().filter(|wave| wave.reference == s.reference).map(|wave| wave.snapshot()) } else { None },"underrun_frames":if s.policy==Policy::Dop {0} else {self.signals.underrun_frames.load(Ordering::Relaxed)},"spectrum":spectrum,"spectrum_hz":spectrum::frequencies(),"crossfade_ms":s.crossfade_ms,"repeat":if s.repeat.is_empty() { "off" } else { s.repeat },"queue_id":s.queue_id,"shuffled":s.shuffled,"queue":s.queue,"protected_occurrences":s.protected,"seek_id":s.seek_id,"level":level,"levels":levels,"status":s.status,"reference":s.reference,"index":s.index,"total":s.total,"position_ms":s.position,"duration_ms":s.duration,"sample_rate":s.rate,"error":s.error,"history_confirmed":s.confirmed,"device":s.device,"policy":s.policy.name(),"volume":f32::from_bits(self.signals.volume.load(Ordering::Relaxed))}),
+            json!({"preventive_headroom":s.preventive.map(|h|json!({"gain_db":h.gain_db,"measured":h.measured})),"dsp_guarded_samples":s.guarded_samples,"protection":s.protection.map(|p|json!({"reduction_db":p.reduction_db,"maximum_reduction_db":p.maximum_reduction_db,"input_peak_dbtp":p.input_peak_dbtp,"output_peak_dbtp":p.output_peak_dbtp,"headroom_db":s.preventive.map(|h|h.gain_db),"measured":s.preventive.is_some_and(|h|h.measured),"reserve_db":aede_audio::dsp::effects::RESERVE_DB})),"convolution":s.dsp.effects.impulse.as_ref().map(|p|json!({"sample_rate":p.sample_rate(),"channels":p.channels(),"frames":p.frames()})),"dsp_processing_active":s.policy!=Policy::Dop && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused"|"connecting"),"dsp_settings":s.dsp.value(),"assume_alac_layout":s.assume_alac_layout,"ramp_ms":self.signals.ramp_ms.load(Ordering::Acquire),"transport":if s.policy==Policy::Dop { "dop" } else { "pcm" },"source_rate":s.dsd.as_ref().filter(|p|p.occurrence==s.index && p.reference==s.reference).map(|p|p.rate),"dop_muted":self.signals.dop_muted.load(Ordering::Acquire),"source":if s.local_cd { "cd" } else { "aede" },"cd_disc":s.cd_disc,"cd_waveform":if s.local_cd { s.cd_waveform.as_ref().filter(|wave| wave.reference == s.reference).map(|wave| wave.snapshot()) } else { None },"underrun_frames":if s.policy==Policy::Dop {0} else {self.signals.underrun_frames.load(Ordering::Relaxed)},"spectrum":spectrum,"spectrum_hz":spectrum::frequencies(),"crossfade_ms":s.crossfade_ms,"repeat":if s.repeat.is_empty() { "off" } else { s.repeat },"queue_id":s.queue_id,"shuffled":s.shuffled,"queue":s.queue,"protected_occurrences":s.protected,"seek_id":s.seek_id,"level":level,"levels":levels,"status":s.status,"reference":s.reference,"index":s.index,"total":s.total,"position_ms":s.position,"duration_ms":s.duration,"sample_rate":s.rate,"error":s.error,"history_confirmed":s.confirmed,"device":s.device,"policy":s.policy.name(),"volume":f32::from_bits(self.signals.volume.load(Ordering::Relaxed))}),
         )
     }
     /// Replace an explicit ordered selection after stopping its previous stream and device.
@@ -275,6 +277,11 @@ impl Player {
             .map_err(|_| "État audio indisponible.")?
             .dsp
             .clone();
+        let assume_alac_layout = self
+            .state
+            .lock()
+            .map_err(|_| "État audio indisponible.")?
+            .assume_alac_layout;
         let crossfade_ms = self
             .state
             .lock()
@@ -291,6 +298,7 @@ impl Player {
             repeat,
             crossfade_ms,
             dsp,
+            assume_alac_layout,
             status: "connecting",
             total: tracks.len(),
             index,
@@ -439,6 +447,23 @@ impl Player {
                 s.pending_impulse = None;
                 s.dsp.effects.impulse = None;
             });
+        }
+        if action == "ramp_ms" {
+            let ms = value
+                .as_u64()
+                .filter(|ms| *ms <= 100)
+                .ok_or("Durée de rampe PCM invalide.")?;
+            if self.dop_active()? {
+                return Err("La rampe PCM est indisponible en DoP.".into());
+            }
+            self.signals.ramp_ms.store(ms as u32, Ordering::Release);
+            return Ok(());
+        }
+        if action == "assume_alac_layout" {
+            let enabled = value
+                .as_bool()
+                .ok_or("Option de disposition ALAC invalide.")?;
+            return update(&self.state, |s| s.assume_alac_layout = enabled);
         }
         if action == "dsp_settings" {
             let mut settings = dsp_settings::DspSettings::parse(&value)?;
@@ -693,3 +718,10 @@ mod clear_tests;
 #[cfg(test)]
 #[path = "cd_tests.rs"]
 mod cd_tests;
+
+#[cfg(test)]
+#[path = "alac_layout_tests.rs"]
+mod alac_layout_tests;
+#[cfg(test)]
+#[path = "transport_settings_tests.rs"]
+mod transport_settings_tests;

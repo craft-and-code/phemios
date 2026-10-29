@@ -11,6 +11,7 @@ use std::sync::{
 };
 pub(super) struct Signals {
     pub volume: AtomicU32,
+    pub ramp_ms: AtomicU32,
     pub processed: AtomicBool,
     pub short_prefill: AtomicBool,
     pub dop_muted: AtomicBool,
@@ -28,6 +29,7 @@ impl Default for Signals {
             processed: AtomicBool::new(false),
             short_prefill: AtomicBool::new(false),
             volume: AtomicU32::new(0.5_f32.to_bits()),
+            ramp_ms: AtomicU32::new(5),
             dop_muted: AtomicBool::new(false),
             paused: AtomicBool::new(true),
             finished: AtomicBool::new(false),
@@ -252,13 +254,14 @@ fn render<T: DeviceSample>(
 fn segment_transport(
     rate: u32,
     reset: Arc<super::transport::Reset>,
-) -> super::transport::Transport {
-    let mut transport = super::transport::Transport::new(rate, reset);
+    ramp_ms: u32,
+) -> Result<super::transport::Transport, String> {
+    let mut transport = super::transport::Transport::with_ramp_ms(rate, reset, ramp_ms)?;
     transport.fade_in();
-    transport
+    Ok(transport)
 }
 impl Output {
-    /// Request a callback-owned flush after a 5 ms stop ramp; return only previously consumed PCM.
+    /// Request a callback-owned flush after the captured PCM stop ramp; return only previously consumed PCM.
     pub fn reset(&self) -> Result<u64, String> {
         let ticket = self.reset.requested.fetch_add(1, Ordering::Release) + 1;
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
@@ -337,7 +340,8 @@ impl Output {
         let failed = Arc::new(AtomicBool::new(false));
         let mut spectrum = super::spectrum::Spectrum::new(rate);
         let reset = Arc::new(super::transport::Reset::default());
-        let mut transport = segment_transport(rate, reset.clone());
+        let mut transport =
+            segment_transport(rate, reset.clone(), signals.ramp_ms.load(Ordering::Acquire))?;
         let quiescence = Arc::new(transition::Quiescence::default());
         let callback_quiet = quiescence.clone();
         let control_signals = signals.clone();

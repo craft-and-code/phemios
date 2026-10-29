@@ -618,7 +618,7 @@ fn an_explicit_new_segment_ramps_once_while_compatible_track_joins_stay_exact() 
     signals.volume.store(1_f32.to_bits(), Ordering::Relaxed);
     let consumed = AtomicU64::new(0);
     let mut spectrum = super::super::spectrum::Spectrum::new(rate);
-    let mut transport = segment_transport(rate, Arc::default());
+    let mut transport = segment_transport(rate, Arc::default(), 5).unwrap();
     let mut first = vec![0_f32; fade * 2];
     render(
         &mut first,

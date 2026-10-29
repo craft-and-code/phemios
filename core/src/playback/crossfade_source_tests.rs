@@ -408,12 +408,47 @@ fn an_older_engine_cannot_silently_supply_guarded_pcm_to_an_advanced_dsp_visit()
     });
     let mut settings = super::super::dsp_settings::DspSettings::default();
     settings.effects.ceiling_db = Some(-1.);
-    let mut source = Source::open_native(&client, "track:one".into(), 0, Policy::Dsp, settings);
+    let mut source =
+        Source::open_native(&client, "track:one".into(), 0, Policy::Dsp, settings, false);
     assert!(
         next_packet(&source)
             .err()
             .unwrap()
             .contains("ne confirme pas")
+    );
+    assert!(source.finish().is_err());
+    server.join().unwrap();
+}
+
+#[test]
+fn an_older_engine_cannot_silently_ignore_the_requested_alac_channel_order() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let client =
+        crate::network::test_support::client(format!("http://{}", listener.local_addr().unwrap()));
+    let server = std::thread::spawn(move || {
+        let tcp = listener.accept().unwrap().0;
+        tcp.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let mut ws = tungstenite::accept(tcp).unwrap();
+        let start: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
+        assert_eq!(start["assume_alac_layout"], true);
+        assert_eq!(start["normalize"], "off");
+        ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:one","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
+        let _ = ws.read();
+    });
+    let mut source = Source::open_native(
+        &client,
+        "track:one".into(),
+        0,
+        Policy::WithoutEffects,
+        super::super::dsp_settings::DspSettings::default(),
+        true,
+    );
+    let failure = next_packet(&source)
+        .err()
+        .expect("unconfirmed policy must not publish PCM");
+    assert!(
+        failure.contains("ne confirme pas l’option ALAC"),
+        "{failure}"
     );
     assert!(source.finish().is_err());
     server.join().unwrap();

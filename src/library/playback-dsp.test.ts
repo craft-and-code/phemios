@@ -202,3 +202,95 @@ it("refreshes admitted impulse settings through the source-qualified playback st
     dispose();
   });
 });
+
+it("persists ALAC assumptions independently of DSP and applies them before playback", async () => {
+  await createRoot(async (dispose) => {
+    const p = player();
+    expect(p.assumeAlacLayout()).toBe(false);
+    await p.chooseAssumeAlacLayout(true);
+    expect(p.assumeAlacLayout()).toBe(true);
+    expect(p.policy()).toBe("without-effects");
+    expect(p.dsp()).toEqual(defaultDspSettings);
+    expect(JSON.parse(interfacePreferences.getItem(audioPreferenceKey)!).assumeAlacLayout).toBe(
+      true,
+    );
+    vi.mocked(playbackControl).mockClear();
+    await p.start(tracks, album, "Artist");
+    expect(playbackControl).toHaveBeenCalledWith("assume_alac_layout", true);
+    expect(playbackStart).toHaveBeenCalled();
+    dispose();
+  });
+});
+it("rolls back a refused ALAC setting without changing the saved preference", async () => {
+  await createRoot(async (dispose) => {
+    const p = player();
+    await p.chooseAssumeAlacLayout(true);
+    vi.mocked(playbackControl).mockRejectedValueOnce(Error("unavailable"));
+    await p.chooseAssumeAlacLayout(false);
+    expect(p.assumeAlacLayout()).toBe(true);
+    expect(JSON.parse(interfacePreferences.getItem(audioPreferenceKey)!).assumeAlacLayout).toBe(
+      true,
+    );
+    expect(p.error()).toContain("unavailable");
+    dispose();
+  });
+});
+
+it("clears the previous account's ALAC assumption when the new audio preferences are invalid", async () => {
+  vi.stubGlobal("window", new EventTarget());
+  await createRoot(async (dispose) => {
+    activateInterfaceProfile("first", (values) => values);
+    const p = player();
+    await p.chooseAssumeAlacLayout(true);
+    activateInterfaceProfile("second", (values) => values);
+    const invalid = '{"assumeAlacLayout":"true"}';
+    interfacePreferences.setItem(audioPreferenceKey, invalid);
+    window.dispatchEvent(new Event("phemios-settings-loaded"));
+    expect(p.assumeAlacLayout()).toBe(false);
+    expect(p.error()).not.toBe("");
+    expect(interfacePreferences.getItem(audioPreferenceKey)).toBe(invalid);
+    vi.mocked(playbackControl).mockClear();
+    await p.start(tracks, album, "Artist");
+    expect(playbackControl).toHaveBeenCalledWith("assume_alac_layout", false);
+    dispose();
+  });
+});
+
+it("keeps PCM ramps independent of DSP and restores an acknowledged choice on refusal", async () => {
+  await createRoot(async (dispose) => {
+    const p = player();
+    expect(p.rampMs()).toBe(5);
+    await p.chooseRampMs(0);
+    expect(p.rampMs()).toBe(0);
+    expect(p.policy()).toBe("without-effects");
+    vi.mocked(playbackControl).mockClear();
+    await p.start(tracks, album, "Artist");
+    expect(playbackControl).toHaveBeenCalledWith("ramp_ms", 0);
+    vi.mocked(playbackControl).mockRejectedValueOnce(Error("ramp refused"));
+    await p.chooseRampMs(100);
+    expect(p.rampMs()).toBe(0);
+    expect(JSON.parse(interfacePreferences.getItem(audioPreferenceKey)!).rampMs).toBe(0);
+    expect(p.error()).toBe("ramp refused");
+    dispose();
+  });
+});
+it("retires late PCM ramp writes on account replacement", async () => {
+  await createRoot(async (dispose) => {
+    activateInterfaceProfile("first", (values) => values);
+    const p = player();
+    let release!: () => void;
+    vi.mocked(playbackControl).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(idlePlayback);
+        }),
+    );
+    const choosing = p.chooseRampMs(100);
+    activateInterfaceProfile("second", (values) => values);
+    p.reset();
+    release();
+    await choosing;
+    expect(interfacePreferences.getItem(audioPreferenceKey)).toBeNull();
+    dispose();
+  });
+});

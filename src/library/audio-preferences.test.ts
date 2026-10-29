@@ -68,3 +68,24 @@ it("retains optional protection and crossfeed while refusing unbounded effects o
       parseAudioPreferences(JSON.stringify({ ...base, dsp: { ...profile, ...change } })),
     ).toThrow();
 });
+
+it("keeps the explicit ALAC order assumption and refuses malformed values", () => {
+  expect(parseAudioPreferences(null).assumeAlacLayout ?? false).toBe(false);
+  const base = { volume: 0.5, crossfadeMs: 0, repeat: "off", policy: "without-effects" };
+  expect(
+    parseAudioPreferences(JSON.stringify({ ...base, assumeAlacLayout: true })).assumeAlacLayout,
+  ).toBe(true);
+  for (const value of [null, "true", 1, {}, []])
+    expect(() =>
+      parseAudioPreferences(JSON.stringify({ ...base, assumeAlacLayout: value })),
+    ).toThrow();
+});
+
+it("retains zero and bounded PCM ramps while keeping legacy defaults", () => {
+  const base = { volume: 0.5, crossfadeMs: 0, repeat: "off", policy: "without-effects" };
+  expect(parseAudioPreferences(null).rampMs ?? 5).toBe(5);
+  for (const rampMs of [0, 5, 100])
+    expect(parseAudioPreferences(JSON.stringify({ ...base, rampMs })).rampMs).toBe(rampMs);
+  for (const rampMs of [null, -1, 101, 1.5, "5", {}, []])
+    expect(() => parseAudioPreferences(JSON.stringify({ ...base, rampMs }))).toThrow();
+});
