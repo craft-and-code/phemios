@@ -77,7 +77,10 @@ it("Stop confirms the admitted row but does not start another", async () => {
   const work = writeAlbumCsvImport(rows, { ...io, cancelled: () => cancelled });
   await Promise.resolve();
   cancelled = true;
-  pending.resolve({ reference: "release:c", annotation: annotation("release:c", { rating: 4 }) });
+  pending.resolve({
+    reference: "release:c",
+    annotation: annotation("release:c", { rating: 4, loved: true }),
+  });
   expect(await work).toEqual({ saved: 1, skipped: 0, stopped: true });
   expect(io.publish).toHaveBeenCalledOnce();
   expect(io.read).toHaveBeenCalledOnce();
@@ -91,4 +94,39 @@ it("failed or mismatched confirmations stop without retrying or accepting anothe
   io.write.mockResolvedValue({ reference: "release:a", annotation: annotation("release:a") });
   await expect(writeAlbumCsvImport(rows.slice(0, 1), io)).rejects.toThrow();
   expect(io.publish).not.toHaveBeenCalled();
+});
+it.each([
+  ["rating", { rating: 1 }],
+  ["favourite", { loved: false }],
+  ["note", { note: "Old note" }],
+  ["tags", { tags: ["Atmosphere"] }],
+])("does not count a write when the server leaves the requested %s unsaved", async (_, wrong) => {
+  const io = ports(),
+    reference = "release:c",
+    desired = { rating: 5, loved: true, note: "Personal note", tags: ["Quiet", "Atmosphere"] };
+  io.write.mockResolvedValue({
+    reference,
+    annotation: annotation(reference, { ...desired, ...wrong }),
+  });
+  await expect(writeAlbumCsvImport([{ ...rows[0]!, desired }], io)).rejects.toThrow(
+    "L’import n’a pas été confirmé par Aède.",
+  );
+  expect(io.publish).not.toHaveBeenCalled();
+  expect(io.progress).not.toHaveBeenCalled();
+  expect(io.write).toHaveBeenCalledOnce();
+});
+it("accepts confirmed tags in canonical server order", async () => {
+  const io = ports(),
+    reference = "release:c",
+    desired = { tags: ["Quiet", "Atmosphere"] };
+  io.write.mockResolvedValue({
+    reference,
+    annotation: annotation(reference, { tags: ["Atmosphere", "Quiet"] }),
+  });
+  expect(await writeAlbumCsvImport([{ ...rows[0]!, desired }], io)).toEqual({
+    saved: 1,
+    skipped: 0,
+    stopped: false,
+  });
+  expect(io.publish).toHaveBeenCalledOnce();
 });

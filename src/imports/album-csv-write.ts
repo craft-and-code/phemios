@@ -33,7 +33,14 @@ export async function writeAlbumCsvImport(
     const raw = await ports.write(row.reference, patch);
     if (!ports.active()) return { saved, skipped, stopped: true };
     const confirmed = parseAnnotationResponse(raw, row.reference);
-    if (!confirmed) throw new Error(t("L’import n’a pas été confirmé par Aède."));
+    if (
+      !confirmed ||
+      (patch.rating !== undefined && confirmed.rating !== patch.rating) ||
+      (patch.loved !== undefined && confirmed.loved !== patch.loved) ||
+      (patch.note !== undefined && confirmed.note !== patch.note) ||
+      patch.tags?.some((tag) => !confirmed.tags.includes(tag))
+    )
+      throw new Error(t("L’import n’a pas été confirmé par Aède."));
     ports.publish(row.reference, confirmed);
     saved++;
     ports.progress(saved, skipped);
