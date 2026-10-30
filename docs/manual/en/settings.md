@@ -45,3 +45,9 @@ In Settings → Playback → DSD to PCM conversion, choose 88.2 kHz (default), 1
 The active account/source retains the choice for subsequently prepared tracks, independently of DSP. Higher profiles require engine confirmation; update an older engine or select 88.2 kHz. CD, DoP, HQPlayer and browser routes remain separate. This playback setting does not change transfer recipes: Phémios conversions retain 88.2 kHz; the Aède CLI separately offers `--dsd-pcm-rate` for FLAC/WAV copies. Updating source does not rebuild an installed application.
 
 Unreadable audio preferences retain their stored bytes and a visible error. The transient playback profile returns to defaults, including DSP, repeat, overlap and volume, rather than inheriting another account’s settings. Existing output profiles still follow their captured-setting lifetime.
+
+## Parametric equalizer
+
+Native library DSP offers 1–32 selectable bands, with eight initially configured and master bypass off. Each band has a type, frequency, Q and gain where applicable. Increasing Q narrows a bell or notch. Reducing the band count retains the hidden settings and bypasses them. Reset explicitly restores the initial eight neutral bands.
+
+Controls take effect when the native output next opens; restart playback to apply a new profile. Active frequencies must fit below half the output sample rate. Positive corrections and transient reserves can reduce the applied gain; the final true-peak protector is a separate option. These listening controls never change files or source analyses and remain unavailable for without-effects, DoP, CDs and external output.

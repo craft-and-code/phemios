@@ -45,3 +45,9 @@ Dans Réglages → Lecture → Conversion DSD vers PCM, choisissez 88,2 kHz (par
 Le choix est conservé pour le compte et la source actifs et s’applique aux prochains titres préparés, indépendamment du DSP. Un profil supérieur doit être confirmé par le moteur ; si celui-ci est trop ancien, mettez-le à jour ou choisissez 88,2 kHz. CD, DoP, HQPlayer et navigateur conservent leurs parcours distincts. Ce réglage de lecture ne change pas les recettes de transfert : les conversions Phémios restent à 88,2 kHz ; la CLI Aède propose séparément `--dsd-pcm-rate` pour les copies FLAC/WAV. Une mise à jour des sources ne reconstruit pas une application déjà installée.
 
 Si les préférences audio sont illisibles, leurs données restent intactes et une erreur est affichée. Le profil de lecture temporaire revient aux valeurs par défaut, y compris DSP, répétition, chevauchement et volume, sans reprendre les réglages d’un autre compte. Les sorties existantes conservent la durée de vie de leurs réglages capturés.
+
+## Égaliseur paramétrique
+
+Le DSP natif de la bibliothèque propose de 1 à 32 bandes sélectionnables, avec huit bandes initiales et l’égaliseur désactivé par défaut. Chaque bande possède un type, une fréquence, un Q et un gain lorsque le type le permet. Un Q plus élevé resserre une cloche ou un coupe-bande. Réduire le nombre de bandes conserve les réglages masqués et les désactive. Réinitialiser restaure explicitement les huit bandes neutres initiales.
+
+Les réglages prennent effet à la prochaine ouverture de sortie : relancer la lecture pour appliquer le nouveau profil. Les fréquences actives doivent rester sous la moitié de la fréquence de sortie. Les corrections positives et les réserves pour les transitoires peuvent réduire le gain appliqué ; la protection true peak finale est une option distincte. Ces réglages d’écoute ne modifient ni fichiers ni analyses source et restent indisponibles sans effets, en DoP, pour les CD et les sorties externes.

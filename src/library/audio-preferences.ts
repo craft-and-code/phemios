@@ -1,6 +1,8 @@
 import { t } from "../i18n";
+import { parseEqualizerSettings, type EqualizerSettings } from "./parametric-equalizer";
 export const audioPreferenceKey = "phemios.audio.v1";
 export interface DspSettings {
+  equalizer?: EqualizerSettings;
   true_peak?: boolean;
   ceiling_db?: number;
   crossfeed?: number;
@@ -23,9 +25,16 @@ export function parseDspSettings(value: unknown): DspSettings {
   if (
     Object.keys(v).some(
       (k) =>
-        !["normalize", "bass", "treble", "preamp", "true_peak", "ceiling_db", "crossfeed"].includes(
-          k,
-        ),
+        ![
+          "normalize",
+          "bass",
+          "treble",
+          "preamp",
+          "true_peak",
+          "ceiling_db",
+          "crossfeed",
+          "equalizer",
+        ].includes(k),
     ) ||
     !["off", "track", "album"].includes(v.normalize) ||
     (v.true_peak !== undefined && typeof v.true_peak !== "boolean") ||
@@ -49,6 +58,7 @@ export function parseDspSettings(value: unknown): DspSettings {
     bass: v.bass,
     treble: v.treble,
     preamp: v.preamp,
+    ...(v.equalizer === undefined ? {} : { equalizer: parseEqualizerSettings(v.equalizer) }),
     ...(v.true_peak === undefined ? {} : { true_peak: v.true_peak }),
     ...(v.ceiling_db === undefined ? {} : { ceiling_db: v.ceiling_db }),
     ...(v.crossfeed === undefined ? {} : { crossfeed: v.crossfeed }),
