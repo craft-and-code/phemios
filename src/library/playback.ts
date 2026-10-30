@@ -1,3 +1,4 @@
+import { readPlaybackProfile, writePlaybackProfile } from "./playback-profile";
 import { cdReference, cdSelection, type CdDisc } from "../cd/model";
 import { playbackToggleAction } from "../navigation/contextual-play";
 import { interfacePreferences, interfaceProfileIdentity } from "./account-preferences";
@@ -19,6 +20,7 @@ import {
   playbackAppend,
   playbackControl,
   playbackImportImpulse,
+  playbackProfile,
   playbackOutputs,
   playbackStart,
   playbackState,
@@ -77,6 +79,17 @@ export function createPlayback(
     appliedDsp = { ...defaultDspSettings },
     appliedCrossfade = defaultAudioPreferences.crossfadeMs,
     appliedRepeat = defaultAudioPreferences.repeat;
+  let appliedProfile: string | null = null;
+  let dspIntent = 0;
+  function restoreProfile() {
+    try {
+      appliedProfile = readPlaybackProfile();
+    } catch (failure) {
+      appliedProfile = null;
+      setError(message(failure));
+    }
+  }
+
   function restoreNativeChoices(preferences: AudioPreferences = audio()) {
     setAssumeAlacLayout(preferences.assumeAlacLayout ?? false);
     setDsdPcmRate(preferences.dsdPcmRate ?? 88200);
@@ -93,6 +106,7 @@ export function createPlayback(
     }
     setAudio(next);
     restoreNativeChoices(next);
+    restoreProfile();
     appliedDsp = next.dsp ?? { ...defaultDspSettings };
     setDsp(appliedDsp);
     appliedRepeat = next.repeat;
@@ -138,7 +152,8 @@ export function createPlayback(
       if (epoch !== generation) return;
       await playbackControl("dsd_pcm_rate", audio().dsdPcmRate ?? 88200);
       if (epoch !== generation) return;
-      await playbackControl("dsp_settings", appliedDsp);
+      // A new owner restores a complete intent; absent resources must not survive a merge.
+      await playbackControl("dsp_profile", appliedProfile ?? appliedDsp);
       if (epoch !== generation) return;
     }
     await playbackControl("crossfade", appliedCrossfade);
@@ -179,21 +194,50 @@ export function createPlayback(
       }
     },
   );
-  const writeDsp = createAudioSettingQueue<DspSettings>(
+  const writeDsp = createAudioSettingQueue<DspSettings | string>(
     audioSettingScope,
-    async (settings, current, pending) => {
+    async (choice, current, pending) => {
       try {
-        if (ready() && nativeReady() && device() !== "@hqplayer" && !isCd() && policy() !== "dop")
-          await playbackControl("dsp_settings", settings);
+        let settings: DspSettings;
+        let document: string | null = null;
+        const canApply =
+          (ready() || typeof choice === "string" || appliedProfile !== null) &&
+          nativeReady() &&
+          device() !== "@hqplayer" &&
+          !isCd() &&
+          policy() !== "dop";
+        if (typeof choice === "string") {
+          if (!canApply)
+            throw Error(t("Le profil DSP ne peut pas être appliqué dans cette sortie."));
+          await playbackControl("dsp_profile", choice);
+          if (!current()) return;
+          const response = (await playbackState()) as { dsp_settings: unknown };
+          if (!current()) return;
+          settings = parseDspSettings(response.dsp_settings);
+          document = choice;
+        } else {
+          settings = choice;
+          if (canApply) {
+            if (appliedProfile) {
+              document = await playbackProfile(JSON.stringify(settings), appliedProfile);
+              if (!current()) return;
+              await playbackControl("dsp_profile", document);
+            } else await playbackControl("dsp_settings", settings);
+            if (!current()) return;
+          }
+        }
         if (current()) {
           appliedDsp = settings;
+          appliedProfile = document;
           if (!pending()) setDsp(settings);
+          writePlaybackProfile(document);
           saveAudio({ ...audio(), dsp: settings });
         }
       } catch (failure) {
         if (current() && !pending()) {
           setDsp(appliedDsp);
           setError(message(failure));
+          if (typeof choice === "string") throw failure;
         }
       }
     },
@@ -281,6 +325,7 @@ export function createPlayback(
     await writeAlacLayout(enabled);
   }
   async function chooseDsp(next: DspSettings) {
+    dspIntent++;
     if (busy() || !nativeReady() || isCd() || policy() === "dop" || device() === "@hqplayer")
       return;
     try {
@@ -292,6 +337,40 @@ export function createPlayback(
       setError(message(failure));
     }
   }
+  async function readProfile() {
+    const captured = generation,
+      scope = interfaceProfileIdentity();
+    await writeDsp.settled();
+    const intent = dspIntent;
+    const document = await playbackProfile(
+      ready() ? null : (appliedProfile ?? JSON.stringify(appliedDsp)),
+    );
+    if (captured !== generation || scope !== interfaceProfileIdentity() || intent !== dspIntent)
+      throw Error(t("La sortie audio a changé."));
+    return document;
+  }
+  async function retainNativeProfile() {
+    const captured = generation,
+      scope = interfaceProfileIdentity();
+    await writeDsp.settled();
+    const intent = dspIntent;
+    const document = await playbackProfile();
+    if (captured !== generation || scope !== interfaceProfileIdentity() || intent !== dspIntent)
+      return;
+    appliedProfile = document;
+    writePlaybackProfile(document);
+  }
+  async function chooseProfile(document: string) {
+    if (busy() || !nativeReady() || isCd() || policy() !== "dsp" || device() === "@hqplayer")
+      throw Error(t("Le profil DSP ne peut pas être appliqué dans cette sortie."));
+    const intent = ++dspIntent;
+    const captured = generation,
+      scope = interfaceProfileIdentity();
+    const canonical = await playbackProfile(document);
+    if (intent !== dspIntent || captured !== generation || scope !== interfaceProfileIdentity())
+      throw Error(t("La sortie audio a changé."));
+    await writeDsp(canonical);
+  }
   async function importImpulse() {
     if (busy() || !nativeReady() || isCd() || policy() !== "dsp" || device() === "@hqplayer")
       return;
@@ -302,6 +381,7 @@ export function createPlayback(
     try {
       const value = await playbackImportImpulse();
       if (captured !== generation || scope !== interfaceProfileIdentity() || !value) return;
+      await retainNativeProfile();
       await refresh(captured);
     } catch (failure) {
       if (captured === generation && scope === interfaceProfileIdentity())
@@ -316,7 +396,10 @@ export function createPlayback(
     setError("");
     try {
       await playbackControl("convolution_clear", null);
-      if (captured === generation) await refresh(generation);
+      if (captured === generation) {
+        await retainNativeProfile();
+        await refresh(generation);
+      }
     } catch (failure) {
       if (captured === generation) setError(message(failure));
     }
@@ -1087,6 +1170,7 @@ export function createPlayback(
     cancel();
     const epoch = generation;
     appliedRepeat = audio().repeat;
+    restoreProfile();
     appliedDsp = audio().dsp ?? { ...defaultDspSettings };
     setDsp(appliedDsp);
     appliedCrossfade = audio().crossfadeMs;
@@ -1146,6 +1230,7 @@ export function createPlayback(
     cancel();
     setBusy(false);
     appliedRepeat = audio().repeat;
+    restoreProfile();
     appliedDsp = audio().dsp ?? { ...defaultDspSettings };
     setDsp(appliedDsp);
     appliedCrossfade = audio().crossfadeMs;
@@ -1278,6 +1363,8 @@ export function createPlayback(
     chooseCrossfade,
     dsp,
     chooseDsp,
+    chooseProfile,
+    readProfile,
     dsdPcmRate,
     chooseDsdPcmRate,
     assumeAlacLayout,

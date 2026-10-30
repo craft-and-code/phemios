@@ -27,6 +27,7 @@ mod stream;
 mod transport;
 mod voice;
 use crate::network::Client;
+pub use aede_audio::playback::PresetStore;
 use output::Signals;
 use serde_json::{Value, json};
 use std::sync::{
@@ -458,6 +459,14 @@ impl Player {
         };
         profile.document().map(|value| value.to_string())
     }
+    /// Validate a whole-profile patch without touching a player or copying DSP rules.
+    pub fn merged_profile_document(&self, base: &str, patch: &str) -> Result<String, String> {
+        dsp_settings::DspSettings::from_json(base)?
+            .merge_json(patch)?
+            .document()
+            .map(|value| value.to_string())
+    }
+
     /// Narrow transport controls; unsupported values are explicit errors.
     pub fn control(&self, action: &str, value: Value) -> Result<(), String> {
         if action == "convolution_clear" {

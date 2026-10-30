@@ -530,5 +530,9 @@ export const updateAwakeScope = (scope: string, active: boolean) =>
 export const playbackImportImpulse = () => nativeCall<boolean>("playback_impulse", {});
 
 /** One opaque profile boundary; new core DSP fields need no new IPC command. */
-export const playbackProfile = (profile: string | null = null) =>
-  nativeCall<string>("playback_profile", { profile });
+export const playbackProfile = (profile: string | null = null, base: string | null = null) =>
+  nativeCall<string>("playback_profile", { profile, base });
+
+/** Local-user library operations are validated and persisted entirely by Aède. */
+export const playbackPresets = (request: string) =>
+  nativeCall<string>("playback_presets", { request });

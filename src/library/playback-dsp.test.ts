@@ -1,3 +1,4 @@
+import { readPlaybackProfile } from "./playback-profile";
 import { createRoot } from "solid-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createPlayback } from "./playback";
@@ -13,10 +14,12 @@ import {
   playbackStart,
   playbackState,
   playbackImportImpulse,
+  playbackProfile,
 } from "../platform/desktop";
 vi.mock("../platform/desktop", () => ({
   playbackControl: vi.fn(),
   playbackImportImpulse: vi.fn(),
+  playbackProfile: vi.fn(),
   playbackStart: vi.fn(),
   playbackState: vi.fn(),
   playbackOutputs: vi.fn(),
@@ -40,7 +43,9 @@ beforeEach(() => {
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => stored.set(key, value),
+    removeItem: (key: string) => stored.delete(key),
   });
+  vi.mocked(playbackProfile).mockImplementation(async (text) => text ?? JSON.stringify(settings));
   vi.mocked(playbackControl).mockResolvedValue(idlePlayback);
   vi.mocked(playbackState).mockResolvedValue({
     ...idlePlayback,
@@ -72,7 +77,7 @@ it("waits for the complete native DSP profile before starting music", async () =
     vi.mocked(playbackControl).mockClear();
     let release!: () => void;
     vi.mocked(playbackControl).mockImplementation((command) =>
-      command === "dsp_settings"
+      command === "dsp_profile"
         ? new Promise((resolve) => {
             release = () => resolve(idlePlayback);
           })
@@ -82,7 +87,7 @@ it("waits for the complete native DSP profile before starting music", async () =
     try {
       await vi.waitFor(() => expect(release).toBeTypeOf("function"));
       expect(playbackStart).not.toHaveBeenCalled();
-      expect(playbackControl).toHaveBeenCalledWith("dsp_settings", settings);
+      expect(playbackControl).toHaveBeenCalledWith("dsp_profile", settings);
       release();
       await starting;
       expect(playbackStart).toHaveBeenCalledOnce();
@@ -398,7 +403,7 @@ it("does not inherit another account's DSP, overlap or volume when new audio pre
     expect(interfacePreferences.getItem(audioPreferenceKey)).toBe(invalid);
     vi.mocked(playbackControl).mockClear();
     await p.start(tracks, album, "Artist");
-    expect(playbackControl).toHaveBeenCalledWith("dsp_settings", defaultDspSettings);
+    expect(playbackControl).toHaveBeenCalledWith("dsp_profile", defaultDspSettings);
     expect(playbackControl).toHaveBeenCalledWith("crossfade", 0);
     expect(playbackControl).toHaveBeenCalledWith("repeat", "off");
     expect(interfacePreferences.getItem(audioPreferenceKey)).toBe(invalid);
@@ -444,3 +449,93 @@ it.each(["reset", "revoke"] as const)(
     }
   },
 );
+
+it("keeps the complete preset document through output reopening and later control edits", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      const p = player();
+      await p.choosePolicy("dsp");
+      const document = JSON.stringify({
+        version: 1,
+        processing: "shared",
+        ...settings,
+        impulse: {
+          sample_rate: 48000,
+          channels: 1,
+          samples: Array.from({ length: 4096 }, (_, index) => (index === 0 ? 0.5 : 0.00001)),
+        },
+      });
+      vi.mocked(playbackProfile).mockImplementation(async (text) => text ?? document);
+      vi.mocked(playbackState).mockResolvedValue({ ...idlePlayback, dsp_settings: settings });
+      expect(document.length).toBeGreaterThan(8192);
+      await p.chooseProfile(document);
+      expect(playbackControl).toHaveBeenCalledWith("dsp_profile", document);
+      expect(p.dsp()).toEqual(settings);
+      expect(readPlaybackProfile()).toBe(document);
+      expect(
+        JSON.parse(interfacePreferences.getItem(audioPreferenceKey)!).dspProfile,
+      ).toBeUndefined();
+      const edited = JSON.stringify({ ...JSON.parse(document), bass: 6 });
+      vi.mocked(playbackProfile).mockResolvedValue(edited);
+      await p.chooseDsp({ ...settings, bass: 6 });
+      expect(readPlaybackProfile()).toBe(edited);
+      vi.mocked(playbackControl).mockClear();
+      await p.start(tracks, album, "Artist");
+      expect(playbackControl).toHaveBeenCalledWith("dsp_profile", edited);
+    } finally {
+      dispose();
+    }
+  });
+});
+it("retires preset validation when a newer ordinary DSP edit is chosen", async () => {
+  await createRoot(async (dispose) => {
+    let resolve!: (value: string) => void;
+    try {
+      const p = player();
+      await p.choosePolicy("dsp");
+      vi.mocked(playbackProfile).mockImplementation(
+        () =>
+          new Promise<string>((done) => {
+            resolve = done;
+          }),
+      );
+      const result = p.chooseProfile("old preset").catch((error: unknown) => error);
+      await p.chooseDsp({ ...settings, bass: 7 });
+      vi.mocked(playbackControl).mockClear();
+      resolve("old preset");
+      expect(await result).toBeInstanceOf(Error);
+      expect(playbackControl).not.toHaveBeenCalledWith("dsp_profile", "old preset");
+      expect(p.dsp().bass).toBe(7);
+    } finally {
+      dispose();
+    }
+  });
+});
+it("initializes an owner with a complete profile so previous resources cannot survive", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      const events = new EventTarget();
+      vi.stubGlobal("window", events);
+      activateInterfaceProfile("preset-owner", (values) => values);
+      const p = player();
+      await p.choosePolicy("dsp");
+      const document = JSON.stringify({
+        version: 1,
+        processing: "shared",
+        ...settings,
+        impulse: { sample_rate: 48000, channels: 1, samples: [0.5] },
+      });
+      vi.mocked(playbackProfile).mockImplementation(async (text) => text ?? document);
+      vi.mocked(playbackState).mockResolvedValue({ ...idlePlayback, dsp_settings: settings });
+      await p.chooseProfile(document);
+      activateInterfaceProfile("fresh-owner", (values) => values);
+      events.dispatchEvent(new Event("phemios-settings-loaded"));
+      p.reset();
+      vi.mocked(playbackControl).mockClear();
+      await p.start(tracks, album, "Artist");
+      expect(playbackControl).toHaveBeenCalledWith("dsp_profile", defaultDspSettings);
+    } finally {
+      dispose();
+    }
+  });
+});

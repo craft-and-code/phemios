@@ -1,3 +1,4 @@
+import { PlaybackPresets } from "../components/PlaybackPresets";
 import { DisplayAwakeSettings } from "../components/DisplayAwakeSettings";
 import { ParametricEqualizerSettings } from "../components/ParametricEqualizerSettings";
 import { defaultEqualizerSettings } from "../library/parametric-equalizer";
@@ -164,6 +165,9 @@ export function SettingsPlayback() {
               "Les corrections positives réservent de la marge. Une préamplification positive peut toutefois provoquer un écrêtage.",
             )}
           </p>
+          <Show when={isNative()}>
+            <PlaybackPresets />
+          </Show>
           <label>
             {t("Normalisation")}
             <select

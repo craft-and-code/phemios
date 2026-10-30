@@ -2469,5 +2469,20 @@
   "Livret local inaccessible.": "Local booklet unavailable.",
   "Livret local invalide.": "Invalid local booklet.",
   "Actualiser les livrets": "Refresh booklets",
-  "Impossible d’ouvrir le lecteur PDF du système.": "Unable to open the system PDF viewer."
+  "Impossible d’ouvrir le lecteur PDF du système.": "Unable to open the system PDF viewer.",
+  "Préréglages DSP": "DSP presets",
+  "Choisir un préréglage": "Choose a preset",
+  "Appliquer aux prochaines lectures": "Apply to next starts",
+  "Nom du préréglage": "Preset name",
+  "Enregistrer le profil courant": "Save current profile",
+  "Dupliquer": "Duplicate",
+  "Renommer": "Rename",
+  "Remplacer par le profil courant": "Replace with current profile",
+  "Importer un préréglage JSON": "Import preset JSON",
+  "Exporter le préréglage": "Export preset",
+  "Télécharger le JSON": "Download JSON",
+  "Préréglage JSON exporté": "Exported preset JSON",
+  "Le préréglage est trop volumineux.": "The preset document is too large.",
+  "Le profil DSP ne peut pas être appliqué dans cette sortie.": "The DSP profile cannot be applied to this output.",
+  "La sortie audio a changé.": "The audio output changed."
 }

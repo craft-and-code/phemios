@@ -75,3 +75,17 @@ fn whole_profiles_and_legacy_patches_share_the_core_codec_without_discarding_ir(
     assert!(player.control("dsp_profile", json!("{bad}")).is_err());
     assert_eq!(player.profile_document(None).unwrap(), before);
 }
+#[test]
+fn restoring_a_complete_default_profile_removes_previous_owner_resources() {
+    let player = super::super::Player::default();
+    let mut previous = DspSettings::neutral().document().unwrap();
+    previous["impulse"] = json!({"sample_rate":48000,"channels":1,"samples":[0.5]});
+    previous["crossfeed"] = json!(0.5);
+    player.control("dsp_profile", previous).unwrap();
+    assert!(!player.snapshot().unwrap()["convolution"].is_null());
+    let default = json!({"normalize":"album","bass":0.,"treble":0.,"preamp":0.});
+    player.control("dsp_profile", default.clone()).unwrap();
+    let snapshot = player.snapshot().unwrap();
+    assert!(snapshot["convolution"].is_null());
+    assert_eq!(snapshot["dsp_settings"], default);
+}

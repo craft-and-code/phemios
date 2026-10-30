@@ -322,8 +322,21 @@ pub(crate) async fn playback_profile(
     version: u32,
     player: State<'_, Arc<Player>>,
     profile: Option<String>,
+    base: Option<String>,
 ) -> Result<String, String> {
     bridge(version)?;
     let player = player.inner().clone();
-    blocking(move || player.profile_document(profile.as_deref())).await
+    blocking(move || match base {
+        Some(base) => player
+            .merged_profile_document(&base, profile.as_deref().ok_or("Missing profile patch.")?),
+        None => player.profile_document(profile.as_deref()),
+    })
+    .await
+}
+
+/// Shared local renderer library; no account, source path or audio command enters this operation.
+#[tauri::command]
+pub(crate) async fn playback_presets(version: u32, request: String) -> Result<String, String> {
+    bridge(version)?;
+    blocking(move || phemios_core::playback::PresetStore::shared()?.execute(&request)).await
 }
