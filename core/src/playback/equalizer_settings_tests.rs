@@ -60,3 +60,23 @@ fn native_settings_keep_equalizer_changes_until_the_next_output_capture() {
     assert!(player.control("dsp_settings", invalid).is_err());
     assert_eq!(player.snapshot().unwrap()["dsp_settings"], settings);
 }
+
+#[test]
+fn out_of_range_transport_controls_cannot_round_into_valid_settings() {
+    for (key, number) in [
+        ("frequency_hz", 9.99999999),
+        ("frequency_hz", 96000.0001),
+        ("gain_db", 24.000000001),
+        ("gain_db", -24.000000001),
+        ("q", 0.099999999),
+        ("q", 20.0000001),
+    ] {
+        let mut raw = value(&EqualizerProfile::default());
+        raw["bands"][0][key] = json!(number);
+        assert!(parse(Some(&raw)).is_err(), "accepted {key}: {number}");
+    }
+    let mut raw = value(&EqualizerProfile::default());
+    raw["bands"][0]["kind"] = json!("notch");
+    raw["bands"][0]["gain_db"] = json!(1e-100);
+    assert!(parse(Some(&raw)).is_err());
+}

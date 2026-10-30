@@ -39,22 +39,25 @@ pub(super) fn parse(value: Option<&Value>) -> Result<EqualizerProfile, String> {
             band[key]
                 .as_f64()
                 .filter(|v| v.is_finite())
-                .map(|v| v as f32)
                 .ok_or_else(|| "Valeur de bande invalide.".to_string())
         };
-        bands.push(Band {
-            enabled: band["enabled"]
-                .as_bool()
-                .ok_or("Activation de bande invalide.")?,
-            kind: band["kind"]
-                .as_str()
-                .ok_or("Type de filtre invalide.")?
-                .parse()
-                .map_err(|_| "Type de filtre invalide.")?,
-            frequency_hz: number("frequency_hz")?,
-            gain_db: number("gain_db")?,
-            q: number("q")?,
-        });
+        let enabled = band["enabled"]
+            .as_bool()
+            .ok_or("Activation de bande invalide.")?;
+        let kind = band["kind"]
+            .as_str()
+            .ok_or("Type de filtre invalide.")?
+            .parse()
+            .map_err(|_| "Type de filtre invalide.")?;
+        let mut parsed = Band::new(
+            kind,
+            number("frequency_hz")?,
+            number("gain_db")?,
+            number("q")?,
+        )
+        .map_err(|e| e.to_string())?;
+        parsed.enabled = enabled;
+        bands.push(parsed);
     }
     let profile = EqualizerProfile {
         enabled,
