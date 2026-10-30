@@ -771,3 +771,10 @@ mod alac_layout_tests;
 #[cfg(test)]
 #[path = "transport_settings_tests.rs"]
 mod transport_settings_tests;
+
+/// Device-free shared equalizer inspection for the existing opaque profile bridge.
+pub fn inspect_equalizer(document: &str, rate: u32) -> Result<String, String> {
+    Ok(dsp_settings::DspSettings::from_json(document)?
+        .equalizer_view(rate)?
+        .to_string())
+}

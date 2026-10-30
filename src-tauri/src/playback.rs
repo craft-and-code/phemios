@@ -323,13 +323,22 @@ pub(crate) async fn playback_profile(
     player: State<'_, Arc<Player>>,
     profile: Option<String>,
     base: Option<String>,
+    response_rate: Option<u32>,
 ) -> Result<String, String> {
     bridge(version)?;
     let player = player.inner().clone();
-    blocking(move || match base {
-        Some(base) => player
-            .merged_profile_document(&base, profile.as_deref().ok_or("Missing profile patch.")?),
-        None => player.profile_document(profile.as_deref()),
+    blocking(move || {
+        let document = match base {
+            Some(base) => player.merged_profile_document(
+                &base,
+                profile.as_deref().ok_or("Missing profile patch.")?,
+            ),
+            None => player.profile_document(profile.as_deref()),
+        }?;
+        match response_rate {
+            Some(rate) => phemios_core::playback::inspect_equalizer(&document, rate),
+            None => Ok(document),
+        }
     })
     .await
 }
