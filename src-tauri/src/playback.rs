@@ -324,6 +324,7 @@ pub(crate) async fn playback_profile(
     profile: Option<String>,
     base: Option<String>,
     response_rate: Option<u32>,
+    operation: Option<String>,
 ) -> Result<String, String> {
     bridge(version)?;
     let player = player.inner().clone();
@@ -335,10 +336,7 @@ pub(crate) async fn playback_profile(
             ),
             None => player.profile_document(profile.as_deref()),
         }?;
-        match response_rate {
-            Some(rate) => phemios_core::playback::inspect_equalizer(&document, rate),
-            None => Ok(document),
-        }
+        phemios_core::playback::profile_reply(&document, response_rate, operation.as_deref())
     })
     .await
 }

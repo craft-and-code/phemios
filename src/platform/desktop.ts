@@ -534,11 +534,13 @@ export const playbackProfile = (
   profile: string | null = null,
   base: string | null = null,
   responseRate: number | null = null,
+  operation: string | null = null,
 ) =>
   nativeCall<string>("playback_profile", {
     profile,
     base,
     ...(responseRate === null ? {} : { responseRate }),
+    ...(operation === null ? {} : { operation }),
   });
 
 /** Local-user library operations are validated and persisted entirely by Aède. */

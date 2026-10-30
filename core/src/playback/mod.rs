@@ -774,7 +774,14 @@ mod transport_settings_tests;
 
 /// Device-free shared equalizer inspection for the existing opaque profile bridge.
 pub fn inspect_equalizer(document: &str, rate: u32) -> Result<String, String> {
-    Ok(dsp_settings::DspSettings::from_json(document)?
-        .equalizer_view(rate)?
-        .to_string())
+    profile_reply(document, Some(rate), None)
+}
+
+/// One optional pure SDK operation through the existing complete-profile boundary.
+pub fn profile_reply(
+    document: &str,
+    rate: Option<u32>,
+    operation: Option<&str>,
+) -> Result<String, String> {
+    dsp_settings::DspSettings::from_json(document)?.editor_reply(rate, operation)
 }
