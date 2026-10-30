@@ -63,3 +63,9 @@ it("rejects corrupt retained bands instead of silently repairing them", () => {
   expect(() => resizeEqualizer(defaultEqualizerSettings(), 0)).toThrow();
   expect(() => changeEqualizerBand(defaultEqualizerSettings(), 8, { gain_db: 1 })).toThrow();
 });
+
+it("rejects holes in retained bands before they can reach the editor", () => {
+  const profile = defaultEqualizerSettings();
+  delete profile.bands[0];
+  expect(() => parseEqualizerSettings(profile)).toThrow();
+});

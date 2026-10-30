@@ -55,7 +55,7 @@ export function parseEqualizerSettings(raw: unknown): EqualizerSettings {
     value.bands.length > maxEqualizerBands
   )
     throw invalid();
-  const bands = value.bands.map((b) => {
+  const bands = Array.from(value.bands, (b) => {
     if (
       !b ||
       typeof b !== "object" ||
