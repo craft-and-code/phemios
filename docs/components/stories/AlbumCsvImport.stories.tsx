@@ -1,14 +1,14 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { createSignal } from "solid-js";
-import { RoonImportMapping } from "../../../src/components/RoonImportMapping";
-import { RoonImportPreview } from "../../../src/components/RoonImportPreview";
-import { suggestRoonMapping } from "../../../src/imports/roon-plan";
+import { AlbumCsvImportMapping } from "../../../src/components/AlbumCsvImportMapping";
+import { AlbumCsvImportPreview } from "../../../src/components/AlbumCsvImportPreview";
+import { suggestAlbumCsvMapping } from "../../../src/imports/album-csv-plan";
 const headers = ["Artist", "Album", "Year", "Editorial Rating", "My Rating", "Tags", "Note"];
 const meta = {
-  title: "Data/RoonImport",
-  component: RoonImportMapping,
-  args: { headers, mapping: suggestRoonMapping(headers), disabled: false, onChange: () => {} },
+  title: "Data/AlbumCsvImport",
+  component: AlbumCsvImportMapping,
+  args: { headers, mapping: suggestAlbumCsvMapping(headers), disabled: false, onChange: () => {} },
   parameters: {
     docs: {
       description: {
@@ -17,7 +17,7 @@ const meta = {
       },
     },
   },
-} satisfies Meta<typeof RoonImportMapping>;
+} satisfies Meta<typeof AlbumCsvImportMapping>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Columns: Story = {
@@ -25,7 +25,7 @@ export const Columns: Story = {
     const [mapping, change] = createSignal(args.mapping);
     return (
       <>
-        <RoonImportMapping {...args} mapping={mapping()} onChange={change} />
+        <AlbumCsvImportMapping {...args} mapping={mapping()} onChange={change} />
         <output class="component-readout">Personal rating column: {mapping().rating}</output>
       </>
     );
@@ -40,7 +40,7 @@ export const Columns: Story = {
 };
 export const Preview: Story = {
   render: () => (
-    <RoonImportPreview
+    <AlbumCsvImportPreview
       rows={[
         {
           line: 2,

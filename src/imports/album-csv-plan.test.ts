@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
 import { readImportCsv } from "./csv";
-import { additiveImportPatch, planRoonImport, suggestRoonMapping } from "./roon-plan";
+import { additiveImportPatch, planAlbumCsvImport, suggestAlbumCsvMapping } from "./album-csv-plan";
 import { albums, artists, annotation } from "./test-fixtures";
 it("suggests album identity while keeping every personal field unmapped", () => {
-  const mapping = suggestRoonMapping(["Artist", "Album", "Year", "Rating", "Tags", "Note"]);
+  const mapping = suggestAlbumCsvMapping(["Artist", "Album", "Year", "Rating", "Tags", "Note"]);
   expect([mapping.artist, mapping.album, mapping.year]).toEqual([0, 1, 2]);
   expect([mapping.rating, mapping.tags, mapping.note, mapping.loved]).toEqual([-1, -1, -1, -1]);
   expect(mapping.favourites).toBe(false);
@@ -12,9 +12,9 @@ it("never chooses an ambiguous edition; explicit year resolves it and absent alb
   const table = readImportCsv(
     "Artist,Album,Year\nExample Artist,Aether,\nExample Artist,Aether,2001\nExample Artist,Missing,2000",
   );
-  const rows = planRoonImport(
+  const rows = planAlbumCsvImport(
     table,
-    { ...suggestRoonMapping(table.headers), favourites: true },
+    { ...suggestAlbumCsvMapping(table.headers), favourites: true },
     albums,
     artists,
     {},
@@ -26,8 +26,8 @@ it("imports only explicitly chosen personal stars, note and additive tags", () =
   const table = readImportCsv(
     'Artist,Album,Rating,Tags,Note\nEXAMPLE   ARTIST,Boreal,4,live;music,"my note"',
   );
-  const mapping = { ...suggestRoonMapping(table.headers), rating: 2, tags: 3, note: 4 };
-  const rows = planRoonImport(table, mapping, albums, artists, {
+  const mapping = { ...suggestAlbumCsvMapping(table.headers), rating: 2, tags: 3, note: 4 };
+  const rows = planAlbumCsvImport(table, mapping, albums, artists, {
     "release:c": annotation("release:c", { tags: ["music", "old"] }),
   });
   expect(rows[0]?.status).toBe("ready");
@@ -45,8 +45,8 @@ it("marks repeated destinations, invalid ratings and oversized tags rather than 
   const table = readImportCsv(
     "Artist,Album,Rating\nExample Artist,Boreal,4\nExample Artist,Boreal,5\nExample Artist,Aether,9",
   );
-  const mapping = { ...suggestRoonMapping(table.headers), rating: 2 };
-  expect(planRoonImport(table, mapping, albums, artists, {}).map((row) => row.status)).toEqual([
+  const mapping = { ...suggestAlbumCsvMapping(table.headers), rating: 2 };
+  expect(planAlbumCsvImport(table, mapping, albums, artists, {}).map((row) => row.status)).toEqual([
     "duplicate",
     "duplicate",
     "invalid",
@@ -62,10 +62,16 @@ it("empty/zero/false exports do not clear existing values and columns cannot hav
   ).toEqual({});
   const table = readImportCsv("Artist,Album\nExample Artist,Boreal");
   expect(() =>
-    planRoonImport(table, { ...suggestRoonMapping(table.headers), rating: 1 }, albums, artists, {}),
+    planAlbumCsvImport(
+      table,
+      { ...suggestAlbumCsvMapping(table.headers), rating: 1 },
+      albums,
+      artists,
+      {},
+    ),
   ).toThrow();
   expect(
-    planRoonImport(table, suggestRoonMapping(table.headers), albums, artists, {}).map(
+    planAlbumCsvImport(table, suggestAlbumCsvMapping(table.headers), albums, artists, {}).map(
       (row) => row.status,
     ),
   ).toEqual(["unchanged"]);

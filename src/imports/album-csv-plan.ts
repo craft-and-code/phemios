@@ -4,7 +4,7 @@ import type { Annotation } from "../library/server";
 import type { AnnotationPatch } from "../library/annotation-writes";
 import type { ImportCsv } from "./csv";
 /** Only identity columns are suggested; personal fields always require explicit user mapping. */
-export interface RoonMapping {
+export interface AlbumCsvMapping {
   artist: number;
   album: number;
   year: number;
@@ -17,7 +17,7 @@ export interface RoonMapping {
 }
 export type ImportStatus =
   "ready" | "missing" | "ambiguous" | "invalid" | "duplicate" | "conflict" | "unchanged";
-export interface RoonRow {
+export interface AlbumCsvRow {
   line: number;
   title: string;
   artist: string;
@@ -27,7 +27,7 @@ export interface RoonRow {
 }
 const name = (value: string) =>
   value.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
-export function suggestRoonMapping(headers: readonly string[]): RoonMapping {
+export function suggestAlbumCsvMapping(headers: readonly string[]): AlbumCsvMapping {
   const find = (names: string[]) => headers.findIndex((header) => names.includes(name(header)));
   return {
     artist: find(["artist", "artists", "album artist", "albumartist", "artiste"]),
@@ -65,13 +65,13 @@ export function additiveImportPatch(
   return patch;
 }
 /** Exact normalized album/artist and optional year matching never silently chooses another edition. */
-export function planRoonImport(
+export function planAlbumCsvImport(
   table: ImportCsv,
-  mapping: RoonMapping,
+  mapping: AlbumCsvMapping,
   albums: readonly Album[],
   artists: readonly Artist[],
   annotations: Readonly<Record<string, Annotation | undefined>>,
-): RoonRow[] {
+): AlbumCsvRow[] {
   const indices = [
     mapping.artist,
     mapping.album,
@@ -101,11 +101,11 @@ export function planRoonImport(
     if (bucket) bucket.push(album);
     else index.set(key, [album]);
   }
-  const plans = table.rows.map((cells, line): RoonRow => {
+  const plans = table.rows.map((cells, line): AlbumCsvRow => {
     const value = (column: number) => (column < 0 ? "" : (cells[column] ?? ""));
     const title = value(mapping.album).trim(),
       artist = value(mapping.artist).trim();
-    const row: RoonRow = { line: line + 2, title, artist, status: "invalid" };
+    const row: AlbumCsvRow = { line: line + 2, title, artist, status: "invalid" };
     const year = value(mapping.year).trim(),
       rating = value(mapping.rating).trim(),
       loved = name(value(mapping.loved));

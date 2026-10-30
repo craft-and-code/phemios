@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
-import { writeRoonImport } from "./roon-write";
-import type { RoonRow } from "./roon-plan";
+import { writeAlbumCsvImport } from "./album-csv-write";
+import type { AlbumCsvRow } from "./album-csv-plan";
 import { annotation, deferred } from "./test-fixtures";
-const rows: RoonRow[] = [
+const rows: AlbumCsvRow[] = [
   {
     line: 2,
     title: "Boreal",
@@ -39,7 +39,7 @@ it("rechecks saved annotations, skips new conflicts and publishes only exact con
         annotation: reference === "release:c" ? annotation(reference, { rating: 3 }) : null,
       }) as never,
   );
-  expect(await writeRoonImport(rows, io)).toEqual({ saved: 1, skipped: 1, stopped: false });
+  expect(await writeAlbumCsvImport(rows, io)).toEqual({ saved: 1, skipped: 1, stopped: false });
   expect(io.write.mock.calls).toEqual([["release:a", { rating: 5 }]]);
   expect(io.publish).toHaveBeenCalledOnce();
 });
@@ -49,7 +49,7 @@ it("logout while reading prevents all writes", async () => {
   let active = true;
   io.active = () => active;
   io.read.mockImplementation(() => pending.promise);
-  const work = writeRoonImport(rows, io);
+  const work = writeAlbumCsvImport(rows, io);
   active = false;
   pending.resolve({ reference: "release:c", annotation: null });
   expect((await work).stopped).toBe(true);
@@ -61,7 +61,7 @@ it("an account replaced while writing receives no old private result or remainin
   let active = true;
   io.active = () => active;
   io.write.mockImplementation(() => pending.promise);
-  const work = writeRoonImport(rows, io);
+  const work = writeAlbumCsvImport(rows, io);
   await Promise.resolve();
   active = false;
   pending.resolve({ reference: "release:c", annotation: annotation("release:c", { rating: 4 }) });
@@ -74,7 +74,7 @@ it("Stop confirms the admitted row but does not start another", async () => {
     pending = deferred<{ reference: string; annotation: ReturnType<typeof annotation> }>();
   let cancelled = false;
   io.write.mockImplementation(() => pending.promise);
-  const work = writeRoonImport(rows, { ...io, cancelled: () => cancelled });
+  const work = writeAlbumCsvImport(rows, { ...io, cancelled: () => cancelled });
   await Promise.resolve();
   cancelled = true;
   pending.resolve({ reference: "release:c", annotation: annotation("release:c", { rating: 4 }) });
@@ -85,10 +85,10 @@ it("Stop confirms the admitted row but does not start another", async () => {
 it("failed or mismatched confirmations stop without retrying or accepting another album", async () => {
   const io = ports();
   io.write.mockRejectedValue(new Error("offline"));
-  await expect(writeRoonImport(rows, io)).rejects.toThrow("offline");
+  await expect(writeAlbumCsvImport(rows, io)).rejects.toThrow("offline");
   expect(io.write).toHaveBeenCalledOnce();
   expect(io.publish).not.toHaveBeenCalled();
   io.write.mockResolvedValue({ reference: "release:a", annotation: annotation("release:a") });
-  await expect(writeRoonImport(rows.slice(0, 1), io)).rejects.toThrow();
+  await expect(writeAlbumCsvImport(rows.slice(0, 1), io)).rejects.toThrow();
   expect(io.publish).not.toHaveBeenCalled();
 });

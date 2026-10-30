@@ -655,20 +655,20 @@
   }
 }
 
-.roon-import-workspace {
+.album-csv-import-workspace {
   margin-top: 20px;
   border-top: 1px solid var(--border);
   padding-top: 12px;
 }
-.roon-import-file {
+.album-csv-import-file {
   display: grid;
   gap: 8px;
   margin: 18px 0;
 }
-.roon-import-file input {
+.album-csv-import-file input {
   width: 100%;
 }
-.roon-import-file input::file-selector-button {
+.album-csv-import-file input::file-selector-button {
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -677,45 +677,45 @@
   margin-right: 12px;
   cursor: pointer;
 }
-.roon-import-fields {
+.album-csv-import-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 14px 18px;
   margin-bottom: 18px;
 }
-.roon-import-fields label {
+.album-csv-import-fields label {
   display: grid;
   gap: 6px;
   min-width: 0;
 }
-.roon-import-workspace .checkbox {
+.album-csv-import-workspace .checkbox {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 18px;
 }
-.roon-import-table {
+.album-csv-import-table {
   max-height: 340px;
   overflow: auto;
   margin-bottom: 18px;
 }
-.roon-import-table table {
+.album-csv-import-table table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
 }
-.roon-import-table th {
+.album-csv-import-table th {
   position: sticky;
   top: 0;
   background: var(--surface);
   text-align: left;
 }
-.roon-import-table :is(th, td) {
+.album-csv-import-table :is(th, td) {
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
-.roon-import-table .import-ready {
+.album-csv-import-table .import-ready {
   color: var(--accent);
 }
 

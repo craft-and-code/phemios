@@ -28,9 +28,9 @@ The native signed 24-bit conversion also bounds the positive full-scale endpoint
 
 ## Verification and references
 
-Synthetic continuous PCM is compared bit for bit across arbitrary track cuts, including nonzero joins. Callback tests retain the original frame counts, prove the explicit start ramp settles once, and verify unchanged later joins. Mock-clock tests prevent native pause before the queued ramp deadline and retain callback/device failures. Metadata tests cover the original clock, fallback eligibility, reference mismatch and cancellation before device opening. No product App, DAC, listening capture or installed IINA configuration is changed by source verification.
+Synthetic continuous PCM is compared bit for bit across arbitrary track cuts, including nonzero joins. Callback tests retain the original frame counts, prove the explicit start ramp settles once, and verify unchanged later joins. Mock-clock tests prevent native pause before the queued ramp deadline and retain callback/device failures. Metadata tests cover the original clock, fallback eligibility, reference mismatch and cancellation before device opening. No product App, DAC or listening capture is changed by source verification.
 
-[JUCE's smoothing documentation](https://docs.juce.com/master/classjuce_1_1SmoothedValue.html) describes sample-by-sample linear gain smoothing to avoid glitches; multiplicative smoothing cannot reach zero. [PortAudio's stream lifecycle](https://files.portaudio.com/docs/v19-doxydocs/start_stop_abort.html) distinguishes completing pending playback from aborting it. [mpv's gapless option](https://mpv.io/manual/stable/#options-gapless-audio) keeps a compatible audio output open but notes that starvation can still break continuity. The implementation here reuses existing Rust/CPAL components and adds no product dependency.
+[JUCE's smoothing documentation](https://docs.juce.com/master/classjuce_1_1SmoothedValue.html) describes sample-by-sample linear gain smoothing to avoid glitches; multiplicative smoothing cannot reach zero. [PortAudio's stream lifecycle](https://files.portaudio.com/docs/v19-doxydocs/start_stop_abort.html) distinguishes completing pending playback from aborting it. The implementation here reuses existing Rust/CPAL components and adds no product dependency.
 
 ## Captured post-mix effects
 

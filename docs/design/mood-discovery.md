@@ -1,6 +1,6 @@
 # Mood discovery
 
-Explainable tag/genre recipes now have opt-in original-audio descriptors and owner-private exemplar proximity. Automatic musical-emotion inference remains a researched proposal. No Tune implementation was consulted. The Aède `aede-moods` crate reuses approved, already-locked rustfft/serde; Phémios adds no product dependency.
+Explainable tag/genre recipes now have opt-in original-audio descriptors and owner-private exemplar proximity. Automatic musical-emotion inference remains a researched proposal. The Aède `aede-moods` crate reuses approved, already-locked rustfft/serde; Phémios adds no product dependency.
 
 ## Reusing retained FlacCompagnon results
 

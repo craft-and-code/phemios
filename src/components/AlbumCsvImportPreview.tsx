@@ -1,15 +1,15 @@
 import { For } from "solid-js";
 import { t } from "../i18n";
-import { importStatusLabel, type RoonRow } from "../imports/roon-plan";
+import { importStatusLabel, type AlbumCsvRow } from "../imports/album-csv-plan";
 /** Preview never writes; bounded visible rows retain an explicit total and skipped reasons. */
-export function RoonImportPreview(props: { rows: readonly RoonRow[] }) {
+export function AlbumCsvImportPreview(props: { rows: readonly AlbumCsvRow[] }) {
   const ready = () => props.rows.filter((row) => row.status === "ready").length;
   return (
-    <div class="roon-import-preview">
+    <div class="album-csv-import-preview">
       <p>
         {t("{0} albums à importer · {1} lignes ignorées", ready(), props.rows.length - ready())}
       </p>
-      <div class="roon-import-table">
+      <div class="album-csv-import-table">
         <table>
           <thead>
             <tr>

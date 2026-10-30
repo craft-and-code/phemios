@@ -2,12 +2,12 @@ import { t } from "../i18n";
 import { parseAnnotationResponse } from "../library/annotation-loading";
 import type { AnnotationPatch } from "../library/annotation-writes";
 import type { Annotation } from "../library/server";
-import { additiveImportPatch, type RoonRow } from "./roon-plan";
+import { additiveImportPatch, type AlbumCsvRow } from "./album-csv-plan";
 /** Serial explicit import; recheck current saved values and captured account before every mutation.
  * Confirmed rows stay saved after cancellation/failure. No request is retried automatically.
  */
-export async function writeRoonImport(
-  rows: readonly RoonRow[],
+export async function writeAlbumCsvImport(
+  rows: readonly AlbumCsvRow[],
   ports: {
     active: () => boolean;
     cancelled?: () => boolean;

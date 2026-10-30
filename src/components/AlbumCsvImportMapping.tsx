@@ -1,16 +1,16 @@
 import { For } from "solid-js";
 import { t } from "../i18n";
 import { ChoiceSelect } from "./ChoiceSelect";
-import type { RoonMapping } from "../imports/roon-plan";
+import type { AlbumCsvMapping } from "../imports/album-csv-plan";
 /** Explicit column choices keep editorial ratings separate from personal stars. */
-export function RoonImportMapping(props: {
+export function AlbumCsvImportMapping(props: {
   headers: readonly string[];
-  mapping: RoonMapping;
+  mapping: AlbumCsvMapping;
   disabled: boolean;
-  onChange: (value: RoonMapping) => void;
+  onChange: (value: AlbumCsvMapping) => void;
 }) {
   const fields: readonly {
-    key: Exclude<keyof RoonMapping, "favourites" | "tagSeparator">;
+    key: Exclude<keyof AlbumCsvMapping, "favourites" | "tagSeparator">;
     label: string;
   }[] = [
     { key: "artist", label: "Artiste" },
@@ -23,7 +23,7 @@ export function RoonImportMapping(props: {
   ];
   return (
     <>
-      <div class="roon-import-fields">
+      <div class="album-csv-import-fields">
         <For each={fields}>
           {(field) => (
             <label>
@@ -60,7 +60,7 @@ export function RoonImportMapping(props: {
             onChange={(value) =>
               props.onChange({
                 ...props.mapping,
-                tagSeparator: value as RoonMapping["tagSeparator"],
+                tagSeparator: value as AlbumCsvMapping["tagSeparator"],
               })
             }
           />

@@ -5,23 +5,23 @@ import { sourceLabel, referenceSource } from "../library/sources";
 import { isNative, requestAede } from "../platform/desktop";
 import { ActionButton } from "../components/ActionButton";
 import { Feedback } from "../components/Feedback";
-import { RoonImportMapping } from "../components/RoonImportMapping";
-import { RoonImportPreview } from "../components/RoonImportPreview";
+import { AlbumCsvImportMapping } from "../components/AlbumCsvImportMapping";
+import { AlbumCsvImportPreview } from "../components/AlbumCsvImportPreview";
 import { readImportCsv, type ImportCsv } from "../imports/csv";
 import {
-  planRoonImport,
-  suggestRoonMapping,
-  type RoonMapping,
-  type RoonRow,
-} from "../imports/roon-plan";
-import { writeRoonImport } from "../imports/roon-write";
+  planAlbumCsvImport,
+  suggestAlbumCsvMapping,
+  type AlbumCsvMapping,
+  type AlbumCsvRow,
+} from "../imports/album-csv-plan";
+import { writeAlbumCsvImport } from "../imports/album-csv-write";
 /** Imports exist only in memory until explicit review/confirmation for the current private account. */
 export function SettingsImports() {
   const library = useLibrary(),
     owner = createMemo(() => ({ session: library.session(), source: library.source() }));
   const [table, setTable] = createSignal<ImportCsv>(),
-    [mapping, setMapping] = createSignal<RoonMapping>(),
-    [preview, setPreview] = createSignal<RoonRow[]>(),
+    [mapping, setMapping] = createSignal<AlbumCsvMapping>(),
+    [preview, setPreview] = createSignal<AlbumCsvRow[]>(),
     [opened, setOpened] = createSignal(false),
     [fileName, setFileName] = createSignal(""),
     [busy, setBusy] = createSignal<"" | "file" | "import">(""),
@@ -50,7 +50,7 @@ export function SettingsImports() {
     generation++;
     cancelled = true;
   });
-  function changed(value: RoonMapping) {
+  function changed(value: AlbumCsvMapping) {
     setMapping(value);
     setPreview(undefined);
     setMessage("");
@@ -79,7 +79,7 @@ export function SettingsImports() {
       const data = readImportCsv(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
       setTable(data);
       setFileName(file.name);
-      setMapping(suggestRoonMapping(data.headers));
+      setMapping(suggestAlbumCsvMapping(data.headers));
     } catch (failure) {
       if (active()) setError(failure instanceof Error ? failure.message : t("Export illisible."));
     } finally {
@@ -94,7 +94,7 @@ export function SettingsImports() {
       setError("");
       setMessage("");
       setPreview(
-        planRoonImport(
+        planAlbumCsvImport(
           data,
           fields,
           library.albums().filter((row) => referenceSource(row.reference) === library.source()),
@@ -118,7 +118,7 @@ export function SettingsImports() {
     setMessage("");
     setProgress({ saved: 0, skipped: 0 });
     try {
-      const result = await writeRoonImport(rows, {
+      const result = await writeAlbumCsvImport(rows, {
         active,
         cancelled: () => cancelled,
         read: (reference) =>
@@ -169,10 +169,10 @@ export function SettingsImports() {
   }
   return (
     <section class="settings-card settings-imports">
-      <h2>{t("Importer depuis un autre lecteur")}</h2>
+      <h2>{t("Importer des annotations d’albums")}</h2>
       <p>
         {t(
-          "Retrouvez dans votre compte Aède les favoris, étoiles, tags et notes présents dans un export d’albums Roon.",
+          "Importez dans votre compte Aède les favoris, étoiles, tags et notes présents dans un fichier CSV/TSV d’albums.",
         )}
       </p>
       <Show when={library.trackSources().length > 1}>
@@ -212,30 +212,14 @@ export function SettingsImports() {
           disabled={!isNative() || !writable() || !!busy()}
           onClick={() => setOpened(!opened())}
         >
-          Roon
-        </ActionButton>
-        <ActionButton
-          icon="upload"
-          disabled
-          title={t("Playlists M3U documentées ; export des annotations Audirvana non confirmé.")}
-        >
-          Audirvana
-        </ActionButton>
-        <ActionButton
-          icon="upload"
-          disabled
-          title={t(
-            "Format d’export des annotations Tune non confirmé ; import prévu ultérieurement.",
-          )}
-        >
-          Tune
+          {t("Importer un fichier CSV/TSV")}
         </ActionButton>
       </div>
       <Show when={opened()}>
-        <div class="roon-import-workspace">
+        <div class="album-csv-import-workspace">
           <p>
             {t(
-              "Dans Roon, exportez les albums en CSV (Soundiiz), ou convertissez l’export Excel en CSV UTF-8. Choisissez ensuite les colonnes : seules vos étoiles personnelles doivent être importées, jamais les notes éditoriales AllMusic.",
+              "Choisissez un fichier CSV/TSV UTF-8 et associez les colonnes. Importez uniquement vos étoiles personnelles, pas les notes éditoriales de fournisseurs.",
             )}
           </p>
           <p class="muted">
@@ -243,8 +227,8 @@ export function SettingsImports() {
               "Aucun fichier audio n’est modifié. Les albums ambigus, absents ou en conflit sont ignorés ; les tags sont ajoutés sans supprimer les tags existants.",
             )}
           </p>
-          <label class="roon-import-file">
-            {t("Export Roon (CSV / TSV)")}
+          <label class="album-csv-import-file">
+            {t("Fichier d’albums (CSV / TSV)")}
             <input
               type="file"
               accept=".csv,.tsv"
@@ -260,7 +244,7 @@ export function SettingsImports() {
             <p class="muted">{t("{0} · {1} lignes", fileName(), table()?.rows.length ?? 0)}</p>
           </Show>
           <Show when={table() && mapping()}>
-            <RoonImportMapping
+            <AlbumCsvImportMapping
               headers={table()!.headers}
               mapping={mapping()!}
               disabled={!!busy()}
@@ -280,7 +264,7 @@ export function SettingsImports() {
           <Show when={preview()}>
             {(rows) => (
               <>
-                <RoonImportPreview rows={rows()} />
+                <AlbumCsvImportPreview rows={rows()} />
                 <div class="settings-actions">
                   <ActionButton
                     icon="check"
