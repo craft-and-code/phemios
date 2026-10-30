@@ -170,7 +170,10 @@ impl Voice {
             peak,
             self.settings.effects.preventive_ceiling_db(),
             self.settings.preamp,
-            self.settings.effects.filter_bound(),
+            self.settings
+                .effects
+                .filter_bound(self.output_rate)
+                .map_err(|e| e.to_string())?,
         )
         .map_err(|e| e.to_string())
     }

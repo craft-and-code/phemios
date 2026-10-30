@@ -13,6 +13,7 @@ mod crossfade_source;
 mod dop_protocol;
 mod dop_stream;
 mod dsp_settings;
+mod equalizer_settings;
 mod impulse;
 mod music_clock;
 mod output;

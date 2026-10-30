@@ -51,6 +51,14 @@ fn source_conversion_and_tone_then_post_mix_effects_are_continuous_across_natura
         impulse: Some(std::sync::Arc::new(
             Impulse::new(48000, 1, &[0.5, 0.25, 0.125]).unwrap(),
         )),
+        equalizer: aede_audio::dsp::equalizer::EqualizerProfile {
+            enabled: true,
+            band_count: 1,
+            bands: vec![aede_audio::dsp::equalizer::Band {
+                gain_db: 6.,
+                ..Default::default()
+            }],
+        },
     };
     let render = |cuts: &[usize]| {
         let mut src = Processing::new(48000);

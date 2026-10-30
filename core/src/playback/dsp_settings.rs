@@ -32,6 +32,7 @@ impl DspSettings {
                 "true_peak",
                 "ceiling_db",
                 "crossfeed",
+                "equalizer",
             ]
             .contains(&k.as_str())
         }) {
@@ -80,6 +81,7 @@ impl DspSettings {
                 ceiling_db: enabled.then_some(ceiling),
                 crossfeed,
                 impulse: None,
+                equalizer: super::equalizer_settings::parse(value.get("equalizer"))?,
             },
             normalize,
             bass: number("bass")?,
@@ -95,6 +97,9 @@ impl DspSettings {
         }
         if self.effects.crossfeed != 0. {
             value["crossfeed"] = json!(self.effects.crossfeed);
+        }
+        if self.effects.equalizer != Default::default() {
+            value["equalizer"] = super::equalizer_settings::value(&self.effects.equalizer);
         }
         value
     }
