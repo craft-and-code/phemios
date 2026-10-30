@@ -1,8 +1,12 @@
 # Phémios — Current state
 
+## Shared local DSP presets
+
+The source pin includes Aède’s shared local-user preset library and its opaque whole-profile codec. The native adapter exposes one generic library operation; the canonical UI selector/controller is reused by FlacCompagnon. Read-only templates, named edits, import/export with inline IR/source attribution and optimistic conflicts are owned by Aède. Phémios applies complete profiles through its existing DSP operation and retires stale validation; ordinary controls merge through the shared codec. Complete renderer documents remain in local owner-scoped storage, outside the 8 KiB account preference entries. Library data is local-user configuration and is not sent to a server. The complete source-only gate and locked native cargo check passed on 2026-10-30, including full-profile retention, large local IR, stale-reply and owner-transition regressions. Complete profile initialization removes resources absent from a new owner’s intent. No App or embedded engine is rebuilt.
+
 ## Album cache freshness review
 
-The reviewed shared source is `131a439d2303622009d56156337895be6fac7d24`. Aède now supplements loudness file evidence with platform revision metadata and expires older derived core measurements. Unix replacement and preserved-mtime edit regressions pass through the shared cache; no Phémios measurement or DSP copy is introduced. Server-normalized PCM still uses the existing already-applied gain contract. The complete source-only gate and locked native cargo check passed on 2026-10-30. No App or embedded engine is rebuilt.
+The reviewed shared source is `2f40ae3313e490fa16aacbfd45a0ecf32ef3edc7`. Aède now supplements loudness file evidence with platform revision metadata and expires older derived core measurements. Unix replacement and preserved-mtime edit regressions pass through the shared cache; no Phémios measurement or DSP copy is introduced. Server-normalized PCM still uses the existing already-applied gain contract. The complete source-only gate and locked native cargo check passed on 2026-10-30. No App or embedded engine is rebuilt.
 
 ## Shared album loudness source alignment
 
@@ -12,7 +16,7 @@ The shared audio pin now includes Aède's optional programme reader/cache and th
 
 Aède now owns the reusable captured profile, optional JSON codec, source attribution/conversion/tone and final volume/filter/tail queue. Phémios keeps account, server, transport, mixer scheduling and acknowledgement ownership, and delegates source/post processing to `aede-audio::playback`; existing DSP controls keep their default behavior. Remote normalization is explicitly `AlreadyApplied`, avoiding double gain. Legacy control patches retain unmentioned inline IR assets and modern processing policy. One versioned native opaque-profile operation validates/exports the whole document; no per-effect native parser remains here. The shared `ProfileEditor` presentation component is canonical in `packages/ui` and consumed by FlacCompagnon through its recorded snapshot.
 
-The new source integration pins immutable Aède source `131a439d2303622009d56156337895be6fac7d24` in Cargo manifests/lockfile; the full source-only gate passed on 2026-10-30, including Rust tests, Clippy/Rustdoc, frontend/Node tests, lint, formatting and TypeScript. Native adapter cargo check also passed without producing an App. No product App, frontend bundle or embedded engine is rebuilt by this work. Named preset libraries and new equalizer/crossfeed features remain separate follow-up work.
+The new source integration pins immutable Aède source `2f40ae3313e490fa16aacbfd45a0ecf32ef3edc7` in Cargo manifests/lockfile; the full source-only gate passed on 2026-10-30, including Rust tests, Clippy/Rustdoc, frontend/Node tests, lint, formatting and TypeScript. Native adapter cargo check also passed without producing an App. No product App, frontend bundle or embedded engine is rebuilt by this work. Expanded equalizer/crossfeed features remain separate follow-up work.
 
 ## Album PDF booklets
 
@@ -20,7 +24,7 @@ Album pages now expose a book icon for each adjacent PDF whose filename contains
 
 The shared presentation package now lives in `packages/ui`: canonical buttons, transport controls, badges, drop invitations and design tokens are used by Phémios and its component explorer. FlacCompagnon consumes a versioned source snapshot with per-file hashes and no sibling-checkout requirement. Domain behavior, account access and native playback remain owned by their hosts.
 
-The expanded audio source follow-up accepts DSD256/512 playback states and labels their original clocks/carriers without relaxing unknown-rate rejection. Aède’s new shared source also covers expanded FLAC/AAC/PCM/ALAC/APE/WavPack/Musepack and Matroska decoding while withdrawing Speex. The development dependency now pins shared Aède audio to reviewed playback/profile commit `131a439d2303622009d56156337895be6fac7d24`. The cached stable selection and installed engine/App remain unchanged until coordinated publication/rebuild.
+The expanded audio source follow-up accepts DSD256/512 playback states and labels their original clocks/carriers without relaxing unknown-rate rejection. Aède’s new shared source also covers expanded FLAC/AAC/PCM/ALAC/APE/WavPack/Musepack and Matroska decoding while withdrawing Speex. The development dependency now pins shared Aède audio to reviewed playback/profile commit `2f40ae3313e490fa16aacbfd45a0ecf32ef3edc7`. The cached stable selection and installed engine/App remain unchanged until coordinated publication/rebuild.
 
 The aligned shared-audio source also includes native Opus family-one multistream (1–8 speakers) and explicit Apple ALAC surround layouts (3–8 speakers). Aède owns catalogue PCM decoding; source alignment does not update the installed embedded engine or App.
 
