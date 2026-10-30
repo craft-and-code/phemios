@@ -77,6 +77,11 @@ export function createPlayback(
     appliedDsp = { ...defaultDspSettings },
     appliedCrossfade = defaultAudioPreferences.crossfadeMs,
     appliedRepeat = defaultAudioPreferences.repeat;
+  function restoreNativeChoices(preferences: AudioPreferences = audio()) {
+    setAssumeAlacLayout(preferences.assumeAlacLayout ?? false);
+    setDsdPcmRate(preferences.dsdPcmRate ?? 88200);
+    setRampMs(preferences.rampMs ?? 5);
+  }
   function restoreAudio() {
     let next: AudioPreferences;
     try {
@@ -87,9 +92,7 @@ export function createPlayback(
       setError(message(failure));
     }
     setAudio(next);
-    setAssumeAlacLayout(next.assumeAlacLayout ?? false);
-    setDsdPcmRate(next.dsdPcmRate ?? 88200);
-    setRampMs(next.rampMs ?? 5);
+    restoreNativeChoices(next);
     appliedDsp = next.dsp ?? { ...defaultDspSettings };
     setDsp(appliedDsp);
     appliedRepeat = next.repeat;
@@ -1088,6 +1091,7 @@ export function createPlayback(
     setDsp(appliedDsp);
     appliedCrossfade = audio().crossfadeMs;
     setCrossfade(appliedCrossfade);
+    restoreNativeChoices();
     batch(() => {
       setAppending(false);
       setBusy(true);
@@ -1146,6 +1150,7 @@ export function createPlayback(
     setDsp(appliedDsp);
     appliedCrossfade = audio().crossfadeMs;
     setCrossfade(appliedCrossfade);
+    restoreNativeChoices();
     batch(() => {
       setState({ ...idlePlayback, volume: state().volume });
       setSelection([]);

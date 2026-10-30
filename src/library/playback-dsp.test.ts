@@ -405,3 +405,42 @@ it("does not inherit another account's DSP, overlap or volume when new audio pre
     dispose();
   });
 });
+
+it.each(["reset", "revoke"] as const)(
+  "restores acknowledged native choices when %s retires a pending setting",
+  async (retire) => {
+    for (const choice of ["dsd", "alac", "ramp"] as const) {
+      await createRoot(async (dispose) => {
+        const p = player();
+        let release!: () => void;
+        vi.mocked(playbackControl).mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              release = () => resolve(idlePlayback);
+            }),
+        );
+        const pending =
+          choice === "dsd"
+            ? p.chooseDsdPcmRate(352800)
+            : choice === "alac"
+              ? p.chooseAssumeAlacLayout(true)
+              : p.chooseRampMs(100);
+        try {
+          await p[retire]();
+          expect(p.dsdPcmRate()).toBe(88200);
+          expect(p.assumeAlacLayout()).toBe(false);
+          expect(p.rampMs()).toBe(5);
+          release();
+          await pending;
+          expect(p.dsdPcmRate()).toBe(88200);
+          expect(p.assumeAlacLayout()).toBe(false);
+          expect(p.rampMs()).toBe(5);
+        } finally {
+          release();
+          await pending;
+          dispose();
+        }
+      });
+    }
+  },
+);
