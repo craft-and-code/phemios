@@ -1,5 +1,9 @@
 # Phémios — Current state
 
+## Album cache freshness review
+
+The reviewed shared source is `131a439d2303622009d56156337895be6fac7d24`. Aède now supplements loudness file evidence with platform revision metadata and expires older derived core measurements. Unix replacement and preserved-mtime edit regressions pass through the shared cache; no Phémios measurement or DSP copy is introduced. Server-normalized PCM still uses the existing already-applied gain contract. The complete source-only gate and locked native cargo check passed on 2026-10-30. No App or embedded engine is rebuilt.
+
 ## Shared album loudness source alignment
 
 The shared audio pin now includes Aède's optional programme reader/cache and the existing core decoder adapter for album measurement. FlacCompagnon uses this common meter before album-normalized preview; Phémios keeps receiving already-normalized server PCM, without a second measurement or gain stage. Renderer defaults and original-bit refusal remain unchanged. The full source-only gate and locked native cargo check passed on 2026-10-30. No App or embedded engine is rebuilt.
@@ -8,7 +12,7 @@ The shared audio pin now includes Aède's optional programme reader/cache and th
 
 Aède now owns the reusable captured profile, optional JSON codec, source attribution/conversion/tone and final volume/filter/tail queue. Phémios keeps account, server, transport, mixer scheduling and acknowledgement ownership, and delegates source/post processing to `aede-audio::playback`; existing DSP controls keep their default behavior. Remote normalization is explicitly `AlreadyApplied`, avoiding double gain. Legacy control patches retain unmentioned inline IR assets and modern processing policy. One versioned native opaque-profile operation validates/exports the whole document; no per-effect native parser remains here. The shared `ProfileEditor` presentation component is canonical in `packages/ui` and consumed by FlacCompagnon through its recorded snapshot.
 
-The new source integration pins immutable Aède source `94cee6bf14460ea102d5cf664733055e935bd643` in Cargo manifests/lockfile; the full source-only gate passed on 2026-10-30, including Rust tests, Clippy/Rustdoc, frontend/Node tests, lint, formatting and TypeScript. Native adapter cargo check also passed without producing an App. No product App, frontend bundle or embedded engine is rebuilt by this work. Named preset libraries and new equalizer/crossfeed features remain separate follow-up work.
+The new source integration pins immutable Aède source `131a439d2303622009d56156337895be6fac7d24` in Cargo manifests/lockfile; the full source-only gate passed on 2026-10-30, including Rust tests, Clippy/Rustdoc, frontend/Node tests, lint, formatting and TypeScript. Native adapter cargo check also passed without producing an App. No product App, frontend bundle or embedded engine is rebuilt by this work. Named preset libraries and new equalizer/crossfeed features remain separate follow-up work.
 
 ## Album PDF booklets
 
@@ -16,7 +20,7 @@ Album pages now expose a book icon for each adjacent PDF whose filename contains
 
 The shared presentation package now lives in `packages/ui`: canonical buttons, transport controls, badges, drop invitations and design tokens are used by Phémios and its component explorer. FlacCompagnon consumes a versioned source snapshot with per-file hashes and no sibling-checkout requirement. Domain behavior, account access and native playback remain owned by their hosts.
 
-The expanded audio source follow-up accepts DSD256/512 playback states and labels their original clocks/carriers without relaxing unknown-rate rejection. Aède’s new shared source also covers expanded FLAC/AAC/PCM/ALAC/APE/WavPack/Musepack and Matroska decoding while withdrawing Speex. The development dependency now pins shared Aède audio to reviewed playback/profile commit `94cee6bf14460ea102d5cf664733055e935bd643`. The cached stable selection and installed engine/App remain unchanged until coordinated publication/rebuild.
+The expanded audio source follow-up accepts DSD256/512 playback states and labels their original clocks/carriers without relaxing unknown-rate rejection. Aède’s new shared source also covers expanded FLAC/AAC/PCM/ALAC/APE/WavPack/Musepack and Matroska decoding while withdrawing Speex. The development dependency now pins shared Aède audio to reviewed playback/profile commit `131a439d2303622009d56156337895be6fac7d24`. The cached stable selection and installed engine/App remain unchanged until coordinated publication/rebuild.
 
 The aligned shared-audio source also includes native Opus family-one multistream (1–8 speakers) and explicit Apple ALAC surround layouts (3–8 speakers). Aède owns catalogue PCM decoding; source alignment does not update the installed embedded engine or App.
 
