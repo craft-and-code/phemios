@@ -12,6 +12,12 @@ The curves show the individual filters and combined left/right responses compute
 
 DSP presets belong to Aède's common local-user library, also used by the CLI and FlacCompagnon. Saving a preset does not automatically apply it to another running player. Complete profiles retain graphic and parametric settings, independent channels and inline convolution data.
 
+### Local AutoEq import and curve points
+
+Open Import AutoEq parametric text, select a UTF-8 file or paste its contents, and optionally enter the headphone/model, measurement source, target, URL and data version. Preview replaces the selected channel's parametric filters and global preamp in the draft. The preamp is shown separately from the EQ-only curves. A loaded convolution requires explicit combination consent. Apply separately to change playback intent. Invalid/unsupported files preserve the previous valid draft; there is no automatic data download.
+
+Points control filter frequency and gain; graphic frequencies stay fixed. Arrow keys adjust frequency/gain, Shift refines the step and Alt+Up/Down adjusts parametric Q. Escape or a cancelled pointer gesture restores the prior draft. The imported baseline/attribution survives presets and edits; the shared core marks modified controls. A correction prepared from external measurements is not a measurement of your particular device.
+
 ## Gapless playback
 
 In the desktop App, library queues preload the next track and retain a continuous audio output on compatible formats and outputs. Tracks can follow one another without added silence, including in Without DSP mode. Gapless playback does not mix two tracks: crossfade is a separate setting.

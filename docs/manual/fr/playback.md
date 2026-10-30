@@ -12,6 +12,12 @@ Les courbes présentent les filtres individuels et les réponses cumulées gauch
 
 Les préréglages DSP appartiennent à la bibliothèque locale commune d’Aède pour l’utilisateur du système, également utilisée par la CLI et FlacCompagnon. Enregistrer un préréglage ne l’applique pas automatiquement à un autre lecteur ouvert. Les profils complets conservent les modes graphiques et paramétriques, les canaux indépendants et les données de convolution intégrées.
 
+### Import AutoEq local et points de la courbe
+
+Ouvrez Importer un fichier paramétrique AutoEq, sélectionnez un texte UTF-8 ou collez son contenu, puis renseignez si besoin casque/modèle, source des mesures, cible, URL et version des données. La prévisualisation remplace les filtres paramétriques du canal choisi et le préampli global dans le brouillon. Le préampli est présenté séparément des courbes d’égalisation. Une convolution chargée exige une confirmation de combinaison. Appliquez ensuite explicitement à la lecture. Un fichier invalide ou non pris en charge conserve le dernier brouillon valide ; aucun téléchargement de données n’est automatique.
+
+Les points règlent fréquence et gain ; les fréquences graphiques restent fixes. Les flèches ajustent fréquence/gain, Maj affine le pas et Alt+haut/bas règle Q en mode paramétrique. Échap ou l’annulation du geste restaure le brouillon précédent. L’origine et les réglages importés sont conservés dans les préréglages ; le cœur partagé signale les modifications. Une correction issue de mesures externes n’est pas une mesure de votre exemplaire du casque.
+
 ## Lecture gapless
 
 Dans l’App desktop, les listes de lecture de bibliothèque préchargent la piste suivante et conservent une sortie audio continue sur les formats et sorties compatibles. Les titres peuvent ainsi s’enchaîner sans silence ajouté, y compris en mode Sans DSP. Le gapless ne mélange pas deux morceaux : le fondu est un réglage distinct.

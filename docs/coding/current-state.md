@@ -1,5 +1,9 @@
 # Phémios — Current state
 
+## Shared AutoEq and curve-point editing
+
+The canonical editor now previews bounded local AutoEq text and source attribution through Aède's generic profile operation, with explicit application and IR combination consent. The same Rust contract owns frequency/gain/Q point edits. Stable point nodes support pointer capture and keyboard access; queued previews coalesce and owner retirement/cancel restores the correct draft. Original controls survive preset export/import with derived edit status. No product App is rebuilt.
+
 ## Shared local DSP presets
 
 The source pin includes Aède’s shared local-user preset library and its opaque whole-profile codec. The native adapter exposes one generic library operation; the canonical UI selector/controller is reused by FlacCompagnon. Read-only templates, named edits, import/export with inline IR/source attribution and optimistic conflicts are owned by Aède. Phémios applies complete profiles through its existing DSP operation and retires stale validation; ordinary controls merge through the shared codec. Complete renderer documents remain in local owner-scoped storage, outside the 8 KiB account preference entries. Library data is local-user configuration and is not sent to a server. The complete source-only gate and locked native cargo check passed on 2026-10-30, including full-profile retention, large local IR, stale-reply and owner-transition regressions. Complete profile initialization removes resources absent from a new owner’s intent. No App or embedded engine is rebuilt.
