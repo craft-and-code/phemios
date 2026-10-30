@@ -46,13 +46,13 @@ pub(super) fn start_native_with_rate(
     if assume_alac_layout {
         object.insert("assume_alac_layout".into(), json!(true));
     }
-    if policy == super::Policy::Dsp && settings.effects.active() {
+    if policy == super::Policy::Dsp && settings.requires_post() {
         object.insert("client_dsp".into(), json!(true));
     }
     object.insert(
         "normalize".into(),
         json!(if policy == super::Policy::Dsp {
-            settings.normalize
+            settings.normalize.as_str()
         } else {
             "off"
         }),

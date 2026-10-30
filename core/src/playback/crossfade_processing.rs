@@ -17,7 +17,7 @@ fn feed(voice: &mut Voice, processing: &mut Processing) -> Result<Vec<Part>, Str
             voice.format.as_ref().ok_or("Format PCM absent.")?.rate,
             tone,
             gain,
-            voice.policy == super::super::Policy::Dsp && voice.settings.effects.active(),
+            voice.policy == super::super::Policy::Dsp && voice.settings.requires_post(),
         )?);
         voice.started_processing = true;
     }

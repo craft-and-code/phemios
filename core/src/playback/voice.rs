@@ -155,28 +155,22 @@ impl Voice {
     }
     pub fn controls(&self) -> Result<(aede_audio::dsp::ToneControls, f32), String> {
         if self.policy == Policy::Dsp {
-            let mut gain = self.settings.gain()?;
-            if self.settings.effects.active() {
-                gain += self.headroom()?.gain_db;
-            }
-            Ok((self.settings.tone()?, gain))
+            let prepared = self.settings.prepare(
+                self.output_rate,
+                aede_audio::playback::SourceGain::AlreadyApplied {
+                    peak: self.format.as_ref().and_then(|f| f.pcm_peak),
+                },
+            )?;
+            Ok((prepared.tone, prepared.gain_db))
         } else {
             Ok((aede_audio::dsp::ToneControls::FLAT, 0.))
         }
     }
     pub fn headroom(&self) -> Result<aede_audio::dsp::effects::Headroom, String> {
         let peak = self.format.as_ref().and_then(|f| f.pcm_peak);
-        aede_audio::dsp::effects::preventive_headroom(
-            peak,
-            self.settings.effects.preventive_ceiling_db(),
-            self.settings.preamp,
-            self.settings
-                .effects
-                .filter_bound(self.output_rate)
-                .map_err(|e| e.to_string())?,
-        )
-        .map_err(|e| e.to_string())
+        self.settings.headroom(self.output_rate, peak)
     }
+
     pub fn accept(&mut self, part: Part) -> Result<(), String> {
         if part.token != self.token {
             return Err("Attribution PCM incohérente.".into());
@@ -209,7 +203,7 @@ impl Voice {
                 self.format.as_ref().ok_or("Format PCM absent.")?.rate,
                 tone,
                 gain,
-                self.policy == Policy::Dsp && self.settings.effects.active(),
+                self.policy == Policy::Dsp && self.settings.requires_post(),
             )?);
             self.started_processing = true;
         }

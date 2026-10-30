@@ -136,6 +136,12 @@ export async function loginAede(
 }
 export const downloadAede = (id: string, source: SourceId = requestSource) =>
   nativeCall<string>("aede_download", { id, source, expectedSession: nativeSessions[source] });
+/** Open only a catalog-selected PDF through the native session and the OS default viewer. */
+export const openAlbumBooklet = (
+  reference: string,
+  id: string,
+  owner: import("../library/server").AccountSession,
+) => nativeCall<void>("aede_open_booklet", { reference, id, expectedSession: owner.nativeSession });
 /** Fetch the server-selected complete report and save it under the native Downloads folder. */
 export const downloadAnalysisAede = (reference: string) =>
   nativeCall<string>("aede_download_analysis", { reference });
@@ -522,3 +528,7 @@ export const updateAwakeScope = (scope: string, active: boolean) =>
 
 /** Read a bounded native-dialog-selected WAV impulse; no filesystem path enters JavaScript. */
 export const playbackImportImpulse = () => nativeCall<boolean>("playback_impulse", {});
+
+/** One opaque profile boundary; new core DSP fields need no new IPC command. */
+export const playbackProfile = (profile: string | null = null) =>
+  nativeCall<string>("playback_profile", { profile });

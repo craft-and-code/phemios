@@ -315,3 +315,15 @@ pub(crate) async fn playback_impulse(
     })
     .await
 }
+
+/// Portable profile interoperability is delegated to the common Aède codec.
+#[tauri::command]
+pub(crate) async fn playback_profile(
+    version: u32,
+    player: State<'_, Arc<Player>>,
+    profile: Option<String>,
+) -> Result<String, String> {
+    bridge(version)?;
+    let player = player.inner().clone();
+    blocking(move || player.profile_document(profile.as_deref())).await
+}

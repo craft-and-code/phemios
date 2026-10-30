@@ -35,3 +35,43 @@ fn advanced_profiles_remain_optional_and_refuse_corrupt_controls_without_mutatio
         assert_eq!(player.snapshot().unwrap()["dsp_settings"], profile);
     }
 }
+
+#[test]
+fn native_settings_keep_equalizer_changes_until_the_next_output_capture() {
+    let player = super::super::Player::default();
+    let mut settings = json!({"normalize":"off","bass":0.,"treble":0.,"preamp":0.});
+    let mut profile = DspSettings::default();
+    profile.effects.equalizer.enabled = true;
+    profile.effects.equalizer.bands[0].gain_db = -3.;
+    let eq = profile.value()["equalizer"].clone();
+    settings["equalizer"] = eq;
+    player.control("dsp_settings", settings.clone()).unwrap();
+    assert_eq!(player.snapshot().unwrap()["dsp_settings"], settings);
+    let mut invalid = settings.clone();
+    invalid["equalizer"]["band_count"] = json!(33);
+    assert!(player.control("dsp_settings", invalid).is_err());
+    assert_eq!(player.snapshot().unwrap()["dsp_settings"], settings);
+}
+
+#[test]
+fn whole_profiles_and_legacy_patches_share_the_core_codec_without_discarding_ir() {
+    let player = super::super::Player::default();
+    let mut profile = DspSettings::neutral();
+    profile.effects.crossfeed = 0.3;
+    profile.effects.impulse = Some(std::sync::Arc::new(
+        aede_audio::dsp::effects::Impulse::new(48000, 1, &[0.5, 0.25]).unwrap(),
+    ));
+    let text = profile.document().unwrap().to_string();
+    assert_eq!(player.profile_document(Some(&text)).unwrap(), text);
+    player.control("dsp_profile", json!(text)).unwrap();
+    player
+        .control("dsp_settings", json!({"preamp":-2.}))
+        .unwrap();
+    let captured = DspSettings::from_json(&player.profile_document(None).unwrap()).unwrap();
+    assert_eq!(captured.effects.impulse, profile.effects.impulse);
+    assert!(!captured.legacy);
+    assert_eq!(captured.preamp, -2.);
+    let before = player.profile_document(None).unwrap();
+    assert!(player.control("dsp_profile", json!("{bad}")).is_err());
+    assert_eq!(player.profile_document(None).unwrap(), before);
+}

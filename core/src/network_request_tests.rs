@@ -8,6 +8,7 @@ fn busy_retries_retire_for_json_artwork_spectra_and_policy_admission() {
             "json",
             "artwork",
             "spectrum",
+            "booklet",
             "parental",
             "download",
             "output",
@@ -40,6 +41,10 @@ fn busy_retries_retire_for_json_artwork_spectra_and_policy_admission() {
                 "spectrum" => fixture
                     .client
                     .spectrum_download_admitted("track:fixture", current)
+                    .map(|_| ()),
+                "booklet" => fixture
+                    .client
+                    .booklet_admitted("release:fixture", "1234567890abcdef", current)
                     .map(|_| ()),
                 "parental" => fixture.client.parental_status_admitted(current).map(|_| ()),
                 "download" => fixture
@@ -94,6 +99,12 @@ fn retired_admission_refuses_dispatch_even_for_cached_or_unrestricted_policies()
         fixture
             .client
             .admit_artwork_snapshot_admitted(&json!({}), current)
+            .is_err()
+    );
+    assert!(
+        fixture
+            .client
+            .booklet_admitted("release:fixture", "1234567890abcdef", current)
             .is_err()
     );
     let mut admin = fixture.client.clone();

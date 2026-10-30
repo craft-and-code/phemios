@@ -1,4 +1,4 @@
-//! Narrow system-browser handoff for explicit HTTP(S) source links; never a shell or filesystem opener.
+//! Narrow explicit HTTP(S) and application-owned PDF handoff through fixed system helpers.
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 /// Accept bounded HTTP(S) URLs without credentials, whitespace, backslashes or nonstandard ports.
@@ -42,7 +42,7 @@ pub fn browser_url(value: &str) -> Result<&str, String> {
     }
     Ok(value)
 }
-fn browser_command(url: &str) -> Result<Command, String> {
+fn browser_command(url: impl AsRef<std::ffi::OsStr>) -> Result<Command, String> {
     #[cfg(target_os = "macos")]
     {
         let mut command = Command::new("/usr/bin/open");
@@ -72,7 +72,27 @@ fn browser_command(url: &str) -> Result<Command, String> {
 /// Dispatch a user-activated source URL with fixed OS helpers and separate argv, never command interpretation.
 /// A long-running browser handler is reaped independently; success means OS handoff, not verified page load.
 pub fn open_browser(url: &str) -> Result<(), String> {
-    let mut command = browser_command(browser_url(url)?)?;
+    handoff(
+        browser_command(browser_url(url)?)?,
+        "Impossible d’ouvrir le navigateur système.",
+    )
+}
+/// Only the native cache publisher calls this; arbitrary webview paths never reach this function.
+pub(crate) fn open_pdf(path: &std::path::Path) -> Result<(), String> {
+    let metadata = std::fs::symlink_metadata(path).map_err(|_| "Livret local inaccessible.")?;
+    if !path.is_absolute()
+        || path.extension().is_none_or(|ext| ext != "pdf")
+        || !metadata.is_file()
+        || metadata.file_type().is_symlink()
+    {
+        return Err("Livret local invalide.".into());
+    }
+    handoff(
+        browser_command(path.as_os_str())?,
+        "Impossible d’ouvrir le lecteur PDF du système.",
+    )
+}
+fn handoff(mut command: Command, failure: &'static str) -> Result<(), String> {
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -88,7 +108,7 @@ pub fn open_browser(url: &str) -> Result<(), String> {
             return if status.success() {
                 Ok(())
             } else {
-                Err("Impossible d’ouvrir le navigateur système.".into())
+                Err(failure.into())
             };
         }
         if Instant::now() >= deadline {

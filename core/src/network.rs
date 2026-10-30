@@ -247,6 +247,32 @@ impl Client {
         }
         self.read_artwork(reference, "spectrum", None, &current)
     }
+    /// Download a fresh authenticated album PDF under its opaque server identity.
+    /// No caller-supplied path, redirect or cache credential is accepted.
+    pub fn booklet_admitted(
+        &self,
+        reference: &str,
+        id: &str,
+        current: impl Fn() -> Result<(), String>,
+    ) -> Result<Vec<u8>, String> {
+        crate::cache::booklet_identity(reference, id)?;
+        let response = request::read_response(
+            || {
+                self.agent
+                    .get(format!("{}/api/v1/booklets", self.server))
+                    .query("ref", reference)
+                    .query("id", id)
+                    .header("Authorization", format!("Bearer {}", self.token))
+                    .call()
+                    .map_err(|_| "Livret Aède inaccessible.".to_string())
+            },
+            &current,
+        )?;
+        let data = bytes(response, crate::cache::MAX_BOOKLET)?;
+        current()?;
+        crate::cache::booklet_pdf(&data)?;
+        Ok(data)
+    }
     fn read_artwork(
         &self,
         reference: &str,
@@ -330,6 +356,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/v1/artist"
                     | "/api/v1/track"
                     | "/api/v1/lyrics"
+                    | "/api/v1/booklets"
                     | "/api/v1/waveform"
                     | "/api/v1/query"
                     | "/api/v1/labels"

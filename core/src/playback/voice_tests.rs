@@ -46,7 +46,7 @@ fn native_source_is_processed_locally_and_acknowledges_only_heard_source_frames(
             48000,
             Policy::Dsp,
             DspSettings {
-                normalize: "track",
+                normalize: aede_audio::playback::Normalization::Track,
                 preamp: -6.,
                 ..DspSettings::default()
             },

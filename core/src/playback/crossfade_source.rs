@@ -258,7 +258,7 @@ fn pump(
     };
     let mut channels = None;
     let requested_headroom =
-        policy == Policy::Dsp && native.as_ref().is_some_and(|s| s.dsp.effects.active());
+        policy == Policy::Dsp && native.as_ref().is_some_and(|s| s.dsp.requires_post());
     let mut unclipped = false;
     let mut seeking = initial > 0;
     let mut seek_sent = false;

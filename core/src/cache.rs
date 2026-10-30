@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 pub(crate) const MAX_CATALOG: u64 = 100 * 1024 * 1024;
+pub(crate) const MAX_BOOKLET: u64 = 64 * 1024 * 1024;
 const MAX_IMAGE: u64 = 32 * 1024 * 1024;
 /// Application-owned paths. No path supplied by the webview is accepted.
 #[derive(Clone)]
@@ -29,7 +30,58 @@ impl Cache {
     pub fn revision(&self) -> u64 {
         self.revision.load(Ordering::Acquire)
     }
-    /// Remove only this source's disposable catalogue and artwork, never personal stores.
+    /// Publish a freshly authenticated PDF to a source/account-scoped cache and hand it to the OS.
+    /// Clearing this cache while the download runs retires the operation; no path comes from IPC.
+    pub fn open_booklet(
+        &self,
+        owner: &Value,
+        reference: &str,
+        id: &str,
+        bytes: &[u8],
+        revision: u64,
+    ) -> Result<(), String> {
+        let _transaction = self
+            .catalog_io
+            .lock()
+            .map_err(|_| "Cache du catalogue indisponible.")?;
+        let path = self.publish_booklet(owner, reference, id, bytes, revision)?;
+        crate::external_links::open_pdf(&path)
+    }
+    fn publish_booklet(
+        &self,
+        owner: &Value,
+        reference: &str,
+        id: &str,
+        bytes: &[u8],
+        revision: u64,
+    ) -> Result<PathBuf, String> {
+        booklet_identity(reference, id)?;
+        booklet_pdf(bytes)?;
+        if revision != self.revision() {
+            return Err("Cache remplacé ou supprimé.".into());
+        }
+        for folder in [&self.root, &self.root.join("booklets")] {
+            match fs::symlink_metadata(folder) {
+                Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                _ => return Err("Emplacement du cache invalide.".into()),
+            }
+        }
+        let mut hash = std::collections::hash_map::DefaultHasher::new();
+        owner.to_string().hash(&mut hash);
+        reference.hash(&mut hash);
+        id.hash(&mut hash);
+        bytes.hash(&mut hash);
+        let path = self
+            .root
+            .join("booklets")
+            .join(format!("Digital Booklet-{:016x}.pdf", hash.finish()));
+        if read(&path, MAX_BOOKLET)?.as_deref() != Some(bytes) {
+            write_atomic(&path, bytes)?;
+        }
+        Ok(path)
+    }
+    /// Remove this source's disposable catalogue, artwork and booklets, never personal stores.
     pub fn clear(&self) -> Result<(), String> {
         let _transaction = self
             .catalog_io
@@ -39,6 +91,7 @@ impl Cache {
         for (path, directory) in [
             (self.root.clone(), true),
             (self.root.join("artwork"), true),
+            (self.root.join("booklets"), true),
             (self.root.join("catalog.json"), false),
         ] {
             match fs::symlink_metadata(&path) {
@@ -56,6 +109,7 @@ impl Cache {
         }
         for (path, directory) in [
             (self.root.join("artwork"), true),
+            (self.root.join("booklets"), true),
             (self.root.join("catalog.json"), false),
         ] {
             let result = if directory {
@@ -200,6 +254,24 @@ pub fn validate(snapshot: &Value) -> Result<(), String> {
     } else {
         Ok(())
     }
+}
+pub(crate) fn booklet_identity(reference: &str, id: &str) -> Result<(), String> {
+    if !reference.starts_with("release:")
+        || reference.len() <= 8
+        || reference.len() > 4096
+        || reference.chars().any(char::is_control)
+        || id.len() != 16
+        || !id.bytes().all(|b| b.is_ascii_hexdigit())
+    {
+        return Err("Référence de livret invalide.".into());
+    }
+    Ok(())
+}
+pub(crate) fn booklet_pdf(bytes: &[u8]) -> Result<(), String> {
+    if bytes.len() as u64 > MAX_BOOKLET || !bytes.starts_with(b"%PDF-") {
+        return Err("Document PDF invalide ou trop grand.".into());
+    }
+    Ok(())
 }
 pub(crate) fn read(path: &Path, limit: u64) -> Result<Option<Vec<u8>>, String> {
     let metadata = match fs::symlink_metadata(path) {

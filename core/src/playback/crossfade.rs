@@ -83,7 +83,7 @@ impl Mixer<'_> {
         };
         let guarded = self.post.as_ref().map_or(0, |p| p.guarded_samples());
         let protection = self.post.as_ref().and_then(|p| p.stats());
-        let preventive = if audible.settings.effects.active() && audible.format.is_some() {
+        let preventive = if audible.settings.requires_post() && audible.format.is_some() {
             Some(audible.headroom()?)
         } else {
             None
@@ -264,7 +264,7 @@ impl Mixer<'_> {
         if let Some(post) = &self.post {
             self.post = Some(super::post_processing::Post::new(
                 self.output.rate,
-                post.profile.clone(),
+                post.profile().clone(),
                 f32::from_bits(self.signals.volume.load(Ordering::Relaxed)),
             )?);
         }
@@ -390,12 +390,12 @@ impl Mixer<'_> {
                         self.next = Some(next);
                         continue;
                     }
-                    if self.post.as_ref().is_some_and(|p| p.finished) {
+                    if self.post.as_ref().is_some_and(|p| p.is_finished()) {
                         let profile = self
                             .post
                             .as_ref()
                             .ok_or("Profil DSP absent.")?
-                            .profile
+                            .profile()
                             .clone();
                         self.post = Some(super::post_processing::Post::new(
                             self.output.rate,

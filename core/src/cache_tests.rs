@@ -314,3 +314,78 @@ fn label_logo_bytes_and_presence_survive_an_offline_cache_reopen() {
     );
     fs::remove_dir_all(cache.root).unwrap();
 }
+
+#[test]
+fn booklet_cache_preserves_pdf_bytes_isolates_owners_and_retires_clears() {
+    let cache = fixture();
+    let bytes = b"%PDF-1.7\nexample\n%%EOF";
+    let owner = json!({"server":"http://localhost:1","account":{"id":"reader"}});
+    let first = cache
+        .publish_booklet(
+            &owner,
+            "release:fictional",
+            "1234567890abcdef",
+            bytes,
+            cache.revision(),
+        )
+        .unwrap();
+    assert_eq!(fs::read(&first).unwrap(), bytes);
+    assert_eq!(
+        cache
+            .publish_booklet(
+                &owner,
+                "release:fictional",
+                "1234567890abcdef",
+                bytes,
+                cache.revision()
+            )
+            .unwrap(),
+        first
+    );
+    let other = cache
+        .publish_booklet(
+            &json!({"server":"http://localhost:1","account":{"id":"another"}}),
+            "release:fictional",
+            "1234567890abcdef",
+            bytes,
+            cache.revision(),
+        )
+        .unwrap();
+    assert_ne!(first, other);
+    assert!(
+        cache
+            .publish_booklet(&owner, "track:fictional", "1234567890abcdef", bytes, 0)
+            .is_err()
+    );
+    assert!(
+        cache
+            .publish_booklet(&owner, "release:fictional", "../private.pdf", bytes, 0)
+            .is_err()
+    );
+    assert!(
+        cache
+            .publish_booklet(
+                &owner,
+                "release:fictional",
+                "1234567890abcdef",
+                b"not PDF",
+                0
+            )
+            .is_err()
+    );
+    let revision = cache.revision();
+    cache.clear().unwrap();
+    assert!(!first.exists());
+    assert!(!other.exists());
+    assert!(
+        cache
+            .publish_booklet(
+                &owner,
+                "release:fictional",
+                "1234567890abcdef",
+                bytes,
+                revision
+            )
+            .is_err()
+    );
+}

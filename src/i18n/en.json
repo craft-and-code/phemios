@@ -2458,5 +2458,16 @@
   "Réinitialiser l’égaliseur": "Reset equalizer",
   "Égaliseur paramétrique invalide.": "Invalid parametric equalizer.",
   "Nombre de bandes invalide.": "Invalid band count.",
-  "Bande d’égaliseur invalide.": "Invalid equalizer band."
+  "Bande d’égaliseur invalide.": "Invalid equalizer band.",
+  "Liste des livrets Aède invalide.": "Invalid Aède booklet list.",
+  "Ouvrir le livret numérique : {0}": "Open digital booklet: {0}",
+  "Ouverture du livret impossible.": "Unable to open the booklet.",
+  "Livret Aède inaccessible.": "Aède booklet unavailable.",
+  "Référence de livret invalide.": "Invalid booklet reference.",
+  "Cache remplacé ou supprimé.": "Cache replaced or removed.",
+  "Document PDF invalide ou trop grand.": "Invalid or oversized PDF document.",
+  "Livret local inaccessible.": "Local booklet unavailable.",
+  "Livret local invalide.": "Invalid local booklet.",
+  "Actualiser les livrets": "Refresh booklets",
+  "Impossible d’ouvrir le lecteur PDF du système.": "Unable to open the system PDF viewer."
 }

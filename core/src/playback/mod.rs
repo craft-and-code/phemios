@@ -13,7 +13,6 @@ mod crossfade_source;
 mod dop_protocol;
 mod dop_stream;
 mod dsp_settings;
-mod equalizer_settings;
 mod impulse;
 mod music_clock;
 mod output;
@@ -446,6 +445,19 @@ impl Player {
         self.signals.paused.store(true, Ordering::Relaxed);
         Ok(ticket)
     }
+    /// Validate an opaque portable document, or export current intent; no device is opened.
+    pub fn profile_document(&self, text: Option<&str>) -> Result<String, String> {
+        let profile = if let Some(text) = text {
+            dsp_settings::DspSettings::from_json(text)?
+        } else {
+            self.state
+                .lock()
+                .map_err(|_| "État audio indisponible.")?
+                .dsp
+                .clone()
+        };
+        profile.document().map(|value| value.to_string())
+    }
     /// Narrow transport controls; unsupported values are explicit errors.
     pub fn control(&self, action: &str, value: Value) -> Result<(), String> {
         if action == "convolution_clear" {
@@ -485,15 +497,20 @@ impl Player {
                 .ok_or("Option de disposition ALAC invalide.")?;
             return update(&self.state, |s| s.assume_alac_layout = enabled);
         }
-        if action == "dsp_settings" {
-            let mut settings = dsp_settings::DspSettings::parse(&value)?;
+        if matches!(action, "dsp_settings" | "dsp_profile") {
             if self.dop_active()? {
                 return Err("Le DSP PCM est indisponible en DoP.".into());
             }
-            return update(&self.state, |s| {
-                settings.effects.impulse = s.dsp.effects.impulse.clone();
-                s.dsp = settings;
-            });
+            let mut state = self.state.lock().map_err(|_| "État audio indisponible.")?;
+            let profile = if action == "dsp_settings" {
+                state.dsp.merge(&value)?
+            } else if let Some(text) = value.as_str() {
+                dsp_settings::DspSettings::from_json(text)?
+            } else {
+                dsp_settings::DspSettings::parse(&value)?
+            };
+            state.dsp = profile;
+            return Ok(());
         }
         if action == "mute" {
             let direct = {

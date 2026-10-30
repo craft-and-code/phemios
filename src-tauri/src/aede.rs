@@ -525,6 +525,36 @@ pub(crate) async fn aede_download(
 }
 
 #[tauri::command]
+pub(crate) async fn aede_open_booklet(
+    version: u32,
+    reference: String,
+    id: String,
+    expected_session: Option<String>,
+    state: State<'_, Aede>,
+) -> Result<(), String> {
+    bridge(version)?;
+    let ticket = expected_session.ok_or("Session invalide.")?;
+    let (origin, reference) = phemios_core::federation::resolve(&reference)?;
+    let owner = state.owner(origin);
+    let client = client(owner)?;
+    let session = owner.session.clone();
+    let generation = owner.generation.clone();
+    let cache = owner.cache.clone();
+    let revision = cache.revision();
+    blocking(move || {
+        crate::sessions::scoped_dispatch(&session, &generation, Some(&ticket), &client, || {
+            let bytes = client.booklet_admitted(&reference, &id, || {
+                crate::sessions::with_current(&session, &generation, &ticket, &client, || Ok(()))
+            })?;
+            crate::sessions::with_current(&session, &generation, &ticket, &client, || {
+                cache.open_booklet(&client.account(), &reference, &id, &bytes, revision)
+            })
+        })
+    })
+    .await
+}
+
+#[tauri::command]
 pub(crate) async fn aede_download_analysis(
     version: u32,
     reference: String,

@@ -13,7 +13,7 @@ impl Mixer<'_> {
         settings.effects = self
             .post
             .as_ref()
-            .map(|p| p.profile.clone())
+            .map(|p| p.profile().clone())
             .unwrap_or_default();
         Ok(settings)
     }
