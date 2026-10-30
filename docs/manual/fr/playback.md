@@ -2,7 +2,15 @@
 
 Le lecteur du bas reste disponible pendant la navigation. Sa pochette ouvre l’album ; le titre ouvre la piste et le nom d’artiste sa page. La barre du bas peut lancer la liste construite dans Listes de lecture, ou la sélection visible compatible.
 
-Le mode DSP actuel demande une normalisation de volume par album ; les réglages de graves et d’aigus restent neutres. Il ne cherche pas à colorer le son. Sans gain ou mesure de normalisation exploitable, ou si la correction est faible, la différence avec Sans DSP peut être imperceptible. La sélection du mode conserve le titre en cours et les pistes déjà préchargées : elle s’applique aux prochaines préparations, sans redémarrer la lecture. Le fondu n’est utilisé qu’en mode DSP avec une durée supérieure à zéro.
+Par défaut, le mode DSP demande une normalisation de volume par album ; les réglages de graves et d’aigus restent neutres. Le réglage neutre ne cherche pas à colorer le son. Sans gain ou mesure de normalisation exploitable, ou si la correction est faible, la différence avec Sans DSP peut être imperceptible. La sélection du mode conserve le titre en cours et les pistes déjà préchargées : elle s’applique aux prochaines préparations, sans redémarrer la lecture. Le fondu n’est utilisé qu’en mode DSP avec une durée supérieure à zéro.
+
+## Égalisation et préréglages partagés
+
+Dans Réglages → Lecture, ouvrez Égalisation puis chargez le profil courant. Le mode paramétrique offre 1 à 32 bandes ; les modes graphiques proposent 10, 15 ou 31 curseurs à fréquences fixes. Les canaux sont liés par défaut ; dissociez-les pour régler la gauche et la droite séparément. Changer de mode ou relier les canaux conserve leurs réglages inactifs. Appliquez explicitement le brouillon ; le titre courant et les pistes déjà préchargées conservent leurs réglages capturés.
+
+Les courbes présentent les filtres individuels et les réponses cumulées gauche/droite calculées par Aède. La fréquence d’affichage est théorique et ne constitue pas une mesure matérielle ; la lecture vérifie à nouveau la fréquence de sortie réelle. Le tracé affiche ±24 dB. Un filtre actif au-delà de Nyquist est refusé. La réserve prudente contre la saturation peut réduire le gain, surtout lorsque beaucoup de bandes sont amplifiées.
+
+Les préréglages DSP appartiennent à la bibliothèque locale commune d’Aède pour l’utilisateur du système, également utilisée par la CLI et FlacCompagnon. Enregistrer un préréglage ne l’applique pas automatiquement à un autre lecteur ouvert. Les profils complets conservent les modes graphiques et paramétriques, les canaux indépendants et les données de convolution intégrées.
 
 ## Lecture gapless
 

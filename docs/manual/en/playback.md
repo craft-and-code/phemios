@@ -2,7 +2,15 @@
 
 The footer stays available while browsing. Its cover opens the album, its title opens the track and its artist name opens the artist. It can start the queue built in Playlists or a compatible visible selection.
 
-The current DSP mode requests album loudness normalization; bass and treble stay neutral. It does not deliberately color the sound. With no usable normalization gain/measurement, or only a small correction, it may sound indistinguishable from Without DSP. Changing mode preserves the current track and already preloaded tracks: the selected mode applies to subsequent source preparation without restarting playback. Crossfade is used only in DSP mode with a duration above zero.
+By default, DSP mode requests album loudness normalization; bass and treble stay neutral. The neutral default does not deliberately color the sound. With no usable normalization gain/measurement, or only a small correction, it may sound indistinguishable from Without DSP. Changing mode preserves the current track and already preloaded tracks: the selected mode applies to subsequent source preparation without restarting playback. Crossfade is used only in DSP mode with a duration above zero.
+
+## Equalization and shared presets
+
+In Settings → Playback, open Equalization and load the current profile. Parametric mode offers 1–32 bands. Graphic modes offer 10, 15 or 31 fixed-frequency sliders. Channels are linked by default; unlink them to edit left/right independently. Switching modes or linking again retains the inactive settings. Apply the draft explicitly; current and already preloaded tracks retain their captured settings.
+
+The curves show the individual filters and combined left/right responses computed by Aède. Display rate selects a theoretical PCM clock, not a hardware reading; playback checks the real output clock again. The plot displays ±24 dB. Active filters above Nyquist are refused. Conservative clipping reserve may reduce playback gain, especially with many boosted bands.
+
+DSP presets belong to Aède's common local-user library, also used by the CLI and FlacCompagnon. Saving a preset does not automatically apply it to another running player. Complete profiles retain graphic and parametric settings, independent channels and inline convolution data.
 
 ## Gapless playback
 
