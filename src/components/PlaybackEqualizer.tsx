@@ -40,6 +40,33 @@ export function PlaybackEqualizer() {
     high_pass: t("Passe-haut"),
     low_pass: t("Passe-bas"),
     notch: t("Coupe-bande"),
+    "Outside displayed frequency range": t("Hors de la plage de fréquences affichée"),
+    "Drag points to change frequency and gain. Arrow keys adjust them; Shift is finer, Alt+Up/Down adjusts Q. Escape cancels a drag.":
+      t(
+        "Déplacez les points pour régler fréquence et gain. Les flèches les ajustent ; Maj affine le pas, Alt+haut/bas règle Q. Échap annule le déplacement.",
+      ),
+    "Import AutoEq parametric text": t("Importer un fichier paramétrique AutoEq"),
+    "Import replaces the selected channel’s parametric filters and the global preamp. Preview first, then Apply to playback.":
+      t(
+        "L’import remplace les filtres paramétriques du canal choisi et le préampli global. Prévisualisez puis appliquez à la lecture.",
+      ),
+    "AutoEq text file": t("Fichier texte AutoEq"),
+    "AutoEq parametric text": t("Texte paramétrique AutoEq"),
+    "Correction name": t("Nom de la correction"),
+    "Headphone / model": t("Casque / modèle"),
+    "Measurement source": t("Source des mesures"),
+    "Target curve": t("Courbe cible"),
+    "Source URL": t("URL de la source"),
+    "Data version": t("Version des données"),
+    "Explicitly combine with the loaded convolution": t(
+      "Combiner explicitement avec la convolution chargée",
+    ),
+    "Preview imported correction": t("Prévisualiser la correction importée"),
+    "Imported correction": t("Correction importée"),
+    "Modified from import": t("Modifiée depuis l’import"),
+    "Original imported controls": t("Réglages d’origine importés"),
+    "AutoEq text exceeds the supported size.": t("Le texte AutoEq dépasse la taille autorisée."),
+    "Global preamp preview": t("Aperçu du préampli global"),
   }));
   return (
     <EqualizerEditor
@@ -52,6 +79,7 @@ export function PlaybackEqualizer() {
       }
       read={() => library.player.readProfile()}
       inspect={(text, rate) => playbackProfile(text, null, rate)}
+      operate={(text, operation) => playbackProfile(text, null, null, operation)}
       commit={(text) => library.player.chooseProfile(text)}
       label={(text) => labels()[text] ?? text}
     />

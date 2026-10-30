@@ -1,52 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { EqualizerController } from "../../packages/ui/equalizer-editor";
-const controls = () => ({
-  enabled: false,
-  mode: "parametric",
-  band_count: 1,
-  bands: [{ enabled: true, kind: "bell", frequency_hz: 640, gain_db: 0, q: 2 }],
-  graphic: { octave: Array(10).fill(0), two_thirds: Array(15).fill(0), third: Array(31).fill(0) },
-  channels_linked: true,
-  right: null,
-});
-const document = (owner = "A") =>
-  JSON.stringify({
-    version: 1,
-    processing: "shared",
-    equalizer: controls(),
-    impulse: { sample_rate: 48000, channels: [[0.5, 0.25]] },
-    owner,
-  });
-const view = (text: string, rate: number) => {
-  const equalizer = JSON.parse(text).equalizer;
-  const channel = {
-    graphic_key: null,
-    bands: equalizer.bands,
-    sum_db: Array(16).fill(0),
-    bands_db: equalizer.bands.map(() => Array(16).fill(0)),
-  };
-  return JSON.stringify({
-    version: 1,
-    equalizer,
-    modes: ["parametric", "graphic_31"],
-    kinds: ["bell"],
-    gain_kinds: ["bell"],
-    default_band: equalizer.bands[0],
-    limits: { frequency_hz: [10, 96000], gain_db: [-24, 24], q: [0.1, 20], band_count: [1, 32] },
-    response: {
-      sample_rate: rate,
-      frequencies_hz: Array.from({ length: 16 }, (_, i) => 10 + i),
-      channels: [channel, channel],
-    },
-  });
-};
-const deferred = <T>() => {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-};
+import { document, view, deferred } from "./equalizer-editor.test-support";
 it("edits a complete opaque profile and applies only after explicit validation", async () => {
   const commit = vi.fn(),
     inspect = vi.fn(async (text, rate) => view(text, rate));
