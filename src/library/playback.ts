@@ -1365,6 +1365,7 @@ export function createPlayback(
     chooseDsp,
     chooseProfile,
     readProfile,
+    profileRevision: () => dspIntent,
     dsdPcmRate,
     chooseDsdPcmRate,
     assumeAlacLayout,

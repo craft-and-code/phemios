@@ -1,7 +1,6 @@
 import { PlaybackPresets } from "../components/PlaybackPresets";
 import { DisplayAwakeSettings } from "../components/DisplayAwakeSettings";
-import { ParametricEqualizerSettings } from "../components/ParametricEqualizerSettings";
-import { defaultEqualizerSettings } from "../library/parametric-equalizer";
+import { PlaybackEqualizer } from "../components/PlaybackEqualizer";
 import { Feedback } from "../components/Feedback";
 import { createSignal, For, Show } from "solid-js";
 import { t } from "../i18n";
@@ -257,18 +256,7 @@ export function SettingsPlayback() {
               )}
             </p>
           </Show>
-          <ParametricEqualizerSettings
-            value={library.player.dsp().equalizer ?? defaultEqualizerSettings()}
-            disabled={
-              library.player.busy() ||
-              library.player.policy() !== "dsp" ||
-              library.player.isCd() ||
-              library.player.device() === "@hqplayer"
-            }
-            onChange={(equalizer) =>
-              void library.player.chooseDsp({ ...library.player.dsp(), equalizer })
-            }
-          />
+          <PlaybackEqualizer />
           <label>
             <input
               type="checkbox"
