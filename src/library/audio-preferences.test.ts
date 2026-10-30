@@ -89,3 +89,14 @@ it("retains zero and bounded PCM ramps while keeping legacy defaults", () => {
   for (const rampMs of [null, -1, 101, 1.5, "5", {}, []])
     expect(() => parseAudioPreferences(JSON.stringify({ ...base, rampMs }))).toThrow();
 });
+
+it("retains only the three native DSD listening clocks with a legacy 88.2 kHz default", () => {
+  const base = { crossfadeMs: 0, repeat: "off", policy: "without-effects", volume: 0.5 };
+  expect(parseAudioPreferences(JSON.stringify(base)).dsdPcmRate ?? 88200).toBe(88200);
+  for (const dsdPcmRate of [88200, 176400, 352800])
+    expect(parseAudioPreferences(JSON.stringify({ ...base, dsdPcmRate })).dsdPcmRate).toBe(
+      dsdPcmRate,
+    );
+  for (const dsdPcmRate of [null, "176400", 192000, -1, {}, []])
+    expect(() => parseAudioPreferences(JSON.stringify({ ...base, dsdPcmRate }))).toThrow();
+});

@@ -37,3 +37,11 @@ Relancez la lecture pour appliquer un nouveau profil avancé. Le WAV reste dans 
 Dans Réglages → Lecture, l’option de compatibilité ALAC, désactivée par défaut, suppose l’ordre Apple habituel de 3 à 8 canaux uniquement si le fichier ne déclare pas leur disposition. Elle est indépendante du DSP et s’applique au prochain titre ouvert ; les titres déjà préparés gardent leur réglage précédent. Une disposition déclarée invalide ou contradictoire reste refusée. Le choix appartient au compte et à la source actifs. La lecture native de la bibliothèque et un moteur confirmant cette option sont nécessaires ; CD, DoP, HQPlayer et navigateur conservent leurs propres parcours.
 
 Dans Réglages → Lecture → Transitions PCM, choisissez une rampe de commande de 0 à 100 ms. La valeur par défaut reste 5 ms ; zéro désactive le lissage. La prochaine ouverture de sortie PCM native capture ce choix, indépendamment du DSP, y compris pour CD Audio. Les enchaînements naturels compatibles restent inchangés. DoP, HQPlayer et le navigateur conservent leurs parcours distincts.
+
+## Fréquence d’écoute DSD
+
+Dans Réglages → Lecture → Conversion DSD vers PCM, choisissez 88,2 kHz (par défaut), 176,4 kHz ou 352,8 kHz. Aède convertit directement le DSD d’origine ; le filtre d’écoute à 30 kHz reste identique. Une fréquence supérieure ne garantit pas une meilleure qualité sonore. Phémios adapte ensuite le PCM à la fréquence prise en charge par le périphérique.
+
+Le choix est conservé pour le compte et la source actifs et s’applique aux prochains titres préparés, indépendamment du DSP. Un profil supérieur doit être confirmé par le moteur ; si celui-ci est trop ancien, mettez-le à jour ou choisissez 88,2 kHz. CD, DoP, HQPlayer et navigateur conservent leurs parcours distincts. Ce réglage de lecture ne change pas les recettes de transfert : les conversions Phémios restent à 88,2 kHz ; la CLI Aède propose séparément `--dsd-pcm-rate` pour les copies FLAC/WAV. Une mise à jour des sources ne reconstruit pas une application déjà installée.
+
+Si les préférences audio sont illisibles, leurs données restent intactes et une erreur est affichée. Le profil de lecture temporaire revient aux valeurs par défaut, y compris DSP, répétition, chevauchement et volume, sans reprendre les réglages d’un autre compte. Les sorties existantes conservent la durée de vie de leurs réglages capturés.

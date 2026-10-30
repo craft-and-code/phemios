@@ -2,7 +2,11 @@ import { createRoot } from "solid-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createPlayback } from "./playback";
 import { activateInterfaceProfile, interfacePreferences } from "./account-preferences";
-import { defaultDspSettings, audioPreferenceKey } from "./audio-preferences";
+import {
+  defaultAudioPreferences,
+  defaultDspSettings,
+  audioPreferenceKey,
+} from "./audio-preferences";
 import { idlePlayback } from "./playback-state";
 import {
   playbackControl,
@@ -291,6 +295,113 @@ it("retires late PCM ramp writes on account replacement", async () => {
     release();
     await choosing;
     expect(interfacePreferences.getItem(audioPreferenceKey)).toBeNull();
+    dispose();
+  });
+});
+
+it("captures a DSD listening clock for future visits and restores the acknowledged setting after refusal", async () => {
+  await createRoot(async (dispose) => {
+    const p = player();
+    expect(p.dsdPcmRate()).toBe(88200);
+    await p.chooseDsdPcmRate(176400);
+    expect(p.dsdPcmRate()).toBe(176400);
+    await p.start(tracks, album, "Artist");
+    expect(playbackControl).toHaveBeenCalledWith("dsd_pcm_rate", 176400);
+    vi.mocked(playbackControl).mockRejectedValueOnce(Error("profile unavailable"));
+    await p.chooseDsdPcmRate(352800);
+    expect(p.dsdPcmRate()).toBe(176400);
+    expect(p.error()).toContain("profile unavailable");
+    dispose();
+  });
+});
+
+it("does not send a DSD preference after an account changed during ALAC configuration", async () => {
+  await createRoot(async (dispose) => {
+    activateInterfaceProfile("first", (values) => values);
+    const p = player();
+    let release!: () => void;
+    vi.mocked(playbackControl).mockImplementation((command) =>
+      command === "assume_alac_layout"
+        ? new Promise((resolve) => {
+            release = () => resolve(idlePlayback);
+          })
+        : Promise.resolve(idlePlayback),
+    );
+    const starting = p.start(tracks, album, "Artist");
+    await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+    activateInterfaceProfile("second", (values) => values);
+    p.reset();
+    release();
+    await starting;
+    expect(
+      vi.mocked(playbackControl).mock.calls.filter(([command]) => command === "dsd_pcm_rate"),
+    ).toEqual([]);
+    dispose();
+  });
+});
+it("retires late DSD profile preference writes when accounts change", async () => {
+  await createRoot(async (dispose) => {
+    activateInterfaceProfile("first", (values) => values);
+    const p = player();
+    let release!: () => void;
+    vi.mocked(playbackControl).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(idlePlayback);
+        }),
+    );
+    const choosing = p.chooseDsdPcmRate(352800);
+    activateInterfaceProfile("second", (values) => values);
+    p.reset();
+    release();
+    await choosing;
+    expect(interfacePreferences.getItem(audioPreferenceKey)).toBeNull();
+    dispose();
+  });
+});
+
+it("does not inherit another account's DSP, overlap or volume when new audio preferences are corrupt", async () => {
+  vi.stubGlobal("window", new EventTarget());
+  await createRoot(async (dispose) => {
+    activateInterfaceProfile("first", (values) => values);
+    interfacePreferences.setItem(
+      audioPreferenceKey,
+      JSON.stringify({
+        ...defaultAudioPreferences,
+        policy: "dsp",
+        dsp: settings,
+        repeat: "all",
+        crossfadeMs: 2500,
+        volume: 0.1,
+        dsdPcmRate: 352800,
+        assumeAlacLayout: true,
+        rampMs: 100,
+      }),
+    );
+    const p = player();
+    expect(p.dsp()).toEqual(settings);
+    expect(p.crossfade()).toBe(2500);
+    expect(p.state().volume).toBe(0.1);
+    activateInterfaceProfile("second", (values) => values);
+    p.reset();
+    const invalid = JSON.stringify({ ...defaultAudioPreferences, dsdPcmRate: 192000 });
+    interfacePreferences.setItem(audioPreferenceKey, invalid);
+    window.dispatchEvent(new Event("phemios-settings-loaded"));
+    expect(p.dsp()).toEqual(defaultDspSettings);
+    expect(p.crossfade()).toBe(0);
+    expect(p.state().volume).toBe(0.5);
+    expect(p.policy()).toBe("without-effects");
+    expect(p.dsdPcmRate()).toBe(88200);
+    expect(p.assumeAlacLayout()).toBe(false);
+    expect(p.rampMs()).toBe(5);
+    expect(p.error()).not.toBe("");
+    expect(interfacePreferences.getItem(audioPreferenceKey)).toBe(invalid);
+    vi.mocked(playbackControl).mockClear();
+    await p.start(tracks, album, "Artist");
+    expect(playbackControl).toHaveBeenCalledWith("dsp_settings", defaultDspSettings);
+    expect(playbackControl).toHaveBeenCalledWith("crossfade", 0);
+    expect(playbackControl).toHaveBeenCalledWith("repeat", "off");
+    expect(interfacePreferences.getItem(audioPreferenceKey)).toBe(invalid);
     dispose();
   });
 });

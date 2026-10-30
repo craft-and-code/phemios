@@ -2431,5 +2431,9 @@
   "Transitions PCM": "PCM transitions",
   "Rampe des commandes (ms)": "Transport ramp (ms)",
   "5 ms par défaut ; de 0 à 100 ms. Zéro désactive la rampe. S’applique à la prochaine ouverture de sortie PCM, sans modifier les transitions naturelles entre pistes.": "Default 5 ms; from 0 to 100 ms. Zero disables the ramp. Applies to the next PCM output opening without changing natural track joins.",
-  "Durée de rampe PCM invalide.": "Invalid PCM ramp duration."
+  "Durée de rampe PCM invalide.": "Invalid PCM ramp duration.",
+  "Conversion DSD vers PCM": "DSD to PCM conversion",
+  "Fréquence du profil d’écoute": "Listening profile sample rate",
+  "Fréquence PCM DSD invalide.": "Invalid DSD PCM sample rate.",
+  "88,2 kHz par défaut. S’applique aux prochains titres DSD préparés, avant l’adaptation à la sortie. Le filtre d’écoute à 30 kHz est conservé ; une fréquence supérieure ne garantit pas un meilleur son.": "88.2 kHz by default. Applies to subsequently prepared DSD tracks, before output adaptation. The 30 kHz listening filter is retained; a higher sample rate does not guarantee better sound."
 }

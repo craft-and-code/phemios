@@ -151,3 +151,48 @@ fn explicit_alac_assumption_is_sent_without_enabling_dsp() {
     assert_eq!(request["normalize"], "off");
     assert!(request.get("client_dsp").is_none());
 }
+
+#[test]
+fn dsd_pcm_clock_changes_native_decoding_independently_of_device_rate_and_dsp() {
+    for policy in [
+        super::super::Policy::Dsp,
+        super::super::Policy::WithoutEffects,
+    ] {
+        for rate in [88200, 176400, 352800] {
+            let request: Value = serde_json::from_str(
+                &start_native_with_rate("track:dsd", policy, Default::default(), false, rate)
+                    .unwrap(),
+            )
+            .unwrap();
+            assert!(request.get("sample_rate").is_none());
+            assert_eq!(
+                request.get("dsd_pcm_rate").cloned(),
+                if rate == 88200 {
+                    None
+                } else {
+                    Some(json!(rate))
+                }
+            );
+        }
+    }
+    assert!(
+        start_native_with_rate(
+            "track:dsd",
+            super::super::Policy::WithoutEffects,
+            Default::default(),
+            false,
+            192000
+        )
+        .is_err()
+    );
+    assert!(
+        start_native_with_rate(
+            "track:dsd",
+            super::super::Policy::Dop,
+            Default::default(),
+            false,
+            88200
+        )
+        .is_err()
+    );
+}

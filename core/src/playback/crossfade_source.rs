@@ -15,6 +15,7 @@ use tungstenite::Message;
 struct NativeRequest {
     dsp: super::dsp_settings::DspSettings,
     assume_alac_layout: bool,
+    dsd_pcm_rate: u32,
 }
 
 pub(super) enum Packet {
@@ -56,6 +57,7 @@ impl Source {
     ) -> Self {
         Self::open_mode(client, reference, rate, initial, policy, None)
     }
+    #[cfg(test)]
     pub fn open_native(
         client: &Client,
         reference: String,
@@ -63,6 +65,25 @@ impl Source {
         policy: Policy,
         settings: super::dsp_settings::DspSettings,
         assume_alac_layout: bool,
+    ) -> Self {
+        Self::open_native_with_rate(
+            client,
+            reference,
+            initial,
+            policy,
+            settings,
+            assume_alac_layout,
+            88200,
+        )
+    }
+    pub fn open_native_with_rate(
+        client: &Client,
+        reference: String,
+        initial: u64,
+        policy: Policy,
+        settings: super::dsp_settings::DspSettings,
+        assume_alac_layout: bool,
+        dsd_pcm_rate: u32,
     ) -> Self {
         Self::open_mode(
             client,
@@ -73,6 +94,7 @@ impl Source {
             Some(NativeRequest {
                 dsp: settings,
                 assume_alac_layout,
+                dsd_pcm_rate,
             }),
         )
     }
@@ -212,11 +234,12 @@ fn pump(
     send(
         &mut socket,
         serde_json::from_str(&if let Some(settings) = &native {
-            protocol::start_native(
+            protocol::start_native_with_rate(
                 reference,
                 policy,
                 settings.dsp.clone(),
                 settings.assume_alac_layout,
+                settings.dsd_pcm_rate,
             )?
         } else {
             protocol::start(reference, rate, policy)?
@@ -262,6 +285,12 @@ fn pump(
                             && value["assume_alac_layout"] != json!(true)
                         {
                             return Err("Le moteur Aède ne confirme pas l’option ALAC ; mettez-le à jour ou désactivez cette option.".into());
+                        }
+                        if let Some(settings) = &native
+                            && settings.dsd_pcm_rate != 88200
+                            && value["dsd_pcm_rate"] != json!(settings.dsd_pcm_rate)
+                        {
+                            return Err("Le moteur Aède ne confirme pas le profil PCM DSD ; mettez-le à jour ou choisissez 88,2 kHz.".into());
                         }
                         let negotiated = if native.is_some() {
                             u32::try_from(protocol::unsigned(&value, "sample_rate")?)

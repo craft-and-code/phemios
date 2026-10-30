@@ -453,3 +453,38 @@ fn an_older_engine_cannot_silently_ignore_the_requested_alac_channel_order() {
     assert!(source.finish().is_err());
     server.join().unwrap();
 }
+
+#[test]
+fn an_older_engine_cannot_silently_ignore_a_higher_dsd_pcm_clock() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let client =
+        crate::network::test_support::client(format!("http://{}", listener.local_addr().unwrap()));
+    let server = std::thread::spawn(move || {
+        let tcp = listener.accept().unwrap().0;
+        tcp.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let mut ws = tungstenite::accept(tcp).unwrap();
+        let start: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
+        assert_eq!(start["dsd_pcm_rate"], 352800);
+        assert_eq!(start["normalize"], "off");
+        ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:one","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
+        let _ = ws.read();
+    });
+    let mut source = Source::open_native_with_rate(
+        &client,
+        "track:one".into(),
+        0,
+        Policy::WithoutEffects,
+        super::super::dsp_settings::DspSettings::default(),
+        false,
+        352800,
+    );
+    let failure = next_packet(&source)
+        .err()
+        .expect("unconfirmed policy must not publish PCM");
+    assert!(
+        failure.contains("ne confirme pas le profil PCM DSD"),
+        "{failure}"
+    );
+    assert!(source.finish().is_err());
+    server.join().unwrap();
+}

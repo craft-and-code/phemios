@@ -37,3 +37,11 @@ Restart playback to apply an advanced profile change. The WAV stays in the curre
 In Settings → Playback, the default-off ALAC compatibility option assumes the conventional Apple order for 3–8 channels only when the file declares no channel layout. It is independent of DSP and applies to the next opened title; already prepared titles keep their previous setting. Invalid or contradictory declared layouts remain errors. The choice belongs to the active account/source. Native library playback and an engine confirming the option are required; CD, DoP, HQPlayer and browser playback retain their own routes.
 
 In Settings → Playback → PCM transitions, choose 0–100 ms for explicit transport ramps. The default stays 5 ms; zero disables smoothing. The next native PCM output opening captures the setting, independently of DSP, including Audio CD. Compatible natural track joins remain unchanged. DoP, HQPlayer and browser output use their separate routes.
+
+## DSD listening rate
+
+In Settings → Playback → DSD to PCM conversion, choose 88.2 kHz (default), 176.4 kHz or 352.8 kHz. Aède converts directly from the original DSD; the 30-kHz listening filter remains identical. A higher sample rate does not guarantee better sound. Phémios then adapts PCM to the clock supported by the output device.
+
+The active account/source retains the choice for subsequently prepared tracks, independently of DSP. Higher profiles require engine confirmation; update an older engine or select 88.2 kHz. CD, DoP, HQPlayer and browser routes remain separate. This playback setting does not change transfer recipes: Phémios conversions retain 88.2 kHz; the Aède CLI separately offers `--dsd-pcm-rate` for FLAC/WAV copies. Updating source does not rebuild an installed application.
+
+Unreadable audio preferences retain their stored bytes and a visible error. The transient playback profile returns to defaults, including DSP, repeat, overlap and volume, rather than inheriting another account’s settings. Existing output profiles still follow their captured-setting lifetime.

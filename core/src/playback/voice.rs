@@ -48,6 +48,7 @@ impl Voice {
     ) -> Self {
         Self::open_with_layout_assumption(client, reference, index, output, position, token, false)
     }
+    #[cfg(test)]
     pub fn open_with_layout_assumption(
         client: &Client,
         reference: String,
@@ -57,14 +58,34 @@ impl Voice {
         token: usize,
         assume_alac_layout: bool,
     ) -> Self {
+        Self::open_with_profile(
+            client,
+            reference,
+            index,
+            output,
+            position,
+            token,
+            (assume_alac_layout, 88200),
+        )
+    }
+    pub fn open_with_profile(
+        client: &Client,
+        reference: String,
+        index: usize,
+        output: (u32, Policy, DspSettings, bool),
+        position: u64,
+        token: usize,
+        decoding: (bool, u32),
+    ) -> Self {
         Self {
-            source: Source::open_native(
+            source: Source::open_native_with_rate(
                 client,
                 reference,
                 position,
                 output.1,
                 output.2.clone(),
-                assume_alac_layout,
+                decoding.0,
+                decoding.1,
             ),
             policy: output.1,
             settings: output.2,

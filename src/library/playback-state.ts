@@ -4,6 +4,7 @@ import type { Waveform } from "./waveform";
 /** Public native playback state. Its clock counts source frames consumed by the callback. */
 export interface PlaybackState {
   ramp_ms?: number;
+  dsd_pcm_rate?: number;
   assume_alac_layout?: boolean;
   transport?: "pcm" | "dop";
   source_rate?: number | null;
@@ -84,6 +85,8 @@ export function parsePlayback(value: unknown): PlaybackState {
   const v = object(value);
   if (
     (v.ramp_ms !== undefined && (!count(v.ramp_ms) || Number(v.ramp_ms) > 100)) ||
+    (v.dsd_pcm_rate !== undefined && ![88200, 176400, 352800].includes(Number(v.dsd_pcm_rate))) ||
+    (v.dsd_pcm_rate !== undefined && typeof v.dsd_pcm_rate !== "number") ||
     (v.assume_alac_layout !== undefined && typeof v.assume_alac_layout !== "boolean") ||
     (v.transport !== undefined && v.transport !== "pcm" && v.transport !== "dop") ||
     (v.dop_muted !== undefined && typeof v.dop_muted !== "boolean") ||

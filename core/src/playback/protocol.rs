@@ -17,16 +17,32 @@ pub(super) fn start(reference: &str, rate: u32, policy: super::Policy) -> Result
     Ok(value)
 }
 /// Let the engine negotiate its original decoded PCM clock; device adaptation stays continuous locally.
+#[cfg(test)]
 pub(super) fn start_native(
     reference: &str,
     policy: super::Policy,
     settings: super::dsp_settings::DspSettings,
     assume_alac_layout: bool,
 ) -> Result<String, String> {
+    start_native_with_rate(reference, policy, settings, assume_alac_layout, 88200)
+}
+pub(super) fn start_native_with_rate(
+    reference: &str,
+    policy: super::Policy,
+    settings: super::dsp_settings::DspSettings,
+    assume_alac_layout: bool,
+    dsd_pcm_rate: u32,
+) -> Result<String, String> {
+    if !matches!(dsd_pcm_rate, 88200 | 176400 | 352800) || policy == super::Policy::Dop {
+        return Err("Profil PCM DSD invalide.".into());
+    }
     let mut value: Value = serde_json::from_str(&start(reference, 48000, policy)?)
         .map_err(|_| "Lancement PCM invalide.")?;
     let object = value.as_object_mut().ok_or("Lancement PCM invalide.")?;
     object.remove("sample_rate");
+    if dsd_pcm_rate != 88200 {
+        object.insert("dsd_pcm_rate".into(), json!(dsd_pcm_rate));
+    }
     if assume_alac_layout {
         object.insert("assume_alac_layout".into(), json!(true));
     }

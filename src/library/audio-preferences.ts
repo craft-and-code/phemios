@@ -56,6 +56,7 @@ export function parseDspSettings(value: unknown): DspSettings {
 }
 export interface AudioPreferences {
   rampMs?: number;
+  dsdPcmRate?: number;
   assumeAlacLayout?: boolean;
   dsp?: DspSettings;
   volume: number;
@@ -77,6 +78,7 @@ export function parseAudioPreferences(raw: string | null): AudioPreferences {
     !value ||
     (value.rampMs !== undefined &&
       (!Number.isInteger(value.rampMs) || value.rampMs < 0 || value.rampMs > 100)) ||
+    (value.dsdPcmRate !== undefined && ![88200, 176400, 352800].includes(value.dsdPcmRate)) ||
     (value.assumeAlacLayout !== undefined && typeof value.assumeAlacLayout !== "boolean") ||
     typeof value !== "object" ||
     !Number.isInteger(value.crossfadeMs) ||
@@ -92,6 +94,7 @@ export function parseAudioPreferences(raw: string | null): AudioPreferences {
   )
     throw Error(t("Préférences de lecture invalides."));
   return {
+    ...(value.dsdPcmRate === undefined ? {} : { dsdPcmRate: value.dsdPcmRate }),
     ...(value.rampMs === undefined ? {} : { rampMs: value.rampMs }),
     crossfadeMs: value.crossfadeMs,
     repeat: value.repeat,

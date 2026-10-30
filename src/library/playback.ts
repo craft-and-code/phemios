@@ -68,6 +68,7 @@ export function createPlayback(
   const [audio, setAudio] = createSignal<AudioPreferences>({ ...defaultAudioPreferences });
   const [dsp, setDsp] = createSignal<DspSettings>({ ...defaultDspSettings });
   const [assumeAlacLayout, setAssumeAlacLayout] = createSignal(false);
+  const [dsdPcmRate, setDsdPcmRate] = createSignal(88200);
   const [rampMs, setRampMs] = createSignal(5);
   const [crossfade, setCrossfade] = createSignal(defaultAudioPreferences.crossfadeMs);
   let audibleVolume = 0.5,
@@ -77,27 +78,27 @@ export function createPlayback(
     appliedCrossfade = defaultAudioPreferences.crossfadeMs,
     appliedRepeat = defaultAudioPreferences.repeat;
   function restoreAudio() {
+    let next: AudioPreferences;
     try {
-      const next = parseAudioPreferences(interfacePreferences.getItem(audioPreferenceKey));
-      setAudio(next);
-      setAssumeAlacLayout(next.assumeAlacLayout ?? false);
-      setRampMs(next.rampMs ?? 5);
-      appliedDsp = next.dsp ?? { ...defaultDspSettings };
-      setDsp(appliedDsp);
-      appliedRepeat = next.repeat;
-      appliedCrossfade = next.crossfadeMs;
-      setCrossfade(appliedCrossfade);
-      if (policy() !== "dop") setPolicy(next.policy);
-      volumeRevision++;
-      setState((current) => ({ ...current, volume: next.volume }));
-      audibleVolume = next.volume > 0 ? next.volume : 0.5;
+      next = parseAudioPreferences(interfacePreferences.getItem(audioPreferenceKey));
     } catch (failure) {
-      // An unreadable new profile must not inherit the previous owner's decoder policy.
-      setAssumeAlacLayout(false);
-      setRampMs(5);
-      setAudio((current) => ({ ...current, assumeAlacLayout: false, rampMs: 5 }));
+      // Preserve unreadable storage while neutralizing the complete previous-owner profile.
+      next = { ...defaultAudioPreferences };
       setError(message(failure));
     }
+    setAudio(next);
+    setAssumeAlacLayout(next.assumeAlacLayout ?? false);
+    setDsdPcmRate(next.dsdPcmRate ?? 88200);
+    setRampMs(next.rampMs ?? 5);
+    appliedDsp = next.dsp ?? { ...defaultDspSettings };
+    setDsp(appliedDsp);
+    appliedRepeat = next.repeat;
+    appliedCrossfade = next.crossfadeMs;
+    setCrossfade(appliedCrossfade);
+    if (policy() !== "dop") setPolicy(next.policy);
+    volumeRevision++;
+    setState((current) => ({ ...current, volume: next.volume }));
+    audibleVolume = next.volume > 0 ? next.volume : 0.5;
   }
   restoreAudio();
   function saveAudio(next: AudioPreferences) {
@@ -128,7 +129,11 @@ export function createPlayback(
       if (epoch !== generation) return;
       await writeAlacLayout.settled();
       if (epoch !== generation) return;
+      await writeDsdRate.settled();
+      if (epoch !== generation) return;
       await playbackControl("assume_alac_layout", audio().assumeAlacLayout ?? false);
+      if (epoch !== generation) return;
+      await playbackControl("dsd_pcm_rate", audio().dsdPcmRate ?? 88200);
       if (epoch !== generation) return;
       await playbackControl("dsp_settings", appliedDsp);
       if (epoch !== generation) return;
@@ -217,6 +222,35 @@ export function createPlayback(
     setError("");
     setRampMs(ms);
     await writeRamp(ms);
+  }
+  const writeDsdRate = createAudioSettingQueue<number>(
+    audioSettingScope,
+    async (rate, current, pending) => {
+      try {
+        if (ready() && nativeReady() && device() !== "@hqplayer" && !isCd() && policy() !== "dop")
+          await playbackControl("dsd_pcm_rate", rate);
+        if (current()) {
+          saveAudio({ ...audio(), dsdPcmRate: rate });
+          if (!pending()) setDsdPcmRate(rate);
+        }
+      } catch (failure) {
+        if (current() && !pending()) {
+          setDsdPcmRate(audio().dsdPcmRate ?? 88200);
+          setError(message(failure));
+        }
+      }
+    },
+  );
+  async function chooseDsdPcmRate(rate: number) {
+    if (busy() || !nativeReady() || isCd() || policy() === "dop" || device() === "@hqplayer")
+      return;
+    if (![88200, 176400, 352800].includes(rate)) {
+      setError(t("Fréquence PCM DSD invalide."));
+      return;
+    }
+    setError("");
+    setDsdPcmRate(rate);
+    await writeDsdRate(rate);
   }
   const writeAlacLayout = createAudioSettingQueue<boolean>(
     audioSettingScope,
@@ -1239,6 +1273,8 @@ export function createPlayback(
     chooseCrossfade,
     dsp,
     chooseDsp,
+    dsdPcmRate,
+    chooseDsdPcmRate,
     assumeAlacLayout,
     chooseAssumeAlacLayout,
     rampMs,

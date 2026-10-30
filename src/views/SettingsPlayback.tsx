@@ -100,6 +100,33 @@ export function SettingsPlayback() {
           </p>
         </section>
         <section class="settings-card">
+          <h2>{t("Conversion DSD vers PCM")}</h2>
+          <label>
+            {t("Fréquence du profil d’écoute")}
+            <select
+              value={library.player.dsdPcmRate()}
+              disabled={
+                library.player.busy() ||
+                library.player.isCd() ||
+                library.player.isDop() ||
+                library.player.device() === "@hqplayer"
+              }
+              onChange={(event) =>
+                void library.player.chooseDsdPcmRate(Number(event.currentTarget.value))
+              }
+            >
+              <option value="88200">88,2 kHz</option>
+              <option value="176400">176,4 kHz</option>
+              <option value="352800">352,8 kHz</option>
+            </select>
+          </label>
+          <p>
+            {t(
+              "88,2 kHz par défaut. S’applique aux prochains titres DSD préparés, avant l’adaptation à la sortie. Le filtre d’écoute à 30 kHz est conservé ; une fréquence supérieure ne garantit pas un meilleur son.",
+            )}
+          </p>
+        </section>
+        <section class="settings-card">
           <h2>{t("Compatibilité ALAC")}</h2>
           <label>
             <input
