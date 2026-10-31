@@ -81,3 +81,11 @@ For **SlimProto**, open **Add a SlimProto player**, enter the player's IPv4 addr
 Speex playback currently preserves coded frame padding rather than trimming the original encoder delay and tail; it is not qualified for sample-exact gapless joins.
 
 The Audio CD section reads the CD-DA layer: stereo PCM16 at 44.1 kHz. It does not read the physical SACD/DSD layer. A hybrid disc can expose its separate CD layer when the drive supports it. SACD ISO files use the library route, including separate catalogue tracks and original DFF downloads with a compatible Aède engine.
+
+## Advanced crossfeed, convolution and DSP feedback
+
+Load the current profile in the common equalizer editor and open **Crossfeed, convolution and protection**. Crossfeed offers cutoff, opposite-channel attenuation, linked/manual direct compensation and light/reference/strong recipes. Smaller opposite-channel attenuation gives stronger crossfeed; selecting a recipe sets wet strength to one. Zero strength is an exact bypass. Aède validates all controls at the selected preview clock.
+
+A loaded IR shows original/prepared rate and length, retained silence, rate-adaptation delay, an extrema envelope and the actual prepared frequency response. The native WAV picker and portable complete-profile import remain available. Removing the IR edits only the draft. Protection exposes ceiling, verification reserve and limiter latency. The displayed filter bound is deliberately conservative and may require attenuation. Apply stores the complete profile for output reopening; it does not replace live filters abruptly.
+
+During PCM playback the common observer shows generated input/output RMS, accumulated sample/true peaks, applied local source gain/volume, preventive attenuation, limiter reduction and software quantum/tail/latency counters. RMS uses a 100 ms exponential window. Generated samples may lead listening by the queue depth; device/DAC latency is not measured. One source gain is omitted during mixed voices. Pause, transport/account/track replacement and original-bit output retire the displayed observer. Source analysis reports remain unchanged.

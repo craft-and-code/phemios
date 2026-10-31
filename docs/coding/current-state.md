@@ -1,5 +1,9 @@
 # Phémios — Current state
 
+## Shared advanced effects and generated-PCM feedback
+
+The canonical profile editor exposes Aède’s advanced crossfeed, protection and rate-adapted IR inspection through the existing generic bridge. Native playback forwards the captured processor’s shared observer through the existing state payload. Local source gains are attributed to the generated span, and mixed sources omit a single-source gain. The common renderer distinguishes generated PCM, accumulated peaks, software buffering and device-consumed time. FlacCompagnon reuses the same widgets and owner-retirement hook. No App or embedded engine is rebuilt.
+
 ## Shared explicit AutoEq catalogue
 
 The canonical editor adds explicit local-term search, source-variant selection, paging and download/preview through Aède's catalogue facade. Pinned sources, HTTPS policy, attribution, cache limits and DSP admission remain in the shared service. Source-only validation does not rebuild an installed App. See [playback](../manual/en/playback.md#search-and-download-autoeq-profiles).
