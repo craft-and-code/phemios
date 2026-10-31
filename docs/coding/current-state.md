@@ -1,5 +1,9 @@
 # Phémios — Current state
 
+## Shared explicit AutoEq catalogue
+
+The canonical editor adds explicit local-term search, source-variant selection, paging and download/preview through Aède's catalogue facade. Pinned sources, HTTPS policy, attribution, cache limits and DSP admission remain in the shared service. Source-only validation does not rebuild an installed App. See [playback](../manual/en/playback.md#search-and-download-autoeq-profiles).
+
 ## Shared AutoEq and curve-point editing
 
 The canonical editor now previews bounded local AutoEq text and source attribution through Aède's generic profile operation, with explicit application and IR combination consent. The same Rust contract owns frequency/gain/Q point edits. Stable point nodes support pointer capture and keyboard access; queued previews coalesce and owner retirement/cancel restores the correct draft. Original controls survive preset export/import with derived edit status. No product App is rebuilt.

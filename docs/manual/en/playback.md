@@ -18,6 +18,12 @@ Open Import AutoEq parametric text, select a UTF-8 file or paste its contents, a
 
 Points control filter frequency and gain; graphic frequencies stay fixed. Arrow keys adjust frequency/gain, Shift refines the step and Alt+Up/Down adjusts parametric Q. A purely vertical drag preserves frequency, including points outside the displayed range. Keyboard frequency steps follow parameter bounds; invalid active Nyquist transitions are refused. Escape or a cancelled pointer gesture restores the prior draft. The imported baseline/attribution survives presets and edits; the shared core marks modified controls. A correction prepared from external measurements is not a measurement of your particular device.
 
+### Search and download AutoEq profiles
+
+After loading the current equalizer profile, expand Search AutoEq profiles. Enter a model name (spacing/punctuation variants such as HD650/HD 650 are accepted), then Search. A first search downloads the reviewed pinned index; subsequent searches use the shared local cache. Refresh catalogue explicitly refetches that same data revision. Search terms stay local, and album navigation/playback contacts no catalogue service.
+
+Select the exact measurement variant, then Download and preview correction. Only the chosen public parametric file is fetched; cached selections need no connection. A loaded convolution requires explicit combination consent. Inspect the curves, global preamp and retained source/revision before Apply to playback. Neither searching nor downloading applies a correction or saves over a named preset. Unsupported controls and network/cache failures retain the previous draft; a failed search does not prevent applying an otherwise valid draft.
+
 ## Gapless playback
 
 In the desktop App, library queues preload the next track and retain a continuous audio output on compatible formats and outputs. Tracks can follow one another without added silence, including in Without DSP mode. Gapless playback does not mix two tracks: crossfade is a separate setting.

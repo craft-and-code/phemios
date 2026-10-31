@@ -18,6 +18,12 @@ Ouvrez Importer un fichier paramétrique AutoEq, sélectionnez un texte UTF-8 ou
 
 Les points règlent fréquence et gain ; les fréquences graphiques restent fixes. Les flèches ajustent fréquence/gain, Maj affine le pas et Alt+haut/bas règle Q en mode paramétrique. Un déplacement purement vertical conserve la fréquence, même hors de la plage affichée. Les pas de fréquence au clavier respectent les limites des paramètres ; un dépassement actif de Nyquist est refusé. Échap ou l’annulation du geste restaure le brouillon précédent. L’origine et les réglages importés sont conservés dans les préréglages ; le cœur partagé signale les modifications. Une correction issue de mesures externes n’est pas une mesure de votre exemplaire du casque.
 
+### Rechercher et télécharger des profils AutoEq
+
+Après avoir chargé le profil courant, ouvrez Rechercher des profils AutoEq. Saisissez un modèle (HD650/HD 650 et les variantes de ponctuation sont acceptés), puis Rechercher. La première recherche télécharge l’index de référence ; les suivantes utilisent le cache local commun. Actualiser le catalogue recharge explicitement cette même révision. Les termes de recherche restent locaux et la navigation ou la lecture ne consulte aucun catalogue en ligne.
+
+Choisissez la variante de mesure exacte, puis Télécharger et prévisualiser la correction. Seul le fichier paramétrique public choisi est demandé ; une sélection en cache fonctionne hors ligne. Une convolution chargée demande une combinaison explicite. Contrôlez les courbes, le préampli global et l’origine/révision avant Appliquer à la lecture. Rechercher ou télécharger n’applique rien et ne remplace aucun préréglage nommé. Les erreurs de réglages, de réseau ou de cache conservent le brouillon précédent ; un échec de recherche n’empêche pas d’appliquer un brouillon valide.
+
 ## Lecture gapless
 
 Dans l’App desktop, les listes de lecture de bibliothèque préchargent la piste suivante et conservent une sortie audio continue sur les formats et sorties compatibles. Les titres peuvent ainsi s’enchaîner sans silence ajouté, y compris en mode Sans DSP. Le gapless ne mélange pas deux morceaux : le fondu est un réglage distinct.
