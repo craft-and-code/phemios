@@ -20,6 +20,7 @@ pub(super) struct Signals {
     // Intended output frames held by starvation/recovery; exclude startup, seek, pause and EOF.
     pub underrun_frames: AtomicU64,
     pub driver_xruns: AtomicU64,
+    pub latency: aede_audio::latency::OutputLatency,
     pub level: AtomicU32,
     pub levels: [AtomicU32; 4],
     pub spectrum: [AtomicU32; 24],
@@ -36,6 +37,7 @@ impl Default for Signals {
             finished: AtomicBool::new(false),
             underrun_frames: AtomicU64::new(0),
             driver_xruns: AtomicU64::new(0),
+            latency: Default::default(),
             level: AtomicU32::new(0_f32.to_bits()),
             levels: std::array::from_fn(|_| AtomicU32::new(0_f32.to_bits())),
             spectrum: std::array::from_fn(|_| AtomicU32::new(0_f32.to_bits())),
@@ -319,6 +321,7 @@ impl Output {
         signals.finished.store(false, Ordering::Release);
         signals.underrun_frames.store(0, Ordering::Relaxed);
         signals.driver_xruns.store(0, Ordering::Relaxed);
+        signals.latency.clear();
         signals.level.store(0_f32.to_bits(), Ordering::Relaxed);
         for level in &signals.levels {
             level.store(0_f32.to_bits(), Ordering::Relaxed);
@@ -362,6 +365,10 @@ impl Output {
                             &mut transport,
                         );
                         let timestamp = info.timestamp();
+                        signals.latency.observe(
+                            timestamp.playback.duration_since(timestamp.callback),
+                            data.len() / channels,
+                        );
                         callback_quiet.observe(
                             at,
                             rendered,
@@ -373,6 +380,7 @@ impl Output {
                         );
                     },
                     move |error| {
+                        error_signals.latency.clear();
                         if error.kind() == cpal::ErrorKind::Xrun {
                             error_signals.driver_xruns.fetch_add(1, Ordering::Relaxed);
                         }
@@ -421,6 +429,7 @@ mod tests;
 impl Output {
     pub fn health(&self) -> aede_audio::integrity::OutputHealth {
         aede_audio::integrity::OutputHealth {
+            device_latency: self.signals.latency.snapshot(),
             sample_rate: self.rate,
             capacity_frames: self.capacity_frames,
             queued_frames: self.capacity_frames.saturating_sub(self.producer.slots()),
