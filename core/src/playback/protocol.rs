@@ -140,6 +140,7 @@ pub(super) struct Format {
 pub(super) fn format(value: &Value, reference: &str, rate: u32) -> Result<Format, String> {
     let channels = unsigned(value, "channels")?;
     if value["encoding"] != "f32le"
+        || value.get("integer_pcm").is_some()
         || value["track"] != reference
         || unsigned(value, "sample_rate")? != u64::from(rate)
         || !(1..=2).contains(&channels)

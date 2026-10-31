@@ -212,3 +212,24 @@ fn a_larger_buffer_does_not_request_a_different_legacy_gain_pipeline() {
     );
     assert_eq!(value["normalize"], "album");
 }
+
+#[test]
+fn integer_transport_is_validated_by_the_sdk_and_never_admitted_into_the_float_mixer() {
+    use aede_audio::{dsp::ChannelLayout, format::IntegerPcmFormat, integer_transport::Context};
+    let context = Context::new(
+        "track:one",
+        1,
+        0,
+        IntegerPcmFormat::new(48000, ChannelLayout::STEREO, 32).unwrap(),
+    )
+    .unwrap();
+    let mut value = json!({"type":"format","track":"track:one","epoch":1,"position_ms":0,"encoding":"s32le_v1","sample_rate":48000,"channels":2,"pcm_integrity":"integer_sha256_v1","integer_pcm":context.document()});
+    assert_eq!(
+        Context::from_format(&value, "track:one", 1).unwrap(),
+        context
+    );
+    assert!(format(&value, "track:one", 48000).is_err());
+    value["encoding"] = json!("f32le");
+    value["pcm_integrity"] = json!("sha256");
+    assert!(format(&value, "track:one", 48000).is_err());
+}
