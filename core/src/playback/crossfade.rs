@@ -20,6 +20,7 @@ struct Mixer<'a> {
     processing: Processing,
     post: Option<super::post_processing::Post>,
     delivered: u64,
+    last_source: Option<usize>,
     next_token: usize,
     state: &'a Mutex<State>,
     signals: &'a Arc<Signals>,
@@ -88,7 +89,9 @@ impl Mixer<'_> {
         } else {
             None
         };
+        let diagnostics = self.post.as_ref().map(|p| p.diagnostics());
         update(self.state, |s| {
+            s.diagnostics = diagnostics;
             s.guarded_samples = guarded;
             s.protection = protection;
             s.preventive = preventive;
@@ -262,6 +265,7 @@ impl Mixer<'_> {
         self.current.own = None;
         self.processing = Processing::new(self.output.rate);
         if let Some(post) = &self.post {
+            self.last_source = None;
             self.post = Some(super::post_processing::Post::new(
                 self.output.rate,
                 post.profile().clone(),
@@ -397,6 +401,7 @@ impl Mixer<'_> {
                             .ok_or("Profil DSP absent.")?
                             .profile()
                             .clone();
+                        self.last_source = None;
                         self.post = Some(super::post_processing::Post::new(
                             self.output.rate,
                             profile,
@@ -507,6 +512,21 @@ impl Mixer<'_> {
                 next.supplied += 1;
             }
             self.sent += 1;
+            let source = if self.mixing.is_none() {
+                Some(self.current.token)
+            } else {
+                None
+            };
+            if source != self.last_source {
+                if let Some(post) = &mut self.post {
+                    post.observe_source_controls(if source.is_some() {
+                        self.current.source_controls()?
+                    } else {
+                        None
+                    })?;
+                }
+                self.last_source = source;
+            }
             if let Some(post) = &mut self.post {
                 post.push(
                     frame,
@@ -586,6 +606,7 @@ pub(super) fn stream(
         processing: Processing::new(output.rate),
         post,
         delivered: 0,
+        last_source: None,
         next_token: 1,
         output,
         policy,

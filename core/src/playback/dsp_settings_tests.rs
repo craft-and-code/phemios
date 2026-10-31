@@ -89,3 +89,20 @@ fn restoring_a_complete_default_profile_removes_previous_owner_resources() {
     assert!(snapshot["convolution"].is_null());
     assert_eq!(snapshot["dsp_settings"], default);
 }
+
+#[test]
+fn generic_profile_bridge_exposes_shared_effects_without_a_new_native_command() {
+    let base = DspSettings::default().document().unwrap().to_string();
+    let reply: serde_json::Value = serde_json::from_str(
+        &super::super::profile_reply(
+            &base,
+            None,
+            Some(r#"{"action":"crossfeed_preset","sample_rate":48000,"id":"light"}"#),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(reply["profile"]["crossfeed_config"]["feed_db"], 9.5);
+    assert_eq!(reply["view"]["effects"]["sample_rate"], 48000);
+    assert_eq!(reply["view"]["effects"]["crossfeed_preset_id"], "light");
+}

@@ -153,18 +153,27 @@ impl Voice {
         }
         Ok(())
     }
-    pub fn controls(&self) -> Result<(aede_audio::dsp::ToneControls, f32), String> {
-        if self.policy == Policy::Dsp {
-            let prepared = self.settings.prepare(
+    pub fn source_controls(
+        &self,
+    ) -> Result<Option<aede_audio::playback::PreparedControls>, String> {
+        if self.policy != Policy::Dsp {
+            return Ok(None);
+        }
+        self.settings
+            .prepare(
                 self.output_rate,
                 aede_audio::playback::SourceGain::AlreadyApplied {
                     peak: self.format.as_ref().and_then(|f| f.pcm_peak),
                 },
-            )?;
-            Ok((prepared.tone, prepared.gain_db))
-        } else {
-            Ok((aede_audio::dsp::ToneControls::FLAT, 0.))
-        }
+            )
+            .map(Some)
+    }
+    pub fn controls(&self) -> Result<(aede_audio::dsp::ToneControls, f32), String> {
+        Ok(self
+            .source_controls()?
+            .map_or((aede_audio::dsp::ToneControls::FLAT, 0.), |p| {
+                (p.tone, p.gain_db)
+            }))
     }
     pub fn headroom(&self) -> Result<aede_audio::dsp::effects::Headroom, String> {
         let peak = self.format.as_ref().and_then(|f| f.pcm_peak);
