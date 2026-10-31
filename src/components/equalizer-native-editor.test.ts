@@ -195,3 +195,29 @@ it("queued native keyboard edits preserve earlier form edits and refuse Apply mi
   expect(JSON.parse(model.state.document!).equalizer.enabled).toBe(true);
   expect(JSON.parse(model.state.document!).equalizer.bands[0]).toMatchObject({ gain_db: 3, q: 4 });
 });
+
+it("Q-width gestures forward only raw endpoint geometry to Aède", async () => {
+  const operate = vi.fn(async (text: string, _request: string) => reply(text));
+  const model = new EqualizerController(
+    {
+      scope: () => "A",
+      disabled: () => false,
+      read: async () => document(),
+      inspect: async (text, rate) => view(text, rate),
+      operate,
+      commit: vi.fn(),
+    },
+    () => {},
+  );
+  await model.load();
+  const id = model.beginGesture()!;
+  await model.point(id, {
+    action: "equalizer_point",
+    channel: 0,
+    band: 0,
+    position: { q_x: 0.72, q_right: true },
+  });
+  expect(JSON.parse(operate.mock.calls[0]![1]).position).toEqual({ q_x: 0.72, q_right: true });
+  model.endGesture(id, true);
+  expect(model.state.dirty).toBe(false);
+});

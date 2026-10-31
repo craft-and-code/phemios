@@ -11,6 +11,11 @@ export function PlaybackEqualizer() {
   const dspLabels = createDspLabels();
   const labels = createMemo<Record<string, string>>(() => ({
     Equalization: t("Égalisation"),
+    "Q width": t("Largeur Q"),
+    "Compatible filter changes use a short transition. Gain, protection and output changes apply when playback reopens.":
+      t(
+        "Les changements de filtres compatibles utilisent une courte transition. Le gain, la protection et la sortie changent à la prochaine ouverture de lecture.",
+      ),
     "Load current profile": t("Charger le profil courant"),
     "Display rate": t("Fréquence d’affichage"),
     "Apply to playback": t("Appliquer à la lecture"),

@@ -2615,5 +2615,11 @@
   "Époque": "Epoch",
   "Les périmètres d’intégrité sont distincts. Une preuve non qualifiée ou sans référence n’est pas vérifiée. Les compteurs ne mesurent pas la sortie du DAC.": "Integrity scopes are separate. Unsupported or missing references are not verified. Queue counters do not measure DAC output.",
   "La vérification de source est indisponible sur ce chemin.": "Source verification is unavailable for this route.",
-  "Aucune comparaison du transport n’est disponible sur ce chemin.": "No transport comparison is available for this route."
+  "Aucune comparaison du transport n’est disponible sur ce chemin.": "No transport comparison is available for this route.",
+  "Largeur Q": "Q width",
+  "Les changements de filtres compatibles utilisent une courte transition. Le gain, la protection et la sortie changent à la prochaine ouverture de lecture.": "Compatible filter changes use a short transition. Gain, protection and output changes apply when playback reopens.",
+  "Délai de sortie estimé par le pilote (ms)": "Driver output delay estimate (ms)",
+  "Bloc du rappel audio (ms)": "Device callback block (ms)",
+  "Marge cible des filtres en cours de modification": "Live filter target headroom",
+  "Transition de filtres restante": "Filter transition remaining"
 }

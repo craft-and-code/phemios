@@ -3,6 +3,10 @@ import { t } from "../i18n";
 /** Labels for canonical effects controls and the generated-PCM observer. */
 export function createDspLabels() {
   return createMemo<Record<string, string>>(() => ({
+    "Driver output delay estimate (ms)": t("Délai de sortie estimé par le pilote (ms)"),
+    "Device callback block (ms)": t("Bloc du rappel audio (ms)"),
+    "Live filter target headroom": t("Marge cible des filtres en cours de modification"),
+    "Filter transition remaining": t("Transition de filtres restante"),
     "Playback and normalization": t("Lecture et normalisation"),
     Normalization: t("Normalisation du profil"),
     off: t("Désactivée"),
