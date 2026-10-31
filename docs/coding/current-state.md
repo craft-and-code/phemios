@@ -1,5 +1,9 @@
 # Phémios — Current state
 
+## Shared renderer integrity and scheduling
+
+Native playback retains the legacy source gain/normalization pipeline when only the software buffer or equivalent output scheduling changes. Its protocol regression exercises the shared profile decision. Aède owns queue reserve admission, expected SHA-256 validation and local PCM/loudness cache provenance; there is no client copy. The canonical DSP observer reports a retired listener’s cleanup failure without leaking a rejected promise or changing the successor observer. Source-only gates and native metadata checks do not rebuild an App or its embedded engine.
+
 ## Shared advanced effects and generated-PCM feedback
 
 The canonical profile editor exposes Aède’s advanced crossfeed, protection and rate-adapted IR inspection through the existing generic bridge. Native playback forwards the captured processor’s shared observer through the existing state payload. Local source gains are attributed to the generated span, and mixed sources omit a single-source gain. The common renderer distinguishes generated PCM, accumulated peaks, software buffering and device-consumed time. FlacCompagnon reuses the same widgets and owner-retirement hook. No App or embedded engine is rebuilt.
