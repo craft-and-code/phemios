@@ -1,3 +1,4 @@
+import { createDspLabels } from "./playbackDspLabels";
 import { createMemo } from "solid-js";
 import { EqualizerEditor } from "../../packages/ui";
 import { useLibrary } from "../library/context";
@@ -7,6 +8,7 @@ import { t } from "../i18n";
 /** The common renderer edits complete Aède profiles; this host only supplies its owner. */
 export function PlaybackEqualizer() {
   const library = useLibrary();
+  const dspLabels = createDspLabels();
   const labels = createMemo<Record<string, string>>(() => ({
     Equalization: t("Égalisation"),
     "Load current profile": t("Charger le profil courant"),
@@ -101,7 +103,7 @@ export function PlaybackEqualizer() {
       inspect={(text, rate) => playbackProfile(text, null, rate)}
       operate={(text, operation) => playbackProfile(text, null, null, operation)}
       commit={(text) => library.player.chooseProfile(text)}
-      label={(text) => labels()[text] ?? text}
+      label={(text) => labels()[text] ?? dspLabels()[text] ?? text}
     />
   );
 }

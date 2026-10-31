@@ -1,0 +1,73 @@
+import { createRoot, createSignal } from "solid-js";
+import { expect, it, vi } from "vitest";
+import { createDspFeedback, type DspEvent } from "../../packages/ui/use-dsp-feedback";
+import { parseDspFeedback } from "../../packages/ui/dsp-feedback";
+import { feedback } from "./dsp-feedback.test-support";
+it("retains observer ownership across incidental updates and rejects retired native events", async () => {
+  await createRoot(async (dispose) => {
+    const [context, setContext] = createSignal({ id: 1, active: true, other: 0 });
+    const receivers: ((event: DspEvent) => void)[] = [],
+      closers: (() => void)[] = [];
+    const subscribe = vi.fn(async (receive: (event: DspEvent) => void) => {
+      receivers.push(receive);
+      const close = vi.fn();
+      closers.push(close);
+      return close;
+    });
+    const observed = createDspFeedback(
+      () => context().id,
+      () => context().active,
+      subscribe,
+    );
+    await Promise.resolve();
+    receivers[0]!({ request_id: 99, feedback: feedback() });
+    expect(observed.value()).toBeNull();
+    receivers[0]!({ request_id: 1, feedback: feedback() });
+    expect(observed.value()?.source_gain_db).toBe(-2);
+    setContext({ id: 1, active: true, other: 1 });
+    await Promise.resolve();
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    setContext({ id: 2, active: true, other: 1 });
+    await Promise.resolve();
+    expect(observed.value()).toBeNull();
+    expect(closers[0]).toHaveBeenCalledOnce();
+    receivers[0]!({ request_id: 1, feedback: feedback() });
+    expect(observed.value()).toBeNull();
+    receivers[1]!({ request_id: 2, feedback: feedback() });
+    expect(observed.value()).not.toBeNull();
+    setContext({ id: 2, active: false, other: 1 });
+    await Promise.resolve();
+    expect(observed.value()).toBeNull();
+    dispose();
+  });
+});
+it("cleans up a registration that resolves after its owner has retired", async () => {
+  await createRoot(async (dispose) => {
+    let complete!: (close: () => void) => void;
+    const close = vi.fn();
+    const [active, setActive] = createSignal(true);
+    createDspFeedback(
+      () => 1,
+      active,
+      () =>
+        new Promise((done) => {
+          complete = done;
+        }),
+    );
+    await Promise.resolve();
+    setActive(false);
+    complete(close);
+    await Promise.resolve();
+    expect(close).toHaveBeenCalledOnce();
+    dispose();
+  });
+});
+it("clears malformed observations visibly and accepts digital silence without an invented zero dB reading", () => {
+  const value = feedback();
+  value.input_rms_dbfs = [null, null];
+  expect(parseDspFeedback(value)?.input_rms_dbfs).toEqual([null, null]);
+  expect(parseDspFeedback(undefined)).toBeNull();
+  expect(() => parseDspFeedback({ ...value, output_frames: -1 })).toThrow();
+  expect(() => parseDspFeedback({ ...value, output_rms_dbfs: [NaN, 0] })).toThrow();
+  expect(() => parseDspFeedback({ ...value, stage: "device" })).toThrow();
+});

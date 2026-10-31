@@ -1,8 +1,10 @@
+import { parseDspFeedback, type DspFeedback } from "../../packages/ui/dsp-feedback";
 import { t } from "../i18n";
 import { parseCdWaveform } from "../cd/waveform";
 import type { Waveform } from "./waveform";
 /** Public native playback state. Its clock counts source frames consumed by the callback. */
 export interface PlaybackState {
+  dsp_feedback?: DspFeedback | null;
   ramp_ms?: number;
   dsd_pcm_rate?: number;
   assume_alac_layout?: boolean;
@@ -209,6 +211,7 @@ export function parsePlayback(value: unknown): PlaybackState {
     )
       throw new Error(t("État de lecture invalide."));
   }
+  if (v.dsp_feedback !== undefined) parseDspFeedback(v.dsp_feedback);
   return {
     ...(v.spectrum === undefined
       ? {}

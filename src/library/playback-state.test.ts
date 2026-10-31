@@ -1,3 +1,4 @@
+import { feedback } from "../components/dsp-feedback.test-support";
 import { describe, expect, it } from "vitest";
 import { parsePlayback, parseOutputs } from "./playback-state";
 const state = {
@@ -125,4 +126,13 @@ it("accepts legacy native states and validates explicit ALAC and PCM ramp polici
     expect(() => parsePlayback({ ...state, ramp_ms })).toThrow();
   for (const assume_alac_layout of [null, 1, "true", {}, []])
     expect(() => parsePlayback({ ...state, assume_alac_layout })).toThrow();
+});
+
+it("accepts the shared generated-PCM observer and refuses malformed feedback", () => {
+  expect(parsePlayback({ ...state, dsp_feedback: feedback() }).dsp_feedback?.stage).toBe(
+    "produced_pcm",
+  );
+  expect(() =>
+    parsePlayback({ ...state, dsp_feedback: { ...feedback(), input_rms_dbfs: [NaN, 0] } }),
+  ).toThrow();
 });

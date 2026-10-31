@@ -1,3 +1,5 @@
+import { createDspLabels } from "../components/playbackDspLabels";
+import { DspFeedback } from "../../packages/ui";
 import { PlaybackPresets } from "../components/PlaybackPresets";
 import { DisplayAwakeSettings } from "../components/DisplayAwakeSettings";
 import { PlaybackEqualizer } from "../components/PlaybackEqualizer";
@@ -15,6 +17,7 @@ import {
 import { useLibrary } from "../library/context";
 /** Saving a machine endpoint never sends playback or modifies the external engine's queue. */
 export function SettingsPlayback() {
+  const dspLabels = createDspLabels();
   const library = useLibrary(),
     [value, setValue] = createSignal<HqPlayerSettings>({ ...defaultHqPlayer }),
     [error, setError] = createSignal(""),
@@ -282,7 +285,15 @@ export function SettingsPlayback() {
               "Une réserve interne supplémentaire de 0,5 dB couvre la détection et la vérification du plafond.",
             )}
           </p>
-          <Show when={library.player.state().protection}>
+          <DspFeedback
+            value={
+              library.player.state().status === "playing"
+                ? library.player.state().dsp_feedback
+                : null
+            }
+            label={(text) => dspLabels()[text] ?? text}
+          />
+          <Show when={!library.player.state().dsp_feedback && library.player.state().protection}>
             {(protection) => (
               <p class="muted">
                 {t(
