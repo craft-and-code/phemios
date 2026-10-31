@@ -1,5 +1,9 @@
 # Phémios — Current state
 
+## Shared integer wire SDK and explicit output boundary
+
+Aède’s pinned SDK now supplies the optional original-depth s32le_v1 transport: one descriptor/framing/sequence/hash implementation, with fresh stream identity and source-range coverage. The native core enables that shared receive-only feature; it does not implement a second integer codec. Its selected output remains f32 DSP until the shared exact player/native backend is qualified. The legacy float-format admission refuses an integer descriptor even with conflicting float encoding, so it cannot interpret that route as mixer PCM. Source-only gates and native metadata checks leave Apps and embedded engines unbuilt.
+
 ## Shared live filters, width gestures and output estimates
 
 Q width endpoints use Aède’s parameter-space operations and the same cancellable canonical gesture controller. Compatible EQ/FIR/crossfeed changes use shared prepared 20 ms transitions, retaining source gain and one final protector. Profile ownership tokens avoid per-tick IR adaptation; seek/reset reapplies the current target. Source/clock/protection changes retain explicit reopen semantics. The output-health observer forwards the shared CPAL driver scheduling estimate and callback block independently of software queues and acoustic latency. The shared SDK exposes original FLAC/RIFF PCM WAV32 reading; the client transport remains f32le. No App is rebuilt.
