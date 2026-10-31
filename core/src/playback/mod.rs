@@ -777,11 +777,15 @@ pub fn inspect_equalizer(document: &str, rate: u32) -> Result<String, String> {
     profile_reply(document, Some(rate), None)
 }
 
-/// One optional pure SDK operation through the existing complete-profile boundary.
+/// Shared profile editing and explicit catalogue operations through the existing bridge.
 pub fn profile_reply(
     document: &str,
     rate: Option<u32>,
     operation: Option<&str>,
 ) -> Result<String, String> {
-    dsp_settings::DspSettings::from_json(document)?.editor_reply(rate, operation)
+    aede_autoeq::editor_reply(
+        &dsp_settings::DspSettings::from_json(document)?,
+        rate,
+        operation,
+    )
 }
