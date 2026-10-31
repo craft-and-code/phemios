@@ -233,3 +233,56 @@ fn integer_transport_is_validated_by_the_sdk_and_never_admitted_into_the_float_m
     value["pcm_integrity"] = json!("sha256");
     assert!(format(&value, "track:one", 48000).is_err());
 }
+
+#[test]
+fn the_native_client_can_submit_integer_wire_through_the_shared_exact_adapter() {
+    use aede_audio::{
+        dsp::ChannelLayout,
+        exact_output::{ExactOutputFormat, ExactSampleRepresentation},
+        format::IntegerPcmFormat,
+        integer_transport::{Context, Encoder, ExactReceiver},
+    };
+    let fmt = IntegerPcmFormat::new(96000, ChannelLayout::STEREO, 32).unwrap();
+    let ctx = Context::new("track:one", 1, 0, fmt).unwrap();
+    let output = ExactOutputFormat::new(
+        96000,
+        ChannelLayout::STEREO,
+        ExactSampleRepresentation::Signed32Le,
+        Some(32),
+    )
+    .unwrap();
+    let mut encoder = Encoder::new(ctx.clone()).unwrap();
+    let mut receiver = ExactReceiver::new(ctx, output, 17).unwrap();
+    let samples = [16777217, -16777217, i32::MIN, i32::MAX];
+    let packet = encoder.encode(&samples).unwrap();
+    let mut submitted = Vec::new();
+    receiver
+        .receive(&packet, |block| {
+            assert_eq!(block.spans[0].token, 17);
+            submitted.extend_from_slice(block.encoded);
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(
+        submitted,
+        samples
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect::<Vec<_>>()
+    );
+    assert!(!receiver.verified());
+    let footer = encoder.finish().unwrap();
+    let mut complete = false;
+    receiver
+        .finish(
+            &json!({"type":"eof","epoch":1,"frames":2,"integer_pcm":footer}),
+            |b| {
+                complete = b.spans[0].complete;
+                Ok(())
+            },
+        )
+        .unwrap();
+    assert!(complete);
+    assert!(receiver.verified());
+    assert_eq!(receiver.submitted_frames(), 2);
+}
