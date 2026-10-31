@@ -33,6 +33,7 @@ pub(super) struct SeekRequest {
     pub generation: u64,
 }
 pub(super) struct Clock {
+    pub evidence: Mutex<super::crossfade_integrity::Evidence>,
     pub consumed: AtomicU64,
     pub generation: AtomicU64,
     pub seek: Mutex<Option<SeekRequest>>,
@@ -109,6 +110,7 @@ impl Source {
         let client = client.clone();
         let (tx, packets) = mpsc::sync_channel(4);
         let clock = Arc::new(Clock {
+            evidence: Default::default(),
             consumed: AtomicU64::new(0),
             generation: AtomicU64::new(0),
             seek: Mutex::new(None),
@@ -159,6 +161,11 @@ impl Source {
             .generation
             .checked_add(1)
             .ok_or("Génération du fondu épuisée.")?;
+        *self
+            .clock
+            .evidence
+            .lock()
+            .map_err(|_| "Playback evidence unavailable.")? = Default::default();
         self.clock.consumed.store(0, Ordering::Relaxed);
         self.clock
             .generation
@@ -256,6 +263,7 @@ fn pump(
         stopped: false,
         deadline: None,
     };
+    let mut verifier: Option<super::crossfade_integrity::Verifier> = None;
     let mut channels = None;
     let requested_headroom =
         policy == Policy::Dsp && native.as_ref().is_some_and(|s| s.dsp.requires_post());
@@ -307,6 +315,26 @@ fn pump(
                                     .into(),
                             );
                         }
+                        if let Some(native) = &native
+                            && policy == Policy::Dsp
+                        {
+                            if native.dsp.normalize != aede_audio::playback::Normalization::Off {
+                                native.dsp.received_gain(
+                                    format.pcm_peak,
+                                    format.normalization_reference_lufs,
+                                )?;
+                            }
+                            let required = native.dsp.render.transport_window_ms();
+                            if required > 1000
+                                && protocol::unsigned(&value, "max_unacknowledged_frames")?
+                                    < u64::from(format.rate) * u64::from(required) / 1000
+                            {
+                                return Err(
+                                    "The engine does not confirm the requested PCM reserve.".into(),
+                                );
+                            }
+                        }
+                        verifier = Some(super::crossfade_integrity::Verifier::new(&format, clock)?);
                         unclipped = format.client_dsp;
                         feedback.epoch = format.epoch;
                         if seeking && !seek_sent {
@@ -327,6 +355,11 @@ fn pump(
                     Some("reset") => {
                         feedback.epoch = protocol::unsigned(&value, "epoch")?;
                         channels = None;
+                        verifier = None;
+                        *clock
+                            .evidence
+                            .lock()
+                            .map_err(|_| "Playback evidence unavailable.")? = Default::default();
                         sent = 0;
                         feedback.acknowledged = 0;
                         feedback.eof = None;
@@ -343,6 +376,9 @@ fn pump(
                         {
                             return Err("Fin du flux de fondu incohérente.".into());
                         }
+                        if let Some(verifier) = &verifier {
+                            verifier.finish(&value, clock, feedback.epoch, sent)?;
+                        }
                         feedback.eof = Some(sent);
                         feedback.publish(&mut socket, clock, tx, Ok(Packet::End))?;
                     }
@@ -357,6 +393,9 @@ fn pump(
                 }
             }
             Ok(Message::Binary(bytes)) if !seeking && !feedback.stopped => {
+                if let Some(verifier) = &mut verifier {
+                    verifier.push(clock, feedback.epoch, &bytes)?;
+                }
                 let frames = protocol::pcm_with_headroom(
                     &bytes,
                     channels.ok_or("PCM avant son format.")?,

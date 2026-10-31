@@ -46,6 +46,18 @@ pub(super) fn start_native_with_rate(
     if assume_alac_layout {
         object.insert("assume_alac_layout".into(), json!(true));
     }
+    if policy == super::Policy::Dsp {
+        settings.validate()?;
+        let window = settings.render.transport_window_ms();
+        if window > 1000 {
+            object.insert("pcm_window_ms".into(), json!(window));
+        }
+        if settings.normalize != aede_audio::playback::Normalization::Off
+            && settings.render.target_lufs != aede_audio::playback::TARGET_LUFS
+        {
+            object.insert("target_lufs".into(), json!(settings.render.target_lufs));
+        }
+    }
     if policy == super::Policy::Dsp && settings.requires_post() {
         object.insert("client_dsp".into(), json!(true));
     }
@@ -115,6 +127,8 @@ pub(super) fn milliseconds(value: &Value, key: &str, rate: u32) -> Result<u64, S
 #[path = "protocol_tests.rs"]
 mod tests;
 pub(super) struct Format {
+    pub normalization_reference_lufs: Option<f64>,
+    pub sha256: bool,
     pub pcm_peak: Option<f32>,
     pub client_dsp: bool,
     pub rate: u32,
@@ -151,7 +165,22 @@ pub(super) fn format(value: &Value, reference: &str, rate: u32) -> Result<Format
         .map(|v| v.as_bool().ok_or("Profil source PCM invalide."))
         .transpose()?
         .unwrap_or(false);
+    let normalization_reference_lufs = value
+        .get("normalization_reference_lufs")
+        .map(|v| {
+            v.as_f64()
+                .filter(|v| v.is_finite())
+                .ok_or("Invalid normalization reference.")
+        })
+        .transpose()?;
+    let sha256 = match value.get("pcm_integrity") {
+        None => false,
+        Some(v) if v == "sha256" => true,
+        _ => return Err("Unsupported PCM integrity algorithm.".into()),
+    };
     Ok(Format {
+        normalization_reference_lufs,
+        sha256,
         pcm_peak,
         client_dsp,
         rate,

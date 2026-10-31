@@ -757,3 +757,13 @@ fn a_short_prefill_can_start_but_never_hides_a_real_underrun() {
     assert_eq!(signals.underrun_frames.load(Ordering::Relaxed), 1);
     assert!(!signals.finished.load(Ordering::Relaxed));
 }
+
+#[test]
+fn an_xrun_is_recoverable_and_cannot_clear_an_existing_terminal_fault() {
+    let failed = AtomicBool::new(false);
+    record_error(&failed, cpal::ErrorKind::Xrun);
+    assert!(!failed.load(Ordering::Relaxed));
+    record_error(&failed, cpal::ErrorKind::StreamInvalidated);
+    record_error(&failed, cpal::ErrorKind::Xrun);
+    assert!(failed.load(Ordering::Relaxed));
+}

@@ -7,7 +7,7 @@ use super::crossfade_mix::{VoiceSlot, audible, blend, overlap, played};
 use super::output::{Output, Signals};
 use super::processing::Processing;
 use super::voice::Voice;
-use super::{Command, State, update};
+use super::{Command, Policy, State, update};
 use crate::network::Client;
 use std::sync::{
     Arc, Mutex,
@@ -90,8 +90,16 @@ impl Mixer<'_> {
             None
         };
         let diagnostics = self.post.as_ref().map(|p| p.diagnostics());
+        let evidence = audible.source.clock.evidence.lock().ok().map(|e| {
+            aede_audio::integrity::evidence_json(
+                e.source.clone(),
+                e.transport.clone(),
+                Some(self.output.health()),
+            )
+        });
         update(self.state, |s| {
             s.diagnostics = diagnostics;
+            s.playback_evidence = evidence;
             s.guarded_samples = guarded;
             s.protection = protection;
             s.preventive = preventive;
@@ -263,7 +271,8 @@ impl Mixer<'_> {
         self.current.converted = 0;
         self.current.tail_frames = 0;
         self.current.own = None;
-        self.processing = Processing::new(self.output.rate);
+        self.processing =
+            Processing::with_quality(self.output.rate, self.current.settings.render.quality);
         if let Some(post) = &self.post {
             self.last_source = None;
             self.post = Some(super::post_processing::Post::new(
@@ -562,7 +571,6 @@ pub(super) fn stream(
         super::music_clock::Prepared::Rate(rate) => rate,
         super::music_clock::Prepared::Control(command) => return Ok(Some(command)),
     };
-    let output = Output::open_preferred(device, signals.clone(), preferred)?;
     let mut captured = state
         .lock()
         .map_err(|_| "État audio indisponible.")?
@@ -570,16 +578,18 @@ pub(super) fn stream(
         .clone();
     if policy != super::Policy::Dsp {
         captured.effects = Default::default();
+        captured.render = Default::default();
     }
+    let output = Output::open_profile(device, signals.clone(), preferred, captured.render)?;
     if let Some(ir) = &captured.effects.impulse {
         captured.effects.impulse = Some(ir.at_rate(output.rate).map_err(|e| e.to_string())?);
     }
-    let post = if captured.effects.active() {
-        Some(super::post_processing::Post::new(
+    let post = if policy == Policy::Dsp {
+        post::prepare_post(
+            &captured,
             output.rate,
-            captured.effects.clone(),
             f32::from_bits(signals.volume.load(Ordering::Relaxed)),
-        )?)
+        )?
     } else {
         None
     };
@@ -603,7 +613,7 @@ pub(super) fn stream(
         client,
         state,
         signals,
-        processing: Processing::new(output.rate),
+        processing: Processing::with_quality(output.rate, current.settings.render.quality),
         post,
         delivered: 0,
         last_source: None,

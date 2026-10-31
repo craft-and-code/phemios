@@ -5,6 +5,14 @@ pub(super) struct Transport {
     pub quantizer: aede_audio::dsp::TpdfQuantizer,
 }
 impl Transport {
+    pub fn with_reserve_frames(mut self, frames: usize) -> Result<Self, String> {
+        self.inner = self
+            .inner
+            .with_reserve_frames(frames)
+            .map_err(str::to_owned)?;
+        Ok(self)
+    }
+
     pub fn with_ramp_ms(rate: u32, reset: std::sync::Arc<Reset>, ms: u32) -> Result<Self, String> {
         if rate == 0 || ms > 100 {
             return Err("Durée de rampe PCM invalide.".into());

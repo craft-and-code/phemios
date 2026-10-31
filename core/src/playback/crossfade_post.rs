@@ -1,5 +1,12 @@
 //! Device-frame ordinals remain unchanged while the shared processor buffers lookahead.
 use super::*;
+pub(super) fn prepare_post(
+    settings: &super::super::dsp_settings::DspSettings,
+    rate: u32,
+    volume: f32,
+) -> Result<Option<super::super::post_processing::Post>, String> {
+    super::super::post_processing::Post::for_profile(rate, settings, volume)
+}
 impl Mixer<'_> {
     pub(super) fn captured_settings(
         &self,
@@ -10,6 +17,8 @@ impl Mixer<'_> {
             .map_err(|_| "État audio indisponible.")?
             .dsp
             .clone();
+        settings.render = self.current.settings.render;
+        settings.legacy = self.current.settings.legacy;
         settings.effects = self
             .post
             .as_ref()
@@ -56,3 +65,7 @@ impl Mixer<'_> {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "crossfade_post_tests.rs"]
+mod tests;

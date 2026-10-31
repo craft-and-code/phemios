@@ -19,6 +19,7 @@ pub(super) struct Signals {
     pub finished: AtomicBool,
     // Intended output frames held by starvation/recovery; exclude startup, seek, pause and EOF.
     pub underrun_frames: AtomicU64,
+    pub driver_xruns: AtomicU64,
     pub level: AtomicU32,
     pub levels: [AtomicU32; 4],
     pub spectrum: [AtomicU32; 24],
@@ -34,6 +35,7 @@ impl Default for Signals {
             paused: AtomicBool::new(true),
             finished: AtomicBool::new(false),
             underrun_frames: AtomicU64::new(0),
+            driver_xruns: AtomicU64::new(0),
             level: AtomicU32::new(0_f32.to_bits()),
             levels: std::array::from_fn(|_| AtomicU32::new(0_f32.to_bits())),
             spectrum: std::array::from_fn(|_| AtomicU32::new(0_f32.to_bits())),
@@ -41,6 +43,7 @@ impl Default for Signals {
     }
 }
 pub(super) struct Output {
+    capacity_frames: usize,
     pub rate: u32,
     pub producer: Producer<[f32; 2]>,
     pub consumed: Arc<AtomicU64>,
@@ -54,7 +57,7 @@ pub(super) struct Output {
 fn record_error(failed: &AtomicBool, kind: cpal::ErrorKind) {
     // CPAL has already rerouted this live stream; continue supplying its PCM.
     // https://github.com/RustAudio/cpal/blob/v0.18.1/src/error.rs#L15-L17
-    if kind != cpal::ErrorKind::DeviceChanged {
+    if !aede_audio::device_events::recoverable(kind) {
         failed.store(true, Ordering::Relaxed);
     }
 }
@@ -72,47 +75,17 @@ fn select(
             .find(|device| device.id().is_ok_and(|value| value.to_string() == id))
     }
     .ok_or("Sortie audio indisponible ou déconnectée.")?;
-    let default = device
-        .default_output_config()
-        .map_err(|_| "Format de sortie audio indisponible.")?;
-    let config = if let Some(rate) = requested_rate {
-        if default.sample_rate() == rate && (1..=2).contains(&default.channels()) {
-            default
-        } else {
-            let available = device.supported_output_configs();
-            let candidate = match available {
-                Ok(configs) => configs
-                    .filter(|config| (1..=2).contains(&config.channels()))
-                    .filter_map(|config| config.try_with_sample_rate(rate))
-                    .max_by_key(|config| {
-                        (
-                            config.channels() == 2,
-                            config.sample_format() == default.sample_format(),
-                        )
-                    }),
-                Err(_) if !required_rate => None,
-                Err(_) => return Err("Formats de sortie audio indisponibles.".into()),
-            };
-            choose_clock(default, candidate, required_rate)?
-        }
-    } else {
-        default
-    };
-    if !(1..=2).contains(&config.channels()) || !(8000..=192000).contains(&config.sample_rate()) {
-        return Err("Cette sortie nécessite un format audio non pris en charge.".into());
-    }
+    let config =
+        aede_audio::device_events::pcm_configuration(&device, requested_rate, required_rate)?;
     Ok((device, config))
 }
+#[cfg(test)]
 fn choose_clock(
     default: SupportedStreamConfig,
     original: Option<SupportedStreamConfig>,
     required: bool,
 ) -> Result<SupportedStreamConfig, String> {
-    match original {
-        Some(config) => Ok(config),
-        None if !required => Ok(default),
-        None => Err("Cette sortie ne permet pas la lecture CD à 44,1 kHz.".into()),
-    }
+    aede_audio::device_events::choose_pcm_clock(default, original, required)
 }
 pub(super) fn devices() -> Result<Value, String> {
     let host = cpal::default_host();
@@ -308,21 +281,44 @@ impl Output {
         signals: Arc<Signals>,
         rate: Option<u32>,
     ) -> Result<Self, String> {
-        Self::open_rate(id, signals, rate, false)
+        Self::open_rate(id, signals, rate, false, &Default::default())
     }
     pub fn open_cd(id: &str, signals: Arc<Signals>) -> Result<Self, String> {
-        Self::open_rate(id, signals, Some(phemios_cd::SAMPLE_RATE), true)
+        Self::open_rate(
+            id,
+            signals,
+            Some(phemios_cd::SAMPLE_RATE),
+            true,
+            &Default::default(),
+        )
+    }
+    pub fn open_profile(
+        id: &str,
+        signals: Arc<Signals>,
+        preferred: Option<u32>,
+        render: aede_audio::playback::RenderSettings,
+    ) -> Result<Self, String> {
+        render.validate()?;
+        Self::open_rate(
+            id,
+            signals,
+            render.output_rate.or(preferred),
+            render.output_rate.is_some(),
+            &render,
+        )
     }
     fn open_rate(
         id: &str,
         signals: Arc<Signals>,
         rate: Option<u32>,
         required_rate: bool,
+        settings: &aede_audio::playback::RenderSettings,
     ) -> Result<Self, String> {
         signals.processed.store(false, Ordering::Release);
         signals.short_prefill.store(false, Ordering::Release);
         signals.finished.store(false, Ordering::Release);
         signals.underrun_frames.store(0, Ordering::Relaxed);
+        signals.driver_xruns.store(0, Ordering::Relaxed);
         signals.level.store(0_f32.to_bits(), Ordering::Relaxed);
         for level in &signals.levels {
             level.store(0_f32.to_bits(), Ordering::Relaxed);
@@ -335,18 +331,21 @@ impl Output {
         let format = supported.sample_format();
         let config: StreamConfig = supported.into();
         let channels = usize::from(config.channels);
-        let (producer, mut ring) = RingBuffer::new((rate / 2) as usize);
+        let capacity_frames = settings.buffer_frames(rate)?;
+        let (producer, mut ring) = RingBuffer::new(capacity_frames);
         let consumed = Arc::new(AtomicU64::new(0));
         let failed = Arc::new(AtomicBool::new(false));
         let mut spectrum = super::spectrum::Spectrum::new(rate);
         let reset = Arc::new(super::transport::Reset::default());
         let mut transport =
-            segment_transport(rate, reset.clone(), signals.ramp_ms.load(Ordering::Acquire))?;
+            segment_transport(rate, reset.clone(), signals.ramp_ms.load(Ordering::Acquire))?
+                .with_reserve_frames(settings.prefill_frames(rate)?)?;
         let quiescence = Arc::new(transition::Quiescence::default());
         let callback_quiet = quiescence.clone();
         let control_signals = signals.clone();
         let count = consumed.clone();
         let failure = failed.clone();
+        let error_signals = signals.clone();
         macro_rules! build {
             ($sample:ty) => {
                 device.build_output_stream(
@@ -373,7 +372,12 @@ impl Output {
                             ),
                         );
                     },
-                    move |error| record_error(&failure, error.kind()),
+                    move |error| {
+                        if error.kind() == cpal::ErrorKind::Xrun {
+                            error_signals.driver_xruns.fetch_add(1, Ordering::Relaxed);
+                        }
+                        record_error(&failure, error.kind());
+                    },
                     None,
                 )
             };
@@ -397,6 +401,7 @@ impl Output {
             .play()
             .map_err(|_| "Impossible de démarrer la sortie audio.")?;
         Ok(Self {
+            capacity_frames,
             rate,
             producer,
             consumed,
@@ -412,3 +417,15 @@ impl Output {
 #[cfg(test)]
 #[path = "output_tests.rs"]
 mod tests;
+
+impl Output {
+    pub fn health(&self) -> aede_audio::integrity::OutputHealth {
+        aede_audio::integrity::OutputHealth {
+            sample_rate: self.rate,
+            capacity_frames: self.capacity_frames,
+            queued_frames: self.capacity_frames.saturating_sub(self.producer.slots()),
+            underrun_frames: self.signals.underrun_frames.load(Ordering::Acquire),
+            driver_xruns: self.signals.driver_xruns.load(Ordering::Acquire),
+        }
+    }
+}

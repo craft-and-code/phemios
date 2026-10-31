@@ -162,9 +162,12 @@ impl Voice {
         self.settings
             .prepare(
                 self.output_rate,
-                aede_audio::playback::SourceGain::AlreadyApplied {
-                    peak: self.format.as_ref().and_then(|f| f.pcm_peak),
-                },
+                self.settings.received_gain(
+                    self.format.as_ref().and_then(|f| f.pcm_peak),
+                    self.format
+                        .as_ref()
+                        .and_then(|f| f.normalization_reference_lufs),
+                )?,
             )
             .map(Some)
     }
@@ -200,10 +203,9 @@ impl Voice {
         {
             return Ok(());
         }
-        let mut p = self
-            .own
-            .take()
-            .unwrap_or_else(|| Processing::new(self.output_rate));
+        let mut p = self.own.take().unwrap_or_else(|| {
+            Processing::with_quality(self.output_rate, self.settings.render.quality)
+        });
         let mut parts = Vec::new();
         if !self.started_processing {
             let (tone, gain) = self.controls()?;
