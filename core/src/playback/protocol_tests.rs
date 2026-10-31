@@ -196,3 +196,19 @@ fn dsd_pcm_clock_changes_native_decoding_independently_of_device_rate_and_dsp() 
         .is_err()
     );
 }
+
+#[test]
+fn a_larger_buffer_does_not_request_a_different_legacy_gain_pipeline() {
+    let mut settings = super::super::dsp_settings::DspSettings::default();
+    settings.render.buffer_ms = 2000;
+    let value: serde_json::Value = serde_json::from_str(
+        &start_native("track:example", super::super::Policy::Dsp, settings, false).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(value["pcm_window_ms"], 2500);
+    assert!(
+        value.get("client_dsp").is_none(),
+        "scheduling must retain the existing source/clipping ownership"
+    );
+    assert_eq!(value["normalize"], "album");
+}
