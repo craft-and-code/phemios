@@ -3,6 +3,51 @@ import { t } from "../i18n";
 /** Labels for canonical effects controls and the generated-PCM observer. */
 export function createDspLabels() {
   return createMemo<Record<string, string>>(() => ({
+    "Playback and normalization": t("Lecture et normalisation"),
+    Normalization: t("Normalisation du profil"),
+    off: t("Désactivée"),
+    track: t("Piste"),
+    album: t("Album"),
+    standard: t("Standard"),
+    high: t("Élevée"),
+    "Loudness target (LUFS)": t("Cible de loudness (LUFS)"),
+    "Output rate (Hz)": t("Fréquence de sortie (Hz)"),
+    "Automatic device rate": t("Fréquence automatique du périphérique"),
+    "Resampling quality": t("Qualité du rééchantillonnage"),
+    "Playback reserve (ms)": t("Tampon de lecture (ms)"),
+    "Applied when playback reopens. A larger reserve increases startup and recovery latency; high quality uses more CPU only when resampling.":
+      t(
+        "Les réglages de rendu s’appliquent à la réouverture de la lecture. Un tampon accru augmente l’attente au démarrage et à la reprise ; la qualité élevée utilise davantage de CPU lors du rééchantillonnage.",
+      ),
+    "Playback integrity and reserve": t("Intégrité et tampon de lecture"),
+    "Decoded source structure": t("Structure de la source décodée"),
+    "Decoded audio frame checksums": t("Sommes de contrôle des trames audio décodées"),
+    "Original PCM MD5": t("MD5 du PCM original"),
+    "Received PCM SHA-256 before DSP": t("SHA-256 du PCM reçu avant DSP"),
+    "Queued / capacity (ms)": t("En attente / capacité (ms)"),
+    "Missing source frames / driver underruns": t(
+      "Trames sources manquantes / sous-alimentations du pilote",
+    ),
+    pending: t("En cours"),
+    verified: t("Vérifié"),
+    missing_reference: t("Référence absente"),
+    unsupported: t("Non qualifié"),
+    failed: t("Échec"),
+    partial: t("Partiel"),
+    audio_stream: t("Flux audio"),
+    image_selection: t("Programme sélectionné"),
+    epoch: t("Époque"),
+    "Integrity scopes are separate. Unsupported or missing references are not verified. Queue counters do not measure DAC output.":
+      t(
+        "Les périmètres d’intégrité sont distincts. Une preuve non qualifiée ou sans référence n’est pas vérifiée. Les compteurs ne mesurent pas la sortie du DAC.",
+      ),
+    "Source verification is unavailable for this route.": t(
+      "La vérification de source est indisponible sur ce chemin.",
+    ),
+    "No transport comparison is available for this route.": t(
+      "Aucune comparaison du transport n’est disponible sur ce chemin.",
+    ),
+
     "Crossfeed, convolution and protection": t("Crossfeed, convolution et protection"),
     "Advanced headphone crossfeed": t("Crossfeed avancé pour casque"),
     "Crossfeed preset": t("Profil de crossfeed"),

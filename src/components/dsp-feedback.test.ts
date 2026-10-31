@@ -71,3 +71,39 @@ it("clears malformed observations visibly and accepts digital silence without an
   expect(() => parseDspFeedback({ ...value, output_rms_dbfs: [NaN, 0] })).toThrow();
   expect(() => parseDspFeedback({ ...value, stage: "device" })).toThrow();
 });
+
+it("reports synchronous listener failures without escaping the observer lifecycle", async () => {
+  await createRoot(async (dispose) => {
+    const observed = createDspFeedback(
+      () => 1,
+      () => true,
+      () => {
+        throw Error("listener unavailable");
+      },
+    );
+    await Promise.resolve();
+    expect(observed.error()).toContain("listener unavailable");
+    expect(observed.value()).toBeNull();
+    dispose();
+  });
+});
+
+it("retires a rejected registration before late callbacks can revive its data", async () => {
+  await createRoot(async (dispose) => {
+    let receive: ((event: DspEvent) => void) | undefined;
+    const observed = createDspFeedback(
+      () => 1,
+      () => true,
+      (callback) => {
+        receive = callback;
+        return Promise.reject(Error("registration failed"));
+      },
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    receive?.({ request_id: 1, feedback: feedback() });
+    expect(observed.value()).toBeNull();
+    expect(observed.error()).toContain("registration failed");
+    dispose();
+  });
+});

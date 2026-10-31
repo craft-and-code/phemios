@@ -286,6 +286,7 @@ export function SettingsPlayback() {
             )}
           </p>
           <DspFeedback
+            evidence={library.player.state().playback_evidence}
             value={
               library.player.state().status === "playing"
                 ? library.player.state().dsp_feedback
