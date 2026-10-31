@@ -66,6 +66,26 @@ export function PlaybackEqualizer() {
     "Modified from import": t("Modifiée depuis l’import"),
     "Original imported controls": t("Réglages d’origine importés"),
     "AutoEq text exceeds the supported size.": t("Le texte AutoEq dépasse la taille autorisée."),
+    "Search AutoEq profiles": t("Rechercher des profils AutoEq"),
+    "Search uses the shared local cache. A missing catalogue or an explicit refresh downloads the pinned index; only Download fetches a selected correction. Apply remains separate.":
+      t(
+        "La recherche utilise le cache local commun. Un catalogue absent ou une actualisation explicite télécharge l’index de référence ; seul Télécharger récupère la correction choisie. L’application reste séparée.",
+      ),
+    Search: t("Rechercher"),
+    "Refresh catalogue": t("Actualiser le catalogue"),
+    Results: t("Résultats"),
+    "Cached catalogue": t("Catalogue en cache"),
+    "Downloaded catalogue": t("Catalogue téléchargé"),
+    "Data revision": t("Révision des données"),
+    "Prepared correction": t("Correction préparée"),
+    "Choose a correction": t("Choisir une correction"),
+    "Previous results": t("Résultats précédents"),
+    "Next results": t("Résultats suivants"),
+    "Download and preview correction": t("Télécharger et prévisualiser la correction"),
+    "Measurement variants remain distinct. Unspecified targets are not inferred from the measurement rig. Unsupported controls are refused without replacing the draft.":
+      t(
+        "Les variantes de mesures restent distinctes. Une cible absente n’est pas déduite du banc de mesure. Les réglages non pris en charge sont refusés sans remplacer le brouillon.",
+      ),
     "Global preamp preview": t("Aperçu du préampli global"),
   }));
   return (

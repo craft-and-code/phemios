@@ -2526,5 +2526,18 @@
   "Modifiée depuis l’import": "Modified from import",
   "Réglages d’origine importés": "Original imported controls",
   "Le texte AutoEq dépasse la taille autorisée.": "AutoEq text exceeds the supported size.",
-  "Aperçu du préampli global": "Global preamp preview"
+  "Aperçu du préampli global": "Global preamp preview",
+  "Rechercher des profils AutoEq": "Search AutoEq profiles",
+  "La recherche utilise le cache local commun. Un catalogue absent ou une actualisation explicite télécharge l’index de référence ; seul Télécharger récupère la correction choisie. L’application reste séparée.": "Search uses the shared local cache. A missing catalogue or an explicit refresh downloads the pinned index; only Download fetches a selected correction. Apply remains separate.",
+  "Actualiser le catalogue": "Refresh catalogue",
+  "Résultats": "Results",
+  "Catalogue en cache": "Cached catalogue",
+  "Catalogue téléchargé": "Downloaded catalogue",
+  "Révision des données": "Data revision",
+  "Correction préparée": "Prepared correction",
+  "Choisir une correction": "Choose a correction",
+  "Résultats précédents": "Previous results",
+  "Résultats suivants": "Next results",
+  "Télécharger et prévisualiser la correction": "Download and preview correction",
+  "Les variantes de mesures restent distinctes. Une cible absente n’est pas déduite du banc de mesure. Les réglages non pris en charge sont refusés sans remplacer le brouillon.": "Measurement variants remain distinct. Unspecified targets are not inferred from the measurement rig. Unsupported controls are refused without replacing the draft."
 }
