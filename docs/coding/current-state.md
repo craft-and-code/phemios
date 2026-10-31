@@ -1,5 +1,9 @@
 # Phémios — Current state
 
+## Shared live filters, width gestures and output estimates
+
+Q width endpoints use Aède’s parameter-space operations and the same cancellable canonical gesture controller. Compatible EQ/FIR/crossfeed changes use shared prepared 20 ms transitions, retaining source gain and one final protector. Profile ownership tokens avoid per-tick IR adaptation; seek/reset reapplies the current target. Source/clock/protection changes retain explicit reopen semantics. The output-health observer forwards the shared CPAL driver scheduling estimate and callback block independently of software queues and acoustic latency. The shared SDK exposes original FLAC/RIFF PCM WAV32 reading; the client transport remains f32le. No App is rebuilt.
+
 ## Shared renderer integrity and scheduling
 
 Native playback retains the legacy source gain/normalization pipeline when only the software buffer or equivalent output scheduling changes. Its protocol regression exercises the shared profile decision. Aède owns queue reserve admission, expected SHA-256 validation and local PCM/loudness cache provenance; there is no client copy. The canonical DSP observer reports a retired listener’s cleanup failure without leaking a rejected promise or changing the successor observer. Source-only gates and native metadata checks do not rebuild an App or its embedded engine.
