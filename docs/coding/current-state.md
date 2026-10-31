@@ -1,5 +1,7 @@
 # Phémios — Current state
 
+The pinned SDK now also owns exact output representations and integer sessions; the former core API re-exports those same types. Its ExactReceiver shares packet validation, session-sized splitting and terminal submission failure. Native client conformance checks preserve 32-bit low bits through that public bridge; the selected hardware output remains the existing float route until the shared native exact player is qualified. No App is rebuilt.
+
 ## Shared integer wire SDK and explicit output boundary
 
 Aède’s pinned SDK now supplies the optional original-depth s32le_v1 transport: one descriptor/framing/sequence/hash implementation, with fresh stream identity and source-range coverage. The native core enables that shared receive-only feature; it does not implement a second integer codec. Its selected output remains f32 DSP until the shared exact player/native backend is qualified. The legacy float-format admission refuses an integer descriptor even with conflicting float encoding, so it cannot interpret that route as mixer PCM. Source-only gates and native metadata checks leave Apps and embedded engines unbuilt.
