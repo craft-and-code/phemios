@@ -19,6 +19,7 @@ struct Mixer<'a> {
     client: &'a Client,
     processing: Processing,
     post: Option<super::post_processing::Post>,
+    filter_token: Option<Arc<()>>,
     delivered: u64,
     last_source: Option<usize>,
     next_token: usize,
@@ -48,6 +49,30 @@ impl Mixer<'_> {
         )
     }
     fn tick(&mut self) -> Result<(), String> {
+        let requested = {
+            let state = self.state.lock().map_err(|_| "État audio indisponible.")?;
+            if self
+                .filter_token
+                .as_ref()
+                .is_some_and(|token| Arc::ptr_eq(token, &state.dsp_token))
+            {
+                None
+            } else {
+                Some((state.dsp_token.clone(), state.dsp.clone()))
+            }
+        };
+        if let Some((token, desired)) = requested {
+            if let Some(post) = &mut self.post
+                && let Some(effects) = self
+                    .current
+                    .settings
+                    .live_filters(&desired, self.output.rate)?
+                && &effects != post.active_profile()
+            {
+                post.transition_to(effects)?;
+            }
+            self.filter_token = Some(token);
+        }
         let consumed = self.output.consumed.load(Ordering::Relaxed);
         if consumed != self.last_consumed {
             self.progress = Instant::now();
@@ -275,6 +300,7 @@ impl Mixer<'_> {
             Processing::with_quality(self.output.rate, self.current.settings.render.quality);
         if let Some(post) = &self.post {
             self.last_source = None;
+            self.filter_token = None;
             self.post = Some(super::post_processing::Post::new(
                 self.output.rate,
                 post.profile().clone(),
@@ -411,6 +437,7 @@ impl Mixer<'_> {
                             .profile()
                             .clone();
                         self.last_source = None;
+                        self.filter_token = None;
                         self.post = Some(super::post_processing::Post::new(
                             self.output.rate,
                             profile,
@@ -615,6 +642,7 @@ pub(super) fn stream(
         signals,
         processing: Processing::with_quality(output.rate, current.settings.render.quality),
         post,
+        filter_token: None,
         delivered: 0,
         last_source: None,
         next_token: 1,

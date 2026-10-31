@@ -22,8 +22,17 @@ impl Player {
             if state.pending_impulse != Some(ticket) {
                 return Err("Sélection de réponse impulsionnelle annulée.".into());
             }
+            if let Some(observation) = state.diagnostics {
+                let mut profile = state.dsp.clone();
+                profile.effects.impulse = Some(impulse.clone());
+                profile
+                    .effects
+                    .filter_bound(observation.sample_rate)
+                    .map_err(|e| e.to_string())?;
+            }
             state.pending_impulse = None;
             state.dsp.effects.impulse = Some(impulse);
+            state.invalidate_dsp();
         }
         self.snapshot()
     }

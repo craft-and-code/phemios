@@ -102,6 +102,7 @@ struct State {
     repeat: &'static str,
     crossfade_ms: u64,
     dsp: dsp_settings::DspSettings,
+    dsp_token: Arc<()>,
     assume_alac_layout: bool,
     dsd_pcm_rate: Option<u32>,
     pending_impulse: Option<u64>,
@@ -115,6 +116,9 @@ struct State {
     protected: Vec<usize>,
 }
 impl State {
+    fn invalidate_dsp(&mut self) {
+        self.dsp_token = Arc::new(());
+    }
     fn clear_selection(&mut self) {
         *self = State {
             status: "idle",
@@ -123,6 +127,7 @@ impl State {
             repeat: self.repeat,
             crossfade_ms: self.crossfade_ms,
             dsp: self.dsp.clone(),
+            dsp_token: self.dsp_token.clone(),
             assume_alac_layout: self.assume_alac_layout,
             dsd_pcm_rate: self.dsd_pcm_rate,
             error: std::mem::take(&mut self.error),
@@ -479,6 +484,7 @@ impl Player {
             return update(&self.state, |s| {
                 s.pending_impulse = None;
                 s.dsp.effects.impulse = None;
+                s.invalidate_dsp();
             });
         }
         if action == "ramp_ms" {
@@ -521,7 +527,19 @@ impl Player {
             } else {
                 dsp_settings::DspSettings::parse(&value)?
             };
+            if let Some(observation) = state.diagnostics
+                && profile
+                    .render
+                    .output_rate
+                    .is_none_or(|rate| rate == observation.sample_rate)
+            {
+                profile
+                    .effects
+                    .filter_bound(observation.sample_rate)
+                    .map_err(|e| e.to_string())?;
+            }
             state.dsp = profile;
+            state.invalidate_dsp();
             return Ok(());
         }
         if action == "mute" {
