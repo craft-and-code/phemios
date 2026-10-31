@@ -107,3 +107,33 @@ it("retires a rejected registration before late callbacks can revive its data", 
     dispose();
   });
 });
+
+it("reports cleanup failures without replacing the successor observer or leaking rejections", async () => {
+  const failure = Error("listener already removed");
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    await createRoot(async (dispose) => {
+      const [owner, setOwner] = createSignal(1);
+      const observed = createDspFeedback(
+        owner,
+        () => true,
+        async () => {
+          const id = owner();
+          return () => {
+            if (id === 1) throw failure;
+          };
+        },
+      );
+      await Promise.resolve();
+      setOwner(2);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(warning).toHaveBeenCalledWith(expect.any(String), failure);
+      expect(observed.error()).toBe("");
+      expect(observed.value()).toBeNull();
+      dispose();
+    });
+  } finally {
+    warning.mockRestore();
+  }
+});
