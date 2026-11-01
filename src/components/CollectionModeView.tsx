@@ -1,178 +1,82 @@
-import { createEffect, createSignal, createUniqueId, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, Show } from "solid-js";
 import { Icon } from "./Icon";
 import { Feedback } from "./Feedback";
+import { ConfirmationDialog } from "./ConfirmationDialog";
 import { t } from "../i18n";
-/** One labelled mode badge reveals secondary actions, keeping a single creation entry point. */
+/** Mode is informational; explicit editing actions require confirmation before changing membership. */
 export function CollectionModeView(props: {
   name: string;
   kind: "smart" | "manual";
   count?: number | undefined;
   canRestore: boolean;
+  editing: boolean;
   disabled: boolean;
   disabledReason?: string | undefined;
   busy: boolean;
   error: string;
   onFreeze: () => void;
-  onEdit: () => void;
   onRestore: () => void;
 }) {
-  let container: HTMLDivElement | undefined;
-  let trigger: HTMLButtonElement | undefined;
-  let restoreAction: HTMLButtonElement | undefined;
-  let restoreStart: HTMLButtonElement | undefined;
-  const id = createUniqueId();
-  const [open, setOpen] = createSignal(false),
-    [restore, setRestore] = createSignal(false);
-  const label = () => (props.kind === "manual" ? t("Manuelle") : t("Intelligente"));
-  const close = (focus = false) => {
-    setOpen(false);
-    setRestore(false);
-    if (focus) trigger?.focus();
+  const [intent, setIntent] = createSignal<"freeze" | "restore">();
+  let action: HTMLButtonElement | undefined;
+  const close = () => {
+    setIntent(undefined);
+    action?.focus();
   };
   createEffect(() => {
-    if (restore()) restoreAction?.focus();
-  });
-  createEffect(() => {
-    if (!open()) return;
-    const outside = (event: PointerEvent) => {
-      if (!container?.contains(event.target as Node)) close();
-    };
-    document.addEventListener("pointerdown", outside, true);
-    onCleanup(() => document.removeEventListener("pointerdown", outside, true));
+    if (!props.editing || props.disabled || props.busy) setIntent(undefined);
   });
   return (
-    <div
-      class="collection-mode"
-      title={props.disabledReason}
-      ref={(value) => {
-        container = value;
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && open()) {
-          event.stopPropagation();
-          close();
-          trigger?.focus();
-        }
-      }}
-    >
-      <button
-        type="button"
-        class="collection-kind"
-        aria-label={t("Mode de {0} : {1}", props.name, label())}
-        aria-expanded={open()}
-        aria-controls={id}
-        aria-busy={props.busy || undefined}
-        disabled={props.disabled || props.busy}
-        onClick={() => {
-          setRestore(false);
-          setOpen(!open());
-        }}
-        ref={(value) => {
-          trigger = value;
-        }}
-      >
+    <div class="collection-mode" title={props.disabledReason}>
+      <span class="collection-kind" data-kind={props.kind}>
         <Icon name={props.kind === "manual" ? "folder" : "sparkles"} />
-        {label()}
-        <Icon name="chevron-down" />
-      </button>
-      <Show when={props.kind === "smart"}>
+        {props.kind === "manual" ? t("Manuelle") : t("Intelligente")}
+      </span>
+      <Show when={props.editing && (props.kind === "smart" || props.canRestore)}>
         <button
           type="button"
           class="collection-freeze-action"
-          aria-label={t("Figer la collection {0}", props.name)}
-          title={props.disabledReason || t("Figer les résultats actuels")}
-          disabled={props.disabled || props.busy}
-          aria-busy={props.busy || undefined}
-          onClick={() => {
-            close(true);
-            props.onFreeze();
+          ref={(value) => {
+            action = value;
           }}
+          aria-label={
+            props.kind === "smart"
+              ? t("Figer la collection {0}", props.name)
+              : t("Réactiver la règle de {0}", props.name)
+          }
+          title={props.disabledReason}
+          disabled={props.disabled || props.busy}
+          onClick={() => setIntent(props.kind === "smart" ? "freeze" : "restore")}
         >
-          <Icon name="snowflake" />
-          {t("Figer")}
+          <Icon name={props.kind === "smart" ? "snowflake" : "refresh"} />
+          {props.kind === "smart" ? t("Figer") : t("Réactiver la règle")}
         </button>
       </Show>
-      <Show when={open()}>
-        <div
-          id={id}
-          class="collection-mode-options"
-          role="group"
-          aria-label={t("Mode de la collection")}
-        >
-          <Show
-            when={props.kind === "smart"}
-            fallback={
-              <>
-                <p>{t("Contenu choisi manuellement. Aucun ajout automatique.")}</p>
-                <Show when={props.count !== undefined}>
-                  <small>{t("{0} pistes enregistrées", props.count ?? 0)}</small>
-                </Show>
-                <button
-                  type="button"
-                  onClick={() => {
-                    close(true);
-                    props.onEdit();
-                  }}
-                >
-                  {t("Modifier le contenu")}
-                </button>
-                <Show when={props.canRestore}>
-                  <Show
-                    when={restore()}
-                    fallback={
-                      <button
-                        type="button"
-                        ref={(element) => {
-                          restoreStart = element;
-                        }}
-                        onClick={() => setRestore(true)}
-                      >
-                        {t("Réactiver la règle d’origine…")}
-                      </button>
-                    }
-                  >
-                    <p>{t("La règle remplacera vos ajustements manuels. Continuer ?")}</p>
-                    <button
-                      type="button"
-                      ref={(element) => {
-                        restoreAction = element;
-                      }}
-                      onClick={() => {
-                        close(true);
-                        props.onRestore();
-                      }}
-                    >
-                      {t("Réactiver la règle")}
-                    </button>
-                    <button
-                      type="button"
-                      class="quiet"
-                      onClick={() => {
-                        setRestore(false);
-                        queueMicrotask(() => restoreStart?.focus());
-                      }}
-                    >
-                      {t("Annuler")}
-                    </button>
-                  </Show>
-                </Show>
-              </>
+      <Show when={intent()}>
+        {(held) => (
+          <ConfirmationDialog
+            title={
+              held() === "freeze"
+                ? t("Figer la collection « {0} » ?", props.name)
+                : t("Réactiver la règle de « {0} » ?", props.name)
             }
-          >
-            <p>{t("Le contenu suit automatiquement les critères enregistrés.")}</p>
-            <button
-              type="button"
-              onClick={() => {
-                close(true);
-                props.onEdit();
-              }}
-            >
-              {t("Modifier la règle")}
-            </button>
-
-            <small>{t("La règle sera conservée pour pouvoir la réactiver.")}</small>
-          </Show>
-        </div>
+            description={
+              held() === "freeze"
+                ? t(
+                    "Les pistes actuelles seront conservées. La règle d’origine pourra être réactivée.",
+                  )
+                : t("La règle remplacera vos ajustements manuels. Continuer ?")
+            }
+            confirmLabel={held() === "freeze" ? t("Figer") : t("Réactiver la règle")}
+            onCancel={close}
+            onConfirm={() => {
+              const operation = held();
+              close();
+              if (operation === "freeze") props.onFreeze();
+              else props.onRestore();
+            }}
+          />
+        )}
       </Show>
       <Feedback error persistent message={props.error} />
     </div>

@@ -7,6 +7,7 @@ import {
   editCollectionDefinition,
   type CollectionSummary,
 } from "../library/collection-content";
+import { projectRule } from "../library/query-editor";
 import { CollectionEditView } from "./CollectionEditView";
 import { ManualCollectionDialog } from "./ManualCollectionDialog";
 import { Feedback } from "./Feedback";
@@ -84,6 +85,30 @@ export function CollectionEditor(props: {
             if (current()) setBusy(false);
           }
         }
+        async function advanced() {
+          if (!writable() || !owner || busy()) return;
+          setBusy(true);
+          setError("");
+          try {
+            const projection = await projectRule(
+              { expression: expression() },
+              source,
+              owner,
+              current,
+            );
+            if (current() && projection) {
+              library.advancedSearch.editCollection(
+                { row: row(), name: name(), source, owner },
+                projection,
+              );
+              window.location.hash = "/advanced-search";
+            }
+          } catch (failure) {
+            if (current()) setError(failure instanceof Error ? failure.message : String(failure));
+          } finally {
+            if (current()) setBusy(false);
+          }
+        }
         return (
           <CollectionEditView
             name={name()}
@@ -94,6 +119,7 @@ export function CollectionEditor(props: {
             onName={setName}
             onExpression={setExpression}
             onSave={() => void save()}
+            onAdvanced={() => void advanced()}
             onClose={() => props.onClose(row())}
           >
             <Show when={row().kind === "manual" && owner}>

@@ -1,5 +1,7 @@
 # Phémios — Current state
 
+Preferences now reuse the canonical themed selectors and centred, clickable checkbox rows throughout the App and shared DSP controls. EQ/AutoEq opens with its current profile; equal owner/availability values retain pending edits through telemetry refreshes. Collection mode is informational, pencil editing exposes confirmed freeze/restore and Aède-backed graphical rule editing updates the same ID/revision. Shared form-button focus uses the existing border, and badge text is not selectable. Source-only checks leave Apps and embedded engines unbuilt. See [collection editing](../design/collection-menus.md#manual-membership-and-one-creation-entry-point) and [component verification](../components/README.md).
+
 Explicit speaker masks are now validated on mono/stereo fallback as well as multichannel formats. Contradictory or malformed positions cannot silently become canonical stereo; legacy omitted mono/stereo masks remain compatible.
 
 Speaker-layout group completion now resumes the live queue after cleanup, preserving intervening removals, reordering and repeat policy. Captured source profiles retain original IR resources across device-clock negotiation instead of resampling an already adapted filter. Targeted regressions cover queue cleanup and actual eight-channel FIR output.

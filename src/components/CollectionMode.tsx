@@ -18,8 +18,8 @@ export function CollectionMode(props: {
     member_count?: number;
     can_restore_rule?: boolean;
   };
+  editing: boolean;
   onChanged: () => void;
-  onEdit: () => void;
 }) {
   const library = useLibrary();
   const [updated, setUpdated] = createSignal<CollectionSummary>(),
@@ -34,7 +34,12 @@ export function CollectionMode(props: {
     owner = library.session();
   const current = () => alive && source === library.source() && owner === library.session();
   const writable = () =>
-    current() && !!owner && owner.account.role !== "auditor" && !!row().kind && !!row().revision;
+    props.editing &&
+    current() &&
+    !!owner &&
+    owner.account.role !== "auditor" &&
+    !!row().kind &&
+    !!row().revision;
   createEffect(() => {
     if (!current()) {
       setError("");
@@ -66,6 +71,7 @@ export function CollectionMode(props: {
   return (
     <>
       <CollectionModeView
+        editing={props.editing}
         name={row().name}
         kind={row().kind ?? "smart"}
         count={row().member_count}
@@ -82,14 +88,6 @@ export function CollectionMode(props: {
         error={error()}
         onFreeze={() => void mode("freeze")}
         onRestore={() => void mode("automatic")}
-        onEdit={() => {
-          try {
-            collectionSummary(row());
-            if (writable()) props.onEdit();
-          } catch (failure) {
-            setError(failure instanceof Error ? failure.message : String(failure));
-          }
-        }}
       />
     </>
   );

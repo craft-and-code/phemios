@@ -9,16 +9,15 @@ const meta = {
     name: "Northern Lights",
     kind: "smart",
     canRestore: false,
+    editing: true,
     disabled: false,
     busy: false,
     error: "",
     onFreeze: () => {},
-    onEdit: () => {},
     onRestore: () => {},
   },
   render: (args) => {
-    const [kind, setKind] = createSignal(args.kind),
-      [edited, setEdited] = createSignal(false);
+    const [kind, setKind] = createSignal(args.kind);
     return (
       <section
         style={{
@@ -35,9 +34,7 @@ const meta = {
           canRestore={kind() === "manual"}
           onFreeze={() => setKind("manual")}
           onRestore={() => setKind("smart")}
-          onEdit={() => setEdited(true)}
         />
-        <output>{edited() ? "Editor requested" : ""}</output>
       </section>
     );
   },
@@ -46,41 +43,35 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const FreezeAndRestore: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(
-      canvas.getByRole("button", { name: "Figer la collection Northern Lights" }),
+      page.getByRole("button", { name: "Figer la collection Northern Lights" }),
     );
-    await expect(
-      canvas.queryByRole("button", { name: "Figer la collection Northern Lights" }),
-    ).toBeNull();
-    const manual = canvas.getByRole("button", { name: "Mode de Northern Lights : Manuelle" });
-    await expect(manual).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(manual);
-    await userEvent.click(canvas.getByRole("button", { name: "Réactiver la règle d’origine…" }));
-    await expect(
-      canvas.getByText("La règle remplacera vos ajustements manuels. Continuer ?"),
-    ).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Réactiver la règle" })).toHaveFocus();
-    await userEvent.click(canvas.getByRole("button", { name: "Annuler" }));
-    await expect(manual).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Réactiver la règle d’origine…" }));
-    await userEvent.click(canvas.getByRole("button", { name: "Réactiver la règle" }));
-    await expect(
-      canvas.getByRole("button", { name: "Mode de Northern Lights : Intelligente" }),
-    ).toBeVisible();
+    await expect(page.getByText("Intelligente")).toBeVisible();
+    expect(getComputedStyle(page.getByText("Intelligente")).userSelect).toBe("none");
+    let dialog = page.getByRole("alertdialog");
+    await expect(within(dialog).getByRole("button", { name: "Annuler" })).toHaveFocus();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Annuler" }));
+    await expect(page.getByText("Intelligente")).toBeVisible();
+    expect(getComputedStyle(page.getByText("Intelligente")).userSelect).toBe("none");
+    await userEvent.click(
+      page.getByRole("button", { name: "Figer la collection Northern Lights" }),
+    );
+    dialog = page.getByRole("alertdialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Figer" }));
+    await expect(page.getByText("Manuelle")).toBeVisible();
+    expect(getComputedStyle(page.getByText("Manuelle")).userSelect).toBe("none");
+    await userEvent.click(
+      page.getByRole("button", { name: "Réactiver la règle de Northern Lights" }),
+    );
+    dialog = page.getByRole("alertdialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Réactiver la règle" }));
+    await expect(page.getByText("Intelligente")).toBeVisible();
+    expect(getComputedStyle(page.getByText("Intelligente")).userSelect).toBe("none");
+    canvasElement.dataset.uiChecked = "passed";
   },
 };
-export const Manual: Story = {
-  args: { kind: "manual", canRestore: true },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(
-      canvas.getByRole("button", { name: "Mode de Northern Lights : Manuelle" }),
-    );
-    await userEvent.click(canvas.getByRole("button", { name: "Modifier le contenu" }));
-    await expect(canvas.getByRole("status")).toHaveTextContent("Editor requested");
-  },
-};
+export const Manual: Story = { args: { kind: "manual", canRestore: true } };
 export const ReadOnly: Story = { args: { kind: "manual", disabled: true } };
 export const Failure: Story = {
   args: { error: "The collection changed; refresh before editing." },
@@ -89,7 +80,7 @@ export const Failure: Story = {
 export const UnsupportedEngine: Story = {
   args: { kind: "smart", disabled: true, disabledReason: "Mettez à jour puis redémarrez Aède." },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(canvasElement.ownerDocument.body);
     const freeze = canvas.getByRole("button", { name: "Figer la collection Northern Lights" });
     await expect(freeze).toBeVisible();
     await expect(freeze).toBeDisabled();

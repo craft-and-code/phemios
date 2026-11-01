@@ -416,7 +416,7 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
                   mode={
                     <CollectionMode
                       row={row}
-                      onEdit={() => setEditedCollection(row.id ?? "")}
+                      editing={!!row.id && editedCollection() === row.id}
                       onChanged={() => void refetch()}
                     />
                   }

@@ -412,6 +412,7 @@ fn allowed(method: &str, path: &str) -> bool {
             matches!(
                 path,
                 "/api/me/v1/achievements"
+                    | "/api/me/v1/search/editor"
                     | "/api/me/v1/parental/lease"
                     | "/api/me/v1/background-priority"
                     | "/api/admin/v1/network-audio/discover"

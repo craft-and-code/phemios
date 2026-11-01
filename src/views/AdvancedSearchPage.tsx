@@ -1,4 +1,7 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { VisualRuleEditor } from "../components/VisualRuleEditor";
+import { projectRule } from "../library/query-editor";
+import { saveCollectionSearch } from "../library/collection-search";
+import { createMemo, createSignal, onCleanup, For, Show } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
@@ -17,7 +20,42 @@ import { Icon } from "../components/Icon";
 export function AdvancedSearchPage() {
   const library = useLibrary(),
     { criteria, setCriteria, submitted, offset, setOffset } = library.advancedSearch,
-    [error, setError] = createSignal("");
+    [error, setError] = createSignal(""),
+    [editingBusy, setEditingBusy] = createSignal(false);
+  let alive = true;
+  onCleanup(() => {
+    alive = false;
+  });
+  const edit = library.advancedSearch.collection;
+  const projection = library.advancedSearch.projection;
+  const currentEdit =
+    (held: NonNullable<ReturnType<typeof edit>>, document = projection()?.document) =>
+    () =>
+      alive &&
+      edit() === held &&
+      projection()?.document === document &&
+      (held.target.source === "local" ? library.localSession() : library.serverSession()) ===
+        held.target.owner;
+  async function updateCollection() {
+    const held = edit(),
+      draft = projection();
+    if (!held || !draft || editingBusy()) return;
+    const current = currentEdit(held, draft.document);
+    setEditingBusy(true);
+    setError("");
+    try {
+      const saved = await saveCollectionSearch(held.target, draft.document, current);
+      if (saved && current()) {
+        library.advancedSearch.reset();
+        window.location.hash = "/collections";
+      }
+    } catch (failure) {
+      if (current()) setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      if (alive) setEditingBusy(false);
+    }
+  }
+
   const text = (field: string, value: string) =>
     setCriteria((old) => ({ ...old, text: { ...old.text, [field]: value } }));
   const bound = (field: string, index: number, value: string) =>
@@ -26,7 +64,29 @@ export function AdvancedSearchPage() {
       bounds[index] = value;
       return { ...old, ranges: { ...old.ranges, [field]: bounds } };
     });
-  function submit() {
+  async function submit() {
+    const held = edit(),
+      draft = projection();
+    if (held && draft) {
+      if (editingBusy()) return;
+      const current = currentEdit(held, draft.document);
+      setEditingBusy(true);
+      setError("");
+      try {
+        const compiled = await projectRule(
+          { document: draft.document },
+          held.target.source,
+          held.target.owner,
+          current,
+        );
+        if (compiled && current()) library.advancedSearch.submit(compiled.expression);
+      } catch (failure) {
+        if (current()) setError(failure instanceof Error ? failure.message : String(failure));
+      } finally {
+        if (alive) setEditingBusy(false);
+      }
+      return;
+    }
     try {
       library.advancedSearch.submit(advancedExpression(criteria()));
       setError("");
@@ -36,7 +96,9 @@ export function AdvancedSearchPage() {
   }
   const reader = createMemo(() => {
     const saved = submitted(),
-      sources = library.trackSources();
+      sources = library
+        .trackSources()
+        .filter((source) => !edit() || source.source === edit()!.target.source);
     if (!saved || !sources.length) return;
     const owners = { local: library.localSession(), server: library.serverSession() };
     return combinedTrackReader(sources, (source, at, admitted) =>
@@ -133,130 +195,185 @@ export function AdvancedSearchPage() {
       <Show when={!library.trackSources().length}>
         <p class="notice account-notice">{t("Connectez Aède pour consulter toutes les pistes.")}</p>
       </Show>
+      <Show when={edit()}>
+        {(held) => (
+          <div class="collection-search-heading">
+            <h2>{t("Modifier la collection « {0} »", held().target.name)}</h2>
+            <p>
+              {t(
+                "Les critères ci-dessous proviennent de la règle enregistrée. Mettre à jour conserve la même collection.",
+              )}
+            </p>
+          </div>
+        )}
+      </Show>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
-        <div class="advanced-search-fields">
-          <fieldset class="settings-card">
-            <legend>{t("Catalogue")}</legend>
-            <div class="settings-field-grid">
-              {field("title", "Titre")}
-              {field("artist", "Artiste")}
-              {field("album", "Album")}
-              {field("albumartist", "Artiste d’album")}
-              {range("year", "Année")}
-              {field("genre", "Genre")}
-              {field("label", "Label")}
-              {field("work", "Œuvre")}
-              {field("composer", "Compositeur")}
-              {field("performer", "Interprète")}
-              {field("instrument", "Instrument")}
-              {field("comment", "Commentaire du fichier")}
-              {flag("compilation", "Compilation")}
-            </div>
-          </fieldset>
-          <fieldset class="settings-card">
-            <legend>{t("Fichiers audio")}</legend>
-            <div class="choices formats">
-              <For each={["flac", "wav", "aiff", "mp3", "mp4", "ogg", "wv", "ape"]}>
-                {(format) => (
-                  <button
-                    type="button"
-                    aria-pressed={criteria().formats.includes(format)}
-                    onClick={() =>
-                      setCriteria((old) => ({
-                        ...old,
-                        formats: old.formats.includes(format)
-                          ? old.formats.filter((v) => v !== format)
-                          : [...old.formats, format],
-                      }))
-                    }
-                  >
-                    {format.toUpperCase()}
-                  </button>
-                )}
-              </For>
-            </div>
-            <div class="settings-field-grid">
-              {range("samplerate", "Fréquence · Hz")}
-              {range("bitdepth", "Profondeur · bits")}
-              {range("channels", "Canaux")}
-              {range("bitrate", "Débit · kb/s")}
-              {range("duration", "Durée · secondes")}
-              {range("size", "Taille · Mio")}
-              {field("path", "Chemin du fichier")}
-              {flag("lossless", "Sans perte")}
-            </div>
-          </fieldset>
-          <fieldset class="settings-card">
-            <legend>{t("Vos annotations")}</legend>
-            <div class="choices annotation-scope">
-              <For
-                each={
-                  [
-                    ["any", "Tous les niveaux"],
-                    ["artist", "Artiste"],
-                    ["album", "Album"],
-                    ["track", "Piste"],
-                  ] as const
-                }
-              >
-                {([value, caption]) => (
-                  <button
-                    type="button"
-                    aria-pressed={criteria().scope === value}
-                    onClick={() =>
-                      setCriteria((old) => ({ ...old, scope: value as SearchCriteria["scope"] }))
-                    }
-                  >
-                    {t(caption)}
-                  </button>
-                )}
-              </For>
-            </div>
-            <div class="settings-field-grid">
-              <div>
-                <span class="search-field-label">{t("Note minimale")}</span>
-                <StarRating
-                  value={Number(criteria().ranges.rating?.[0]) || null}
-                  label={t("Note minimale")}
-                  onChange={(value) => bound("rating", 0, value ? String(value) : "")}
-                />
+        <Show
+          when={edit() && projection()}
+          fallback={
+            <>
+              {" "}
+              <div class="advanced-search-fields">
+                <fieldset class="settings-card">
+                  <legend>{t("Catalogue")}</legend>
+                  <div class="settings-field-grid">
+                    {field("title", "Titre")}
+                    {field("artist", "Artiste")}
+                    {field("album", "Album")}
+                    {field("albumartist", "Artiste d’album")}
+                    {range("year", "Année")}
+                    {field("genre", "Genre")}
+                    {field("label", "Label")}
+                    {field("work", "Œuvre")}
+                    {field("composer", "Compositeur")}
+                    {field("performer", "Interprète")}
+                    {field("instrument", "Instrument")}
+                    {field("comment", "Commentaire du fichier")}
+                    {flag("compilation", "Compilation")}
+                  </div>
+                </fieldset>
+                <fieldset class="settings-card">
+                  <legend>{t("Fichiers audio")}</legend>
+                  <div class="choices formats">
+                    <For each={["flac", "wav", "aiff", "mp3", "mp4", "ogg", "wv", "ape"]}>
+                      {(format) => (
+                        <button
+                          type="button"
+                          aria-pressed={criteria().formats.includes(format)}
+                          onClick={() =>
+                            setCriteria((old) => ({
+                              ...old,
+                              formats: old.formats.includes(format)
+                                ? old.formats.filter((v) => v !== format)
+                                : [...old.formats, format],
+                            }))
+                          }
+                        >
+                          {format.toUpperCase()}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                  <div class="settings-field-grid">
+                    {range("samplerate", "Fréquence · Hz")}
+                    {range("bitdepth", "Profondeur · bits")}
+                    {range("channels", "Canaux")}
+                    {range("bitrate", "Débit · kb/s")}
+                    {range("duration", "Durée · secondes")}
+                    {range("size", "Taille · Mio")}
+                    {field("path", "Chemin du fichier")}
+                    {flag("lossless", "Sans perte")}
+                  </div>
+                </fieldset>
+                <fieldset class="settings-card">
+                  <legend>{t("Vos annotations")}</legend>
+                  <div class="choices annotation-scope">
+                    <For
+                      each={
+                        [
+                          ["any", "Tous les niveaux"],
+                          ["artist", "Artiste"],
+                          ["album", "Album"],
+                          ["track", "Piste"],
+                        ] as const
+                      }
+                    >
+                      {([value, caption]) => (
+                        <button
+                          type="button"
+                          aria-pressed={criteria().scope === value}
+                          onClick={() =>
+                            setCriteria((old) => ({
+                              ...old,
+                              scope: value as SearchCriteria["scope"],
+                            }))
+                          }
+                        >
+                          {t(caption)}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                  <div class="settings-field-grid">
+                    <div>
+                      <span class="search-field-label">{t("Note minimale")}</span>
+                      <StarRating
+                        value={Number(criteria().ranges.rating?.[0]) || null}
+                        label={t("Note minimale")}
+                        onChange={(value) => bound("rating", 0, value ? String(value) : "")}
+                      />
+                    </div>
+                    <div>
+                      <span class="search-field-label">{t("Note maximale")}</span>
+                      <StarRating
+                        value={Number(criteria().ranges.rating?.[1]) || null}
+                        label={t("Note maximale")}
+                        onChange={(value) => bound("rating", 1, value ? String(value) : "")}
+                      />
+                    </div>
+                    {field("tag", "Tags · séparés par des virgules")}
+                    {field("note", "Note personnelle")}
+                    {range("played", "Nombre d’écoutes")}
+                    {flag("favourite", "Favoris")}
+                  </div>
+                </fieldset>
               </div>
-              <div>
-                <span class="search-field-label">{t("Note maximale")}</span>
-                <StarRating
-                  value={Number(criteria().ranges.rating?.[1]) || null}
-                  label={t("Note maximale")}
-                  onChange={(value) => bound("rating", 1, value ? String(value) : "")}
-                />
-              </div>
-              {field("tag", "Tags · séparés par des virgules")}
-              {field("note", "Note personnelle")}
-              {range("played", "Nombre d’écoutes")}
-              {flag("favourite", "Favoris")}
-            </div>
-          </fieldset>
-        </div>
+            </>
+          }
+        >
+          {(value) => (
+            <VisualRuleEditor
+              value={value().document.root}
+              schema={value()}
+              disabled={editingBusy()}
+              onChange={library.advancedSearch.setRule}
+            />
+          )}
+        </Show>
         <div class="advanced-search-actions">
           <button
             type="button"
+            disabled={editingBusy()}
             onClick={() => {
-              library.advancedSearch.reset();
+              if (edit()) library.advancedSearch.resetCollectionDraft();
+              else library.advancedSearch.reset();
               setError("");
             }}
           >
             {t("Réinitialiser")}
           </button>
+          <Show when={edit()}>
+            <button
+              type="button"
+              disabled={editingBusy()}
+              onClick={() => {
+                library.advancedSearch.reset();
+                window.location.hash = "/collections";
+              }}
+            >
+              {t("Annuler la modification")}
+            </button>
+            <ActionButton
+              type="button"
+              class="primary"
+              busy={editingBusy()}
+              icon="check"
+              onClick={() => void updateCollection()}
+            >
+              {t("Mettre à jour la collection")}
+            </ActionButton>
+          </Show>
           <ActionButton
             type="submit"
             class="primary"
             icon="search"
             busy={resultRead.loading()}
-            disabled={!library.trackSources().length}
+            disabled={!library.trackSources().length || editingBusy()}
           >
             {t("Rechercher")}
           </ActionButton>
@@ -290,10 +407,12 @@ export function AdvancedSearchPage() {
                   <Icon name="next" />
                 </button>
               </div>
-              <SelectionCollection
-                expression={submitted()!.expression}
-                disabled={!results()!.total}
-              />
+              <Show when={!edit()}>
+                <SelectionCollection
+                  expression={submitted()!.expression}
+                  disabled={!results()!.total}
+                />
+              </Show>
             </div>
             <For each={results()!.unavailable}>
               {(issue) => <Feedback error message={issue.error} />}

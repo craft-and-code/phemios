@@ -1,3 +1,4 @@
+import type { CollectionSearchTarget, RuleProjection, RuleNode } from "./query-editor";
 import { batch, createMemo, createEffect, createSignal, on } from "solid-js";
 import { blankSearch } from "./advanced-search";
 import { combinedTrackReader } from "./combined-tracks";
@@ -6,6 +7,11 @@ export type SearchResult = Awaited<ReturnType<ReturnType<typeof combinedTrackRea
 export function createRetainedSearch(scope: () => string) {
   const identity = createMemo(scope);
   const [criteria, setCriteria] = createSignal(blankSearch());
+  const [collection, setCollection] = createSignal<{
+    target: CollectionSearchTarget;
+    initial: RuleProjection;
+  }>();
+  const [projection, setProjection] = createSignal<RuleProjection>();
   const [submitted, setSubmitted] = createSignal<{ expression: string }>();
   const [offset, setOffset] = createSignal(0);
   let stored:
@@ -13,6 +19,8 @@ export function createRetainedSearch(scope: () => string) {
   function reset() {
     batch(() => {
       setCriteria(blankSearch());
+      setCollection(undefined);
+      setProjection(undefined);
       setSubmitted(undefined);
       setOffset(0);
       stored = undefined;
@@ -20,6 +28,32 @@ export function createRetainedSearch(scope: () => string) {
   }
   createEffect(on(identity, reset));
   return {
+    collection,
+    projection,
+    editCollection(target: CollectionSearchTarget, value: RuleProjection) {
+      batch(() => {
+        setCollection({ target, initial: structuredClone(value) });
+        setProjection(value);
+        setSubmitted(undefined);
+        setOffset(0);
+        stored = undefined;
+      });
+    },
+    setRule(root: RuleNode) {
+      setProjection((previous) =>
+        previous ? { ...previous, document: { version: 1, root } } : previous,
+      );
+    },
+    resetCollectionDraft() {
+      const held = collection();
+      if (held)
+        batch(() => {
+          setProjection(structuredClone(held.initial));
+          setSubmitted(undefined);
+          setOffset(0);
+          stored = undefined;
+        });
+    },
     criteria,
     setCriteria,
     submitted,

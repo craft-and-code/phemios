@@ -12,6 +12,7 @@ export function CollectionEditView(props: {
   onName: (value: string) => void;
   onExpression: (value: string) => void;
   onSave: () => void;
+  onAdvanced?: (() => void) | undefined;
   onClose: () => void;
   children?: JSX.Element;
 }) {
@@ -56,6 +57,14 @@ export function CollectionEditView(props: {
               onInput={(event) => props.onExpression(event.currentTarget.value)}
             />
           </label>
+          <button
+            type="button"
+            class="collection-advanced-edit"
+            disabled={props.busy || !props.onAdvanced}
+            onClick={props.onAdvanced}
+          >
+            {t("Modifier dans la Recherche avancée")}
+          </button>
           <small>
             {t(
               "Modifiez les critères enregistrés. La collection suivra les nouveaux résultats après l’enregistrement.",

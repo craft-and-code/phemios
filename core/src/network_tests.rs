@@ -898,3 +898,12 @@ fn manual_collection_members_are_a_narrow_read_only_capability() {
     }
     assert!(!allowed("GET", "/api/me/v1/collection/members/../accounts"));
 }
+
+#[test]
+fn visual_query_codec_is_an_exact_post_only_bridge_route() {
+    assert!(allowed("POST", "/api/me/v1/search/editor"));
+    for method in ["GET", "PUT", "PATCH", "DELETE"] {
+        assert!(!allowed(method, "/api/me/v1/search/editor"));
+    }
+    assert!(!allowed("POST", "/api/me/v1/search/editor/other"));
+}

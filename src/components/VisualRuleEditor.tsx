@@ -1,0 +1,291 @@
+import { Index, Match, Switch, Show } from "solid-js";
+import { ChoiceSelect } from "./ChoiceSelect";
+import { BrowseRuleEditor } from "./BrowseRuleEditor";
+import type { RuleNode, RuleProjection } from "../library/query-editor";
+import { t } from "../i18n";
+const operators: Record<string, string> = {
+  contains: "Contient",
+  is: "Est exactement",
+  eq: "Égal à",
+  gt: "Supérieur à",
+  gte: "Supérieur ou égal à",
+  lt: "Inférieur à",
+  lte: "Inférieur ou égal à",
+  between: "Entre",
+  set: "Présent / oui",
+  unset: "Non",
+};
+const fields: Record<string, string> = {
+  "*": "Texte libre",
+  title: "Titre",
+  artist: "Artiste",
+  album: "Album",
+  albumartist: "Artiste de l’album",
+  genre: "Genre",
+  label: "Label",
+  path: "Chemin",
+  year: "Année",
+  duration: "Durée (secondes)",
+  size: "Taille (octets)",
+  rating: "Note de la piste",
+  "album.rating": "Note de l’album",
+  "artist.rating": "Note de l’artiste",
+  loved: "Favori",
+  samplerate: "Fréquence d’échantillonnage",
+  bitdepth: "Profondeur",
+  channels: "Canaux",
+  played: "Nombre d’écoutes",
+  container: "Conteneur",
+  codec: "Codec",
+  lossless: "Sans perte",
+  compilation: "Compilation",
+  tag: "Tag",
+  note: "Note personnelle",
+  recording: "Enregistrement",
+  work: "Œuvre",
+  movement: "Mouvement",
+  releasegroup: "Groupe de parutions",
+  comment: "Commentaire du fichier",
+  lyrics: "Paroles",
+  bitrate: "Débit (kb/s)",
+  ref: "Référence stable",
+  "track.loved": "Favori de piste",
+  "album.loved": "Favori d’album",
+  "artist.loved": "Favori d’artiste",
+  "album.tag": "Tag d’album",
+  "artist.tag": "Tag d’artiste",
+  "album.note": "Note personnelle d’album",
+  "artist.note": "Note personnelle d’artiste",
+  composer: "Compositeur",
+  lyricist: "Parolier",
+  producer: "Producteur",
+  engineer: "Ingénieur",
+  performer: "Interprète",
+  conductor: "Chef d’orchestre",
+  orchestra: "Orchestre",
+  choir: "Chœur",
+  ensemble: "Ensemble",
+  soloist: "Soliste",
+  remixer: "Remixeur",
+  featured: "Artiste invité",
+  mainartist: "Artiste principal",
+  performing: "Participation musicale",
+  instrument: "Instrument",
+  guest: "Invité",
+  compilationartist: "Artiste de compilation",
+  contributor: "Contributeur",
+  collaborator: "Collaborateur",
+};
+/** A generic visual tree edits only the engine's document; parsing and composition stay in Aède. */
+export function VisualRuleEditor(props: {
+  value: RuleNode;
+  schema: RuleProjection;
+  disabled: boolean;
+  onChange: (value: RuleNode) => void;
+}) {
+  const add = (): RuleNode => ({ kind: "term", field: "title", operator: "contains", value: "" });
+  const child = (value: () => RuleNode, onChange: (next: RuleNode) => void) => (
+    <VisualRuleEditor
+      value={value()}
+      schema={props.schema}
+      disabled={props.disabled}
+      onChange={onChange}
+    />
+  );
+  return (
+    <fieldset class="visual-rule" disabled={props.disabled}>
+      <Switch>
+        <Match when={props.value.kind === "term"}>
+          {(() => {
+            const term = () => props.value as Extract<RuleNode, { kind: "term" }>;
+            const allowed = () =>
+              props.schema.fields.find((f) => f.name === term().field)?.operators ?? [];
+            return (
+              <>
+                <label>
+                  {t("Champ")}
+                  <ChoiceSelect
+                    disabled={props.disabled}
+                    label={t("Champ")}
+                    value={term().field}
+                    options={props.schema.fields.map((f) => ({
+                      value: f.name,
+                      label: t(fields[f.name] ?? f.name),
+                    }))}
+                    onChange={(field) => {
+                      const operator =
+                        props.schema.fields.find((f) => f.name === field)?.operators[0] ??
+                        "contains";
+                      props.onChange({
+                        kind: "term",
+                        field,
+                        operator,
+                        ...(["set", "unset"].includes(operator) ? {} : { value: "" }),
+                      });
+                    }}
+                  />
+                </label>
+                <label>
+                  {t("Comparaison")}
+                  <ChoiceSelect
+                    disabled={props.disabled}
+                    label={t("Comparaison")}
+                    value={term().operator}
+                    options={allowed().map((value) => ({
+                      value,
+                      label: t(operators[value] ?? value),
+                    }))}
+                    onChange={(operator) =>
+                      props.onChange({
+                        kind: "term",
+                        field: term().field,
+                        operator,
+                        ...(operator === "between"
+                          ? { low: "", high: "" }
+                          : ["set", "unset"].includes(operator)
+                            ? {}
+                            : { value: term().value ?? "" }),
+                      })
+                    }
+                  />
+                </label>
+                <Show
+                  when={term().operator === "between"}
+                  fallback={
+                    <Show when={!["set", "unset"].includes(term().operator)}>
+                      <label>
+                        {t("Valeur")}
+                        <input
+                          value={term().value ?? ""}
+                          onInput={(e) =>
+                            props.onChange({ ...term(), value: e.currentTarget.value })
+                          }
+                        />
+                      </label>
+                    </Show>
+                  }
+                >
+                  <div class="rule-range">
+                    <label>
+                      {t("Minimum")}
+                      <input
+                        value={term().low ?? ""}
+                        onInput={(e) => props.onChange({ ...term(), low: e.currentTarget.value })}
+                      />
+                    </label>
+                    <label>
+                      {t("Maximum")}
+                      <input
+                        value={term().high ?? ""}
+                        onInput={(e) => props.onChange({ ...term(), high: e.currentTarget.value })}
+                      />
+                    </label>
+                  </div>
+                </Show>
+              </>
+            );
+          })()}
+        </Match>
+        <Match when={props.value.kind === "and" || props.value.kind === "or"}>
+          {(() => {
+            const group = () => props.value as Extract<RuleNode, { kind: "and" | "or" }>;
+            return (
+              <>
+                <label>
+                  {t("Combiner les conditions")}
+                  <ChoiceSelect
+                    disabled={props.disabled}
+                    label={t("Combiner les conditions")}
+                    value={group().kind}
+                    options={[
+                      { value: "and", label: t("Toutes les conditions (ET)") },
+                      { value: "or", label: t("Au moins une condition (OU)") },
+                    ]}
+                    onChange={(kind) => props.onChange({ ...group(), kind: kind as "and" | "or" })}
+                  />
+                </label>
+                <Index each={group().children}>
+                  {(node, index) => (
+                    <div>
+                      {child(node, (next) => {
+                        const children = [...group().children];
+                        children[index] = next;
+                        props.onChange({ ...group(), children });
+                      })}
+                      <button
+                        type="button"
+                        disabled={group().children.length < 2}
+                        onClick={() =>
+                          props.onChange({
+                            ...group(),
+                            children: group().children.filter((_, at) => at !== index),
+                          })
+                        }
+                      >
+                        {t("Retirer la condition")}
+                      </button>
+                    </div>
+                  )}
+                </Index>
+                <button
+                  type="button"
+                  onClick={() =>
+                    props.onChange({ ...group(), children: [...group().children, add()] })
+                  }
+                >
+                  {t("Ajouter une condition")}
+                </button>
+              </>
+            );
+          })()}
+        </Match>
+        <Match when={props.value.kind === "not"}>
+          {(() => {
+            const inverse = () => props.value as Extract<RuleNode, { kind: "not" }>;
+            return (
+              <>
+                <legend>{t("Exclure les résultats correspondants")}</legend>
+                {child(
+                  () => inverse().child,
+                  (next) => props.onChange({ kind: "not", child: next }),
+                )}
+                <button type="button" onClick={() => props.onChange(inverse().child)}>
+                  {t("Retirer l’exclusion")}
+                </button>
+              </>
+            );
+          })()}
+        </Match>
+        <Match when={props.value.kind === "browse"}>
+          {(() => (
+            <BrowseRuleEditor
+              disabled={props.disabled}
+              views={props.schema.browse_views}
+              value={(props.value as Extract<RuleNode, { kind: "browse" }>).filters}
+              onChange={(filters) => props.onChange({ kind: "browse", filters })}
+            />
+          ))()}
+        </Match>
+        <Match when={props.value.kind === "all"}>
+          <p>{t("Toutes les pistes")}</p>
+          <button type="button" onClick={() => props.onChange(add())}>
+            {t("Ajouter une condition")}
+          </button>
+        </Match>
+      </Switch>
+      <Show when={props.value.kind === "term"}>
+        <div class="rule-node-actions">
+          <button
+            type="button"
+            onClick={() => props.onChange({ kind: "and", children: [props.value, add()] })}
+          >
+            {t("Ajouter une condition")}
+          </button>
+          <button type="button" onClick={() => props.onChange({ kind: "not", child: props.value })}>
+            {t("Exclure")}
+          </button>
+        </div>
+      </Show>
+    </fieldset>
+  );
+}

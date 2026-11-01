@@ -36,6 +36,7 @@ const meta = {
                 <CollectionModeView
                   name={name()}
                   kind={args.kind}
+                  editing={editing()}
                   canRestore={args.kind === "manual"}
                   count={2}
                   disabled={false}
@@ -43,7 +44,6 @@ const meta = {
                   error=""
                   onFreeze={() => {}}
                   onRestore={() => {}}
-                  onEdit={() => setEditing(true)}
                 />
               </CollectionTitle>
               <span class="collection-duration">40 min</span>
@@ -66,6 +66,7 @@ const meta = {
                 onName={setName}
                 onExpression={setExpression}
                 onSave={() => setSaved(`${name()} · ${expression()}`)}
+                onAdvanced={() => setSaved(`Advanced: ${expression()}`)}
                 onClose={() => setEditing(false)}
               >
                 <QueueAddView
@@ -116,7 +117,7 @@ export const IntelligentRule: Story = {
     const c = within(canvasElement);
     const title = canvasElement.querySelector(".collection-title")!,
       name = c.getByText("Evening", { exact: true }),
-      mode = c.getByRole("button", { name: "Mode de Evening : Intelligente" });
+      mode = c.getByText("Intelligente");
     expect(title.contains(mode)).toBe(true);
     const textRange = document.createRange();
     textRange.selectNodeContents(name);
@@ -127,6 +128,16 @@ export const IntelligentRule: Story = {
       name.getBoundingClientRect().right,
     );
     await userEvent.click(c.getByRole("button", { name: "Modifier la collection Evening" }));
+    const titleBox = c
+      .getByRole("heading", { name: "Modifier la collection" })
+      .getBoundingClientRect();
+    const nameLabel = c
+      .getByRole("textbox", { name: "Nom de la collection" })
+      .closest("label")!
+      .getBoundingClientRect();
+    expect(nameLabel.top - titleBox.bottom).toBeLessThanOrEqual(24);
+    await userEvent.click(c.getByRole("button", { name: "Modifier dans la Recherche avancée" }));
+    await expect(c.getByRole("status")).toHaveTextContent("Advanced: genre:Jazz");
     const rule = c.getByRole("textbox", { name: "Règle Aède" });
     await userEvent.clear(rule);
     await userEvent.type(rule, "genre:Classical");
@@ -215,3 +226,20 @@ export const FrozenCreation: Story = {
 };
 
 export const FrozenCreationEnglish: Story = { ...FrozenCreation, globals: { language: "en" } };
+
+export const EditGatesActions: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement),
+      page = within(canvasElement.ownerDocument.body);
+    await expect(
+      canvas.queryByRole("button", { name: "Mode de Evening : Intelligente" }),
+    ).toBeNull();
+    await expect(canvas.getByText("Intelligente")).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Figer la collection Evening" })).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Modifier la collection Evening" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Figer la collection Evening" }));
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Annuler" }));
+    await expect(page.queryByRole("alertdialog")).toBeNull();
+  },
+};

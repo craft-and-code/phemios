@@ -136,3 +136,49 @@ it("refuses an old request completing after an explicit refresh of identical cri
     dispose();
   });
 });
+
+it("retains an editable collection across route disposal, restores its draft and clears owner-private rules on scope replacement", () => {
+  return createRoot((dispose) => {
+    const [scope, setScope] = createSignal("alice:session:epoch");
+    const state = createRetainedSearch(scope);
+    // Consume the initial effect before opening a route, as the mounted library provider does.
+    return Promise.resolve().then(() => {
+      const initial = {
+        expression: "genre:Jazz",
+        document: {
+          version: 1 as const,
+          root: { kind: "term" as const, field: "genre", operator: "contains", value: "Jazz" },
+        },
+        fields: [{ name: "genre", operators: ["contains"] }],
+        browse_views: [],
+      };
+      const target = {
+        row: {
+          id: `collection-${"a".repeat(64)}`,
+          name: "Evening",
+          expression: "genre:Jazz",
+          kind: "smart" as const,
+          revision: "b".repeat(32),
+          can_restore_rule: false,
+        },
+        name: "Evening",
+        source: "local" as const,
+        owner: {} as import("./server").AccountSession,
+      };
+      state.editCollection(target, initial);
+      state.setRule({ ...initial.document.root, value: "Classical" });
+      createRoot((end) => {
+        expect(state.collection()?.target).toBe(target);
+        expect(state.projection()?.document.root).toMatchObject({ value: "Classical" });
+        end();
+      });
+      state.resetCollectionDraft();
+      expect(state.projection()?.document).toEqual(initial.document);
+      expect(state.collection()?.target).toBe(target);
+      setScope("bob:session:epoch");
+      expect(state.collection()).toBeUndefined();
+      expect(state.projection()).toBeUndefined();
+      dispose();
+    });
+  });
+});
