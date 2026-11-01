@@ -40,8 +40,9 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
     [roomBusy, setRoomBusy] = createSignal(false);
   const label = (text: string) => props.label?.(text) ?? text;
   const disabled = () => Boolean(props.disabled || state().busy || state().gesturing || roomBusy());
-  const controlsDisabled = () => Boolean(props.disabled || (state().busy && !state().inspecting));
-  const formsDisabled = () => controlsDisabled() || state().gesturing || roomBusy();
+  const controlsDisabled = () =>
+    Boolean(props.disabled || roomBusy() || (state().busy && !state().inspecting));
+  const formsDisabled = () => controlsDisabled() || state().gesturing;
   watchEqualizerValues([() => props.scope, () => Boolean(props.disabled)], () => {
     model.retire();
     setChannel(0);

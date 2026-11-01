@@ -285,7 +285,8 @@ impl Player {
             actor::Source::Disc(disc, _) => Some(disc.token.clone()),
             actor::Source::Remote(_) => None,
         };
-        let mut slot = self.worker.lock().map_err(|_| "Lecteur indisponible.")?;
+        let mut slot =
+            worker_admission::lock(&self.worker, aede_audio::room_capture::admit_playback)?;
         self.signals.paused.store(true, Ordering::Relaxed);
         if let Some(old) = slot.take() {
             let _ = old.commands.send(Command::Stop);
@@ -846,3 +847,5 @@ pub fn profile_reply_with_quiet(
     }
     aede_autoeq::editor_reply(&profile, rate, operation)
 }
+
+mod worker_admission;
