@@ -2,12 +2,13 @@ import { createDspLabels } from "./playbackDspLabels";
 import { createMemo } from "solid-js";
 import { EqualizerEditor } from "../../packages/ui";
 import { useLibrary } from "../library/context";
-import { interfaceProfileIdentity } from "../library/account-preferences";
+import { createPlaybackDspScope } from "./playback-dsp-scope";
 import { playbackProfile } from "../platform/desktop";
 import { t } from "../i18n";
 /** The common renderer edits complete Aède profiles; this host only supplies its owner. */
 export function PlaybackEqualizer() {
   const library = useLibrary();
+  const scope = createPlaybackDspScope(library.player);
   const dspLabels = createDspLabels();
   const labels = createMemo<Record<string, string>>(() => ({
     Equalization: t("Égalisation et AutoEq"),
@@ -98,7 +99,7 @@ export function PlaybackEqualizer() {
   return (
     <EqualizerEditor
       initiallyOpen
-      scope={`${interfaceProfileIdentity()}:${library.player.profileRevision()}:${JSON.stringify(library.player.dsp())}`}
+      scope={scope()}
       disabled={
         library.player.busy() ||
         library.player.isCd() ||

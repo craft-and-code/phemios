@@ -100,3 +100,35 @@ it("unrelated telemetry retains a pending preset operation in the same context",
     }
   });
 });
+
+it("a changed host context retires a preset reply before a rendering notification", async () => {
+  await createRoot(async (dispose) => {
+    let context = {};
+    let finish!: (reply: string) => void;
+    const commit = vi.fn();
+    const model = createPresetLibrary({
+      get value() {
+        return context;
+      },
+      call: () =>
+        new Promise<string>((resolve) => {
+          finish = resolve;
+        }),
+      read: async () => "{}",
+      commit,
+    });
+    try {
+      await Promise.resolve();
+      const applying = model.run(async () => ({ action: "profile", id: "flat" }), true);
+      await Promise.resolve();
+      context = {};
+      finish(JSON.stringify({ ...listed, profile: { version: 1 } }));
+      await applying;
+      expect(commit).not.toHaveBeenCalled();
+      expect(model.snapshot().presets).toEqual([]);
+      expect(model.busy()).toBe(false);
+    } finally {
+      dispose();
+    }
+  });
+});

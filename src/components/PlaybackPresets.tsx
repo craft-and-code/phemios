@@ -1,3 +1,4 @@
+import { createPlaybackDspScope } from "./playback-dsp-scope";
 import { PresetLibrary } from "../../packages/ui";
 import { playbackPresets } from "../platform/desktop";
 import { useLibrary } from "../library/context";
@@ -5,9 +6,10 @@ import { t } from "../i18n";
 /** One renderer-owned preset library; native Rust owns profiles and persistence. */
 export function PlaybackPresets() {
   const library = useLibrary();
+  const scope = createPlaybackDspScope(library.player);
   return (
     <PresetLibrary
-      value={library.player.dsp()}
+      value={scope()}
       disabled={
         library.player.busy() ||
         library.player.isCd() ||
