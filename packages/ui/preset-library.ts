@@ -1,4 +1,4 @@
-import { createEffect, createSignal, on, onCleanup } from "solid-js";
+import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 type Label =
   | "title"
   | "refresh"
@@ -63,8 +63,9 @@ export function createPresetLibrary(props: PresetLibraryProps) {
     retire();
     if (download()) URL.revokeObjectURL(download());
   });
-  createEffect(on(() => props.disabled, retire, { defer: true }));
-  createEffect(on(() => props.value, retire, { defer: true }));
+  const contextDisabled = createMemo(() => Boolean(props.disabled)),
+    contextValue = createMemo(() => props.value);
+  createEffect(on([contextDisabled, contextValue], retire, { defer: true }));
   const run = async (operation: () => Promise<Record<string, unknown>>, apply = false) => {
     if (disabled()) return;
     const owner = ++epoch;

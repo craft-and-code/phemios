@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from "solid-js";
+import { createMemo, createRoot, createSignal } from "solid-js";
 import { expect, it, vi } from "vitest";
 import { createPresetLibrary } from "../../packages/ui/preset-library";
 const listed = {
@@ -61,6 +61,40 @@ it("library errors retain the current list and applying a preset uses the comple
       await controller.action("delete");
       expect(controller.snapshot()).toMatchObject(listed);
       expect(controller.error()).toContain("Library changed");
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("unrelated telemetry retains a pending preset operation in the same context", async () => {
+  await createRoot(async (dispose) => {
+    const [telemetry, setTelemetry] = createSignal(0);
+    const context = createMemo(() => ({ value: "same", disabled: false, telemetry: telemetry() }));
+    let finish!: (reply: string) => void;
+    const commit = vi.fn();
+    const controller = createPresetLibrary({
+      get value() {
+        return context().value;
+      },
+      get disabled() {
+        return context().disabled;
+      },
+      call: () =>
+        new Promise<string>((resolve) => {
+          finish = resolve;
+        }),
+      read: async () => "{}",
+      commit,
+    });
+    try {
+      await Promise.resolve();
+      const pending = controller.run(async () => ({ action: "profile", id: "user-1" }), true);
+      await Promise.resolve();
+      setTelemetry(1);
+      finish(JSON.stringify({ ...listed, profile: { version: 1 } }));
+      await pending;
+      expect(commit).toHaveBeenCalledOnce();
     } finally {
       dispose();
     }
