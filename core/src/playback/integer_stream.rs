@@ -57,7 +57,7 @@ fn close(
                     (u128::from(position) * 1000 / u128::from(ctx.format().sample_rate())) as u64;
             }
         })?;
-        Ok(frames)
+        Ok(output.acknowledgeable_frames())
     } else {
         Ok(0)
     }
@@ -192,7 +192,7 @@ pub(super) fn stream(
                     if consumed > acknowledged {
                         send(
                             &mut socket,
-                            json!({"type":"ack","epoch":epoch,"frames":consumed.saturating_sub(1)}),
+                            json!({"type":"ack","epoch":epoch,"frames":consumed}),
                         )?;
                     }
                     return Ok(Some(command));
@@ -232,11 +232,7 @@ pub(super) fn stream(
                     );
                 })?;
                 // Retain the last source frame until proof, native drain AND restoration.
-                let accepted = if snapshot.completed {
-                    consumed
-                } else {
-                    consumed.saturating_sub(1)
-                };
+                let accepted = native.acknowledgeable_frames();
                 if accepted > acknowledged
                     && (ack_time.elapsed() >= Duration::from_millis(100) || snapshot.completed)
                 {
