@@ -15,7 +15,7 @@ npm test
 npx --no-install tsc --noEmit
 npx --no-install tsc --noEmit -p docs/components/tsconfig.json
 npm run check:tauri
-cargo fmt --all -- --check
+cargo fmt -- --check
 cargo test --workspace --exclude phemios --locked --offline
 cargo clippy --workspace --exclude phemios --all-targets --locked --offline -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --exclude phemios --no-deps --locked --offline

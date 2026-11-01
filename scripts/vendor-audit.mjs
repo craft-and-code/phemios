@@ -1,4 +1,5 @@
 // Local/path dependencies are not covered by cargo-audit's registry matching.
+import { localDevelopmentPackages } from "./development-vendor-source.mjs";
 import { createHash } from "node:crypto";
 import { readFile, readdir, lstat, mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
 import { resolve, join, isAbsolute, relative } from "node:path";
@@ -98,11 +99,13 @@ export async function verifyVendoredSources(root, inventory, metadata) {
       if (!/^RUSTSEC-\d{4}-\d{4}$/.test(advisory.id) || !advisory.localStatus || !advisory.evidence)
         throw Error(`Unreviewed advisory disposition: ${key}`);
   }
+  const development = await localDevelopmentPackages(root, metadata);
   for (const item of metadata.packages)
     if (
       item.source === null &&
       !metadata.workspace_members.includes(item.id) &&
-      !reviewed.has(`${item.name}@${item.version}`)
+      !reviewed.has(`${item.name}@${item.version}`) &&
+      !development.has(item.id)
     )
       throw Error(`Uninventoried local dependency: ${item.name}@${item.version}`);
   return inventory;

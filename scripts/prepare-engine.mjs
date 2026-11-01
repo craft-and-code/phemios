@@ -69,11 +69,14 @@ export async function prepareEngine({
       aede: versions.aede,
       flaccompagnon: versions.flaccompagnon,
       audio_revision: selected.revision,
+      ...(selected.development
+        ? { local_working_tree: selected.source, local_changes: Boolean(selected.dirty) }
+        : {}),
     }),
   );
   if (process.platform !== "win32") chmodSync(output, 0o755);
   console.log(
-    `[Phémios] ${selected.development ? `Development Aède ${selected.revision}` : `Stable Aède ${selected.tag}`} prepared for ${triple}.`,
+    `[Phémios] ${selected.development ? `Development Aède ${selected.revision}${selected.dirty ? " (local changes)" : ""}` : `Stable Aède ${selected.tag}`} prepared for ${triple}.`,
   );
   return selected;
 }

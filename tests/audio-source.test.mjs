@@ -248,3 +248,12 @@ test("concurrent manifest edits survive a failed dependency fetch", async () =>
     assert.equal(readFileSync(join(root, "Cargo.toml"), "utf8"), edited);
     assert.ok(!existsSync(join(root, ".audio-source", "selection.json")));
   }));
+
+test("release preparation pins all shared crates after local development", () => {
+  const local = `[workspace.dependencies]\naede-audio = { path = "../aede/crates/aede-audio", default-features = false }\naede-autoeq = { path = "../aede/crates/aede-autoeq", default-features = false }\n`;
+  const changed = pinnedManifest(local, revision);
+  assert.ok(!changed.includes("path ="));
+  assert.equal(changed.match(new RegExp(revision, "g"))?.length, 2);
+  const git = local.replaceAll(/path = "[^"\n]+"/g, `git = "${repository}", rev = "${old}"`);
+  assert.equal(pinnedManifest(git, revision), changed);
+});

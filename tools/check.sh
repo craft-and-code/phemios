@@ -54,7 +54,7 @@ transfer_engine_triple="$(rustc -vV | sed -n 's/^host: //p')"
 transfer_engine_suffix=""
 if [[ "$transfer_engine_triple" == *-windows-* ]]; then transfer_engine_suffix=".exe"; fi
 export PHEMIOS_TRANSFER_ENGINE="$PWD/src-tauri/binaries/phemios-aede-$transfer_engine_triple$transfer_engine_suffix"
-cargo fmt --all -- --check
+cargo fmt -- --check
 cargo test --workspace --locked
 if [[ "$(uname -s)" == Linux ]]; then
     cargo test -p phemios-glib-regression --release --locked

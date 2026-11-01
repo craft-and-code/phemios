@@ -30,7 +30,7 @@ npm run dev
 npm run tauri dev
 ```
 
-`npm run tauri dev` resolves the workspace’s exact pinned Aède revision without advancing it to a published release, then builds its matching development engine. A sibling Aède/FlacCompagnon Git repository can supply unpublished commits through process-scoped mirrors; no global Git configuration is changed. Missing dependencies still require fetching. Release builds retain published stable selection.
+`npm run tauri dev` uses the sibling `../aede` working tree for both the Rust SDK and embedded engine, including uncommitted changes. It switches the workspace's shared dependencies to local paths and refreshes `Cargo.lock`; those development-only changes must not be committed as release pins. A missing checkout is an explicit error, never a fallback to an older GitHub version. Missing dependencies can still require fetching. Release preparation switches **both** `aede-audio` and `aede-autoeq` back to the same published stable revision. No global Git configuration is changed.
 
 `npm run dev` serves the browser-only offline preview. `npm run tauri dev` starts and owns its Vite server, then supplies the actual listening URL to the native window; do not launch Vite separately for this command. The preferred development port is 1420, configured once in `scripts/development.mjs`. If it is occupied, Vite chooses the next available port and Tauri follows that exact URL. No application connection port is fixed to this development preference. Remote authentication and audio playback never start automatically. Once explicitly enabled, the isolated local engine reconnects on subsequent launches.
 

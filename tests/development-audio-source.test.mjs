@@ -8,9 +8,15 @@ import { prepareEngine } from "../scripts/prepare-engine.mjs";
 import { repository, runCommand } from "../scripts/audio-source.mjs";
 const revision = "a".repeat(40);
 function fixture(work) {
-  const root = mkdtempSync(join(tmpdir(), "phemios-development-source-")),
-    source = join(root, "source");
+  const parent = mkdtempSync(join(tmpdir(), "phemios-development-source-")),
+    root = join(parent, "phemios"),
+    source = join(parent, "aede");
+  mkdirSync(root);
   mkdirSync(source);
+  for (const name of ["aede-audio", "aede-autoeq", "aede-cli"]) {
+    mkdirSync(join(source, "crates", name), { recursive: true });
+    writeFileSync(join(source, "crates", name, "Cargo.toml"), "[package]\n");
+  }
   const manifest = `[workspace.dependencies]\naede-audio = { git = "${repository}", rev = "${revision}", default-features = false }\n`;
   writeFileSync(join(root, "Cargo.toml"), manifest);
   writeFileSync(
@@ -25,7 +31,7 @@ function fixture(work) {
   try {
     return work(root, source, manifest);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(parent, { recursive: true, force: true });
   }
 }
 function resolver(source, calls, { wrong = false, dirty = false, cold = false } = {}) {
@@ -38,7 +44,7 @@ function resolver(source, calls, { wrong = false, dirty = false, cold = false } 
         packages: [
           {
             name: "aede-audio",
-            source: `git+${repository}?rev=${revision}#${wrong ? "b".repeat(40) : revision}`,
+            source: wrong ? `git+${repository}?rev=${revision}#${revision}` : null,
             manifest_path: join(source, "crates/aede-audio/Cargo.toml"),
           },
         ],
@@ -51,26 +57,41 @@ function resolver(source, calls, { wrong = false, dirty = false, cold = false } 
     throw Error(`unexpected ${command} ${args}`);
   };
 }
-test("development resolves the workspace pin without rewriting manifests or selecting a release", () =>
+test("development uses local uncommitted source for the SDK and never selects a release", () =>
   fixture((root, source, manifest) => {
     const calls = [];
-    const result = prepareDevelopmentAudioSource({ root, env: {}, run: resolver(source, calls) });
+    const result = prepareDevelopmentAudioSource({
+      root,
+      env: {},
+      run: resolver(source, calls, { dirty: true }),
+    });
     assert.equal(result.revision, revision);
     assert.equal(result.source, source);
     assert.equal(result.development, true);
-    assert.equal(readFileSync(join(root, "Cargo.toml"), "utf8"), manifest);
+    assert.equal(result.dirty, true);
+    assert.ok(
+      readFileSync(join(root, "Cargo.toml"), "utf8").includes('path = "../aede/crates/aede-audio"'),
+    );
+    assert.notEqual(readFileSync(join(root, "Cargo.toml"), "utf8"), manifest);
     assert.ok(
       calls.every((c) => !(c.command === "cargo" && ["update", "build"].includes(c.args[0]))),
     );
   }));
-test("development refuses another revision and modified source", () =>
-  fixture((root, source) => {
-    for (const options of [{ wrong: true }, { dirty: true }])
-      assert.throws(() =>
-        prepareDevelopmentAudioSource({ root, env: {}, run: resolver(source, [], options) }),
-      );
+test("development refuses a remote SDK and restores the previous manifests", () =>
+  fixture((root, source, manifest) => {
+    assert.throws(
+      () =>
+        prepareDevelopmentAudioSource({
+          root,
+          env: {},
+          run: resolver(source, [], { wrong: true }),
+        }),
+      /local working tree/,
+    );
+    assert.equal(readFileSync(join(root, "Cargo.toml"), "utf8"), manifest);
+    assert.ok(readFileSync(join(root, "Cargo.lock"), "utf8").includes(revision));
   }));
-test("development can fetch an uncached pin with a process-scoped Git configuration", () =>
+test("development can fetch missing local dependencies with a process-scoped Git configuration", () =>
   fixture((root, source) => {
     const calls = [];
     prepareDevelopmentAudioSource({ root, env: {}, run: resolver(source, calls, { cold: true }) });
@@ -139,3 +160,12 @@ test("the command reader accepts dependency metadata larger than two MiB", () =>
   );
   assert.equal(result.length, 3 * 1024 * 1024);
 });
+
+test("development cannot silently fall back to GitHub without a sibling checkout", () =>
+  fixture((root, source) => {
+    rmSync(source, { recursive: true });
+    assert.throws(
+      () => prepareDevelopmentAudioSource({ root, env: {}, run: () => assert.fail("no fallback") }),
+      /sibling aede/,
+    );
+  }));

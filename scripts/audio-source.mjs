@@ -156,18 +156,29 @@ function acquireSource(cache, release, run) {
 /** Keep a full SHA in Cargo for the selected build; unrelated dependencies remain locked. */
 export function pinnedManifest(manifest, revision) {
   if (!sha.test(revision)) throw new Error("Audio source needs a full commit SHA.");
-  const declarations = [...manifest.matchAll(/^aede-audio\s*=\s*\{[^\n}]+\}/gm)];
-  if (
-    declarations.length !== 1 ||
-    !declarations[0][0].includes(`git = "${repository}"`) ||
-    /\b(?:path|branch|tag)\s*=/.test(declarations[0][0]) ||
-    !/\brev\s*=\s*"[0-9a-f]{40}"/.test(declarations[0][0])
-  )
-    throw new Error("The workspace must declare one Git-pinned aede-audio dependency.");
-  return manifest.replace(
-    declarations[0][0],
-    declarations[0][0].replace(/\brev\s*=\s*"[0-9a-f]{40}"/, `rev = "${revision}"`),
-  );
+  const names = ["aede-audio", "aede-autoeq"];
+  for (const name of names) {
+    const declarations = [
+      ...manifest.matchAll(new RegExp(`^${name}\\s*=\\s*\\{[^\\n}]+\\}`, "gm")),
+    ];
+    if (!declarations.length && name !== "aede-audio") continue;
+    if (declarations.length !== 1) throw new Error(`Declare one shared ${name} dependency.`);
+    const declaration = declarations[0][0];
+    const git =
+      declaration.includes(`git = "${repository}"`) &&
+      /\brev\s*=\s*"[0-9a-f]{40}"/.test(declaration) &&
+      !/\b(?:path|branch|tag)\s*=/.test(declaration);
+    const local =
+      declaration.includes(`path = "../aede/crates/${name}"`) &&
+      !/\b(?:git|rev|branch|tag)\s*=/.test(declaration);
+    if (!git && !local) throw new Error(`Invalid shared ${name} source.`);
+    const source = `git = "${repository}", rev = "${revision}"`;
+    const updated = git
+      ? declaration.replace(/\brev\s*=\s*"[0-9a-f]{40}"/, `rev = "${revision}"`)
+      : declaration.replace(/\bpath\s*=\s*"[^"]+"/, source);
+    manifest = manifest.replace(declaration, updated);
+  }
+  return manifest;
 }
 
 /** Prepare dependencies only, never compile an App. Failure cannot silently retain an older source. */
