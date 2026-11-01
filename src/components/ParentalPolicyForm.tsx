@@ -1,3 +1,4 @@
+import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { createSignal, For } from "solid-js";
 import { t } from "../i18n";
 import { parentalPodcastFeed, type ParentalPolicy } from "../library/parental-controls";
@@ -46,15 +47,14 @@ export function ParentalPolicyForm(props: {
         void props.onSave();
       }}
     >
-      <label class="check parental-enable">
-        <input
-          type="checkbox"
-          checked={props.policy.enabled}
-          disabled={props.busy || props.readOnly}
-          onChange={(event) => update({ enabled: event.currentTarget.checked })}
-        />
+      <CheckboxRow
+        checked={props.policy.enabled}
+        disabled={props.busy || props.readOnly}
+        onChange={(event) => update({ enabled: event.currentTarget.checked })}
+        labelProps={{ class: "check parental-enable" }}
+      >
         {t("Activer le contrôle parental pour ce compte")}
-      </label>
+      </CheckboxRow>
       <p class="muted">
         {t(
           "Ces règles appartiennent à ce compte Aède. Elles ne modifient ni les fichiers audio, ni les autres comptes.",
@@ -101,24 +101,22 @@ export function ParentalPolicyForm(props: {
       />
       <section class="parental-external">
         <h3>{t("Radios et podcasts")}</h3>
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={props.policy.radio_allowed}
-            disabled={disabled()}
-            onChange={(event) => update({ radio_allowed: event.currentTarget.checked })}
-          />
+        <CheckboxRow
+          checked={props.policy.radio_allowed}
+          disabled={disabled()}
+          onChange={(event) => update({ radio_allowed: event.currentTarget.checked })}
+          labelProps={{ class: "check" }}
+        >
           {t("Autoriser les radios Internet")}
-        </label>
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={props.policy.podcasts_allowed}
-            disabled={disabled()}
-            onChange={(event) => update({ podcasts_allowed: event.currentTarget.checked })}
-          />
+        </CheckboxRow>
+        <CheckboxRow
+          checked={props.policy.podcasts_allowed}
+          disabled={disabled()}
+          onChange={(event) => update({ podcasts_allowed: event.currentTarget.checked })}
+          labelProps={{ class: "check" }}
+        >
           {t("Autoriser les podcasts")}
-        </label>
+        </CheckboxRow>
         <label>
           {t("Flux podcasts masqués")}
           <span class="parental-feed-input">

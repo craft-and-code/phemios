@@ -1,5 +1,8 @@
+import { onMount } from "solid-js";
+import { CheckboxRow } from "./CheckboxRow";
+import { ChoiceSelect } from "./ChoiceSelect";
 import { watchEqualizerValues } from "./equalizer-lifecycle";
-import { createSignal, onCleanup, Show, For } from "solid-js";
+import { createSignal, onCleanup, Show } from "solid-js";
 import { Button } from "./Button";
 import { EqualizerController, type EqControls, type EqView } from "./equalizer-editor";
 import { RoomCorrection } from "./RoomCorrection";
@@ -13,6 +16,7 @@ import "./EqualizerEditor.css";
 export interface EqualizerEditorProps {
   scope: unknown;
   disabled?: boolean;
+  initiallyOpen?: boolean;
   read: () => Promise<string>;
   inspect: (text: string, rate: number) => Promise<string>;
   commit: (text: string) => void | Promise<void>;
@@ -35,6 +39,7 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
     },
     (next) => setState(next),
   );
+  const [opened, setOpened] = createSignal(Boolean(props.initiallyOpen));
   const [state, setState] = createSignal(model.state),
     [channel, setChannel] = createSignal(0),
     [roomBusy, setRoomBusy] = createSignal(false);
@@ -46,13 +51,25 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
   watchEqualizerValues([() => props.scope, () => Boolean(props.disabled)], () => {
     model.retire();
     setChannel(0);
+    if (opened() && !props.disabled) void model.load();
   });
   onCleanup(() => model.retire());
+  onMount(() => {
+    if (opened() && !props.disabled) void model.load();
+  });
   const edit = (change: (controls: EqControls, view: EqView) => void) => void model.edit(change);
   const settings = () =>
     channel() === 1 ? state().view!.equalizer.right! : state().view!.equalizer;
   return (
-    <details class="equalizer-editor">
+    <details
+      class="equalizer-editor"
+      open={opened()}
+      onToggle={(event) => {
+        const open = event.currentTarget.open;
+        setOpened(open);
+        if (open && !state().view && !state().busy && !props.disabled) void model.load();
+      }}
+    >
       <summary>{label("Equalization")}</summary>
       <div class="equalizer-toolbar">
         <Button type="button" disabled={disabled()} onClick={() => void model.load()}>
@@ -60,20 +77,18 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
         </Button>
         <label>
           {label("Display rate")}{" "}
-          <select
+          <ChoiceSelect
             value={state().rate}
             disabled={disabled()}
-            onChange={(e) => void model.rate(Number(e.currentTarget.value))}
-          >
-            <For
-              each={[
+            onChange={(e: string) => void model.rate(Number(e))}
+            label={[label("Display rate"), " "].join("")}
+            options={[
+              ...[
                 8000, 16000, 22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000, 352800,
                 384000,
-              ]}
-            >
-              {(rate) => <option value={rate}>{rate} Hz</option>}
-            </For>
-          </select>
+              ].map((rate) => ({ value: String(rate), label: [rate, " Hz"].join("") })),
+            ]}
+          />
         </label>
         <Button
           type="button"
@@ -95,78 +110,83 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
         {(view) => (
           <>
             <div class="equalizer-toolbar">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={view().equalizer.enabled}
-                  disabled={formsDisabled()}
-                  onChange={(e) => {
-                    const enabled = e.currentTarget.checked;
-                    edit((root) => {
-                      root.enabled = enabled;
-                    });
-                  }}
-                />{" "}
+              <CheckboxRow
+                checked={view().equalizer.enabled}
+                disabled={formsDisabled()}
+                onChange={(e) => {
+                  const enabled = e.currentTarget.checked;
+                  edit((root) => {
+                    root.enabled = enabled;
+                  });
+                }}
+              >
+                {" "}
                 {label("Enabled")}
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={view().equalizer.channels_linked}
-                  disabled={formsDisabled()}
-                  onChange={(e) => {
-                    const linked = e.currentTarget.checked;
-                    setChannel(0);
-                    edit((root) => {
-                      if (!linked && !root.right)
-                        root.right = {
-                          ...structuredClone(root),
-                          enabled: true,
-                          channels_linked: true,
-                          right: null,
-                        };
-                      root.channels_linked = linked;
-                    });
-                  }}
-                />{" "}
+              </CheckboxRow>
+              <CheckboxRow
+                checked={view().equalizer.channels_linked}
+                disabled={formsDisabled()}
+                onChange={(e) => {
+                  const linked = e.currentTarget.checked;
+                  setChannel(0);
+                  edit((root) => {
+                    if (!linked && !root.right)
+                      root.right = {
+                        ...structuredClone(root),
+                        enabled: true,
+                        channels_linked: true,
+                        right: null,
+                      };
+                    root.channels_linked = linked;
+                  });
+                }}
+              >
+                {" "}
                 {label("Linked channels")}
-              </label>
-              <select
-                aria-label={label("Channel")}
+              </CheckboxRow>
+              <ChoiceSelect
                 value={channel()}
                 disabled={formsDisabled()}
-                onChange={(e) => setChannel(Number(e.currentTarget.value))}
-              >
-                <option value="0">
-                  {label(view().equalizer.channels_linked ? "Both channels" : "Left channel")}
-                </option>
-                <option value="1" disabled={view().equalizer.channels_linked}>
-                  {label("Right channel")}
-                </option>
-              </select>
+                onChange={(e: string) => setChannel(Number(e))}
+                label={label("Channel")}
+                options={[
+                  {
+                    value: String("0"),
+                    label: [
+                      label(view().equalizer.channels_linked ? "Both channels" : "Left channel"),
+                    ].join(""),
+                  },
+                  {
+                    value: String("1"),
+                    label: [label("Right channel")].join(""),
+                    disabled: view().equalizer.channels_linked,
+                  },
+                ]}
+              />
               <label>
                 {label("Mode")}{" "}
-                <select
+                <ChoiceSelect
                   value={settings().mode}
                   disabled={formsDisabled()}
-                  onChange={(e) => {
-                    const mode = e.currentTarget.value,
+                  onChange={(e: string) => {
+                    const mode = e,
                       selectedChannel = channel();
                     edit((root) => {
                       (selectedChannel === 1 ? root.right! : root).mode = mode;
                     });
                   }}
-                >
-                  <For each={view().modes}>
-                    {(mode) => (
-                      <option value={mode}>
-                        {mode === "parametric"
+                  label={[label("Mode"), " "].join("")}
+                  options={[
+                    ...(view().modes ?? []).map((mode) => ({
+                      value: String(mode),
+                      label: [
+                        mode === "parametric"
                           ? label("Parametric")
-                          : `${label("Graphic")} ${mode.replace("graphic_", "")}`}
-                      </option>
-                    )}
-                  </For>
-                </select>
+                          : `${label("Graphic")} ${mode.replace("graphic_", "")}`,
+                      ].join(""),
+                    })),
+                  ]}
+                />
               </label>
               <Show when={settings().mode === "parametric"}>
                 <label>

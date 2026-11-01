@@ -1,3 +1,4 @@
+import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { createListDrag } from "../components/list-drag";
 import { listInsertion, movesListItem, type ListInsertion } from "../components/list-insertion";
 import { renameSavedCollection } from "../library/collection-rename";
@@ -233,26 +234,25 @@ export function SettingsNavigation(props: {
                     >
                       ⋮⋮
                     </button>
-                    <label class="check menu-visibility">
-                      <input
-                        type="checkbox"
-                        aria-label={menuLabel(id, props.menu.value())}
-                        checked={!props.menu.value().hidden.includes(id)}
-                        onChange={(event) =>
-                          props.menu.update({
-                            ...props.menu.value(),
-                            hidden: event.currentTarget.checked
-                              ? props.menu.value().hidden.filter((value) => value !== id)
-                              : [...props.menu.value().hidden, id],
-                          })
-                        }
-                      />
+                    <CheckboxRow
+                      aria-label={menuLabel(id, props.menu.value())}
+                      checked={!props.menu.value().hidden.includes(id)}
+                      onChange={(event) =>
+                        props.menu.update({
+                          ...props.menu.value(),
+                          hidden: event.currentTarget.checked
+                            ? props.menu.value().hidden.filter((value) => value !== id)
+                            : [...props.menu.value().hidden, id],
+                        })
+                      }
+                      labelProps={{ class: "check menu-visibility" }}
+                    >
                       <Show when={item().kind === "section" || item().kind === "collection"}>
                         <span class="menu-icon-slot" aria-hidden="true">
                           <Icon name={item().symbol} />
                         </span>
                       </Show>
-                    </label>
+                    </CheckboxRow>
                     <div class="menu-name-slot">
                       <Show when={editing() !== id}>
                         <span

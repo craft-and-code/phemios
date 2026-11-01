@@ -2719,5 +2719,7 @@
   "Choisissez une collection évolutive ou figez ses pistes actuelles.": "Choose an evolving collection or freeze its current tracks.",
   "Figer la collection {0}": "Freeze collection {0}",
   "Figer": "Freeze",
-  "Le moteur Aède actif doit être mis à jour puis redémarré pour gérer le contenu et les règles des collections.": "Update and restart the active Aède engine to manage collection content and rules."
+  "Le moteur Aède actif doit être mis à jour puis redémarré pour gérer le contenu et les règles des collections.": "Update and restart the active Aède engine to manage collection content and rules.",
+  "Égalisation et AutoEq": "Equalization and AutoEq",
+  "Les bandes, la courbe et les outils AutoEq sont regroupés ci-dessous. Le profil courant est chargé à l’ouverture.": "Bands, response curve and AutoEq tools are grouped below. The current profile loads when opened."
 }

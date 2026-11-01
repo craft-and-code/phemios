@@ -1,3 +1,4 @@
+import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { For } from "solid-js";
 import { t } from "../i18n";
 import { ChoiceSelect } from "./ChoiceSelect";
@@ -66,17 +67,16 @@ export function AlbumCsvImportMapping(props: {
           />
         </label>
       </div>
-      <label class="checkbox">
-        <input
-          type="checkbox"
-          checked={props.mapping.favourites}
-          disabled={props.disabled}
-          onChange={(event) =>
-            props.onChange({ ...props.mapping, favourites: event.currentTarget.checked })
-          }
-        />
+      <CheckboxRow
+        checked={props.mapping.favourites}
+        disabled={props.disabled}
+        onChange={(event) =>
+          props.onChange({ ...props.mapping, favourites: event.currentTarget.checked })
+        }
+        labelProps={{ class: "checkbox" }}
+      >
         {t("Cet export contient uniquement mes albums favoris : les marquer comme favoris")}
-      </label>
+      </CheckboxRow>
     </>
   );
 }

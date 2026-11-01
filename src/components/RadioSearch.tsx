@@ -1,3 +1,4 @@
+import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { For } from "solid-js";
 import { t } from "../i18n";
 import { radioEnterSearch, type RadioCriteria } from "../radio/search";
@@ -51,15 +52,14 @@ export function RadioSearch(props: {
         </For>
       </div>
       <div class="radio-search-actions">
-        <label class="radio-secure">
-          <input
-            type="checkbox"
-            checked={props.httpsOnly || props.value.secureOnly}
-            disabled={props.httpsOnly}
-            onChange={(event) => props.change({ secureOnly: event.currentTarget.checked })}
-          />
+        <CheckboxRow
+          checked={props.httpsOnly || props.value.secureOnly}
+          disabled={props.httpsOnly}
+          onChange={(event) => props.change({ secureOnly: event.currentTarget.checked })}
+          labelProps={{ class: "radio-secure" }}
+        >
           {t("Flux HTTPS uniquement")}
-        </label>
+        </CheckboxRow>
         <button type="submit" class="primary" disabled={props.busy || !props.available}>
           {props.busy ? t("Recherche…") : t("Explorer les stations")}
         </button>

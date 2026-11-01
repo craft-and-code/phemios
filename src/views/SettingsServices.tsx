@@ -1,3 +1,4 @@
+import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { TaskRecoveryButton, type TaskRecovery } from "../components/TaskRecoveryButton";
 import { enrichmentOptions } from "../library/enrichment";
 import { SettingsSourceReview } from "./SettingsSourceReview";
@@ -186,65 +187,59 @@ export function SettingsServices() {
         <div class="service-targets" aria-label={t("Bibliothèques à enrichir")}>
           <For each={targets()}>
             {(source) => (
-              <label class="check">
-                <input
-                  type="checkbox"
-                  checked={!excluded().includes(source)}
-                  onChange={(event) =>
-                    setExcluded((held) =>
-                      event.currentTarget.checked
-                        ? held.filter((s) => s !== source)
-                        : [...held, source],
-                    )
-                  }
-                />
+              <CheckboxRow
+                checked={!excluded().includes(source)}
+                onChange={(event) =>
+                  setExcluded((held) =>
+                    event.currentTarget.checked
+                      ? held.filter((s) => s !== source)
+                      : [...held, source],
+                  )
+                }
+                labelProps={{ class: "check" }}
+              >
                 {sourceLabel(source)}
-              </label>
+              </CheckboxRow>
             )}
           </For>
         </div>
       </Show>
       <div class="settings-actions">
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={summaries()}
-            onChange={(e) => setSummaries(e.currentTarget.checked)}
-          />
+        <CheckboxRow
+          checked={summaries()}
+          onChange={(e) => setSummaries(e.currentTarget.checked)}
+          labelProps={{ class: "check" }}
+        >
           {t("Biographies")}
-        </label>
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={covers()}
-            onChange={(e) => setCovers(e.currentTarget.checked)}
-          />
+        </CheckboxRow>
+        <CheckboxRow
+          checked={covers()}
+          onChange={(e) => setCovers(e.currentTarget.checked)}
+          labelProps={{ class: "check" }}
+        >
           {t("Pochettes")}
-        </label>
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={fanartPass()}
-            onChange={(e) => setFanartPass(e.currentTarget.checked)}
-          />
+        </CheckboxRow>
+        <CheckboxRow
+          checked={fanartPass()}
+          onChange={(e) => setFanartPass(e.currentTarget.checked)}
+          labelProps={{ class: "check" }}
+        >
           {t("Fanart.tv · logos, bannières et arrière-plans")}
-        </label>
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={lyrics()}
-            onChange={(e) => setLyrics(e.currentTarget.checked)}
-          />
+        </CheckboxRow>
+        <CheckboxRow
+          checked={lyrics()}
+          onChange={(e) => setLyrics(e.currentTarget.checked)}
+          labelProps={{ class: "check" }}
+        >
           {t("Paroles")}
-        </label>
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={discogs()}
-            onChange={(e) => prefs.update({ discogs: e.currentTarget.checked })}
-          />
+        </CheckboxRow>
+        <CheckboxRow
+          checked={discogs()}
+          onChange={(e) => prefs.update({ discogs: e.currentTarget.checked })}
+          labelProps={{ class: "check" }}
+        >
           {t("Discogs · biographies des labels")}
-        </label>
+        </CheckboxRow>
       </div>
       <div class="enrichment-actions">
         <ActionButton

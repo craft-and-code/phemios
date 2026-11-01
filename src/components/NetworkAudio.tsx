@@ -1,3 +1,4 @@
+import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { deviceKey, protocolNames } from "../network-audio/profiles";
 import { networkAudioAddress } from "../network-audio/address";
 import { Icon } from "./Icon";
@@ -125,29 +126,25 @@ export function NetworkAudio() {
           {(value) => (
             <div class="network-audio-certificate">
               <code>{value().sha256}</code>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={trusted()}
-                  disabled={audio.busy() || audio.active()}
-                  onChange={(event) => setTrusted(event.currentTarget.checked)}
-                />
+              <CheckboxRow
+                checked={trusted()}
+                disabled={audio.busy() || audio.active()}
+                onChange={(event) => setTrusted(event.currentTarget.checked)}
+              >
                 {t("J’ai vérifié cette empreinte sur mon réseau de confiance.")}
-              </label>
+              </CheckboxRow>
             </div>
           )}
         </Show>
       </Show>
       <Show when={["openhome", "googlecast"].includes(selected()?.protocol ?? "")}>
-        <label>
-          <input
-            type="checkbox"
-            checked={replace()}
-            disabled={audio.busy() || audio.active()}
-            onChange={(event) => setReplace(event.currentTarget.checked)}
-          />
+        <CheckboxRow
+          checked={replace()}
+          disabled={audio.busy() || audio.active()}
+          onChange={(event) => setReplace(event.currentTarget.checked)}
+        >
           {t("Autoriser le remplacement de la lecture ou de la liste existante")}
-        </label>
+        </CheckboxRow>
       </Show>
       <Show when={selected()?.protocol === "slimproto"}>
         <p class="muted">

@@ -1,3 +1,4 @@
+import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { ExcludedFolders } from "../components/ExcludedFolders";
 import { Icon } from "../components/Icon";
 import { ActionButton } from "../components/ActionButton";
@@ -77,14 +78,13 @@ export function SettingsLibraries() {
             "Ce réglage s’applique à Albums, Compilations et Genres. Leurs réglettes permettent ensuite une taille différente par vue.",
           )}
         </p>
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={prefs.value().showMissingAlbums}
-            onChange={(event) => prefs.update({ showMissingAlbums: event.currentTarget.checked })}
-          />
+        <CheckboxRow
+          checked={prefs.value().showMissingAlbums}
+          onChange={(event) => prefs.update({ showMissingAlbums: event.currentTarget.checked })}
+          labelProps={{ class: "check" }}
+        >
           {t("Afficher les albums manquants dans les discographies")}
-        </label>
+        </CheckboxRow>
       </div>
       <div class="settings-card">
         <h2>{t("Bibliothèque locale")}</h2>
@@ -227,14 +227,13 @@ export function SettingsLibraries() {
         <small class="settings-persistence">
           {t("Les options sont enregistrées automatiquement.")}
         </small>
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={full()}
-            onChange={(e) => setFull(e.currentTarget.checked)}
-          />
+        <CheckboxRow
+          checked={full()}
+          onChange={(e) => setFull(e.currentTarget.checked)}
+          labelProps={{ class: "check" }}
+        >
           {t("Relire tous les fichiers")}{" "}
-        </label>
+        </CheckboxRow>
         <label>
           {t("Threads (0 = automatique)")}{" "}
           <input

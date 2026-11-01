@@ -1,3 +1,4 @@
+import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { ResultCount } from "./ResultCount";
 import { countRail } from "../library/result-count";
 import { t } from "../i18n";
@@ -55,14 +56,15 @@ export function FilterBar(props: {
         </Show>
         <div class="filter-details">
           <Show when={["years", "both"].includes(props.value.mode) && props.hasUnknownYear}>
-            <label title={t("Inclure les albums dont l’année de sortie n’est pas renseignée.")}>
-              <input
-                type="checkbox"
-                checked={props.value.includeUnknownYear}
-                onChange={(e) => update({ includeUnknownYear: e.currentTarget.checked })}
-              />
+            <CheckboxRow
+              checked={props.value.includeUnknownYear}
+              onChange={(e) => update({ includeUnknownYear: e.currentTarget.checked })}
+              labelProps={{
+                title: t("Inclure les albums dont l’année de sortie n’est pas renseignée."),
+              }}
+            >
               {t("Inclure les dates inconnues")}{" "}
-            </label>
+            </CheckboxRow>
           </Show>
           <button
             type="button"

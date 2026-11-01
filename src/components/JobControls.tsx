@@ -1,3 +1,4 @@
+import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { Feedback } from "./Feedback";
 import { activeReleaseJob } from "../library/jobs";
 import { t } from "../i18n";
@@ -66,15 +67,15 @@ export function JobControls(props: {
               : t("Traitement en cours…")}
         </p>
       </Show>
-      <label class="job-force">
-        <input
-          type="checkbox"
-          checked={force()}
-          disabled={busy() || !!active()}
-          onChange={(event) => setForce(event.currentTarget.checked)}
-        />{" "}
+      <CheckboxRow
+        checked={force()}
+        disabled={busy() || !!active()}
+        onChange={(event) => setForce(event.currentTarget.checked)}
+        labelProps={{ class: "job-force" }}
+      >
+        {" "}
         {t("Recalculer les résultats existants")}{" "}
-      </label>
+      </CheckboxRow>
       <small>
         {t(
           "Ces travaux s’exécutent sur Aède. Un compte administrateur et le serveur local sont requis.",

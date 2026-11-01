@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { createSignal } from "solid-js";
+import { createMemo, createSignal } from "solid-js";
 import { expect, userEvent, within, waitFor } from "storybook/test";
-import { EqualizerEditor } from "../../../packages/ui";
+import { EqualizerEditor } from "../../../packages/ui/EqualizerEditor";
 import fixtures from "../fixtures/equalizer-views.json";
 /** Real SDK responses, not a second implementation of filters in the explorer. */
 async function inspect(text: string, rate: number) {
@@ -56,7 +56,6 @@ export const RetainedBands: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByText("Equalization"));
-    await userEvent.click(canvas.getByRole("button", { name: "Load current profile" }));
     const count = await canvas.findByRole("spinbutton", { name: "Bands" });
     await userEvent.clear(count);
     await userEvent.type(count, "8");
@@ -75,3 +74,64 @@ export const Graphic31: Story = {
   args: { read: async () => JSON.stringify(fixtures[4]!.document) },
 };
 export const Disabled: Story = { args: { disabled: true } };
+
+export const ImmediatelyAvailable: Story = {
+  args: {
+    initiallyOpen: true,
+    operate: async () => {
+      throw Error("This read-only story does not apply DSP or access the network.");
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(await c.findByRole("spinbutton", { name: "Bands" })).toBeVisible();
+    await expect(c.getByText("Search AutoEq profiles", { exact: true })).toBeVisible();
+    await expect(c.getByText("Import AutoEq parametric text", { exact: true })).toBeVisible();
+    await expect(c.getByRole("combobox", { name: "Display rate" })).toHaveProperty(
+      "tagName",
+      "BUTTON",
+    );
+  },
+};
+
+export const StableContextKeepsDraft: Story = {
+  render: (args) => {
+    const [telemetry, setTelemetry] = createSignal(0),
+      [reads, setReads] = createSignal(0);
+    const values = createMemo(() => ({
+      scope: "same-owner",
+      disabled: false,
+      telemetry: telemetry(),
+    }));
+    return (
+      <>
+        <EqualizerEditor
+          {...args}
+          initiallyOpen
+          scope={values().scope}
+          disabled={values().disabled}
+          read={async () => {
+            setReads(reads() + 1);
+            return JSON.stringify(fixtures[3]!.document);
+          }}
+        />
+        <button onClick={() => setTelemetry(telemetry() + 1)}>Update telemetry</button>
+        <output aria-label="Profile reads">{reads()}</output>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      count = await c.findByRole("spinbutton", { name: "Bands" });
+    await waitFor(() => expect(count).toBeEnabled());
+    await userEvent.clear(count);
+    await userEvent.type(count, "8");
+    await userEvent.tab();
+    await expect(await c.findByText("Unapplied changes")).toBeVisible();
+    await userEvent.click(c.getByRole("button", { name: "Update telemetry" }));
+    await expect(c.getByRole("status", { name: "Profile reads" })).toHaveTextContent("1");
+    await expect(c.getByRole("spinbutton", { name: "Bands" })).toHaveValue(8);
+    await expect(c.getByText("Unapplied changes")).toBeVisible();
+    canvasElement.dataset.uiChecked = "passed";
+  },
+};

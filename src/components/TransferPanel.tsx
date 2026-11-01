@@ -1,3 +1,4 @@
+import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { For, Show } from "solid-js";
 import { t } from "../i18n";
 import type { PlayableSelection } from "../library/playback-selection";
@@ -60,26 +61,22 @@ export function TransferPanel(props: {
             }
           />
         </label>
-        <label class="check-label">
-          <input
-            type="checkbox"
-            disabled={locked() || props.ipod}
-            checked={props.options.verify && !props.ipod}
-            onChange={(e) => props.onOptions({ ...props.options, verify: e.currentTarget.checked })}
-          />
+        <CheckboxRow
+          disabled={locked() || props.ipod}
+          checked={props.options.verify && !props.ipod}
+          onChange={(e) => props.onOptions({ ...props.options, verify: e.currentTarget.checked })}
+          labelProps={{ class: "check-label" }}
+        >
           {t("Vérifier les fichiers copiés et déjà présents")}
-        </label>
-        <label class="check-label">
-          <input
-            type="checkbox"
-            disabled={locked() || props.ipod || props.mtp}
-            checked={props.options.replace && !props.ipod}
-            onChange={(e) =>
-              props.onOptions({ ...props.options, replace: e.currentTarget.checked })
-            }
-          />
+        </CheckboxRow>
+        <CheckboxRow
+          disabled={locked() || props.ipod || props.mtp}
+          checked={props.options.replace && !props.ipod}
+          onChange={(e) => props.onOptions({ ...props.options, replace: e.currentTarget.checked })}
+          labelProps={{ class: "check-label" }}
+        >
           {t("Autoriser le remplacement des fichiers existants")}
-        </label>
+        </CheckboxRow>
       </div>
       <p class="muted transfer-explanation">
         {props.ipod

@@ -1,3 +1,4 @@
+import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { createSignal, createEffect, For, Show, onCleanup } from "solid-js";
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
@@ -147,18 +148,17 @@ function SourceReviewLibrary(props: { source: SourceId }) {
           {t("Rechercher")}
         </ActionButton>
       </form>
-      <label class="check">
-        <input
-          type="checkbox"
-          checked={all()}
-          disabled={!!busy()}
-          onChange={(event) => {
-            setOffset(0);
-            setAll(event.currentTarget.checked);
-          }}
-        />
+      <CheckboxRow
+        checked={all()}
+        disabled={!!busy()}
+        onChange={(event) => {
+          setOffset(0);
+          setAll(event.currentTarget.checked);
+        }}
+        labelProps={{ class: "check" }}
+      >
         {t("Afficher aussi les correspondances déjà traitées")}
-      </label>
+      </CheckboxRow>
       <Feedback error persistent message={read.error()} />
       <Feedback error={failure()} message={message()} onClose={() => setMessage("")} />
       <Show when={read.loading() && !read.current()}>

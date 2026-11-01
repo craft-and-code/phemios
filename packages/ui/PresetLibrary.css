@@ -4,7 +4,7 @@
 .preset-library-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: stretch;
   gap: 8px;
   margin: 8px 0;
 }
@@ -21,4 +21,10 @@
 }
 .preset-library input[type="file"] {
   max-width: 230px;
+}
+
+.preset-library-actions > .choice-select {
+  flex: 1 1 220px;
+  width: auto;
+  max-width: 360px;
 }

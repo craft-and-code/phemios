@@ -1,4 +1,5 @@
-import { For, Index, Show } from "solid-js";
+import { ChoiceSelect } from "./ChoiceSelect";
+import { Index, Show } from "solid-js";
 import type { EqBand, EqControls, EqView } from "./equalizer-editor";
 export function EqualizerBands(props: {
   view: EqView;
@@ -65,23 +66,23 @@ export function EqualizerBands(props: {
                       />
                     </td>
                     <td>
-                      <select
-                        aria-label={`${props.label("Band")} ${index + 1} ${props.label("Filter")}`}
+                      <ChoiceSelect
                         value={band().kind}
                         disabled={props.disabled}
-                        onChange={(e) =>
+                        onChange={(e: string) =>
                           change(index, {
-                            kind: e.currentTarget.value,
-                            ...(!props.view.gain_kinds.includes(e.currentTarget.value)
-                              ? { gain_db: 0 }
-                              : {}),
+                            kind: e,
+                            ...(!props.view.gain_kinds.includes(e) ? { gain_db: 0 } : {}),
                           })
                         }
-                      >
-                        <For each={props.view.kinds}>
-                          {(kind) => <option value={kind}>{props.label(kind)}</option>}
-                        </For>
-                      </select>
+                        label={`${props.label("Band")} ${index + 1} ${props.label("Filter")}`}
+                        options={[
+                          ...(props.view.kinds ?? []).map((kind) => ({
+                            value: String(kind),
+                            label: [props.label(kind)].join(""),
+                          })),
+                        ]}
+                      />
                     </td>
                     <td>{number(index, band, "frequency_hz", "Frequency")}</td>
                     <td>{number(index, band, "gain_db", "Gain")}</td>

@@ -10,7 +10,7 @@ export function PlaybackEqualizer() {
   const library = useLibrary();
   const dspLabels = createDspLabels();
   const labels = createMemo<Record<string, string>>(() => ({
-    Equalization: t("Égalisation"),
+    Equalization: t("Égalisation et AutoEq"),
     "Q width": t("Largeur Q"),
     "Compatible filter changes use a short transition. Gain, protection and output changes apply when playback reopens.":
       t(
@@ -97,6 +97,7 @@ export function PlaybackEqualizer() {
   }));
   return (
     <EqualizerEditor
+      initiallyOpen
       scope={`${interfaceProfileIdentity()}:${library.player.profileRevision()}:${JSON.stringify(library.player.dsp())}`}
       disabled={
         library.player.busy() ||

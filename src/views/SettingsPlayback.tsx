@@ -1,3 +1,6 @@
+import { CheckboxRow } from "../../packages/ui/CheckboxRow";
+import { ChoiceSelect } from "../../packages/ui/ChoiceSelect";
+import { PlaybackCompatibilityView } from "../components/PlaybackCompatibilityView";
 import { createDspLabels } from "../components/playbackDspLabels";
 import { DspFeedback } from "../../packages/ui";
 import { PlaybackPresets } from "../components/PlaybackPresets";
@@ -104,57 +107,18 @@ export function SettingsPlayback() {
             )}
           </p>
         </section>
-        <section class="settings-card">
-          <h2>{t("Conversion DSD vers PCM")}</h2>
-          <label>
-            {t("Fréquence du profil d’écoute")}
-            <select
-              value={library.player.dsdPcmRate()}
-              disabled={
-                library.player.busy() ||
-                library.player.isCd() ||
-                library.player.isDop() ||
-                library.player.device() === "@hqplayer"
-              }
-              onChange={(event) =>
-                void library.player.chooseDsdPcmRate(Number(event.currentTarget.value))
-              }
-            >
-              <option value="88200">88,2 kHz</option>
-              <option value="176400">176,4 kHz</option>
-              <option value="352800">352,8 kHz</option>
-            </select>
-          </label>
-          <p>
-            {t(
-              "88,2 kHz par défaut. S’applique aux prochains titres DSD préparés, avant l’adaptation à la sortie. Le filtre d’écoute à 30 kHz est conservé ; une fréquence supérieure ne garantit pas un meilleur son.",
-            )}
-          </p>
-        </section>
-        <section class="settings-card">
-          <h2>{t("Compatibilité ALAC")}</h2>
-          <label>
-            <input
-              type="checkbox"
-              checked={library.player.assumeAlacLayout()}
-              disabled={
-                library.player.busy() ||
-                library.player.isCd() ||
-                library.player.isDop() ||
-                library.player.device() === "@hqplayer"
-              }
-              onChange={(event) =>
-                void library.player.chooseAssumeAlacLayout(event.currentTarget.checked)
-              }
-            />
-            {t("Supposer l’ordre Apple lorsque la disposition des canaux manque")}
-          </label>
-          <p>
-            {t(
-              "Désactivé par défaut. Concerne les ALAC multicanaux et s’applique à la prochaine ouverture du titre. Les dispositions déclarées incohérentes restent refusées.",
-            )}
-          </p>
-        </section>
+        <PlaybackCompatibilityView
+          rate={library.player.dsdPcmRate()}
+          alac={library.player.assumeAlacLayout()}
+          disabled={
+            library.player.busy() ||
+            library.player.isCd() ||
+            library.player.isDop() ||
+            library.player.device() === "@hqplayer"
+          }
+          onRate={(rate) => void library.player.chooseDsdPcmRate(rate)}
+          onAlac={(enabled) => void library.player.chooseAssumeAlacLayout(enabled)}
+        />
         <section class="settings-card">
           <h2>{t("Traitements audio")}</h2>
           <p class="muted">
@@ -172,7 +136,7 @@ export function SettingsPlayback() {
           </Show>
           <label>
             {t("Normalisation")}
-            <select
+            <ChoiceSelect
               value={library.player.dsp().normalize}
               disabled={
                 library.player.busy() ||
@@ -180,16 +144,18 @@ export function SettingsPlayback() {
                 library.player.isCd() ||
                 library.player.device() === "@hqplayer"
               }
-              onChange={(e) => {
-                const normalize = e.currentTarget.value;
+              onChange={(e: string) => {
+                const normalize = e;
                 if (normalize === "off" || normalize === "track" || normalize === "album")
                   void library.player.chooseDsp({ ...library.player.dsp(), normalize });
               }}
-            >
-              <option value="off">{t("Désactivée")}</option>
-              <option value="track">{t("Par titre")}</option>
-              <option value="album">{t("Par album")}</option>
-            </select>
+              label={[t("Normalisation")].join("")}
+              options={[
+                { value: String("off"), label: [t("Désactivée")].join("") },
+                { value: String("track"), label: [t("Par titre")].join("") },
+                { value: String("album"), label: [t("Par album")].join("") },
+              ]}
+            />
           </label>
           <For
             each={[
@@ -259,27 +225,30 @@ export function SettingsPlayback() {
               )}
             </p>
           </Show>
+          <p>
+            {t(
+              "Les bandes, la courbe et les outils AutoEq sont regroupés ci-dessous. Le profil courant est chargé à l’ouverture.",
+            )}
+          </p>
           <PlaybackEqualizer />
-          <label>
-            <input
-              type="checkbox"
-              checked={library.player.dsp().true_peak ?? false}
-              disabled={
-                library.player.busy() ||
-                library.player.policy() !== "dsp" ||
-                library.player.isCd() ||
-                library.player.device() === "@hqplayer"
-              }
-              onChange={(e) =>
-                void library.player.chooseDsp({
-                  ...library.player.dsp(),
-                  true_peak: e.currentTarget.checked,
-                  ceiling_db: library.player.dsp().ceiling_db ?? -1,
-                })
-              }
-            />
+          <CheckboxRow
+            checked={library.player.dsp().true_peak ?? false}
+            disabled={
+              library.player.busy() ||
+              library.player.policy() !== "dsp" ||
+              library.player.isCd() ||
+              library.player.device() === "@hqplayer"
+            }
+            onChange={(e) =>
+              void library.player.chooseDsp({
+                ...library.player.dsp(),
+                true_peak: e.currentTarget.checked,
+                ceiling_db: library.player.dsp().ceiling_db ?? -1,
+              })
+            }
+          >
             {t("Protection true peak et marge préventive")}
-          </label>
+          </CheckboxRow>
           <p class="muted">
             {t(
               "Une réserve interne supplémentaire de 0,5 dB couvre la détection et la vérification du plafond.",
