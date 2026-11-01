@@ -19,6 +19,7 @@ export function CollectionCreateView(props: {
 }) {
   return (
     <form
+      class="collection-create-form"
       onSubmit={(event) => {
         event.preventDefault();
         props.onSave();
@@ -38,28 +39,24 @@ export function CollectionCreateView(props: {
           <Icon name="close" />
         </button>
       </div>
-      <p>
-        {props.freeze
-          ? t("La collection conservera les pistes actuelles de cette sélection.")
-          : t("La collection conservera les critères de cette sélection.")}
-      </p>
+      <p>{t("Choisissez une collection évolutive ou figez ses pistes actuelles.")}</p>
+      <label class="collection-create-name">
+        {t("Nom")}
+        <input
+          autofocus
+          required
+          maxlength="128"
+          value={props.name}
+          disabled={props.busy}
+          onInput={(event) => props.onName(event.currentTarget.value)}
+        />
+      </label>
       <CollectionFreezeToggle
         checked={props.freeze}
         disabled={props.busy}
         onChange={props.onFreeze}
       />
-      <div class="collection-name-row">
-        <label>
-          {t("Nom")}
-          <input
-            autofocus
-            required
-            maxlength="128"
-            value={props.name}
-            disabled={props.busy}
-            onInput={(event) => props.onName(event.currentTarget.value)}
-          />
-        </label>
+      <div class="collection-create-actions">
         <button class="primary" disabled={!props.writable || props.busy}>
           <Show when={props.busy}>
             <span class="spinner" />

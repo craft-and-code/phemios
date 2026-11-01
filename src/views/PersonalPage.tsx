@@ -379,6 +379,14 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
             </div>
           </form>
         </Show>
+        <Show when={collections().some((row) => !row.kind || !row.revision)}>
+          <Feedback
+            persistent
+            message={t(
+              "Le moteur Aède actif doit être mis à jour puis redémarré pour gérer le contenu et les règles des collections.",
+            )}
+          />
+        </Show>
         <ul class="personal-list">
           <For each={collections()}>
             {(row) => (

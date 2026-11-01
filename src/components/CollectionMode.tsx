@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createEffect, createSignal, onCleanup } from "solid-js";
 import { useLibrary } from "../library/context";
 import {
@@ -70,6 +71,13 @@ export function CollectionMode(props: {
         count={row().member_count}
         canRestore={row().can_restore_rule ?? false}
         disabled={!writable()}
+        disabledReason={
+          !row().kind || !row().revision
+            ? t(
+                "Le moteur Aède actif doit être mis à jour puis redémarré pour gérer le contenu et les règles des collections.",
+              )
+            : undefined
+        }
         busy={busy()}
         error={error()}
         onFreeze={() => void mode("freeze")}

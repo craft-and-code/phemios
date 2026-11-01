@@ -9,7 +9,7 @@ export function CollectionFreezeToggle(props: {
   const hint = createUniqueId();
   return (
     <div class="collection-freeze-choice">
-      <label>
+      <label class="collection-freeze-label">
         <input
           type="checkbox"
           checked={props.checked}
@@ -17,7 +17,7 @@ export function CollectionFreezeToggle(props: {
           aria-describedby={hint}
           onChange={(event) => props.onChange(event.currentTarget.checked)}
         />
-        {t("Figer les résultats dès la création")}
+        <span>{t("Figer les résultats dès la création")}</span>
       </label>
       <small id={hint}>
         {t("Conserve les pistes actuelles et la règle d’origine, sans ajout automatique.")}

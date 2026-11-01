@@ -48,9 +48,11 @@ export const FreezeAndRestore: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      canvas.getByRole("button", { name: "Mode de Northern Lights : Intelligente" }),
+      canvas.getByRole("button", { name: "Figer la collection Northern Lights" }),
     );
-    await userEvent.click(canvas.getByRole("button", { name: "Figer les résultats actuels" }));
+    await expect(
+      canvas.queryByRole("button", { name: "Figer la collection Northern Lights" }),
+    ).toBeNull();
     const manual = canvas.getByRole("button", { name: "Mode de Northern Lights : Manuelle" });
     await expect(manual).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(manual);
@@ -82,4 +84,15 @@ export const Manual: Story = {
 export const ReadOnly: Story = { args: { kind: "manual", disabled: true } };
 export const Failure: Story = {
   args: { error: "The collection changed; refresh before editing." },
+};
+
+export const UnsupportedEngine: Story = {
+  args: { kind: "smart", disabled: true, disabledReason: "Mettez à jour puis redémarrez Aède." },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const freeze = canvas.getByRole("button", { name: "Figer la collection Northern Lights" });
+    await expect(freeze).toBeVisible();
+    await expect(freeze).toBeDisabled();
+    await expect(freeze).toHaveAttribute("title", "Mettez à jour puis redémarrez Aède.");
+  },
 };

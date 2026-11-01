@@ -670,7 +670,7 @@ button:is(:hover, :focus-visible) .activity-glyph > .activity-stop {
   display: grid;
   gap: 5px;
 }
-.collection-freeze-choice > label {
+.collection-freeze-choice > .collection-freeze-label {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -680,4 +680,47 @@ button:is(:hover, :focus-visible) .activity-glyph > .activity-stop {
 }
 .manual-collection-inline {
   margin-top: 20px;
+}
+
+.collection-freeze-label > input {
+  flex: 0 0 auto;
+  margin: 0;
+}
+.collection-freeze-label > span {
+  min-width: 0;
+}
+.collection-dialog:has(.collection-create-form) {
+  width: min(560px, 90vw);
+}
+.collection-dialog .collection-create-form {
+  display: grid;
+  gap: 16px;
+}
+.collection-create-form > p {
+  margin: 0;
+}
+.collection-create-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.collection-create-actions > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.collection-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.collection-freeze-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+.collection-freeze-action svg {
+  width: 14px;
+  height: 14px;
 }

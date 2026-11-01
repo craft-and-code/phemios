@@ -9,6 +9,7 @@ export function CollectionModeView(props: {
   count?: number | undefined;
   canRestore: boolean;
   disabled: boolean;
+  disabledReason?: string | undefined;
   busy: boolean;
   error: string;
   onFreeze: () => void;
@@ -42,6 +43,7 @@ export function CollectionModeView(props: {
   return (
     <div
       class="collection-mode"
+      title={props.disabledReason}
       ref={(value) => {
         container = value;
       }}
@@ -71,7 +73,25 @@ export function CollectionModeView(props: {
       >
         <Icon name={props.kind === "manual" ? "folder" : "sparkles"} />
         {label()}
+        <Icon name="chevron-down" />
       </button>
+      <Show when={props.kind === "smart"}>
+        <button
+          type="button"
+          class="collection-freeze-action"
+          aria-label={t("Figer la collection {0}", props.name)}
+          title={props.disabledReason || t("Figer les résultats actuels")}
+          disabled={props.disabled || props.busy}
+          aria-busy={props.busy || undefined}
+          onClick={() => {
+            close(true);
+            props.onFreeze();
+          }}
+        >
+          <Icon name="snowflake" />
+          {t("Figer")}
+        </button>
+      </Show>
       <Show when={open()}>
         <div
           id={id}
@@ -149,16 +169,7 @@ export function CollectionModeView(props: {
             >
               {t("Modifier la règle")}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                close(true);
-                props.onFreeze();
-              }}
-            >
-              <Icon name="snowflake" />
-              {t("Figer les résultats actuels")}
-            </button>
+
             <small>{t("La règle sera conservée pour pouvoir la réactiver.")}</small>
           </Show>
         </div>

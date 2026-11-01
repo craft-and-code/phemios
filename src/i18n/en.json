@@ -2715,5 +2715,9 @@
   "Mettez à jour puis redémarrez Aède pour modifier les règles des collections.": "Update and restart Aède to edit collection rules.",
   "Modifier la collection": "Edit collection",
   "Modifiez les critères enregistrés. La collection suivra les nouveaux résultats après l’enregistrement.": "Edit the saved criteria. The collection will follow the new results after saving.",
-  "Enregistrer les modifications": "Save changes"
+  "Enregistrer les modifications": "Save changes",
+  "Choisissez une collection évolutive ou figez ses pistes actuelles.": "Choose an evolving collection or freeze its current tracks.",
+  "Figer la collection {0}": "Freeze collection {0}",
+  "Figer": "Freeze",
+  "Le moteur Aède actif doit être mis à jour puis redémarré pour gérer le contenu et les règles des collections.": "Update and restart the active Aède engine to manage collection content and rules."
 }

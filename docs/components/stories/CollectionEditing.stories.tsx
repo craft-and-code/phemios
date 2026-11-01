@@ -1,3 +1,4 @@
+import { t } from "../../../src/i18n";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal, Show } from "solid-js";
 import { expect, userEvent, within } from "storybook/test";
@@ -179,12 +180,38 @@ export const FrozenCreation: Story = {
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    await userEvent.type(c.getByRole("textbox", { name: /^Nom$/ }), "Evening");
-    await userEvent.click(c.getByRole("checkbox", { name: "Figer les résultats dès la création" }));
-    await expect(
-      c.getByText("La collection conservera les pistes actuelles de cette sélection."),
-    ).toBeVisible();
-    await userEvent.click(c.getByRole("button", { name: "Créer la collection" }));
+    await userEvent.type(c.getByRole("textbox", { name: t("Nom") }), "Evening");
+    const checkbox = c.getByRole("checkbox", { name: t("Figer les résultats dès la création") }),
+      name = c.getByRole("textbox", { name: t("Nom") });
+    const dialog = canvasElement.querySelector("dialog")!;
+    expect(checkbox.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      name.getBoundingClientRect().bottom,
+    );
+    const label = checkbox.closest("label")!,
+      walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+    let text: Node | null;
+    do {
+      text = walker.nextNode();
+    } while (text && !text.textContent?.trim());
+    const textRange = document.createRange();
+    textRange.selectNodeContents(text!);
+    const a = checkbox.getBoundingClientRect(),
+      b = textRange.getBoundingClientRect();
+    expect(Math.abs((a.top + a.bottom - b.top - b.bottom) / 2)).toBeLessThanOrEqual(3);
+    expect(textRange.getClientRects().length).toBe(1);
+    const before = dialog.getBoundingClientRect();
+    await userEvent.click(
+      c.getByRole("checkbox", { name: t("Figer les résultats dès la création") }),
+    );
+    expect(Math.abs(dialog.getBoundingClientRect().width - before.width)).toBeLessThan(0.5);
+    expect(Math.abs(dialog.getBoundingClientRect().height - before.height)).toBeLessThan(0.5);
+    await userEvent.click(checkbox);
+    expect(Math.abs(dialog.getBoundingClientRect().width - before.width)).toBeLessThan(0.5);
+    expect(Math.abs(dialog.getBoundingClientRect().height - before.height)).toBeLessThan(0.5);
+    await userEvent.click(checkbox);
+    await userEvent.click(c.getByRole("button", { name: t("Créer la collection") }));
     await expect(c.getByRole("status")).toHaveTextContent("Frozen");
   },
 };
+
+export const FrozenCreationEnglish: Story = { ...FrozenCreation, globals: { language: "en" } };
