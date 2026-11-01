@@ -186,3 +186,51 @@ it("refuses frozen creation before writing to a legacy engine", async () => {
   ).rejects.toThrow(/redémarr/);
   expect(requestAede).toHaveBeenCalledOnce();
 });
+
+it("deletion follows the selected immutable ID when another collection reuses its displayed name", async () => {
+  const id = `collection-${"a".repeat(64)}`;
+  const replacement = `collection-${"b".repeat(64)}`;
+  const session = {
+    nativeSession: "held",
+    server: "https://catalog.example",
+    account: { id: "alice", username: "Alice", role: "user" as const },
+  };
+  const rows = new Map([
+    [id, "Renamed"],
+    [replacement, "Road"],
+  ]);
+  vi.mocked(requestAede)
+    .mockReset()
+    .mockImplementation(async (_path, query) => {
+      const selector = query as { id?: string; name?: string };
+      const selected = selector.id ?? [...rows].find(([, name]) => name === selector.name)?.[0];
+      if (!selected || !rows.delete(selected)) throw Error("collection_not_found");
+      return null;
+    });
+  expect(await deleteSavedCollection("Road", "local", () => true, id, session)).toBe(true);
+  expect(rows.has(replacement)).toBe(true);
+  expect(rows.has(id)).toBe(false);
+  expect(requestAede).toHaveBeenCalledWith(
+    "/api/me/v1/collection",
+    { id },
+    "DELETE",
+    null,
+    "local",
+    session,
+  );
+});
+it("does not fall back to a reused name when the selected collection ID has disappeared", async () => {
+  const id = `collection-${"c".repeat(64)}`;
+  vi.mocked(requestAede).mockReset().mockRejectedValueOnce(Error("collection_not_found"));
+  await expect(deleteSavedCollection("Road", "local", () => true, id)).rejects.toThrow(
+    "collection_not_found",
+  );
+  expect(requestAede).toHaveBeenCalledOnce();
+  expect(requestAede).toHaveBeenCalledWith(
+    "/api/me/v1/collection",
+    { id },
+    "DELETE",
+    null,
+    "local",
+  );
+});

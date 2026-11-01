@@ -75,9 +75,18 @@ export async function deleteSavedCollection(
   name: string,
   source: import("./sources").SourceId,
   isCurrent: () => boolean,
+  id?: string,
+  session?: import("./server").AccountSession,
 ): Promise<boolean> {
   if (!isCurrent()) return false;
-  await requestAede("/api/me/v1/collection", { name }, "DELETE", null, source);
+  await requestAede(
+    "/api/me/v1/collection",
+    id ? { id } : { name },
+    "DELETE",
+    null,
+    source,
+    ...(session ? ([session] as const) : []),
+  );
   return isCurrent();
 }
 

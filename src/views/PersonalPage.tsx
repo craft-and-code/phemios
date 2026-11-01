@@ -430,6 +430,7 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
                   </span>
                 </RenameCollection>
                 <DeleteCollection
+                  id={row.id}
                   name={row.name}
                   onDeleted={() => {
                     if (openedCollection() === row.name) setOpenedCollection("");
