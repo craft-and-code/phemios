@@ -5,6 +5,7 @@ import ArrowLeft from "lucide-solid/icons/arrow-left";
 import ArrowRight from "lucide-solid/icons/arrow-right";
 import ArrowUp from "lucide-solid/icons/arrow-up";
 import AudioWaveform from "lucide-solid/icons/audio-waveform";
+import Ban from "lucide-solid/icons/ban";
 import Bold from "lucide-solid/icons/bold";
 import BookOpen from "lucide-solid/icons/book-open";
 import Bookmark from "lucide-solid/icons/bookmark";
@@ -108,6 +109,7 @@ const symbols = new Map<string, LucideIcon>(
     "ipod-shuffle": Shuffle,
     folder: FolderOpen,
     integrity: ShieldCheck,
+    "album-hide": Ban,
     "cover-size": Scan,
     external: ExternalLink,
     concerts: MicVocal,

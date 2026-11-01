@@ -30,3 +30,5 @@ No pending changes.
 - Prepare `npm run tauri dev` from the exact workspace audio revision and its matching embedded engine, including unpublished locally available commits, without rewriting the pins to a published release.
 
 - Add optional native music preventive gain from current FlacCompagnon peaks, linked true-peak protection, bounded local WAV FIR convolution and headphone crossfeed through the shared DSP. Preserve natural histories and final tail attribution; require explicit source-clock float-headroom admission. Advanced changes apply on output reopening. App/embedded-engine builds, publication and physical output acceptance remain separate.
+
+- Add reversible per-account album track omissions, with a slashed-circle control and dimmed rows. Aède resolves implicit album playback and playlist additions; direct track Play and existing playlists remain available.

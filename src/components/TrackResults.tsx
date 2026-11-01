@@ -30,6 +30,8 @@ export function TrackResults(props: {
   number: number;
   onPlay: () => void;
   context?: JSX.Element;
+  albumVisibility?: JSX.Element;
+  albumHidden?: boolean;
   expanded?: boolean;
   origin?: boolean;
   integrity?: IntegrityResult | undefined;
@@ -84,7 +86,7 @@ export function TrackResults(props: {
   const values = () =>
     props.track.analyses.length ? props.track.analyses : (detail()?.analyses ?? []);
   return (
-    <li class="track-row">
+    <li class="track-row" classList={{ "track-row-album-hidden": !!props.albumHidden }}>
       <div class="track-main-row">
         <div class="track-heading">
           <span class="track-number">{props.number}.</span>
@@ -108,6 +110,7 @@ export function TrackResults(props: {
               : `${Math.floor(duration()! / 60000)}:${String(Math.floor(duration()! / 1000) % 60).padStart(2, "0")}`}
           </small>
           <div class="track-actions">
+            {props.albumVisibility}
             <Show when={props.track.analysis_available ?? props.track.analyses.length > 0}>
               <button
                 class="icon-button quiet"

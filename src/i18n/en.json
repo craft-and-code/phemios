@@ -2802,5 +2802,8 @@
   "Invité": "Guest",
   "Artiste de compilation": "Compilation artist",
   "Contributeur": "Contributor",
-  "Collaborateur": "Collaborator"
+  "Collaborateur": "Collaborator",
+  "Réintégrer cette piste à la lecture de l’album": "Include this track in album playback again",
+  "Masquer cette piste pour la lecture de l’album": "Hide this track from album playback",
+  "La piste demandée n’est plus dans cet album.": "The requested track is no longer in this album."
 }

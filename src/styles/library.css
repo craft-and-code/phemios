@@ -2107,3 +2107,11 @@ main:has(> .album-catalog-state) > :not(.album-catalog-state) {
     flex-basis: 44px;
   }
 }
+
+/* Personal album omissions remain visible and explicitly playable. */
+.track-row-album-hidden > .track-main-row {
+  opacity: 0.5;
+}
+.album-track-visibility[aria-pressed="true"] {
+  color: var(--accent);
+}

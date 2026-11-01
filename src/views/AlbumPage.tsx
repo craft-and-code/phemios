@@ -1,3 +1,5 @@
+import { supportsAlbumVisibility } from "../library/album-visibility";
+import { AlbumTrackVisibility } from "../components/AlbumTrackVisibility";
 import { createCatalogDetail } from "../library/catalog-detail";
 import { TrackDurationTotal } from "../components/TrackDurationTotal";
 import { Icon } from "../components/Icon";
@@ -37,6 +39,11 @@ export function AlbumPage(props: {
     () => props.album.reference,
     () => library.sessionFor(props.album.reference),
     (reference, owner, admission) => albumTracks(reference, { owner, current: admission.current }),
+  );
+  const visibilityRead = createCatalogDetail(
+    () => props.album.reference,
+    () => library.sessionFor(props.album.reference),
+    (reference, owner) => supportsAlbumVisibility(reference, owner),
   );
   const tracks = trackRead.current;
   const [lyricFeedbackHost, setLyricFeedbackHost] = createSignal<HTMLElement>();
@@ -175,6 +182,7 @@ export function AlbumPage(props: {
           </div>
         </div>
         <Feedback error persistent message={integrity.error()} />
+        <Feedback error persistent message={visibilityRead.error()} />
         <div ref={setLyricFeedbackHost} class="album-lyrics-feedback" />
         <Feedback
           message={m3uStatus().message}
@@ -205,6 +213,13 @@ export function AlbumPage(props: {
                     <TrackResults
                       track={row.track}
                       number={row.number}
+                      albumHidden={library.annotations[row.track.reference]?.album_hidden === true}
+                      albumVisibility={
+                        <AlbumTrackVisibility
+                          reference={row.track.reference}
+                          supported={visibilityRead.current() === true}
+                        />
+                      }
                       integrity={integrity.result(integrityPath(row.track.reference))}
                       onPlay={() =>
                         void library.player.start(

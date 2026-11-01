@@ -1,5 +1,7 @@
 # Phémios — Current state
 
+Album rows now present Aède's personal `album_hidden` annotation with a reversible slashed-circle button and reduced opacity. Capability-aware album/artist/label expansion uses the private Aède projection, while direct row Play admits its explicit track in album context. Existing lists and source files remain unchanged. See [album visibility](../design/album-track-visibility.md).
+
 DSP toolbar labels now retain their component margins when the host settings stylesheet loads last, matching the App entry point. Browser regressions use the actual late host CSS and verify EQ baselines, compact French preset export and the existing interactive response curve. No App or embedded engine is rebuilt.
 
 EQ and preset hosts now retain the actual interface-owner generation and complete-profile revision through one shared context helper. Identical legacy controls cannot admit a preceding owner’s draft/preset; native replies also recheck the context before rendering notifications. Equal-context telemetry retains pending work. Collection deletion forwards its immutable ID and captured owner/source, refusing name fallback for a missing ID. Source-only checks leave Apps and embedded engines unbuilt.
