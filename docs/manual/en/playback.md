@@ -6,7 +6,7 @@ By default, DSP mode requests album loudness normalization; bass and treble stay
 
 ## Equalization and shared presets
 
-In Settings → Playback, open Equalization and load the current profile. Parametric mode offers 1–32 bands. Graphic modes offer 10, 15 or 31 fixed-frequency sliders. Channels are linked by default; unlink them to edit left/right independently. Switching modes or linking again retains the inactive settings. Apply the draft explicitly; current and already preloaded tracks retain their captured settings.
+In Settings → Playback, open **Equalization and AutoEq**. The current profile loads on opening; **Load current profile** reads it again. Select DSP mode to enable these controls. Parametric mode offers 1–32 bands. Graphic modes offer 10, 15 or 31 fixed-frequency sliders. Channels are linked by default; unlink them to edit left/right independently. Switching modes or linking again retains the inactive settings. Apply the draft explicitly; current and already preloaded tracks retain their captured settings.
 
 The curves show the individual filters and combined left/right responses computed by Aède. Display rate selects a theoretical PCM clock, not a hardware reading; playback checks the real output clock again. The plot displays ±24 dB. Active filters above Nyquist are refused. Conservative clipping reserve may reduce playback gain, especially with many boosted bands.
 
@@ -20,7 +20,7 @@ Points control filter frequency and gain; graphic frequencies stay fixed. Arrow 
 
 ### Search and download AutoEq profiles
 
-After loading the current equalizer profile, expand Search AutoEq profiles. Enter a model name (spacing/punctuation variants such as HD650/HD 650 are accepted), then Search. A first search downloads the reviewed pinned index; subsequent searches use the shared local cache. Refresh catalogue explicitly refetches that same data revision. Search terms stay local, and album navigation/playback contacts no catalogue service.
+In the same section, expand **Search AutoEq profiles**. Enter a model name (spacing/punctuation variants such as HD650/HD 650 are accepted), then Search. A first search downloads the reviewed pinned index; subsequent searches use the shared local cache. Refresh catalogue explicitly refetches that same data revision. Search terms stay local, and album navigation/playback contacts no catalogue service.
 
 Select the exact measurement variant, then Download and preview correction. Only the chosen public parametric file is fetched; cached selections need no connection. A loaded convolution requires explicit combination consent. Inspect the curves, global preamp and retained source/revision before Apply to playback. Neither searching nor downloading applies a correction or saves over a named preset. Unsupported controls and network/cache failures retain the previous draft; a failed search does not prevent applying an otherwise valid draft.
 
@@ -84,7 +84,7 @@ The Audio CD section reads the CD-DA layer: stereo PCM16 at 44.1 kHz. It does no
 
 ## Advanced crossfeed, convolution and DSP feedback
 
-Load the current profile in the common equalizer editor and open **Crossfeed, convolution and protection**. Crossfeed offers cutoff, opposite-channel attenuation, linked/manual direct compensation and light/reference/strong recipes. Smaller opposite-channel attenuation gives stronger crossfeed; selecting a recipe sets wet strength to one. Zero strength is an exact bypass. Aède validates all controls at the selected preview clock.
+In Settings → Playback → **Equalization and AutoEq**, open **Crossfeed, convolution and protection**, then **Advanced headphone crossfeed**. Crossfeed offers cutoff, opposite-channel attenuation, linked/manual direct compensation and light/reference/strong recipes. Smaller opposite-channel attenuation gives stronger crossfeed; selecting a recipe sets wet strength to one. Zero strength is an exact bypass. Aède validates all controls at the selected preview clock.
 
 A loaded IR shows original/prepared rate and length, retained silence, rate-adaptation delay, an extrema envelope and the actual prepared frequency response. The native WAV picker and portable complete-profile import remain available. Removing the IR edits only the draft. Protection exposes ceiling, verification reserve and limiter latency. The displayed filter bound is deliberately conservative and may require attenuation. Apply stores the complete profile for output reopening; it does not replace live filters abruptly.
 
