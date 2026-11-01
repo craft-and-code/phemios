@@ -3,8 +3,8 @@ use super::*;
 impl Player {
     /// Reserve before showing a native dialog; queue/source retirement invalidates the ticket.
     pub fn begin_impulse(&self) -> Result<u64, String> {
-        if self.dop_active()? {
-            return Err("La convolution PCM est indisponible en DoP.".into());
+        if self.original_active()? {
+            return Err("La convolution PCM est indisponible en DoP ou PCM entier.".into());
         }
         let ticket = self.next_queue.fetch_add(1, Ordering::Relaxed);
         update(&self.state, |s| s.pending_impulse = Some(ticket))?;

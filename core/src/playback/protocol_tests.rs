@@ -58,7 +58,8 @@ fn dsp_settings_are_explicit_and_strict_policy_is_refused() {
         serde_json::from_str(&start("track:sample", 48000, super::super::Policy::Dsp).unwrap())
             .unwrap();
     assert_eq!(v["normalize"], "album");
-    assert!(super::super::Policy::parse("bit-perfect").is_err());
+    assert!(super::super::Policy::parse("bit-perfect").is_ok());
+    assert!(start("track:sample", 48000, super::super::Policy::Integer).is_err());
 }
 
 #[test]

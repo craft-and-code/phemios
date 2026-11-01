@@ -15,6 +15,7 @@ mod dop_protocol;
 mod dop_stream;
 mod dsp_settings;
 mod impulse;
+mod integer_stream;
 mod music_clock;
 mod output;
 mod post_processing;
@@ -57,6 +58,7 @@ pub(super) enum Policy {
     WithoutEffects,
     Dsp,
     Dop,
+    Integer,
 }
 impl Policy {
     fn parse(value: &str) -> Result<Self, String> {
@@ -64,14 +66,19 @@ impl Policy {
             "without-effects" => Ok(Self::WithoutEffects),
             "dsp" => Ok(Self::Dsp),
             "dop" => Ok(Self::Dop),
+            "bit-perfect" => Ok(Self::Integer),
             _ => Err("Le flux PCM ne prend pas en charge ce mode de lecture.".into()),
         }
+    }
+    fn original(self) -> bool {
+        matches!(self, Self::Dop | Self::Integer)
     }
     fn name(self) -> &'static str {
         match self {
             Self::WithoutEffects => "without-effects",
             Self::Dsp => "dsp",
             Self::Dop => "dop",
+            Self::Integer => "bit-perfect",
         }
     }
 }
@@ -158,7 +165,7 @@ impl Default for Player {
     }
 }
 impl Player {
-    fn dop_active(&self) -> Result<bool, String> {
+    fn original_active(&self) -> Result<bool, String> {
         let worker = self.worker.lock().map_err(|_| "Lecteur indisponible.")?;
         Ok(worker
             .as_ref()
@@ -168,7 +175,7 @@ impl Player {
                 .lock()
                 .map_err(|_| "État audio indisponible.")?
                 .policy
-                == Policy::Dop)
+                .original())
     }
     /// Discover current native outputs only on an explicit client request.
     pub fn devices(&self) -> Result<Value, String> {
@@ -176,7 +183,11 @@ impl Player {
     }
     /// DoP discovery remains separate from PCM so no guessed/default DAC is selected.
     pub fn devices_for(&self, policy: &str) -> Result<Value, String> {
-        if Policy::parse(policy)? != Policy::Dop {
+        let selected = Policy::parse(policy)?;
+        if selected == Policy::Integer {
+            return aede_audio::integer_output::devices().map(|rows|Value::Array(rows.into_iter().map(|(id,name)|json!({"id":format!("{}{}",integer_stream::PREFIX,id),"name":name,"default":false,"integer":true})).collect()));
+        }
+        if selected != Policy::Dop {
             return output::devices();
         }
         let devices = aede_audio::dop::output::devices()?;
@@ -188,7 +199,7 @@ impl Player {
     /// Return public player state, never source paths, session credentials or buffered PCM.
     pub fn snapshot(&self) -> Result<Value, String> {
         let s = self.state.lock().map_err(|_| "État audio indisponible.")?;
-        let levels = if s.policy != Policy::Dop
+        let levels = if !s.policy.original()
             && s.status == "playing"
             && !self.signals.paused.load(Ordering::Relaxed)
         {
@@ -199,7 +210,7 @@ impl Player {
         } else {
             [0.; 4]
         };
-        let level = if s.policy != Policy::Dop
+        let level = if !s.policy.original()
             && s.status == "playing"
             && !self.signals.paused.load(Ordering::Relaxed)
         {
@@ -207,7 +218,7 @@ impl Player {
         } else {
             0.
         };
-        let spectrum = if s.policy != Policy::Dop
+        let spectrum = if !s.policy.original()
             && s.status == "playing"
             && !self.signals.paused.load(Ordering::Relaxed)
         {
@@ -219,7 +230,7 @@ impl Player {
             [0.; 24]
         };
         Ok(
-            json!({"playback_evidence":if s.policy!=Policy::Dop && matches!(s.status,"playing"|"paused") {s.playback_evidence.as_ref()}else{None},"dsp_feedback":s.diagnostics.as_ref().filter(|_|s.policy!=Policy::Dop && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused")).map(aede_audio::playback::diagnostics_json),"preventive_headroom":s.preventive.map(|h|json!({"gain_db":h.gain_db,"measured":h.measured})),"dsp_guarded_samples":s.guarded_samples,"protection":s.protection.map(|p|json!({"reduction_db":p.reduction_db,"maximum_reduction_db":p.maximum_reduction_db,"input_peak_dbtp":p.input_peak_dbtp,"output_peak_dbtp":p.output_peak_dbtp,"headroom_db":s.preventive.map(|h|h.gain_db),"measured":s.preventive.is_some_and(|h|h.measured),"reserve_db":aede_audio::dsp::effects::RESERVE_DB})),"convolution":s.dsp.effects.impulse.as_ref().map(|p|json!({"sample_rate":p.sample_rate(),"channels":p.channels(),"frames":p.frames()})),"dsp_processing_active":s.policy!=Policy::Dop && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused"|"connecting"),"dsp_settings":s.dsp.value(),"assume_alac_layout":s.assume_alac_layout,"dsd_pcm_rate":s.dsd_pcm_rate.unwrap_or(88200),"ramp_ms":self.signals.ramp_ms.load(Ordering::Acquire),"transport":if s.policy==Policy::Dop { "dop" } else { "pcm" },"source_rate":s.dsd.as_ref().filter(|p|p.occurrence==s.index && p.reference==s.reference).map(|p|p.rate),"dop_muted":self.signals.dop_muted.load(Ordering::Acquire),"source":if s.local_cd { "cd" } else { "aede" },"cd_disc":s.cd_disc,"cd_waveform":if s.local_cd { s.cd_waveform.as_ref().filter(|wave| wave.reference == s.reference).map(|wave| wave.snapshot()) } else { None },"underrun_frames":if s.policy==Policy::Dop {0} else {self.signals.underrun_frames.load(Ordering::Relaxed)},"spectrum":spectrum,"spectrum_hz":spectrum::frequencies(),"crossfade_ms":s.crossfade_ms,"repeat":if s.repeat.is_empty() { "off" } else { s.repeat },"queue_id":s.queue_id,"shuffled":s.shuffled,"queue":s.queue,"protected_occurrences":s.protected,"seek_id":s.seek_id,"level":level,"levels":levels,"status":s.status,"reference":s.reference,"index":s.index,"total":s.total,"position_ms":s.position,"duration_ms":s.duration,"sample_rate":s.rate,"error":s.error,"history_confirmed":s.confirmed,"device":s.device,"policy":s.policy.name(),"volume":f32::from_bits(self.signals.volume.load(Ordering::Relaxed))}),
+            json!({"playback_evidence":if s.policy!=Policy::Dop && matches!(s.status,"playing"|"paused") {s.playback_evidence.as_ref()}else{None},"dsp_feedback":s.diagnostics.as_ref().filter(|_|!s.policy.original() && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused")).map(aede_audio::playback::diagnostics_json),"preventive_headroom":s.preventive.map(|h|json!({"gain_db":h.gain_db,"measured":h.measured})),"dsp_guarded_samples":s.guarded_samples,"protection":s.protection.map(|p|json!({"reduction_db":p.reduction_db,"maximum_reduction_db":p.maximum_reduction_db,"input_peak_dbtp":p.input_peak_dbtp,"output_peak_dbtp":p.output_peak_dbtp,"headroom_db":s.preventive.map(|h|h.gain_db),"measured":s.preventive.is_some_and(|h|h.measured),"reserve_db":aede_audio::dsp::effects::RESERVE_DB})),"convolution":s.dsp.effects.impulse.as_ref().map(|p|json!({"sample_rate":p.sample_rate(),"channels":p.channels(),"frames":p.frames()})),"dsp_processing_active":!s.policy.original() && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused"|"connecting"),"dsp_settings":s.dsp.value(),"assume_alac_layout":s.assume_alac_layout,"dsd_pcm_rate":s.dsd_pcm_rate.unwrap_or(88200),"ramp_ms":self.signals.ramp_ms.load(Ordering::Acquire),"transport":if s.policy==Policy::Dop { "dop" } else if s.policy==Policy::Integer{"integer"}else{ "pcm" },"source_rate":s.dsd.as_ref().filter(|p|p.occurrence==s.index && p.reference==s.reference).map(|p|p.rate),"dop_muted":self.signals.dop_muted.load(Ordering::Acquire),"source":if s.local_cd { "cd" } else { "aede" },"cd_disc":s.cd_disc,"cd_waveform":if s.local_cd { s.cd_waveform.as_ref().filter(|wave| wave.reference == s.reference).map(|wave| wave.snapshot()) } else { None },"underrun_frames":if s.policy==Policy::Dop {0} else {self.signals.underrun_frames.load(Ordering::Relaxed)},"spectrum":spectrum,"spectrum_hz":spectrum::frequencies(),"crossfade_ms":s.crossfade_ms,"repeat":if s.repeat.is_empty() { "off" } else { s.repeat },"queue_id":s.queue_id,"shuffled":s.shuffled,"queue":s.queue,"protected_occurrences":s.protected,"seek_id":s.seek_id,"level":level,"levels":levels,"status":s.status,"reference":s.reference,"index":s.index,"total":s.total,"position_ms":s.position,"duration_ms":s.duration,"sample_rate":s.rate,"error":s.error,"history_confirmed":s.confirmed,"device":s.device,"policy":s.policy.name(),"volume":f32::from_bits(self.signals.volume.load(Ordering::Relaxed))}),
         )
     }
     /// Replace an explicit ordered selection after stopping its previous stream and device.
@@ -492,8 +503,8 @@ impl Player {
                 .as_u64()
                 .filter(|ms| *ms <= 100)
                 .ok_or("Durée de rampe PCM invalide.")?;
-            if self.dop_active()? {
-                return Err("La rampe PCM est indisponible en DoP.".into());
+            if self.original_active()? {
+                return Err("La rampe PCM est indisponible en DoP ou PCM entier.".into());
             }
             self.signals.ramp_ms.store(ms as u32, Ordering::Release);
             return Ok(());
@@ -504,8 +515,8 @@ impl Player {
                 .and_then(|v| u32::try_from(v).ok())
                 .filter(|v| matches!(v, 88200 | 176400 | 352800))
                 .ok_or("Fréquence PCM DSD invalide.")?;
-            if self.dop_active()? {
-                return Err("Le profil PCM DSD est indisponible en DoP.".into());
+            if self.original_active()? {
+                return Err("Le profil PCM DSD est indisponible en DoP ou PCM entier.".into());
             }
             return update(&self.state, |s| s.dsd_pcm_rate = Some(rate));
         }
@@ -516,8 +527,8 @@ impl Player {
             return update(&self.state, |s| s.assume_alac_layout = enabled);
         }
         if matches!(action, "dsp_settings" | "dsp_profile") {
-            if self.dop_active()? {
-                return Err("Le DSP PCM est indisponible en DoP.".into());
+            if self.original_active()? {
+                return Err("Le DSP PCM est indisponible en DoP ou PCM entier.".into());
             }
             let mut state = self.state.lock().map_err(|_| "État audio indisponible.")?;
             let profile = if action == "dsp_settings" {
@@ -573,8 +584,8 @@ impl Player {
                 .as_u64()
                 .filter(|ms| *ms <= 10000)
                 .ok_or("Durée du fondu invalide.")?;
-            if ms > 0 && self.dop_active()? {
-                return Err("Le fondu n’est pas disponible en DoP.".into());
+            if ms > 0 && self.original_active()? {
+                return Err("Le fondu n’est pas disponible en DoP ou PCM entier.".into());
             }
             let worker = self.worker.lock().map_err(|_| "Lecteur indisponible.")?;
             if let Some(worker) = worker
@@ -600,8 +611,11 @@ impl Player {
             return update(&self.state, |s| s.repeat = repeat);
         }
         if action == "volume" {
-            if self.dop_active()? {
-                return Err("Le volume logiciel est indisponible en DoP ; utilisez le DAC.".into());
+            if self.original_active()? {
+                return Err(
+                    "Le volume logiciel est indisponible en DoP ou PCM entier ; utilisez le DAC."
+                        .into(),
+                );
             }
             let volume = value
                 .as_f64()
@@ -695,7 +709,7 @@ impl Player {
                 .lock()
                 .map_err(|_| "État audio indisponible.")?
                 .policy;
-            if (requested == Policy::Dop) != (retained == Policy::Dop) {
+            if requested != retained && (requested.original() || retained.original()) {
                 return Err("Arrêtez la lecture avant de changer le transport DSD/PCM.".into());
             }
         }
@@ -748,10 +762,14 @@ impl Player {
     }
 }
 fn valid_device(policy: Policy, value: &str) -> bool {
-    if policy == Policy::Dop {
+    if policy == Policy::Integer {
+        integer_stream::device(value).is_ok()
+    } else if policy == Policy::Dop {
         dop_protocol::device(value).is_ok()
     } else {
-        value.len() <= 2048 && !value.starts_with(dop_protocol::PREFIX)
+        value.len() <= 2048
+            && !value.starts_with(dop_protocol::PREFIX)
+            && !value.starts_with(integer_stream::PREFIX)
     }
 }
 impl Drop for Player {

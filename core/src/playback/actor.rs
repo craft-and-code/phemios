@@ -57,7 +57,11 @@ pub(super) fn run(
                     disc, &reference, position, &device, &commands, state, signals, denied,
                 )
             } else if let Source::Remote(client) = &source {
-                if policy == super::Policy::Dop {
+                if policy == super::Policy::Integer {
+                    super::integer_stream::stream(
+                        client, &reference, position, &device, &commands, state, signals,
+                    )
+                } else if policy == super::Policy::Dop {
                     super::dop_stream::stream(
                         client, &reference, position, &device, &commands, state, signals,
                     )
@@ -219,7 +223,7 @@ fn synchronize(queue: &mut super::queue::Queue, state: &Mutex<State>) -> Result<
 
 /// Album queues keep one output open even without effects or overlap.
 fn continuous_queue(policy: super::Policy, _total: usize) -> bool {
-    policy != super::Policy::Dop
+    !policy.original()
 }
 #[cfg(test)]
 #[path = "actor_tests.rs"]

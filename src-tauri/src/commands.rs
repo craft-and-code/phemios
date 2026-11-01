@@ -21,6 +21,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
         capabilities: &[
             "native_session_read",
             "native_dsd_dop",
+            "native_integer_pcm",
             "server_cache_clear",
             "local_exclusion_picker",
         ],
