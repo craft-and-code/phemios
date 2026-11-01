@@ -1,6 +1,6 @@
 import { createRoot, createSignal } from "solid-js";
 import { expect, it, vi } from "vitest";
-import { watchEqualizerValues } from "../../packages/ui/equalizer-lifecycle";
+import { watchEqualizerValues, watchRoomPreview } from "../../packages/ui/equalizer-lifecycle";
 it("an internal busy update does not cancel a drag on the same channel", async () => {
   await createRoot(async (dispose) => {
     const [props, setProps] = createSignal({ channel: 0, busy: false });
@@ -31,6 +31,19 @@ it("equal owner values keep the draft but owner or availability changes retire i
     setProps({ scope: "B", disabled: true, telemetry: 1 });
     await Promise.resolve();
     expect(retire).toHaveBeenCalledTimes(2);
+    dispose();
+  });
+});
+
+it("room previews retire when the clock changes even if the profile text stays identical", async () => {
+  await createRoot(async (dispose) => {
+    const [rate, setRate] = createSignal(48000),
+      retire = vi.fn();
+    watchRoomPreview({ document: () => "same", rate }, retire);
+    await Promise.resolve();
+    setRate(44100);
+    await Promise.resolve();
+    expect(retire).toHaveBeenCalledTimes(1);
     dispose();
   });
 });
