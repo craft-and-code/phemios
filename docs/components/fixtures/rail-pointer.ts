@@ -5,6 +5,7 @@ export function railPointer(rail: HTMLElement) {
   const band = rail.querySelector<HTMLButtonElement>(".rail-band")!;
   const track = rail.querySelector<HTMLDivElement>(".rail-track")!;
   let captured: HTMLElement | undefined;
+  let pointerType = "mouse";
   const restore: (() => void)[] = [];
   for (const element of [band, track]) {
     const methods = {
@@ -32,6 +33,7 @@ export function railPointer(rail: HTMLElement) {
         bubbles: true,
         cancelable: true,
         pointerId: 7,
+        pointerType,
         isPrimary: true,
         button: 0,
         buttons: kind === "pointerup" ? 0 : 1,
@@ -42,6 +44,12 @@ export function railPointer(rail: HTMLElement) {
   const box = band.getBoundingClientRect();
   return {
     band,
+    track,
+    left: track.getBoundingClientRect().left,
+    press(target: HTMLElement, x: number, y: number, kind = "mouse") {
+      pointerType = kind;
+      event("pointerdown", target, x, y);
+    },
     x: box.left + box.width / 2,
     y: box.top + box.height / 2,
     width: track.getBoundingClientRect().width,

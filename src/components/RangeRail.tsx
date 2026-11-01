@@ -1,6 +1,7 @@
 import { ResultCount } from "./ResultCount";
+import { RangeRailBounds } from "./RangeRailBounds";
 import { t } from "../i18n";
-import { For, Show, createMemo } from "solid-js";
+import { For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
 import { shiftInterval } from "../library/filtering";
 import type { Interval } from "../library/types";
 import type { CountBin } from "../library/distribution";
@@ -18,9 +19,12 @@ interface Props {
   resultCount?: number | undefined;
 }
 
-/** Two native bounds plus a draggable/keyboard-movable selected band. */
+/** Native keyboard bounds, movable selection and inclusive pointer/touch histogram painting. */
 export function RangeRail(props: Props) {
   let track: HTMLDivElement | undefined;
+  const hintId = createUniqueId();
+  const [hover, setHover] = createSignal<number>();
+  const [keyEdge, setKeyEdge] = createSignal<0 | 1 | "both">();
   const drag = createRangeRailDrag({
     track: () => track,
     value: () => props.value,
@@ -33,16 +37,25 @@ export function RangeRail(props: Props) {
   const label = createMemo(
     () => `${props.format(props.value[0])} — ${props.format(props.value[1])}`,
   );
-  const histogram = createMemo(() => {
-    const lookup = new Map(props.bins.map((bin) => [bin.value, bin.count]));
-    const maximum = Math.max(1, ...props.bins.map((bin) => bin.count));
-    return Array.from({ length: span() + 1 }, (_, index) => {
-      const value = props.domain[0] + index;
-      const count = lookup.get(value) ?? 0;
-      return { value, count, height: count === 0 ? 2 : 4 + (count / maximum) * 26 };
-    });
+  const counts = createMemo(() => new Map(props.bins.map((bin) => [bin.value, bin.count])));
+  const maximum = createMemo(() => Math.max(1, ...props.bins.map((bin) => bin.count)));
+  // Primitive keys retain focus/capture when result counts change during a gesture.
+  const values = createMemo(() =>
+    Array.from({ length: span() + 1 }, (_, index) => props.domain[0] + index),
+  );
+  const active = () => drag.active() ?? keyEdge();
+  const hintValue = () => (drag.painting() ? props.value[drag.active() === 0 ? 0 : 1] : hover());
+  const hintShown = () => keyEdge() === undefined && (!drag.dragging() || drag.painting());
+  const hint = () => {
+    const value = hintValue();
+    return value === undefined || value < props.domain[0] || value > props.domain[1]
+      ? undefined
+      : `${props.format(value)} · ${counts().get(value) ?? 0} ${props.countLabel}`;
+  };
+  const edgeClasses = (value: number) => ({
+    "rail-edge-start": value === props.domain[0],
+    "rail-edge-end": value === props.domain[1],
   });
-
   function keyboard(event: KeyboardEvent) {
     const deltas: Record<string, number> = {
       ArrowLeft: -1,
@@ -53,8 +66,14 @@ export function RangeRail(props: Props) {
     const delta = deltas[event.key];
     if (delta === undefined) return;
     event.preventDefault();
+    setKeyEdge("both");
     props.onChange(shiftInterval(props.value, delta, props.domain));
   }
+  const keyDone = () => setKeyEdge(undefined);
+  const keyboardSelect = (event: MouseEvent, value: number) => {
+    // Pointer selection already ran on press and may now cover several bins.
+    if (event.detail === 0) props.onChange([value, value]);
+  };
 
   return (
     <section class="range-rail" aria-label={props.label}>
@@ -64,7 +83,7 @@ export function RangeRail(props: Props) {
         <Show when={props.resultCount !== undefined}>
           <ResultCount value={props.resultCount!} />
         </Show>
-        <small>{t("Glissez la plage ou ses bornes")}</small>
+        <small>{t("Cliquez ou glissez sur les barres")}</small>
       </div>
       <div
         class="rail-track"
@@ -75,21 +94,47 @@ export function RangeRail(props: Props) {
       >
         <div
           class="rail-histogram"
+          style={{ "--rail-bin-count": values().length }}
           aria-label={t("Répartition par {0}", props.label.toLowerCase())}
         >
-          <For each={histogram()}>
-            {(bin) => (
-              <div
+          <For each={values()}>
+            {(value) => (
+              <button
                 class="histogram-bin"
-                classList={{ selected: bin.value >= props.value[0] && bin.value <= props.value[1] }}
-                role="img"
-                aria-label={`${props.format(bin.value)} : ${bin.count} ${props.countLabel}`}
-                title={`${props.format(bin.value)} · ${bin.count} ${props.countLabel}`}
-                style={{ height: `${bin.height}px` }}
-              />
+                type="button"
+                classList={{ selected: value >= props.value[0] && value <= props.value[1] }}
+                aria-pressed={value >= props.value[0] && value <= props.value[1]}
+                aria-label={`${props.format(value)} : ${counts().get(value) ?? 0} ${props.countLabel}`}
+                aria-describedby={hintValue() === value && hintShown() ? hintId : undefined}
+                onPointerEnter={() => setHover(value)}
+                onPointerLeave={() => setHover(undefined)}
+                onFocus={() => setHover(value)}
+                onBlur={() => setHover(undefined)}
+                onPointerDown={(event) => drag.select(event, value)}
+                onClick={(event) => keyboardSelect(event, value)}
+              >
+                <span
+                  style={{
+                    height: `${counts().get(value) ? 4 + ((counts().get(value) ?? 0) / maximum()) * 26 : 2}px`,
+                  }}
+                />
+              </button>
             )}
           </For>
         </div>
+        <Show when={hint() && hintShown()}>
+          <div
+            id={hintId}
+            role="tooltip"
+            class="rail-hint"
+            style={{
+              left: `${position(hintValue()!)}%`,
+              transform: `translateX(-${position(hintValue()!)}%)`,
+            }}
+          >
+            {hint()}
+          </div>
+        </Show>
         <div class="rail-line" />
         <button
           class="rail-band"
@@ -101,53 +146,73 @@ export function RangeRail(props: Props) {
           }}
           onPointerDown={drag.start}
           onKeyDown={keyboard}
+          onKeyUp={keyDone}
+          onBlur={keyDone}
         />
-        <input
-          type="range"
-          min={props.domain[0]}
-          max={props.domain[1]}
-          step="1"
-          value={props.value[0]}
-          aria-label={t("{0} : début", props.label)}
-          onInput={(event) =>
-            props.onChange([
-              Math.min(Number(event.currentTarget.value), props.value[1]),
-              props.value[1],
-            ])
-          }
-        />
-        <input
-          type="range"
-          min={props.domain[0]}
-          max={props.domain[1]}
-          step="1"
-          value={props.value[1]}
-          aria-label={t("{0} : fin", props.label)}
-          onInput={(event) =>
-            props.onChange([
-              props.value[0],
-              Math.max(Number(event.currentTarget.value), props.value[0]),
-            ])
-          }
-        />
-      </div>
-      <div class="rail-ticks">
-        <For each={props.ticks}>
-          {(tick) => (
-            <button
-              type="button"
-              style={{ left: `${position(tick)}%` }}
-              classList={{
-                "rail-edge-start": tick === props.domain[0],
-                "rail-edge-end": tick === props.domain[1],
+        <For each={[0, 1] as const}>
+          {(edge) => (
+            <input
+              type="range"
+              min={props.domain[0]}
+              max={props.domain[1]}
+              step="1"
+              value={props.value[edge]}
+              aria-label={t(edge === 0 ? "{0} : début" : "{0} : fin", props.label)}
+              aria-valuetext={props.format(props.value[edge])}
+              onPointerDown={(event) => drag.bound(event, edge)}
+              onKeyDown={(event) => {
+                if (
+                  [
+                    "ArrowLeft",
+                    "ArrowRight",
+                    "ArrowUp",
+                    "ArrowDown",
+                    "Home",
+                    "End",
+                    "PageUp",
+                    "PageDown",
+                  ].includes(event.key)
+                )
+                  setKeyEdge(edge);
               }}
-              aria-label={t("{0} : sélectionner {1}", props.label, props.format(tick))}
-              onClick={() => props.onChange([tick, tick])}
-            >
-              {props.format(tick)}
-            </button>
+              onKeyUp={keyDone}
+              onBlur={keyDone}
+              onInput={(event) =>
+                props.onChange(
+                  edge === 0
+                    ? [Math.min(Number(event.currentTarget.value), props.value[1]), props.value[1]]
+                    : [props.value[0], Math.max(Number(event.currentTarget.value), props.value[0])],
+                )
+              }
+            />
           )}
         </For>
+      </div>
+      <div class="rail-ticks">
+        <Show when={active() === undefined}>
+          <For each={props.ticks}>
+            {(tick) => (
+              <button
+                type="button"
+                style={{ left: `${position(tick)}%` }}
+                classList={edgeClasses(tick)}
+                aria-label={t("{0} : sélectionner {1}", props.label, props.format(tick))}
+                onPointerDown={(event) => drag.select(event, tick)}
+                onClick={(event) => keyboardSelect(event, tick)}
+              >
+                {props.format(tick)}
+              </button>
+            )}
+          </For>
+        </Show>
+        <RangeRailBounds
+          active={active()}
+          paired={drag.painting() || active() === "both"}
+          domain={props.domain}
+          value={props.value}
+          format={props.format}
+          position={position}
+        />
       </div>
     </section>
   );

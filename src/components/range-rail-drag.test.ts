@@ -125,3 +125,88 @@ it("does not admit nonprimary buttons, secondary touches or an unmeasurable trac
   expect(f.band.focus).not.toHaveBeenCalled();
   f.dispose();
 });
+
+it("selects one year on press, then paints the inclusive years under the owned pointer", () => {
+  const f = rangeRailFixture([1990, 2020], [1990, 2020]);
+  f.drag.select(f.event((10 / 30) * 260), 2000);
+  expect(f.value()).toEqual([2000, 2000]);
+  expect(f.drag.active()).toBe(1);
+  expect(f.drag.painting()).toBe(true);
+  f.pointer("pointermove", 130);
+  expect(f.value()).toEqual([2000, 2005]);
+  f.pointer("pointermove", 0);
+  expect(f.value()).toEqual([1990, 2000]);
+  expect(f.drag.active()).toBe(0);
+  f.pointer("pointerup", 260, { buttons: 0 });
+  expect(f.value()).toEqual([2000, 2020]);
+  expect(f.drag.active()).toBeUndefined();
+  expect(f.drag.painting()).toBe(false);
+  expect(f.documentListeners.size).toBe(0);
+  f.dispose();
+});
+
+it("paints alphabet bins after capture loss and applies a fast final release", () => {
+  const f = rangeRailFixture();
+  f.drag.select(f.event(50), 5);
+  expect(f.value()).toEqual([5, 5]);
+  f.loseCapture();
+  f.pointer("pointerup", 170, { buttons: 0, clientY: 500 });
+  expect(f.value()).toEqual([5, 17]);
+  f.dispose();
+});
+
+it("keeps a tick click at its exact value without replacing it on release", () => {
+  const f = rangeRailFixture();
+  f.drag.select(f.event(43), 5);
+  f.pointer("pointerup", 43, { buttons: 0 });
+  expect(f.value()).toEqual([5, 5]);
+  expect(f.change).toHaveBeenCalledTimes(1);
+  f.dispose();
+});
+
+it.each([0, 1] as const)("moves only bound %s and preserves the opposite bound", (edge) => {
+  const f = rangeRailFixture([5, 15]);
+  f.drag.bound(f.event(50), edge);
+  expect(f.drag.active()).toBe(edge);
+  f.pointer("pointermove", edge === 0 ? 20 : 80);
+  expect(f.value()).toEqual(edge === 0 ? [2, 15] : [5, 18]);
+  f.pointer("pointerup", edge === 0 ? 5000 : -5000, { buttons: 0 });
+  expect(f.value()).toEqual(edge === 0 ? [15, 15] : [5, 5]);
+  f.dispose();
+});
+
+it.each([-1, 1])("expands coincident handles toward either side (%s)", (direction) => {
+  const f = rangeRailFixture([10, 10]);
+  f.drag.bound(f.event(100), 1);
+  f.pointer("pointermove", 100 + direction * 50);
+  expect(f.value()).toEqual(direction < 0 ? [5, 10] : [10, 15]);
+  expect(f.drag.active()).toBe(direction < 0 ? 0 : 1);
+  f.pointer("pointerup", 100 + direction * 60, { buttons: 0 });
+  expect(f.value()).toEqual(direction < 0 ? [4, 10] : [10, 16]);
+  f.dispose();
+});
+
+it("cancels painting when the filter is replaced and ignores unrelated touches", () => {
+  const f = rangeRailFixture();
+  f.drag.select(f.event(50, { isPrimary: false }), 5);
+  expect(f.change).not.toHaveBeenCalled();
+  f.drag.select(f.event(50), 5);
+  f.pointer("pointermove", 150, { pointerId: 2 });
+  expect(f.value()).toEqual([5, 5]);
+  f.replace([0, 26]);
+  f.pointer("pointermove", 150);
+  expect(f.drag.active()).toBeUndefined();
+  expect(f.value()).toEqual([0, 26]);
+  expect(f.documentListeners.size).toBe(0);
+  f.dispose();
+});
+
+it("does not choose a coincident thumb from sub-step pointer jitter", () => {
+  const f = rangeRailFixture([10, 10]);
+  f.drag.bound(f.event(100), 1);
+  f.pointer("pointermove", 100.01);
+  expect(f.value()).toEqual([10, 10]);
+  f.pointer("pointermove", 60);
+  expect(f.value()).toEqual([6, 10]);
+  f.dispose();
+});

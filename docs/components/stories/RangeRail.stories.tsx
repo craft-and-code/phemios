@@ -4,6 +4,7 @@ import { RangeRail } from "../../../src/components/RangeRail";
 import { controlledValue } from "../fixtures/controlled";
 import { t } from "../../../src/i18n";
 import { railPointer } from "../fixtures/rail-pointer";
+import { adaptiveRailLabels } from "../fixtures/rail-label-gesture";
 const meta = {
   title: "Controls/RangeRail",
   component: RangeRail,
@@ -100,4 +101,115 @@ export const DiagonalAlphabet: Story = {
       gesture.restore();
     }
   },
+};
+
+export const PaintYears: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const rail = canvasElement.querySelector<HTMLElement>(".range-rail")!;
+    const gesture = railPointer(rail);
+    const first = canvas.getByRole("button", { name: "2000 : 8 albums" });
+    const end = canvas.getByRole("button", { name: "2005 : 12 albums" });
+    const at = (year: number) => gesture.left + ((year - 1990) / 30) * gesture.width;
+    try {
+      await userEvent.hover(end);
+      expect(canvas.getByRole("tooltip")).toHaveTextContent("2005 · 12 albums");
+      gesture.press(first, at(2000), gesture.y - 25);
+      expect(canvas.getByRole("slider", { name: "Années : début" })).toHaveValue("2000");
+      expect(canvas.getByRole("slider", { name: "Années : fin" })).toHaveValue("2000");
+      expect(rail.querySelectorAll(".rail-ticks button")).toHaveLength(0);
+      gesture.move(at(2005), gesture.y - 25);
+      expect(
+        [...rail.querySelectorAll(".rail-active-tick[data-visible=true]")].map(
+          (node) => node.textContent,
+        ),
+      ).toEqual(["2000", "2005"]);
+      expect(canvas.getByRole("tooltip")).toHaveTextContent("2005 · 12 albums");
+      gesture.up(at(2005), gesture.y - 25);
+      expect(canvas.getByRole("slider", { name: "Années : fin" })).toHaveValue("2005");
+      expect(rail.querySelectorAll(".rail-ticks button")).toHaveLength(4);
+      // The click following a pointer gesture must not collapse the painted interval.
+      first.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      expect(canvas.getByRole("slider", { name: "Années : fin" })).toHaveValue("2005");
+      await userEvent.keyboard("{Enter}");
+      expect(canvas.getByRole("slider", { name: "Années : fin" })).toHaveValue("2000");
+    } finally {
+      gesture.restore();
+    }
+  },
+};
+
+export const PaintAlphabetTouch: Story = {
+  args: { ...Alphabet.args },
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const rail = canvasElement.querySelector<HTMLElement>(".range-rail")!;
+    const gesture = railPointer(rail);
+    const start = canvas.getByRole("button", { name: "F : 0 albums" });
+    const at = (letter: number) => gesture.left + (letter / 26) * gesture.width;
+    try {
+      gesture.press(start, at(6), gesture.y - 25, "touch");
+      gesture.lose();
+      gesture.move(at(2), gesture.y + 100);
+      expect(canvas.getByRole("slider", { name: "Alphabet : début" })).toHaveValue("2");
+      expect(canvas.getByRole("slider", { name: "Alphabet : fin" })).toHaveValue("6");
+      expect(
+        [...rail.querySelectorAll(".rail-active-tick[data-visible=true]")].map(
+          (node) => node.textContent,
+        ),
+      ).toEqual(["B", "F"]);
+      gesture.up(at(1), gesture.y + 100);
+      expect(canvas.getByRole("slider", { name: "Alphabet : début" })).toHaveValue("1");
+      expect(rail.querySelectorAll(".rail-ticks button")).toHaveLength(6);
+    } finally {
+      gesture.restore();
+    }
+  },
+};
+
+export const ActiveThumbLabels: Story = {
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const rail = canvasElement.querySelector<HTMLElement>(".range-rail")!;
+    const gesture = railPointer(rail);
+    const left = canvas.getByRole("slider", { name: "Années : début" });
+    const right = canvas.getByRole("slider", { name: "Années : fin" });
+    const at = (year: number) => gesture.left + ((year - 1990) / 30) * gesture.width;
+    try {
+      gesture.press(left, at(2000), gesture.y);
+      gesture.move(at(1995), gesture.y);
+      expect(rail.querySelectorAll(".rail-ticks button")).toHaveLength(0);
+      expect(rail.querySelectorAll(".rail-active-tick[data-visible=true]")).toHaveLength(1);
+      expect(rail.querySelector(".rail-active-tick[data-visible=true]")).toHaveTextContent("1995");
+      gesture.up(at(1995), gesture.y);
+      gesture.press(right, at(2010), gesture.y);
+      gesture.move(at(2015), gesture.y);
+      expect(rail.querySelectorAll(".rail-active-tick[data-visible=true]")).toHaveLength(1);
+      expect(rail.querySelector(".rail-active-tick[data-visible=true]")).toHaveTextContent("2015");
+      gesture.up(at(2015), gesture.y);
+      expect(rail.querySelectorAll(".rail-active-tick[data-visible=true]")).toHaveLength(0);
+      expect(rail.querySelectorAll(".rail-ticks button")).toHaveLength(4);
+    } finally {
+      gesture.restore();
+    }
+  },
+};
+
+export const DenseYears: Story = {
+  args: { domain: [1800, 2020], ticks: [1800, 1844, 1888, 1932, 1976, 2020] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const histogram = canvasElement.querySelector(".rail-histogram")!.getBoundingClientRect();
+    const bins = [...canvasElement.querySelectorAll(".histogram-bin")];
+    expect(bins[0]!.getBoundingClientRect().left).toBeGreaterThanOrEqual(histogram.left);
+    expect(bins.at(-1)!.getBoundingClientRect().right).toBeLessThanOrEqual(histogram.right + 1);
+    await userEvent.click(canvas.getByRole("button", { name: "1900 : 0 albums" }));
+    expect(canvas.getByRole("slider", { name: "Années : début" })).toHaveValue("1900");
+    expect(canvas.getByRole("slider", { name: "Années : fin" })).toHaveValue("1900");
+  },
+};
+
+export const AdaptiveLabels: Story = {
+  args: { domain: [1900, 2020], ticks: [1900, 1940, 1980, 2020] },
+  play: ({ canvasElement }) => adaptiveRailLabels(canvasElement),
 };

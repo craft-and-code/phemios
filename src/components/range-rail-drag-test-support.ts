@@ -22,7 +22,7 @@ export function rangeRailFixture(initial: Interval = [2, 4], bounds: Interval = 
     domain: Interval = bounds,
     width = 260;
   const track = {
-    getBoundingClientRect: () => ({ width }),
+    getBoundingClientRect: () => ({ width, left: 0 }),
     setPointerCapture: vi.fn(() => {
       captured = true;
     }),

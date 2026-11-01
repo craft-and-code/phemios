@@ -69,13 +69,13 @@
 }
 .rail-band {
   position: absolute;
-  top: 27px;
-  height: 32px;
+  top: 33px;
+  height: 22px;
   min-width: 14px;
   border: 0;
   border-radius: 5px;
   padding: 0;
-  background: linear-gradient(transparent 15px, var(--accent) 15px 18px, transparent 18px);
+  background: linear-gradient(transparent 9px, var(--accent) 9px 12px, transparent 12px);
   cursor: grab;
   touch-action: none;
 }
@@ -128,7 +128,8 @@
   height: 20px;
   margin: 6px 9px 0;
 }
-.rail-ticks button {
+.rail-ticks button,
+.rail-active-tick {
   position: absolute;
   transform: translateX(-50%);
   background: transparent;
@@ -137,6 +138,17 @@
   color: #929897;
   font-size: 10px;
   min-width: 14px;
+  touch-action: none;
+}
+.rail-bound-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.rail-active-tick {
+  color: var(--accent);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
 }
 .rail-ticks .rail-edge-start {
   transform: none;
@@ -166,20 +178,53 @@
 
 .rail-histogram {
   position: absolute;
-  inset: 0 -3px 14px;
+  inset: 0 -3px auto;
+  height: 30px;
   display: flex;
-  align-items: end;
-  gap: 3px;
-  pointer-events: none;
+  gap: min(3px, calc(50% / var(--rail-bin-count)));
 }
 .histogram-bin {
-  flex: 1;
-  min-width: 1px;
-  background: #454d46;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: end;
+  padding: 0;
+  border: 0;
+  background: transparent;
   border-radius: 2px 2px 0 0;
+  cursor: crosshair;
+  touch-action: none;
 }
-.histogram-bin.selected {
+.histogram-bin > span {
+  display: block;
+  width: 100%;
+  border-radius: inherit;
+  background: #454d46;
+  pointer-events: none;
+}
+.histogram-bin.selected > span {
   background: #a2b651;
+}
+.histogram-bin:hover > span,
+.histogram-bin:focus-visible > span {
+  background: var(--accent);
+}
+.rail-track input {
+  touch-action: none;
+}
+.rail-hint {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  z-index: 3;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #161819;
+  color: var(--text);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .rail-switches {
   display: flex;

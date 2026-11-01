@@ -12,6 +12,8 @@ The cover-size slider enlarges artwork in supported views and is inactive in Cov
 
 Year and alphabet icons independently show or hide their rails. A hidden rail does not filter. Move a bound to narrow the selection, or drag the whole range. Bars show catalogue distribution and the counter reports results.
 
+Hover or focus a bar for its year/initial and result count. Click a bar or tick to select only that value; keep pressed and drag with mouse or finger to select an inclusive interval. While moving a bound, the other tick labels disappear and its current value follows beneath the thumb. The regular labels return on release; the whole selected band remains draggable. When painting a range, both endpoint labels appear if their measured widths fit with a gap. If they would overlap, only the moving endpoint remains; this adapts to the window, font and year density.
+
 Show all clears selection restrictions. The New additions icon in Albums keeps albums added in the last thirty days. An unknown addition date is not evidence of a recent addition.
 
 In Countries, rotate or zoom the globe. Command on Mac, or Control on Windows/Linux, selects several countries. Tags also supports multiple selection.

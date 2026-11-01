@@ -12,6 +12,8 @@ La réglette de taille agrandit les pochettes dans les vues compatibles ; elle e
 
 Les icônes année et alphabet affichent ou masquent chacune leur réglette. Une réglette masquée ne filtre pas. Déplacez une borne pour limiter la sélection, ou glissez la plage entière. Les barres représentent la répartition du catalogue, et le compteur indique les résultats.
 
+Survolez une barre ou donnez-lui le focus pour voir son année/initiale et son nombre de résultats. Cliquez sur une barre ou un repère pour ne sélectionner que cette valeur ; maintenez et glissez avec la souris ou le doigt pour sélectionner un intervalle inclusif. Pendant le déplacement d’une borne, les autres repères disparaissent et sa valeur courante suit sous la poignée. Les repères reviennent au relâchement ; la plage sélectionnée entière reste déplaçable. Lors de la sélection d’une fourchette, les deux bornes s’affichent si leurs largeurs mesurées laissent un espace entre elles. Si elles se chevaucheraient, seule la borne déplacée reste visible ; ce choix s’adapte à la fenêtre, à la police et à la densité des années.
+
 Tout afficher efface les restrictions de la sélection. L’icône Nouveautés dans Albums conserve les ajouts des trente derniers jours. Une date d’ajout inconnue ne prouve pas qu’un album est récent.
 
 Dans Pays, tournez ou zoomez le globe. Commande sur Mac, ou Contrôle sur Windows/Linux, permet de choisir plusieurs pays. La même sélection multiple est disponible pour les tags.
