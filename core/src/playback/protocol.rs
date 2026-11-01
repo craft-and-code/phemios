@@ -51,6 +51,12 @@ pub(super) fn start_native_with_rate(
     }
     if policy == super::Policy::Dsp {
         settings.validate()?;
+        if let Some(pre) = settings.pre_downmix.as_deref().filter(|p| p.enabled) {
+            object.insert(
+                "pre_downmix".into(),
+                aede_audio::playback::pre_downmix_value(pre)?,
+            );
+        }
         let window = settings.render.transport_window_ms();
         if window > 1000 {
             object.insert("pcm_window_ms".into(), json!(window));
@@ -220,4 +226,24 @@ pub(super) fn failure(value: &Value) -> String {
         _ => message,
     };
     format!("Lecture Aède refusée : {detail}")
+}
+
+/// Optional original programme end excludes causal source filters from the displayed cursor.
+pub(super) fn programme_end(
+    value: &Value,
+    sent: u64,
+    reference: &str,
+) -> Result<Option<u64>, String> {
+    let Some(v) = value.get("programme_end_frame") else {
+        return Ok(None);
+    };
+    let end = unsigned(value, "end_frame")?;
+    let programme = v
+        .as_u64()
+        .filter(|p| *p <= end)
+        .ok_or("Invalid source programme boundary.")?;
+    if end != sent || value["track"] != reference || value["index"] != 0 {
+        return Err("Source programme boundary belongs to another visit.".into());
+    }
+    Ok(Some(programme))
 }

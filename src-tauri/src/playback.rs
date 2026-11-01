@@ -336,7 +336,12 @@ pub(crate) async fn playback_profile(
             ),
             None => player.profile_document(profile.as_deref()),
         }?;
-        phemios_core::playback::profile_reply(&document, response_rate, operation.as_deref())
+        phemios_core::playback::profile_reply_with_quiet(
+            &document,
+            response_rate,
+            operation.as_deref(),
+            || player.halt(),
+        )
     })
     .await
 }

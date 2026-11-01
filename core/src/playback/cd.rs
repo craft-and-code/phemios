@@ -19,6 +19,7 @@ impl Player {
         index: usize,
         permission: Option<Box<dyn Fn() -> Result<(), String> + Send>>,
     ) -> Result<(), String> {
+        aede_audio::room_capture::admit_playback()?;
         if tracks.is_empty()
             || tracks.len() > 4096
             || index >= tracks.len()

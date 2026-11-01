@@ -33,6 +33,7 @@ pub(super) struct SeekRequest {
     pub generation: u64,
 }
 pub(super) struct Clock {
+    pub programme_frames: AtomicU64,
     pub evidence: Mutex<super::crossfade_integrity::Evidence>,
     pub consumed: AtomicU64,
     pub generation: AtomicU64,
@@ -110,6 +111,7 @@ impl Source {
         let client = client.clone();
         let (tx, packets) = mpsc::sync_channel(4);
         let clock = Arc::new(Clock {
+            programme_frames: AtomicU64::new(u64::MAX),
             evidence: Default::default(),
             consumed: AtomicU64::new(0),
             generation: AtomicU64::new(0),
@@ -360,6 +362,7 @@ fn pump(
                             .evidence
                             .lock()
                             .map_err(|_| "Playback evidence unavailable.")? = Default::default();
+                        clock.programme_frames.store(u64::MAX, Ordering::Release);
                         sent = 0;
                         feedback.acknowledged = 0;
                         feedback.eof = None;
@@ -368,6 +371,11 @@ fn pump(
                             &mut socket,
                             json!({"type":"reset_ack","epoch":feedback.epoch}),
                         )?;
+                    }
+                    Some("track_end") if !seeking && !feedback.seeking => {
+                        if let Some(frames) = protocol::programme_end(&value, sent, reference)? {
+                            clock.programme_frames.store(frames, Ordering::Release);
+                        }
                     }
                     Some("queue" | "track" | "track_end" | "recorded") => {}
                     Some("eof") if !seeking => {

@@ -89,6 +89,22 @@ fn native_source_is_processed_locally_and_acknowledges_only_heard_source_frames(
     assert_eq!(voice.native_played(580), 440);
     assert_eq!(voice.native_played(835), 440);
     assert_eq!(voice.position(835, 48000), 10);
+    voice
+        .source
+        .clock
+        .programme_frames
+        .store(220, Ordering::Release);
+    assert_eq!(voice.position(835, 48000), 4);
+    assert_eq!(
+        voice.native_played(835),
+        440,
+        "ACK still includes delivered source-filter tails"
+    );
+    voice
+        .source
+        .clock
+        .programme_frames
+        .store(u64::MAX, Ordering::Release);
     assert_eq!(voice.native_played(836), 441);
     voice.acknowledge(836);
     voice.finish().unwrap();

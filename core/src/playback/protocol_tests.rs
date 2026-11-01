@@ -287,3 +287,21 @@ fn the_native_client_can_submit_integer_wire_through_the_shared_exact_adapter() 
     assert!(receiver.verified());
     assert_eq!(receiver.submitted_frames(), 2);
 }
+
+#[test]
+fn source_programme_boundary_excludes_tails_and_refuses_foreign_or_impossible_counts() {
+    let value = serde_json::json!({"track":"track:test","index":0,"end_frame":480,"programme_end_frame":240});
+    assert_eq!(
+        super::programme_end(&value, 480, "track:test").unwrap(),
+        Some(240)
+    );
+    assert!(super::programme_end(&value, 479, "track:test").is_err());
+    assert!(super::programme_end(&value, 480, "track:other").is_err());
+    let mut invalid = value;
+    invalid["programme_end_frame"] = serde_json::json!(481);
+    assert!(super::programme_end(&invalid, 480, "track:test").is_err());
+    assert_eq!(
+        super::programme_end(&serde_json::json!({}), 480, "track:test").unwrap(),
+        None
+    );
+}

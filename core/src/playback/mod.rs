@@ -242,6 +242,7 @@ impl Player {
         index: usize,
         policy: &str,
     ) -> Result<(), String> {
+        aede_audio::room_capture::admit_playback()?;
         let policy = Policy::parse(policy)?;
         if tracks.is_empty()
             || tracks.len() > 4096
@@ -822,9 +823,26 @@ pub fn profile_reply(
     rate: Option<u32>,
     operation: Option<&str>,
 ) -> Result<String, String> {
-    aede_autoeq::editor_reply(
-        &dsp_settings::DspSettings::from_json(document)?,
-        rate,
-        operation,
-    )
+    profile_reply_with_quiet(document, rate, operation, || Ok(()))
+}
+
+/// Identify an explicit microphone job before retiring this host's current playback.
+pub fn capture_requested(request: Option<&str>) -> Result<bool, String> {
+    aede_audio::room_capture::capture_requested(request)
+}
+
+/// Shared services with host retirement performed only for an admitted capture job.
+pub fn profile_reply_with_quiet(
+    document: &str,
+    rate: Option<u32>,
+    operation: Option<&str>,
+    quiet: impl FnOnce() -> Result<(), String>,
+) -> Result<String, String> {
+    let profile = dsp_settings::DspSettings::from_json(document)?;
+    if let Some(reply) =
+        aede_audio::room_capture::editor_reply_with_quiet(&profile, rate, operation, quiet)?
+    {
+        return Ok(reply);
+    }
+    aede_autoeq::editor_reply(&profile, rate, operation)
 }

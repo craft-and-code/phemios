@@ -257,11 +257,22 @@ impl Voice {
             .store(self.native_played(consumed), Ordering::Relaxed);
     }
     pub fn position(&self, consumed: u64, rate: u32) -> u64 {
-        self.format.as_ref().map_or(0, |f| f.position)
-            + played(consumed, self.start, self.supplied)
+        let Some(format) = self.format.as_ref() else {
+            return 0;
+        };
+        let programme = self.source.clock.programme_frames.load(Ordering::Acquire);
+        let programme_ms = if programme == u64::MAX {
+            u64::MAX
+        } else {
+            programme.saturating_mul(1000) / u64::from(format.rate)
+        };
+        format.position.saturating_add(
+            (played(consumed, self.start, self.supplied)
                 .min(self.converted.saturating_sub(self.tail_frames))
                 * 1000
-                / u64::from(rate)
+                / u64::from(rate))
+            .min(programme_ms),
+        )
     }
     pub fn retire(&mut self) -> Result<bool, String> {
         match self.source.retire() {
