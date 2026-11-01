@@ -1,3 +1,4 @@
+import { CollectionCreateView } from "./CollectionCreateView";
 import { webEnabled, webMode } from "../web/runtime";
 import { composerExpression } from "../library/composers";
 import { referenceSource } from "../library/sources";
@@ -24,6 +25,8 @@ export function SelectionCollection(props: {
     draft,
     setDraft,
     draftSource,
+    freeze,
+    setFreeze,
     name,
     setName,
     error,
@@ -93,46 +96,19 @@ export function SelectionCollection(props: {
                 if (e.target === e.currentTarget && !busy()) setDraft(undefined);
               }}
             >
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void save();
-                }}
-              >
-                <div class="section-heading">
-                  <h2>
-                    {t("Créer une collection ·")}{" "}
-                    {draftSource() === "local" ? t("Local") : t("Serveur")}
-                  </h2>
-                  <button
-                    type="button"
-                    class="icon-button quiet icon-close"
-                    aria-label={t("Fermer")}
-                    disabled={busy()}
-                    onClick={() => setDraft(undefined)}
-                  >
-                    <Icon name="close" />
-                  </button>
-                </div>
-                <p>{t("La collection conservera les critères de cette sélection.")} </p>
-                <div class="collection-name-row">
-                  <label>
-                    {t("Nom")}{" "}
-                    <input
-                      autofocus
-                      required
-                      maxlength="128"
-                      value={name()}
-                      onInput={(e) => setName(e.currentTarget.value)}
-                    />
-                  </label>
-                  <button class="primary" disabled={!writable() || busy()}>
-                    <Show when={busy()}>{<span class="spinner" />}</Show>
-                    {t("Créer la collection")}
-                  </button>
-                </div>
-                <Feedback error message={error()} onClose={() => setError("")} />
-              </form>
+              <CollectionCreateView
+                source={draftSource()}
+                name={name()}
+                freeze={freeze()}
+                busy={busy()}
+                writable={writable()}
+                error={error()}
+                onName={setName}
+                onFreeze={setFreeze}
+                onClose={() => setDraft(undefined)}
+                onSave={() => void save()}
+                onClearError={() => setError("")}
+              />
             </dialog>
           );
         }}

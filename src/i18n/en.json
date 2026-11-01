@@ -2706,5 +2706,14 @@
   "Manuelle — contenu choisi": "Manual — chosen content",
   "Créez une collection vide, puis ajoutez ses albums ou ses pistes.": "Create an empty collection, then add its albums or tracks.",
   "Ajoutez des albums ou des pistes. Les albums ajoutent leurs pistes actuelles, sans suivre leurs évolutions futures.": "Add albums or tracks. Albums add their current tracks, without following future changes.",
-  "Référence conservée ; resynchronisez la bibliothèque ou retirez cette piste.": "Reference retained; synchronize the library or remove this track."
+  "Référence conservée ; resynchronisez la bibliothèque ou retirez cette piste.": "Reference retained; synchronize the library or remove this track.",
+  "Figer les résultats dès la création": "Freeze results when creating",
+  "Conserve les pistes actuelles et la règle d’origine, sans ajout automatique.": "Keep current tracks and the original rule, without automatic additions.",
+  "La collection conservera les pistes actuelles de cette sélection.": "The collection will keep the current tracks from this selection.",
+  "Collection « {0} » figée avec ses pistes actuelles.": "Collection “{0}” frozen with its current tracks.",
+  "Mettez à jour puis redémarrez Aède pour figer une collection à sa création.": "Update and restart Aède to freeze a collection when creating it.",
+  "Mettez à jour puis redémarrez Aède pour modifier les règles des collections.": "Update and restart Aède to edit collection rules.",
+  "Modifier la collection": "Edit collection",
+  "Modifiez les critères enregistrés. La collection suivra les nouveaux résultats après l’enregistrement.": "Edit the saved criteria. The collection will follow the new results after saving.",
+  "Enregistrer les modifications": "Save changes"
 }

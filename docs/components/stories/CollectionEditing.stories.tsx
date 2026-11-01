@@ -1,0 +1,190 @@
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { createSignal, Show } from "solid-js";
+import { expect, userEvent, within } from "storybook/test";
+import { CollectionCreateView } from "../../../src/components/CollectionCreateView";
+import { CollectionEditView } from "../../../src/components/CollectionEditView";
+import { CollectionTitle } from "../../../src/components/CollectionTitle";
+import { CollectionModeView } from "../../../src/components/CollectionModeView";
+import { QueueAddView } from "../../../src/components/QueueAddView";
+import { Icon } from "../../../src/components/Icon";
+const meta = {
+  title: "Collections/Editing",
+  component: CollectionEditView,
+  args: {
+    name: "Evening",
+    expression: "genre:Jazz",
+    kind: "smart",
+    busy: false,
+    error: "",
+    onName: () => {},
+    onExpression: () => {},
+    onSave: () => {},
+    onClose: () => {},
+  },
+  render: (args) => {
+    const [name, setName] = createSignal(args.name),
+      [expression, setExpression] = createSignal(args.expression),
+      [editing, setEditing] = createSignal(false),
+      [saved, setSaved] = createSignal("");
+    return (
+      <div style={{ width: "850px", "max-width": "100%" }} class="personal-page">
+        <ul class="personal-list">
+          <li class="collection-row">
+            <div class="collection-name">
+              <CollectionTitle name={name()}>
+                <CollectionModeView
+                  name={name()}
+                  kind={args.kind}
+                  canRestore={args.kind === "manual"}
+                  count={2}
+                  disabled={false}
+                  busy={false}
+                  error=""
+                  onFreeze={() => {}}
+                  onRestore={() => {}}
+                  onEdit={() => setEditing(true)}
+                />
+              </CollectionTitle>
+              <span class="collection-duration">40 min</span>
+              <button
+                class="icon-button quiet"
+                aria-label="Modifier la collection Evening"
+                onClick={() => setEditing(!editing())}
+              >
+                <Icon name="edit" />
+              </button>
+            </div>
+            <button class="icon-button quiet" aria-label="Lire Evening">
+              <Icon name="play" />
+            </button>
+            <Show when={editing()}>
+              <CollectionEditView
+                {...args}
+                name={name()}
+                expression={expression()}
+                onName={setName}
+                onExpression={setExpression}
+                onSave={() => setSaved(`${name()} · ${expression()}`)}
+                onClose={() => setEditing(false)}
+              >
+                <QueueAddView
+                  category="tracks"
+                  categories={["albums", "tracks"]}
+                  title="Ajouter au contenu"
+                  footer="Choix manuel de la collection"
+                  query=""
+                  rows={[
+                    {
+                      key: "one",
+                      reference: "track:one",
+                      title: "Another Morning",
+                      detail: "First Album",
+                      source: "local",
+                    },
+                  ]}
+                  loading={false}
+                  pending=""
+                  added=""
+                  error=""
+                  more={false}
+                  offset={0}
+                  origins={false}
+                  image={() => undefined}
+                  disabled={() => ""}
+                  onQuery={() => {}}
+                  onCategory={() => {}}
+                  onOffset={() => {}}
+                  onRefresh={() => {}}
+                  onCancel={() => {}}
+                  onAdd={(row) => setSaved(row.title)}
+                  actionLabel={(row) => `Ajouter ${row.title} à la collection`}
+                />
+              </CollectionEditView>
+            </Show>
+          </li>
+        </ul>
+        <output>{saved()}</output>
+      </div>
+    );
+  },
+} satisfies Meta<typeof CollectionEditView>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+export const IntelligentRule: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const title = canvasElement.querySelector(".collection-title")!,
+      name = c.getByText("Evening", { exact: true }),
+      mode = c.getByRole("button", { name: "Mode de Evening : Intelligente" });
+    expect(title.contains(mode)).toBe(true);
+    const textRange = document.createRange();
+    textRange.selectNodeContents(name);
+    expect(
+      mode.getBoundingClientRect().left - textRange.getBoundingClientRect().right,
+    ).toBeLessThanOrEqual(12);
+    expect(mode.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      name.getBoundingClientRect().right,
+    );
+    await userEvent.click(c.getByRole("button", { name: "Modifier la collection Evening" }));
+    const rule = c.getByRole("textbox", { name: "Règle Aède" });
+    await userEvent.clear(rule);
+    await userEvent.type(rule, "genre:Classical");
+    await userEvent.click(c.getByRole("button", { name: "Enregistrer les modifications" }));
+    await expect(c.getByRole("status")).toHaveTextContent("Evening · genre:Classical");
+    const editor = canvasElement.querySelector(".collection-inline-editor")!,
+      heading = canvasElement.querySelector(".collection-name")!;
+    expect(editor.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      heading.getBoundingClientRect().bottom,
+    );
+  },
+};
+export const ManualContent: Story = {
+  args: { kind: "manual" },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole("button", { name: "Modifier la collection Evening" }));
+    await expect(c.queryByRole("textbox", { name: "Règle Aède" })).toBeNull();
+    await expect(c.getByRole("searchbox")).toBeVisible();
+    await userEvent.click(
+      c.getByRole("button", { name: "Ajouter Another Morning à la collection" }),
+    );
+    await expect(c.getByRole("status")).toHaveTextContent("Another Morning");
+  },
+};
+export const FrozenCreation: Story = {
+  render: () => {
+    const [name, setName] = createSignal(""),
+      [freeze, setFreeze] = createSignal(false),
+      [result, setResult] = createSignal("");
+    return (
+      <>
+        <dialog open class="collection-dialog">
+          <CollectionCreateView
+            source="local"
+            name={name()}
+            freeze={freeze()}
+            busy={false}
+            writable={true}
+            error=""
+            onName={setName}
+            onFreeze={setFreeze}
+            onClose={() => {}}
+            onSave={() => setResult(freeze() ? "Frozen" : "Smart")}
+            onClearError={() => {}}
+          />
+          <output>{result()}</output>
+        </dialog>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.type(c.getByRole("textbox", { name: /^Nom$/ }), "Evening");
+    await userEvent.click(c.getByRole("checkbox", { name: "Figer les résultats dès la création" }));
+    await expect(
+      c.getByText("La collection conservera les pistes actuelles de cette sélection."),
+    ).toBeVisible();
+    await userEvent.click(c.getByRole("button", { name: "Créer la collection" }));
+    await expect(c.getByRole("status")).toHaveTextContent("Frozen");
+  },
+};

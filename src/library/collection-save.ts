@@ -6,6 +6,7 @@ export async function saveBrowsingCollection(
   expression: string,
   isCurrent: () => boolean,
   source?: import("./sources").SourceId,
+  freeze = false,
 ) {
   const status = source
     ? await requestAede<unknown>("/api/v1/status", {}, "GET", undefined, source)
@@ -15,11 +16,12 @@ export async function saveBrowsingCollection(
       ? (status as { capabilities?: unknown }).capabilities
       : undefined;
   if (!isCurrent()) return;
+  if (freeze) requireFrozenCreation(capabilities);
   if (!expression.startsWith("browse-v1:")) {
     if (!Array.isArray(capabilities) || !capabilities.includes("advanced_search"))
       throw new Error(t("Mettez à jour puis redémarrez Aède pour la recherche avancée."));
     if (isCurrent())
-      await createSavedCollection(name, expression || "played:>=0", isCurrent, source);
+      await writeNewCollection(name, expression || "played:>=0", isCurrent, source, freeze);
     return;
   }
   if (!Array.isArray(capabilities) || !capabilities.includes("dynamic_browse_collections"))
@@ -65,7 +67,7 @@ export async function saveBrowsingCollection(
         "Mettez à jour puis redémarrez Aède pour conserver les notes et favoris dans une collection.",
       ),
     );
-  await createSavedCollection(name, expression, isCurrent, source);
+  await writeNewCollection(name, expression, isCurrent, source, freeze);
 }
 
 /** The caller confirms deletion and captures its owner before invoking this non-replayed mutation. */
@@ -85,10 +87,42 @@ export async function createSavedCollection(
   expression: string,
   isCurrent: () => boolean,
   source?: import("./sources").SourceId,
+  freeze = false,
 ): Promise<boolean> {
   if (!isCurrent()) return false;
-  const body = { expression, create_only: true };
+  if (freeze) {
+    const status = source
+      ? await requestAede<{ capabilities?: unknown }>(
+          "/api/v1/status",
+          {},
+          "GET",
+          undefined,
+          source,
+        )
+      : await requestAede<{ capabilities?: unknown }>("/api/v1/status");
+    if (!isCurrent()) return false;
+    requireFrozenCreation(status?.capabilities);
+  }
+  return writeNewCollection(name, expression, isCurrent, source, freeze);
+}
+function requireFrozenCreation(capabilities: unknown) {
+  if (!Array.isArray(capabilities) || !capabilities.includes("collection_rule_edit_v1"))
+    throw new Error(
+      t("Mettez à jour puis redémarrez Aède pour figer une collection à sa création."),
+    );
+}
+async function writeNewCollection(
+  name: string,
+  expression: string,
+  isCurrent: () => boolean,
+  source: import("./sources").SourceId | undefined,
+  freeze: boolean,
+): Promise<boolean> {
+  if (!isCurrent()) return false;
+  const body = { expression, create_only: true, ...(freeze ? { freeze: true } : {}) };
   if (source) await requestAede("/api/me/v1/collection", { name }, "PUT", body, source);
   else await requestAede("/api/me/v1/collection", { name }, "PUT", body);
+  if (isCurrent() && typeof window !== "undefined")
+    window.dispatchEvent(new Event("phemios-collections-changed"));
   return isCurrent();
 }

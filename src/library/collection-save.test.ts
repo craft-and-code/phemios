@@ -162,3 +162,27 @@ it("negotiates composer collections before writing and retains exact engine iden
     { expression, create_only: true },
   );
 });
+
+it("creates a frozen selection in one write and never creates a temporary intelligent collection", async () => {
+  vi.mocked(requestAede).mockClear();
+  vi.mocked(requestAede).mockResolvedValue({
+    capabilities: ["dynamic_browse_collections", "collection_rule_edit_v1"],
+  });
+  await saveBrowsingCollection("Frozen", "browse-v1:{}", () => true, "local", true);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/collection",
+    { name: "Frozen" },
+    "PUT",
+    { expression: "browse-v1:{}", create_only: true, freeze: true },
+    "local",
+  );
+  expect(vi.mocked(requestAede).mock.calls.filter((call) => call[2] === "PUT")).toHaveLength(1);
+});
+it("refuses frozen creation before writing to a legacy engine", async () => {
+  vi.mocked(requestAede).mockClear();
+  vi.mocked(requestAede).mockResolvedValue({ capabilities: ["dynamic_browse_collections"] });
+  await expect(
+    saveBrowsingCollection("Frozen", "browse-v1:{}", () => true, "local", true),
+  ).rejects.toThrow(/redémarr/);
+  expect(requestAede).toHaveBeenCalledOnce();
+});

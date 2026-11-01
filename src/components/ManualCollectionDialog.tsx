@@ -16,6 +16,9 @@ import { ManualCollectionView } from "./ManualCollectionView";
 /** Captured private editor reuses catalogue search; no file, query or membership codec is copied. */
 export function ManualCollectionDialog(props: {
   row: CollectionSummary;
+  inline?: boolean;
+  disabled?: boolean;
+  onBusy?: (busy: boolean) => void;
   source: SourceId;
   owner: AccountSession;
   current: () => boolean;
@@ -44,15 +47,18 @@ export function ManualCollectionDialog(props: {
     }),
     (path, query, source, owner) => requestAede(path, query, "GET", null, source, owner),
   );
-  onMount(() => dialog?.showModal());
+  onMount(() => {
+    if (!props.inline) dialog?.showModal();
+  });
   onCleanup(() => {
     alive = false;
     dialog?.close();
   });
   async function change(action: "add" | "remove", reference: string, key = reference) {
     const page = members.current();
-    if (!current() || pending() || !page || members.loading()) return;
+    if (!current() || props.disabled || pending() || !page || members.loading()) return;
     setPending(key);
+    props.onBusy?.(true);
     setError("");
     setAdded("");
     try {
@@ -76,10 +82,74 @@ export function ManualCollectionDialog(props: {
     } catch (failure) {
       if (current()) setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
-      if (current()) setPending("");
+      if (current()) {
+        setPending("");
+        props.onBusy?.(false);
+      }
     }
   }
-  return (
+  const content = () => (
+    <ManualCollectionView
+      heading={!props.inline}
+      name={definition().name}
+      members={members.current()?.items ?? []}
+      total={members.current()?.total ?? definition().member_count ?? 0}
+      offset={offset()}
+      busy={!!pending() || !!props.disabled}
+      loading={members.loading()}
+      error={error() || members.error()}
+      onRemove={(row) => void change("remove", row.reference)}
+      onOffset={setOffset}
+      onRefresh={() => {
+        setError("");
+        void members.refetch();
+      }}
+      onClose={props.onClose}
+    >
+      <QueueAddView
+        title={t("Ajouter au contenu")}
+        footer={t("Choix manuel de la collection")}
+        categories={["albums", "tracks"]}
+        identity={props.owner}
+        category={search.category()}
+        query={search.query()}
+        rows={search.read.current()?.items ?? []}
+        loading={search.waiting() || search.read.loading()}
+        readPending={search.read.pending()}
+        pending={pending()}
+        added={added()}
+        error={search.read.error() || search.read.current()?.errors.join("\n") || ""}
+        more={search.read.current()?.more ?? false}
+        offset={search.offset()}
+        origins={false}
+        image={(row) => (row.album ? library.image(row.album, "cover") : undefined)}
+        disabled={() =>
+          props.disabled || pending() || !members.current() || members.loading()
+            ? t("Veuillez patienter…")
+            : ""
+        }
+        actionLabel={(row) => t("Ajouter {0} à la collection", row.title)}
+        onAdd={(row) => {
+          if (
+            row.reference &&
+            row.source === props.source &&
+            !search.waiting() &&
+            search.read.current()?.items.includes(row)
+          )
+            void change("add", row.reference, row.key);
+        }}
+        onQuery={search.setQuery}
+        onCategory={search.chooseCategory}
+        onSearch={search.submit}
+        onOffset={search.setOffset}
+        onRefresh={() => void search.read.refetch()}
+        onCancel={search.read.cancel}
+      />
+    </ManualCollectionView>
+  );
+  return props.inline ? (
+    <div class="manual-collection-inline">{content()}</div>
+  ) : (
     <dialog
       class="collection-dialog manual-collection-dialog"
       ref={(value) => {
@@ -90,60 +160,7 @@ export function ManualCollectionDialog(props: {
         if (!pending()) props.onClose();
       }}
     >
-      <ManualCollectionView
-        name={definition().name}
-        members={members.current()?.items ?? []}
-        total={members.current()?.total ?? definition().member_count ?? 0}
-        offset={offset()}
-        busy={!!pending()}
-        loading={members.loading()}
-        error={error() || members.error()}
-        onRemove={(row) => void change("remove", row.reference)}
-        onOffset={setOffset}
-        onRefresh={() => {
-          setError("");
-          void members.refetch();
-        }}
-        onClose={props.onClose}
-      >
-        <QueueAddView
-          title={t("Ajouter au contenu")}
-          footer={t("Choix manuel de la collection")}
-          categories={["albums", "tracks"]}
-          identity={props.owner}
-          category={search.category()}
-          query={search.query()}
-          rows={search.read.current()?.items ?? []}
-          loading={search.waiting() || search.read.loading()}
-          readPending={search.read.pending()}
-          pending={pending()}
-          added={added()}
-          error={search.read.error() || search.read.current()?.errors.join("\n") || ""}
-          more={search.read.current()?.more ?? false}
-          offset={search.offset()}
-          origins={false}
-          image={(row) => (row.album ? library.image(row.album, "cover") : undefined)}
-          disabled={() =>
-            pending() || !members.current() || members.loading() ? t("Veuillez patienter…") : ""
-          }
-          actionLabel={(row) => t("Ajouter {0} à la collection", row.title)}
-          onAdd={(row) => {
-            if (
-              row.reference &&
-              row.source === props.source &&
-              !search.waiting() &&
-              search.read.current()?.items.includes(row)
-            )
-              void change("add", row.reference, row.key);
-          }}
-          onQuery={search.setQuery}
-          onCategory={search.chooseCategory}
-          onSearch={search.submit}
-          onOffset={search.setOffset}
-          onRefresh={() => void search.read.refetch()}
-          onCancel={search.read.cancel}
-        />
-      </ManualCollectionView>
+      {content()}
     </dialog>
   );
 }

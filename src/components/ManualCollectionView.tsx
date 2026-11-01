@@ -8,6 +8,7 @@ import type { CollectionMember } from "../library/collection-content";
 /** Manual membership presentation; authenticated reads and all catalogue rules stay outside. */
 export function ManualCollectionView(props: {
   name: string;
+  heading?: boolean;
   members: readonly CollectionMember[];
   total: number;
   offset: number;
@@ -25,20 +26,22 @@ export function ManualCollectionView(props: {
       class="manual-collection-content"
       aria-label={t("Modifier la collection {0}", props.name)}
     >
-      <header class="section-heading">
-        <h2>
-          {props.name} <small>{t("Manuelle")}</small>
-        </h2>
-        <button
-          type="button"
-          class="icon-button quiet"
-          disabled={props.busy}
-          aria-label={t("Fermer")}
-          onClick={props.onClose}
-        >
-          <Icon name="close" />
-        </button>
-      </header>
+      <Show when={props.heading !== false}>
+        <header class="section-heading">
+          <h2>
+            {props.name} <small>{t("Manuelle")}</small>
+          </h2>
+          <button
+            type="button"
+            class="icon-button quiet"
+            disabled={props.busy}
+            aria-label={t("Fermer")}
+            onClick={props.onClose}
+          >
+            <Icon name="close" />
+          </button>
+        </header>
+      </Show>
       <p>
         {t(
           "Ajoutez des albums ou des pistes. Les albums ajoutent leurs pistes actuelles, sans suivre leurs évolutions futures.",

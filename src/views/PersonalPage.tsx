@@ -1,5 +1,7 @@
 import { useViewSession } from "../navigation/ViewSession";
 import { QueueAppend } from "../components/QueueAppend";
+import { CollectionEditor } from "../components/CollectionEditor";
+import { CollectionFreezeToggle } from "../components/CollectionFreezeToggle";
 import { CollectionMode } from "../components/CollectionMode";
 import { createManualCollection } from "../library/collection-content";
 import { CatalogActions } from "../components/CatalogActions";
@@ -68,6 +70,8 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
     [flow, setFlow] = useViewSession().control("favouritesFlow"),
     [expression, setExpression] = createSignal(""),
     [collectionKind, setCollectionKind] = createSignal("smart"),
+    [freezeAtCreation, setFreezeAtCreation] = createSignal(false),
+    [editedCollection, setEditedCollection] = createSignal(""),
     [selected, setSelected] = createSignal(""),
     [message, setMessage] = createSignal(""),
     [saving, setSaving] = createSignal(false),
@@ -86,6 +90,8 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
       setMessage("");
       setEditingCollection(false);
       setCollectionKind("smart");
+      setFreezeAtCreation(false);
+      setEditedCollection("");
       setName("");
       setExpression("");
       setOpenedCollection("");
@@ -128,10 +134,12 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
     try {
       if (collectionKind() === "manual")
         await createManualCollection(name(), source, session, isCurrent);
-      else await createSavedCollection(name(), expression(), isCurrent, source);
+      else await createSavedCollection(name(), expression(), isCurrent, source, freezeAtCreation());
       if (!isCurrent()) return;
       setMessage(t("Collection enregistrée dans votre compte."));
       setCollectionKind("smart");
+      setFreezeAtCreation(false);
+      setEditedCollection("");
       setName("");
       setExpression("");
       setEditingCollection(false);
@@ -345,6 +353,11 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
             </Show>
             <Show when={collectionKind() === "smart"}>
               <small>{t("La règle est validée et enregistrée par le moteur Aède.")}</small>
+              <CollectionFreezeToggle
+                checked={freezeAtCreation()}
+                disabled={saving()}
+                onChange={setFreezeAtCreation}
+              />
             </Show>
             <div class="annotation-edit-actions">
               <button
@@ -389,6 +402,16 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
                 <RenameCollection
                   id={row.id}
                   name={row.name}
+                  onEdit={
+                    row.kind && row.revision ? () => setEditedCollection(row.id ?? "") : undefined
+                  }
+                  mode={
+                    <CollectionMode
+                      row={row}
+                      onEdit={() => setEditedCollection(row.id ?? "")}
+                      onChanged={() => void refetch()}
+                    />
+                  }
                   onRenamed={(name) => {
                     if (openedCollection() === row.name) setOpenedCollection(name);
                     void refetch();
@@ -398,7 +421,6 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
                     {collectionDuration(row.duration_ms)}
                   </span>
                 </RenameCollection>
-                <CollectionMode row={row} onChanged={() => void refetch()} />
                 <DeleteCollection
                   name={row.name}
                   onDeleted={() => {
@@ -445,6 +467,17 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
                     <ActivityGlyph />
                   </Show>
                 </button>
+                <Show when={editedCollection() === row.id && row.id}>
+                  <CollectionEditor
+                    id={row.id!}
+                    onClose={(updated) => {
+                      if (updated && openedCollection() === row.name)
+                        setOpenedCollection(updated.name);
+                      setEditedCollection("");
+                      void refetch();
+                    }}
+                  />
+                </Show>
               </li>
             )}
           </For>

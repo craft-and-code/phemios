@@ -629,3 +629,55 @@ button:is(:hover, :focus-visible) .activity-glyph > .activity-stop {
     grid-template-columns: 1fr;
   }
 }
+
+.collection-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.collection-row .collection-title > strong {
+  flex: 0 1 auto;
+  overflow-wrap: anywhere;
+}
+.collection-row:has(> .collection-inline-editor) {
+  flex-wrap: wrap;
+}
+.collection-inline-editor {
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.collection-inline-editor form {
+  display: grid;
+  gap: 12px;
+}
+.collection-inline-editor label {
+  display: grid;
+  gap: 6px;
+}
+.collection-inline-editor textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+}
+.collection-freeze-choice {
+  display: grid;
+  gap: 5px;
+}
+.collection-freeze-choice > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.collection-freeze-choice small {
+  color: var(--muted);
+}
+.manual-collection-inline {
+  margin-top: 20px;
+}

@@ -162,3 +162,50 @@ export async function collectionMembers(
     throw new Error(t("Collection Aède invalide."));
   return { items, total: response.total, revision: response.revision };
 }
+
+/** Save name and, for intelligent collections, the rule in one revision-bound write. */
+export async function editCollectionDefinition(
+  row: CollectionSummary,
+  name: string,
+  expression: string | undefined,
+  source: SourceId,
+  owner: AccountSession,
+  current: () => boolean,
+) {
+  collectionSummary(row);
+  if (!current()) return;
+  const status = await requestAede<{ capabilities?: unknown }>(
+    "/api/v1/status",
+    {},
+    "GET",
+    null,
+    source,
+    owner,
+  );
+  if (!current()) return;
+  if (
+    !Array.isArray(status?.capabilities) ||
+    !status.capabilities.includes("collection_rule_edit_v1")
+  )
+    throw new Error(
+      t("Mettez à jour puis redémarrez Aède pour modifier les règles des collections."),
+    );
+  const result = await requestAede(
+    "/api/me/v1/collection",
+    { id: row.id },
+    "PATCH",
+    {
+      name: name.trim(),
+      revision: row.revision,
+      ...(expression === undefined ? {} : { expression }),
+    },
+    source,
+    owner,
+  );
+  if (!current()) return;
+  const updated = collectionSummary(result);
+  if (updated.id !== row.id || updated.kind !== row.kind)
+    throw new Error(t("Collection Aède invalide."));
+  collectionsChanged();
+  return updated;
+}

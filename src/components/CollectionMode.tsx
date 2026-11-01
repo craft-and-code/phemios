@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, onCleanup } from "solid-js";
 import { useLibrary } from "../library/context";
 import {
   collectionSummary,
@@ -6,7 +6,6 @@ import {
   type CollectionSummary,
 } from "../library/collection-content";
 import { CollectionModeView } from "./CollectionModeView";
-import { ManualCollectionDialog } from "./ManualCollectionDialog";
 /** Owner/session adapter over the same server operations used by every collection presentation. */
 export function CollectionMode(props: {
   row: {
@@ -19,10 +18,10 @@ export function CollectionMode(props: {
     can_restore_rule?: boolean;
   };
   onChanged: () => void;
+  onEdit: () => void;
 }) {
   const library = useLibrary();
   const [updated, setUpdated] = createSignal<CollectionSummary>(),
-    [editing, setEditing] = createSignal(false),
     [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal("");
   let alive = true;
@@ -37,7 +36,6 @@ export function CollectionMode(props: {
     current() && !!owner && owner.account.role !== "auditor" && !!row().kind && !!row().revision;
   createEffect(() => {
     if (!current()) {
-      setEditing(false);
       setError("");
     }
   });
@@ -79,27 +77,12 @@ export function CollectionMode(props: {
         onEdit={() => {
           try {
             collectionSummary(row());
-            if (writable()) setEditing(true);
+            if (writable()) props.onEdit();
           } catch (failure) {
             setError(failure instanceof Error ? failure.message : String(failure));
           }
         }}
       />
-      <Show when={editing() && writable() && owner}>
-        {(_owner) => (
-          <ManualCollectionDialog
-            row={collectionSummary(row())}
-            source={source}
-            owner={owner!}
-            current={current}
-            onChanged={setUpdated}
-            onClose={() => {
-              setEditing(false);
-              props.onChanged();
-            }}
-          />
-        )}
-      </Show>
     </>
   );
 }

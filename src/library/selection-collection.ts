@@ -12,6 +12,7 @@ export function createSelectionCollection(
   const [draft, setDraft] = createSignal<string>(),
     [draftSource, setDraftSource] = createSignal<SourceId>(source()),
     [draftAccount, setDraftAccount] = createSignal<AccountSession>(),
+    [freeze, setFreeze] = createSignal(false),
     [name, setName] = createSignal(""),
     [error, setError] = createSignal(""),
     [busy, setBusy] = createSignal(false),
@@ -26,6 +27,7 @@ export function createSelectionCollection(
       setDraft(undefined);
       setDraftAccount(undefined);
       setName("");
+      setFreeze(false);
       setError("");
       setBusy(false);
       setMessage("");
@@ -41,14 +43,19 @@ export function createSelectionCollection(
       return;
     }
     const current = actions.capture(),
-      savedName = name();
+      savedName = name(),
+      savedFreeze = freeze();
     setBusy(true);
     setError("");
     try {
-      await saveBrowsingCollection(savedName, expression, current, owner);
+      await saveBrowsingCollection(savedName, expression, current, owner, savedFreeze);
       if (!current()) return;
       setDraft(undefined);
-      setMessage(t("Collection « {0} » enregistrée. Elle suit ces filtres.", savedName));
+      setMessage(
+        savedFreeze
+          ? t("Collection « {0} » figée avec ses pistes actuelles.", savedName)
+          : t("Collection « {0} » enregistrée. Elle suit ces filtres.", savedName),
+      );
     } catch (e) {
       if (current()) setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -59,6 +66,8 @@ export function createSelectionCollection(
     draft,
     setDraft,
     draftSource,
+    freeze,
+    setFreeze,
     name,
     setName,
     error,
@@ -69,9 +78,11 @@ export function createSelectionCollection(
     writable,
     save,
     open(expression: string) {
+      setFreeze(false);
       setDraftSource(source());
       setDraftAccount(session(source()));
       setName("");
+      setFreeze(false);
       setError("");
       setMessage("");
       setDraft(expression);

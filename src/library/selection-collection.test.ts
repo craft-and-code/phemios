@@ -114,3 +114,35 @@ it("retires an in-flight collection save on disposal", async () => {
   await pending;
   expect(state.message()).toBe("");
 });
+
+it("captures the creation freeze choice and resets it for a new selection or owner", async () => {
+  let dispose!: () => void;
+  const [session, setSession] = createSignal<AccountSession | undefined>(owner);
+  const state = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createSelectionCollection(() => "server", session);
+  });
+  try {
+    vi.mocked(saveBrowsingCollection).mockClear();
+    vi.mocked(saveBrowsingCollection).mockResolvedValue(undefined);
+    state.open("loved");
+    state.setName("Frozen");
+    state.setFreeze(true);
+    await state.save();
+    expect(saveBrowsingCollection).toHaveBeenLastCalledWith(
+      "Frozen",
+      "loved",
+      expect.any(Function),
+      "server",
+      true,
+    );
+    expect(state.message()).toContain("figée");
+    state.open("genre:Jazz");
+    expect(state.freeze()).toBe(false);
+    state.setFreeze(true);
+    setSession(undefined);
+    expect(state.freeze()).toBe(false);
+  } finally {
+    dispose();
+  }
+});

@@ -1,3 +1,4 @@
+import { CollectionTitle } from "./CollectionTitle";
 import { Feedback } from "./Feedback";
 import { createSignal, Show } from "solid-js";
 import type { JSX } from "solid-js";
@@ -10,6 +11,8 @@ export function RenameCollection(props: {
   id?: string | undefined;
   name: string;
   children?: JSX.Element;
+  mode?: JSX.Element;
+  onEdit?: (() => void) | undefined;
   onRenamed: (name: string) => void;
 }) {
   const library = useLibrary(),
@@ -41,7 +44,10 @@ export function RenameCollection(props: {
   }
   return (
     <div class="collection-name">
-      <Show when={editing()} fallback={<strong>{props.name}</strong>}>
+      <Show
+        when={editing()}
+        fallback={<CollectionTitle name={props.name}>{props.mode}</CollectionTitle>}
+      >
         <form
           class="collection-name-editor"
           onSubmit={(e) => {
@@ -86,10 +92,20 @@ export function RenameCollection(props: {
       <Show when={!editing()}>
         <button
           class="icon-button quiet"
-          aria-label={t("Renommer {0}", props.name)}
-          title={t("Renommer la collection")}
+          aria-label={
+            props.onEdit
+              ? t("Modifier la collection {0}", props.name)
+              : t("Renommer {0}", props.name)
+          }
+          title={
+            props.onEdit ? t("Modifier la collection {0}", props.name) : t("Renommer la collection")
+          }
           disabled={!writable()}
           onClick={() => {
+            if (props.onEdit) {
+              props.onEdit();
+              return;
+            }
             setName(props.name);
             setError("");
             setEditing(true);

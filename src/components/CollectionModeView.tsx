@@ -144,6 +144,15 @@ export function CollectionModeView(props: {
               type="button"
               onClick={() => {
                 close(true);
+                props.onEdit();
+              }}
+            >
+              {t("Modifier la règle")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                close(true);
                 props.onFreeze();
               }}
             >

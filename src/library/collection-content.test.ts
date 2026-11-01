@@ -136,3 +136,65 @@ it("rejects malformed kinds, manual expressions and truncated pages", async () =
   });
   await expect(collectionMembers(manual.id, 0, "local", owner)).rejects.toThrow();
 });
+
+it("saves smart name and rule together with the captured revision", async () => {
+  const { editCollectionDefinition } = await import("./collection-content");
+  const smart = { ...manual, kind: "smart" as const, expression: "loved", can_restore_rule: false };
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({ capabilities: ["collection_rule_edit_v1"] })
+    .mockResolvedValueOnce({
+      ...smart,
+      name: "Renamed",
+      expression: "genre:Jazz",
+      revision: "c".repeat(32),
+    });
+  const result = await editCollectionDefinition(
+    smart,
+    "Renamed",
+    "genre:Jazz",
+    "local",
+    owner,
+    () => true,
+  );
+  expect(result?.name).toBe("Renamed");
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/collection",
+    { id: smart.id },
+    "PATCH",
+    { name: "Renamed", expression: "genre:Jazz", revision: smart.revision },
+    "local",
+    owner,
+  );
+});
+it("manual metadata edits preserve opaque membership and do not send an expression", async () => {
+  const { editCollectionDefinition } = await import("./collection-content");
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({ capabilities: ["collection_rule_edit_v1"] })
+    .mockResolvedValueOnce({ ...manual, name: "Renamed" });
+  await editCollectionDefinition(manual, "Renamed", undefined, "local", owner, () => true);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/collection",
+    { id: manual.id },
+    "PATCH",
+    { name: "Renamed", revision: manual.revision },
+    "local",
+    owner,
+  );
+});
+it("refuses rule edits on unsupported engines and does not acknowledge retired replies", async () => {
+  const { editCollectionDefinition } = await import("./collection-content");
+  vi.mocked(requestAede).mockResolvedValueOnce({ capabilities: ["manual_collections_v1"] });
+  await expect(
+    editCollectionDefinition(manual, "Renamed", undefined, "local", owner, () => true),
+  ).rejects.toThrow(/redémarr/);
+  let current = true;
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({ capabilities: ["collection_rule_edit_v1"] })
+    .mockImplementationOnce(async () => {
+      current = false;
+      return manual;
+    });
+  expect(
+    await editCollectionDefinition(manual, "Renamed", undefined, "local", owner, () => current),
+  ).toBeUndefined();
+});
