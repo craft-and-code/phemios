@@ -175,3 +175,55 @@ it("rapid edits are serialized and keep both validated changes", async () => {
   expect(saved.equalizer.bands[0].gain_db).toBe(4);
   expect(inspect).toHaveBeenCalledTimes(3);
 });
+
+it("a failed display-clock inspection preserves the clock and valid draft together", async () => {
+  const model = new EqualizerController(
+    {
+      scope: () => "A",
+      disabled: () => false,
+      read: async () => document(),
+      inspect: async (text, rate) => {
+        if (rate === 8000) throw Error("Frequency exceeds Nyquist");
+        return view(text, rate);
+      },
+      commit: vi.fn(),
+    },
+    () => {},
+  );
+  await model.load();
+  await model.edit((eq) => {
+    eq.bands[0]!.gain_db = 4;
+  });
+  const draft = model.state.document;
+  await model.rate(8000);
+  expect(model.state.rate).toBe(48000);
+  expect(model.state.view!.response.sample_rate).toBe(48000);
+  expect(model.state.document).toBe(draft);
+  expect(model.state.dirty).toBe(true);
+  expect(model.state.error).toContain("Nyquist");
+});
+
+it("a failed first inspection can be retried with another display clock", async () => {
+  const model = new EqualizerController(
+    {
+      scope: () => "A",
+      disabled: () => false,
+      read: async () => document(),
+      inspect: async (text, rate) => {
+        if (rate === 48000) throw Error("Frequency exceeds Nyquist");
+        return view(text, rate);
+      },
+      commit: vi.fn(),
+    },
+    () => {},
+  );
+  await model.load();
+  expect(model.state.view).toBeNull();
+  expect(model.state.error).toContain("Nyquist");
+  await model.rate(96000);
+  await model.load();
+  expect(model.state.rate).toBe(96000);
+  expect(model.state.view!.response.sample_rate).toBe(96000);
+  expect(model.state.error).toBe("");
+  expect(model.state.dirty).toBe(false);
+});

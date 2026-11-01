@@ -30,7 +30,7 @@ const initial = (rate = 48000): EqEditorState => ({
   rate,
 });
 type Command = {
-  run: (base: EqEditorState) => Promise<{ document: string; view: EqView }>;
+  run: (base: EqEditorState) => Promise<{ document: string; view: EqView; rate?: number }>;
   dirty: boolean;
   key?: string | undefined;
 };
@@ -188,9 +188,19 @@ export class EqualizerController {
     }
   }
   async rate(rate: number) {
-    if (this.current.busy || this.host.disabled()) return;
-    this.set({ rate });
-    await this.edit(() => {}, false);
+    if (this.current.busy || this.host.disabled() || this.gesture) return;
+    if (!this.current.view || !this.current.document) {
+      this.set({ rate });
+      return;
+    }
+    await this.enqueue({
+      dirty: false,
+      run: async (base) => ({
+        document: base.document!,
+        view: parseView(await this.host.inspect(base.document!, rate)),
+        rate,
+      }),
+    });
   }
   async apply() {
     if (
