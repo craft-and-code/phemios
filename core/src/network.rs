@@ -372,6 +372,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/me/v1/collections"
                     | "/api/me/v1/collection"
                     | "/api/me/v1/collection/albums"
+                    | "/api/me/v1/collection/members"
                     | "/api/me/v1/search"
                     | "/api/me/v1/achievements"
                     | "/api/me/v1/album-listening"

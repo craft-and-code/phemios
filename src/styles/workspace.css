@@ -555,3 +555,77 @@ button:is(:hover, :focus-visible) .activity-glyph > .activity-stop {
   flex: 1 1 240px;
   margin-block: 0;
 }
+
+.collection-mode {
+  position: relative;
+  flex-shrink: 0;
+}
+.collection-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  padding: 4px 7px;
+}
+.collection-kind svg {
+  width: 14px;
+  height: 14px;
+}
+.collection-mode-options {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 12;
+  width: min(310px, 70vw);
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #1b1e1f;
+  box-shadow: 0 8px 24px #0008;
+  display: grid;
+  gap: 9px;
+}
+.collection-mode-options p {
+  margin: 0;
+  font-size: 12px;
+}
+.collection-mode-options button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+}
+.collection-mode-options small {
+  color: var(--muted);
+}
+.manual-collection-dialog {
+  width: min(1000px, calc(100vw - 32px));
+  max-width: 1000px;
+  max-height: 88vh;
+  overflow: auto;
+}
+.manual-collection-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.manual-collection-layout > * {
+  min-width: 0;
+}
+.manual-collection-members {
+  max-height: 48vh;
+  overflow: auto;
+}
+.manual-collection-content > p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.manual-collection-content header small {
+  font-size: 12px;
+  color: var(--accent);
+}
+@media (max-width: 750px) {
+  .manual-collection-layout {
+    grid-template-columns: 1fr;
+  }
+}

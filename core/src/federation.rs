@@ -61,6 +61,7 @@ fn identity_key(key: &str) -> bool {
     matches!(
         key,
         "items"
+            | "references"
             | "reference"
             | "ref"
             | "release"

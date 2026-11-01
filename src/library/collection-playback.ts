@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { collectionSummary } from "./collection-content";
 import { requestAede } from "../platform/desktop";
 import { parseTrackPage } from "./track-page";
 import { referenceSource, type SourceId } from "./sources";
@@ -14,24 +15,25 @@ export async function readCollectionPlayback(
   current: () => boolean,
 ) {
   if (!current()) return;
-  const rule = await requestAede<{ name: unknown; expression: unknown }>(
-    "/api/me/v1/collection",
-    { name },
-    "GET",
-    null,
-    source,
-    session,
-  );
+  const rule = await requestAede<{
+    id?: unknown;
+    name: unknown;
+    expression: unknown;
+    kind?: unknown;
+    revision?: unknown;
+  }>("/api/me/v1/collection", { name }, "GET", null, source, session);
   if (!current()) return;
   if (
     !rule ||
     typeof rule !== "object" ||
     rule.name !== name ||
     typeof rule.expression !== "string" ||
-    !rule.expression ||
-    rule.expression.length > 8192
+    (rule.kind !== "manual" && !rule.expression) ||
+    rule.expression.length > 8192 ||
+    (rule.kind === "manual" && (typeof rule.id !== "string" || typeof rule.revision !== "string"))
   )
     throw new Error(t("Collection Aède invalide."));
+  const modern = rule.kind === undefined ? undefined : collectionSummary(rule);
   const releases = new Map(
     albums.filter((a) => referenceSource(a.reference) === source).map((a) => [a.reference, a]),
   );
@@ -49,7 +51,14 @@ export async function readCollectionPlayback(
     if (!current()) return;
     const response = await requestAede(
       "/api/me/v1/search",
-      { expression: rule.expression, offset: String(offset), limit: "50" },
+      modern
+        ? {
+            collection_id: modern.id,
+            revision: modern.revision,
+            offset: String(offset),
+            limit: "50",
+          }
+        : { expression: rule.expression, offset: String(offset), limit: "50" },
       "GET",
       null,
       source,

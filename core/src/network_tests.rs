@@ -889,3 +889,12 @@ fn snapshot_refuses_malformed_present_label_logo_availability() {
         worker.join().unwrap();
     }
 }
+
+#[test]
+fn manual_collection_members_are_a_narrow_read_only_capability() {
+    assert!(allowed("GET", "/api/me/v1/collection/members"));
+    for method in ["POST", "PUT", "PATCH", "DELETE"] {
+        assert!(!allowed(method, "/api/me/v1/collection/members"));
+    }
+    assert!(!allowed("GET", "/api/me/v1/collection/members/../accounts"));
+}

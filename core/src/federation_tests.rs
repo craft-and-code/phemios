@@ -129,3 +129,20 @@ fn namespace_markers_inside_engine_keys_remain_literal_in_legacy_and_qualified_s
         assert_eq!(value["reference"], legacy);
     }
 }
+
+#[test]
+fn manual_collection_edits_unwrap_only_same_source_references() {
+    let mut value = json!({"action":"add","revision":"unchanged","references":[qualify("track:one",Source::Local),qualify("release:two",Source::Local)]});
+    let source = request_origin(
+        &mut Default::default(),
+        &mut Some(value.clone()),
+        Source::Local,
+    )
+    .unwrap();
+    assert_eq!(source, Source::Local);
+    map(&mut value, Source::Local, false).unwrap();
+    assert_eq!(value["references"], json!(["track:one", "release:two"]));
+    assert_eq!(value["revision"], "unchanged");
+    let mut mixed = json!({"references":[qualify("track:one",Source::Local),qualify("release:two",Source::Server)]});
+    assert!(map(&mut mixed, Source::Local, false).is_err());
+}

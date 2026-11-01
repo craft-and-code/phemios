@@ -149,3 +149,30 @@ it("keeps errors explicit, retries with the captured owner and retires disposed 
   expect(retired.current()).toBeUndefined();
   expect(retired.loading()).toBe(false);
 });
+
+it("refreshes mounted membership after edits and removes its listener on disposal", async () => {
+  const events = new EventTarget();
+  vi.stubGlobal("window", events);
+  const held = scope();
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({ items: [demoAlbums[0]!.reference] })
+    .mockResolvedValueOnce({ items: [] });
+  let dispose!: () => void;
+  const read = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createCollectionAlbums(() => held);
+  });
+  try {
+    await settle();
+    expect(read.current()).toEqual([demoAlbums[0]]);
+    events.dispatchEvent(new Event("phemios-collections-changed"));
+    await settle();
+    expect(read.current()).toEqual([]);
+    dispose();
+    events.dispatchEvent(new Event("phemios-collections-changed"));
+    expect(requestAede).toHaveBeenCalledTimes(2);
+  } finally {
+    dispose();
+    vi.unstubAllGlobals();
+  }
+});

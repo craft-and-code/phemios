@@ -126,3 +126,41 @@ it("refuses missing release metadata and duplicate identities rather than wideni
     await expect(read()).rejects.toThrow();
   }
 });
+
+it("plays modern manual membership by immutable ID and revision without a placeholder query", async () => {
+  const id = `collection-${"a".repeat(64)}`,
+    revision = "b".repeat(32);
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({
+      id,
+      name: "Chosen",
+      kind: "manual",
+      expression: "",
+      revision,
+      member_count: 1,
+      can_restore_rule: true,
+    })
+    .mockResolvedValueOnce(page([row(2)]));
+  expect((await read())?.items.map((r) => r.reference)).toEqual(["track:2"]);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/search",
+    { collection_id: id, revision, offset: "0", limit: "50" },
+    "GET",
+    null,
+    "server",
+    session,
+  );
+});
+it("rejects malformed modern membership metadata before querying tracks", async () => {
+  vi.mocked(requestAede).mockResolvedValueOnce({
+    id: `collection-${"a".repeat(64)}`,
+    name: "Chosen",
+    kind: "manual",
+    expression: "",
+    revision: "bad",
+    member_count: 0,
+    can_restore_rule: false,
+  });
+  await expect(read()).rejects.toThrow();
+  expect(requestAede).toHaveBeenCalledOnce();
+});

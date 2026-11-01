@@ -17,6 +17,7 @@ export function QueueAddView(props: {
   footer?: string | undefined;
   actionLabel?: ((row: QueueSearchItem) => string) | undefined;
   category: QueueCategory;
+  categories?: readonly QueueCategory[];
   query: string;
   rows: readonly QueueSearchItem[];
   loading: boolean;
@@ -64,7 +65,10 @@ export function QueueAddView(props: {
   });
   onCleanup(() => cancelAnimationFrame(frame));
   onMount(() => input?.focus());
-  const categories = Object.entries(queueCategoryLabels) as [QueueCategory, string][];
+  const categories = () =>
+    (Object.entries(queueCategoryLabels) as [QueueCategory, string][]).filter(
+      ([key]) => !props.categories || props.categories.includes(key),
+    );
   return (
     <section class="queue-add-panel" aria-label={props.title ?? t("Ajouter à la suite")}>
       <div class="queue-add-heading">
@@ -116,7 +120,7 @@ export function QueueAddView(props: {
             transform: `translateX(${indicator().left}px)`,
           }}
         />
-        <For each={categories}>
+        <For each={categories()}>
           {([key, label]) => (
             <button
               type="button"

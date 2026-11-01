@@ -1,5 +1,7 @@
 import { useViewSession } from "../navigation/ViewSession";
 import { QueueAppend } from "../components/QueueAppend";
+import { CollectionMode } from "../components/CollectionMode";
+import { createManualCollection } from "../library/collection-content";
 import { CatalogActions } from "../components/CatalogActions";
 import { CoverFlow } from "../components/CoverFlow";
 import { createCoverPosition } from "../visualizer/cover-position";
@@ -40,6 +42,10 @@ import { createPersonalActions } from "../library/personal-actions";
 import { createSavedCollection } from "../library/collection-save";
 import { sectionIcon, type Section } from "../navigation/routes";
 interface Collection {
+  kind?: "smart" | "manual";
+  revision?: string;
+  member_count?: number;
+  can_restore_rule?: boolean;
   id?: string;
   name: string;
   expression: string;
@@ -61,6 +67,7 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
     [compact, setCompact] = useViewSession().control("favouritesCompact"),
     [flow, setFlow] = useViewSession().control("favouritesFlow"),
     [expression, setExpression] = createSignal(""),
+    [collectionKind, setCollectionKind] = createSignal("smart"),
     [selected, setSelected] = createSignal(""),
     [message, setMessage] = createSignal(""),
     [saving, setSaving] = createSignal(false),
@@ -78,6 +85,7 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
       setSelected("");
       setMessage("");
       setEditingCollection(false);
+      setCollectionKind("smart");
       setName("");
       setExpression("");
       setOpenedCollection("");
@@ -118,9 +126,12 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
     setSaving(true);
     setMessage("");
     try {
-      await createSavedCollection(name(), expression(), isCurrent, source);
+      if (collectionKind() === "manual")
+        await createManualCollection(name(), source, session, isCurrent);
+      else await createSavedCollection(name(), expression(), isCurrent, source);
       if (!isCurrent()) return;
       setMessage(t("Collection enregistrée dans votre compte."));
+      setCollectionKind("smart");
       setName("");
       setExpression("");
       setEditingCollection(false);
@@ -306,15 +317,35 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
               />
             </label>
             <label>
-              {t("Règle Aède")}{" "}
-              <input
-                required
-                value={expression()}
-                placeholder="genre:Jazz"
-                onInput={(event) => setExpression(event.currentTarget.value)}
+              {t("Mode de la collection")}{" "}
+              <ChoiceSelect
+                value={collectionKind()}
+                options={[
+                  { value: "smart", label: t("Intelligente — suit une règle") },
+                  { value: "manual", label: t("Manuelle — contenu choisi") },
+                ]}
+                onChange={setCollectionKind}
               />
             </label>
-            <small>{t("La règle est validée et enregistrée par le moteur Aède.")}</small>
+            <Show
+              when={collectionKind() === "smart"}
+              fallback={
+                <p>{t("Créez une collection vide, puis ajoutez ses albums ou ses pistes.")}</p>
+              }
+            >
+              <label>
+                {t("Règle Aède")}{" "}
+                <input
+                  required
+                  value={expression()}
+                  placeholder="genre:Jazz"
+                  onInput={(event) => setExpression(event.currentTarget.value)}
+                />
+              </label>{" "}
+            </Show>
+            <Show when={collectionKind() === "smart"}>
+              <small>{t("La règle est validée et enregistrée par le moteur Aède.")}</small>
+            </Show>
             <div class="annotation-edit-actions">
               <button
                 class="primary"
@@ -367,6 +398,7 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
                     {collectionDuration(row.duration_ms)}
                   </span>
                 </RenameCollection>
+                <CollectionMode row={row} onChanged={() => void refetch()} />
                 <DeleteCollection
                   name={row.name}
                   onDeleted={() => {
@@ -377,7 +409,9 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
                 <QueueAppend
                   reference={`track:@phemios/${library.source()}/queue`}
                   title={row.name}
-                  disabled={!!playingCollection()}
+                  disabled={
+                    !!playingCollection() || (row.kind === "manual" && row.member_count === 0)
+                  }
                   load={(current) => {
                     const session = library.session(),
                       source = library.source(),
@@ -400,6 +434,7 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
                   title={t("Lire {0}", row.name)}
                   aria-busy={playingCollection() === row.name || undefined}
                   disabled={
+                    (row.kind === "manual" && row.member_count === 0) ||
                     !library.player.canStart(`track:@phemios/${library.source()}/queue`) ||
                     library.player.busy() ||
                     !!playingCollection()

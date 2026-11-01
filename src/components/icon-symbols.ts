@@ -78,6 +78,7 @@ import SkipForward from "lucide-solid/icons/skip-forward";
 import SlidersHorizontal from "lucide-solid/icons/sliders-horizontal";
 import Smartphone from "lucide-solid/icons/smartphone";
 import Sparkles from "lucide-solid/icons/sparkles";
+import Snowflake from "lucide-solid/icons/snowflake";
 import Square from "lucide-solid/icons/square";
 import SquarePlay from "lucide-solid/icons/square-play";
 import SquareTerminal from "lucide-solid/icons/square-terminal";
@@ -138,6 +139,7 @@ const symbols = new Map<string, LucideIcon>(
     podcast: Podcast,
     gear: Settings,
     sparkles: Sparkles,
+    snowflake: Snowflake,
     palette: Palette,
     trash: Trash2,
     edit: Pencil,
