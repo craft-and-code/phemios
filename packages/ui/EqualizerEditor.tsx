@@ -17,6 +17,8 @@ export interface EqualizerEditorProps {
   scope: unknown;
   disabled?: boolean;
   initiallyOpen?: boolean;
+  /** Album hosts expose EQ/gain while keeping device/headphone controls in their own profile. */
+  albumOnly?: boolean;
   read: () => Promise<string>;
   inspect: (text: string, rate: number) => Promise<string>;
   commit: (text: string) => void | Promise<void>;
@@ -213,7 +215,27 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
                 </label>
               </Show>
             </div>
-            <Show when={props.operate && view().effects}>
+            <Show when={props.albumOnly && props.operate && view().limits.preamp_db}>
+              <label>
+                {label("Preamp (dB)")}{" "}
+                <input
+                  type="number"
+                  step="0.1"
+                  min={view().limits.preamp_db?.[0]}
+                  max={view().limits.preamp_db?.[1]}
+                  value={view().preamp_db ?? 0}
+                  disabled={formsDisabled()}
+                  onChange={(event) =>
+                    void model.operation({
+                      action: "album_preamp",
+                      sample_rate: state().rate,
+                      preamp: event.currentTarget.valueAsNumber,
+                    })
+                  }
+                />
+              </label>
+            </Show>
+            <Show when={!props.albumOnly && props.operate && view().effects}>
               {(effects) => (
                 <EffectsEditor
                   view={effects()}
@@ -241,7 +263,7 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
                   "Drag points to change frequency and gain. Arrow keys adjust them; Shift is finer, Alt+Up/Down adjusts Q. Escape cancels a drag.",
                 )}
               </p>
-              <Show when={view().autoeq_catalogue?.version === 1}>
+              <Show when={!props.albumOnly && view().autoeq_catalogue?.version === 1}>
                 <AutoEqCatalogue
                   view={view()}
                   channel={channel()}
@@ -251,15 +273,17 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
                   download={(request) => void model.operation(request)}
                 />
               </Show>
-              <AutoEqImport
-                view={view()}
-                channel={channel()}
-                disabled={disabled()}
-                label={label}
-                import={(request) => void model.operation(request)}
-              />
+              <Show when={!props.albumOnly}>
+                <AutoEqImport
+                  view={view()}
+                  channel={channel()}
+                  disabled={disabled()}
+                  label={label}
+                  import={(request) => void model.operation(request)}
+                />
+              </Show>
             </Show>
-            <Show when={view().room && props.operate && state().document}>
+            <Show when={!props.albumOnly && view().room && props.operate && state().document}>
               <RoomCorrection
                 document={state().document!}
                 controls={view().room!}
@@ -271,7 +295,7 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
                 busy={setRoomBusy}
               />
             </Show>
-            <Show when={view().source_channels}>
+            <Show when={!props.albumOnly && view().source_channels}>
               <SourceChannels
                 view={view().source_channels!}
                 equalizer={view()}

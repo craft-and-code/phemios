@@ -1,8 +1,9 @@
 import { parseAnnotationResponse } from "./annotation-loading";
 import type { Annotation } from "./server";
-export type AnnotationPatch = Partial<
-  Pick<Annotation, "rating" | "loved" | "album_hidden" | "note" | "tags">
->;
+export type AnnotationPatch = {
+  album_dsp?: string | null;
+  expected_album_dsp?: string | null;
+} & Partial<Pick<Annotation, "rating" | "loved" | "album_hidden" | "note" | "tags">>;
 /** Serialize explicit field patches; validate exact targets only while the captured session is active. */
 export function annotationWriter(options: {
   reference: string;

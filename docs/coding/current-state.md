@@ -1,8 +1,10 @@
 # Phémios — Current state
 
+Personal album corrections reuse the Aède SDK codec/source filter and canonical EQ/preset components. The album page saves owner-private EQ/preamp snapshots without replacing the listening/headphone profile; revision-bound edits and native context guards retire stale changes. Leading checked inclusion boxes replace the omission icon. See [album DSP](../design/album-dsp.md) and [track inclusion](../design/album-track-visibility.md). Versions remain unchanged.
+
 The macOS arm64 0.3.1 development App was rebuilt from client `891f4d6` with both SDK and embedded engine selected from the clean local Aède `638022f7` tree. Complete source gates passed, including 1,919 frontend cases; the production frontend/native build and complete ad-hoc bundle/engine signatures passed. The copied App retains the prepared engine Mach-O build UUID. This qualifies source/bundle coherence; physical audio and other platforms remain separate acceptance.
 
-Album rows now present Aède's personal `album_hidden` annotation with a reversible slashed-circle button and reduced opacity. Capability-aware album/artist/label expansion uses the private Aède projection, while direct row Play admits its explicit track in album context. Existing lists and source files remain unchanged. See [album visibility](../design/album-track-visibility.md).
+Album rows now present Aède's personal `album_hidden` annotation with a leading inclusion checkbox and reduced opacity. Capability-aware album/artist/label expansion uses the private Aède projection, while direct row Play admits its explicit track in album context. Existing lists and source files remain unchanged. See [album visibility](../design/album-track-visibility.md).
 
 DSP toolbar labels now retain their component margins when the host settings stylesheet loads last, matching the App entry point. Browser regressions use the actual late host CSS and verify EQ baselines, compact French preset export and the existing interactive response curve. No App or embedded engine is rebuilt.
 

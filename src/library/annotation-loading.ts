@@ -23,6 +23,12 @@ export function parseAnnotation(raw: unknown, reference?: string): Annotation {
     throw new Error(t("L’annotation reçue ne correspond pas à l’élément demandé."));
   if (
     typeof row.loved !== "boolean" ||
+    ((row.album_dsp !== undefined || row.album_dsp_revision !== undefined) &&
+      (!row.reference.startsWith("release:") ||
+        typeof row.album_dsp !== "string" ||
+        new TextEncoder().encode(row.album_dsp).length > 8192 ||
+        typeof row.album_dsp_revision !== "string" ||
+        !/^[0-9a-f]{32}$/.test(row.album_dsp_revision))) ||
     (row.album_hidden !== undefined &&
       (typeof row.album_hidden !== "boolean" || !row.reference.startsWith("track:"))) ||
     !(

@@ -1,12 +1,9 @@
 import { requestAede } from "../platform/desktop";
 import type { AccountSession } from "./server";
 import { referenceSource } from "./sources";
-const capabilities = new WeakMap<AccountSession, Promise<boolean>>();
+const capabilities = new WeakMap<AccountSession, Promise<readonly string[]>>();
 /** Capability snapshots follow immutable login instances, never just account names. */
-export function supportsAlbumVisibility(
-  reference: string,
-  owner: AccountSession,
-): Promise<boolean> {
+function sourceCapabilities(reference: string, owner: AccountSession): Promise<readonly string[]> {
   let held = capabilities.get(owner);
   if (!held) {
     held = requestAede<{ capabilities?: string[] }>(
@@ -17,7 +14,7 @@ export function supportsAlbumVisibility(
       referenceSource(reference),
       owner,
     )
-      .then((status) => status.capabilities?.includes("album_track_visibility") === true)
+      .then((status) => (Array.isArray(status.capabilities) ? status.capabilities : []))
       .catch((failure) => {
         capabilities.delete(owner);
         throw failure;
@@ -25,6 +22,17 @@ export function supportsAlbumVisibility(
     capabilities.set(owner, held);
   }
   return held;
+}
+/** Source feature snapshots share one immutable login lifetime. */
+export async function supportsAlbumVisibility(
+  reference: string,
+  owner: AccountSession,
+): Promise<boolean> {
+  return (await sourceCapabilities(reference, owner)).includes("album_track_visibility");
+}
+/** Album corrections remain unavailable for engines that cannot persist/apply them. */
+export async function supportsAlbumDsp(reference: string, owner: AccountSession): Promise<boolean> {
+  return (await sourceCapabilities(reference, owner)).includes("album_dsp_profiles");
 }
 /** Aède owns omissions and ordering. Older engines retain their advertised selection contract. */
 export async function readPlaybackReference(

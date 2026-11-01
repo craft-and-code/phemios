@@ -4,7 +4,8 @@ This reviewed change list is the preparation source for the next version-specifi
 
 ## Added
 
-No pending additions.
+- Add private per-edition EQ/preamp profiles using the shared Aède editor and preset library, composed with the listening profile in DSP playback.
+- Replace album track omission icons with leading inclusion checkboxes; explicit row Play remains available.
 
 ## Fixed
 
@@ -31,4 +32,4 @@ No pending changes.
 
 - Add optional native music preventive gain from current FlacCompagnon peaks, linked true-peak protection, bounded local WAV FIR convolution and headphone crossfeed through the shared DSP. Preserve natural histories and final tail attribution; require explicit source-clock float-headroom admission. Advanced changes apply on output reopening. App/embedded-engine builds, publication and physical output acceptance remain separate.
 
-- Add reversible per-account album track omissions, with a slashed-circle control and dimmed rows. Aède resolves implicit album playback and playlist additions; direct track Play and existing playlists remain available.
+- Add reversible per-account album track omissions, with leading inclusion checkboxes and dimmed rows. Aède resolves implicit album playback and playlist additions; direct track Play and existing playlists remain available.

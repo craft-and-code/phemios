@@ -1,3 +1,4 @@
+import { AlbumDspSettings } from "../components/AlbumDspSettings";
 import { supportsAlbumVisibility } from "../library/album-visibility";
 import { AlbumTrackVisibility } from "../components/AlbumTrackVisibility";
 import { createCatalogDetail } from "../library/catalog-detail";
@@ -133,6 +134,7 @@ export function AlbumPage(props: {
         </div>
       </div>
       <AnnotationPanel reference={props.album.reference} kind="album" />
+      <AlbumDspSettings reference={props.album.reference} />
       <section>
         <div class="section-heading">
           <div class="album-track-summary">
@@ -217,6 +219,7 @@ export function AlbumPage(props: {
                       albumVisibility={
                         <AlbumTrackVisibility
                           reference={row.track.reference}
+                          title={row.track.title}
                           supported={visibilityRead.current() === true}
                         />
                       }

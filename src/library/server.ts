@@ -24,6 +24,8 @@ export interface Annotation {
   loved: boolean;
   /** Private omission from implicit album playback; explicit track play remains available. */
   album_hidden?: boolean;
+  album_dsp?: string;
+  album_dsp_revision?: string;
   rating: number | null;
   note: string | null;
   tags: string[];

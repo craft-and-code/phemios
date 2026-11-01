@@ -55,7 +55,9 @@ export interface EqView {
   kinds: string[];
   gain_kinds: string[];
   default_band: EqBand;
-  limits: Record<"frequency_hz" | "gain_db" | "q" | "band_count", [number, number]>;
+  limits: Record<"frequency_hz" | "gain_db" | "q" | "band_count", [number, number]> & {
+    preamp_db?: [number, number];
+  };
   response: {
     sample_rate: number;
     frequencies_hz: number[];
