@@ -1,5 +1,7 @@
 # Phémios — Current state
 
+Speaker-layout group completion now resumes the live queue after cleanup, preserving intervening removals, reordering and repeat policy. Captured source profiles retain original IR resources across device-clock negotiation instead of resampling an already adapted filter. Targeted regressions cover queue cleanup and actual eight-channel FIR output.
+
 Native music playback now explicitly requests original PCM speaker positions through eight channels. The same Aède fixed-width converter, ramps, mix and whole-bus protector handle native 7.1 or stereo fallback. Layout changes drain and retire the preceding group before reopening. Development uses the sibling Aède working tree for SDK and engine; release preparation pins both shared crates together. Apps/embedded engines remain unbuilt and physical 7.1 qualification remains pending.
 
 The canonical effects editor now exposes SDK-prepared opposite-ear delay, 6/12/24 dB/octave head shadow and fixed stereo-linked estimated EQ level compensation. All timing, coefficients, gain bounds, tails and legacy defaults live in Aède; the client only forwards generic operations. Existing AutoEq catalogue/import and portable local presets retain these controls. Apps/embedded engines remain unbuilt. The common editor now also exposes guided room magnitude correction, explicit microphone capture and source-channel settings before stereo downmix; physical capture/acoustic qualification remains pending.

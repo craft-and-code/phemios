@@ -440,12 +440,9 @@ impl Mixer<'_> {
                     self.deliver_processed()?;
                     post::signal_end(self.signals, self.sent, self.delivered, self.post.as_ref());
                     if self.output.consumed.load(Ordering::Relaxed) == self.sent {
-                        return Ok(Some(Command::Jump(
-                            self.next
-                                .as_ref()
-                                .ok_or("Missing next speaker layout.")?
-                                .index,
-                        )));
+                        // Natural group completion lets the actor advance its current queue.
+                        // A preloaded index may have been removed or reordered during cleanup.
+                        return Ok(None);
                     }
                     std::thread::sleep(Duration::from_millis(2));
                     continue;
@@ -686,7 +683,15 @@ pub(super) fn stream(
         pending_seek: None,
     };
     let result = mixer.run(ms, commands);
-    let stopped = mixer.finish();
+    finish_visit(result, || mixer.finish())
+}
+
+// Cleanup completes before the actor chooses whether to advance its live queue.
+fn finish_visit(
+    result: Result<Option<Command>, String>,
+    retire: impl FnOnce() -> Result<(), String>,
+) -> Result<Option<Command>, String> {
+    let stopped = retire();
     result.and_then(|command| stopped.map(|()| command))
 }
 

@@ -160,3 +160,57 @@ fn cancelling_a_failed_preload_does_not_depend_on_polling_its_error_first() {
         "unplayed cleanup must not depend on the producer polling first: {outcomes:?}"
     );
 }
+
+#[test]
+fn speaker_group_cleanup_does_not_jump_to_a_removed_preload() {
+    let state = Mutex::new(State {
+        queue: vec![0, 1, 2],
+        tracks: vec![
+            "track:old".into(),
+            "track:removed".into(),
+            "track:live".into(),
+        ],
+        index: 0,
+        total: 3,
+        ..State::default()
+    });
+    let result = finish_visit(Ok(None), || {
+        super::super::removal::edit(&mut state.lock().unwrap(), 1, false)?;
+        Ok(())
+    })
+    .unwrap();
+    let mut queue = super::super::queue::Queue::new(3, 0);
+    let live = state.lock().unwrap();
+    queue.synchronize(&live.queue, false, 3).unwrap();
+    match result {
+        None => assert!(queue.advance("off", true)),
+        Some(Command::Jump(index)) => assert!(
+            queue.jump(index),
+            "a removed preload cannot be an automatic jump target"
+        ),
+        _ => panic!("unexpected completion"),
+    }
+    assert_eq!(queue.index(), 2);
+}
+
+#[test]
+fn natural_speaker_group_end_follows_reorder_repeat_and_cleanup_failure() {
+    let mut queue = super::super::queue::Queue::new(3, 0);
+    let mut order = vec![0, 1, 2];
+    let action = finish_visit(Ok(None), || {
+        order.swap(1, 2);
+        Ok(())
+    })
+    .unwrap();
+    assert!(action.is_none());
+    queue.synchronize(&order, true, 3).unwrap();
+    assert!(queue.advance("one", true));
+    assert_eq!(queue.index(), 0);
+    assert!(queue.advance("off", true));
+    assert_eq!(queue.index(), 2);
+    assert!(matches!(
+        finish_visit(Ok(Some(Command::Jump(1))), || Ok(())).unwrap(),
+        Some(Command::Jump(1))
+    ));
+    assert!(finish_visit(Ok(None), || Err("cleanup failed".into())).is_err());
+}
