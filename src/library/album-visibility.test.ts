@@ -1,0 +1,73 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { requestAede } from "../platform/desktop";
+import { readPlaybackReference, supportsAlbumVisibility } from "./album-visibility";
+import { parseAnnotation } from "./annotation-loading";
+import type { AccountSession } from "./server";
+vi.mock("../platform/desktop", () => ({ requestAede: vi.fn() }));
+const owner = (): AccountSession => ({
+  server: "https://example.invalid",
+  account: { id: "alice", username: "alice", role: "user" },
+});
+beforeEach(() => {
+  vi.mocked(requestAede).mockReset();
+});
+it("resolves album omissions and explicit track exceptions in Aède under the captured owner", async () => {
+  const session = owner();
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({ capabilities: ["album_track_visibility"] })
+    .mockResolvedValue({ items: [] });
+  await readPlaybackReference("release:album", session, () => true, "track:one");
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/presentation/playback",
+    { ref: "release:album", track: "track:one" },
+    "GET",
+    null,
+    "server",
+    session,
+  );
+  await supportsAlbumVisibility("track:two", session);
+  expect(requestAede).toHaveBeenCalledTimes(2);
+});
+it("does not resolve a selection after a login is retired while capabilities are pending", async () => {
+  let finish!: (value: unknown) => void,
+    current = true;
+  vi.mocked(requestAede).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const pending = readPlaybackReference("release:album", owner(), () => current);
+  current = false;
+  finish({ capabilities: ["album_track_visibility"] });
+  expect(await pending).toBeUndefined();
+  expect(requestAede).toHaveBeenCalledOnce();
+});
+it("keeps older advertised APIs and retries capability failures without silently bypassing omissions", async () => {
+  const old = owner();
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({ capabilities: [] })
+    .mockResolvedValueOnce({ items: [] });
+  await readPlaybackReference("release:album", old);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/v1/presentation/playback",
+    { ref: "release:album" },
+    "GET",
+    null,
+    "server",
+    old,
+  );
+  const fresh = owner();
+  vi.mocked(requestAede).mockRejectedValueOnce(Error("offline"));
+  await expect(readPlaybackReference("release:album", fresh)).rejects.toThrow("offline");
+  vi.mocked(requestAede).mockResolvedValueOnce({ capabilities: ["album_track_visibility"] });
+  expect(await supportsAlbumVisibility("release:album", fresh)).toBe(true);
+});
+it("preserves track-only boolean omissions and rejects malformed private values", () => {
+  const row = { reference: "track:one", loved: false, rating: null, note: null, tags: [] };
+  expect(parseAnnotation({ ...row, album_hidden: true }).album_hidden).toBe(true);
+  expect(parseAnnotation(row).album_hidden).toBeUndefined();
+  for (const album_hidden of [null, 1, "true"])
+    expect(() => parseAnnotation({ ...row, album_hidden })).toThrow();
+  expect(() => parseAnnotation({ ...row, reference: "release:one", album_hidden: true })).toThrow();
+});

@@ -1,3 +1,4 @@
+import { readPlaybackReference } from "./album-visibility";
 import { t } from "../i18n";
 import { requestAede } from "../platform/desktop";
 import { readCollectionPlayback } from "./collection-playback";
@@ -43,14 +44,6 @@ export async function readLibrarySelection(
       row.source,
       owner,
     );
-  } else
-    value = await requestAede(
-      "/api/v1/presentation/playback",
-      { ref: row.reference! },
-      "GET",
-      null,
-      row.source,
-      owner,
-    );
+  } else value = await readPlaybackReference(row.reference!, owner, valid);
   return valid() ? value : undefined;
 }

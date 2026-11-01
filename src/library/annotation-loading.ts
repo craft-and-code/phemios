@@ -23,6 +23,8 @@ export function parseAnnotation(raw: unknown, reference?: string): Annotation {
     throw new Error(t("L’annotation reçue ne correspond pas à l’élément demandé."));
   if (
     typeof row.loved !== "boolean" ||
+    (row.album_hidden !== undefined &&
+      (typeof row.album_hidden !== "boolean" || !row.reference.startsWith("track:"))) ||
     !(
       row.rating === null ||
       (Number.isInteger(row.rating) && row.rating >= 1 && row.rating <= 5)

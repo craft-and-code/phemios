@@ -1,4 +1,5 @@
 const originalPolicy = (value: string) => value === "dop" || value === "bit-perfect";
+import { readPlaybackReference, supportsAlbumVisibility } from "./album-visibility";
 import { readPlaybackProfile, writePlaybackProfile } from "./playback-profile";
 import { cdReference, cdSelection, type CdDisc } from "../cd/model";
 import { playbackToggleAction } from "../navigation/contextual-play";
@@ -641,8 +642,11 @@ export function createPlayback(
     const epoch = generation;
     setPendingReference(reference);
     try {
-      const response = await requestAede("/api/v1/presentation/playback", { ref: reference });
-      if (epoch !== generation) return;
+      const owner = sessionFor?.(reference);
+      const current = () =>
+        epoch === generation && (!sessionFor || sessionFor(reference) === owner);
+      const response = await readPlaybackReference(reference, owner, current);
+      if (!current()) return;
       const data = catalog(),
         rows = playbackSelection(response, data.albums, data.artists);
       await startRows(rows, 0, epoch);
@@ -813,9 +817,7 @@ export function createPlayback(
       return await appendSelection(
         (admitted) => {
           current = admitted;
-          return load
-            ? load(admitted)
-            : requestAede("/api/v1/presentation/playback", { ref: reference });
+          return load ? load(admitted) : readPlaybackReference(reference, owner, admitted);
         },
         referenceSource(reference),
         load ? undefined : reference,
@@ -942,6 +944,25 @@ export function createPlayback(
     try {
       if (!tracks.length || tracks.length > 4096 || index < 0 || index >= tracks.length)
         throw new Error(t("Sélection limitée à 4096 pistes."));
+      const owner = sessionFor?.(album.reference);
+      if (owner && catalog && (await supportsAlbumVisibility(album.reference, owner))) {
+        if (epoch !== generation || sessionFor?.(album.reference) !== owner) return;
+        const explicit = tracks[index]!.reference;
+        const response = await readPlaybackReference(
+          album.reference,
+          owner,
+          () => epoch === generation && sessionFor?.(album.reference) === owner,
+          explicit,
+        );
+        if (epoch !== generation || sessionFor?.(album.reference) !== owner) return;
+        const data = catalog(),
+          rows = playbackSelection(response, data.albums, data.artists);
+        const start = rows.findIndex((row) => row.reference === explicit);
+        if (start < 0) throw new Error(t("La piste demandée n’est plus dans cet album."));
+        await startRows(rows, start, epoch);
+        return;
+      }
+      if (epoch !== generation || (owner && sessionFor?.(album.reference) !== owner)) return;
       await startRows(
         tracks.map((track, offset) => ({
           reference: track.reference,

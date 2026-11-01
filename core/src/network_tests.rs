@@ -227,6 +227,8 @@ fn analysis_report_is_a_read_only_scoped_capability() {
 #[test]
 fn collection_evaluation_selection_and_confirmed_reset_have_narrow_capabilities() {
     assert!(allowed("GET", "/api/v1/presentation/playback"));
+    assert!(allowed("GET", "/api/me/v1/presentation/playback"));
+    assert!(!allowed("PUT", "/api/me/v1/presentation/playback"));
     assert!(allowed("GET", "/api/me/v1/collection/albums"));
     assert!(allowed("DELETE", "/api/me/v1/history"));
     assert!(!allowed("POST", "/api/me/v1/history"));

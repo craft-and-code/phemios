@@ -22,6 +22,8 @@ export interface Snapshot {
 export interface Annotation {
   reference: string;
   loved: boolean;
+  /** Private omission from implicit album playback; explicit track play remains available. */
+  album_hidden?: boolean;
   rating: number | null;
   note: string | null;
   tags: string[];
