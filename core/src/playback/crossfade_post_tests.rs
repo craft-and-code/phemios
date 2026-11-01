@@ -47,3 +47,37 @@ fn final_multichannel_filter_frames_must_reach_the_callback_before_input_closes(
     signal_end(&signals, sent, delivered, Some(&post));
     assert!(signals.finished.load(Ordering::Acquire));
 }
+
+#[test]
+fn speaker_clock_reselection_retains_the_original_impulse_resource() {
+    let mut settings = super::super::super::dsp_settings::DspSettings::neutral();
+    let ir = std::sync::Arc::new(
+        aede_audio::dsp::effects::Impulse::new(96000, 1, &[0.5, 0.25, -0.125, 0.0625, 0.03125])
+            .unwrap(),
+    );
+    settings.effects.impulse = Some(ir.clone());
+    let (captured, _) = prepare_captured_output(settings, Policy::Dsp, 48000, 1.).unwrap();
+    let retained = captured.effects.impulse.as_ref().unwrap();
+    assert_eq!(
+        retained.sample_rate(),
+        96000,
+        "retain the source clock rather than the first output clock"
+    );
+    assert_eq!(retained.coefficients(), ir.coefficients());
+    let mut wide =
+        super::super::super::post_processing::Post::for_channels(96000, 8, &captured, 1.)
+            .unwrap()
+            .unwrap();
+    assert_eq!(wide.diagnostics().convolution_tail_frames, 4);
+    wide.push([0.1; 8], 1.).unwrap();
+    assert_eq!(wide.finish().unwrap(), 4);
+    for coefficient in [0.5, 0.25, -0.125, 0.0625, 0.03125] {
+        let frame = wide.pop().unwrap();
+        assert!(
+            frame
+                .iter()
+                .all(|sample| (*sample - 0.1 * coefficient).abs() < 1e-6)
+        );
+    }
+    assert!(wide.pop().is_none());
+}

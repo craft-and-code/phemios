@@ -7,6 +7,28 @@ pub(super) fn prepare_post(
 ) -> Result<Option<super::super::post_processing::Post>, String> {
     super::super::post_processing::Post::for_profile(rate, settings, volume)
 }
+/// Capture a source profile together with its output stage, before a later device clock is known.
+pub(super) fn prepare_captured_output(
+    settings: super::super::dsp_settings::DspSettings,
+    policy: Policy,
+    rate: u32,
+    volume: f32,
+) -> Result<
+    (
+        super::super::dsp_settings::DspSettings,
+        Option<super::super::post_processing::Post>,
+    ),
+    String,
+> {
+    // Retain original resources: the selected speaker route may use a different clock.
+    // Aède adapts the immutable IR inside the output processor.
+    let post = if policy == Policy::Dsp {
+        prepare_post(&settings, rate, volume)?
+    } else {
+        None
+    };
+    Ok((settings, post))
+}
 /// Input closes only once every final filter frame has reached the callback queue.
 pub(super) fn signal_end(
     signals: &super::super::output::Signals,

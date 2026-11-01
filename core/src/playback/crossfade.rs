@@ -639,18 +639,12 @@ pub(super) fn stream(
         captured.render = Default::default();
     }
     let output = Output::open_profile(device, signals.clone(), preferred, captured.render)?;
-    if let Some(ir) = &captured.effects.impulse {
-        captured.effects.impulse = Some(ir.at_rate(output.rate).map_err(|e| e.to_string())?);
-    }
-    let post = if policy == Policy::Dsp {
-        post::prepare_post(
-            &captured,
-            output.rate,
-            f32::from_bits(signals.volume.load(Ordering::Relaxed)),
-        )?
-    } else {
-        None
-    };
+    let (captured, post) = post::prepare_captured_output(
+        captured,
+        policy,
+        output.rate,
+        f32::from_bits(signals.volume.load(Ordering::Relaxed)),
+    )?;
     signals.processed.store(post.is_some(), Ordering::Release);
     let current = Voice::open_with_profile(
         client,
