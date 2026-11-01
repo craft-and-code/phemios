@@ -37,7 +37,8 @@ export function RoomPreview(props: { data: RoomPreviewData; label: (s: string) =
         )}{" "}
         {props.data.excluded_boost_bins}
         {" · "}
-        {props.data.frequencies_hz[0]?.toFixed(0)}–{props.data.frequencies_hz.at(-1)?.toFixed(0)} Hz
+        {props.data.frequencies_hz[0]?.toFixed(0)}–
+        {props.data.frequencies_hz[props.data.frequencies_hz.length - 1]?.toFixed(0)} Hz
       </figcaption>
     </figure>
   );
