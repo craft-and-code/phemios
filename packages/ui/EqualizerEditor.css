@@ -11,10 +11,12 @@
   gap: 0.75rem;
   margin-block: 0.75rem;
 }
-.equalizer-toolbar > label {
+.equalizer-editor .equalizer-toolbar > label {
+  margin: 0;
+}
+.equalizer-editor .equalizer-toolbar > label:not(.phemios-checkbox-row) {
   display: grid;
   gap: 7px;
-  margin: 0;
 }
 .equalizer-toolbar input[type="number"] {
   width: 5rem;

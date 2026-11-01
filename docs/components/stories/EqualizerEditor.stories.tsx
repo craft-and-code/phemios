@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createMemo, createSignal } from "solid-js";
 import { expect, userEvent, within, waitFor } from "storybook/test";
 import { EqualizerEditor } from "../../../packages/ui/EqualizerEditor";
+import settingsStyles from "../../../src/styles/settings.css?raw";
 import fixtures from "../fixtures/equalizer-views.json";
 import point from "../fixtures/equalizer-point.json";
 /** Real SDK responses, not a second implementation of filters in the explorer. */
@@ -158,6 +159,15 @@ export const SettingsGeometry: Story = {
       const button = c.getByRole("button", { name }).getBoundingClientRect();
       expect(Math.abs(button.bottom - rate.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1);
     }
+    for (const name of ["Enabled", "Linked channels"]) {
+      const input = c.getByRole("checkbox", { name });
+      const indicator = input.getBoundingClientRect();
+      const caption = input.parentElement!.querySelector("span")!.getBoundingClientRect();
+      expect(caption.left).toBeGreaterThanOrEqual(indicator.right);
+      expect(
+        Math.abs((indicator.top + indicator.bottom - caption.top - caption.bottom) / 2),
+      ).toBeLessThanOrEqual(1);
+    }
     canvasElement.dataset.uiChecked = "passed";
   },
 };
@@ -193,4 +203,17 @@ export const InteractiveCurve: Story = {
     await expect(c.getByRole("button", { name: "Apply to playback" })).toBeEnabled();
     canvasElement.dataset.uiChecked = "passed";
   },
+};
+
+/** Load the actual host reset last, as in the App entry point. */
+export const SettingsStylesLoadedLast: Story = {
+  ...SettingsGeometry,
+  render: (args) => (
+    <div class="settings-page">
+      <section class="settings-card">
+        <EqualizerEditor {...args} />
+      </section>
+      <style>{settingsStyles}</style>
+    </div>
+  ),
 };

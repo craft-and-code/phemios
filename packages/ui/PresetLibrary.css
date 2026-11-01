@@ -29,7 +29,7 @@
   max-width: 360px;
 }
 
-.preset-library-actions > label {
+.preset-library .preset-library-actions > label {
   display: grid;
   gap: 7px;
   margin: 0;

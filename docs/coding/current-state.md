@@ -1,5 +1,7 @@
 # Phémios — Current state
 
+DSP toolbar labels now retain their component margins when the host settings stylesheet loads last, matching the App entry point. Browser regressions use the actual late host CSS and verify EQ baselines, compact French preset export and the existing interactive response curve. No App or embedded engine is rebuilt.
+
 EQ and preset hosts now retain the actual interface-owner generation and complete-profile revision through one shared context helper. Identical legacy controls cannot admit a preceding owner’s draft/preset; native replies also recheck the context before rendering notifications. Equal-context telemetry retains pending work. Collection deletion forwards its immutable ID and captured owner/source, refusing name fallback for a missing ID. Source-only checks leave Apps and embedded engines unbuilt.
 
 The canonical DSP controls now keep compact preset import/export actions and bottom-aligned display-clock buttons. The EQ SVG overrides the global icon size and retains its viewBox aspect, exposing existing frequency/gain/Q handles. Browser regressions cover layout and a keyboard edit against a real shared-core response. Failed display-clock inspections retain the prior valid draft/clock together; unrelated telemetry no longer retires pending preset applications. Source-only checks and native metadata passed; Apps and embedded engines remain unbuilt.
