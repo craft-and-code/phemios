@@ -55,8 +55,11 @@ export function createRangeRailDrag(options: {
     const drag = held;
     if (!drag || event.pointerId !== drag.pointer) return;
     const domain = options.domain(),
-      value = options.value();
+      value = options.value(),
+      box = drag.track.getBoundingClientRect();
     if (
+      box.left !== drag.left ||
+      box.width !== drag.width ||
       domain[0] !== drag.domain[0] ||
       domain[1] !== drag.domain[1] ||
       value[0] !== drag.last[0] ||

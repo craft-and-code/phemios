@@ -225,3 +225,17 @@ it("retires a pointer gesture when a window resize invalidates its coordinate sy
   expect(f.windowListeners.size).toBe(0);
   f.dispose();
 });
+
+it("cancels a gesture when its container changes width without a window resize", () => {
+  const f = rangeRailFixture();
+  f.drag.select(f.event(50), 5);
+  f.pointer("pointermove", 100);
+  const previous = f.value();
+  f.width(520);
+  f.pointer("pointermove", 180);
+  expect(f.drag.active()).toBeUndefined();
+  expect(f.value()).toEqual(previous);
+  expect(f.documentListeners.size).toBe(0);
+  expect(f.windowListeners.size).toBe(0);
+  f.dispose();
+});
