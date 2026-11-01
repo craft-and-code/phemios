@@ -10,7 +10,7 @@ export interface PlaybackState {
   ramp_ms?: number;
   dsd_pcm_rate?: number;
   assume_alac_layout?: boolean;
-  transport?: "pcm" | "dop";
+  transport?: "pcm" | "dop" | "integer";
   source_rate?: number | null;
   dop_muted?: boolean;
   /** Physical CD playback never inherits a remote account/reference namespace. */
@@ -92,7 +92,10 @@ export function parsePlayback(value: unknown): PlaybackState {
     (v.dsd_pcm_rate !== undefined && ![88200, 176400, 352800].includes(Number(v.dsd_pcm_rate))) ||
     (v.dsd_pcm_rate !== undefined && typeof v.dsd_pcm_rate !== "number") ||
     (v.assume_alac_layout !== undefined && typeof v.assume_alac_layout !== "boolean") ||
-    (v.transport !== undefined && v.transport !== "pcm" && v.transport !== "dop") ||
+    (v.transport !== undefined &&
+      v.transport !== "pcm" &&
+      v.transport !== "dop" &&
+      v.transport !== "integer") ||
     (v.dop_muted !== undefined && typeof v.dop_muted !== "boolean") ||
     (v.source_rate !== undefined &&
       v.source_rate !== null &&

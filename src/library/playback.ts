@@ -1,3 +1,4 @@
+const originalPolicy = (value: string) => value === "dop" || value === "bit-perfect";
 import { readPlaybackProfile, writePlaybackProfile } from "./playback-profile";
 import { cdReference, cdSelection, type CdDisc } from "../cd/model";
 import { playbackToggleAction } from "../navigation/contextual-play";
@@ -112,7 +113,7 @@ export function createPlayback(
     appliedRepeat = next.repeat;
     appliedCrossfade = next.crossfadeMs;
     setCrossfade(appliedCrossfade);
-    if (policy() !== "dop") setPolicy(next.policy);
+    if (!originalPolicy(policy())) setPolicy(next.policy);
     volumeRevision++;
     setState((current) => ({ ...current, volume: next.volume }));
     audibleVolume = next.volume > 0 ? next.volume : 0.5;
@@ -129,10 +130,10 @@ export function createPlayback(
     if (device() === "@hqplayer") return;
     await writeCrossfade.settled();
     if (epoch !== generation) return;
-    if (policy() === "dop") {
+    if (originalPolicy(policy())) {
       await playbackControl("repeat", appliedRepeat);
       if (epoch !== generation) return;
-      await playbackControl("mute", state().dop_muted ?? false);
+      if (policy() === "dop") await playbackControl("mute", state().dop_muted ?? false);
       return;
     }
     if (nativeReady()) {
@@ -205,7 +206,7 @@ export function createPlayback(
           nativeReady() &&
           device() !== "@hqplayer" &&
           !isCd() &&
-          policy() !== "dop";
+          !originalPolicy(policy());
         if (typeof choice === "string") {
           if (!canApply)
             throw Error(t("Le profil DSP ne peut pas être appliqué dans cette sortie."));
@@ -246,7 +247,7 @@ export function createPlayback(
     audioSettingScope,
     async (ms, current, pending) => {
       try {
-        if (ready() && nativeReady() && device() !== "@hqplayer" && policy() !== "dop")
+        if (ready() && nativeReady() && device() !== "@hqplayer" && !originalPolicy(policy()))
           await playbackControl("ramp_ms", ms);
         if (current()) {
           saveAudio({ ...audio(), rampMs: ms });
@@ -274,7 +275,13 @@ export function createPlayback(
     audioSettingScope,
     async (rate, current, pending) => {
       try {
-        if (ready() && nativeReady() && device() !== "@hqplayer" && !isCd() && policy() !== "dop")
+        if (
+          ready() &&
+          nativeReady() &&
+          device() !== "@hqplayer" &&
+          !isCd() &&
+          !originalPolicy(policy())
+        )
           await playbackControl("dsd_pcm_rate", rate);
         if (current()) {
           saveAudio({ ...audio(), dsdPcmRate: rate });
@@ -303,7 +310,13 @@ export function createPlayback(
     audioSettingScope,
     async (enabled, current, pending) => {
       try {
-        if (ready() && nativeReady() && device() !== "@hqplayer" && !isCd() && policy() !== "dop")
+        if (
+          ready() &&
+          nativeReady() &&
+          device() !== "@hqplayer" &&
+          !isCd() &&
+          !originalPolicy(policy())
+        )
           await playbackControl("assume_alac_layout", enabled);
         if (current()) {
           saveAudio({ ...audio(), assumeAlacLayout: enabled });
@@ -444,23 +457,36 @@ export function createPlayback(
       }
   }
   async function choosePolicy(value: string) {
-    if (!["without-effects", "dsp", "dop"].includes(value) || busy() || value === policy()) return;
-    if (value === "dop" || policy() === "dop") {
+    if (
+      !["without-effects", "dsp", "dop", "bit-perfect"].includes(value) ||
+      busy() ||
+      value === policy()
+    )
+      return;
+    if (originalPolicy(value) || originalPolicy(policy())) {
       setBusy(true);
       setError("");
       cancelDiscovery();
       cancel();
       const epoch = generation;
       try {
-        if (value === "dop") {
+        if (originalPolicy(value)) {
           const runtime = await getRuntimeInfo();
           if (epoch !== generation) return;
           if (
             !nativeReady() ||
             !runtime.native ||
-            !runtime.capabilities?.includes("native_dsd_dop")
+            !runtime.capabilities?.includes(
+              value === "dop" ? "native_dsd_dop" : "native_integer_pcm",
+            )
           )
-            throw new Error(t("Mettez à jour Phémios pour utiliser une sortie DSD via DoP."));
+            throw new Error(
+              t(
+                value === "dop"
+                  ? "Mettez à jour Phémios pour utiliser une sortie DSD via DoP."
+                  : "Mettez à jour Phémios pour utiliser le PCM entier natif.",
+              ),
+            );
         }
         await writeCrossfade.settled();
         await writeVolume.settled();
@@ -479,7 +505,8 @@ export function createPlayback(
         setDevice("");
         setOutputs([]);
         // A native DAC is chosen in this process, never synchronized into the browser or another machine.
-        if (value !== "dop") saveAudio({ ...audio(), policy: value as AudioPreferences["policy"] });
+        if (!originalPolicy(value))
+          saveAudio({ ...audio(), policy: value as AudioPreferences["policy"] });
       } catch (failure) {
         if (epoch === generation) setError(message(failure));
       } finally {
@@ -506,7 +533,7 @@ export function createPlayback(
         nativeReady() &&
         localCd?.allowed() === true &&
         device() !== "@hqplayer" &&
-        policy() !== "dop"
+        !originalPolicy(policy())
       );
     if (policy() === "dop" && (!nativeReady() || !device().startsWith("@dop/"))) return false;
     if (!reference || !ready() || (availableFor && !availableFor(reference))) return false;

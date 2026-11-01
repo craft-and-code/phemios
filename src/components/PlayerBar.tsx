@@ -34,8 +34,14 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
   const position = player.seekPosition;
   const displayed = () => playbackDisplay(player.current(), state(), player.queue());
   const cover = () => displayed()?.album;
-  const direct = () => player.policy() === "dop";
-  const muted = () => (direct() ? (state().dop_muted ?? false) : state().volume === 0);
+  const direct = () => ["dop", "bit-perfect"].includes(player.policy());
+  const dop = () => player.policy() === "dop";
+  const muted = () =>
+    dop()
+      ? (state().dop_muted ?? false)
+      : player.policy() === "bit-perfect"
+        ? false
+        : state().volume === 0;
   const active = () => ["playing", "paused"].includes(state().status);
   const timelineVisible = () => ["playing", "paused", "connecting"].includes(state().status);
   const toggleAction = () => playbackToggleAction(state().status);
@@ -299,7 +305,13 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
                   options={[
                     {
                       value: "",
-                      label: t(direct() ? "Choisir un DAC compatible DoP" : "Sortie système"),
+                      label: t(
+                        dop()
+                          ? "Choisir un DAC compatible DoP"
+                          : direct()
+                            ? "Choisir une sortie entière dédiée"
+                            : "Sortie système",
+                      ),
                       disabled: direct(),
                     },
                     ...player.outputs().map((output) => ({
@@ -349,8 +361,7 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
                   { value: "dsp", label: t("DSP · normalisation album"), disabled: webEnabled() },
                   {
                     value: "bit-perfect",
-                    label: t("Bit-perfect · indisponible sur ce flux"),
-                    disabled: true,
+                    label: t("PCM entier · sortie native dédiée"),
                   },
                 ]}
               />
@@ -364,10 +375,17 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
             >
               <small>{t("Mode appliqué aux prochains titres, sans interrompre la lecture.")}</small>
             </Show>
-            <Show when={direct()}>
+            <Show when={dop()}>
               <small>
                 {t(
                   "DoP transmet uniquement le DSD64/128/256/512 non compressé mono/stéréo. Choisissez un DAC compatible ; volume au DAC, aucun DSP ni fondu. Les autres fichiers sont refusés sans repli PCM.",
+                )}
+              </small>
+            </Show>
+            <Show when={player.policy() === "bit-perfect"}>
+              <small>
+                {t(
+                  "PCM entier FLAC/WAV, fréquence et précision originales. Sortie USB CoreAudio explicite, aucun DSP ni volume logiciel. Qualification matérielle distincte.",
                 )}
               </small>
             </Show>
@@ -399,6 +417,7 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
         </details>
         <button
           class="speaker-button"
+          disabled={player.policy() === "bit-perfect" || disabled()}
           aria-label={muted() ? t("Rétablir le son") : t("Couper le son")}
           aria-pressed={muted()}
           onClick={() => void player.toggleMute()}
@@ -410,10 +429,14 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
           min="0"
           max="1"
           step="0.01"
-          value={state().volume}
+          value={direct() ? 1 : state().volume}
           aria-label={t("Volume")}
           disabled={direct()}
-          title={direct() ? t("Volume contrôlé par le DAC en DoP") : undefined}
+          title={
+            direct()
+              ? t("Volume contrôlé par le périphérique en lecture à bits originaux")
+              : undefined
+          }
           onInput={(e) => void player.volume(Number(e.currentTarget.value))}
         />
       </div>

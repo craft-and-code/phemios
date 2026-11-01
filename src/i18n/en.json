@@ -2621,5 +2621,10 @@
   "Délai de sortie estimé par le pilote (ms)": "Driver output delay estimate (ms)",
   "Bloc du rappel audio (ms)": "Device callback block (ms)",
   "Marge cible des filtres en cours de modification": "Live filter target headroom",
-  "Transition de filtres restante": "Filter transition remaining"
+  "Transition de filtres restante": "Filter transition remaining",
+  "PCM entier · sortie native dédiée": "Integer PCM · dedicated native output",
+  "Mettez à jour Phémios pour utiliser le PCM entier natif.": "Update Phémios to use native integer PCM.",
+  "Choisir une sortie entière dédiée": "Select a dedicated integer output",
+  "PCM entier FLAC/WAV, fréquence et précision originales. Sortie USB CoreAudio explicite, aucun DSP ni volume logiciel. Qualification matérielle distincte.": "Integer FLAC/WAV at original rate and precision. Explicit USB CoreAudio output, no DSP or software volume. Hardware qualification remains separate.",
+  "Volume contrôlé par le périphérique en lecture à bits originaux": "Volume is controlled by the device during original-bit playback"
 }
