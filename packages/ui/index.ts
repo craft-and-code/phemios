@@ -12,3 +12,6 @@ export { EqualizerEditor } from "./EqualizerEditor";
 export { DspFeedback } from "./DspFeedback";
 export { parseDspFeedback, type DspFeedback as DspFeedbackValue } from "./dsp-feedback";
 export { createDspFeedback, type DspEvent } from "./use-dsp-feedback";
+
+export { ChoiceSelect, type ChoiceSelectProps } from "./ChoiceSelect";
+export { CheckboxRow, type CheckboxRowProps } from "./CheckboxRow";

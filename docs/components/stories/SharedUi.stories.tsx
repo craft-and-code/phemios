@@ -2,7 +2,11 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal } from "solid-js";
 import { expect, userEvent, within } from "storybook/test";
 import { FileAudio, FolderOpen } from "lucide-solid";
-import { Button, DropHint, IconButton, PlayButton, StatusBadge } from "../../../packages/ui";
+import { Button } from "../../../packages/ui/Button";
+import { DropHint } from "../../../packages/ui/DropHint";
+import { IconButton } from "../../../packages/ui/IconButton";
+import { PlayButton } from "../../../packages/ui/PlayButton";
+import { StatusBadge } from "../../../packages/ui/StatusBadge";
 
 /** These are the exact presentation sources consumed by both desktop applications. */
 function Companions(props: {
