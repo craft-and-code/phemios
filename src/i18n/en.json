@@ -2626,5 +2626,11 @@
   "Mettez à jour Phémios pour utiliser le PCM entier natif.": "Update Phémios to use native integer PCM.",
   "Choisir une sortie entière dédiée": "Select a dedicated integer output",
   "PCM entier FLAC/WAV, fréquence et précision originales. Sortie USB CoreAudio explicite, aucun DSP ni volume logiciel. Qualification matérielle distincte.": "Integer FLAC/WAV at original rate and precision. Explicit USB CoreAudio output, no DSP or software volume. Hardware qualification remains separate.",
-  "Volume contrôlé par le périphérique en lecture à bits originaux": "Volume is controlled by the device during original-bit playback"
+  "Volume contrôlé par le périphérique en lecture à bits originaux": "Volume is controlled by the device during original-bit playback",
+  "Délai vers l’oreille opposée (µs)": "Opposite-ear delay (µs)",
+  "Pente de l’ombre acoustique (dB/octave)": "Head-shadow slope (dB/octave)",
+  "Compensation de niveau après EQ": "EQ level compensation",
+  "Compenser le niveau estimé de l’EQ": "Match estimated EQ level",
+  "Compensation calculée (dB)": "Prepared compensation (dB)",
+  "Estimation fixe sur spectre rose, limitée à ±12 dB. Le loudness du programme peut différer ; la protection contre la saturation reste prioritaire.": "Fixed pink-spectrum estimate, bounded to ±12 dB. Programme loudness can differ; clipping protection takes priority."
 }

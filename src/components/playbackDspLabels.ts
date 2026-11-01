@@ -53,6 +53,15 @@ export function createDspLabels() {
     ),
 
     "Crossfeed, convolution and protection": t("Crossfeed, convolution et protection"),
+    "Opposite-ear delay (µs)": t("Délai vers l’oreille opposée (µs)"),
+    "Head-shadow slope (dB/octave)": t("Pente de l’ombre acoustique (dB/octave)"),
+    "EQ level compensation": t("Compensation de niveau après EQ"),
+    "Match estimated EQ level": t("Compenser le niveau estimé de l’EQ"),
+    "Prepared compensation (dB)": t("Compensation calculée (dB)"),
+    "Fixed pink-spectrum estimate, bounded to ±12 dB. Programme loudness can differ; clipping protection takes priority.":
+      t(
+        "Estimation fixe sur spectre rose, limitée à ±12 dB. Le loudness du programme peut différer ; la protection contre la saturation reste prioritaire.",
+      ),
     "Advanced headphone crossfeed": t("Crossfeed avancé pour casque"),
     "Crossfeed preset": t("Profil de crossfeed"),
     Custom: t("Personnalisé"),

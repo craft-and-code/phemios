@@ -1,5 +1,7 @@
 # Phémios — Current state
 
+The canonical effects editor now exposes SDK-prepared opposite-ear delay, 6/12/24 dB/octave head shadow and fixed stereo-linked estimated EQ level compensation. All timing, coefficients, gain bounds, tails and legacy defaults live in Aède; the client only forwards generic operations. Existing AutoEq catalogue/import and portable local presets retain these controls. Apps/embedded engines remain unbuilt; guided measurement and general multichannel DSP remain a later phase.
+
 The pinned SDK now also owns exact output representations and integer sessions; the former core API re-exports those same types. Its ExactReceiver shares packet validation, session-sized splitting and terminal submission failure. Native client conformance checks preserve 32-bit low bits through that public bridge; an explicit original integer policy now selects the shared native player while ordinary playback retains its float route. No App is rebuilt.
 
 ## Shared integer wire SDK and explicit output boundary
