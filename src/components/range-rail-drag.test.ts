@@ -210,3 +210,18 @@ it("does not choose a coincident thumb from sub-step pointer jitter", () => {
   expect(f.value()).toEqual([6, 10]);
   f.dispose();
 });
+
+it("retires a pointer gesture when a window resize invalidates its coordinate system", () => {
+  const f = rangeRailFixture();
+  f.drag.select(f.event(50), 5);
+  f.pointer("pointermove", 100);
+  const before = f.value();
+  const resize = f.windowListeners.get("resize");
+  expect(resize).toBeTypeOf("function");
+  resize?.({} as Event);
+  expect(f.drag.active()).toBeUndefined();
+  f.pointer("pointerup", 240, { buttons: 0 });
+  expect(f.value()).toEqual(before);
+  expect(f.windowListeners.size).toBe(0);
+  f.dispose();
+});

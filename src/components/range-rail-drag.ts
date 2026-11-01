@@ -39,6 +39,7 @@ export function createRangeRailDrag(options: {
     document.removeEventListener("pointercancel", interrupted, true);
     document.removeEventListener("keydown", keyboard, true);
     window.removeEventListener("blur", cancel);
+    window.removeEventListener("resize", cancel);
     if (old.track.hasPointerCapture?.(old.pointer)) old.track.releasePointerCapture(old.pointer);
     setActive(undefined);
   }
@@ -166,6 +167,7 @@ export function createRangeRailDrag(options: {
     document.addEventListener("pointercancel", interrupted, true);
     document.addEventListener("keydown", keyboard, true);
     window.addEventListener("blur", cancel);
+    window.addEventListener("resize", cancel);
     // Capture the stationary track, not a bar or thumb that changes as filters update.
     try {
       track.setPointerCapture(event.pointerId);
