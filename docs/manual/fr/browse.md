@@ -23,3 +23,9 @@ Dans Pays, tournez ou zoomez le globe. Commande sur Mac, ou Contrôle sur Window
 La recherche générale couvre le catalogue ; les vues Votre musique disposent d’un contexte de recherche adapté. La loupe ouvre la recherche avancée : titres, artistes, années, formats, fréquence, profondeur de bits, notes, tags et favoris peuvent se combiner. Le résultat peut devenir une [collection](your-music.md). Les champs non renseignés restent inconnus, pas égaux à zéro.
 
 Un clic sur l’année d’un album retire les autres critères : ajouts récents, compositeurs, pays, genres et recherche. Chaque nouveau label initialise sa propre période. Les barres des réglettes comptent les albums de la vue courante, y compris les compilations et les albums sans artiste identifié.
+
+## Collections manuelles
+
+La vue Collections garde un seul bouton Créer. Laissez le mode Intelligente pour une règle évolutive, ou choisissez Manuelle dans le formulaire pour partir d'une collection vide. Chaque collection affiche son mode dans un badge libellé. Ouvrez le badge Intelligente puis Figer les résultats actuels pour conserver les pistes exactes et la règle d'origine. Depuis le badge Manuelle, Modifier le contenu permet d'ajouter des albums/pistes ou de retirer des pistes enregistrées. Un album ajoute ses pistes actuelles uniquement ; les pistes indisponibles restent visibles et supprimables. La règle d'origine peut être réactivée après confirmation, en remplaçant les ajustements manuels. Une collection créée vide n'a pas de règle à réactiver. Il s'agit d'un ensemble de pistes, sans ordre de liste de lecture.
+
+Ces opérations exigent un moteur Aède compatible. Si une mise à jour et un redémarrage sont demandés, les données personnelles sont conservées.
