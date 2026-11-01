@@ -21,3 +21,5 @@ Playlists shows the same queue as the Playback drawer. It starts empty when the 
 Drag handles to reorder occurrences. Numeric, alphabetical and reverse sorting let you try a different order. The red cross removes one occurrence; clearing the queue stops playback. Browse M3U files opens lists in admitted folders and exports accessible to your account. Their paths must resolve through their source.
 
 Changing accounts clears the selected mood and its editing draft. Previous personal pages are hidden while the new account loads. A failed mood read displays its error within that view; it does not require leaving the application.
+
+The creation pop-in also offers Freeze results when creating for a fixed snapshot. In Collections, the mode badge sits beside the name. The pencil opens the name/rule form or manual track picker directly below the row. See [manual collections](browse.md#manual-collections).

@@ -21,3 +21,5 @@ Listes de lecture affiche la même file que le volet de la vue Lecture. Elle dé
 Glissez les poignées pour réorganiser les occurrences. Les tris numérique, alphabétique et inverse permettent d’essayer un autre ordre. La croix rouge retire une occurrence ; vider la liste arrête la lecture. Parcourir les fichiers M3U ouvre les listes présentes dans les dossiers et les exports accessibles à votre compte. Les chemins d’un M3U doivent pouvoir être résolus par sa source.
 
 Un changement de compte réinitialise l’ambiance sélectionnée et son brouillon de modification. Les anciennes pages personnelles restent masquées pendant le chargement du nouveau compte. Un échec de chargement des ambiances affiche son erreur dans cette vue, sans obliger à quitter l’application.
+
+La pop-in de création propose aussi Figer les résultats dès la création. Dans Collections, le badge de mode est près du nom. Le crayon ouvre directement sous la collection le formulaire nom/règle ou le sélecteur de pistes manuel. Voir [collections manuelles](browse.md#collections-manuelles).

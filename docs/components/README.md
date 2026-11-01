@@ -64,3 +64,5 @@ AnalysisReport scenarios also verify the single rotating expansion control, gree
 `Controls/RangeRail/PaintYears`, `PaintAlphabetTouch` and `ActiveThumbLabels` cover bar hints, exact-bin selection, inclusive pointer/touch painting, keyboard activation and hidden tick labels with adaptive endpoint captions. Controller tests retain the original band/cancellation cases and add bound ownership and coincident-thumb expansion. Synthetic touch events do not establish physical touch-device acceptance.
 
 `Controls/RangeRail/AdaptiveLabels` exercises real label geometry: three tightly packed year bins keep one caption, a wider interval reveals both, reverse painting keeps the moving lower bound, and resizing the container updates visibility without further pointer movement. The shared label component is tested through its actual rail host.
+
+`Collections/Editing` uses the actual creation form, title/mode group and inline editor. It checks the snapshot checkbox, badge placement beside the name, intelligent rule submission and shared manual picker below the row. Authenticated persistence remains covered by the server/facade tests.
