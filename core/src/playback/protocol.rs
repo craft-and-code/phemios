@@ -1,3 +1,23 @@
+pub(super) const FORMAT_MESSAGE_BYTES: usize =
+    aede_audio::playback::MAX_ALBUM_PROFILE_BYTES * 2 + 4096;
+/// Advertise processing intent only to engines that supplied the login capability.
+pub(super) fn album_profiles_request(
+    text: String,
+    supported: bool,
+    policy: super::Policy,
+) -> Result<String, String> {
+    if policy != super::Policy::Dsp || !supported {
+        return Ok(text);
+    }
+    let mut request: serde_json::Value =
+        serde_json::from_str(&text).map_err(|_| "Lancement audio invalide.")?;
+    request["album_dsp"] = serde_json::json!(if request.get("sample_rate").is_none() {
+        "client"
+    } else {
+        "server"
+    });
+    Ok(request.to_string())
+}
 use serde_json::{Value, json};
 pub(super) fn start(reference: &str, rate: u32, policy: super::Policy) -> Result<String, String> {
     if policy == super::Policy::Integer {
@@ -136,6 +156,7 @@ pub(super) fn milliseconds(value: &Value, key: &str, rate: u32) -> Result<u64, S
 #[path = "protocol_tests.rs"]
 mod tests;
 pub(super) struct Format {
+    pub album_dsp: Option<std::sync::Arc<aede_audio::playback::AlbumProfile>>,
     pub normalization_reference_lufs: Option<f64>,
     pub sha256: bool,
     pub pcm_peak: Option<f32>,
@@ -193,6 +214,20 @@ pub(super) fn format(value: &Value, reference: &str, rate: u32) -> Result<Format
         .map(|v| v.as_bool().ok_or("Profil source PCM invalide."))
         .transpose()?
         .unwrap_or(false);
+    let album_dsp = value
+        .get("album_dsp")
+        .map(|v| {
+            if !client_dsp {
+                return Err("Album correction requires a client DSP renderer.".to_string());
+            }
+            let document = v.as_str().ok_or("Invalid album DSP document.")?;
+            let profile = aede_audio::playback::AlbumProfile::parse(document)?;
+            profile.validate_source(
+                aede_audio::dsp::PcmFormat::with_layout(rate, layout).map_err(|e| e.to_string())?,
+            )?;
+            Ok(std::sync::Arc::new(profile))
+        })
+        .transpose()?;
     let normalization_reference_lufs = value
         .get("normalization_reference_lufs")
         .map(|v| {
@@ -207,6 +242,7 @@ pub(super) fn format(value: &Value, reference: &str, rate: u32) -> Result<Format
         _ => return Err("Unsupported PCM integrity algorithm.".into()),
     };
     Ok(Format {
+        album_dsp,
         layout,
         normalization_reference_lufs,
         sha256,

@@ -1,6 +1,7 @@
 //! Test-only authenticated client for isolated loopback transports.
 pub(crate) fn client(server: String) -> super::Client {
     super::Client {
+        album_dsp: false,
         playback_tls: None,
         artwork_parental: Default::default(),
         agent: super::agent(),

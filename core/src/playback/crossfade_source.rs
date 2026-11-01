@@ -242,17 +242,21 @@ fn pump(
     let mut socket = socket::connect(client)?;
     send(
         &mut socket,
-        serde_json::from_str(&if let Some(settings) = &native {
-            protocol::start_native_speakers(
-                reference,
-                policy,
-                settings.dsp.clone(),
-                settings.assume_alac_layout,
-                settings.dsd_pcm_rate,
-            )?
-        } else {
-            protocol::start(reference, rate, policy)?
-        })
+        serde_json::from_str(&protocol::album_profiles_request(
+            if let Some(settings) = &native {
+                protocol::start_native_speakers(
+                    reference,
+                    policy,
+                    settings.dsp.clone(),
+                    settings.assume_alac_layout,
+                    settings.dsd_pcm_rate,
+                )?
+            } else {
+                protocol::start(reference, rate, policy)?
+            },
+            client.album_dsp_supported(),
+            policy,
+        )?)
         .map_err(|_| "Démarrage de fondu invalide.")?,
     )?;
     let mut feedback = Feedback {
@@ -281,7 +285,7 @@ fn pump(
         }
         match socket.read() {
             Ok(Message::Text(text)) => {
-                if text.len() > 4096 {
+                if text.len() > protocol::FORMAT_MESSAGE_BYTES {
                     return Err("Message de fondu trop volumineux.".into());
                 }
                 let value: Value =
@@ -311,7 +315,13 @@ fn pump(
                             rate
                         };
                         let format = protocol::format(&value, reference, negotiated)?;
-                        if format.client_dsp != requested_headroom {
+                        if format.client_dsp != requested_headroom
+                            && !(!requested_headroom
+                                && policy == Policy::Dsp
+                                && client.album_dsp_supported()
+                                && format.client_dsp
+                                && format.album_dsp.is_some())
+                        {
                             return Err(
                                 "Le moteur Aède ne confirme pas le profil DSP flottant demandé."
                                     .into(),

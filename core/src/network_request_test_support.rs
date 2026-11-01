@@ -86,6 +86,7 @@ pub(super) fn busy(status: u16) -> BusyServer {
     BusyServer {
         client: Client {
             artwork_parental: Arc::default(),
+            album_dsp: false,
             agent: agent(),
             playback_tls: None,
             server,

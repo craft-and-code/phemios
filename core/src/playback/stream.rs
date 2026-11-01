@@ -26,7 +26,7 @@ pub(super) fn stop(
     while Instant::now() < deadline {
         match socket.read() {
             Ok(Message::Text(text)) => {
-                if text.len() > 4096 {
+                if text.len() > protocol::FORMAT_MESSAGE_BYTES {
                     return Err("Message de confirmation trop volumineux.".into());
                 }
                 let value: Value =
@@ -71,7 +71,12 @@ pub(super) fn stream(
     let mut socket = socket::connect(client)?;
     socket
         .send(Message::Text(
-            protocol::start(reference, output.rate, policy)?.into(),
+            protocol::album_profiles_request(
+                protocol::start(reference, output.rate, policy)?,
+                client.album_dsp_supported(),
+                policy,
+            )?
+            .into(),
         ))
         .map_err(|_| "Lancement audio interrompu.")?;
     let mut epoch = 0;
@@ -159,7 +164,7 @@ pub(super) fn stream(
         }
         match socket.read() {
             Ok(Message::Text(text)) => {
-                if text.len() > 4096 {
+                if text.len() > protocol::FORMAT_MESSAGE_BYTES {
                     return Err("Message audio Aède trop volumineux.".into());
                 }
                 let value: Value =

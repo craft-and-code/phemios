@@ -343,3 +343,64 @@ fn stereo_fallback_cannot_claim_surround_or_unknown_speaker_positions() {
         }
     }
 }
+
+#[test]
+fn album_intent_is_explicit_capability_bound_and_never_changes_bypass_requests() {
+    let original = start("track:sample", 48000, super::super::Policy::Dsp).unwrap();
+    let capable =
+        album_profiles_request(original.clone(), true, super::super::Policy::Dsp).unwrap();
+    let request: Value = serde_json::from_str(&capable).unwrap();
+    assert_eq!(request["album_dsp"], "server");
+    assert!(request.get("client_dsp").is_none());
+    assert_eq!(
+        album_profiles_request(original.clone(), false, super::super::Policy::Dsp).unwrap(),
+        original
+    );
+    assert_eq!(
+        album_profiles_request(original.clone(), true, super::super::Policy::WithoutEffects)
+            .unwrap(),
+        original
+    );
+}
+
+#[test]
+fn album_context_requires_shared_validation_and_client_processing_confirmation() {
+    let mut profile = aede_audio::playback::PlaybackProfile::neutral();
+    profile.preamp = -3.;
+    let document = aede_audio::playback::AlbumProfile::from_profile(&profile)
+        .unwrap()
+        .document();
+    let mut value = json!({"type":"format","encoding":"f32le","track":"track:album","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":100,"client_dsp":true,"album_dsp":document});
+    assert_eq!(
+        format(&value, "track:album", 48000)
+            .unwrap()
+            .album_dsp
+            .unwrap()
+            .preamp_db(),
+        -3.
+    );
+    value["client_dsp"] = json!(false);
+    assert!(format(&value, "track:album", 48000).is_err());
+    value["client_dsp"] = json!(true);
+    for invalid in [
+        Value::Null,
+        json!({}),
+        json!("{invalid}"),
+        json!("x".repeat(8193)),
+    ] {
+        value["album_dsp"] = invalid;
+        assert!(format(&value, "track:album", 48000).is_err());
+    }
+    profile.effects.equalizer.enabled = true;
+    profile.effects.equalizer.bands[0].enabled = true;
+    profile.effects.equalizer.bands[0].gain_db = 3.;
+    profile.effects.equalizer.right = Some(Box::new(profile.effects.equalizer.clone()));
+    profile.effects.equalizer.channels_linked = false;
+    value["album_dsp"] = json!(
+        aede_audio::playback::AlbumProfile::from_profile(&profile)
+            .unwrap()
+            .document()
+    );
+    value["channels"] = json!(1);
+    assert!(format(&value, "track:album", 48000).is_err());
+}

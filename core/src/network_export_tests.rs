@@ -36,6 +36,7 @@ fn original_export_streams_exact_bytes_and_cancellation_never_contacts_another_a
         token: "fictional".into(),
         account: json!({"id":"fixture","role":"admin"}),
         artwork_parental: Arc::default(),
+        album_dsp: false,
         playback_tls: None,
     };
     let root = std::env::temp_dir().join(format!("phemios-export-test-{}", std::process::id()));
@@ -99,6 +100,7 @@ fn a_progressing_original_can_take_longer_than_fifteen_seconds_to_download() {
         token: "fictional".into(),
         account: json!({"id":"fixture","role":"admin"}),
         artwork_parental: Arc::default(),
+        album_dsp: false,
         playback_tls: None,
     };
     let root =

@@ -162,7 +162,7 @@ impl Voice {
             return Ok(None);
         }
         self.settings
-            .prepare(
+            .prepare_album(
                 self.output_rate,
                 self.settings.received_gain(
                     self.format.as_ref().and_then(|f| f.pcm_peak),
@@ -170,8 +170,23 @@ impl Voice {
                         .as_ref()
                         .and_then(|f| f.normalization_reference_lufs),
                 )?,
+                self.format.as_ref().and_then(|f| f.album_dsp.as_deref()),
             )
             .map(Some)
+    }
+    pub fn album_filter(&self) -> Result<Option<aede_audio::dsp::multichannel::Profile>, String> {
+        let Some(format) = &self.format else {
+            return Ok(None);
+        };
+        if self.policy != Policy::Dsp {
+            return Ok(None);
+        }
+        format
+            .album_dsp
+            .as_ref()
+            .map(|album| album.fixed_bus(format.layout, 8))
+            .transpose()
+            .map(Option::flatten)
     }
     pub fn controls(&self) -> Result<(aede_audio::dsp::ToneControls, f32), String> {
         Ok(self
@@ -227,12 +242,13 @@ impl Voice {
         let mut parts = Vec::new();
         if !self.started_processing {
             let (tone, gain) = self.controls()?;
-            parts.extend(p.begin_output(
+            parts.extend(p.begin_output_filtered(
                 self.token,
                 self.format.as_ref().ok_or("Format PCM absent.")?.rate,
                 tone,
                 gain,
                 self.policy == Policy::Dsp && self.settings.requires_post(),
+                self.album_filter()?,
             )?);
             self.started_processing = true;
         }

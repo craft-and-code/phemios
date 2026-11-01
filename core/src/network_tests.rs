@@ -74,6 +74,7 @@ fn transient_artwork_admission_is_retried_before_declaring_a_cover_missing() {
     });
     let client = Client {
         artwork_parental: Arc::default(),
+        album_dsp: false,
         agent: agent(),
         playback_tls: None,
         server,
@@ -121,6 +122,7 @@ fn transient_annotation_read_retries_busy_admission() {
     });
     let client = Client {
         artwork_parental: Arc::default(),
+        album_dsp: false,
         agent: agent(),
         playback_tls: None,
         server,
@@ -179,6 +181,7 @@ fn busy_playlist_publication_is_never_replayed() {
     });
     let client = Client {
         artwork_parental: Arc::default(),
+        album_dsp: false,
         agent: agent(),
         playback_tls: None,
         server,
@@ -306,6 +309,7 @@ fn spectrum_exports_request_original_dimensions_and_preserve_response_bytes() {
     });
     let client = Client {
         artwork_parental: Arc::default(),
+        album_dsp: false,
         agent: agent(),
         playback_tls: None,
         server,
@@ -368,6 +372,7 @@ fn label_reads_and_private_missing_decisions_have_narrow_methods() {
 fn missing_cover_selectors_refuse_paths_urls_and_invalid_groups_before_network_access() {
     let client = Client {
         artwork_parental: Arc::default(),
+        album_dsp: false,
         agent: agent(),
         playback_tls: None,
         server: "http://127.0.0.1:1".into(),
@@ -435,6 +440,7 @@ fn idempotent_reads_retry_temporary_personal_store_contention() {
     });
     let client = Client {
         artwork_parental: Arc::default(),
+        album_dsp: false,
         agent: agent(),
         playback_tls: None,
         server,
@@ -518,6 +524,7 @@ fn snapshot_rejects_cumulative_artist_and_album_pages_before_caching() {
     });
     let client = Client {
         artwork_parental: Arc::default(),
+        album_dsp: false,
         agent: agent(),
         playback_tls: None,
         server,
@@ -576,6 +583,7 @@ fn snapshot_preserves_complete_same_epoch_projections_and_raw_metadata() {
     });
     let client = Client {
         artwork_parental: Arc::default(),
+        album_dsp: false,
         agent: agent(),
         playback_tls: None,
         server: server.clone(),
@@ -750,6 +758,7 @@ fn task_cancellation_transmits_no_json_null_in_place_of_an_absent_body() {
     });
     let client = Client {
         artwork_parental: Arc::default(),
+        album_dsp: false,
         agent: agent(),
         playback_tls: None,
         server,
@@ -805,6 +814,7 @@ fn artist_logos_request_a_bounded_thumbnail_without_expanding_image_capabilities
     });
     let client = Client {
         artwork_parental: Arc::default(),
+        album_dsp: false,
         agent: agent(),
         playback_tls: None,
         server,

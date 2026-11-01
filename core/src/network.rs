@@ -17,6 +17,7 @@ const JSON_LIMIT: u64 = 16 * 1024 * 1024;
 /// Trusted native session; never serialize or log this value.
 #[derive(Clone)]
 pub struct Client {
+    album_dsp: bool,
     agent: ureq::Agent,
     server: String,
     token: String,
@@ -132,6 +133,10 @@ impl Client {
             return Err("Compte Aède invalide.".into());
         }
         Ok(Self {
+            album_dsp: match answer.get("album_dsp_profiles") {
+                None => false,
+                Some(value) => value.as_bool().ok_or("Capacités audio Aède invalides.")?,
+            },
             agent,
             server,
             token,
@@ -139,6 +144,9 @@ impl Client {
             artwork_parental: Arc::default(),
             playback_tls,
         })
+    }
+    pub(crate) fn album_dsp_supported(&self) -> bool {
+        self.album_dsp
     }
     /// Compare native session identity without exposing its bearer credential.
     pub fn same_session(&self, other: &Self) -> bool {
