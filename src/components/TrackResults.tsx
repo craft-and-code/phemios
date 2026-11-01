@@ -89,6 +89,7 @@ export function TrackResults(props: {
     <li class="track-row" classList={{ "track-row-album-hidden": !!props.albumHidden }}>
       <div class="track-main-row">
         <div class="track-heading">
+          {props.albumVisibility}
           <span class="track-number">{props.number}.</span>
           <TrackIntegrity
             result={props.integrity}
@@ -110,7 +111,6 @@ export function TrackResults(props: {
               : `${Math.floor(duration()! / 60000)}:${String(Math.floor(duration()! / 1000) % 60).padStart(2, "0")}`}
           </small>
           <div class="track-actions">
-            {props.albumVisibility}
             <Show when={props.track.analysis_available ?? props.track.analyses.length > 0}>
               <button
                 class="icon-button quiet"

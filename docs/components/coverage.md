@@ -183,4 +183,4 @@ SourceReviewCard: Catalog/SourceReviewCard provides pending, accepted, rejected 
 
 `PlaybackEqualizer` supplies owner and native callbacks; it has no standalone wrapper story. The props-only canonical [EqualizerEditor](../../packages/ui/EqualizerEditor.tsx) is demonstrated separately in [EqualizerEditor.stories.tsx](stories/EqualizerEditor.stories.tsx), using real SDK response fixtures rather than the application provider.
 
-`Actions/AlbumTrackVisibility` demonstrates the reversible slashed-circle button, including the dimmed album-row style, saving state and preserved direct Play. The connected adapter delegates owner checks, serialization and selection policy to the existing annotation/Aède boundaries.
+`Actions/AlbumTrackVisibility` demonstrates the checked inclusion checkbox, including the dimmed album-row style, saving state and preserved direct Play. The connected adapter delegates owner checks, serialization and selection policy to the existing annotation/Aède boundaries.

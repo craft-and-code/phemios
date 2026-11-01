@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { createSignal } from "solid-js";
-import { AlbumTrackVisibilityButton } from "../../../src/components/AlbumTrackVisibilityButton";
+import { AlbumTrackCheckbox } from "../../../src/components/AlbumTrackCheckbox";
 const meta = {
   title: "Actions/AlbumTrackVisibility",
-  component: AlbumTrackVisibilityButton,
+  component: AlbumTrackCheckbox,
   args: { hidden: false, onToggle: () => {} },
-} satisfies Meta<typeof AlbumTrackVisibilityButton>;
+} satisfies Meta<typeof AlbumTrackCheckbox>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Included: Story = {};
@@ -22,14 +22,11 @@ export const Reversible: Story = {
           <li class="track-row" classList={{ "track-row-album-hidden": hidden() }}>
             <div class="track-main-row">
               <div class="track-heading">
+                <AlbumTrackCheckbox hidden={hidden()} onToggle={() => setHidden(!hidden())} />
                 <span class="track-number">1.</span>
                 <span class="track-title">Example track</span>
                 <small>4:32</small>
                 <div class="track-actions">
-                  <AlbumTrackVisibilityButton
-                    hidden={hidden()}
-                    onToggle={() => setHidden(!hidden())}
-                  />
                   <button class="icon-button quiet" aria-label="Lire ce titre">
                     ▶
                   </button>
@@ -44,17 +41,14 @@ export const Reversible: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(
-      canvas.getByRole("button", { name: "Masquer cette piste pour la lecture de l’album" }),
-    );
-    const restore = canvas.getByRole("button", {
-      name: "Réintégrer cette piste à la lecture de l’album",
+    const inclusion = canvas.getByRole("checkbox", {
+      name: "Inclure cette piste dans la lecture de l’album",
     });
-    expect(restore).toHaveAttribute("aria-pressed", "true");
+    expect(inclusion).toBeChecked();
+    await userEvent.click(inclusion);
+    expect(inclusion).not.toBeChecked();
     expect(canvas.getByRole("button", { name: "Lire ce titre" })).toBeEnabled();
-    await userEvent.click(restore);
-    expect(
-      canvas.getByRole("button", { name: "Masquer cette piste pour la lecture de l’album" }),
-    ).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(inclusion);
+    expect(inclusion).toBeChecked();
   },
 };

@@ -5,9 +5,13 @@ import { annotationWriter } from "../library/annotation-writes";
 import { referenceSource } from "../library/sources";
 import { requestAede } from "../platform/desktop";
 import { Feedback } from "./Feedback";
-import { AlbumTrackVisibilityButton } from "./AlbumTrackVisibilityButton";
+import { AlbumTrackCheckbox } from "./AlbumTrackCheckbox";
 /** Only the current account can change this reversible omission; audio files stay untouched. */
-export function AlbumTrackVisibility(props: { reference: string; supported: boolean }) {
+export function AlbumTrackVisibility(props: {
+  reference: string;
+  supported: boolean;
+  title?: string;
+}) {
   const library = useLibrary();
   const scope = annotationScope(
     () => props.reference,
@@ -20,8 +24,7 @@ export function AlbumTrackVisibility(props: { reference: string; supported: bool
     disposed = true;
   });
   createEffect(() => {
-    const held = scope();
-    void held;
+    scope();
     setPending(false);
     setError("");
   });
@@ -64,7 +67,8 @@ export function AlbumTrackVisibility(props: { reference: string; supported: bool
   return (
     <>
       <Show when={props.supported}>
-        <AlbumTrackVisibilityButton
+        <AlbumTrackCheckbox
+          title={props.title}
           hidden={hidden()}
           disabled={pending() || scope().session?.account.role === "auditor"}
           onToggle={() => void toggle()}

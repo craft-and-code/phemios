@@ -2112,6 +2112,8 @@ main:has(> .album-catalog-state) > :not(.album-catalog-state) {
 .track-row-album-hidden > .track-main-row {
   opacity: 0.5;
 }
-.album-track-visibility[aria-pressed="true"] {
-  color: var(--accent);
+.track-heading > .album-track-include {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
 }
