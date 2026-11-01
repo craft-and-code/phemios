@@ -3,6 +3,71 @@ import { t } from "../i18n";
 /** Labels for canonical effects controls and the generated-PCM observer. */
 export function createDspLabels() {
   return createMemo<Record<string, string>>(() => ({
+    "Guided room correction": t("Correction acoustique guidée"),
+    "Measure one speaker at a time. Preview magnitude correction before applying it. Physical acoustic validation remains necessary.":
+      t(
+        "Mesurez une enceinte à la fois. Prévisualisez la correction en amplitude avant de l’appliquer. Une vérification acoustique sur le matériel reste nécessaire.",
+      ),
+    Measurement: t("Mesure acoustique"),
+    Speaker: t("Enceinte"),
+    "Import measurement (Hz dB)": t("Importer une mesure (Hz dB)"),
+    "Measurement text": t("Texte de la mesure"),
+    "List measurement devices": t("Lister les périphériques de mesure"),
+    Microphone: t("Microphone"),
+    "Measurement output": t("Sortie de mesure"),
+    "Microphone channel (from 1)": t("Canal du microphone (à partir de 1)"),
+    "Microphone calibration (optional)": t("Calibration du microphone (facultative)"),
+    "Clear microphone calibration": t("Retirer la calibration du microphone"),
+    "Stops music and emits a 4-second test at −30 dBFS peak on the selected speaker. Set a quiet amplifier level first. Requires 48 kHz input and output.":
+      t(
+        "Arrête la musique et émet un test de 4 secondes à −30 dBFS crête sur l’enceinte choisie. Réglez d’abord l’amplificateur à faible niveau. Entrée et sortie à 48 kHz requises.",
+      ),
+    "Start microphone measurement": t("Démarrer la mesure au microphone"),
+    "Combine with existing convolution": t("Combiner avec la convolution existante"),
+    "Preview room correction": t("Prévisualiser la correction acoustique"),
+    "Cancel measurement": t("Annuler la mesure"),
+    "Cancelling measurement…": t("Annulation de la mesure…"),
+    "Use correction in draft": t("Utiliser la correction dans le brouillon"),
+    "Measurement exceeds 256 KiB.": t("La mesure dépasse 256 Kio."),
+    "Measured, target and predicted room response": t(
+      "Réponse acoustique mesurée, cible et prévisionnelle",
+    ),
+    "Measured (orange), target (dashed), predicted (blue). Log frequency; ±24 dB. Deep nulls excluded from boost:":
+      t(
+        "Mesure (orange), cible (pointillés), prévision (bleu). Fréquence logarithmique ; ±24 dB. Creux profonds exclus de l’amplification :",
+      ),
+    "Source channels before stereo downmix": t("Canaux source avant réduction en stéréo"),
+    "Choose the exact source speaker layout. Other layouts are refused. Source changes apply when playback reopens; output remains stereo.":
+      t(
+        "Choisissez la disposition exacte des canaux source. Les autres dispositions sont refusées. Ces réglages s’appliquent à la réouverture de lecture ; la sortie reste stéréo.",
+      ),
+    "Source speaker layout": t("Disposition des canaux source"),
+    "Create source-channel settings": t("Créer les réglages des canaux source"),
+    "Remove source-channel settings": t("Retirer les réglages des canaux source"),
+    "Source channel": t("Canal source"),
+    "Invert polarity": t("Inverser la polarité"),
+    "Channel delay": t("Délai du canal"),
+    "Routing matrix (rows: destination, columns: source)": t(
+      "Matrice de routage (lignes : destination, colonnes : source)",
+    ),
+    "Channel EQ and mono impulse": t("EQ du canal et réponse impulsionnelle mono"),
+    "Mono IR JSON: sample_rate, channels: 1, samples. Existing IR:": t(
+      "IR mono JSON : sample_rate, channels : 1, samples. IR existante :",
+    ),
+    "Mono impulse JSON": t("Réponse impulsionnelle mono JSON"),
+    "Load channel impulse": t("Charger l’IR du canal"),
+    "Clear channel impulse": t("Retirer l’IR du canal"),
+    low_hz: t("Limite basse (Hz)"),
+    high_hz: t("Limite haute (Hz)"),
+    tilt_db_octave: t("Pente cible (dB/octave)"),
+    max_boost_db: t("Amplification maximale (dB)"),
+    max_cut_db: t("Atténuation maximale (dB)"),
+    bands: t("Nombre de filtres de correction"),
+    smoothing_octaves: t("Lissage (octaves)"),
+    frequency_hz: t("Fréquence (Hz)"),
+    gain_db: t("Gain (dB)"),
+    q: t("Facteur Q"),
+
     "Driver output delay estimate (ms)": t("Délai de sortie estimé par le pilote (ms)"),
     "Device callback block (ms)": t("Bloc du rappel audio (ms)"),
     "Live filter target headroom": t("Marge cible des filtres en cours de modification"),
