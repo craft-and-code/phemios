@@ -66,3 +66,5 @@ AnalysisReport scenarios also verify the single rotating expansion control, gree
 `Controls/RangeRail/AdaptiveLabels` exercises real label geometry: three tightly packed year bins keep one caption, a wider interval reveals both, reverse painting keeps the moving lower bound, and resizing the container updates visibility without further pointer movement. The shared label component is tested through its actual rail host.
 
 `Collections/Editing` uses the actual creation form, title/mode group and inline editor. It checks the snapshot checkbox, badge placement beside the name, intelligent rule submission and shared manual picker below the row. Authenticated persistence remains covered by the server/facade tests.
+
+The French/English frozen-creation scenarios measure checkbox/caption alignment, position below Name and unchanged dialog width/height through repeated toggles. The mode scenario starts with the directly visible Freeze action; an unsupported-engine scenario retains a visible disabled action with its update hint.
