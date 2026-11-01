@@ -319,3 +319,27 @@ fn native_pcm_requires_explicit_matching_speaker_positions() {
         assert!(super::format(&response, "track:seven", 48000).is_err());
     }
 }
+
+#[test]
+fn stereo_fallback_cannot_claim_surround_or_unknown_speaker_positions() {
+    for (channels, mask) in [(1, 1), (2, 3)] {
+        let mut value = json!({"type":"format","track":"track:fallback","encoding":"f32le","sample_rate":48000,"channels":channels,"epoch":0,"position_ms":0,"duration_ms":100});
+        assert!(format(&value, "track:fallback", 48000).is_ok());
+        value["channel_mask"] = json!(mask);
+        assert!(format(&value, "track:fallback", 48000).is_ok());
+        for invalid in [
+            Value::Null,
+            json!(0),
+            json!(6),
+            json!(0x63f),
+            json!("3"),
+            json!(u64::MAX),
+        ] {
+            value["channel_mask"] = invalid;
+            assert!(
+                format(&value, "track:fallback", 48000).is_err(),
+                "contradictory speaker positions must fail before PCM is interpreted"
+            );
+        }
+    }
+}

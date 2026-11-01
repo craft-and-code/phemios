@@ -157,22 +157,22 @@ pub(super) fn format(value: &Value, reference: &str, rate: u32) -> Result<Format
     {
         return Err("Format PCM Aède incompatible avec la sélection ou la sortie.".into());
     }
-    let layout = if channels <= 2 {
-        if channels == 1 {
-            aede_audio::dsp::ChannelLayout::MONO
-        } else {
-            aede_audio::dsp::ChannelLayout::STEREO
-        }
-    } else {
-        let mask = value["channel_mask"]
+    let layout = if let Some(value) = value.get("channel_mask") {
+        let mask = value
             .as_u64()
             .and_then(|n| u32::try_from(n).ok())
-            .ok_or("Missing PCM speaker positions.")?;
+            .ok_or("Invalid PCM speaker positions.")?;
         let layout = aede_audio::dsp::ChannelLayout::from_mask(mask).map_err(|e| e.to_string())?;
         if u64::from(layout.channels()) != channels || layout.ffmpeg_name().is_none() {
             return Err("Invalid PCM speaker positions.".into());
         }
         layout
+    } else if channels == 1 {
+        aede_audio::dsp::ChannelLayout::MONO
+    } else if channels == 2 {
+        aede_audio::dsp::ChannelLayout::STEREO
+    } else {
+        return Err("Missing PCM speaker positions.".into());
     };
     let duration = if value["duration_ms"].is_null() {
         None
