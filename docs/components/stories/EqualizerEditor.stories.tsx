@@ -3,6 +3,7 @@ import { createMemo, createSignal } from "solid-js";
 import { expect, userEvent, within, waitFor } from "storybook/test";
 import { EqualizerEditor } from "../../../packages/ui/EqualizerEditor";
 import fixtures from "../fixtures/equalizer-views.json";
+import point from "../fixtures/equalizer-point.json";
 /** Real SDK responses, not a second implementation of filters in the explorer. */
 async function inspect(text: string, rate: number) {
   const controls = JSON.parse(text).equalizer ?? fixtures[0]!.view.equalizer;
@@ -132,6 +133,64 @@ export const StableContextKeepsDraft: Story = {
     await expect(c.getByRole("status", { name: "Profile reads" })).toHaveTextContent("1");
     await expect(c.getByRole("spinbutton", { name: "Bands" })).toHaveValue(8);
     await expect(c.getByText("Unapplied changes")).toBeVisible();
+    canvasElement.dataset.uiChecked = "passed";
+  },
+};
+
+export const SettingsGeometry: Story = {
+  args: { initiallyOpen: true },
+  render: (args) => (
+    <div class="settings-page">
+      <section class="settings-card">
+        <EqualizerEditor {...args} />
+      </section>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const rate = await c.findByRole("combobox", { name: "Display rate" });
+    await c.findByRole("spinbutton", { name: "Bands" });
+    const chart = c.getByRole("group", { name: "Frequency response" });
+    const graph = chart.getBoundingClientRect();
+    expect(graph.height).toBeGreaterThan(120);
+    expect(Math.abs(graph.width / graph.height - 800 / 220)).toBeLessThan(0.05);
+    for (const name of ["Load current profile", "Apply to playback"]) {
+      const button = c.getByRole("button", { name }).getBoundingClientRect();
+      expect(Math.abs(button.bottom - rate.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1);
+    }
+    canvasElement.dataset.uiChecked = "passed";
+  },
+};
+
+/** Golden native edit reply: the browser only forwards pointer/key intent. */
+export const InteractiveCurve: Story = {
+  args: {
+    initiallyOpen: true,
+    read: async () => JSON.stringify(point.document),
+    inspect: async () => JSON.stringify(point.view),
+    operate: async (_text, request) => {
+      expect(JSON.parse(request)).toEqual(point.request);
+      return JSON.stringify(point.reply);
+    },
+  },
+  render: (args) => (
+    <div class="settings-page">
+      <section class="settings-card">
+        <EqualizerEditor {...args} />
+      </section>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const handle = await c.findByRole("button", { name: /^Band 6: 1000 Hz, 3 dB/ });
+    await waitFor(() => expect(handle).toHaveAttribute("aria-disabled", "false"));
+    handle.focus();
+    await userEvent.keyboard("{ArrowUp}");
+    await expect(await c.findByRole("spinbutton", { name: "Band 6 Gain" })).toHaveValue(
+      point.reply.profile.equalizer.bands[5]!.gain_db,
+    );
+    await expect(c.getByText("Unapplied changes")).toBeVisible();
+    await expect(c.getByRole("button", { name: "Apply to playback" })).toBeEnabled();
     canvasElement.dataset.uiChecked = "passed";
   },
 };

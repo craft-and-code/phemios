@@ -40,5 +40,8 @@ export const AlignedControls: Story = {
       within(canvasElement.ownerDocument.body).getByRole("option", { name: "Neutral ◆" }),
     );
     await expect(choice).toHaveTextContent("Neutral");
+    const exported = c.getByRole("button", { name: "Export preset" }).getBoundingClientRect();
+    expect(Math.abs(exported.height - box.height)).toBeLessThanOrEqual(1);
+    canvasElement.dataset.uiChecked = "passed";
   },
 };
