@@ -7,7 +7,9 @@ fn completed_signals() -> Signals {
 #[test]
 fn paused_and_empty_callbacks_do_not_acknowledge_silence_as_listening() {
     let (mut producer, mut consumer) = RingBuffer::new(4);
-    producer.push([0.5, -0.5]).unwrap();
+    producer
+        .push(crate::playback::bus_test_support::stereo([0.5, -0.5]))
+        .unwrap();
     let signals = completed_signals();
     let consumed = AtomicU64::new(0);
     let mut samples = [1.; 4];
@@ -42,8 +44,12 @@ fn meters_follow_consumed_stereo_samples_and_clear_on_pause_or_starvation() {
     let signals = completed_signals();
     signals.paused.store(false, Ordering::Relaxed);
     signals.volume.store(0_f32.to_bits(), Ordering::Relaxed);
-    producer.push([0.5, 0.25]).unwrap();
-    producer.push([-0.5, -0.25]).unwrap();
+    producer
+        .push(crate::playback::bus_test_support::stereo([0.5, 0.25]))
+        .unwrap();
+    producer
+        .push(crate::playback::bus_test_support::stereo([-0.5, -0.25]))
+        .unwrap();
     let consumed = AtomicU64::new(0);
     let mut output = [0.; 4];
     render(
@@ -76,7 +82,9 @@ fn meters_follow_consumed_stereo_samples_and_clear_on_pause_or_starvation() {
             .iter()
             .all(|v| v.load(Ordering::Relaxed) == 0_f32.to_bits())
     );
-    producer.push([1., 1.]).unwrap();
+    producer
+        .push(crate::playback::bus_test_support::stereo([1., 1.]))
+        .unwrap();
     signals.paused.store(true, Ordering::Relaxed);
     render(
         &mut output,
@@ -101,7 +109,9 @@ fn equalizer_level_measures_written_output_with_flaccompagnon_gain() {
     let (mut producer, mut consumer) = RingBuffer::new(4);
     let signals = completed_signals();
     signals.paused.store(false, Ordering::Relaxed);
-    producer.push([0.5, 0.25]).unwrap();
+    producer
+        .push(crate::playback::bus_test_support::stereo([0.5, 0.25]))
+        .unwrap();
     let mut output = [0_f32; 2];
     render(
         &mut output,
@@ -115,7 +125,9 @@ fn equalizer_level_measures_written_output_with_flaccompagnon_gain() {
     let expected = ((0.25_f32.powi(2) + 0.125_f32.powi(2)) / 2.).sqrt() * 4.;
     assert!((f32::from_bits(signals.level.load(Ordering::Relaxed)) - expected).abs() < 0.00001);
     signals.volume.store(0_f32.to_bits(), Ordering::Relaxed);
-    producer.push([1., 1.]).unwrap();
+    producer
+        .push(crate::playback::bus_test_support::stereo([1., 1.]))
+        .unwrap();
     render(
         &mut output,
         2,
@@ -132,7 +144,9 @@ fn equalizer_level_measures_written_output_with_flaccompagnon_gain() {
 fn pause_ramps_to_silence_without_counting_or_discarding_pending_audio() {
     let (mut producer, mut consumer) = RingBuffer::new(1024);
     for _ in 0..512 {
-        producer.push([0.8, 0.8]).unwrap();
+        producer
+            .push(crate::playback::bus_test_support::stereo([0.8, 0.8]))
+            .unwrap();
     }
     let signals = completed_signals();
     signals.paused.store(false, Ordering::Relaxed);
@@ -180,7 +194,9 @@ fn pause_ramps_to_silence_without_counting_or_discarding_pending_audio() {
 fn seek_flush_preserves_consumed_evidence_and_ramps_only_the_new_segment() {
     let (mut producer, mut consumer) = RingBuffer::new(1024);
     for _ in 0..512 {
-        producer.push([0.8, 0.8]).unwrap();
+        producer
+            .push(crate::playback::bus_test_support::stereo([0.8, 0.8]))
+            .unwrap();
     }
     let signals = completed_signals();
     signals.paused.store(false, Ordering::Relaxed);
@@ -214,7 +230,9 @@ fn seek_flush_preserves_consumed_evidence_and_ramps_only_the_new_segment() {
     assert_eq!(consumed.load(Ordering::Relaxed), 0);
     assert_eq!(consumer.slots(), 0);
     for _ in 0..256 {
-        producer.push([-0.8, -0.8]).unwrap();
+        producer
+            .push(crate::playback::bus_test_support::stereo([-0.8, -0.8]))
+            .unwrap();
     }
     signals.paused.store(false, Ordering::Relaxed);
     render(
@@ -244,8 +262,12 @@ fn seek_flush_preserves_consumed_evidence_and_ramps_only_the_new_segment() {
 #[test]
 fn reset_in_a_callback_keeps_its_consumed_frames_in_the_old_epoch() {
     let (mut producer, mut consumer) = RingBuffer::new(4);
-    producer.push([0.5, -0.5]).unwrap();
-    producer.push([0.5, -0.5]).unwrap();
+    producer
+        .push(crate::playback::bus_test_support::stereo([0.5, -0.5]))
+        .unwrap();
+    producer
+        .push(crate::playback::bus_test_support::stereo([0.5, -0.5]))
+        .unwrap();
     let signals = completed_signals();
     signals.paused.store(false, Ordering::Relaxed);
     let consumed = AtomicU64::new(10);
@@ -271,7 +293,9 @@ fn reset_in_a_callback_keeps_its_consumed_frames_in_the_old_epoch() {
 fn startup_retains_a_small_reserve_before_consuming_pcm() {
     let (mut producer, mut consumer) = RingBuffer::new(24000);
     for _ in 0..128 {
-        producer.push([0.5, -0.5]).unwrap();
+        producer
+            .push(crate::playback::bus_test_support::stereo([0.5, -0.5]))
+            .unwrap();
     }
     let signals = Signals::default();
     signals.paused.store(false, Ordering::Relaxed);
@@ -292,7 +316,9 @@ fn startup_retains_a_small_reserve_before_consuming_pcm() {
     assert_eq!(consumed.load(Ordering::Relaxed), 0);
     assert_eq!(consumer.slots(), 128);
     for _ in 128..4800 {
-        producer.push([0.5, -0.5]).unwrap();
+        producer
+            .push(crate::playback::bus_test_support::stereo([0.5, -0.5]))
+            .unwrap();
     }
     render(
         &mut samples,
@@ -318,7 +344,9 @@ fn starvation_recovers_its_reserve_and_counts_all_held_output_frames() {
     let mut transport = super::super::transport::Transport::new(8000, Arc::default());
     let mut samples = [0_f32; 512];
     for _ in 0..800 {
-        producer.push([0.5, -0.5]).unwrap();
+        producer
+            .push(crate::playback::bus_test_support::stereo([0.5, -0.5]))
+            .unwrap();
     }
     for _ in 0..4 {
         render(
@@ -334,7 +362,9 @@ fn starvation_recovers_its_reserve_and_counts_all_held_output_frames() {
     assert_eq!(consumed.load(Ordering::Relaxed), 800);
     assert_eq!(signals.underrun_frames.load(Ordering::Relaxed), 224);
     for _ in 0..100 {
-        producer.push([0.5, -0.5]).unwrap();
+        producer
+            .push(crate::playback::bus_test_support::stereo([0.5, -0.5]))
+            .unwrap();
     }
     render(
         &mut samples,
@@ -360,7 +390,9 @@ fn starvation_recovers_its_reserve_and_counts_all_held_output_frames() {
     );
     assert_eq!(signals.underrun_frames.load(Ordering::Relaxed), 480);
     for _ in 100..800 {
-        producer.push([0.5, -0.5]).unwrap();
+        producer
+            .push(crate::playback::bus_test_support::stereo([0.5, -0.5]))
+            .unwrap();
     }
     signals.paused.store(false, Ordering::Relaxed);
     render(
@@ -384,7 +416,9 @@ fn completed_short_sources_bypass_reserve_without_reporting_starvation() {
     let signals = Signals::default();
     signals.paused.store(false, Ordering::Relaxed);
     for _ in 0..10 {
-        producer.push([0.5, -0.5]).unwrap();
+        producer
+            .push(crate::playback::bus_test_support::stereo([0.5, -0.5]))
+            .unwrap();
     }
     let consumed = AtomicU64::new(0);
     let mut spectrum = super::super::spectrum::Spectrum::new(8000);
@@ -428,7 +462,9 @@ fn reset_discards_the_old_reserve_and_holds_the_new_segment() {
     let mut transport = super::super::transport::Transport::new(8000, reset.clone());
     let mut samples = [0_f32; 512];
     for _ in 0..800 {
-        producer.push([0.5, -0.5]).unwrap();
+        producer
+            .push(crate::playback::bus_test_support::stereo([0.5, -0.5]))
+            .unwrap();
     }
     render(
         &mut samples,
@@ -453,7 +489,9 @@ fn reset_discards_the_old_reserve_and_holds_the_new_segment() {
     assert_eq!(reset.applied.load(Ordering::Acquire), 1);
     assert_eq!(reset.consumed.load(Ordering::Relaxed), 256);
     assert_eq!(consumer.slots(), 0);
-    producer.push([-0.5, 0.5]).unwrap();
+    producer
+        .push(crate::playback::bus_test_support::stereo([-0.5, 0.5]))
+        .unwrap();
     signals.paused.store(false, Ordering::Relaxed);
     render(
         &mut samples,
@@ -486,7 +524,9 @@ fn brief_producer_stalls_fit_the_existing_ring_without_losing_samples_or_clock()
         for block in 0..blocks {
             if block % cycle >= stall || block == 0 {
                 while producer.slots() > 0 {
-                    producer.push([0.5, -0.5]).unwrap();
+                    producer
+                        .push(crate::playback::bus_test_support::stereo([0.5, -0.5]))
+                        .unwrap();
                 }
             }
             render(
@@ -515,7 +555,9 @@ fn brief_producer_stalls_fit_the_existing_ring_without_losing_samples_or_clock()
 fn automatically_rerouted_output_keeps_consuming_pcm() {
     let (mut producer, mut consumer) = RingBuffer::new(512);
     for _ in 0..512 {
-        producer.push([0.5, -0.5]).unwrap();
+        producer
+            .push(crate::playback::bus_test_support::stereo([0.5, -0.5]))
+            .unwrap();
     }
     let signals = completed_signals();
     signals.paused.store(false, Ordering::Relaxed);
@@ -611,7 +653,9 @@ fn an_explicit_new_segment_ramps_once_while_compatible_track_joins_stay_exact() 
         .collect();
     let (mut producer, mut consumer) = RingBuffer::new(source.len() + 1);
     for frame in &source {
-        producer.push(*frame).unwrap();
+        producer
+            .push(crate::playback::bus_test_support::stereo(*frame))
+            .unwrap();
     }
     let signals = completed_signals();
     signals.paused.store(false, Ordering::Release);
@@ -657,7 +701,9 @@ fn signed_24_bit_output_represents_full_scale_without_crossing_its_positive_limi
     for channels in [1, 2] {
         let (mut producer, mut consumer) = RingBuffer::new(4);
         for value in [-1., 0., 1.] {
-            producer.push([value; 2]).unwrap();
+            producer
+                .push(crate::playback::bus_test_support::stereo([value; 2]))
+                .unwrap();
         }
         let signals = completed_signals();
         signals.paused.store(false, Ordering::Release);
@@ -690,7 +736,11 @@ fn low_level_integer_output_is_dithered_without_biasing_the_signal() {
     let n = 30000;
     let (mut producer, mut consumer) = RingBuffer::new(n + 1);
     for _ in 0..n {
-        producer.push([0.25 / 32768.; 2]).unwrap();
+        producer
+            .push(crate::playback::bus_test_support::stereo(
+                [0.25 / 32768.; 2],
+            ))
+            .unwrap();
     }
     let signals = completed_signals();
     signals.paused.store(false, Ordering::Release);
@@ -715,7 +765,9 @@ fn low_level_integer_output_is_dithered_without_biasing_the_signal() {
 #[test]
 fn protected_pcm_is_not_multiplied_by_the_device_volume_a_second_time() {
     let (mut producer, mut consumer) = RingBuffer::new(4);
-    producer.push([0.125, -0.125]).unwrap();
+    producer
+        .push(crate::playback::bus_test_support::stereo([0.125, -0.125]))
+        .unwrap();
     let signals = completed_signals();
     signals.paused.store(false, Ordering::Relaxed);
     signals.volume.store(0.5_f32.to_bits(), Ordering::Relaxed);
@@ -738,7 +790,9 @@ fn protected_pcm_is_not_multiplied_by_the_device_volume_a_second_time() {
 #[test]
 fn a_short_prefill_can_start_but_never_hides_a_real_underrun() {
     let (mut producer, mut consumer) = RingBuffer::new(1024);
-    producer.push([0.25; 2]).unwrap();
+    producer
+        .push(crate::playback::bus_test_support::stereo([0.25; 2]))
+        .unwrap();
     let signals = Signals::default();
     signals.paused.store(false, Ordering::Relaxed);
     signals.short_prefill.store(true, Ordering::Release);
@@ -766,4 +820,32 @@ fn an_xrun_is_recoverable_and_cannot_clear_an_existing_terminal_fault() {
     record_error(&failed, cpal::ErrorKind::StreamInvalidated);
     record_error(&failed, cpal::ErrorKind::Xrun);
     assert!(failed.load(Ordering::Relaxed));
+}
+
+#[test]
+fn eight_channel_callback_keeps_order_and_consumes_frames_once() {
+    let source = [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08];
+    let (mut producer, mut consumer) = RingBuffer::new(8);
+    producer.push(source).unwrap();
+    let signals = completed_signals();
+    signals.paused.store(false, Ordering::Release);
+    signals.volume.store(1_f32.to_bits(), Ordering::Relaxed);
+    let consumed = AtomicU64::new(0);
+    let mut spectrum = super::super::spectrum::Spectrum::new(48000);
+    let mut transport =
+        super::super::transport::Transport::with_ramp_ms(48000, Arc::default(), 0).unwrap();
+    let mut output = [9_f32; 16];
+    render(
+        &mut output,
+        8,
+        &mut consumer,
+        &signals,
+        &consumed,
+        &mut spectrum,
+        &mut transport,
+    );
+    assert_eq!(&output[..8], &source);
+    assert_eq!(&output[8..], &[0.; 8]);
+    assert_eq!(consumed.load(Ordering::Acquire), 1);
+    assert_eq!(signals.underrun_frames.load(Ordering::Acquire), 0);
 }

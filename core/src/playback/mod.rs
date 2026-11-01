@@ -849,3 +849,7 @@ pub fn profile_reply_with_quiet(
 }
 
 mod worker_admission;
+
+#[cfg(test)]
+#[path = "bus_test_support.rs"]
+mod bus_test_support;

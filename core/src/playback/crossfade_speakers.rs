@@ -1,0 +1,62 @@
+//! Admit the device layout before any source frame enters the shared converter.
+use super::*;
+impl Mixer<'_> {
+    pub(super) fn admit_speakers(&mut self) -> Result<(), String> {
+        if self.speakers_admitted || self.sent != 0 || self.current.started_processing {
+            return Ok(());
+        }
+        let Some(format) = &self.current.format else {
+            return Ok(());
+        };
+        if format.channels <= 2 {
+            self.speakers_admitted = true;
+            return Ok(());
+        }
+        let (device, settings, volume) = {
+            (
+                self.device.clone(),
+                self.current.settings.clone(),
+                f32::from_bits(self.signals.volume.load(Ordering::Relaxed)),
+            )
+        };
+        self.signals.paused.store(true, Ordering::Release);
+        let output = Output::open_speakers(
+            &device,
+            self.signals.clone(),
+            Some(format.rate),
+            settings.render,
+            format.channels as u16,
+        )?;
+        let layout = if output.channels > 2 {
+            if output.channels == format.channels {
+                format.layout
+            } else {
+                aede_audio::dsp::ChannelLayout::Mask(0x63f)
+            }
+        } else {
+            aede_audio::dsp::ChannelLayout::STEREO
+        };
+        self.current.output_rate = output.rate;
+        self.current.output_layout = layout;
+        self.processing = super::super::processing::Processing::with_quality(
+            output.rate,
+            settings.render.quality,
+        );
+        self.post = if self.current.policy == super::super::Policy::Dsp {
+            super::super::post_processing::Post::for_channels(
+                output.rate,
+                output.channels.max(2),
+                &settings,
+                volume,
+            )?
+        } else {
+            None
+        };
+        self.signals
+            .processed
+            .store(self.post.is_some(), Ordering::Release);
+        self.output = output;
+        self.speakers_admitted = true;
+        Ok(())
+    }
+}

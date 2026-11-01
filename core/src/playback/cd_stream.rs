@@ -33,7 +33,7 @@ pub(super) fn stream(
     let mut read_position = offset;
     let mut ended = false;
     let mut paused = false;
-    let mut pending: Option<(u64, std::vec::IntoIter<[f32; 2]>)> = None;
+    let mut pending: Option<(u64, std::vec::IntoIter<[f32; 8]>)> = None;
     let mut sent = 0u64;
     let mut seek_id = None;
     let mut progress = Instant::now();
@@ -114,7 +114,14 @@ pub(super) fn stream(
                         }
                     })?;
                     read_position += chunk.frames().len() as u64;
-                    pending = Some((e, chunk.frames().collect::<Vec<_>>().into_iter()));
+                    pending = Some((
+                        e,
+                        chunk
+                            .frames()
+                            .map(|frame| [frame[0], frame[1], 0., 0., 0., 0., 0., 0.])
+                            .collect::<Vec<_>>()
+                            .into_iter(),
+                    ));
                     progress = Instant::now();
                     if !paused {
                         signals.paused.store(false, Ordering::Relaxed);

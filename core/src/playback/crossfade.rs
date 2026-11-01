@@ -3,6 +3,8 @@
 mod continuity;
 #[path = "crossfade_post.rs"]
 mod post;
+#[path = "crossfade_speakers.rs"]
+mod speakers;
 use super::crossfade_mix::{VoiceSlot, audible, blend, overlap, played};
 use super::output::{Output, Signals};
 use super::processing::Processing;
@@ -16,6 +18,8 @@ use std::sync::{
 };
 use std::time::{Duration, Instant};
 struct Mixer<'a> {
+    device: String,
+    speakers_admitted: bool,
     client: &'a Client,
     processing: Processing,
     post: Option<super::post_processing::Post>,
@@ -301,8 +305,9 @@ impl Mixer<'_> {
         if let Some(post) = &self.post {
             self.last_source = None;
             self.filter_token = None;
-            self.post = Some(super::post_processing::Post::new(
+            self.post = Some(super::post_processing::Post::with_channels(
                 self.output.rate,
+                usize::from(self.current.output_layout.channels()),
                 post.profile().clone(),
                 f32::from_bits(self.signals.volume.load(Ordering::Relaxed)),
             )?);
@@ -380,6 +385,7 @@ impl Mixer<'_> {
                     Err(TryRecvError::Empty) => {}
                 }
                 self.current.poll()?;
+                self.admit_speakers()?;
                 if self.current.format.is_some()
                     && let Some((position, ticket)) = self.pending_seek.take()
                 {
@@ -388,6 +394,7 @@ impl Mixer<'_> {
                 }
                 self.prepare(ms)?;
                 if let Some(next) = &mut self.next {
+                    next.output_layout = self.current.output_layout;
                     next.poll_preload()?;
                 }
                 self.process_sources()?;
@@ -417,9 +424,28 @@ impl Mixer<'_> {
                 {
                     self.finish_processed()?;
                     self.deliver_processed()?;
-                    self.signals.finished.store(true, Ordering::Release);
+                    post::signal_end(self.signals, self.sent, self.delivered, self.post.as_ref());
                     if self.output.consumed.load(Ordering::Relaxed) == self.sent {
                         return Err(error.clone());
+                    }
+                    std::thread::sleep(Duration::from_millis(2));
+                    continue;
+                }
+                if self
+                    .next
+                    .as_ref()
+                    .is_some_and(|next| self.current.changes_speakers(next))
+                {
+                    self.finish_processed()?;
+                    self.deliver_processed()?;
+                    post::signal_end(self.signals, self.sent, self.delivered, self.post.as_ref());
+                    if self.output.consumed.load(Ordering::Relaxed) == self.sent {
+                        return Ok(Some(Command::Jump(
+                            self.next
+                                .as_ref()
+                                .ok_or("Missing next speaker layout.")?
+                                .index,
+                        )));
                     }
                     std::thread::sleep(Duration::from_millis(2));
                     continue;
@@ -438,8 +464,9 @@ impl Mixer<'_> {
                             .clone();
                         self.last_source = None;
                         self.filter_token = None;
-                        self.post = Some(super::post_processing::Post::new(
+                        self.post = Some(super::post_processing::Post::with_channels(
                             self.output.rate,
+                            usize::from(self.current.output_layout.channels()),
                             profile,
                             f32::from_bits(self.signals.volume.load(Ordering::Relaxed)),
                         )?);
@@ -468,7 +495,7 @@ impl Mixer<'_> {
                 }
                 self.finish_processed()?;
                 self.deliver_processed()?;
-                self.signals.finished.store(true, Ordering::Release);
+                post::signal_end(self.signals, self.sent, self.delivered, self.post.as_ref());
                 if self.output.consumed.load(Ordering::Relaxed) == self.sent {
                     return Ok(None);
                 }
@@ -480,6 +507,10 @@ impl Mixer<'_> {
                 continue;
             }
             if self.mixing.is_none()
+                && !self
+                    .next
+                    .as_ref()
+                    .is_some_and(|next| self.current.changes_speakers(next))
                 && let Some(next) = &mut self.next
                 && self.current.independent
                 && next.independent
@@ -637,6 +668,8 @@ pub(super) fn stream(
         },
     );
     let mut mixer = Mixer {
+        device: device.to_owned(),
+        speakers_admitted: false,
         client,
         state,
         signals,

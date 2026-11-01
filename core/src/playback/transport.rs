@@ -1,7 +1,7 @@
 //! One callback owns continuous transport state and its integer quantization sequence.
 pub(super) use aede_audio::transport::Reset;
 pub(super) struct Transport {
-    inner: aede_audio::transport::Transport,
+    inner: aede_audio::transport::ChannelTransport<8>,
     pub quantizer: aede_audio::dsp::TpdfQuantizer,
 }
 impl Transport {
@@ -21,7 +21,7 @@ impl Transport {
             return Ok(Self::new(rate, reset));
         }
         Ok(Self {
-            inner: aede_audio::transport::Transport::with_ramp_ms(rate, reset, ms)
+            inner: aede_audio::transport::ChannelTransport::<8>::with_ramp_ms(rate, reset, ms)
                 .map_err(str::to_owned)?,
             quantizer: Default::default(),
         })
@@ -29,13 +29,13 @@ impl Transport {
 
     pub fn new(rate: u32, reset: std::sync::Arc<Reset>) -> Self {
         Self {
-            inner: aede_audio::transport::Transport::new(rate, reset),
+            inner: aede_audio::transport::ChannelTransport::<8>::new(rate, reset),
             quantizer: Default::default(),
         }
     }
 }
 impl std::ops::Deref for Transport {
-    type Target = aede_audio::transport::Transport;
+    type Target = aede_audio::transport::ChannelTransport<8>;
     fn deref(&self) -> &Self::Target {
         &self.inner
     }

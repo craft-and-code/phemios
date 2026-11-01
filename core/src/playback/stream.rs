@@ -233,7 +233,8 @@ pub(super) fn stream(
                 let channels = channels.ok_or("PCM reçu avant son format.")?;
                 let frames = protocol::pcm(&bytes, channels)?;
                 sent_frames += frames.len() as u64;
-                for mut frame in frames {
+                for frame in frames {
+                    let mut frame = [frame[0], frame[1], 0., 0., 0., 0., 0., 0.];
                     loop {
                         match output.producer.push(frame) {
                             Ok(()) => break,

@@ -45,9 +45,10 @@ impl Default for Signals {
     }
 }
 pub(super) struct Output {
+    pub channels: usize,
     capacity_frames: usize,
     pub rate: u32,
-    pub producer: Producer<[f32; 2]>,
+    pub producer: Producer<[f32; 8]>,
     pub consumed: Arc<AtomicU64>,
     pub failed: Arc<AtomicBool>,
     reset: Arc<super::transport::Reset>,
@@ -67,6 +68,7 @@ fn select(
     id: &str,
     requested_rate: Option<u32>,
     required_rate: bool,
+    source_channels: u16,
 ) -> Result<(Device, SupportedStreamConfig), String> {
     let host = cpal::default_host();
     let device = if id.is_empty() {
@@ -77,8 +79,12 @@ fn select(
             .find(|device| device.id().is_ok_and(|value| value.to_string() == id))
     }
     .ok_or("Sortie audio indisponible ou déconnectée.")?;
-    let config =
-        aede_audio::device_events::pcm_configuration(&device, requested_rate, required_rate)?;
+    let config = aede_audio::device_events::pcm_configuration_for_source(
+        &device,
+        source_channels,
+        requested_rate,
+        required_rate,
+    )?;
     Ok((device, config))
 }
 #[cfg(test)]
@@ -114,7 +120,7 @@ pub(super) fn devices() -> Result<Value, String> {
 fn render<T: DeviceSample>(
     output: &mut [T],
     channels: usize,
-    ring: &mut Consumer<[f32; 2]>,
+    ring: &mut Consumer<[f32; 8]>,
     signals: &Signals,
     consumed: &AtomicU64,
     spectrum: &mut super::spectrum::Spectrum,
@@ -151,7 +157,7 @@ fn render<T: DeviceSample>(
             match ring.pop() {
                 Ok(frame) => {
                     frames += 1;
-                    spectrum.push(frame);
+                    spectrum.push([frame[0], frame[1]]);
                     Some(frame)
                 }
                 Err(_) => {
@@ -163,7 +169,7 @@ fn render<T: DeviceSample>(
                 }
             }
         };
-        let sample = input.unwrap_or([0.; 2]);
+        let sample = input.unwrap_or([0.; 8]);
         let audible = transport.sample(input, paused);
         // Measure only PCM actually taken from the ring, before the local volume gain.
         // Stereo RMS/peak pairs do not pretend to be frequency-spectrum bands.
@@ -179,12 +185,13 @@ fn render<T: DeviceSample>(
             rendered.audio |= !rendered.silent_tail;
             target[0] = T::from_pcm(value, &mut transport.quantizer);
         } else {
-            output_squares +=
-                f64::from(audible[0] * gain).powi(2) + f64::from(audible[1] * gain).powi(2);
-            rendered.silent_tail = audible.iter().all(|value| value * gain == 0.);
+            for (target, sample) in target.iter_mut().zip(&audible[..channels]) {
+                let value = *sample * gain;
+                output_squares += f64::from(value).powi(2);
+                *target = T::from_pcm(value, &mut transport.quantizer);
+            }
+            rendered.silent_tail = audible[..channels].iter().all(|value| value * gain == 0.);
             rendered.audio |= !rendered.silent_tail;
-            target[0] = T::from_pcm(audible[0] * gain, &mut transport.quantizer);
-            target[1] = T::from_pcm(audible[1] * gain, &mut transport.quantizer);
         }
     }
     // Publish this block before acknowledging a reset: no old-epoch frame may
@@ -283,7 +290,7 @@ impl Output {
         signals: Arc<Signals>,
         rate: Option<u32>,
     ) -> Result<Self, String> {
-        Self::open_rate(id, signals, rate, false, &Default::default())
+        Self::open_rate(id, signals, rate, false, &Default::default(), 2)
     }
     pub fn open_cd(id: &str, signals: Arc<Signals>) -> Result<Self, String> {
         Self::open_rate(
@@ -292,6 +299,7 @@ impl Output {
             Some(phemios_cd::SAMPLE_RATE),
             true,
             &Default::default(),
+            2,
         )
     }
     pub fn open_profile(
@@ -307,6 +315,24 @@ impl Output {
             render.output_rate.or(preferred),
             render.output_rate.is_some(),
             &render,
+            2,
+        )
+    }
+    pub fn open_speakers(
+        id: &str,
+        signals: Arc<Signals>,
+        preferred: Option<u32>,
+        render: aede_audio::playback::RenderSettings,
+        channels: u16,
+    ) -> Result<Self, String> {
+        render.validate()?;
+        Self::open_rate(
+            id,
+            signals,
+            render.output_rate.or(preferred),
+            render.output_rate.is_some(),
+            &render,
+            channels,
         )
     }
     fn open_rate(
@@ -315,6 +341,7 @@ impl Output {
         rate: Option<u32>,
         required_rate: bool,
         settings: &aede_audio::playback::RenderSettings,
+        source_channels: u16,
     ) -> Result<Self, String> {
         signals.processed.store(false, Ordering::Release);
         signals.short_prefill.store(false, Ordering::Release);
@@ -329,7 +356,7 @@ impl Output {
         for level in &signals.spectrum {
             level.store(0_f32.to_bits(), Ordering::Relaxed);
         }
-        let (device, supported) = select(id, rate, required_rate)?;
+        let (device, supported) = select(id, rate, required_rate, source_channels)?;
         let rate = supported.sample_rate();
         let format = supported.sample_format();
         let config: StreamConfig = supported.into();
@@ -409,6 +436,7 @@ impl Output {
             .play()
             .map_err(|_| "Impossible de démarrer la sortie audio.")?;
         Ok(Self {
+            channels: usize::from(config.channels),
             capacity_frames,
             rate,
             producer,

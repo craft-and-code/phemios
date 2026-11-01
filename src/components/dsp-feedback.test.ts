@@ -137,3 +137,10 @@ it("reports cleanup failures without replacing the successor observer or leaking
     warning.mockRestore();
   }
 });
+
+it("retains native output width while refusing malformed multichannel diagnostics", () => {
+  expect(parseDspFeedback({ ...feedback(), output_channels: 8 })?.output_channels).toBe(8);
+  expect(parseDspFeedback(feedback())).not.toBeNull();
+  for (const output_channels of [0, 1, 9, 2.5, null, "8"])
+    expect(() => parseDspFeedback({ ...feedback(), output_channels })).toThrow();
+});

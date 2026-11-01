@@ -142,6 +142,7 @@ pub(super) struct Format {
     pub client_dsp: bool,
     pub rate: u32,
     pub channels: usize,
+    pub layout: aede_audio::dsp::ChannelLayout,
     pub epoch: u64,
     pub position: u64,
     pub duration: Option<u64>,
@@ -152,10 +153,27 @@ pub(super) fn format(value: &Value, reference: &str, rate: u32) -> Result<Format
         || value.get("integer_pcm").is_some()
         || value["track"] != reference
         || unsigned(value, "sample_rate")? != u64::from(rate)
-        || !(1..=2).contains(&channels)
+        || !(1..=8).contains(&channels)
     {
         return Err("Format PCM Aède incompatible avec la sélection ou la sortie.".into());
     }
+    let layout = if channels <= 2 {
+        if channels == 1 {
+            aede_audio::dsp::ChannelLayout::MONO
+        } else {
+            aede_audio::dsp::ChannelLayout::STEREO
+        }
+    } else {
+        let mask = value["channel_mask"]
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .ok_or("Missing PCM speaker positions.")?;
+        let layout = aede_audio::dsp::ChannelLayout::from_mask(mask).map_err(|e| e.to_string())?;
+        if u64::from(layout.channels()) != channels || layout.ffmpeg_name().is_none() {
+            return Err("Invalid PCM speaker positions.".into());
+        }
+        layout
+    };
     let duration = if value["duration_ms"].is_null() {
         None
     } else {
@@ -189,6 +207,7 @@ pub(super) fn format(value: &Value, reference: &str, rate: u32) -> Result<Format
         _ => return Err("Unsupported PCM integrity algorithm.".into()),
     };
     Ok(Format {
+        layout,
         normalization_reference_lufs,
         sha256,
         pcm_peak,
@@ -246,4 +265,32 @@ pub(super) fn programme_end(
         return Err("Source programme boundary belongs to another visit.".into());
     }
     Ok(Some(programme))
+}
+
+/// Native channel-order PCM; unused bus slots are zero, never guessed speaker positions.
+pub(super) fn pcm_bus(
+    bytes: &[u8],
+    channels: usize,
+    unclipped: bool,
+) -> Result<Vec<[f32; 8]>, String> {
+    aede_audio::playback::decode_bus_frames(bytes, channels, unclipped)
+}
+
+pub(super) fn start_native_speakers(
+    reference: &str,
+    policy: super::Policy,
+    settings: super::dsp_settings::DspSettings,
+    assume_alac_layout: bool,
+    dsd_pcm_rate: u32,
+) -> Result<String, String> {
+    let mut request: Value = serde_json::from_str(&start_native_with_rate(
+        reference,
+        policy,
+        settings,
+        assume_alac_layout,
+        dsd_pcm_rate,
+    )?)
+    .map_err(|e| e.to_string())?;
+    request["native_channels"] = json!(true);
+    Ok(request.to_string())
 }

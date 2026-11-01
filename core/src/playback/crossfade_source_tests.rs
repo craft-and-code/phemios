@@ -488,3 +488,66 @@ fn an_older_engine_cannot_silently_ignore_a_higher_dsd_pcm_clock() {
     assert!(source.finish().is_err());
     server.join().unwrap();
 }
+
+#[test]
+fn native_eight_channel_packets_and_eof_acknowledge_frames_instead_of_samples() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let client =
+        crate::network::test_support::client(format!("http://{}", listener.local_addr().unwrap()));
+    let server = std::thread::spawn(move || {
+        let tcp = listener.accept().unwrap().0;
+        tcp.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let mut socket = tungstenite::accept(tcp).unwrap();
+        let start: Value = serde_json::from_str(socket.read().unwrap().to_text().unwrap()).unwrap();
+        assert_eq!(start["native_channels"], true);
+        socket.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:eight","sample_rate":48000,"channels":8,"channel_mask":0x63f,"epoch":0,"position_ms":0,"duration_ms":1}).to_string().into())).unwrap();
+        let bytes: Vec<_> = (0..3)
+            .flat_map(|_| (1..=8).flat_map(|ch| (ch as f32 / 100.).to_le_bytes()))
+            .collect();
+        socket.send(Message::Binary(bytes.into())).unwrap();
+        socket
+            .send(Message::Text(
+                json!({"type":"eof","epoch":0,"frames":3})
+                    .to_string()
+                    .into(),
+            ))
+            .unwrap();
+        loop {
+            let message: Value =
+                serde_json::from_str(socket.read().unwrap().to_text().unwrap()).unwrap();
+            assert!(message["frames"].as_u64().unwrap() <= 3);
+            if message["type"] == "stop" {
+                assert_eq!(message["frames"], 3);
+                socket
+                    .send(Message::Text(json!({"type":"saved"}).to_string().into()))
+                    .unwrap();
+                socket.close(None).unwrap();
+                break;
+            }
+            assert_eq!(message["type"], "ack");
+        }
+    });
+    let mut source = Source::open_native(
+        &client,
+        "track:eight".into(),
+        0,
+        Policy::WithoutEffects,
+        super::super::dsp_settings::DspSettings::neutral(),
+        false,
+    );
+    match next_packet(&source).unwrap() {
+        Packet::Format(format) => assert_eq!(format.channels, 8),
+        _ => panic!("missing eight-channel format"),
+    }
+    match next_packet(&source).unwrap() {
+        Packet::Samples(frames) => {
+            assert_eq!(frames.len(), 3);
+            assert_eq!(frames[2], [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08]);
+        }
+        _ => panic!("missing native frames"),
+    }
+    assert!(matches!(next_packet(&source).unwrap(), Packet::End));
+    source.clock.consumed.store(3, Ordering::Release);
+    source.finish().unwrap();
+    server.join().unwrap();
+}

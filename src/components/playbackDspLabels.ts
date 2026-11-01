@@ -36,10 +36,10 @@ export function createDspLabels() {
       t(
         "Mesure (orange), cible (pointillés), prévision (bleu). Fréquence logarithmique ; ±24 dB. Creux profonds exclus de l’amplification :",
       ),
-    "Source channels before stereo downmix": t("Canaux source avant réduction en stéréo"),
-    "Choose the exact source speaker layout. Other layouts are refused. Source changes apply when playback reopens; output remains stereo.":
+    "Source channels before output mapping": t("Canaux source avant affectation des sorties"),
+    "Choose the exact source speaker layout. Other layouts are refused. Source changes apply when playback reopens; compatible outputs preserve up to eight channels.":
       t(
-        "Choisissez la disposition exacte des canaux source. Les autres dispositions sont refusées. Ces réglages s’appliquent à la réouverture de lecture ; la sortie reste stéréo.",
+        "Choisissez la disposition exacte des canaux source. Les autres dispositions sont refusées. Ces réglages s’appliquent à la réouverture de lecture ; les sorties compatibles conservent jusqu’à huit canaux.",
       ),
     "Source speaker layout": t("Disposition des canaux source"),
     "Create source-channel settings": t("Créer les réglages des canaux source"),
@@ -176,6 +176,10 @@ export function createDspLabels() {
       t(
         "Le PCM produit peut précéder l’écoute selon la file de sortie. L’entrée inclut le gain local de source et le volume ; la sortie suit la protection.",
       ),
+    "DSP output channels": t("Canaux de sortie DSP"),
+    "Meters show the front pair; the limiter covers all output channels.": t(
+      "Les indicateurs affichent la paire avant ; le limiteur couvre tous les canaux de sortie.",
+    ),
     "DSP input RMS L/R": t("RMS d’entrée DSP G/D"),
     "DSP output RMS L/R": t("RMS de sortie DSP G/D"),
     "Maximum input sample peak L/R": t("Crête échantillon maximale d’entrée G/D"),

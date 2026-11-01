@@ -22,7 +22,7 @@ fn feed(voice: &mut Voice, processing: &mut Processing) -> Result<Vec<Part>, Str
         voice.started_processing = true;
     }
     if !voice.raw.is_empty() {
-        let raw: Vec<_> = voice.raw.drain(..voice.raw.len().min(1024)).collect();
+        let raw = voice.take_raw()?;
         parts.extend(processing.push(&raw)?);
     }
     if voice.source_ended && voice.raw.is_empty() {
@@ -55,14 +55,17 @@ impl Mixer<'_> {
         }
         if let Some(next) = &mut self.next
             && next.independent
+            && !self.current.changes_speakers(next)
         {
             next.process_own()?;
         }
         if self.current.independent || self.current.sealed {
-            let ready = self
-                .next
-                .as_ref()
-                .is_some_and(|v| !v.independent && v.failure.is_none() && v.format.is_some());
+            let ready = self.next.as_ref().is_some_and(|v| {
+                !v.independent
+                    && v.failure.is_none()
+                    && v.format.is_some()
+                    && !self.current.changes_speakers(v)
+            });
             if ready {
                 let next = self.next.as_mut().ok_or("Source suivante absente.")?;
                 // Incoming samples can influence the preceding FIR tail before
@@ -89,7 +92,9 @@ impl Mixer<'_> {
                 }
             } else if !self.current.independent && self.current.sealed {
                 let finish = match &self.next {
-                    Some(v) => v.independent || v.failure.is_some(),
+                    Some(v) => {
+                        v.independent || v.failure.is_some() || self.current.changes_speakers(v)
+                    }
                     None => self.successor()?.is_none(),
                 };
                 if finish {

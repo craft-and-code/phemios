@@ -20,7 +20,7 @@ struct NativeRequest {
 
 pub(super) enum Packet {
     Format(protocol::Format),
-    Samples(Vec<[f32; 2]>),
+    Samples(Vec<[f32; 8]>),
     End,
 }
 pub(super) struct Envelope {
@@ -243,7 +243,7 @@ fn pump(
     send(
         &mut socket,
         serde_json::from_str(&if let Some(settings) = &native {
-            protocol::start_native_with_rate(
+            protocol::start_native_speakers(
                 reference,
                 policy,
                 settings.dsp.clone(),
@@ -404,11 +404,8 @@ fn pump(
                 if let Some(verifier) = &mut verifier {
                     verifier.push(clock, feedback.epoch, &bytes)?;
                 }
-                let frames = protocol::pcm_with_headroom(
-                    &bytes,
-                    channels.ok_or("PCM avant son format.")?,
-                    unclipped,
-                )?;
+                let frames =
+                    protocol::pcm_bus(&bytes, channels.ok_or("PCM avant son format.")?, unclipped)?;
                 sent += frames.len() as u64;
                 feedback.publish(&mut socket, clock, tx, Ok(Packet::Samples(frames)))?;
             }

@@ -38,7 +38,13 @@ fn opened_transport_keeps_its_ramp_until_a_new_output_is_prepared() {
     let mut old = transport::Transport::with_ramp_ms(8000, Arc::default(), captured).unwrap();
     old.fade_in();
     player.control("ramp_ms", json!(0)).unwrap();
-    assert_eq!(old.sample(Some([0.5; 2]), false), [0.; 2]);
+    assert_eq!(
+        old.sample(
+            Some(crate::playback::bus_test_support::stereo([0.5; 2])),
+            false
+        ),
+        crate::playback::bus_test_support::stereo([0.; 2])
+    );
     let mut next = transport::Transport::with_ramp_ms(
         8000,
         Arc::default(),
@@ -46,5 +52,11 @@ fn opened_transport_keeps_its_ramp_until_a_new_output_is_prepared() {
     )
     .unwrap();
     next.fade_in();
-    assert_eq!(next.sample(Some([0.5; 2]), false), [0.5; 2]);
+    assert_eq!(
+        next.sample(
+            Some(crate::playback::bus_test_support::stereo([0.5; 2])),
+            false
+        ),
+        crate::playback::bus_test_support::stereo([0.5; 2])
+    );
 }

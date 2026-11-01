@@ -2655,8 +2655,7 @@
   "La mesure dépasse 256 Kio.": "Measurement exceeds 256 KiB.",
   "Réponse acoustique mesurée, cible et prévisionnelle": "Measured, target and predicted room response",
   "Mesure (orange), cible (pointillés), prévision (bleu). Fréquence logarithmique ; ±24 dB. Creux profonds exclus de l’amplification :": "Measured (orange), target (dashed), predicted (blue). Log frequency; ±24 dB. Deep nulls excluded from boost:",
-  "Canaux source avant réduction en stéréo": "Source channels before stereo downmix",
-  "Choisissez la disposition exacte des canaux source. Les autres dispositions sont refusées. Ces réglages s’appliquent à la réouverture de lecture ; la sortie reste stéréo.": "Choose the exact source speaker layout. Other layouts are refused. Source changes apply when playback reopens; output remains stereo.",
+  "Choisissez la disposition exacte des canaux source. Les autres dispositions sont refusées. Ces réglages s’appliquent à la réouverture de lecture ; les sorties compatibles conservent jusqu’à huit canaux.": "Choose the exact source speaker layout. Other layouts are refused. Source changes apply when playback reopens; compatible outputs preserve up to eight channels.",
   "Disposition des canaux source": "Source speaker layout",
   "Créer les réglages des canaux source": "Create source-channel settings",
   "Retirer les réglages des canaux source": "Remove source-channel settings",
@@ -2676,5 +2675,8 @@
   "Atténuation maximale (dB)": "max_cut_db",
   "Nombre de filtres de correction": "bands",
   "Lissage (octaves)": "smoothing_octaves",
-  "Facteur Q": "q"
+  "Facteur Q": "q",
+  "Canaux source avant affectation des sorties": "Source channels before output mapping",
+  "Canaux de sortie DSP": "DSP output channels",
+  "Les indicateurs affichent la paire avant ; le limiteur couvre tous les canaux de sortie.": "Meters show the front pair; the limiter covers all output channels."
 }

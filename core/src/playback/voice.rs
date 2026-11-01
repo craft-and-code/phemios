@@ -19,9 +19,10 @@ pub(super) struct Voice {
     pub token: usize,
     pub independent: bool,
     pub output_rate: u32,
+    pub output_layout: aede_audio::dsp::ChannelLayout,
     pub format: Option<protocol::Format>,
-    pub raw: VecDeque<[f32; 2]>,
-    pub frames: VecDeque<[f32; 2]>,
+    pub raw: VecDeque<[f32; 8]>,
+    pub frames: VecDeque<[f32; 8]>,
     pub source_ended: bool,
     pub started_processing: bool,
     pub sealed: bool,
@@ -92,6 +93,7 @@ impl Voice {
             token,
             independent: output.3,
             output_rate: output.0,
+            output_layout: aede_audio::dsp::ChannelLayout::STEREO,
             format: None,
             raw: VecDeque::new(),
             frames: VecDeque::new(),
@@ -195,6 +197,22 @@ impl Voice {
         self.ended |= part.complete;
         Ok(())
     }
+    pub fn changes_speakers(&self, next: &Self) -> bool {
+        match (&self.format, &next.format) {
+            (Some(a), Some(b)) => (a.channels > 2 || b.channels > 2) && a.layout != b.layout,
+            _ => false,
+        }
+    }
+    pub fn take_raw(&mut self) -> Result<Vec<[f32; 8]>, String> {
+        let mapper = aede_audio::playback::SpeakerMapper::new(
+            self.format.as_ref().ok_or("Missing source format.")?.layout,
+            self.output_layout,
+        )?;
+        self.raw
+            .drain(..self.raw.len().min(1024))
+            .map(|frame| mapper.frame(frame))
+            .collect()
+    }
     pub fn process_own(&mut self) -> Result<(), String> {
         if self.format.is_none()
             || self.failure.is_some()
@@ -219,7 +237,7 @@ impl Voice {
             self.started_processing = true;
         }
         if !self.raw.is_empty() {
-            let raw: Vec<_> = self.raw.drain(..self.raw.len().min(1024)).collect();
+            let raw = self.take_raw()?;
             parts.extend(p.push(&raw)?);
         }
         if self.raw.is_empty() && self.source_ended {

@@ -7,6 +7,18 @@ pub(super) fn prepare_post(
 ) -> Result<Option<super::super::post_processing::Post>, String> {
     super::super::post_processing::Post::for_profile(rate, settings, volume)
 }
+/// Input closes only once every final filter frame has reached the callback queue.
+pub(super) fn signal_end(
+    signals: &super::super::output::Signals,
+    sent: u64,
+    delivered: u64,
+    post: Option<&super::super::post_processing::Post>,
+) {
+    signals.finished.store(
+        delivered == sent && post.is_none_or(|p| p.buffered() == 0),
+        Ordering::Release,
+    );
+}
 impl Mixer<'_> {
     pub(super) fn captured_settings(
         &self,

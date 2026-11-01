@@ -29,13 +29,17 @@ mod output {
             let mut transport = super::transport::Transport::new(rate, Arc::default());
             let mut samples = [0_f32; BLOCK * 2];
             for _ in 0..rate / 10 {
-                producer.push([0.123, -0.123]).unwrap();
+                producer
+                    .push([0.123, -0.123, 0., 0., 0., 0., 0., 0.])
+                    .unwrap();
             }
             let mut elapsed = Duration::ZERO;
             let mut maximum = Duration::ZERO;
             for _ in 0..blocks {
                 for _ in 0..BLOCK {
-                    producer.push(black_box([0.123, -0.123])).unwrap();
+                    producer
+                        .push(black_box([0.123, -0.123, 0., 0., 0., 0., 0., 0.]))
+                        .unwrap();
                 }
                 let start = Instant::now();
                 render(

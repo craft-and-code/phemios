@@ -12,6 +12,7 @@ fn clock() -> Clock {
 }
 fn format(sha256: bool, epoch: u64) -> protocol::Format {
     protocol::Format {
+        layout: aede_audio::dsp::ChannelLayout::STEREO,
         pcm_peak: None,
         normalization_reference_lufs: None,
         sha256,

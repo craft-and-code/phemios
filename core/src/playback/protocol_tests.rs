@@ -305,3 +305,17 @@ fn source_programme_boundary_excludes_tails_and_refuses_foreign_or_impossible_co
         None
     );
 }
+
+#[test]
+fn native_pcm_requires_explicit_matching_speaker_positions() {
+    let mut response = json!({"type":"format","encoding":"f32le","track":"track:seven","sample_rate":48000,"channels":8,"channel_mask":0x63f,"epoch":0,"position_ms":0,"duration_ms":100});
+    let format = format(&response, "track:seven", 48000).unwrap();
+    assert_eq!(format.layout, aede_audio::dsp::ChannelLayout::Mask(0x63f));
+    let values = [0.01_f32, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08];
+    let bytes: Vec<_> = values.into_iter().flat_map(f32::to_le_bytes).collect();
+    assert_eq!(pcm_bus(&bytes, 8, false).unwrap(), vec![values]);
+    for mask in [Value::Null, json!(3), json!(0x100000ff_u32)] {
+        response["channel_mask"] = mask;
+        assert!(super::format(&response, "track:seven", 48000).is_err());
+    }
+}

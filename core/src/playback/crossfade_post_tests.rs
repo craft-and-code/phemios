@@ -6,7 +6,44 @@ fn a_modern_neutral_profile_still_has_final_protection_volume_and_observations()
     let mut post = prepare_post(&profile, 48000, 0.5)
         .unwrap()
         .expect("modern output stage");
-    post.push([0.25, -0.25], 0.5).unwrap();
-    assert_eq!(post.pop(), Some([0.125, -0.125]));
+    post.push(
+        crate::playback::bus_test_support::stereo([0.25, -0.25]),
+        0.5,
+    )
+    .unwrap();
+    assert_eq!(
+        post.pop(),
+        Some(crate::playback::bus_test_support::stereo([0.125, -0.125]))
+    );
     assert_eq!(post.diagnostics().input_frames, 1);
+}
+
+#[test]
+fn final_multichannel_filter_frames_must_reach_the_callback_before_input_closes() {
+    let mut profile = super::super::super::dsp_settings::DspSettings::neutral();
+    profile.effects.ceiling_db = Some(-1.);
+    profile.effects.impulse = Some(std::sync::Arc::new(
+        aede_audio::dsp::effects::Impulse::new(48000, 1, &[0.5, 0.25, 0.125]).unwrap(),
+    ));
+    let mut post = super::super::super::post_processing::Post::for_channels(48000, 8, &profile, 1.)
+        .unwrap()
+        .unwrap();
+    for _ in 0..100 {
+        post.push([0.1; 8], 1.).unwrap();
+    }
+    let tail = post.finish().unwrap() as u64;
+    let sent = 100 + tail;
+    let signals = super::super::super::output::Signals::default();
+    signal_end(&signals, sent, 0, Some(&post));
+    assert!(!signals.finished.load(Ordering::Acquire));
+    assert!(post.pop().is_some());
+    signal_end(&signals, sent, 1, Some(&post));
+    assert!(!signals.finished.load(Ordering::Acquire));
+    let mut delivered = 1;
+    while post.pop().is_some() {
+        delivered += 1;
+    }
+    assert_eq!(delivered, sent);
+    signal_end(&signals, sent, delivered, Some(&post));
+    assert!(signals.finished.load(Ordering::Acquire));
 }
