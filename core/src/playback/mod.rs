@@ -5,7 +5,6 @@ mod cd_authority;
 mod cd_reader;
 mod cd_stream;
 mod cd_waveform;
-mod conversion;
 mod crossfade;
 mod crossfade_feedback;
 mod crossfade_integrity;

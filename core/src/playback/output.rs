@@ -1,7 +1,7 @@
 #[path = "output_transition.rs"]
 mod transition;
-use super::conversion::DeviceSample;
 use aede_audio::ring::{Consumer, Producer, RingBuffer};
+use aede_audio::{device_samples::DeviceSample, dsp::QuantizationMode};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, SampleFormat, StreamConfig, SupportedStreamConfig};
 use serde_json::{Value, json};
@@ -130,7 +130,13 @@ fn render<T: DeviceSample>(
         audio: false,
         silent_tail: false,
     };
-    let gain = if signals.processed.load(Ordering::Acquire) {
+    let processed = signals.processed.load(Ordering::Acquire);
+    transport.quantizer.set_mode(if processed {
+        QuantizationMode::Tpdf
+    } else {
+        QuantizationMode::PreserveExact
+    });
+    let gain = if processed {
         1.
     } else {
         f32::from_bits(signals.volume.load(Ordering::Relaxed))

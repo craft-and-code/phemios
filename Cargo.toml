@@ -9,8 +9,8 @@ rust-version = "1.90"
 license = "MPL-2.0"
 [workspace.dependencies]
 # Reproducible release/check pin; native development switches both crates to ../aede.
-aede-audio = { git = "https://github.com/craft-and-code/aede", rev = "53bbda1bace49d457abb73b86881b23a6cfd5414", default-features = false }
-aede-autoeq = { git = "https://github.com/craft-and-code/aede", rev = "53bbda1bace49d457abb73b86881b23a6cfd5414", default-features = false }
+aede-audio = { git = "https://github.com/craft-and-code/aede", rev = "2df76bcf964dcde55d64967d77d5f6be33a1a14b", default-features = false }
+aede-autoeq = { git = "https://github.com/craft-and-code/aede", rev = "2df76bcf964dcde55d64967d77d5f6be33a1a14b", default-features = false }
 
 [profile.release]
 opt-level = 3

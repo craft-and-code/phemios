@@ -849,3 +849,41 @@ fn eight_channel_callback_keeps_order_and_consumes_frames_once() {
     assert_eq!(consumed.load(Ordering::Acquire), 1);
     assert_eq!(signals.underrun_frames.load(Ordering::Acquire), 0);
 }
+
+#[test]
+fn processed_integer_callback_uses_the_shared_final_policy_after_one_volume_application() {
+    let frames = 1000;
+    let (mut producer, mut consumer) = RingBuffer::new(frames + 1);
+    for _ in 0..frames {
+        producer
+            .push(crate::playback::bus_test_support::stereo([0.125, -0.125]))
+            .unwrap();
+    }
+    let signals = completed_signals();
+    signals.paused.store(false, Ordering::Release);
+    signals.processed.store(true, Ordering::Release);
+    signals.volume.store(0.25_f32.to_bits(), Ordering::Relaxed);
+    let mut transport = super::super::transport::Transport::new(48000, Arc::default());
+    let mut spectrum = super::super::spectrum::Spectrum::new(48000);
+    let count = AtomicU64::new(0);
+    let mut actual = vec![0_i16; frames * 2];
+    render(
+        &mut actual,
+        2,
+        &mut consumer,
+        &signals,
+        &count,
+        &mut spectrum,
+        &mut transport,
+    );
+    let mut reference = aede_audio::dsp::TpdfQuantizer::new();
+    let expected: Vec<_> = (0..frames)
+        .flat_map(|_| [reference.i16(0.125), reference.i16(-0.125)])
+        .collect();
+    assert_eq!(actual, expected);
+    assert_eq!(
+        transport.quantizer.stats().quantized_samples,
+        (frames * 2) as u64
+    );
+    assert_eq!(count.load(Ordering::Acquire), frames as u64);
+}

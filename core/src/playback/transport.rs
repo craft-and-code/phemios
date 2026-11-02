@@ -2,7 +2,7 @@
 pub(super) use aede_audio::transport::Reset;
 pub(super) struct Transport {
     inner: aede_audio::transport::ChannelTransport<8>,
-    pub quantizer: aede_audio::dsp::TpdfQuantizer,
+    pub quantizer: aede_audio::dsp::OutputQuantizer,
 }
 impl Transport {
     pub fn with_reserve_frames(mut self, frames: usize) -> Result<Self, String> {
