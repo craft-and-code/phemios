@@ -281,6 +281,7 @@ export function createJobs(
     kind: "analyze" | "spectrum" | "lyrics" | "check",
     release: string,
     force: boolean,
+    skipFiles: readonly string[] = [],
   ) {
     if (disposed) throw new Error(t("Session invalide."));
     setDiagnostic(undefined);
@@ -303,11 +304,13 @@ export function createJobs(
       if (!context.current()) throw new Error(t("Session invalide."));
       if (!info.capabilities?.includes("album_decode_results"))
         throw new Error(t("Mettez à jour puis redémarrez Aède pour tester cet album."));
+      if (skipFiles.length && !info.capabilities?.includes("album_decode_resume"))
+        throw new Error(t("Mettez à jour puis redémarrez Aède pour reprendre ce test."));
       const result = await requestAede<{ task_id: number; status: "queued" }>(
         "/api/admin/v1/check",
         {},
         "POST",
-        { release },
+        { release, ...(skipFiles.length ? { skip_files: [...skipFiles] } : {}) },
         source,
         identity,
       );

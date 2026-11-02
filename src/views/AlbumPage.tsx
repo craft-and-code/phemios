@@ -1,3 +1,4 @@
+import { referenceSource } from "../library/sources";
 import { AlbumDspSettings } from "../components/AlbumDspSettings";
 import { supportsAlbumVisibility } from "../library/album-visibility";
 import { AlbumTrackVisibility } from "../components/AlbumTrackVisibility";
@@ -58,7 +59,8 @@ export function AlbumPage(props: {
     session: () => library.sessionFor(props.album.reference),
     paths: () => (tracks() ?? []).map((track) => integrityPath(track.reference) ?? ""),
     jobs: library.tasks.jobs,
-    start: (release) => library.tasks.start("check", release, true),
+    revision: () => library.publicSnapshot(referenceSource(props.album.reference)),
+    start: (release, skipFiles) => library.tasks.start("check", release, true, skipFiles),
     cancel: (id, source) => library.tasks.cancel(id, source),
   });
   const discs = createMemo(() => discGroups(tracks() ?? []));

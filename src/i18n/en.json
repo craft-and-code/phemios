@@ -2833,5 +2833,6 @@
   "Aucun élément noté dans cette sélection.": "No rated items in this selection.",
   "Chargement des titres notés…": "Loading rated tracks…",
   "Note indisponible": "Rating unavailable",
-  "Note : {0} sur 5": "Rating: {0} out of 5"
+  "Note : {0} sur 5": "Rating: {0} out of 5",
+  "Mettez à jour puis redémarrez Aède pour reprendre ce test.": "Update and restart Aède to resume this test."
 }

@@ -37,16 +37,18 @@ function setup(start = vi.fn(async () => 7)) {
     const [session, setSession] = createSignal<AccountSession | undefined>(owner),
       [release, setRelease] = createSignal("release:fixture"),
       [jobs, setJobs] = createSignal<Job[]>([]),
+      [revision, setRevision] = createSignal(0),
       cancel = vi.fn(async () => {});
     const integrity = createAlbumIntegrity({
       release,
       session,
       jobs,
       paths: () => paths,
+      revision,
       start,
       cancel,
     });
-    return { integrity, setSession, setRelease, setJobs, start, cancel };
+    return { integrity, setSession, setRelease, setJobs, setRevision, start, cancel };
   });
 }
 const complete = (): Job => ({
@@ -389,4 +391,92 @@ it("requires the current admin owner to cancel even while old task rows remain a
   expect(view.integrity.canCancel()).toBe(false);
   await view.integrity.cancel();
   expect(view.cancel).not.toHaveBeenCalled();
+});
+
+it("resumes an interrupted check after completed files without persisting its verdicts", async () => {
+  let next = 7;
+  const start = vi.fn(async () => next++);
+  const view = setup(start);
+  await view.integrity.start();
+  const partial = {
+    ...report(),
+    stderr: "",
+    exit_code: 0,
+    stdout: JSON.stringify({
+      version: 1,
+      files: [{ path: paths[0], status: "ok", verifier: "Rust" }],
+    }),
+  };
+  view.setJobs([{ ...complete(), status: "cancelled", partial_result: partial }]);
+  const verified = view.integrity.result(paths[0]);
+  await view.integrity.start();
+  expect(start).toHaveBeenLastCalledWith("release:fixture", [paths[0]]);
+  expect(view.integrity.result(paths[0])).toBe(verified);
+  const remaining = {
+    ...report(),
+    stdout: JSON.stringify({ version: 1, files: JSON.parse(report().stdout).files.slice(1) }),
+  };
+  view.setJobs([{ ...complete(), task_id: 8, result: remaining }]);
+  expect(view.integrity.error()).toBe("");
+  expect(view.integrity.result(paths[0])).toBe(verified);
+  expect(view.integrity.result(paths[2])?.status).toBe("ko");
+  await view.integrity.start();
+  expect(start).toHaveBeenLastCalledWith("release:fixture", []);
+  expect(view.integrity.result(paths[0])).toBeUndefined();
+});
+it("does not resume verdicts after an invalid snapshot or an owner change", async () => {
+  const view = setup();
+  await view.integrity.start();
+  view.setJobs([
+    {
+      ...complete(),
+      status: "cancelled",
+      partial_result: { ...report(), output_truncated: true },
+    },
+  ]);
+  await view.integrity.start();
+  expect(view.start).toHaveBeenLastCalledWith("release:fixture", []);
+  view.setSession({ ...owner, account: { ...owner.account, id: "other" } });
+  view.setJobs([]);
+  await view.integrity.start();
+  expect(view.start).toHaveBeenLastCalledWith("release:fixture", []);
+});
+
+it("retains completed verdicts across several interruptions and a refused resume", async () => {
+  let next = 7;
+  const start = vi.fn(async () => next++);
+  const view = setup(start);
+  const partial = (index: number) => ({
+    exit_code: 0,
+    output_truncated: false,
+    stderr: "",
+    stdout: JSON.stringify({
+      version: 1,
+      files: [{ path: paths[index], status: index === 0 ? "ok" : "no_hash", verifier: "Rust" }],
+    }),
+  });
+  await view.integrity.start();
+  view.setJobs([{ ...complete(), status: "cancelled", partial_result: partial(0) }]);
+  start.mockRejectedValueOnce(new Error("Temporary admission failure"));
+  await view.integrity.start();
+  expect(view.integrity.result(paths[0])?.status).toBe("ok");
+  await view.integrity.start();
+  expect(start).toHaveBeenLastCalledWith("release:fixture", [paths[0]]);
+  view.setJobs([{ ...complete(), task_id: 8, status: "cancelled", partial_result: partial(1) }]);
+  expect(view.integrity.result(paths[0])?.status).toBe("ok");
+  expect(view.integrity.result(paths[1])?.status).toBe("no_hash");
+  await view.integrity.start();
+  expect(start).toHaveBeenLastCalledWith("release:fixture", paths.slice(0, 2));
+});
+it("invalidates a cancelled check when the catalogue is refreshed", async () => {
+  const view = setup();
+  await view.integrity.start();
+  view.setJobs([
+    { ...complete(), status: "cancelled", partial_result: { ...report(), stderr: "" } },
+  ]);
+  expect(view.integrity.result(paths[0])?.status).toBe("ok");
+  view.setRevision(1);
+  expect(view.integrity.result(paths[0])).toBeUndefined();
+  await view.integrity.start();
+  expect(view.start).toHaveBeenLastCalledWith("release:fixture", []);
 });

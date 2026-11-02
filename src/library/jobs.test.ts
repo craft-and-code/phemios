@@ -276,3 +276,37 @@ it("refuses a legacy text-only decode server before submitting an integrity chec
   await expect(tasks.start("check", "release:fixture", true)).rejects.toThrow("Mettez à jour");
   expect(request.mock.calls.every((call) => call[2] === "GET")).toBe(true);
 });
+
+it("submits only explicit completed-file skips to a resume-capable check engine", async () => {
+  const owner = { account: { role: "admin" } } as import("./server").AccountSession;
+  request.mockImplementation(async (path) =>
+    path === "/api/v1/status"
+      ? { capabilities: ["album_decode_results", "album_decode_resume"] }
+      : { task_id: 9, status: "queued" },
+  );
+  const tasks = createRoot((end) => {
+    dispose = end;
+    return createJobs(() => true, { session: () => owner, changed: async () => {} });
+  });
+  await tasks.start("check", "release:fixture", true, ["/music/one.flac"]);
+  expect(request).toHaveBeenCalledWith(
+    "/api/admin/v1/check",
+    {},
+    "POST",
+    { release: "release:fixture", skip_files: ["/music/one.flac"] },
+    "server",
+    owner,
+  );
+});
+it("refuses resume against an older engine without silently restarting", async () => {
+  const owner = { account: { role: "admin" } } as import("./server").AccountSession;
+  request.mockResolvedValue({ capabilities: ["album_decode_results"] });
+  const tasks = createRoot((end) => {
+    dispose = end;
+    return createJobs(() => true, { session: () => owner, changed: async () => {} });
+  });
+  await expect(tasks.start("check", "release:fixture", true, ["/music/one.flac"])).rejects.toThrow(
+    "Mettez à jour",
+  );
+  expect(request.mock.calls.every((call) => call[2] === "GET")).toBe(true);
+});
