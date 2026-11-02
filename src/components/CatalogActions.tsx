@@ -7,7 +7,7 @@ export function CatalogActions(props: {
   reverse: boolean;
   compact: boolean;
   coverFlow?: boolean;
-  onReverse: () => void;
+  onReverse?: (() => void) | undefined;
   onCompact: () => void;
   onGrid?: (() => void) | undefined;
   onCoverFlow?: (() => void) | undefined;
@@ -16,16 +16,18 @@ export function CatalogActions(props: {
 }) {
   return (
     <div class="catalog-actions">
-      <button
-        type="button"
-        class="icon-button"
-        aria-label={props.reverseLabel ?? t("Inverser l’ordre alphabétique")}
-        title={props.reverseLabel ?? t("Inverser l’ordre alphabétique")}
-        aria-pressed={props.reverse}
-        onClick={props.onReverse}
-      >
-        <Icon name="sort" />
-      </button>
+      <Show when={props.onReverse}>
+        <button
+          type="button"
+          class="icon-button"
+          aria-label={props.reverseLabel ?? t("Inverser l’ordre alphabétique")}
+          title={props.reverseLabel ?? t("Inverser l’ordre alphabétique")}
+          aria-pressed={props.reverse}
+          onClick={() => props.onReverse?.()}
+        >
+          <Icon name="sort" />
+        </button>
+      </Show>
       <Show
         when={props.presentations}
         fallback={

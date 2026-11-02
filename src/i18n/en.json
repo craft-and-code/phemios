@@ -2823,5 +2823,15 @@
   "Associer l’EQ/gain à cet album": "Bind EQ/gain to this album",
   "Copier le profil d’album enregistré dans la bibliothèque": "Copy the saved album profile into the library",
   "Confirmer le retour au profil habituel": "Confirm returning to the usual profile",
-  "Revenir au profil habituel": "Return to the usual profile"
+  "Revenir au profil habituel": "Return to the usual profile",
+  "Afficher": "Show",
+  "Type d’élément noté": "Rated item type",
+  "Tout": "All",
+  "Titres": "Tracks",
+  "Aucun titre noté dans cette sélection.": "No rated track in this selection.",
+  "Aucun artiste noté dans cette sélection.": "No rated artist in this selection.",
+  "Aucun élément noté dans cette sélection.": "No rated items in this selection.",
+  "Chargement des titres notés…": "Loading rated tracks…",
+  "Note indisponible": "Rating unavailable",
+  "Note : {0} sur 5": "Rating: {0} out of 5"
 }

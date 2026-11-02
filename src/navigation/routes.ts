@@ -46,7 +46,7 @@ export const sections: readonly { id: Section; label: string; symbol: string }[]
   { id: "labels", label: t("Labels"), symbol: "label" },
   { id: "moods", label: t("Ambiances"), symbol: "moods" },
   { id: "favourites", label: t("Favoris"), symbol: "heart" },
-  { id: "rated", label: t("Albums notés"), symbol: "star" },
+  { id: "rated", label: t("Notes"), symbol: "star" },
   { id: "tags", label: t("Tags"), symbol: "tags" },
   { id: "collections", label: t("Collections"), symbol: "library" },
   { id: "history", label: t("Historique"), symbol: "history" },

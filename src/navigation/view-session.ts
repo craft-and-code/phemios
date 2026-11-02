@@ -15,6 +15,7 @@ export interface ViewControls {
   favouritesCompact: boolean;
   favouritesFlow: boolean;
   collectionsReverse: boolean;
+  ratedKind: "all" | "albums" | "tracks" | "artists";
   ratedReverse: boolean;
   ratedCompact: boolean;
   ratedMinimum: number;
@@ -44,6 +45,7 @@ export function createViewSession() {
     favouritesCompact: false,
     favouritesFlow: false,
     collectionsReverse: false,
+    ratedKind: "all",
     ratedReverse: false,
     ratedCompact: false,
     ratedMinimum: 1,

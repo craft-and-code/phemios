@@ -57,3 +57,13 @@ it("starts a new App with defaults, without sharing mutable state between sessio
   expect(next.control("collectionsReverse")[0]()).toBe(false);
   expect(next.control("analysisSort")[0]()).toEqual({ column: "missing", direction: "desc" });
 });
+
+it("retains the selected rating entity type without changing the saved star range", () => {
+  const session = createViewSession();
+  session.control("ratedMinimum")[1](3);
+  session.control("ratedKind")[1]("tracks");
+  expect(session.control("ratedKind")[0]()).toBe("tracks");
+  expect(session.control("ratedMinimum")[0]()).toBe(3);
+  expect(session.control("ratedMaximum")[0]()).toBe(5);
+  expect(createViewSession().control("ratedKind")[0]()).toBe("all");
+});

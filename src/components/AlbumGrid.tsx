@@ -18,7 +18,6 @@ export function AlbumGrid(props: {
   chronological?: boolean;
   emptyIcon?: string;
   rating?: (album: Album) => number;
-  ratingFromArtist?: (album: Album) => boolean;
 }) {
   const entries = () =>
     albumEntries(props.albums, props.missing, props.chronological, props.reverse);
@@ -47,7 +46,6 @@ export function AlbumGrid(props: {
                     compact={props.compact}
                     unplayed={props.unplayed?.(album)}
                     rating={props.rating?.(album)}
-                    ratingFromArtist={props.ratingFromArtist?.(album)}
                   />
                 }
               >

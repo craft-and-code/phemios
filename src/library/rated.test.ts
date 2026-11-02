@@ -42,3 +42,61 @@ it("combines rated albums and principal artist albums without inheriting personn
   expect(ratedAlbums(albums, annotations, 5, 5)).toEqual([albums[0]]);
   expect(ratedAlbums(albums, annotations, 4, 2)).toEqual([]);
 });
+
+it("distinguishes a direct album rating from a stronger principal-artist rating", async () => {
+  const { albumRatingFromArtist } = await import("./rated");
+  const album = {
+    reference: "release:a",
+    artist: "artist:a",
+    title: "A",
+    year: null,
+    compilation: false,
+    tags: [],
+  };
+  const annotation = (reference: string, rating: number): Annotation => ({
+    reference,
+    rating,
+    loved: false,
+    tags: [],
+    note: null,
+  });
+  expect(albumRatingFromArtist(album, { "artist:a": annotation("artist:a", 4) })).toBe(true);
+  expect(
+    albumRatingFromArtist(album, {
+      "artist:a": annotation("artist:a", 4),
+      "release:a": annotation("release:a", 4),
+    }),
+  ).toBe(false);
+  expect(
+    albumRatingFromArtist({ ...album, artist: null }, { "artist:a": annotation("artist:a", 5) }),
+  ).toBe(false);
+});
+it("lists directly rated artists without borrowing an album's rating", async () => {
+  const { ratedArtists } = await import("./rated");
+  const rows = [
+    { reference: "artist:a", name: "A" },
+    { reference: "artist:b", name: "B" },
+  ];
+  const value = (reference: string, rating: number): Annotation => ({
+    reference,
+    rating,
+    loved: false,
+    tags: [],
+    note: null,
+  });
+  expect(
+    ratedArtists(
+      rows,
+      { "artist:a": value("artist:a", 3), "release:b": value("release:b", 5) },
+      2,
+      4,
+    ),
+  ).toEqual([rows[0]]);
+});
+it("keeps track ratings owner-query scoped and search text literal", async () => {
+  const { ratedTrackExpression } = await import("./rated");
+  expect(ratedTrackExpression("Live OR rating:1", 2, 4)).toBe(
+    'rating:>=2 rating:<=4 "Live OR rating:1"',
+  );
+  expect(ratedTrackExpression("  ", 1, 5)).toBe("rating:>=1 rating:<=5");
+});

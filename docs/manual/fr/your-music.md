@@ -8,6 +8,12 @@ Le cœur et les étoiles enregistrent directement la modification. Recliquez sur
 
 Entrée crée un tag. Vous pouvez saisir plusieurs tags séparés par des virgules, puis appuyer sur Entrée. La virgule seule ne valide rien. La croix d’une pastille la retire. Les tags existants servent à l’autocomplétion ; Paramètres → Tags permet de gérer ce vocabulaire. Les notes disposent d’une mise en forme visuelle et d’un téléchargement quand elles contiennent du texte.
 
+## Retrouver les éléments notés
+
+L’entrée **Notes** du menu affiche **Tout** par défaut : les titres notés d’abord, puis les albums et artistes. Vous pouvez choisir **Albums**, **Titres** ou **Artistes**, puis filtrer entre une note minimale et une note maximale. La recherche en haut de l’application affine cette sélection. Le choix du type conserve les limites d’étoiles.
+
+Chaque carte indique son type à côté de sa note. Pour les albums, une note plus élevée attribuée à l’artiste principal peut être héritée : la carte reste identifiée comme **Album**. Les titres et les artistes affichent uniquement leur propre note. Ouvrez leur fiche pour la modifier. Les titres sont paginés par 50 dans l’ordre du catalogue.
+
 ## Créer une collection qui évolue
 
 Dans les vues proposant cette action, affinez les critères puis cliquez sur l’icône de création de collection et donnez un nom. La collection conserve les critères : les futurs albums correspondants pourront la rejoindre.

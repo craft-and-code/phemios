@@ -8,6 +8,12 @@ The heart and stars save immediately. Click the same rating again to clear it. T
 
 Enter creates a tag. Type several comma-separated tags and press Enter to create them together; a comma alone does not submit. A pill’s cross removes it. Existing tags provide autocomplete; Settings → Tags manages this vocabulary. Notes have visual formatting and a download action when text exists.
 
+## Find rated items
+
+The **Ratings** menu entry defaults to **All**, showing rated tracks first, followed by albums and artists. Choose **Albums**, **Tracks** or **Artists** to narrow it, with minimum and maximum star filters. The application’s search field narrows that selection. Changing the item type preserves the star bounds.
+
+Each card identifies its type beside its rating. Albums can inherit a higher score from their principal artist; the card remains identified as **Album**. Tracks and artists use only their own rating. Open the relevant detail page to edit it. Tracks are paged by 50 in catalogue order.
+
 ## Create a collection that evolves
 
 In views offering the action, refine criteria, click Create collection and choose a name. The collection retains criteria, allowing matching future albums to join.

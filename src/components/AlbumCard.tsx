@@ -1,3 +1,4 @@
+import { RatingSummary } from "./RatingSummary";
 import { Show } from "solid-js";
 import { t } from "../i18n";
 import type { Album } from "../library/types";
@@ -11,7 +12,6 @@ export function AlbumCard(props: {
   compact?: boolean | undefined;
   unplayed?: boolean | undefined;
   rating?: number | undefined;
-  ratingFromArtist?: boolean | undefined;
 }) {
   const href = () => `#/album/${encodeURIComponent(props.album.reference)}`;
   return (
@@ -23,10 +23,7 @@ export function AlbumCard(props: {
       source={<SourceBadge reference={props.album.reference} />}
       rating={
         <Show when={props.rating !== undefined}>
-          <small class="card-rating">
-            <Show when={props.ratingFromArtist}>{t("Artiste")} · </Show>
-            {"★".repeat(props.rating ?? 0)}
-          </small>
+          <RatingSummary kind="album" value={props.rating} />
         </Show>
       }
       actions={
