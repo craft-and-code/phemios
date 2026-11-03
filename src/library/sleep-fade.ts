@@ -7,11 +7,11 @@ export function mediaSleepTarget(port: {
 }): SleepTarget {
   return {
     fade: async (duration, signal) => {
-      const start = Date.now();
+      const start = performance.now();
       try {
         while (true) {
           if (signal.aborted || !port.current()) throw new DOMException("Cancelled", "AbortError");
-          const factor = Math.max(0, 1 - (Date.now() - start) / duration);
+          const factor = Math.max(0, 1 - (performance.now() - start) / duration);
           port.gain(factor);
           if (factor === 0) {
             port.pause();

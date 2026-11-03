@@ -18,7 +18,7 @@ export function createSleepTimer(options: {
   unavailable?: () => string;
   now?: () => number;
 }) {
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (() => Math.floor(performance.now()));
   const [phase, setPhase] = createSignal<SleepTimerView["phase"]>("idle"),
     [remainingMs, setRemaining] = createSignal(0),
     [error, setError] = createSignal("");
@@ -45,6 +45,7 @@ export function createSleepTimer(options: {
     if (phase() !== "idle") timer = setTimeout(tick, 250);
   }
   async function expire(ticket: number) {
+    setError("");
     try {
       const target = options.target();
       if (!target) {

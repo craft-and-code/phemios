@@ -77,7 +77,7 @@ export function nativeSleepTarget(
       if (!(await player.action("sleep_fade", 10000)))
         throw new Error(player.error() || t("Le fondu de minuterie n’a pas pu démarrer."));
       const token = player.state().sleep_token,
-        deadline = Date.now() + 15000;
+        deadline = performance.now() + 15000;
       let paused = false;
       try {
         while (true) {
@@ -90,7 +90,7 @@ export function nativeSleepTarget(
           }
           if (!state.sleep_fading || state.status !== "playing")
             throw new DOMException("Cancelled", "AbortError");
-          if (Date.now() > deadline)
+          if (performance.now() > deadline)
             throw new Error(t("La mise en pause après le fondu n’a pas été confirmée."));
           await new Promise((resolve) => setTimeout(resolve, 50));
         }

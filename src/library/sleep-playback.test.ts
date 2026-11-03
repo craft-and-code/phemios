@@ -8,7 +8,7 @@ vi.mock("../platform/desktop", () => ({
   getRuntimeInfo: vi.fn(),
 }));
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ toFake: ["Date", "performance", "setTimeout", "clearTimeout"] });
   vi.setSystemTime(0);
 });
 afterEach(() => {
@@ -69,6 +69,17 @@ it("an unconfirmed native fade is visibly retired after the bounded wait", async
     pending = nativeSleepTarget(player).fade(10000, new AbortController().signal);
   const failed = expect(pending).rejects.toThrow("confirmée");
   await vi.advanceTimersByTimeAsync(15100);
+  await failed;
+  expect(playbackControl).toHaveBeenCalledExactlyOnceWith("sleep_cancel", 7);
+});
+
+it("bounds native pause confirmation even if the wall clock moves backwards", async () => {
+  const player = fixture(),
+    pending = nativeSleepTarget(player).fade(10000, new AbortController().signal);
+  const failed = expect(pending).rejects.toThrow("confirmée");
+  await vi.advanceTimersByTimeAsync(1000);
+  vi.setSystemTime(-86400000);
+  await vi.advanceTimersByTimeAsync(14100);
   await failed;
   expect(playbackControl).toHaveBeenCalledExactlyOnceWith("sleep_cancel", 7);
 });

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createSleepTimer, type SleepTarget } from "./sleep-timer";
 let dispose = () => {};
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ toFake: ["Date", "performance", "setTimeout", "clearTimeout"] });
   vi.setSystemTime(0);
 });
 afterEach(() => {
@@ -100,4 +100,30 @@ it("cancel and disposal retire outstanding timers, with explicit unavailable err
   active.start("1");
   dispose();
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each([-86400000, 86400000])(
+  "keeps elapsed sleep duration when wall time jumps by %s ms",
+  async (jump) => {
+    const fade = vi.fn(async () => {}),
+      timer = fixture({ fade });
+    expect(timer.start("1")).toBe(true);
+    await vi.advanceTimersByTimeAsync(10000);
+    vi.setSystemTime(Date.now() + jump);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(timer.remainingMs()).toBe(49750);
+    expect(fade).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(49750);
+    expect(fade).toHaveBeenCalledOnce();
+  },
+);
+
+it("retires an invalid replacement error when the retained timer completes successfully", async () => {
+  const timer = fixture({ fade: async () => {} });
+  expect(timer.start("1")).toBe(true);
+  expect(timer.start("invalid")).toBe(false);
+  expect(timer.error()).not.toBe("");
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(timer.phase()).toBe("idle");
+  expect(timer.error()).toBe("");
 });

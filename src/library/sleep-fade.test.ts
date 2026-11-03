@@ -56,3 +56,25 @@ it("replacing the voice retires the envelope without touching the new audio", as
   expect(gain).toHaveBeenCalledTimes(count);
   expect(pause).not.toHaveBeenCalled();
 });
+
+it.each([-86400000, 86400000])(
+  "keeps the media fade duration when wall time jumps by %s ms",
+  async (jump) => {
+    vi.useFakeTimers({ toFake: ["Date", "performance", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(100000000);
+    const gain = vi.fn(),
+      pause = vi.fn();
+    const pending = mediaSleepTarget({ current: () => true, gain, pause }).fade(
+      10000,
+      new AbortController().signal,
+    );
+    await vi.advanceTimersByTimeAsync(2500);
+    vi.setSystemTime(Date.now() + jump);
+    await vi.advanceTimersByTimeAsync(25);
+    expect(gain.mock.lastCall?.[0]).toBeCloseTo(0.7475, 6);
+    expect(pause).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(7475);
+    await pending;
+    expect(pause).toHaveBeenCalledOnce();
+  },
+);
