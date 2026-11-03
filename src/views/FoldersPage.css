@@ -1,0 +1,42 @@
+/* The live explorer fills the remaining shell area; standalone stories keep their frame. */
+main:has(> .folders-page) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+main:has(> .folders-page) > :not(.folders-page) {
+  flex-shrink: 0;
+}
+.folders-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.folders-page > :not(.folder-browser) {
+  flex-shrink: 0;
+}
+.folders-page > .folder-browser {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+.folders-page > .folder-browser > .folder-browser-workspace {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.folders-page > .folder-browser > :not(.folder-browser-workspace) {
+  flex-shrink: 0;
+}
+.folders-page > .notice,
+.folders-page > .feedback {
+  margin: 0;
+  padding: 12px;
+}
