@@ -1,3 +1,5 @@
+import { AlarmDialog } from "../components/home-dashboard/AlarmDialog";
+import { LibrarySelectionPicker } from "../components/LibrarySelectionPicker";
 import { createAchievementLoading } from "../library/achievement-loading";
 import { createHomeCalendar } from "../home/calendar";
 import { HomeCalendarDialog } from "../components/HomeCalendarDialog";
@@ -37,6 +39,7 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
   }
   const [projection, setProjection] = createSignal(initialProjection),
     [projectionError, setProjectionError] = createSignal(initialError),
+    [alarmOpen, setAlarmOpen] = createSignal(false),
     [weatherOpen, setWeatherOpen] = createSignal(false),
     [dialogError, setDialogError] = createSignal(""),
     [refreshing, setRefreshing] = createSignal(false);
@@ -188,6 +191,7 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
   createEffect(() => {
     identity();
     setCalendarOpen(false);
+    setAlarmOpen(false);
   });
   const calendar = createHomeCalendar({
     owner: library.session,
@@ -264,6 +268,16 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
   });
   return (
     <section class="page home-page">
+      <Show when={alarmOpen()}>
+        <AlarmDialog
+          picker={(onSelect) => <LibrarySelectionPicker onSelect={onSelect} />}
+          osSupported={library.alarms.osSupported()}
+          osReason={library.alarms.osReason()}
+          error={library.alarms.error()}
+          onCreate={library.alarms.add}
+          onClose={() => setAlarmOpen(false)}
+        />
+      </Show>
       <Show when={calendarOpen()}>
         <HomeCalendarDialog
           sources={calendar.sources()}
@@ -276,6 +290,19 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
         />
       </Show>
       <HomeDashboardView
+        onAlarmCreate={() => setAlarmOpen(true)}
+        alarms={{
+          get items() {
+            return library.alarms.items();
+          },
+          get error() {
+            return library.alarms.error();
+          },
+          get available() {
+            return library.alarms.available() && !library.alarms.pending();
+          },
+          onRemove: library.alarms.remove,
+        }}
         sleepTimer={{
           get phase() {
             return library.sleepTimer.phase();

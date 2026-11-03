@@ -98,7 +98,7 @@ export function HomeCalendarDialog(props: {
           <Show when={props.error}>
             <p role="alert">{props.error}</p>
           </Show>
-          <div class="component-controls">
+          <div class="confirmation-actions">
             <Button
               type="submit"
               disabled={props.busy || !props.canEdit || !name().trim() || !url().trim()}

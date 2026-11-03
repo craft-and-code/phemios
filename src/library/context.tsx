@@ -1,3 +1,4 @@
+import { createAlarmPlayback } from "./alarm-playback";
 import { createPlaybackSleepTimer } from "./sleep-playback";
 import { createWindowPlacement } from "./window-placement";
 import { createListenLater } from "./listen-later";
@@ -68,6 +69,7 @@ import type { Artist, Album } from "./types";
 interface Library {
   externalListening: ReturnType<typeof createExternalListening>;
   sleepTimer: ReturnType<typeof createPlaybackSleepTimer>;
+  alarms: ReturnType<typeof createAlarmPlayback>;
   displayAwake: ReturnType<typeof createDisplayAwake>;
   parental: ReturnType<typeof createParentalAccess>;
   queueLyrics: ReturnType<typeof createQueueLyrics>;
@@ -496,6 +498,16 @@ export function LibraryProvider(props: ParentProps) {
     source: source(),
   }));
   const sleepTimer = createPlaybackSleepTimer({ identity: sleepIdentity, player, radio, podcast });
+  const alarms = createAlarmPlayback({
+    sessionFor: sessionAt,
+    chooseSource: setSource,
+    session,
+    source,
+    albums: () => albums(),
+    player,
+    cancelSleep: sleepTimer.cancel,
+    scannedAt: () => trackSources().find((row) => row.source === source())?.scannedAt,
+  });
   const displayAwake = createDisplayAwake({
     native: isNative(),
     playing: () => anyAudioPlaying(player.state().status, radio.status(), podcast.status()),
@@ -943,6 +955,7 @@ export function LibraryProvider(props: ParentProps) {
     },
     tasks,
     sleepTimer,
+    alarms,
     displayAwake,
     radio,
     podcast,

@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod account_test_support;
 mod aede;
+mod alarms;
 mod analysis_import;
 mod articles;
 mod awake;
@@ -62,6 +63,9 @@ pub fn run() -> Result<(), tauri::Error> {
                     app.path().app_data_dir()?.join("private"),
                 )),
             )));
+            app.manage(std::sync::Arc::new(alarms::Alarms(std::sync::Mutex::new(
+                phemios_core::os_alarms::Store::new(app.path().app_data_dir()?.join("private")),
+            ))));
             let root = app.path().app_data_dir()?.join("cache");
             let source = |path| aede::SourceState {
                 session: std::sync::Arc::new(std::sync::Mutex::new(None)),
@@ -126,6 +130,7 @@ pub fn run() -> Result<(), tauri::Error> {
         })
         .invoke_handler(tauri::generate_handler![
             commands::runtime_info,
+            alarms::alarm_job,
             calendar::calendar_sources,
             calendar::calendar_feed,
             window_placement::window_placement_read,

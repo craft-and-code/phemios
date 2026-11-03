@@ -775,6 +775,7 @@ button:is(:hover, :focus-visible) .activity-glyph > .activity-stop {
 }
 .confirmation-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
 }

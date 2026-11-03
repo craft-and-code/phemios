@@ -38,8 +38,20 @@ export function WidgetCard(props: {
           <div class="home-widget-header-actions">
             <Show when={!props.hidden}>
               <WidgetLimit id={props.id} host={props.host} />
+              <Show when={props.id === "clock" && props.host.onAlarmCreate}>
+                <button
+                  type="button"
+                  class="icon-button quiet home-alarm-toggle"
+                  aria-label={t("Ajouter un réveil")}
+                  title={t("Ajouter un réveil")}
+                  disabled={!props.host.alarms?.available}
+                  onClick={props.host.onAlarmCreate}
+                >
+                  <Icon name="alarm" />
+                </button>
+              </Show>
               <Show when={props.id === "clock" && props.host.sleepTimer}>
-                {(timer) => <SleepTimerControl timer={timer()} />}
+                {(timer) => <SleepTimerControl timer={timer()} identity={props.host.identity} />}
               </Show>
             </Show>
             <Show when={props.editing}>

@@ -16,6 +16,7 @@ export interface RuntimeInfo {
   version: string;
   native: boolean;
   capabilities?: readonly string[];
+  osAlarms?: { supported: boolean; wakeId: string | null; wakeSource?: SourceId | null };
   embedded?: { aede: string; flaccompagnon: string };
 }
 
@@ -610,3 +611,11 @@ export const calendarFeed = (
   owner: import("../library/server").AccountSession,
   id: number,
 ) => nativeCall<string>("calendar_feed", { source, session: owner.nativeSession, id });
+
+/** Only an opaque alarm id and date cross the authenticated native job bridge. */
+export const alarmJob = (
+  source: SourceId,
+  owner: import("../library/server").AccountSession,
+  id: string,
+  at?: number,
+) => nativeCall<void>("alarm_job", { source, session: owner.nativeSession, id, at: at ?? null });

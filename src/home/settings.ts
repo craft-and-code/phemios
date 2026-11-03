@@ -49,7 +49,7 @@ export function homeAvatarUrl(raw: string): string {
 export const homeLocation = parseHomeWeatherLocation;
 /** Unknown fields and malformed saved data stay visible errors rather than being overwritten. */
 export function parseHomeSettings(raw: unknown): HomeSettings {
-  const row = raw as HomeSettings;
+  const row = raw as Omit<HomeSettings, "layout"> & { layout: { id: string; visible: boolean }[] };
   const invalid = () => new Error(t("Réglages de l’accueil invalides."));
   if (
     !row ||
@@ -60,7 +60,7 @@ export function parseHomeSettings(raw: unknown): HomeSettings {
       (k) => !["version", "layout", "limits", "avatarUrl", "location"].includes(k),
     ) ||
     !Array.isArray(row.layout) ||
-    row.layout.length > homeWidgets.length ||
+    row.layout.length > homeWidgets.length + 1 ||
     !row.limits ||
     Object.keys(row.limits).some((k) => !["albums", "tracks", "artists"].includes(k)) ||
     ![5, 10, 20, 25, 50, 100].includes(row.limits.albums) ||
@@ -73,11 +73,13 @@ export function parseHomeSettings(raw: unknown): HomeSettings {
     if (
       !item ||
       Object.keys(item).some((k) => !["id", "visible"].includes(k)) ||
-      !homeWidgets.some((v) => v.id === item.id) ||
+      (!homeWidgets.some((v) => v.id === item.id) && item.id !== "alarms") ||
       typeof item.visible !== "boolean"
     )
       throw invalid();
   }
+  // Retire only the old presentation entry; alarm records live in their separate owner store.
+  const layout = row.layout.filter((item): item is HomeWidgetLayout => item.id !== "alarms");
   // Migrate only the original untouched order; explicitly arranged profiles keep their order and visibility.
   const originalDefault = [
     "profile",
@@ -128,6 +130,7 @@ export function parseHomeSettings(raw: unknown): HomeSettings {
     "genres",
   ];
   const retainedLayout = [
+    homeWidgets.map((v) => v.id),
     homeWidgets.filter((v) => v.id !== "achievements").map((v) => v.id),
     originalDefault,
     topFirstDefault,
@@ -148,14 +151,14 @@ export function parseHomeSettings(raw: unknown): HomeSettings {
     })
     .some(
       (previous) =>
-        row.layout.length === previous.length &&
-        row.layout.every((item, index) => item.id === previous[index]),
+        layout.length === previous.length &&
+        layout.every((item, index) => item.id === previous[index]),
     )
     ? homeWidgets.map(({ id }) => ({
         id,
-        visible: row.layout.find((item) => item.id === id)?.visible ?? true,
+        visible: layout.find((item) => item.id === id)?.visible ?? true,
       }))
-    : row.layout;
+    : layout;
   const next: HomeSettings = {
     version: 1,
     layout: [

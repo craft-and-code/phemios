@@ -15,6 +15,8 @@ import { movesListItem } from "./list-insertion";
 import { reorderHomeWidgets, stepHomeWidget } from "./home-dashboard/layout";
 import { homeInsertion, type HomeInsertion } from "./home-dashboard/insertion";
 import { createHomeTime } from "./home-dashboard/time";
+import { SleepTimerControl } from "./home-dashboard/SleepTimerControl";
+import { AlarmScheduleStatus } from "./home-dashboard/AlarmScheduleStatus";
 import { WidgetCard } from "./home-dashboard/WidgetCard";
 import type { HomeDashboardProps, HomeWidgetId, HomeWidgetLayout } from "./home-dashboard/types";
 import { t } from "../i18n";
@@ -98,6 +100,20 @@ export function HomeDashboardView(props: HomeDashboardProps) {
           <h1>{t("Accueil")}</h1>
         </div>
         <div class="home-dashboard-actions">
+          <div class="home-dashboard-schedules" role="group" aria-label={t("Programmations")}>
+            <Show when={props.sleepTimer}>
+              {(timer) => (
+                <SleepTimerControl
+                  timer={timer()}
+                  identity={props.identity}
+                  presentation="status"
+                />
+              )}
+            </Show>
+            <Show when={props.alarms}>
+              <AlarmScheduleStatus host={props} />
+            </Show>
+          </div>
           <Show when={props.onRefresh}>
             <Button
               icon={<Icon name="refresh" />}

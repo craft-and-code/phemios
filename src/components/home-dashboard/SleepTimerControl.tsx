@@ -1,42 +1,89 @@
-import { createSignal, createUniqueId, onCleanup, onMount, For, Show } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  createUniqueId,
+  onCleanup,
+  onMount,
+  For,
+  Show,
+} from "solid-js";
 import { Portal } from "solid-js/web";
 import { Button } from "../../../packages/ui/Button";
 import { Icon } from "../Icon";
 import { t } from "../../i18n";
 import type { SleepTimerView } from "../../library/sleep-timer";
 import "./SleepTimerControl.css";
-function remaining(milliseconds: number) {
+export function formatSleepRemaining(milliseconds: number) {
   const seconds = Math.ceil(Math.max(0, milliseconds) / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
-/** Props-only clock action: closing the dialog never cancels the session-owned timer. */
-export function SleepTimerControl(props: { timer: SleepTimerView }) {
+/** Both the Clock action and header status consume the same provider-owned timer and editor. */
+export function SleepTimerControl(props: {
+  timer: SleepTimerView;
+  identity?: unknown;
+  presentation?: "status";
+}) {
   const [open, setOpen] = createSignal(false);
+  const details = createUniqueId();
+  createEffect(() => {
+    void props.identity;
+    setOpen(false);
+  });
   return (
     <>
-      <button
-        type="button"
-        class="icon-button quiet home-sleep-toggle"
-        classList={{ active: props.timer.phase !== "idle" }}
-        aria-label={t("Minuterie de veille")}
-        title={t("Minuterie de veille")}
-        aria-pressed={props.timer.phase !== "idle"}
-        onClick={() => setOpen(true)}
+      <Show
+        when={props.presentation === "status"}
+        fallback={
+          <button
+            type="button"
+            class="icon-button quiet home-sleep-toggle"
+            classList={{ active: props.timer.phase !== "idle" }}
+            aria-label={t("Minuterie de veille")}
+            title={t("Minuterie de veille")}
+            aria-pressed={props.timer.phase !== "idle"}
+            aria-haspopup="dialog"
+            aria-expanded={open()}
+            onClick={() => setOpen(true)}
+          >
+            <Icon name="sleep" />
+          </button>
+        }
       >
-        <Icon name="sleep" />
-      </button>
-      <Show when={props.timer.phase !== "idle"}>
-        <span
-          class="home-sleep-countdown"
-          aria-label={props.timer.phase === "fading" ? t("Fondu en cours") : t("Temps restant")}
-        >
-          {remaining(props.timer.remainingMs)}
-        </span>
-      </Show>
-      <Show when={props.timer.error && !open()}>
-        <span role="alert" class="home-sleep-error">
-          {props.timer.error}
-        </span>
+        <Show when={props.timer.phase !== "idle" || props.timer.error}>
+          <Button
+            class="quiet home-schedule-status"
+            aria-label={t("Régler la veille")}
+            aria-describedby={details}
+            title={props.timer.error || undefined}
+            aria-haspopup="dialog"
+            aria-expanded={open()}
+            onClick={() => setOpen(true)}
+          >
+            {props.timer.phase === "idle"
+              ? t("Veille interrompue")
+              : props.timer.phase === "fading"
+                ? t("Fondu en cours")
+                : t("Veille")}
+            <Show
+              when={props.timer.phase !== "idle"}
+              fallback={
+                <span id={details} class="sr-only">
+                  {props.timer.error}
+                </span>
+              }
+            >
+              <span
+                id={details}
+                class="home-sleep-countdown"
+                aria-label={
+                  props.timer.phase === "fading" ? t("Fondu en cours") : t("Temps restant")
+                }
+              >
+                {formatSleepRemaining(props.timer.remainingMs)}
+              </span>
+            </Show>
+          </Button>
+        </Show>
       </Show>
       <Show when={open()}>
         <SleepTimerDialog timer={props.timer} onClose={() => setOpen(false)} />
@@ -74,7 +121,7 @@ function SleepTimerDialog(props: { timer: SleepTimerView; onClose: () => void })
         <Show when={props.timer.phase !== "idle"}>
           <p role="status">
             {props.timer.phase === "fading" ? t("Fondu en cours") : t("Temps restant")} ·{" "}
-            {remaining(props.timer.remainingMs)}
+            {formatSleepRemaining(props.timer.remainingMs)}
           </p>
         </Show>
         <div class="home-sleep-presets">
@@ -129,10 +176,10 @@ function SleepTimerDialog(props: { timer: SleepTimerView; onClose: () => void })
         <Show when={props.timer.error}>
           <p role="alert">{props.timer.error}</p>
         </Show>
-        <div class="component-controls">
-          <Show when={props.timer.phase !== "idle"}>
+        <div class="confirmation-actions">
+          <Show when={props.timer.phase !== "idle" || props.timer.error}>
             <Button class="quiet" onClick={props.timer.onCancel}>
-              {t("Annuler la minuterie")}
+              {props.timer.phase === "idle" ? t("Effacer le message") : t("Annuler la minuterie")}
             </Button>
           </Show>
           <Button class="quiet" onClick={props.onClose}>

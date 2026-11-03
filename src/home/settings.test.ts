@@ -197,3 +197,40 @@ it("recognises a legacy Events order re-saved after Trophies was appended", () =
   expect(next.layout[3]?.id).toBe("events");
   expect(next.layout.find((row) => row.id === "achievements")?.visible).toBe(false);
 });
+
+it("retires the legacy alarms widget without losing custom widget order or visibility", () => {
+  const previous = defaultHomeSettings();
+  previous.layout.reverse();
+  previous.layout.find((row) => row.id === "weather")!.visible = false;
+  const legacy = {
+    ...previous,
+    layout: [
+      ...previous.layout.slice(0, 3),
+      { id: "alarms", visible: true },
+      ...previous.layout.slice(3),
+    ],
+  };
+  expect(parseHomeSettings(legacy)).toEqual(previous);
+  expect(legacy.layout.some((row) => row.id === "alarms")).toBe(true);
+  expect(() =>
+    parseHomeSettings({ ...legacy, layout: [...legacy.layout, { id: "alarms", visible: false }] }),
+  ).toThrow();
+  expect(() =>
+    parseHomeSettings({ ...legacy, layout: [{ id: "alarms", visible: "yes" }] }),
+  ).toThrow();
+});
+
+it("retires the alarms widget from the previous default while preserving hidden widgets", () => {
+  const previous = defaultHomeSettings();
+  previous.layout.find((row) => row.id === "clock")!.visible = false;
+  const legacy = {
+    ...previous,
+    layout: [
+      ...previous.layout.slice(0, 7),
+      { id: "alarms", visible: false },
+      ...previous.layout.slice(7),
+    ],
+  };
+  expect(parseHomeSettings(legacy)).toEqual(previous);
+  expect(previous.layout.some((row) => String(row.id) === "alarms")).toBe(false);
+});

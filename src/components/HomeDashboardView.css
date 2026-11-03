@@ -1,3 +1,4 @@
+@import "./home-dashboard/alarms.css";
 @import "./home-dashboard/media.css";
 @import "./home-dashboard/weather.css";
 @import "./home-dashboard/clock.css";
@@ -393,6 +394,29 @@
 }
 .home-widget-achievements .achievement-card small {
   font-size: 10px;
+}
+
+.home-dashboard-schedules {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.home-dashboard-schedules:empty {
+  display: none;
+}
+.home-schedule-status {
+  max-width: 100%;
+}
+.home-schedule-status > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.home-schedule-status time {
+  font-variant-numeric: tabular-nums;
 }
 
 .home-avatar-file-hint {

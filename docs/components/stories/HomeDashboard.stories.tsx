@@ -4,6 +4,7 @@ import { createJSXDecorator, type Meta, type StoryObj } from "storybook-solidjs-
 import { expect, userEvent, within, fireEvent } from "storybook/test";
 import { HomeDashboardView } from "../../../src/components/HomeDashboardView";
 import { homeData, homeLayout } from "../fixtures/home-dashboard";
+import type { PlaybackAlarm } from "../../../src/library/alarm-model";
 const meta = {
   title: "Home/Dashboard",
   component: HomeDashboardView,
@@ -23,6 +24,8 @@ const meta = {
     onAvatarClear: () => {},
     onWeatherConfigure: () => {},
     onWeatherLocate: () => {},
+    onAlarmCreate: () => {},
+    alarms: { items: [], error: "", available: true, onRemove: async () => true },
   },
   render: (args) => {
     const [layout, setLayout] = createSignal(args.layout),
@@ -45,6 +48,7 @@ const meta = {
           onAvatarClear={() => setIntent("clear")}
           onWeatherConfigure={() => setIntent("weather")}
           onWeatherLocate={() => setIntent("locate")}
+          onAlarmCreate={() => setIntent("alarm")}
         />
         <output class="component-readout" aria-label="Action demandée">
           {intent()}
@@ -211,6 +215,11 @@ export const AvatarIntent: Story = {
     await userEvent.click(c.getByRole("button", { name: "Modifier ma photo de profil" }));
     const dialog = body.getByRole("dialog", { name: "Photo de profil" });
     expect(dialog.matches(":modal")).toBe(true);
+    expect(
+      within(dialog).getByText(
+        "PNG, JPEG ou WebP · 16 Mio maximum. La photo est réduite automatiquement.",
+      ),
+    ).toBeVisible();
     expect(dialog.contains(document.activeElement)).toBe(true);
     await userEvent.keyboard("{Escape}");
     expect(body.queryByRole("dialog", { name: "Photo de profil" })).toBeNull();
@@ -720,7 +729,9 @@ export const FrameAndPosition: Story = {
         <button
           onClick={() => {
             setLocating(false);
-            setError("Accès à la position refusé. Recherchez une ville.");
+            setError(
+              "Localisation bloquée par le système ou cette fenêtre. Vérifiez les réglages de localisation de Phémios ou de votre navigateur, puis réessayez. Sinon, recherchez une ville.",
+            );
           }}
         >
           Terminer la localisation fictive
@@ -744,6 +755,16 @@ export const FrameAndPosition: Story = {
     expect(initials).toHaveTextContent("P");
     expect(Math.abs(initials.getBoundingClientRect().width - circle.clientWidth)).toBeLessThan(1);
     expect(Math.abs(initials.getBoundingClientRect().height - circle.clientHeight)).toBeLessThan(1);
+    const clockActions = [
+      ...canvasElement.querySelectorAll(".home-widget-clock .home-widget-header-actions > button"),
+    ];
+    expect(clockActions.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Ajouter un réveil",
+      "Minuterie de veille",
+    ]);
+    expect(canvasElement.querySelector(".home-dashboard-actions .home-sleep-toggle")).toBeNull();
+    expect(canvasElement.querySelector(".home-dashboard-actions .home-alarm-toggle")).toBeNull();
+    expect(canvasElement.querySelector('[data-home-widget="alarms"]')).toBeNull();
     const c = within(canvasElement),
       button = c.getByRole("button", { name: "Ma position" });
     await userEvent.click(button);
@@ -752,7 +773,7 @@ export const FrameAndPosition: Story = {
     await userEvent.click(c.getByRole("button", { name: "Terminer la localisation fictive" }));
     expect(button).not.toBeDisabled();
     expect(c.getByRole("alert")).toHaveTextContent(
-      "Accès à la position refusé. Recherchez une ville.",
+      "Localisation bloquée par le système ou cette fenêtre. Vérifiez les réglages de localisation de Phémios ou de votre navigateur, puis réessayez. Sinon, recherchez une ville.",
     );
     expect(c.getByRole("heading", { name: "Paris" })).toBeVisible();
     canvasElement.dataset.homeDashboardChecked = "passed";
@@ -768,4 +789,218 @@ export const NarrowFrameAndPosition: Story = {
       </div>
     )),
   ],
+};
+
+/** The Clock owns creation actions; the header shows only retained programming and management. */
+export const HeaderTimers: Story = {
+  render: (args) => {
+    const [phase, setPhase] = createSignal<"idle" | "running">("running"),
+      [remaining, setRemaining] = createSignal(123000),
+      [items, setItems] = createSignal<PlaybackAlarm[]>([
+        {
+          id: "later",
+          at: Date.UTC(2030, 10, 5, 7, 30),
+          selection: {
+            key: "release:later",
+            reference: "release:later",
+            title: "Réveil suivant",
+            detail: "",
+            source: "server",
+          },
+          status: "scheduled",
+          message: "",
+        },
+        {
+          id: "first",
+          at: Date.UTC(2030, 10, 4, 7, 30),
+          selection: {
+            key: "release:first",
+            reference: "release:first",
+            title: "Premier réveil",
+            detail: "",
+            source: "server",
+          },
+          status: "scheduled",
+          message: "",
+        },
+      ]),
+      [intent, setIntent] = createSignal(""),
+      [identity, setIdentity] = createSignal(args.identity);
+    return (
+      <>
+        <HomeDashboardView
+          {...args}
+          identity={identity()}
+          onRefresh={() => setIntent("refresh")}
+          onAlarmCreate={() => setIntent("create")}
+          alarms={{
+            get items() {
+              return items();
+            },
+            error: "",
+            available: true,
+            onRemove: async (id) => {
+              setItems((rows) => rows.filter((row) => row.id !== id));
+              return true;
+            },
+          }}
+          sleepTimer={{
+            get phase() {
+              return phase();
+            },
+            get remainingMs() {
+              return remaining();
+            },
+            error: "",
+            onStart: (value) => {
+              setRemaining(Number(value) * 60000);
+              setPhase("running");
+              return true;
+            },
+            onCancel: () => setPhase("idle"),
+          }}
+        />
+        <output aria-label="Timer action">{intent()}</output>
+        <button onClick={() => setIdentity({})}>Changer le propriétaire</button>
+      </>
+    );
+  },
+  play: async ({ canvasElement, args }) => {
+    const c = within(canvasElement),
+      body = within(document.body),
+      clockVisible = args.layout.some((row) => row.id === "clock" && row.visible),
+      header = canvasElement.querySelector(".home-dashboard-heading")!;
+    expect(canvasElement.querySelector('[data-home-widget="alarms"]')).toBeNull();
+    expect(header.querySelector(".home-sleep-toggle")).toBeNull();
+    expect(header.querySelector(".home-alarm-toggle")).toBeNull();
+    if (clockVisible) {
+      expect(
+        c
+          .getByRole("button", { name: "Minuterie de veille" })
+          .closest('[data-home-widget="clock"]'),
+      ).not.toBeNull();
+      expect(
+        c.getByRole("button", { name: "Ajouter un réveil" }).closest('[data-home-widget="clock"]'),
+      ).not.toBeNull();
+    } else {
+      expect(c.queryByRole("button", { name: "Minuterie de veille" })).toBeNull();
+      expect(c.queryByRole("button", { name: "Ajouter un réveil" })).toBeNull();
+    }
+    const sleep = c.getByRole("button", { name: "Régler la veille" }),
+      alarms = c.getByRole("button", { name: "Gérer les réveils" });
+    expect(sleep.closest(".home-dashboard-schedules")).not.toBeNull();
+    expect(c.getByLabelText("Temps restant")).toHaveTextContent("2:03");
+    expect(alarms).toHaveTextContent("2 réveils");
+    expect(alarms.querySelector("time")).toHaveAttribute("datetime", "2030-11-04T07:30:00.000Z");
+    expect(alarms).toHaveAttribute("title", "Premier réveil");
+    expect(alarms.getBoundingClientRect().right).toBeLessThanOrEqual(
+      c.getByRole("button", { name: "Actualiser" }).getBoundingClientRect().left,
+    );
+    await userEvent.click(sleep);
+    expect(body.getByRole("dialog", { name: "Minuterie de veille" })).toBeVisible();
+    fireEvent.click(c.getByRole("button", { name: "Changer le propriétaire" }));
+    expect(body.queryByRole("dialog")).toBeNull();
+    await userEvent.click(alarms);
+    fireEvent.click(c.getByRole("button", { name: "Changer le propriétaire" }));
+    expect(body.queryByRole("dialog")).toBeNull();
+    await userEvent.click(alarms);
+    const dialog = within(await body.findByRole("dialog", { name: "Réveils et minuteurs" }));
+    expect(dialog.getByText("Premier réveil")).toBeVisible();
+    expect(dialog.getByText("Réveil suivant")).toBeVisible();
+    await userEvent.click(dialog.getByRole("button", { name: "Annuler la minuterie" }));
+    expect(c.queryByLabelText("Temps restant")).toBeNull();
+    expect(c.queryByRole("button", { name: "Régler la veille" })).toBeNull();
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Supprimer le réveil Premier réveil" }),
+    );
+    expect(alarms).toHaveTextContent("Réveil");
+    expect(alarms.querySelector("time")).toHaveAttribute("datetime", "2030-11-05T07:30:00.000Z");
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Supprimer le réveil Réveil suivant" }),
+    );
+    expect(c.queryByRole("button", { name: "Gérer les réveils" })).toBeNull();
+    expect(dialog.getByText("Aucun réveil ni minuteur actif.")).toBeVisible();
+    await userEvent.click(dialog.getByRole("button", { name: "Ajouter un réveil" }));
+    expect(body.queryByRole("dialog")).toBeNull();
+    expect(c.getByLabelText("Timer action")).toHaveTextContent("create");
+    if (clockVisible) {
+      await userEvent.click(c.getByRole("button", { name: "Minuterie de veille" }));
+      await userEvent.click(
+        within(body.getByRole("dialog")).getByRole("button", { name: "15 min" }),
+      );
+      expect(c.getByLabelText("Temps restant")).toHaveTextContent("15:00");
+      expect(c.getByRole("button", { name: "Minuterie de veille" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    }
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+export const HeaderTimersHiddenClock: Story = {
+  ...HeaderTimers,
+  args: {
+    layout: homeLayout.map((row) => (row.id === "clock" ? { ...row, visible: false } : row)),
+  },
+};
+/** Keep a populated fictional state available for visual inspection. */
+export const ScheduledPlayback: Story = { render: HeaderTimers.render! };
+
+export const NarrowScheduledPlayback: Story = {
+  render: HeaderTimers.render!,
+  decorators: [
+    createJSXDecorator((Story) => (
+      <div style={{ width: "390px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    )),
+  ],
+  play: ({ canvasElement }) => {
+    const header = canvasElement.querySelector(".home-dashboard-heading")!,
+      box = header.getBoundingClientRect();
+    expect(box.width).toBeLessThanOrEqual(390);
+    for (const button of header.querySelectorAll("button")) {
+      const bounds = button.getBoundingClientRect();
+      expect(bounds.left).toBeGreaterThanOrEqual(box.left);
+      expect(bounds.right).toBeLessThanOrEqual(box.right + 1);
+    }
+    expect(within(canvasElement).getByLabelText("Temps restant")).toHaveTextContent("2:03");
+    expect(canvasElement.querySelector(".home-schedule-status time")).toBeVisible();
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+
+/** An expired timer's failure must stay visible after its countdown has stopped. */
+export const SleepFailure: Story = {
+  render: (args) => {
+    const [error, setError] = createSignal("Sortie sans volume logiciel.");
+    return (
+      <HomeDashboardView
+        {...args}
+        sleepTimer={{
+          phase: "idle",
+          remainingMs: 0,
+          get error() {
+            return error();
+          },
+          onStart: () => false,
+          onCancel: () => setError(""),
+        }}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      body = within(document.body);
+    expect(c.getByText("Veille interrompue")).toBeVisible();
+    expect(c.queryByLabelText("Temps restant")).toBeNull();
+    await userEvent.click(c.getByRole("button", { name: "Régler la veille" }));
+    const dialog = within(body.getByRole("dialog"));
+    expect(dialog.getByRole("alert")).toHaveTextContent("Sortie sans volume logiciel.");
+    await userEvent.click(dialog.getByRole("button", { name: "Effacer le message" }));
+    expect(c.queryByText("Veille interrompue")).toBeNull();
+    expect(dialog.queryByRole("alert")).toBeNull();
+    await userEvent.click(dialog.getByRole("button", { name: "Fermer" }));
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
 };

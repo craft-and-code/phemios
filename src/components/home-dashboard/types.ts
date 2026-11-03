@@ -90,6 +90,15 @@ export interface HomeDashboardData {
 export interface HomeDashboardProps {
   /** Replacing the owner retires local avatar drafts and active gestures. */
   identity: unknown;
+  alarms?:
+    | {
+        items: readonly import("../../library/alarm-model").PlaybackAlarm[];
+        error: string;
+        available: boolean;
+        onRemove: (id: string) => Promise<boolean>;
+      }
+    | undefined;
+  onAlarmCreate?: (() => void) | undefined;
   sleepTimer?: import("../../library/sleep-timer").SleepTimerView | undefined;
   calendarEvents?: readonly import("../../home/calendar").CalendarItem[] | undefined;
   calendarBusy?: boolean | undefined;

@@ -87,3 +87,4 @@ pub mod cd_metadata;
 pub mod window_placement;
 
 pub mod calendar;
+pub mod os_alarms;

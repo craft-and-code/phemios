@@ -8,6 +8,7 @@ pub(crate) enum Kind {
     Podcasts,
     Articles,
     Calendars,
+    Alarms,
 }
 impl Kind {
     fn name(&self) -> &'static str {
@@ -15,13 +16,14 @@ impl Kind {
             Self::Podcasts => "podcasts",
             Self::Articles => "articles",
             Self::Calendars => "calendars",
+            Self::Alarms => "alarms",
         }
     }
     fn limit(&self) -> usize {
         match self {
             Self::Podcasts => 8 * 1024 * 1024 + 4096,
             Self::Articles => 3 * 1024 * 1024 + 4096,
-            Self::Calendars => 32768,
+            Self::Calendars | Self::Alarms => 32768,
         }
     }
 }

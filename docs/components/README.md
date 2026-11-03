@@ -1,6 +1,6 @@
 # Phémios component explorer
 
-`Home/Dashboard` mounts the actual props-only dashboard: first-row profile/clock/weather, the month calendar and sourced daily quote, equal-height penultimate-row Artists/Albums/Tracks, second-row listening metrics and full-width Statistics tiles. Personalize exercises grips, eye hide/restore placeholders and the all-hidden case, without a checkbox panel or move-arrow buttons. `Home/HeaderAvatar` covers the round shortcut after Settings, image/initials and account replacement. `Home/WeatherDialog` covers city choice and supplied location-permission outcomes through the real modal presentation; no location/provider request is made. See [Home's data and ownership boundaries](../design/home-dashboard.md).
+`Home/Dashboard` mounts the actual props-only dashboard: first-row profile/clock/weather, the month calendar and sourced daily quote, equal-height penultimate-row Artists/Albums/Tracks, third-row listening metrics and full-width Statistics tiles. Personalize exercises grips, eye hide/restore placeholders and the all-hidden case, without a checkbox panel or move-arrow buttons. `Home/HeaderAvatar` covers the round shortcut after Settings, image/initials and account replacement. `Home/WeatherDialog` covers city choice and supplied location-permission outcomes through the real modal presentation; no location/provider request is made. See [Home's data and ownership boundaries](../design/home-dashboard.md).
 
 This development-only Storybook mounts the actual SolidJS presentation components and application CSS. It is separate from the Tauri entry point and native application bundle. Scenarios use fictional values and in-memory callbacks; they do not load accounts, request services, play audio, invoke Tauri or write downloaded files.
 
@@ -125,4 +125,10 @@ EQ corrections: `Settings/Equalization/InteractiveCurve` checks that both the na
 
 `Actions/AlbumBooklets` covers readable PDF labels, no empty layout wrapper, opening state and exact document selection. `Controls/ListenLater/EditorialPortrait` checks that the list-row action stays inside the photo, remains above its navigation layer and toggles without navigation at desktop and compact widths.
 
-`Home/AvatarEncoding` exercises the real browser raster encoder with a detailed fictional cover; its companion unit regression covers silent WebP-to-PNG fallback.
+`Home/PlaybackAlarms` exercises the props-only alarm editor and shared timer-management surface with fictional callbacks. It checks selection without premature submission, date/OS choice, one schedule intent and independent removal/cancellation, without registering jobs or playing audio.
+
+`Home/PlaybackAlarms` also checks native date commits, explicit missing-music/refused-save feedback and action spacing with explorer-only layout disabled. `Home/AvatarEncoding` exercises the real browser raster encoder with a detailed fictional cover; its companion unit regression covers silent WebP-to-PNG fallback. `Home/Dashboard/SleepAndTrophies` checks the Home header countdown after starting sleep from Clock.
+
+`Home/Dashboard/HeaderTimers` verifies that creation icons remain in Clock while the header displays the sleep countdown and earliest pending alarm/date/count, in front of Refresh. It exercises adjustment, deletion, replacement of the displayed next alarm, an empty manager remaining open and modal retirement on owner replacement. `HeaderTimersHiddenClock` verifies management without Clock, and `ScheduledPlayback` provides a populated visual fixture. Alarm management is a dialog; it is no longer a widget.
+
+`Home/Dashboard/SleepFailure` verifies that expiry errors remain visible after the countdown disappears and can be inspected/dismissed, without a real audio route. Unit cases independently jump the wall clock in both directions while elapsed sleep/fade and bounded native confirmation retain their durations.

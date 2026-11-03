@@ -1,3 +1,4 @@
+import AlarmClock from "lucide-solid/icons/alarm-clock";
 import UserRound from "lucide-solid/icons/user-round";
 import Moon from "lucide-solid/icons/moon";
 import LocateFixed from "lucide-solid/icons/locate-fixed";
@@ -133,6 +134,7 @@ const symbols = new Map<string, LucideIcon>(
     book: BookOpen,
     language: Languages,
     location: LocateFixed,
+    alarm: AlarmClock,
     sleep: Moon,
     user: UserRound,
     trophy: Trophy,

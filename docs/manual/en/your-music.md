@@ -68,13 +68,19 @@ Normal close saves window size/position to your Aède account and retains a loca
 
 ## Home sleep timer and trophies
 
-The crescent in **Clock** offers 15, 30, 45 minutes, 1 or 2 hours, or a positive whole number of minutes. Remaining time appears beside it; reopen the crescent to replace or cancel the timer. It continues when navigating away or hiding the widget. At expiry, active playback fades out for ten seconds, then pauses, retaining your usual volume for resuming. Changing account/source or quitting Phémios cancels it. Music fades require a compatible native App and PCM output with software volume; original/DoP and HQPlayer outputs are explicitly unavailable. Radio/podcast use their existing player; computer sleep may delay expiry.
+The crescent in the **Clock** widget offers 15, 30, 45 minutes, 1 or 2 hours, or a positive whole number of minutes. Active sleep and its countdown appear before **Refresh** in the Home header; click that status or reopen the crescent to replace or cancel the timer. It continues when navigating away or hiding the widget. At expiry, active playback fades out for ten seconds, then pauses, retaining your usual volume for resuming. Changing account/source or quitting Phémios cancels it. Wall-clock corrections do not change its duration. On failure, **Sleep timer interrupted** stays in the header: open it to inspect the cause and dismiss the message. Music fades require a compatible native App and PCM output with software volume; original/DoP and HQPlayer outputs are explicitly unavailable. Radio/podcast use their existing player; computer sleep may delay expiry.
 
 **Trophies** is now a compact full-width widget, customizable like **My collection**, retaining its unlocked/total count. It no longer appears in the sidebar. Home Refresh also reloads trophies, weather and calendars. **My location** uses system location services: on Mac these already use nearby Wi-Fi networks, with your permission.
 
 The photo in **My space** opens a centred modal: choose a file or link, then close with the cross or Escape. Widgets stay in place. Album cards limit titles to two lines and show available source properties, for example **FLAC · 44.1 kHz / 16 bits**. After updating the Aède engine, synchronize the library to populate these fields; mixed editions retain their different resolutions. The listening marker is also available in **Genres**.
 
 **My location** now shows waiting feedback and stays unavailable while its request is pending. Refusal, timeout or a failed save displays a message even when an earlier forecast remains visible; retry or choose a city.
+
+## Alarms and timers
+
+Sleep and Alarm creation icons remain in the **Clock** widget. Alarm opens the date/time and music editor: choose a collection, album, artist, track or M3U. Once programmed, the next alarm’s date/time appears before **Refresh** in the Home header, with a pending count when several exist. Click that status to inspect/delete alarms, cancel sleep or add an alarm. Active programming stays accessible with Clock hidden. There is no separate widget. Alarms belong to this computer and selected account; Aède resolves the selection at the scheduled time.
+
+Keep Phémios open, or select **Launch Phémios when the app is closed (macOS)** for the local library in a rebuilt, installed macOS App. This registers a user-session launchd job; it does not wake the Mac and requires the account and library to remain available. OS launch can be scheduled one minute to 360 days ahead. Missed alarms remain visible without starting playback hours late. Other systems currently offer app-open scheduling. No OS job is installed until you explicitly schedule it.
 
 The profile photo dialog states PNG/JPEG/WebP and the original-file limit of **16 MiB**. The image is automatically resized before saving it with the account.
 
