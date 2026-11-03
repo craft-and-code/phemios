@@ -26,14 +26,19 @@ export function ChoiceSelect(props: ChoiceSelectProps) {
     [position, setPosition] = createSignal({ left: 0, top: 0, width: 0 });
   const typeahead = createChoiceTypeahead(() => props.options);
   const revealActive = () => {
-    if (open())
-      popup?.querySelector(`[data-choice="${active()}"]`)?.scrollIntoView({ block: "nearest" });
+    const row = popup?.querySelector(`[data-choice="${active()}"]`);
+    if (!open() || !popup || !row) return;
+    const option = row.getBoundingClientRect(),
+      bounds = popup.getBoundingClientRect();
+    if (option.top < bounds.top + 5) popup.scrollTop += option.top - bounds.top - 5;
+    else if (option.bottom > bounds.bottom - 5)
+      popup.scrollTop += option.bottom - bounds.bottom + 5;
   };
   let trigger!: HTMLButtonElement, popup: HTMLDivElement | undefined;
   function show() {
     if (props.disabled) return;
     // WebKit does not focus clicked buttons; combobox keyboard input must follow the popup.
-    trigger.focus();
+    trigger.focus({ preventScroll: true });
     if (props.disabled || trigger.matches(":disabled")) return;
     typeahead.reset();
     const rect = trigger.getBoundingClientRect(),
@@ -64,7 +69,7 @@ export function ChoiceSelect(props: ChoiceSelectProps) {
     if (row && !row.disabled) {
       props.onChange(row.value);
       setOpen(false);
-      trigger.focus();
+      trigger.focus({ preventScroll: true });
     }
   }
   function keys(event: KeyboardEvent) {

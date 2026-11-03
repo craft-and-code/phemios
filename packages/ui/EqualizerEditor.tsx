@@ -1,3 +1,4 @@
+import type { EqualizerAudio } from "./EqualizerBackdrop";
 import { onMount } from "solid-js";
 import { CheckboxRow } from "./CheckboxRow";
 import { ChoiceSelect } from "./ChoiceSelect";
@@ -15,6 +16,8 @@ import { EqualizerBands } from "./EqualizerBands";
 import "./EqualizerEditor.css";
 export interface EqualizerEditorProps {
   scope: unknown;
+  /** Existing consumed-band telemetry for the decorative EQ backdrop. */
+  audio?: EqualizerAudio | undefined;
   disabled?: boolean;
   initiallyOpen?: boolean;
   /** Album hosts expose EQ/gain while keeping device/headphone controls in their own profile. */
@@ -246,6 +249,7 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
               )}
             </Show>
             <EqualizerCurve
+              audio={props.audio}
               view={view()}
               channel={channel()}
               label={label}

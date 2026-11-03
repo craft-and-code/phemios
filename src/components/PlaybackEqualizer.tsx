@@ -11,6 +11,14 @@ export function PlaybackEqualizer() {
   return (
     <EqualizerEditor
       initiallyOpen
+      audio={{
+        get playing() {
+          return library.player.state().status === "playing";
+        },
+        get levels() {
+          return library.player.state().levels;
+        },
+      }}
       scope={scope()}
       disabled={
         library.player.busy() ||

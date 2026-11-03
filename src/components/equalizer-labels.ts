@@ -29,6 +29,8 @@ export function createEqualizerLabels() {
     Frequency: t("Fréquence"),
     Gain: t("Gain"),
     Width: t("Largeur"),
+    "Control points": t("Points de réglage"),
+    "Dotted line: control points": t("Pointillés : points de réglage"),
     "Frequency response": t("Courbe de réponse"),
     "Theoretical response at": t("Réponse théorique à"),
     "Left / right, display ±24 dB": t("Gauche / droite, affichage ±24 dB"),

@@ -1,3 +1,4 @@
+import { FrequencyPeaks } from "./FrequencyPeaks";
 import { createMemo, For, Index, Show } from "solid-js";
 import { createTerminalBands } from "../visualizer/terminal-bands";
 /** Consumed frequency energies with optional Aède terminal segmentation and held peaks. */
@@ -22,6 +23,16 @@ export function FrequencyBars(props: {
       classList={{ "terminal-backdrop": props.style === "terminal" }}
       aria-hidden="true"
     >
+      <Show when={props.style !== "terminal"}>
+        <FrequencyPeaks
+          frequencies={props.frequencies}
+          rate={props.rate}
+          levels={props.levels}
+          position={props.position}
+          reference={props.reference}
+          playing={props.playing}
+        />
+      </Show>
       <Show
         when={props.style === "terminal"}
         fallback={
