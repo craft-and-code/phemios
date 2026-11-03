@@ -61,7 +61,12 @@ pub(super) fn connect(client: &Client) -> Result<Socket, String> {
         Some(config),
         client.playback_connector(),
     )
-    .map_err(|_| "Flux audio refusé : vérifiez la session et le serveur Aède.")?;
+    .map_err(|error| match error {
+        tungstenite::HandshakeError::Failure(tungstenite::Error::Http(response)) => {
+            crate::network::failure(response.status().as_u16())
+        }
+        _ => "Flux audio refusé : vérifiez la session et le serveur Aède.".to_owned(),
+    })?;
     let tcp = match socket.get_ref() {
         MaybeTlsStream::Plain(tcp) => tcp,
         MaybeTlsStream::Rustls(tls) => &tls.sock,

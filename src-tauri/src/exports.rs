@@ -97,10 +97,12 @@ fn validate_preferences(document: &str) -> Result<bool, String> {
         .as_object()
         .ok_or("Sauvegarde des préférences invalide.")?;
     if parsed["format"] != "phemios-preferences"
-        || values.len() != PREFERENCE_KEYS.len()
-        || values
-            .keys()
-            .any(|key| !PREFERENCE_KEYS.contains(&key.as_str()))
+        || PREFERENCE_KEYS.iter().any(|key| !values.contains_key(*key))
+        || values.keys().any(|key| {
+            !PREFERENCE_KEYS.contains(&key.as_str())
+                && !["phemios.keep-awake", "phemios.home.v1", "phemios.window.v1"]
+                    .contains(&key.as_str())
+        })
         || serde_json::to_vec(values)
             .map_err(|_| "Sauvegarde des préférences invalide.")?
             .len()

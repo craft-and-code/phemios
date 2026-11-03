@@ -73,6 +73,11 @@ fn metadata_is_read_only_and_retirement_after_its_response_precedes_device_admis
             }
             let text = String::from_utf8(header).unwrap();
             assert!(text.starts_with("GET /api/v1/track?ref=track%3Aalbum "));
+            assert!(
+                text.to_ascii_lowercase()
+                    .contains("\r\nx-aede-playback-preparation: 1\r\n"),
+                "playback clock preparation must request bounded admission: {text}"
+            );
             if stop {
                 tx.send(Command::Stop).unwrap();
             }

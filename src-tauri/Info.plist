@@ -3,4 +3,8 @@
 <plist version="1.0"><dict>
 <key>NSMicrophoneUsageDescription</key>
 <string>Record an explicitly requested room response to preview speaker correction.</string>
+<key>NSLocationUsageDescription</key>
+<string>Use your location for the weather widget only when you choose My location.</string>
+<key>NSLocationWhenInUseUsageDescription</key>
+<string>Use your location for the weather widget only when you choose My location.</string>
 </dict></plist>

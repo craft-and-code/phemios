@@ -11,11 +11,10 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 [[package]]
 name = "aede-audio"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=ffa4cc3a83a968752863aedb22313cedf8ff4d91#ffa4cc3a83a968752863aedb22313cedf8ff4d91"
 dependencies = [
  "aede-dsp",
  "aede-presets",
- "alsa 0.11.0 (git+https://github.com/craft-and-code/aede?rev=ffa4cc3a83a968752863aedb22313cedf8ff4d91)",
+ "alsa 0.11.0",
  "ape-decoder",
  "audiopus",
  "audiopus_sys",
@@ -27,16 +26,15 @@ dependencies = [
  "rusty_aac",
  "serde_json",
  "symphonia",
- "symphonia-bundle-flac 0.5.5 (git+https://github.com/craft-and-code/aede?rev=ffa4cc3a83a968752863aedb22313cedf8ff4d91)",
- "symphonia-codec-vorbis 0.5.5 (git+https://github.com/craft-and-code/aede?rev=ffa4cc3a83a968752863aedb22313cedf8ff4d91)",
- "symphonia-format-mkv 0.5.5 (git+https://github.com/craft-and-code/aede?rev=ffa4cc3a83a968752863aedb22313cedf8ff4d91)",
+ "symphonia-bundle-flac 0.5.5",
+ "symphonia-codec-vorbis 0.5.5",
+ "symphonia-format-mkv 0.5.5",
  "windows",
 ]
 
 [[package]]
 name = "aede-autoeq"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=ffa4cc3a83a968752863aedb22313cedf8ff4d91#ffa4cc3a83a968752863aedb22313cedf8ff4d91"
 dependencies = [
  "aede-audio",
  "aede-presets",
@@ -47,7 +45,6 @@ dependencies = [
 [[package]]
 name = "aede-dsp"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=ffa4cc3a83a968752863aedb22313cedf8ff4d91#ffa4cc3a83a968752863aedb22313cedf8ff4d91"
 dependencies = [
  "biquad",
  "rubato",
@@ -57,7 +54,6 @@ dependencies = [
 [[package]]
 name = "aede-presets"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=ffa4cc3a83a968752863aedb22313cedf8ff4d91#ffa4cc3a83a968752863aedb22313cedf8ff4d91"
 dependencies = [
  "serde_json",
 ]
@@ -89,8 +85,6 @@ dependencies = [
 [[package]]
 name = "alsa"
 version = "0.11.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "812947049edcd670a82cd5c73c3661d2e58468577ba8489de58e1a73c04cbd5d"
 dependencies = [
  "alsa-sys",
  "bitflags 2.13.2",
@@ -101,7 +95,8 @@ dependencies = [
 [[package]]
 name = "alsa"
 version = "0.11.0"
-source = "git+https://github.com/craft-and-code/aede?rev=ffa4cc3a83a968752863aedb22313cedf8ff4d91#ffa4cc3a83a968752863aedb22313cedf8ff4d91"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "812947049edcd670a82cd5c73c3661d2e58468577ba8489de58e1a73c04cbd5d"
 dependencies = [
  "alsa-sys",
  "bitflags 2.13.2",
@@ -1099,7 +1094,6 @@ dependencies = [
 [[package]]
 name = "dst-decoder"
 version = "0.1.2"
-source = "git+https://github.com/craft-and-code/aede?rev=ffa4cc3a83a968752863aedb22313cedf8ff4d91#ffa4cc3a83a968752863aedb22313cedf8ff4d91"
 dependencies = [
  "anyhow",
 ]
@@ -4160,8 +4154,6 @@ dependencies = [
 [[package]]
 name = "symphonia-bundle-flac"
 version = "0.5.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c91565e180aea25d9b80a910c546802526ffd0072d0b8974e3ebe59b686c9976"
 dependencies = [
  "log",
  "symphonia-core",
@@ -4172,7 +4164,8 @@ dependencies = [
 [[package]]
 name = "symphonia-bundle-flac"
 version = "0.5.5"
-source = "git+https://github.com/craft-and-code/aede?rev=ffa4cc3a83a968752863aedb22313cedf8ff4d91#ffa4cc3a83a968752863aedb22313cedf8ff4d91"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c91565e180aea25d9b80a910c546802526ffd0072d0b8974e3ebe59b686c9976"
 dependencies = [
  "log",
  "symphonia-core",
@@ -4236,8 +4229,6 @@ dependencies = [
 [[package]]
 name = "symphonia-codec-vorbis"
 version = "0.5.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f025837c309cd69ffef572750b4a2257b59552c5399a5e49707cc5b1b85d1c73"
 dependencies = [
  "log",
  "symphonia-core",
@@ -4247,7 +4238,8 @@ dependencies = [
 [[package]]
 name = "symphonia-codec-vorbis"
 version = "0.5.5"
-source = "git+https://github.com/craft-and-code/aede?rev=ffa4cc3a83a968752863aedb22313cedf8ff4d91#ffa4cc3a83a968752863aedb22313cedf8ff4d91"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f025837c309cd69ffef572750b4a2257b59552c5399a5e49707cc5b1b85d1c73"
 dependencies = [
  "log",
  "symphonia-core",
@@ -4294,8 +4286,6 @@ dependencies = [
 [[package]]
 name = "symphonia-format-mkv"
 version = "0.5.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "122d786d2c43a49beb6f397551b4a050d8229eaa54c7ddf9ee4b98899b8742d0"
 dependencies = [
  "lazy_static",
  "log",
@@ -4307,7 +4297,8 @@ dependencies = [
 [[package]]
 name = "symphonia-format-mkv"
 version = "0.5.5"
-source = "git+https://github.com/craft-and-code/aede?rev=ffa4cc3a83a968752863aedb22313cedf8ff4d91#ffa4cc3a83a968752863aedb22313cedf8ff4d91"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "122d786d2c43a49beb6f397551b4a050d8229eaa54c7ddf9ee4b98899b8742d0"
 dependencies = [
  "lazy_static",
  "log",

@@ -55,7 +55,7 @@ pub(super) fn stream(
         update(state, |s| {
             s.position = (offset + consumed).min(total) * 1000 / 44100
         })?;
-        match commands.try_recv() {
+        match super::next_command(commands, signals) {
             Ok(Command::Crossfade(ms)) => update(state, |s| s.crossfade_ms = ms)?,
             Ok(Command::Policy(super::Policy::WithoutEffects)) => {}
             Ok(Command::Policy(super::Policy::Dsp)) => {

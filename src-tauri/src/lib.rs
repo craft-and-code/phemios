@@ -6,6 +6,7 @@ mod aede;
 mod analysis_import;
 mod articles;
 mod awake;
+mod calendar;
 mod cd;
 mod cd_accounts;
 mod cd_image;
@@ -17,6 +18,7 @@ mod encyclopedia;
 mod exports;
 mod hqplayer;
 mod hqplayer_state;
+mod library_folders;
 mod local;
 mod local_lifecycle;
 #[cfg(target_os = "macos")]
@@ -24,6 +26,7 @@ mod menu;
 mod notes;
 mod personal_backup;
 mod playback;
+mod playback_close;
 mod playback_routing;
 mod podcast;
 mod radio;
@@ -34,15 +37,31 @@ mod themes;
 mod transfer;
 mod transfer_folder;
 mod volumes;
+mod window_placement;
 use tauri::Manager;
 
 /// Start the local desktop window with its minimal capability set.
 pub fn run() -> Result<(), tauri::Error> {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        .manage(playback_close::Close::default())
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && window
+                    .state::<playback_close::Close>()
+                    .request(window.app_handle())
+            {
+                api.prevent_close();
+            }
+        })
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             #[cfg(target_os = "macos")]
             menu::install(app)?;
+            app.manage(std::sync::Arc::new(calendar::Calendars(
+                std::sync::Mutex::new(phemios_core::calendar::Store::new(
+                    app.path().app_data_dir()?.join("private"),
+                )),
+            )));
             let root = app.path().app_data_dir()?.join("cache");
             let source = |path| aede::SourceState {
                 session: std::sync::Arc::new(std::sync::Mutex::new(None)),
@@ -107,6 +126,10 @@ pub fn run() -> Result<(), tauri::Error> {
         })
         .invoke_handler(tauri::generate_handler![
             commands::runtime_info,
+            calendar::calendar_sources,
+            calendar::calendar_feed,
+            window_placement::window_placement_read,
+            window_placement::window_placement_apply,
             analysis_import::analysis_import,
             awake::awake_open,
             awake::awake_update,
@@ -159,10 +182,14 @@ pub fn run() -> Result<(), tauri::Error> {
             articles::article_state,
             articles::article_update,
             radio::radio_search,
+            radio::radio_image,
             radio::radio_statistics,
             radio::radio_resolve,
             playback::playback_devices,
             playback::playback_state,
+            playback_close::playback_close_listen,
+            playback_close::playback_close_unlisten,
+            playback_close::playback_finish_close,
             playback::playback_start,
             playback::playback_append,
             playback::playback_control,
@@ -180,8 +207,18 @@ pub fn run() -> Result<(), tauri::Error> {
             aede::aede_missing_cover,
             aede::aede_download,
             aede::aede_open_booklet,
+            library_folders::library_folder_action,
+            library_folders::library_folder_download,
             aede::aede_download_analysis,
             aede::aede_download_spectrum
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())?;
+    app.run(|handle, event| {
+        if let tauri::RunEvent::ExitRequested { api, .. } = event
+            && handle.state::<playback_close::Close>().request(handle)
+        {
+            api.prevent_exit();
+        }
+    });
+    Ok(())
 }

@@ -56,7 +56,10 @@ fn seek_tickets_distinguish_accepted_commands_from_applied_positions() {
             let _ = keep_rx.recv();
         }),
     });
+    player.state.lock().unwrap().status = "playing";
+    player.control("sleep_fade", json!(10_000)).unwrap();
     let ticket = player.seek(4500).unwrap();
+    assert_eq!(player.snapshot().unwrap()["sleep_fading"], false);
     assert!(ticket > 0);
     assert_eq!(player.snapshot().unwrap()["seek_id"], 0);
     match rx.recv().unwrap() {
@@ -367,6 +370,7 @@ fn replacement_reports_retired_cleanup_failure_before_starting_another_owner() {
             "@dop/coreaudio:test".into(),
             0,
             Policy::Dop,
+            None,
             None,
         )
     };

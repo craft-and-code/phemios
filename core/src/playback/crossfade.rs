@@ -342,7 +342,7 @@ impl Mixer<'_> {
                 || self.output.producer.slots() == 0
             {
                 self.tick()?;
-                match commands.try_recv() {
+                match super::next_command(commands, self.signals) {
                     Ok(Command::Crossfade(value)) => {
                         ms = fade_duration(self.policy, value);
                         update(self.state, |s| s.crossfade_ms = value)?;

@@ -7,18 +7,21 @@ use std::path::PathBuf;
 pub(crate) enum Kind {
     Podcasts,
     Articles,
+    Calendars,
 }
 impl Kind {
     fn name(&self) -> &'static str {
         match self {
             Self::Podcasts => "podcasts",
             Self::Articles => "articles",
+            Self::Calendars => "calendars",
         }
     }
     fn limit(&self) -> usize {
         match self {
             Self::Podcasts => 8 * 1024 * 1024 + 4096,
             Self::Articles => 3 * 1024 * 1024 + 4096,
+            Self::Calendars => 32768,
         }
     }
 }

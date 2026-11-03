@@ -919,3 +919,51 @@ fn visual_query_codec_is_an_exact_post_only_bridge_route() {
     }
     assert!(!allowed("POST", "/api/me/v1/search/editor/other"));
 }
+
+#[test]
+fn folder_requests_have_exact_read_and_selection_routes() {
+    assert!(allowed("GET", "/api/me/v1/folders"));
+    assert!(allowed("POST", "/api/me/v1/folders/playback"));
+    assert!(!allowed("DELETE", "/api/me/v1/folders"));
+    assert!(!allowed("GET", "/api/me/v1/folders/../../accounts"));
+}
+
+#[test]
+fn folder_permission_denial_is_not_reported_as_an_account_login_failure() {
+    let detail =
+        serde_json::json!({"error":{"code":"library_folder_denied","message":"untrusted"}});
+    let message = errors::request_failure(403, "GET", "/api/me/v1/folders", false, Some(&detail));
+    assert!(message.contains("droits d’accès"));
+    assert!(!message.contains("untrusted"));
+    assert!(
+        !errors::request_failure(401, "GET", "/api/me/v1/folders", false, Some(&detail))
+            .contains("droits d’accès")
+    );
+}
+
+#[test]
+fn client_declared_external_listening_has_one_narrow_mutation_capability() {
+    assert!(allowed("POST", "/api/me/v1/external-listening"));
+    for method in ["GET", "PUT", "PATCH", "DELETE"] {
+        assert!(!allowed(method, "/api/me/v1/external-listening"));
+    }
+    assert!(!allowed("POST", "/api/me/v1/external-listening/other"));
+}
+
+#[test]
+fn home_statistics_only_use_the_read_only_api_capability() {
+    assert!(allowed("GET", "/api/me/v1/home-statistics"));
+    for method in ["POST", "PUT", "PATCH", "DELETE"] {
+        assert!(!allowed(method, "/api/me/v1/home-statistics"));
+    }
+}
+
+#[test]
+fn listen_later_is_explicitly_readable_and_mutable_without_wider_route_authority() {
+    assert!(allowed("GET", "/api/me/v1/listen-later"));
+    assert!(allowed("POST", "/api/me/v1/listen-later"));
+    for method in ["PUT", "PATCH", "DELETE"] {
+        assert!(!allowed(method, "/api/me/v1/listen-later"));
+    }
+    assert!(!allowed("POST", "/api/me/v1/listen-later/other"));
+}

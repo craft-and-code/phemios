@@ -9,6 +9,13 @@ pub(super) fn request_failure(
     detail: Option<&Value>,
 ) -> String {
     let code = detail.and_then(|v| v["error"]["code"].as_str());
+    if status == 403
+        && code == Some("library_folder_denied")
+        && method == "GET"
+        && matches!(path, "/api/me/v1/folders" | "/api/me/v1/folders/content")
+    {
+        return "Accès au dossier ou au fichier refusé. Vérifiez ses droits d’accès.".into();
+    }
     let parental = match code {
         Some("parental_outside_schedule") => Some("Cette plage horaire n’autorise pas l’écoute."),
         Some("parental_daily_limit") => Some("La durée d’écoute maximale du jour est atteinte."),

@@ -3,6 +3,7 @@ use crate::podcast::PublicResolver;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use ureq::unversioned::transport::DefaultConnector;
+mod logos;
 mod policy;
 use policy::*;
 const LIMIT: u64 = 1024 * 1024;
@@ -18,6 +19,7 @@ pub struct Directory {
     mirrors: Vec<String>,
     discovered: Option<Instant>,
     next: usize,
+    logo_urls: std::collections::BTreeMap<String, Vec<String>>,
 }
 impl Default for Directory {
     fn default() -> Self {
@@ -30,6 +32,7 @@ impl Default for Directory {
             mirrors: Vec::new(),
             discovered: None,
             next: 0,
+            logo_urls: Default::default(),
         }
     }
 }
@@ -141,7 +144,21 @@ impl Directory {
                     .and_then(station_page)
             },
         )?;
+        self.remember_logos(&stations);
         Ok(stations)
+    }
+    fn remember_logos(&mut self, rows: &Value) {
+        for row in rows.as_array().into_iter().flatten() {
+            let addresses = logos::candidates(row);
+            if let Some(uuid) = row["stationuuid"].as_str().filter(|uuid| valid_uuid(uuid))
+                && !addresses.is_empty()
+            {
+                self.logo_urls.insert(uuid.to_owned(), addresses);
+            }
+        }
+        while self.logo_urls.len() > 256 {
+            self.logo_urls.pop_first();
+        }
     }
     /// Read external directory counts only after an explicit user request.
     pub fn statistics(&mut self) -> Result<Value, String> {
@@ -171,3 +188,9 @@ impl Directory {
 #[cfg(test)]
 #[path = "radio_tests.rs"]
 mod tests;
+
+fn logo_address(value: &Value) -> Option<String> {
+    let address = value.as_str()?;
+    crate::podcast::feed_address(address).ok()?;
+    Some(address.trim().to_owned())
+}

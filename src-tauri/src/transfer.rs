@@ -20,6 +20,8 @@ mod job;
 mod plan;
 #[path = "transfer_roots.rs"]
 mod roots;
+#[path = "transfer_selection.rs"]
+mod selection;
 #[derive(Clone)]
 pub(crate) enum Target {
     Mounted(Mounted),
@@ -222,10 +224,11 @@ pub(crate) async fn transfer_prepare(
                 if scanned_at.is_none() {
                     let status = owner.client.request_admitted("GET", "/api/v1/status", &[], None, || owner.confirm())?;
                     if !status["capabilities"].as_array().is_some_and(|v| v.iter().any(|v| v == "original_exports")) { return Err("Mettez à jour puis redémarrez Aède pour transférer les originaux audio.".into()); }
+                    if !status["capabilities"].as_array().is_some_and(|v| v.iter().any(|v| v == "export_track_visibility")) { return Err("Mettez à jour puis redémarrez Aède pour respecter les titres décochés lors des copies.".into()); }
                     if converted && !status["capabilities"].as_array().is_some_and(|v| v.iter().any(|v| v == "export_conversion_plans")) { return Err("Mettez à jour puis redémarrez Aède pour afficher les noms après conversion.".into()); }
                 }
                 let references: Vec<_> = batch.iter().map(|(_,r,_)| r.as_str()).collect();
-                let mut payload = json!({"references":references});
+                let mut payload = json!({"references":references,"omit_hidden":true});
                 if converted { payload["format"] = options["format"].clone(); }
                 let value = owner.client.request_admitted("POST", "/api/me/v1/exports/plan", &[], Some(&payload), || owner.confirm())?;
                 owner.confirm()?;
@@ -240,8 +243,10 @@ pub(crate) async fn transfer_prepare(
                 if local_roots.len() > 4096 || remote_roots.len() > 4096 {
                     return Err("Trop de racines de transfert.".into());
                 }
-                let returned = value["items"].as_array().filter(|r| r.len() == batch.len()).ok_or("Plan de copie incomplet.")?;
-                for (row, expected) in returned.iter().zip(batch) {
+                let indices = selection::selected_rows(&value, &references)?;
+                let returned = value["items"].as_array().ok_or("Plan de copie incomplet.")?;
+                for (row, index) in returned.iter().zip(indices) {
+                    let expected = batch[index];
                     if row["reference"] != expected.1 { return Err("Identité de copie invalide.".into()); }
                     let parts: Vec<String> = row["components"].as_array().ok_or("Chemin de copie absent.")?.iter().map(|v| v.as_str().map(str::to_owned).ok_or("Chemin de copie invalide.")).collect::<Result<_,_>>()?;
                     let mut relative = phemios_transfer::relative(&parts)?;
@@ -260,6 +265,8 @@ pub(crate) async fn transfer_prepare(
                 }
             }
         }
+        if items.is_empty() { return Err("Tous les titres sélectionnés sont décochés ; aucun fichier à copier.".into()); }
+        let omitted = selected.len().saturating_sub(items.len());
         let protection = match &target {
             Target::Mounted(mount) => Some(roots::Protection::capture(mount, engine,
                 &local_roots.into_iter().collect::<Vec<_>>(),
@@ -267,7 +274,7 @@ pub(crate) async fn transfer_prepare(
             Target::Mtp(_) => None,
         };
         let id = transfer.serial.fetch_add(1, Ordering::Relaxed).to_string();
-        let result = json!({"id":id,"tracks":items.len(),"bytes":bytes,"destination":destination,"ipod":matches!(&target, Target::Mounted(m) if m.apple_ipod()),"files":display_paths.iter().take(30).map(|path| path.to_string_lossy()).collect::<Vec<_>>()});
+        let result = json!({"id":id,"tracks":items.len(),"omitted":omitted,"bytes":bytes,"destination":destination,"ipod":matches!(&target, Target::Mounted(m) if m.apple_ipod()),"files":display_paths.iter().take(30).map(|path| path.to_string_lossy()).collect::<Vec<_>>()});
         *transfer.preview.lock().map_err(|_| "Aperçu occupé.")? = Some(Preview { id, target, protection, items, options, bytes });
         Ok(result)
     }).await

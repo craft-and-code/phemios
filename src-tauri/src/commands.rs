@@ -20,10 +20,16 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
         native: true,
         capabilities: &[
             "native_session_read",
+            "native_sleep_fade",
+            "native_window_placement",
+            "calendar_subscriptions",
+            "native_playback_resume",
             "native_dsd_dop",
             "native_integer_pcm",
             "server_cache_clear",
             "local_exclusion_picker",
+            "library_folder_actions",
+            "library_folder_download",
         ],
         embedded: serde_json::from_str(include_str!("../binaries/versions.json"))
             .map_err(|_| "Embedded version metadata is invalid".to_string())?,

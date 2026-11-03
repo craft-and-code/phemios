@@ -10,6 +10,7 @@ use std::sync::{
     atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
 };
 pub(super) struct Signals {
+    pub sleep: super::sleep::SleepSignals,
     pub volume: AtomicU32,
     pub ramp_ms: AtomicU32,
     pub processed: AtomicBool,
@@ -28,6 +29,7 @@ pub(super) struct Signals {
 impl Default for Signals {
     fn default() -> Self {
         Self {
+            sleep: Default::default(),
             processed: AtomicBool::new(false),
             short_prefill: AtomicBool::new(false),
             volume: AtomicU32::new(0.5_f32.to_bits()),
@@ -141,6 +143,7 @@ fn render<T: DeviceSample>(
     } else {
         f32::from_bits(signals.volume.load(Ordering::Relaxed))
     };
+    let sleep_now = signals.sleep.now();
     let mut frames = 0;
     let mut missing = 0;
     let finished = signals.finished.load(Ordering::Acquire);
@@ -176,7 +179,11 @@ fn render<T: DeviceSample>(
             }
         };
         let sample = input.unwrap_or([0.; 8]);
-        let audible = transport.sample(input, paused);
+        let mut audible = transport.sample(input, paused);
+        let factor = transport.sleep.factor(&signals.sleep, sleep_now);
+        for sample in &mut audible {
+            *sample *= factor;
+        }
         // Measure only PCM actually taken from the ring, before the local volume gain.
         // Stereo RMS/peak pairs do not pretend to be frequency-spectrum bands.
         for channel in 0..2 {

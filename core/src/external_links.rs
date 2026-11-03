@@ -92,7 +92,7 @@ pub(crate) fn open_pdf(path: &std::path::Path) -> Result<(), String> {
         "Impossible d’ouvrir le lecteur PDF du système.",
     )
 }
-fn handoff(mut command: Command, failure: &'static str) -> Result<(), String> {
+pub(crate) fn handoff(mut command: Command, failure: &'static str) -> Result<(), String> {
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())

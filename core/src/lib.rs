@@ -25,6 +25,9 @@ pub mod playback;
 pub mod radio;
 
 pub mod federation;
+pub mod folder_download;
+/// Engine-selected local file handoff under configured library roots.
+pub mod library_files;
 pub mod local;
 
 /// Shared native service-key request policy.
@@ -80,3 +83,7 @@ pub mod session_cleanup;
 
 /// Optional public MusicBrainz identification of native optical tables of contents.
 pub mod cd_metadata;
+
+pub mod window_placement;
+
+pub mod calendar;

@@ -23,3 +23,7 @@ mod local_lifecycle;
 #[allow(dead_code)]
 #[path = "../../src-tauri/src/hqplayer_state.rs"]
 mod hqplayer_state;
+
+#[allow(dead_code)]
+#[path = "../../src-tauri/src/transfer_selection.rs"]
+mod transfer_selection;

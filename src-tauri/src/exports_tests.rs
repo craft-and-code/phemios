@@ -122,3 +122,21 @@ fn private_backup_publication_refuses_replaced_generation_or_same_account_client
     );
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn account_home_and_window_preferences_remain_optional_and_calendar_secrets_are_not_portable() {
+    let values: serde_json::Map<String, serde_json::Value> = PREFERENCE_KEYS
+        .iter()
+        .map(|key| ((*key).to_string(), serde_json::Value::Null))
+        .collect();
+    let mut document =
+        serde_json::json!({"format":"phemios-preferences","version":1,"values":values});
+    document["values"]["phemios.home.v1"] = serde_json::json!({"version":1});
+    document["values"]["phemios.keep-awake"] = serde_json::json!(true);
+    document["values"]["phemios.window.v1"] =
+        serde_json::json!({"version":1,"x":0,"y":0,"width":1280,"height":860,"maximized":false});
+    assert!(validate_preferences(&document.to_string()).is_ok());
+    document["values"]["calendar-secret"] =
+        serde_json::json!("https://calendar.example/private.ics");
+    assert!(validate_preferences(&document.to_string()).is_err());
+}

@@ -22,6 +22,9 @@ mod processing;
 mod protocol;
 mod queue;
 mod removal;
+mod resume;
+pub use resume::ResumeStart;
+mod sleep;
 mod socket;
 mod spectrum;
 mod stream;
@@ -141,6 +144,16 @@ impl State {
         };
     }
 }
+/// Explicit transport commands precede the completed transient callback envelope.
+fn next_command(
+    commands: &mpsc::Receiver<Command>,
+    signals: &Signals,
+) -> Result<Command, mpsc::TryRecvError> {
+    match commands.try_recv() {
+        Err(mpsc::TryRecvError::Empty) if signals.sleep.take_completed() => Ok(Command::Pause),
+        other => other,
+    }
+}
 /// One bounded actor owns the socket and device; no credential enters the UI or audio callback.
 pub struct Player {
     worker: Mutex<Option<Worker>>,
@@ -228,9 +241,10 @@ impl Player {
         } else {
             [0.; 24]
         };
-        Ok(
-            json!({"playback_evidence":if s.policy!=Policy::Dop && matches!(s.status,"playing"|"paused") {s.playback_evidence.as_ref()}else{None},"dsp_feedback":s.diagnostics.as_ref().filter(|_|!s.policy.original() && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused")).map(aede_audio::playback::diagnostics_json),"preventive_headroom":s.preventive.map(|h|json!({"gain_db":h.gain_db,"measured":h.measured})),"dsp_guarded_samples":s.guarded_samples,"protection":s.protection.map(|p|json!({"reduction_db":p.reduction_db,"maximum_reduction_db":p.maximum_reduction_db,"input_peak_dbtp":p.input_peak_dbtp,"output_peak_dbtp":p.output_peak_dbtp,"headroom_db":s.preventive.map(|h|h.gain_db),"measured":s.preventive.is_some_and(|h|h.measured),"reserve_db":aede_audio::dsp::effects::RESERVE_DB})),"convolution":s.dsp.effects.impulse.as_ref().map(|p|json!({"sample_rate":p.sample_rate(),"channels":p.channels(),"frames":p.frames()})),"dsp_processing_active":!s.policy.original() && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused"|"connecting"),"dsp_settings":s.dsp.value(),"assume_alac_layout":s.assume_alac_layout,"dsd_pcm_rate":s.dsd_pcm_rate.unwrap_or(88200),"ramp_ms":self.signals.ramp_ms.load(Ordering::Acquire),"transport":if s.policy==Policy::Dop { "dop" } else if s.policy==Policy::Integer{"integer"}else{ "pcm" },"source_rate":s.dsd.as_ref().filter(|p|p.occurrence==s.index && p.reference==s.reference).map(|p|p.rate),"dop_muted":self.signals.dop_muted.load(Ordering::Acquire),"source":if s.local_cd { "cd" } else { "aede" },"cd_disc":s.cd_disc,"cd_waveform":if s.local_cd { s.cd_waveform.as_ref().filter(|wave| wave.reference == s.reference).map(|wave| wave.snapshot()) } else { None },"underrun_frames":if s.policy==Policy::Dop {0} else {self.signals.underrun_frames.load(Ordering::Relaxed)},"spectrum":spectrum,"spectrum_hz":spectrum::frequencies(),"crossfade_ms":s.crossfade_ms,"repeat":if s.repeat.is_empty() { "off" } else { s.repeat },"queue_id":s.queue_id,"shuffled":s.shuffled,"queue":s.queue,"protected_occurrences":s.protected,"seek_id":s.seek_id,"level":level,"levels":levels,"status":s.status,"reference":s.reference,"index":s.index,"total":s.total,"position_ms":s.position,"duration_ms":s.duration,"sample_rate":s.rate,"error":s.error,"history_confirmed":s.confirmed,"device":s.device,"policy":s.policy.name(),"volume":f32::from_bits(self.signals.volume.load(Ordering::Relaxed))}),
-        )
+        let mut value = json!({"playback_evidence":if s.policy!=Policy::Dop && matches!(s.status,"playing"|"paused") {s.playback_evidence.as_ref()}else{None},"dsp_feedback":s.diagnostics.as_ref().filter(|_|!s.policy.original() && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused")).map(aede_audio::playback::diagnostics_json),"preventive_headroom":s.preventive.map(|h|json!({"gain_db":h.gain_db,"measured":h.measured})),"dsp_guarded_samples":s.guarded_samples,"protection":s.protection.map(|p|json!({"reduction_db":p.reduction_db,"maximum_reduction_db":p.maximum_reduction_db,"input_peak_dbtp":p.input_peak_dbtp,"output_peak_dbtp":p.output_peak_dbtp,"headroom_db":s.preventive.map(|h|h.gain_db),"measured":s.preventive.is_some_and(|h|h.measured),"reserve_db":aede_audio::dsp::effects::RESERVE_DB})),"convolution":s.dsp.effects.impulse.as_ref().map(|p|json!({"sample_rate":p.sample_rate(),"channels":p.channels(),"frames":p.frames()})),"dsp_processing_active":!s.policy.original() && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused"|"connecting"),"dsp_settings":s.dsp.value(),"assume_alac_layout":s.assume_alac_layout,"dsd_pcm_rate":s.dsd_pcm_rate.unwrap_or(88200),"ramp_ms":self.signals.ramp_ms.load(Ordering::Acquire),"transport":if s.policy==Policy::Dop { "dop" } else if s.policy==Policy::Integer{"integer"}else{ "pcm" },"source_rate":s.dsd.as_ref().filter(|p|p.occurrence==s.index && p.reference==s.reference).map(|p|p.rate),"dop_muted":self.signals.dop_muted.load(Ordering::Acquire),"source":if s.local_cd { "cd" } else { "aede" },"cd_disc":s.cd_disc,"cd_waveform":if s.local_cd { s.cd_waveform.as_ref().filter(|wave| wave.reference == s.reference).map(|wave| wave.snapshot()) } else { None },"underrun_frames":if s.policy==Policy::Dop {0} else {self.signals.underrun_frames.load(Ordering::Relaxed)},"spectrum":spectrum,"spectrum_hz":spectrum::frequencies(),"crossfade_ms":s.crossfade_ms,"repeat":if s.repeat.is_empty() { "off" } else { s.repeat },"queue_id":s.queue_id,"shuffled":s.shuffled,"queue":s.queue,"protected_occurrences":s.protected,"seek_id":s.seek_id,"level":level,"levels":levels,"status":s.status,"reference":s.reference,"index":s.index,"total":s.total,"position_ms":s.position,"duration_ms":s.duration,"sample_rate":s.rate,"error":s.error,"history_confirmed":s.confirmed,"device":s.device,"policy":s.policy.name(),"volume":f32::from_bits(self.signals.volume.load(Ordering::Relaxed))});
+        value["sleep_fading"] = self.signals.sleep.active.load(Ordering::Acquire).into();
+        value["sleep_token"] = self.signals.sleep.revision.load(Ordering::Acquire).into();
+        Ok(value)
     }
     /// Replace an explicit ordered selection after stopping its previous stream and device.
     pub fn start(
@@ -241,6 +255,21 @@ impl Player {
         index: usize,
         policy: &str,
     ) -> Result<(), String> {
+        self.start_resuming(client, tracks, device, index, policy, None)
+    }
+    /// Reopen a saved queue at its retained offset before any PCM is consumed.
+    pub fn start_resuming(
+        &self,
+        client: Client,
+        tracks: Vec<String>,
+        device: String,
+        index: usize,
+        policy: &str,
+        resume: Option<ResumeStart>,
+    ) -> Result<(), String> {
+        if let Some(resume) = &resume {
+            resume.validate(tracks.len(), index)?;
+        }
         aede_audio::room_capture::admit_playback()?;
         let policy = Policy::parse(policy)?;
         if tracks.is_empty()
@@ -268,6 +297,7 @@ impl Player {
             index,
             policy,
             None,
+            resume,
         )
     }
     fn launch(
@@ -278,6 +308,7 @@ impl Player {
         index: usize,
         policy: Policy,
         permission: Option<cd_authority::Check>,
+        resume: Option<ResumeStart>,
     ) -> Result<(), String> {
         let local_cd = matches!(source, actor::Source::Disc(..));
         let cd_disc = match &source {
@@ -331,7 +362,11 @@ impl Player {
             status: "connecting",
             total: tracks.len(),
             index,
-            queue: (0..tracks.len()).collect(),
+            position: resume.as_ref().map_or(0, |value| value.position_ms),
+            queue: resume
+                .as_ref()
+                .map_or_else(|| (0..tracks.len()).collect(), |value| value.order.clone()),
+            shuffled: resume.as_ref().is_some_and(|value| value.shuffled),
             tracks,
             queue_id: self.next_queue.fetch_add(1, Ordering::Relaxed),
             device: device.clone(),
@@ -407,6 +442,7 @@ impl Player {
         self.stop(true)
     }
     fn stop(&self, clear: bool) -> Result<(), String> {
+        self.signals.sleep.cancel();
         let mut slot = self.worker.lock().map_err(|_| "Lecteur indisponible.")?;
         self.signals.paused.store(true, Ordering::Relaxed);
         if let Some(worker) = slot.as_ref()
@@ -463,6 +499,7 @@ impl Player {
             .commands
             .try_send(Command::Seek(position, ticket))
             .map_err(|_| "Lecteur occupé, réessayez.")?;
+        self.signals.sleep.cancel();
         self.signals.paused.store(true, Ordering::Relaxed);
         Ok(ticket)
     }
@@ -489,6 +526,44 @@ impl Player {
 
     /// Narrow transport controls; unsupported values are explicit errors.
     pub fn control(&self, action: &str, value: Value) -> Result<(), String> {
+        if action == "sleep_fade" {
+            if value.as_u64() != Some(10_000)
+                || self.original_active()?
+                || self
+                    .state
+                    .lock()
+                    .map_err(|_| "État audio indisponible.")?
+                    .status
+                    != "playing"
+            {
+                return Err("Fondu de minuterie indisponible pour cette lecture.".into());
+            }
+            self.signals.sleep.start();
+            return Ok(());
+        }
+        if action == "sleep_cancel" {
+            let token = value.as_u64().ok_or("Minuterie invalide.")?;
+            if token == self.signals.sleep.revision.load(Ordering::Acquire) {
+                self.signals.sleep.cancel();
+            }
+            return Ok(());
+        }
+        if matches!(
+            action,
+            "pause"
+                | "resume"
+                | "seek"
+                | "jump"
+                | "next"
+                | "previous"
+                | "volume"
+                | "output"
+                | "policy"
+                | "stop"
+                | "clear"
+        ) {
+            self.signals.sleep.cancel();
+        }
         if action == "convolution_clear" {
             if !value.is_null() {
                 return Err("Commande de convolution invalide.".into());

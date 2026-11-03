@@ -52,13 +52,7 @@ pub(super) fn prepare(
         if policy != Policy::WithoutEffects {
             return Ok(None);
         }
-        let detail = client.request_admitted(
-            "GET",
-            "/api/v1/track",
-            &[("ref", reference)],
-            None,
-            current,
-        )?;
+        let detail = client.playback_track_admitted(reference, current)?;
         rate_hint(&detail, reference)
     })();
     if let Some(command) = pending.into_inner() {

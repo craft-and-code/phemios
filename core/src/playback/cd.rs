@@ -38,6 +38,7 @@ impl Player {
             index,
             Policy::WithoutEffects,
             permission,
+            None,
         )
     }
 }

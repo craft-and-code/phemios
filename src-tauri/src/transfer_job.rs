@@ -110,7 +110,7 @@ fn execute(
         };
         update("downloading", 0);
         let published = std::cell::Cell::new(std::time::Instant::now());
-        item.owner.client.export_original(
+        item.owner.client.export_selected_original(
             &item.reference,
             &item.stamp,
             item.bytes,

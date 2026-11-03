@@ -1,7 +1,12 @@
 //! Account-authorized original streaming into native-owned private staging.
 use super::*;
+struct OriginalSelection<'a> {
+    reference: &'a str,
+    stamp: &'a str,
+    omit_hidden: bool,
+}
 impl Client {
-    /// Explicit bounded original export; binary bodies never cross the webview.
+    /// Explicit original retrieval with the legacy direct-file contract.
     pub fn export_original(
         &self,
         reference: &str,
@@ -11,6 +16,50 @@ impl Client {
         valid: &dyn Fn() -> Result<(), String>,
         progress: &dyn Fn(u64),
     ) -> Result<(), String> {
+        self.export_original_request(
+            OriginalSelection {
+                reference,
+                stamp,
+                omit_hidden: false,
+            },
+            expected,
+            path,
+            valid,
+            progress,
+        )
+    }
+    /// Bulk-copy originals recheck current account omissions, including after preview preparation.
+    pub fn export_selected_original(
+        &self,
+        reference: &str,
+        stamp: &str,
+        expected: u64,
+        path: &std::path::Path,
+        valid: &dyn Fn() -> Result<(), String>,
+        progress: &dyn Fn(u64),
+    ) -> Result<(), String> {
+        self.export_original_request(
+            OriginalSelection {
+                reference,
+                stamp,
+                omit_hidden: true,
+            },
+            expected,
+            path,
+            valid,
+            progress,
+        )
+    }
+    fn export_original_request(
+        &self,
+        selection: OriginalSelection<'_>,
+        expected: u64,
+        path: &std::path::Path,
+        valid: &dyn Fn() -> Result<(), String>,
+        progress: &dyn Fn(u64),
+    ) -> Result<(), String> {
+        let reference = selection.reference;
+        let stamp = selection.stamp;
         use std::io::{Read, Write};
         if !reference.starts_with("track:")
             || reference.len() > 4096
@@ -22,14 +71,17 @@ impl Client {
         }
         valid()?;
         self.require_unrestricted_download_admitted(valid)?;
-        let mut response = self
+        let mut request = self
             .agent
             .get(format!("{}/api/me/v1/exports/original", self.server))
             .header("Authorization", format!("Bearer {}", self.token))
             .header("Accept-Encoding", "identity")
             .query("ref", reference)
-            .query("stamp", stamp)
-            .config()
+            .query("stamp", stamp);
+        if selection.omit_hidden {
+            request = request.query("omit_hidden", "true");
+        }
+        let mut response = request.config()
             .timeout_global(Some(std::time::Duration::from_secs(3600)))
             .timeout_resolve(Some(std::time::Duration::from_secs(15)))
             .timeout_connect(Some(std::time::Duration::from_secs(15)))
@@ -41,6 +93,9 @@ impl Client {
             .build()
             .call()
             .map_err(|_| "Téléchargement de l’original interrompu.")?;
+        if selection.omit_hidden && response.status() == ureq::http::StatusCode::CONFLICT {
+            return Err("Sélection de copie ou original modifié ; recréez l’aperçu.".into());
+        }
         if response.status() != ureq::http::StatusCode::OK
             || response
                 .headers()

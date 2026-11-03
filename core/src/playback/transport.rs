@@ -1,6 +1,7 @@
 //! One callback owns continuous transport state and its integer quantization sequence.
 pub(super) use aede_audio::transport::Reset;
 pub(super) struct Transport {
+    pub sleep: super::sleep::Fade,
     inner: aede_audio::transport::ChannelTransport<8>,
     pub quantizer: aede_audio::dsp::OutputQuantizer,
 }
@@ -17,21 +18,12 @@ impl Transport {
         if rate == 0 || ms > 100 {
             return Err("Durée de rampe PCM invalide.".into());
         }
-        if ms == 5 {
-            return Ok(Self::new(rate, reset));
-        }
         Ok(Self {
+            sleep: super::sleep::Fade::new(rate)?,
             inner: aede_audio::transport::ChannelTransport::<8>::with_ramp_ms(rate, reset, ms)
                 .map_err(str::to_owned)?,
             quantizer: Default::default(),
         })
-    }
-
-    pub fn new(rate: u32, reset: std::sync::Arc<Reset>) -> Self {
-        Self {
-            inner: aede_audio::transport::ChannelTransport::<8>::new(rate, reset),
-            quantizer: Default::default(),
-        }
     }
 }
 impl std::ops::Deref for Transport {
@@ -45,3 +37,7 @@ impl std::ops::DerefMut for Transport {
         &mut self.inner
     }
 }
+
+#[cfg(test)]
+#[path = "transport_test_support.rs"]
+mod test_support;

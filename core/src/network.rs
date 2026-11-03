@@ -64,7 +64,7 @@ fn agent() -> ureq::Agent {
         .build()
         .into()
 }
-fn failure(status: u16) -> String {
+pub(crate) fn failure(status: u16) -> String {
     match status {
         401 => "Session absente ou expirée. Reconnectez-vous.",
         403 => "Votre compte ne permet pas cette opération.",
@@ -378,11 +378,15 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/me/v1/moods"
                     | "/api/me/v1/m3u"
                     | "/api/me/v1/m3u-files"
+                    | "/api/me/v1/folders"
+                    | "/api/me/v1/folders/content"
                     | "/api/me/v1/collections"
                     | "/api/me/v1/collection"
                     | "/api/me/v1/collection/albums"
                     | "/api/me/v1/collection/members"
                     | "/api/me/v1/search"
+                    | "/api/me/v1/home-statistics"
+                    | "/api/me/v1/listen-later"
                     | "/api/me/v1/achievements"
                     | "/api/me/v1/album-listening"
                     | "/api/me/v1/history"
@@ -421,6 +425,8 @@ fn allowed(method: &str, path: &str) -> bool {
             matches!(
                 path,
                 "/api/me/v1/achievements"
+                    | "/api/me/v1/external-listening"
+                    | "/api/me/v1/listen-later"
                     | "/api/me/v1/search/editor"
                     | "/api/me/v1/parental/lease"
                     | "/api/me/v1/background-priority"
@@ -434,6 +440,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/admin/v1/generate"
                     | "/api/admin/v1/spectrum"
                     | "/api/me/v1/m3u"
+                    | "/api/me/v1/folders/playback"
                     | "/api/admin/v1/scan"
                     | "/api/admin/v1/fetch"
                     | "/api/admin/v1/lyrics"

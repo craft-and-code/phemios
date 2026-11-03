@@ -133,3 +133,63 @@ fn production_directory_cannot_contact_a_private_mirror_address() {
     );
     assert!(fixture.paths().is_empty());
 }
+
+#[test]
+fn station_logos_accept_only_directory_selected_public_web_addresses() {
+    assert_eq!(
+        logo_address(&json!("https://radio.example.org/logo.png")),
+        Some("https://radio.example.org/logo.png".into())
+    );
+    for address in [
+        "file:///private/logo.png",
+        "http://127.0.0.1/logo.png",
+        "https://user:pass@example.org/logo.png",
+        "https://example.org:8443/logo.png",
+    ] {
+        assert!(logo_address(&json!(address)).is_none());
+    }
+    let mut directory = Directory::default();
+    assert!(directory.image("not-a-station").is_err());
+    directory.remember_logos(&json!([{"stationuuid":"12345678-1234-1234-1234-123456789012","favicon":"https://radio.example.org/logo.png"}]));
+    assert_eq!(directory.logo_urls.len(), 1);
+}
+
+#[test]
+fn a_stale_station_logo_can_fall_back_only_to_its_public_homepage_icon() {
+    let row = json!({"favicon":"https://station.example/retired.png", "homepage":"https://station.example/listen?ref=radio"});
+    assert_eq!(
+        super::logos::candidates(&row),
+        vec![
+            "https://station.example/retired.png",
+            "https://station.example/favicon.ico"
+        ]
+    );
+    assert_eq!(
+        super::logos::candidates(&json!({"homepage":"https://station.example/"})),
+        vec!["https://station.example/favicon.ico"]
+    );
+    assert!(
+        super::logos::candidates(
+            &json!({"homepage":"http://127.0.0.1/", "favicon":"file:///logo.png"})
+        )
+        .is_empty()
+    );
+    assert_eq!(super::logos::candidates(&json!({"favicon":"https://station.example/favicon.ico", "homepage":"https://station.example/"})).len(), 1);
+}
+#[test]
+fn broken_or_active_logo_content_uses_the_next_candidate_and_never_becomes_image_data() {
+    let mut calls = Vec::new();
+    let image = vec![0, 0, 1, 0, 1, 0, 16, 16];
+    let loaded = super::logos::read_candidates(&["retired".into(), "home".into()], |address| {
+        calls.push(address.to_owned());
+        if address == "retired" {
+            Ok(b"<html>not found</html>".to_vec())
+        } else {
+            Ok(image.clone())
+        }
+    })
+    .unwrap();
+    assert_eq!(loaded, image);
+    assert_eq!(calls, ["retired", "home"]);
+    assert!(super::logos::read_candidates(&["failed".into()], |_| Err("offline".into())).is_err());
+}

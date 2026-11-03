@@ -53,11 +53,18 @@ pub(crate) async fn playback_start(
     index: usize,
     policy: String,
     expected_session: Option<String>,
+    resume: Option<Value>,
     player: State<'_, Arc<Player>>,
     state: State<'_, Aede>,
     hq: State<'_, crate::hqplayer::HqPlayer>,
 ) -> Result<(), String> {
     bridge(version)?;
+    let resume = resume
+        .map(|value| phemios_core::playback::ResumeStart::parse(value, tracks.len(), index))
+        .transpose()?;
+    if resume.is_some() && device == phemios_core::hqplayer::OUTPUT {
+        return Err("Reprise enregistrée non disponible avec HQPlayer.".into());
+    }
     let (origin, _) = phemios_core::federation::resolve(tracks.first().ok_or("Sélection vide.")?)?;
     let tracks = tracks
         .iter()
@@ -146,7 +153,14 @@ pub(crate) async fn playback_start(
                     if let Some(selection) = prepared {
                         controller.start(selection, current)
                     } else {
-                        player.start(client.clone(), tracks, device, index, &policy)
+                        player.start_resuming(
+                            client.clone(),
+                            tracks,
+                            device,
+                            index,
+                            &policy,
+                            resume,
+                        )
                     }
                 })
             },

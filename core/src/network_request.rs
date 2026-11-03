@@ -21,6 +21,32 @@ impl Client {
         body: Option<&Value>,
         current: impl Fn() -> Result<(), String>,
     ) -> Result<Value, String> {
+        self.request_context(method, path, query, body, current, false)
+    }
+    /// Explicit source-clock preparation shares JSON transport and bounded read admission.
+    pub(crate) fn playback_track_admitted(
+        &self,
+        reference: &str,
+        current: impl Fn() -> Result<(), String>,
+    ) -> Result<Value, String> {
+        self.request_context(
+            "GET",
+            "/api/v1/track",
+            &[("ref", reference)],
+            None,
+            current,
+            true,
+        )
+    }
+    fn request_context(
+        &self,
+        method: &str,
+        path: &str,
+        query: &[(&str, &str)],
+        body: Option<&Value>,
+        current: impl Fn() -> Result<(), String>,
+        playback_preparation: bool,
+    ) -> Result<Value, String> {
         current()?;
         if !allowed(method, path) {
             return Err("Opération native non prise en charge.".into());
@@ -33,6 +59,9 @@ impl Client {
                         .agent
                         .get(&url)
                         .header("Authorization", format!("Bearer {}", self.token));
+                    if playback_preparation {
+                        request = request.header("x-aede-playback-preparation", "1");
+                    }
                     for (key, value) in query {
                         request = request.query(key, value);
                     }

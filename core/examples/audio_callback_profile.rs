@@ -2,6 +2,10 @@
 //! Run `cargo run --release -p phemios-core --example audio_callback_profile`.
 //! No device is opened. This harness is excluded from behavioral test builds.
 #[cfg(not(test))]
+#[allow(dead_code)] // Playback control is outside this timing harness.
+#[path = "../src/playback/sleep.rs"]
+mod sleep;
+#[cfg(not(test))]
 #[path = "../src/playback/spectrum.rs"]
 mod spectrum;
 #[cfg(not(test))]
@@ -23,7 +27,8 @@ mod output {
             signals.paused.store(false, Ordering::Relaxed);
             let consumed = AtomicU64::new(0);
             let mut spectrum = super::spectrum::Spectrum::new(rate);
-            let mut transport = super::transport::Transport::new(rate, Arc::default());
+            let mut transport = super::transport::Transport::with_ramp_ms(rate, Arc::default(), 5)
+                .expect("valid profile rate");
             let mut samples = [0_f32; BLOCK * 2];
             for _ in 0..rate / 10 {
                 producer

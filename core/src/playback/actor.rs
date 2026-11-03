@@ -29,7 +29,10 @@ pub(super) fn run(
         state.lock().map_err(|_| "État audio indisponible.")?.total,
         index,
     );
-    let mut position = 0;
+    let mut position = state
+        .lock()
+        .map_err(|_| "État audio indisponible.")?
+        .position;
     let mut paused = false;
     loop {
         synchronize(&mut queue, state)?;

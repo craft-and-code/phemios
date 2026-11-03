@@ -56,3 +56,21 @@ pub(crate) async fn radio_resolve(
 ) -> Result<Value, String> {
     run(&state, version, move |directory| directory.resolve(&uuid)).await
 }
+
+#[tauri::command]
+pub(crate) async fn radio_image(
+    version: u32,
+    uuid: String,
+    state: State<'_, Radio>,
+) -> Result<tauri::ipc::Response, String> {
+    crate::aede::bridge(version)?;
+    let directory = state.0.clone();
+    crate::aede::blocking(move || {
+        let mut client = directory
+            .lock()
+            .map_err(|_| "Annuaire radio indisponible.")?
+            .clone();
+        client.image(&uuid).map(tauri::ipc::Response::new)
+    })
+    .await
+}

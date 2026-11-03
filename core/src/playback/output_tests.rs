@@ -887,3 +887,34 @@ fn processed_integer_callback_uses_the_shared_final_policy_after_one_volume_appl
     );
     assert_eq!(count.load(Ordering::Acquire), frames as u64);
 }
+
+#[test]
+fn sleep_envelope_attenuates_all_output_channels_to_silence_without_changing_saved_volume() {
+    let rate = 1000;
+    let (mut producer, mut consumer) = RingBuffer::new(10_002);
+    for _ in 0..10_002 {
+        producer.push([0.25; 8]).unwrap();
+    }
+    let signals = completed_signals();
+    signals.paused.store(false, Ordering::Relaxed);
+    signals.sleep.start();
+    let volume = signals.volume.load(Ordering::Relaxed);
+    let mut output = vec![1_f32; 10_002 * 8];
+    render(
+        &mut output,
+        8,
+        &mut consumer,
+        &signals,
+        &AtomicU64::new(0),
+        &mut super::super::spectrum::Spectrum::new(rate),
+        &mut super::super::transport::Transport::with_ramp_ms(rate, Arc::default(), 0).unwrap(),
+    );
+    assert!(output[0] > 0.12 && output[0] < 0.125);
+    assert!(output[5000 * 8] > 0.06 && output[5000 * 8] < 0.065);
+    assert_eq!(&output[10_001 * 8..], &[0.; 8]);
+    for frame in output.as_chunks::<8>().0 {
+        assert!(frame.iter().all(|sample| *sample == frame[0]));
+    }
+    assert_eq!(signals.volume.load(Ordering::Relaxed), volume);
+    assert!(signals.sleep.take_completed());
+}

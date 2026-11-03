@@ -103,7 +103,7 @@ pub(super) fn stream(
         let command = if !seeking && channels.is_some() && deferred_seek.is_some() {
             deferred_seek.take().ok_or(mpsc::TryRecvError::Empty)
         } else {
-            commands.try_recv()
+            super::next_command(commands, signals)
         };
         match command {
             Ok(Command::Crossfade(value)) => update(state, |s| s.crossfade_ms = value)?,

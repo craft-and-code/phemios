@@ -146,3 +146,34 @@ fn manual_collection_edits_unwrap_only_same_source_references() {
     let mut mixed = json!({"references":[qualify("track:one",Source::Local),qualify("release:two",Source::Server)]});
     assert!(map(&mut mixed, Source::Local, false).is_err());
 }
+
+#[test]
+fn home_statistics_reuse_recursive_identity_mapping_and_keep_external_keys() {
+    let mut value = json!({
+        "top_albums":[{"reference":"release:album"}],
+        "top_tracks":[{"reference":"track:song"}],
+        "top_artists":[{"reference":"artist:performer"}],
+        "top_genres":[{"reference":"genre:style"}],
+        "completed_albums":[{"reference":"release:done"}],
+        "last_album":{"reference":"release:last"},
+        "external":{"client_declared":true,"radios":[{"key":"station-uuid","title":"track:literal-label"}],"podcasts":[{"key":"0123456789abcdef"}]}
+    });
+    let original = value.clone();
+    map(&mut value, Source::Local, true).unwrap();
+    for (field, raw) in [
+        ("top_albums", "release:album"),
+        ("top_tracks", "track:song"),
+        ("top_artists", "artist:performer"),
+        ("top_genres", "genre:style"),
+        ("completed_albums", "release:done"),
+    ] {
+        assert_eq!(value[field][0]["reference"], qualify(raw, Source::Local));
+    }
+    assert_eq!(
+        value["last_album"]["reference"],
+        qualify("release:last", Source::Local)
+    );
+    assert_eq!(value["external"], original["external"]);
+    map(&mut value, Source::Local, false).unwrap();
+    assert_eq!(value, original);
+}

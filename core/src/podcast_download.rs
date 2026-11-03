@@ -135,7 +135,7 @@ fn publish_episode(
 ) -> Result<PathBuf, String> {
     publish_authorized(folder, title, extension, reader, expected, limit, || Ok(()))
 }
-fn publish_authorized(
+pub(crate) fn publish_authorized(
     folder: &Path,
     title: &str,
     extension: &str,
@@ -143,6 +143,29 @@ fn publish_authorized(
     expected: Option<u64>,
     limit: u64,
     admit: impl FnOnce() -> Result<(), String>,
+) -> Result<PathBuf, String> {
+    publish_scoped(
+        folder,
+        title,
+        extension,
+        reader,
+        expected,
+        limit,
+        |publish| {
+            admit()?;
+            publish()
+        },
+    )
+}
+/// Keep the final no-replacement publication inside a host-owned authority gate.
+pub(crate) fn publish_scoped(
+    folder: &Path,
+    title: &str,
+    extension: &str,
+    reader: impl Read,
+    expected: Option<u64>,
+    limit: u64,
+    commit: impl FnOnce(&dyn Fn() -> Result<PathBuf, String>) -> Result<PathBuf, String>,
 ) -> Result<PathBuf, String> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     fs::create_dir_all(folder).map_err(|_| "Dossier de téléchargement inaccessible.")?;
@@ -177,26 +200,31 @@ fn publish_authorized(
     let result = (|| {
         let count = io::copy(&mut reader.take(limit.saturating_add(1)), &mut file)
             .map_err(|_| "Téléchargement interrompu.")?;
-        if count == 0 || count > limit || expected.is_some_and(|length| length != count) {
-            return Err("Épisode incomplet ou trop volumineux (limite : 1 Go).".into());
+        if (count == 0 && expected != Some(0))
+            || count > limit
+            || expected.is_some_and(|length| length != count)
+        {
+            return Err("Fichier incomplet ou trop volumineux.".into());
         }
         file.sync_all().map_err(|_| "Téléchargement interrompu.")?;
         drop(file);
-        admit()?;
-        for attempt in 0..1000 {
-            let suffix = if attempt == 0 {
-                String::new()
-            } else {
-                format!("-{attempt}")
-            };
-            let path = folder.join(format!("{stem}{suffix}.{extension}"));
-            match fs::hard_link(&temporary, &path) {
-                Ok(()) => return Ok(path),
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-                Err(_) => return Err("Téléchargement impossible.".into()),
+        let publish = || {
+            for attempt in 0..1000 {
+                let suffix = if attempt == 0 {
+                    String::new()
+                } else {
+                    format!("-{attempt}")
+                };
+                let path = folder.join(format!("{stem}{suffix}.{extension}"));
+                match fs::hard_link(&temporary, &path) {
+                    Ok(()) => return Ok(path),
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                    Err(_) => return Err("Téléchargement impossible.".into()),
+                }
             }
-        }
-        Err("Trop de copies de cet épisode existent.".into())
+            Err("Trop de copies de ce fichier existent.".into())
+        };
+        commit(&publish)
     })();
     let _ = fs::remove_file(&temporary);
     result

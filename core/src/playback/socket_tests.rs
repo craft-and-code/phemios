@@ -130,3 +130,38 @@ fn fragmentation_cannot_bypass_the_32_kib_message_limit() {
         task.join().unwrap();
     }
 }
+
+// Tungstenite fixes this callback error type; no production error is enlarged.
+#[allow(clippy::result_large_err)]
+#[test]
+fn handshake_errors_distinguish_busy_servers_from_refused_sessions() {
+    for status in [401, 403, 429, 503] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let client = crate::network::test_support::client(format!(
+            "http://{}",
+            listener.local_addr().unwrap()
+        ));
+        let task = thread::spawn(move || {
+            let tcp = listener.accept().unwrap().0;
+            tcp.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            let callback =
+                |_: &tungstenite::handshake::server::Request,
+                 _: tungstenite::handshake::server::Response| {
+                    Err(tungstenite::http::Response::builder()
+                        .status(status)
+                        .body(Some("untrusted server-controlled detail".to_owned()))
+                        .unwrap())
+                };
+            assert!(tungstenite::accept_hdr(tcp, callback).is_err());
+        });
+        let error = connect(&client).unwrap_err();
+        task.join().unwrap();
+        let expected = match status {
+            401 => "Session absente ou expirée. Reconnectez-vous.",
+            403 => "Votre compte ne permet pas cette opération.",
+            429 | 503 => "Aède est occupé. Réessayez dans quelques instants.",
+            _ => unreachable!(),
+        };
+        assert_eq!(error, expected, "HTTP {status}");
+    }
+}
