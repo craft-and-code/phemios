@@ -8,6 +8,18 @@ Raccourcis permet de configurer les combinaisons. Les champs de saisie et dialog
 
 Dans Lecture, Garder l’écran actif pendant la lecture demande temporairement au système de maintenir l’écran. La pause et l’arrêt libèrent la demande. Les politiques et capacités du système peuvent limiter ce comportement ; aucun réglage permanent de verrouillage n’est modifié.
 
+## Vocabulaire des tags
+
+Dans **Tags**, utilisez **Trier les tags de A à Z** pour un ordre alphanumérique : Tag 2 précède Tag 10. Glissez la poignée d’une ligne pour choisir votre propre ordre ; au clavier, sélectionnez la ligne puis utilisez **Alt + flèche haut/bas**. Les dix premiers tags sont proposés directement dans les champs d’ajout, en plus de l’autocomplétion. Choisir un tag conserve le texte encore en cours de saisie.
+
+Pour retirer une suggestion, sélectionnez sa ligne puis **Supprimer le tag sélectionné du vocabulaire**. Les annotations déjà enregistrées restent intactes ; saisir puis enregistrer explicitement ce tag le rétablit. L’ordre et les exclusions de suggestions sont conservés sur cet appareil, séparément pour chaque compte et bibliothèque.
+
+## Titres exclus des albums
+
+L’onglet **Titres exclus** retrouve les morceaux décochés dans les albums de la bibliothèque choisie, pour le compte connecté. Recochez une piste pour la réinclure dans la lecture de son album et les ajouts groupés. Les liens permettent d’ouvrir le titre ou l’album ; les résultats sont paginés par 50. **Actualiser** recharge les exclusions du compte.
+
+Les fichiers audio et les listes de lecture déjà enregistrées restent inchangés. Un moteur ancien doit être mis à jour puis redémarré pour fournir cette recherche privée. L’info-bulle de la case indique l’action disponible : **Exclure** pour une piste incluse, **Inclure** pour une piste exclue.
+
 ## Plusieurs comptes, un catalogue
 
 Aède porte les comptes, permissions et règles de contrôle parental. Phémios les présente dans les réglages. Un administrateur peut limiter artistes, radios, podcasts et budgets d’écoute d’un compte supervisé ; les détails d’administration et de verrouillage sont dans le [manuel Aède](https://craft-and-code.github.io/aede/docs/fr/server/accounts.html).

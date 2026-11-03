@@ -28,6 +28,7 @@ function ResizableList(props: { narrow?: boolean }) {
             <AlbumCardView
               href="#fictional-album"
               title={title}
+              audioFormat="FLAC · 44,1 kHz / 16 bits"
               year={index() ? t("Année inconnue") : "2022"}
               artwork={
                 <div
@@ -106,19 +107,26 @@ const resize: NonNullable<Story["play"]> = async ({ canvasElement }) => {
     }
   };
   assertLayout();
+  const expectedCover = (requested: number) => {
+    const style = getComputedStyle(card);
+    const available =
+      card.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return Math.round(Math.min(requested, available * 0.35));
+  };
   const initial = artwork.getBoundingClientRect();
   const initialButton = card.querySelector("button")!.getBoundingClientRect().width;
-  expect(Math.round(initial.width)).toBe(100);
+  expect(Math.round(initial.width)).toBe(expectedCover(100));
   // Testing Library does not implement the browser's default keyboard action for range inputs.
   fireEvent.input(slider, { target: { value: "280" } });
   expect(slider).toHaveValue("280");
   const larger = artwork.getBoundingClientRect();
-  expect(larger.width).toBeGreaterThan(initial.width);
+  expect(Math.round(larger.width)).toBe(expectedCover(280));
+  expect(larger.width).toBeGreaterThanOrEqual(initial.width);
   expect(larger.width).toBeLessThanOrEqual(280);
   expect(Math.round(larger.height)).toBe(Math.round(larger.width));
-  expect(card.querySelector("button")!.getBoundingClientRect().width).toBeGreaterThan(
-    initialButton,
-  );
+  const largerButton = card.querySelector("button")!.getBoundingClientRect().width;
+  if (larger.width > initial.width) expect(largerButton).toBeGreaterThan(initialButton);
+  else expect(largerButton).toBe(initialButton);
   assertLayout();
   expect(grid.scrollWidth).toBeLessThanOrEqual(grid.clientWidth);
   for (const control of card.querySelectorAll("button")) {
@@ -128,7 +136,7 @@ const resize: NonNullable<Story["play"]> = async ({ canvasElement }) => {
   }
   fireEvent.input(slider, { target: { value: "100" } });
   expect(slider).toHaveValue("100");
-  expect(Math.round(artwork.getBoundingClientRect().width)).toBe(100);
+  expect(Math.round(artwork.getBoundingClientRect().width)).toBe(expectedCover(100));
   fireEvent.input(slider, { target: { value: "56" } });
   assertLayout();
   // Focusing a cover reveals its sibling actions without hovering or navigating.
@@ -139,6 +147,7 @@ const resize: NonNullable<Story["play"]> = async ({ canvasElement }) => {
   await userEvent.tab();
   expect(card.querySelectorAll("button")[1]).toHaveFocus();
   fireEvent.input(slider, { target: { value: "100" } });
+  canvasElement.dataset.albumListChecked = "passed";
 };
 export const ResizableAlbumList: Story = { play: resize };
 export const NarrowAlbumList: Story = { render: () => <ResizableList narrow />, play: resize };

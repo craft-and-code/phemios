@@ -73,8 +73,8 @@ export const PersistentBadge: Story = {
     expect(root.width).toBe(p.width);
     expect(root.height).toBe(p.height);
     expect(getComputedStyle(add).opacity).toBe("1");
-    expect(a.top).toBeLessThan(p.top);
-    expect(a.right).toBeGreaterThan(p.right);
+    expect(p.top - a.top).toBe(6);
+    expect(a.right - p.right).toBe(8);
     expect(a.left).toBeGreaterThan(p.left + p.width / 2);
     const hit = (r: DOMRect) =>
       document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -99,6 +99,7 @@ export const PersistentBadge: Story = {
     expect(canvas.getByLabelText("Starts")).toHaveTextContent("1");
     expect(canvas.getByLabelText("Additions")).toHaveTextContent("1");
     expect(canvas.getByLabelText("Navigation")).toHaveTextContent("0");
+    canvasElement.dataset.playBadgeChecked = "passed";
   },
 };
 export const Unavailable: Story = {

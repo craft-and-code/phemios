@@ -1,5 +1,6 @@
+import widthFixture from "../fixtures/equalizer-width.json";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { createMemo, createSignal } from "solid-js";
+import { createMemo, createSignal, onMount, onCleanup } from "solid-js";
 import { expect, userEvent, within, waitFor } from "storybook/test";
 import { EqualizerEditor } from "../../../packages/ui/EqualizerEditor";
 import settingsStyles from "../../../src/styles/settings.css?raw";
@@ -194,6 +195,11 @@ export const InteractiveCurve: Story = {
     const c = within(canvasElement);
     const handle = await c.findByRole("button", { name: /^Band 6: 1000 Hz, 3 dB/ });
     await waitFor(() => expect(handle).toHaveAttribute("aria-disabled", "false"));
+    const line = canvasElement.querySelector<SVGPolylineElement>(".equalizer-control-line")!;
+    const before = line.getAttribute("points");
+    const response = canvasElement.querySelector(".equalizer-left-curve")!;
+    const responseBefore = response.getAttribute("points");
+    expect(before).toBeTruthy();
     handle.focus();
     await userEvent.keyboard("{ArrowUp}");
     await expect(await c.findByRole("spinbutton", { name: "Band 6 Gain" })).toHaveValue(
@@ -201,6 +207,12 @@ export const InteractiveCurve: Story = {
     );
     await expect(c.getByText("Unapplied changes")).toBeVisible();
     await expect(c.getByRole("button", { name: "Apply to playback" })).toBeEnabled();
+    await waitFor(() => expect(line.getAttribute("points")).not.toBe(before));
+    expect(response.getAttribute("points")).not.toBe(responseBefore);
+    for (const circle of canvasElement.querySelectorAll(".equalizer-point"))
+      expect(line.getAttribute("points")).toContain(
+        `${circle.getAttribute("cx")},${circle.getAttribute("cy")}`,
+      );
     canvasElement.dataset.uiChecked = "passed";
   },
 };
@@ -216,4 +228,171 @@ export const SettingsStylesLoadedLast: Story = {
       <style>{settingsStyles}</style>
     </div>
   ),
+};
+
+/** Real shared backdrop, animated by fictional telemetry without native playback. */
+export const SuspendedDust: Story = {
+  render: (args) => {
+    const [playing, setPlaying] = createSignal(true);
+    return (
+      <>
+        <EqualizerEditor
+          {...args}
+          audio={{
+            get playing() {
+              return playing();
+            },
+            levels: [0.6, 0.3, 0.2, 0.7],
+          }}
+        />
+        <button onClick={() => setPlaying(!playing())}>Toggle dust animation</button>
+      </>
+    );
+  },
+  args: { ...InteractiveCurve.args, audio: { playing: true, levels: [0.6, 0.3, 0.2, 0.7] } },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole("button", { name: /^Band 6: 1000 Hz, 3 dB/ });
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector(".equalizer-dust")?.getBoundingClientRect().height,
+      ).toBeGreaterThan(100),
+    );
+    expect(canvasElement.querySelector(".equalizer-dust")).toHaveAttribute("aria-hidden", "true");
+  },
+};
+
+/** Recorded native reply for the equivalent +0.5 dB pointer position; no filter math in JS. */
+export const PointerCurve: Story = {
+  args: { ...InteractiveCurve.args },
+  render: (args) => {
+    const [request, setRequest] = createSignal("");
+    return (
+      <>
+        <EqualizerEditor
+          {...args}
+          operate={async (_text, operation) => {
+            const value = JSON.parse(operation);
+            expect(value.action).toBe("equalizer_point");
+            expect(value.channel).toBe(0);
+            expect(value.band).toBe(5);
+            expect(value.position.y).toBeCloseTo(point.reply.view.handles[0]![5]!.y, 5);
+            setRequest(operation);
+            return JSON.stringify(point.reply);
+          }}
+        />
+        <output aria-label="Pointer request">{request()}</output>
+      </>
+    );
+  },
+};
+
+/** Repeated native snapshots with unchanged values must not keep restarting the animation clock. */
+export const DustThroughTelemetry: Story = {
+  args: { ...InteractiveCurve.args },
+  render: (args) => {
+    const [audio, setAudio] = createSignal({ playing: true, levels: [0.6, 0.3, 0.2, 0.7] });
+    onMount(() => {
+      const timer = setInterval(() => setAudio((value) => ({ ...value })), 8);
+      onCleanup(() => clearInterval(timer));
+    });
+    return (
+      <>
+        <button onClick={() => setAudio((value) => ({ ...value, playing: !value.playing }))}>
+          Toggle animation
+        </button>
+        <EqualizerEditor {...args} audio={audio()} />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole("button", { name: /^Band 6: 1000 Hz, 3 dB/ });
+    const canvas = canvasElement.querySelector<HTMLCanvasElement>(".equalizer-dust")!;
+    await waitFor(() => expect(canvas.width).toBeGreaterThan(100));
+    await document.fonts.ready;
+    const before = canvas.toDataURL();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(canvas.toDataURL()).not.toBe(before);
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Toggle animation" }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const paused = canvas.toDataURL();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(canvas.toDataURL()).toBe(paused);
+    canvasElement.dataset.dustChecked = "passed";
+  },
+};
+export const StableFilterColumns: Story = {
+  args: { ...InteractiveCurve.args },
+  render: (args) => {
+    const [long, setLong] = createSignal(false);
+    return (
+      <>
+        <button onClick={() => setLong(true)}>Long filter caption</button>
+        <EqualizerEditor
+          {...args}
+          label={(key) =>
+            key === "bell" ? (long() ? "VeryLongTranslatedBellFilterName".repeat(3) : "Bell") : key
+          }
+        />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const combo = await c.findByRole("combobox", { name: "Band 1 Filter" });
+    const columns = () =>
+      [...canvasElement.querySelectorAll(".equalizer-parametric th")].map((cell) => {
+        const rect = cell.getBoundingClientRect();
+        return [rect.left, rect.width];
+      });
+    const before = columns();
+    await userEvent.click(c.getByRole("button", { name: "Long filter caption" }));
+    columns().forEach((rect, i) =>
+      rect.forEach((value, j) => expect(Math.abs(value - before[i]![j]!)).toBeLessThan(1)),
+    );
+    combo.scrollIntoView({ block: "center", inline: "nearest" });
+    const y = window.scrollY,
+      top = combo.getBoundingClientRect().top;
+    await userEvent.click(combo);
+    await userEvent.keyboard("{End}");
+    expect(window.scrollY).toBe(y);
+    expect(Math.abs(combo.getBoundingClientRect().top - top)).toBeLessThan(1);
+    await userEvent.keyboard("{Escape}");
+    canvasElement.dataset.filtersChecked = "passed";
+  },
+};
+export const WidthCurve: Story = {
+  args: {
+    initiallyOpen: true,
+    read: async () => JSON.stringify(widthFixture.document),
+    inspect: async () => JSON.stringify(widthFixture.view),
+  },
+  render: (args) => {
+    const [request, setRequest] = createSignal("");
+    return (
+      <>
+        <EqualizerEditor
+          {...args}
+          operate={async (_text, operation) => {
+            const request = JSON.parse(operation);
+            const expected = widthFixture.cases.find(
+              (item) => item.request.position.q_right === request.position?.q_right,
+            )!;
+            expect(request.action).toBe("equalizer_point");
+            expect(request.band).toBe(5);
+            expect(request.position.q_x).toBeCloseTo(expected.request.position.q_x, 5);
+            setRequest(operation);
+            return JSON.stringify(expected.reply);
+          }}
+        />
+        <output aria-label="Width request">{request()}</output>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const handle = await within(canvasElement).findByRole("button", {
+      name: /^Q width right: Band 6:/,
+    });
+    expect(getComputedStyle(handle).touchAction).toBe("none");
+    canvasElement.dataset.widthReady = "passed";
+  },
 };

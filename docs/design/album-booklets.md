@@ -1,6 +1,6 @@
 # Album PDF booklets
 
-`AlbumBooklets` is the props-only presentation boundary: one accessible book icon per document, a busy state and visible/retryable failures. `AlbumBookletActions` owns the live album/account read and explicit click; no document request is made by the Storybook presentation itself. Browser-only use does not claim a native system-viewer action.
+`AlbumBooklets` is the props-only presentation boundary: one readable `Digital Booklet`/`PDF` action per document, a busy state and visible/retryable failures. Album detail places these labels with its primary Play action, in the information column rather than the track toolbar. Multiple documents display their filenames to retain explicit selection; empty results do not reserve a wrapper or spacing. `AlbumBookletActions` owns the live album/account read and explicit click; no document request is made by the Storybook presentation itself. Browser-only use does not claim a native system-viewer action.
 
 The selected Aède source must advertise `album_booklets`. `GET /api/v1/booklets?ref=release:…` returns bounded document IDs, names and sizes. The engine recognizes adjacent regular PDF filenames containing `Digital Booklet`, ignoring case and accepting spaces/underscores/hyphens; it checks the release/track folders, watched roots and exclusions. No client filesystem path is requested or exposed. An older engine yields no action.
 

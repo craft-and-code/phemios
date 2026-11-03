@@ -1,0 +1,771 @@
+import globalCss from "../../../src/styles.css?inline";
+import { createSignal } from "solid-js";
+import { createJSXDecorator, type Meta, type StoryObj } from "storybook-solidjs-vite";
+import { expect, userEvent, within, fireEvent } from "storybook/test";
+import { HomeDashboardView } from "../../../src/components/HomeDashboardView";
+import { homeData, homeLayout } from "../fixtures/home-dashboard";
+const meta = {
+  title: "Home/Dashboard",
+  component: HomeDashboardView,
+  args: {
+    identity: "fictional-owner",
+    profile: { name: "Camille", subtitle: "Votre bibliothèque personnelle" },
+    layout: homeLayout,
+    limits: { albums: 10, tracks: 5, artists: 5 },
+    data: homeData,
+    clockNow: Date.UTC(2026, 10, 3, 13, 24),
+    onLayoutChange: () => {},
+    onLimitsChange: () => {},
+    onOpen: () => {},
+    onPlay: () => {},
+    onAvatarFile: () => {},
+    onAvatarUrl: () => {},
+    onAvatarClear: () => {},
+    onWeatherConfigure: () => {},
+    onWeatherLocate: () => {},
+  },
+  render: (args) => {
+    const [layout, setLayout] = createSignal(args.layout),
+      [limits, setLimits] = createSignal(args.limits),
+      [intent, setIntent] = createSignal(""),
+      [identity, setIdentity] = createSignal(args.identity);
+    return (
+      <>
+        <HomeDashboardView
+          {...args}
+          identity={identity()}
+          layout={layout()}
+          limits={limits()}
+          onLayoutChange={setLayout}
+          onLimitsChange={setLimits}
+          onOpen={(item) => setIntent(`open:${item.id}`)}
+          onPlay={(item) => setIntent(`play:${item.id}`)}
+          onAvatarFile={(file) => setIntent(`file:${file.name}`)}
+          onAvatarUrl={(url) => setIntent(`url:${url}`)}
+          onAvatarClear={() => setIntent("clear")}
+          onWeatherConfigure={() => setIntent("weather")}
+          onWeatherLocate={() => setIntent("locate")}
+        />
+        <output class="component-readout" aria-label="Action demandée">
+          {intent()}
+        </output>
+        <button type="button" onClick={() => setIdentity({})}>
+          Changer de compte de démonstration
+        </button>
+      </>
+    );
+  },
+} satisfies Meta<typeof HomeDashboardView>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+export const Overview: Story = {
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const cards = [...canvasElement.querySelectorAll<HTMLElement>(".home-dashboard-grid > li")];
+    expect(cards.slice(0, 7).map((row) => row.dataset.homeWidget)).toEqual([
+      "profile",
+      "clock",
+      "weather",
+      "events",
+      "lastAlbum",
+      "completedAlbums",
+      "listeningTime",
+    ]);
+    expect(cards.slice(-6).map((row) => row.dataset.homeWidget)).toEqual([
+      "topArtists",
+      "topAlbums",
+      "topTracks",
+      "genres",
+      "radios",
+      "podcasts",
+    ]);
+    const ranks = cards
+      .filter((row) => ["topArtists", "topAlbums", "topTracks"].includes(row.dataset.homeWidget!))
+      .map((row) => row.getBoundingClientRect());
+    expect(
+      Math.max(...ranks.map((row) => row.height)) - Math.min(...ranks.map((row) => row.height)),
+    ).toBeLessThan(1);
+    const albums = canvasElement.querySelector<HTMLElement>(
+      ".home-widget-topAlbums .home-media-list",
+    )!;
+    expect(albums.scrollHeight - albums.clientHeight).toBeLessThan(1);
+    const summary = canvasElement.querySelector<HTMLElement>(".home-widget-personalSummary")!;
+    const grid = canvasElement.querySelector<HTMLElement>(".home-dashboard-grid")!;
+    expect(
+      Math.abs(summary.getBoundingClientRect().width - grid.getBoundingClientRect().width),
+    ).toBeLessThan(1);
+    expect(summary.querySelector(".stat-tiles")).not.toBeNull();
+    const profile = canvasElement.querySelector(".home-profile")!;
+    const profileParts = [
+      profile.querySelector(".home-profile-main")!,
+      profile.querySelector(".home-listen-later")!,
+      profile.querySelector(".home-daily-quote")!,
+    ];
+    expect(profileParts.every(Boolean)).toBe(true);
+    expect(
+      profileParts[0]!.compareDocumentPosition(profileParts[1]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      profileParts[1]!.compareDocumentPosition(profileParts[2]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      within(profileParts[1] as HTMLElement).getByText(
+        "Ajoutez des artistes, albums ou titres avec l’icône « À écouter plus tard » des pochettes.",
+      ),
+    ).toBeVisible();
+    expect(canvasElement.querySelectorAll(".home-weather-forecast > div")).toHaveLength(7);
+    const weatherButtons = [
+      ...canvasElement.querySelectorAll<HTMLElement>(".home-weather-actions button"),
+    ];
+    expect(
+      Math.abs(
+        weatherButtons[0]!.getBoundingClientRect().top -
+          weatherButtons[1]!.getBoundingClientRect().top,
+      ),
+    ).toBeLessThan(1);
+    expect(weatherButtons.every((button) => button.getBoundingClientRect().height >= 40)).toBe(
+      true,
+    );
+    expect(weatherButtons.every((button) => button.scrollWidth - button.clientWidth < 2)).toBe(
+      true,
+    );
+    for (const list of canvasElement.querySelectorAll<HTMLElement>(".home-media-list")) {
+      expect(list.scrollWidth - list.clientWidth).toBeLessThan(2);
+      expect(parseFloat(getComputedStyle(list).paddingRight)).toBeGreaterThanOrEqual(10);
+    }
+    const c = within(canvasElement);
+    expect(c.getByRole("region", { name: "Calendrier" })).toBeVisible();
+    expect(canvasElement.querySelector('.home-calendar [aria-current="date"]')).toHaveTextContent(
+      "3",
+    );
+    const calendarHeight = canvasElement
+      .querySelector(".home-calendar")!
+      .getBoundingClientRect().height;
+    expect(c.getByRole("button", { name: "Aujourd’hui" })).toBeDisabled();
+    await userEvent.click(c.getByRole("button", { name: "Mois suivant" }));
+    expect(c.getByRole("button", { name: "Aujourd’hui" })).not.toBeDisabled();
+    expect(
+      Math.abs(
+        canvasElement.querySelector(".home-calendar")!.getBoundingClientRect().height -
+          calendarHeight,
+      ),
+    ).toBeLessThan(1);
+    expect(c.getByRole("button", { name: /décembre 2026/ })).toBeVisible();
+    await userEvent.click(c.getByRole("button", { name: "Aujourd’hui" }));
+    expect(c.getByRole("button", { name: /novembre 2026/ })).toBeVisible();
+    expect(canvasElement.querySelector(".home-daily-quote a")?.getAttribute("href")).toMatch(
+      /^https:\/\/fr.wikisource.org\//,
+    );
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+export const Customize: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole("button", { name: "Personnaliser" }));
+    expect(c.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(c.queryByRole("button", { name: /^Monter / })).toBeNull();
+    expect(c.queryByRole("button", { name: /^Descendre / })).toBeNull();
+    const grip = c.getByRole("button", { name: "Déplacer Mon espace" });
+    grip.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(
+      canvasElement.querySelector(".home-dashboard-grid > li")?.getAttribute("data-home-widget"),
+    ).toBe("clock");
+    expect(document.activeElement).toBe(grip);
+    await userEvent.click(c.getByRole("button", { name: "Masquer Horloge" }));
+    expect(canvasElement.querySelector(".home-widget-clock")).toHaveClass("home-widget-hidden");
+    expect(canvasElement.querySelector(".home-widget-clock .home-clock")).toBeNull();
+    await userEvent.click(c.getByRole("button", { name: "Afficher Horloge" }));
+    expect(canvasElement.querySelector(".home-widget-clock")).not.toHaveClass("home-widget-hidden");
+    const albumsLimit = c.getByRole("combobox", { name: "Nombre d’albums affichés" });
+    albumsLimit.scrollIntoView({ block: "center" });
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    await userEvent.click(albumsLimit);
+    await userEvent.click(await within(document.body).findByRole("option", { name: "Top 25" }));
+    expect(
+      canvasElement.querySelectorAll(".home-widget-topAlbums .home-media-list > li"),
+    ).toHaveLength(25);
+    for (const eye of c.getAllByRole("button", { name: /^Masquer / })) await userEvent.click(eye);
+    expect(canvasElement.querySelectorAll(".home-widget-hidden")).toHaveLength(homeLayout.length);
+    await userEvent.click(c.getByRole("button", { name: "Personnaliser" }));
+    expect(canvasElement.querySelectorAll(".home-dashboard-grid > li")).toHaveLength(0);
+    expect(c.getByText("Votre accueil est prêt à composer")).toBeVisible();
+    await userEvent.click(c.getByRole("button", { name: "Personnaliser" }));
+    await userEvent.click(c.getByRole("button", { name: "Afficher Mon espace" }));
+    await userEvent.click(c.getByRole("button", { name: "Personnaliser" }));
+    expect(canvasElement.querySelectorAll(".home-dashboard-grid > li")).toHaveLength(1);
+    expect(canvasElement.querySelector(".home-widget-profile")).not.toBeNull();
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+export const AvatarIntent: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      body = within(document.body);
+    const initial = canvasElement
+      .querySelector(".home-widget-profile")!
+      .getBoundingClientRect().height;
+    await userEvent.click(c.getByRole("button", { name: "Modifier ma photo de profil" }));
+    const dialog = body.getByRole("dialog", { name: "Photo de profil" });
+    expect(dialog.matches(":modal")).toBe(true);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    expect(body.queryByRole("dialog", { name: "Photo de profil" })).toBeNull();
+    expect(c.getByRole("button", { name: "Modifier ma photo de profil" })).toHaveFocus();
+    await userEvent.click(c.getByRole("button", { name: "Modifier ma photo de profil" }));
+    expect(
+      canvasElement.querySelector(".home-widget-profile")!.getBoundingClientRect().height,
+    ).toBe(initial);
+    await userEvent.type(
+      body.getByRole("textbox", { name: "Adresse de l’image" }),
+      "https://images.example/avatar.png",
+    );
+    await userEvent.click(body.getByRole("button", { name: "Utiliser cette image" }));
+    expect(c.getByLabelText("Action demandée")).toHaveTextContent(
+      "url:https://images.example/avatar.png",
+    );
+    await userEvent.click(c.getByRole("button", { name: "Modifier ma photo de profil" }));
+    await userEvent.click(body.getByRole("button", { name: "Choisir sur mon appareil" }));
+    await userEvent.upload(
+      body.getByLabelText("Choisir une photo sur mon appareil"),
+      new File([new Uint8Array([1, 2, 3])], "portrait.png", { type: "image/png" }),
+    );
+    expect(c.getByLabelText("Action demandée")).toHaveTextContent("file:portrait.png");
+    await userEvent.click(c.getByRole("button", { name: "Modifier ma photo de profil" }));
+    await userEvent.type(
+      body.getByRole("textbox", { name: "Adresse de l’image" }),
+      "https://images.example/old.png",
+    );
+    fireEvent.click(c.getByRole("button", { name: "Changer de compte de démonstration" }));
+    expect(body.queryByRole("textbox", { name: "Adresse de l’image" })).toBeNull();
+    await userEvent.upload(
+      body.getByLabelText("Choisir une photo sur mon appareil"),
+      new File([new Uint8Array([4])], "old-owner.png", { type: "image/png" }),
+    );
+    expect(c.getByLabelText("Action demandée")).toHaveTextContent("file:portrait.png");
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+export const UnknownHistory: Story = {
+  args: {
+    data: {
+      ...homeData,
+      listeningTime: { status: "unavailable", message: "Durée antérieure au suivi inconnue." },
+      completedAlbums: {
+        status: "unavailable",
+        message: "Validation des albums indisponible sur ce moteur.",
+      },
+      radios: { status: "unavailable", message: "Aucune mesure avant le début du suivi radio." },
+      podcasts: { status: "loading" },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    expect(c.getByText("Durée antérieure au suivi inconnue.")).toBeVisible();
+    expect(c.queryByText("128 h 42")).toBeNull();
+    expect(canvasElement.querySelectorAll(".home-chart-unknown")).toHaveLength(1);
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+export const Rain: Story = {
+  args: {
+    layout: homeLayout.map((row) => ({
+      ...row,
+      visible: row.id === "weather" || row.id === "clock",
+    })),
+    data: {
+      ...homeData,
+      weather: {
+        status: "ready",
+        value: {
+          location: "Ville de démonstration",
+          temperature: "12 °C",
+          description: "Pluie",
+          kind: "rain",
+        },
+      },
+    },
+  },
+};
+export const Snow: Story = {
+  args: {
+    ...Rain.args,
+    data: {
+      ...homeData,
+      weather: {
+        status: "ready",
+        value: {
+          location: "Ville de démonstration",
+          temperature: "−2 °C",
+          description: "Neige",
+          kind: "snow",
+        },
+      },
+    },
+  },
+};
+
+export const PreparedIntents: Story = {
+  args: {
+    data: {
+      ...homeData,
+      radios: { status: "ready", value: [{ ...homeData.radios.value![0]!, playable: false }] },
+      podcasts: { status: "ready", value: [{ ...homeData.podcasts.value![0]!, playable: false }] },
+    },
+    artwork: () => undefined,
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    expect(canvasElement.querySelector(".home-widget-radios .home-media-play")).toBeNull();
+    expect(canvasElement.querySelector(".home-widget-podcasts .home-media-play")).toBeNull();
+    expect(
+      canvasElement.querySelector(".home-widget-topAlbums .home-media-art img"),
+    ).not.toBeNull();
+    await userEvent.click(canvasElement.querySelector(".home-widget-radios .home-media-open")!);
+    expect(c.getByLabelText("Action demandée")).toHaveTextContent("open:radio:one");
+    await userEvent.click(c.getByRole("button", { name: "Lire Album 1" }));
+    expect(c.getByLabelText("Action demandée")).toHaveTextContent("play:release:0");
+    await userEvent.click(c.getByRole("button", { name: "Choisir une ville" }));
+    expect(c.getByLabelText("Action demandée")).toHaveTextContent("weather");
+    await userEvent.click(c.getByRole("button", { name: "Ma position" }));
+    expect(c.getByLabelText("Action demandée")).toHaveTextContent("locate");
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+
+export const LiveClockScroll: Story = {
+  render: (args) => {
+    const [now, setNow] = createSignal(Date.UTC(2026, 10, 3, 13, 24));
+    return (
+      <>
+        <HomeDashboardView {...args} clockNow={now()} />
+        <button type="button" data-clock-tick onClick={() => setNow((v) => v + 1000)}>
+          Avancer l’horloge de démonstration
+        </button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const calendar = canvasElement.querySelector<HTMLElement>(".home-calendar")!;
+    const cell = calendar.querySelector('time[aria-current="date"]')!;
+    const cells = [...calendar.querySelectorAll("time")];
+    window.scrollTo({
+      top: Math.max(0, calendar.getBoundingClientRect().top + window.scrollY + 80),
+      behavior: "instant",
+    });
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    const top = window.scrollY;
+    canvasElement.querySelector<HTMLButtonElement>("[data-clock-tick]")!.click();
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    expect(cell.isConnected).toBe(true);
+    expect(
+      [...calendar.querySelectorAll("time")].every((node, index) => node === cells[index]),
+    ).toBe(true);
+    expect(Math.abs(window.scrollY - top)).toBeLessThan(1);
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+
+export const ForecastFitsExistingWidget: Story = {
+  render: (args) => {
+    const [days, setDays] = createSignal(3);
+    const weather = homeData.weather.value!;
+    return (
+      <>
+        <HomeDashboardView
+          {...args}
+          data={{
+            ...args.data,
+            weather: {
+              status: "ready",
+              value: { ...weather, forecast: weather.forecast!.slice(0, days()) },
+            },
+          }}
+        />
+        <button type="button" data-forecast-expand onClick={() => setDays(7)}>
+          Afficher sept jours de démonstration
+        </button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const card = canvasElement.querySelector(".home-widget-weather")!;
+    const before = card.getBoundingClientRect();
+    canvasElement.querySelector<HTMLButtonElement>("[data-forecast-expand]")!.click();
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    const after = card.getBoundingClientRect();
+    expect(canvasElement.querySelectorAll(".home-weather-forecast > div")).toHaveLength(7);
+    expect(Math.abs(after.height - before.height)).toBeLessThan(1);
+    expect(Math.abs(after.width - before.width)).toBeLessThan(1);
+    for (const day of canvasElement.querySelectorAll<HTMLElement>(".home-weather-forecast > div"))
+      expect(day.scrollWidth - day.clientWidth).toBeLessThan(1);
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+
+export const ListeningDetails: Story = {
+  args: {
+    data: {
+      ...homeData,
+      listenLater: {
+        status: "ready",
+        value: [
+          {
+            id: "release:later",
+            kind: "album",
+            title: "À découvrir",
+            subtitle: "Deux titres restants",
+          },
+        ],
+      },
+      lastCompilation: {
+        status: "ready",
+        value: { id: "release:compilation", kind: "album", title: "Une autre collection" },
+      },
+      listeningTime: {
+        status: "ready",
+        value: {
+          value: "128 h 42",
+          detail: "Durée enregistrée",
+          secondary: { label: "Écoute de la veille", value: "1 h 12", detail: "Minimum connu" },
+        },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getByText("À découvrir")).toBeVisible();
+    expect(canvas.getByText("Une autre collection")).toBeVisible();
+    expect(canvas.getByText("1 h 12")).toBeVisible();
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+
+export const CalendarEvents: Story = {
+  args: {
+    calendarEvents: [
+      {
+        id: "fixture",
+        title: "Rendez-vous de démonstration",
+        calendar: "Personal",
+        start: Date.UTC(2026, 10, 4, 10),
+        end: Date.UTC(2026, 10, 4, 11),
+        allDay: false,
+        location: "Salle de musique",
+      },
+    ],
+    onCalendarConfigure: () => {},
+  },
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getByText("Rendez-vous de démonstration")).toBeVisible();
+    const button = canvas.getByRole("button", { name: "Calendriers" });
+    expect(button).toBeEnabled();
+    const icon = button.querySelector(":scope > svg");
+    expect(icon).not.toBeNull();
+    const b = button.getBoundingClientRect(),
+      i = icon!.getBoundingClientRect();
+    expect(Math.abs(b.y + b.height / 2 - i.y - i.height / 2)).toBeLessThan(1);
+    const cards = [...canvasElement.querySelectorAll<HTMLElement>(".home-dashboard-grid > li")];
+    expect(cards[3]!.dataset.homeWidget).toBe("events");
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+
+export const ListenLaterControls: Story = {
+  render: (args) => (
+    <>
+      <HomeDashboardView {...args} />
+      <style>{globalCss}</style>
+    </>
+  ),
+
+  args: {
+    data: {
+      ...homeData,
+      listenLater: {
+        status: "ready",
+        value: Array.from({ length: 15 }, (_, i) => ({
+          id: `release:later-${i}`,
+          kind: "album" as const,
+          title: `Album ${i + 1} au nom assez long`,
+          subtitle: "Un artiste au nom long",
+        })),
+      },
+    },
+    onListenLaterRemove: () => {},
+  },
+  play: ({ canvasElement }) => {
+    const list = canvasElement.querySelector<HTMLElement>(".home-listen-later .home-media-list")!;
+    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+    const bounds = list.getBoundingClientRect();
+    for (const button of list.querySelectorAll<HTMLButtonElement>(
+      ".home-media-play,.home-media-remove",
+    )) {
+      const b = button.getBoundingClientRect(),
+        s = button.querySelector("svg")!.getBoundingClientRect();
+      expect(b.width).toBe(b.height);
+      expect(getComputedStyle(button).padding).toBe("0px");
+      expect(Math.abs(b.x + b.width / 2 - s.x - s.width / 2)).toBeLessThan(0.1);
+      expect(Math.abs(b.y + b.height / 2 - s.y - s.height / 2)).toBeLessThan(0.1);
+      expect(bounds.right - b.right).toBeGreaterThanOrEqual(14);
+    }
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+
+export const ListenLaterRemoval: Story = {
+  render: (args) => {
+    const [items, setItems] = createSignal([
+        { id: "release:first", title: "Premier album", kind: "album" as const },
+        { id: "track:second", title: "Seconde piste", kind: "track" as const },
+      ]),
+      [action, setAction] = createSignal("");
+    return (
+      <>
+        <HomeDashboardView
+          {...args}
+          data={{ ...args.data, listenLater: { status: "ready", value: items() } }}
+          onListenLaterRemove={(item) => {
+            setAction(`remove:${item.id}`);
+            setItems(items().filter((row) => row.id !== item.id));
+          }}
+          onOpen={(item) => setAction(`open:${item.id}`)}
+          onPlay={(item) => setAction(`play:${item.id}`)}
+        />
+        <output aria-label="List action">{action()}</output>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const first = canvas.getByRole("button", {
+      name: "Retirer Premier album de À écouter plus tard",
+    });
+    expect(first.querySelector(".lucide-trash")).not.toBeNull();
+    const list = first.closest("ol"),
+      retained = canvas.getByRole("button", { name: "Seconde piste" });
+    await userEvent.click(first);
+    expect(canvasElement.querySelector(".home-listen-later .home-media-list")).toBe(list);
+    expect(canvas.getByRole("button", { name: "Seconde piste" })).toBe(retained);
+    expect(canvas.queryByRole("button", { name: "Premier album" })).toBeNull();
+    expect(canvas.getByRole("button", { name: "Seconde piste" })).toBeVisible();
+    expect(canvas.getByLabelText("List action")).toHaveTextContent("remove:release:first");
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Retirer Seconde piste de À écouter plus tard" }),
+    );
+    expect(canvas.queryByRole("button", { name: "Seconde piste" })).toBeNull();
+    expect(canvas.getByLabelText("List action")).toHaveTextContent("remove:track:second");
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+
+export const ReadyDataRefresh: Story = {
+  render: (args) => {
+    const [changed, setChanged] = createSignal(false);
+    const data = () =>
+      changed()
+        ? {
+            ...args.data,
+            weather: {
+              status: "ready" as const,
+              value: {
+                location: "Autre ville",
+                temperature: "12 °C",
+                description: "Nuageux",
+                kind: "clouds" as const,
+              },
+            },
+            listeningTime: {
+              status: "ready" as const,
+              value: { value: "2 h 15", detail: "Nouveau total" },
+            },
+            lastAlbum: {
+              status: "ready" as const,
+              value: { id: "release:new", title: "Nouvel album", kind: "album" as const },
+            },
+            topAlbums: {
+              status: "ready" as const,
+              value: [{ id: "release:new", title: "Nouveau classement", kind: "album" as const }],
+            },
+          }
+        : args.data;
+    return (
+      <>
+        <HomeDashboardView {...args} data={data()} />
+        <button onClick={() => setChanged(true)}>Refresh ready data</button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement),
+      temperature = canvasElement.querySelector(".home-weather-temperature")!;
+    expect(temperature).toHaveTextContent("18 °C");
+    await userEvent.click(canvas.getByRole("button", { name: "Refresh ready data" }));
+    expect(canvasElement.querySelector(".home-weather-temperature")).toBe(temperature);
+    expect(temperature).toHaveTextContent("12 °C");
+    expect(canvas.getByText("Nouveau total")).toBeVisible();
+    expect(canvas.getByText("Nouvel album")).toBeVisible();
+    expect(canvas.getByText("Nouveau classement")).toBeVisible();
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+
+export const SleepAndTrophies: Story = {
+  render: (args) => {
+    const [phase, setPhase] = createSignal<"idle" | "running" | "fading">("idle"),
+      [remaining, setRemaining] = createSignal(0);
+    return (
+      <HomeDashboardView
+        {...args}
+        sleepTimer={{
+          get phase() {
+            return phase();
+          },
+          get remainingMs() {
+            return remaining();
+          },
+          error: "",
+          onStart: (value) => {
+            setRemaining(Number(value) * 60000);
+            setPhase("running");
+            return true;
+          },
+          onCancel: () => {
+            setPhase("idle");
+            setRemaining(0);
+          },
+        }}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      body = within(document.body);
+    const trophies = canvasElement.querySelector<HTMLElement>(".home-widget-achievements")!;
+    expect(within(trophies).getByText("2 / 8 dévoilés")).toBeVisible();
+    expect(trophies.querySelectorAll(".achievement-card")).toHaveLength(8);
+    expect(trophies.querySelectorAll(".locked")).toHaveLength(6);
+    expect(within(trophies).queryByRole("button", { name: /Actualiser/ })).toBeNull();
+    expect(trophies.querySelector(".locked strong")).toBeNull();
+    const grid = canvasElement.querySelector(".home-dashboard-grid")!;
+    expect(
+      Math.abs(trophies.getBoundingClientRect().width - grid.getBoundingClientRect().width),
+    ).toBeLessThan(1);
+    expect(
+      trophies.querySelector(".achievement-card")!.getBoundingClientRect().height,
+    ).toBeLessThan(170);
+    const moon = c.getByRole("button", { name: "Minuterie de veille" });
+    await userEvent.click(moon);
+    let dialog = body.getByRole("dialog", { name: "Minuterie de veille" });
+    for (const label of ["15 min", "30 min", "45 min", "1 h", "2 h"])
+      expect(within(dialog).getByRole("button", { name: label })).toBeVisible();
+    const input = within(dialog).getByRole("textbox", { name: "Durée personnalisée (min)" });
+    await userEvent.type(input, "a-1.5");
+    expect(input).toHaveValue("15");
+    await userEvent.clear(input);
+    await userEvent.type(input, "7");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Démarrer" }));
+    expect(body.queryByRole("dialog")).toBeNull();
+    expect(moon).toHaveAttribute("aria-pressed", "true");
+    expect(c.getByLabelText("Temps restant")).toHaveTextContent("7:00");
+    await userEvent.click(moon);
+    dialog = body.getByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Annuler la minuterie" }));
+    expect(moon).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Fermer" }));
+    await userEvent.click(moon);
+    dialog = body.getByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "15 min" }));
+    expect(c.getByLabelText("Temps restant")).toHaveTextContent("15:00");
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+
+export const FrameAndPosition: Story = {
+  render: (args) => {
+    const [locating, setLocating] = createSignal(false),
+      [error, setError] = createSignal("");
+    return (
+      <>
+        <HomeDashboardView
+          {...args}
+          profile={{ ...args.profile, name: "P" }}
+          sleepTimer={{
+            phase: "idle",
+            remainingMs: 0,
+            error: "",
+            onStart: () => true,
+            onCancel: () => {},
+          }}
+          weatherLocating={locating()}
+          weatherLocationError={error()}
+          onWeatherLocate={() => {
+            setError("");
+            setLocating(true);
+          }}
+        />
+        <button
+          onClick={() => {
+            setLocating(false);
+            setError("Accès à la position refusé. Recherchez une ville.");
+          }}
+        >
+          Terminer la localisation fictive
+        </button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const cards = [...canvasElement.querySelectorAll<HTMLElement>(".home-dashboard-grid > li")];
+    expect(cards[3]!.dataset.homeWidget).toBe("events");
+    const offsets = cards
+      .slice(0, 3)
+      .map(
+        (card) =>
+          card.querySelector("h2")!.getBoundingClientRect().top - card.getBoundingClientRect().top,
+      );
+    expect(Math.max(...offsets) - Math.min(...offsets)).toBeLessThan(1);
+    const circle = canvasElement.querySelector<HTMLElement>(".home-avatar-button")!,
+      initials = circle.querySelector<HTMLElement>(".avatar-initials")!;
+    expect(initials).toHaveTextContent("P");
+    expect(Math.abs(initials.getBoundingClientRect().width - circle.clientWidth)).toBeLessThan(1);
+    expect(Math.abs(initials.getBoundingClientRect().height - circle.clientHeight)).toBeLessThan(1);
+    const c = within(canvasElement),
+      button = c.getByRole("button", { name: "Ma position" });
+    await userEvent.click(button);
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toBeDisabled();
+    await userEvent.click(c.getByRole("button", { name: "Terminer la localisation fictive" }));
+    expect(button).not.toBeDisabled();
+    expect(c.getByRole("alert")).toHaveTextContent(
+      "Accès à la position refusé. Recherchez une ville.",
+    );
+    expect(c.getByRole("heading", { name: "Paris" })).toBeVisible();
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+
+export const NarrowFrameAndPosition: Story = {
+  ...FrameAndPosition,
+  decorators: [
+    createJSXDecorator((Story) => (
+      <div style={{ width: "390px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    )),
+  ],
+};

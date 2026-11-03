@@ -2,7 +2,8 @@ import { expect, userEvent, within } from "storybook/test";
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { ResultCount } from "../../../src/components/ResultCount";
-import { StarRating } from "../../../src/components/StarRating";
+import { PersonalFilters } from "../../../src/components/PersonalFilters";
+import { TagsFilters } from "../../../src/components/TagsFilters";
 import { Icon } from "../../../src/components/Icon";
 import { StickyHeader } from "../../../src/components/StickyHeader";
 const meta = {
@@ -27,16 +28,17 @@ export const PersonalSpacing: Story = {
     <main class="component-sticky" style={{ height: "auto" }}>
       <section class="page rated-page">
         <StickyHeader>
-          <div class="selection-filter-row">
-            <ResultCount value={2} />
-            <span>Note minimale</span>
-            <StarRating value={1} label="Note minimale" onChange={() => {}} />
-            <div class="selection-create-action">
-              <button class="icon-button" aria-label="Collection">
-                <Icon name="library" />
-              </button>
-            </div>
-          </div>
+          <PersonalFilters
+            mode="ratings"
+            kind="all"
+            onKind={() => {}}
+            count={2}
+            bounds={{ minimum: 1, maximum: 5, onRange: () => {} }}
+          >
+            <button class="icon-button" aria-label="Collection">
+              <Icon name="library" />
+            </button>
+          </PersonalFilters>
         </StickyHeader>
         <div class="album-grid">
           <div class="artwork" />
@@ -44,18 +46,20 @@ export const PersonalSpacing: Story = {
       </section>
       <section class="page tags-page">
         <StickyHeader>
-          <div class="selection-filter-row">
-            <ResultCount value={2} />
-            <div class="tag-choices">
-              <button>music</button>
-              <button>live</button>
-            </div>
-            <div class="selection-create-action">
-              <button class="icon-button" aria-label="Collection">
-                <Icon name="library" />
-              </button>
-            </div>
-          </div>
+          <TagsFilters
+            query=""
+            selected={[]}
+            onSelect={() => {}}
+            count={2}
+            vocabulary={[
+              { key: "music", label: "music", count: 1 },
+              { key: "live", label: "live", count: 1 },
+            ]}
+          >
+            <button class="icon-button" aria-label="Collection">
+              <Icon name="library" />
+            </button>
+          </TagsFilters>
         </StickyHeader>
         <div class="album-grid tagged-grid">
           <div class="artwork" />
@@ -68,9 +72,11 @@ export const PersonalSpacing: Story = {
       tags = canvasElement.querySelector(".tags-page")!;
     const count = tags.querySelector(".result-count")!.getBoundingClientRect();
     const choice = tags.querySelector(".tag-choices button")!.getBoundingClientRect();
-    expect(Math.abs(count.top + count.height / 2 - choice.top - choice.height / 2)).toBeLessThan(
-      0.6,
-    );
+    if (innerWidth > 800)
+      expect(Math.abs(count.top + count.height / 2 - choice.top - choice.height / 2)).toBeLessThan(
+        0.6,
+      );
+    else expect(count.top).toBeGreaterThanOrEqual(choice.bottom);
     const gaps = [rated, tags].map((section) => {
       const header = section.querySelector(".page-sticky-header")!.getBoundingClientRect();
       const controls = section
@@ -82,6 +88,7 @@ export const PersonalSpacing: Story = {
     });
     expect(Math.abs(gaps[0]![0]! - gaps[1]![0]!)).toBeLessThan(0.6);
     expect(Math.abs(gaps[0]![1]! - gaps[1]![1]!)).toBeLessThan(0.6);
+    canvasElement.dataset.stickyHeaderChecked = "passed";
   },
 };
 

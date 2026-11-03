@@ -44,3 +44,24 @@ export const Existing: Story = {
   },
 };
 export const Offline: Story = { args: { enabled: false } };
+
+export const ExistingCanUpdate: Story = {
+  args: { available: true, canUpdate: true },
+  render: (args) => {
+    const [updates, setUpdates] = createSignal(0);
+    return (
+      <>
+        <M3UActions {...args} onCreate={() => setUpdates((n) => n + 1)} />
+        <output data-m3u-updates>{updates()}</output>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const update = canvas.getByRole("button", { name: t("Mettre à jour le M3U sur Aède") });
+    expect(update).toBeEnabled();
+    await userEvent.click(update);
+    expect(canvasElement.querySelector("[data-m3u-updates]")?.textContent).toBe("1");
+    expect(canvas.getByRole("button", { name: t("Télécharger le M3U") })).toBeEnabled();
+  },
+};

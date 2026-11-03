@@ -1,0 +1,58 @@
+# Library folder explorer
+
+`src/components/FolderBrowser.tsx` is a presentation-only Finder-style workspace. It is available in Storybook at `Library/FolderBrowser`; it is mounted in the authenticated `Dossiers` view immediately before External Players. The live view has no repeated page title or card frame: the browser fills the remaining shell width and height, keeping the toolbar and status visible while its panes scroll internally. The initial labels are French. The provider and callbacks are typed, independent of Solid and independent of Tauri. No new dependency is required.
+
+## Available interactions
+
+- Multiple library roots, breadcrumbs, parent, back/forward history (100 visits), refresh, cancellation and retry. Navigation commits only after a successful response; failures preserve the confirmed location.
+- Long file names stay within each card/row, with ellipsis and the full name retained in the hover title and accessible label.
+- List/grid views, natural accent-insensitive name sorting, size/date/type sorting, directories first, unknown metadata last, loaded-row search, hidden-file and audio filters. Search does not imply a recursive filesystem scan. Container queries adapt the workspace to its actual width.
+- A normal click enters a readable folder; files remain selected; selecting images or JSON/LOG/M3U/M3U8/text with Preview enabled loads bounded content. Multiple selection mode or Cmd/Ctrl/Shift selects folders without navigating; Enter or double-click can then enter the selected folder. Single selection, explicit tap-friendly multiple selection mode, Cmd/Ctrl toggles, inclusive Shift ranges, Cmd/Ctrl+A, arrows, Home/End, Enter, Space and Backspace. Hidden/filtered selections are removed; pagination preserves retained selection.
+- Session-only folder favourites, content and metadata inspection, file-kind glyphs, explicit unreadable and unresolved-link states, empty/error/loading/no-library views. The directory listing never reads content; explicit selection with Preview enabled requests eligible content.
+- Square shared icon controls and visibly active list/grid, multiple-selection and preview modes. Explicit Refresh rotates clockwise for at least one second and until its read settles; reduced-motion users retain a static activity state.
+- Host requests for Play, Append, Reveal, Copy location and per-file Download. Directories can be navigated without an action callback. Optional host actions are unavailable when no callback exists. The clipboard and operating system are not touched by the component.
+- Copy-only drag data with opaque identities (`application/x-phemios-library-entries`), up to 200 readable entries. Oversized or mixed inaccessible drags are refused rather than truncated. Drop/move/delete/rename are not implemented.
+
+The selection toolbar uses Play, with the same Aède selection as each row/card Play. Enter/double-click navigates directories, plays audio or displays eligible content. Expand File replaces the explorer with an inert full-view reader; Close or Escape returns to the preserved folder and selection. Reveal (labelled “Afficher dans l’explorateur”) asks the local host to select the item in Finder/Explorer, without opening the file. Storybook only displays these requests; it does not invoke the OS. Favourites are component/session-local directory shortcuts, cleared on provider or authority-context replacement, with no shared rating state, storage or OS sidebar modification.
+
+## Read contract and ownership
+
+`FolderProvider.list(rootId, directoryId, cursor, signal)` returns an opaque location, a root-to-location breadcrumb trail, up to 200 immediate children, a stable directory revision and an optional next cursor. Root identities equal their root IDs. Pages in one enumeration must agree on revision and trail, must not duplicate entries and must not loop their cursors. A changing revision requires Refresh. The presentation caps retained rows at 20,000 and validates basic metadata bounds; this is not an authorization boundary.
+
+The host must enforce authorized roots, account visibility, canonical path containment, symlink policy, opaque-ID ownership, native permission errors and bounded work. It must calculate directory revisions and provide stable cursors. Never expose an arbitrary-path native command. Unknown sizes stay unknown; folder sizes are not recursively calculated by the view.
+
+Keep the provider object stable. Change `scope` whenever account/root authority changes; pending generations are aborted and stale responses are ignored even if the provider ignores AbortSignal. Provider replacement also resets history, favourites and selection. No account state is persisted by this component. Native host actions must revalidate identities and handle their own asynchronous outcomes.
+
+## Application integration with Aède
+
+Aède owns watched-root identities, filesystem metadata enumeration, rights, revisions and indexed playback selection for both local and server libraries. Phémios implements the provider through its existing authenticated facade and requests playback through existing Aède track identities. UI sorting, selection and layout stay in Phémios.
+
+Local OS Reveal stays in a narrow native adapter, separate from the shared enumeration provider. It accepts current engine selectors and rechecks local configured roots. Server paths are never treated as client-local paths. Aède contains no UI or Finder-specific code; playback resolution reuses its catalogue index.
+
+## Verification
+
+`model.test.ts` covers natural sort, metadata/identity admission, filtering, ranges and pagination consistency. `controller.test.ts` covers read ownership, late replies, cancellation, disposal, confirmed history, retry, cursor cycles and refresh. Authored Storybook plays cover tap-only multiple selection, navigation, keyboard ranges, action delegation, pagination selection, error retry, filtering/grid and context cancellation. The fixture contains only invented music, album metadata and directory identities; it performs no filesystem, network, account or native calls. These checks do not establish native filesystem acceptance.
+
+The real view uses `library_folders_v1` on the selected local/server session. Older engines show an explicit update/restart notice. The existing source switch and personalized menu are reused; migrating an existing menu inserts Folders before External Players without resetting chosen order or visibility. The component never imports the Storybook fixtures in the application.
+
+Aède owns the actual filesystem enumeration, private-data/exclusion boundaries, revision-bound pagination and catalogue playback selection. Play and Append use the existing shared player/queue. Unindexed audio remains visible but cannot be played until scanned. Source/account, parental-view and catalogue changes retire pending reads and reset folder favourites. The local native handoff accepts only an opaque engine selector, rechecks configured library roots and refuses child symlinks; paths do not cross the IPC input boundary. Read-only accounts cannot invoke OS actions. Open admits passive document/image/text and supported audio extensions; unknown executable formats are refused. macOS reveals the selected item, Windows uses Explorer selection, and Linux opens a selected directory directly or the containing directory for a file. Remote OS Reveal is unavailable; remote paths are never interpreted on the client filesystem. Copy location requests the current source directory explicitly and writes only after a still-current owner check.
+
+`library_folder_actions` advertises the native command separately from the Aède API capability. Source-only gates compile/test the framework-independent policies and verify TypeScript/wiring metadata, while App bundling and native Tauri executable acceptance remain pending until a requested rebuild.
+
+## Content and downloads
+
+The optional provider preview contract supplies inert text or a disposable host image URL; the browser owns cancellation and URL cleanup on selection, context and full-view changes. Raster PNG/JPEG/WebP/GIF and UTF-8 JSON/LOG/TXT/MD/LRC/CSV/M3U/M3U8 are previewed; text is never injected as HTML. M3U contents remain literal text; referenced files and URLs are never resolved or fetched by a preview. The image kind uses the dedicated Lucide Image glyph. The real adapter pretty-prints valid JSON and retains malformed JSON as original inert text. Preview limits are 8 MiB for images and 2 MiB for text; refusal is explicit. All views reuse the same content component, including Close/Escape and error states.
+
+Aède `library_folder_content_v1` provides 64 KiB original byte chunks with identity/metadata revisions. The preview adapter, browser downloads (64 MiB bound) and native downloads (1 GiB bound) reuse those chunks. These limits bound work, not a cryptographic whole-file guarantee. Native downloads stream into the existing protected publisher, check the captured session per chunk and before final publication, preserve existing destinations and remove failed partials. Browser downloads use a disposable Blob and the browser's download policy. No directory ZIP, source write or OS execution occurs. File names are sanitized at publication; no frontend path chooses a native destination. The native `library_folder_download` capability is separate from OS Reveal.
+
+Each ordinary file row has Download; only audio files have Play. Directories remain navigation targets, with no row/card Play and no selection-toolbar Play. In list and grid modes Download sits to the left of Play; grid audio cards group both in the top-right, and other file cards show Download alone. Each row is a focusable option with ordinary action buttons, never nested buttons, and their clicks/keys do not select/navigate the row. Storybook uses invented text and a locally generated image only; no source file or native call is involved.
+
+The selection-level Favourite control reflects the selected directory (or current location when nothing is selected), with a neutral button and an accent-filled star. The same root/id pair drives the sidebar and toggle; no separate favourite state is created.
+
+## Fixed commands and file viewer
+
+The file list owns the main pane's scroll area. Breadcrumbs, sorting/filtering and selection actions remain outside it; the main pane clips rather than scrolling programmatically when a row receives focus. At narrow widths commands keep their accessible names/tooltips and use compact icon controls so the file list retains usable height. The preview pane and long full-view content retain independent reading scroll where needed.
+
+Expand File is available in the actions and as Expand Preview beside the selected file name. The same image/JSON/LOG/M3U renderer replaces the folder workspace and returns through Close or Escape. It fills the Dossiers view rather than changing the operating-system window. The lock uses the existing selection gutter with an eight-pixel gap to the file-kind glyph; no extra row column is introduced. Aède reports a denied directory read without enumerating its contents.
+
+Known-denied directory clicks and Enter retain the confirmed folder, select the entry and show its permission notice without starting a read. Refresh can recheck changed permissions. During an actual navigation the preceding rows retain their contrast; loading is indicated explicitly, rather than dimming the whole list. An omitted access flag is displayed as unverified, not granted. The running engine must contain the permission-listing implementation to expose locks on first display; source edits alone do not replace an already running executable.

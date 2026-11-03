@@ -119,5 +119,16 @@
       "fr": "Les réponses aux premiers blocages.",
       "en": "Help with common first steps."
     }
+  },
+  {
+    "slug": "project-statistics",
+    "title": {
+      "fr": "Statistiques du projet",
+      "en": "Project statistics"
+    },
+    "description": {
+      "fr": "Périmètre, lignes de source et historique de l’instantané local.",
+      "en": "Scope, source lines and history of the local snapshot."
+    }
   }
 ]

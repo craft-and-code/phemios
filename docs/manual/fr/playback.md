@@ -4,6 +4,12 @@ Le lecteur du bas reste disponible pendant la navigation. Sa pochette ouvre l’
 
 Par défaut, le mode DSP demande une normalisation de volume par album ; les réglages de graves et d’aigus restent neutres. Le réglage neutre ne cherche pas à colorer le son. Sans gain ou mesure de normalisation exploitable, ou si la correction est faible, la différence avec Sans DSP peut être imperceptible. La sélection du mode conserve le titre en cours et les pistes déjà préchargées : elle s’applique aux prochaines préparations, sans redémarrer la lecture. Le fondu n’est utilisé qu’en mode DSP avec une durée supérieure à zéro.
 
+## Retrouver sa séance
+
+La file de lecture est conservée localement pour le même compte et la même politique de visibilité. Après reconnexion, elle retrouve son ordre, le titre courant et sa position, sans lancer le son. Cliquez sur Play dans le lecteur du bas pour reprendre. Vider la file efface aussi cette reprise. Les CD et HQPlayer ne sont pas inclus dans cette première version de sauvegarde.
+
+À la fermeture normale, Phémios attend la pause et sauvegarde la position confirmée. Après un arrêt forcé ou un plantage, seule la dernière sauvegarde terminée peut être retrouvée. La reprise exige une version native compatible ; une ancienne App demande une mise à jour au lieu de recommencer au début.
+
 ## Égalisation et préréglages partagés
 
 Dans Réglages → Lecture, ouvrez **Égalisation et AutoEq**. Le profil courant est chargé à l’ouverture ; **Charger le profil courant** permet de le relire. Choisissez le mode DSP pour activer ces outils. Le mode paramétrique offre 1 à 32 bandes ; les modes graphiques proposent 10, 15 ou 31 curseurs à fréquences fixes. Les canaux sont liés par défaut ; dissociez-les pour régler la gauche et la droite séparément. Changer de mode ou relier les canaux conserve leurs réglages inactifs. Appliquez explicitement le brouillon ; le titre courant et les pistes déjà préchargées conservent leurs réglages capturés.

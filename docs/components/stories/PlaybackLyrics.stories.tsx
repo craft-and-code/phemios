@@ -85,6 +85,13 @@ export const ManualNavigation: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const stage = canvasElement.querySelector(".playback-lyric-stage")!.getBoundingClientRect();
+    const controls = canvasElement
+      .querySelector(".untimed-lyrics-controls")!
+      .getBoundingClientRect();
+    expect(controls.top - stage.top).toBeLessThanOrEqual(16);
+    expect(controls.top).toBeGreaterThanOrEqual(stage.top);
+
     await userEvent.click(canvas.getByRole("button", { name: "Phrase suivante" }));
     await waitFor(() => expect(canvas.getByText("Second fixture line")).toBeVisible());
     await userEvent.click(canvas.getByRole("button", { name: "Poll clock" }));
@@ -92,6 +99,7 @@ export const ManualNavigation: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Phrase précédente" }));
     await waitFor(() => expect(canvas.getByText("First fixture line")).toBeVisible());
     expect(canvas.getByRole("button", { name: "Phrase précédente" })).toBeDisabled();
+    canvasElement.dataset.lyricsControlsChecked = "passed";
   },
 };
 

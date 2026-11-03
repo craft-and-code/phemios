@@ -22,7 +22,22 @@ for (const language of ["fr", "en"]) {
       assert.match(home, /href="https:\/\/craft-and-code\.github\.io\/aede\/"/);
       assert.match(home, /href="https:\/\/craft-and-code\.github\.io\/FlacCompagnon\/"/);
       assert.doesNotMatch(home, /<iframe|<form|https?:\/\/[^" ]+\.(?:js|css|png|woff)/);
-      assert.equal(pages.length, 11);
+      assert.equal(pages.length, 12);
+      assert.ok(pages.some((page) => page.slug === "project-statistics"));
+      const snapshot = JSON.parse(
+        await readFile(path.join(out, "project-statistics.json"), "utf8"),
+      );
+      const statistics = await readFile(
+        path.join(out, "docs", language, "project-statistics.html"),
+        "utf8",
+      );
+      assert.ok(
+        statistics.includes(snapshot.revision),
+        "the page retains the measured HEAD revision",
+      );
+      assert.match(statistics, /href="\.\.\/\.\.\/project-statistics.json"/);
+      assert.ok(snapshot.source.physical_lines > snapshot.source.nonblank_lines);
+      assert.ok(snapshot.source_roots.includes("tests"));
       for (const page of pages) {
         const text = await readFile(path.join(out, "docs", language, page.slug + ".html"), "utf8");
         assert.ok(text.includes(`../${language === "fr" ? "en" : "fr"}/${page.slug}.html`));

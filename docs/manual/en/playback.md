@@ -4,6 +4,12 @@ The footer stays available while browsing. Its cover opens the album, its title 
 
 By default, DSP mode requests album loudness normalization; bass and treble stay neutral. The neutral default does not deliberately color the sound. With no usable normalization gain/measurement, or only a small correction, it may sound indistinguishable from Without DSP. Changing mode preserves the current track and already preloaded tracks: the selected mode applies to subsequent source preparation without restarting playback. Crossfade is used only in DSP mode with a duration above zero.
 
+## Restore a listening session
+
+The queue is saved locally for the same account and visibility policy. After reconnecting, its order, current track and position return without starting audio. Click Play in the footer to resume. Clearing the queue also clears this bookmark. CD and HQPlayer queues are outside this first saved-resume version.
+
+Normal close waits for pause and saves the confirmed position. A force-close or crash can retain only the last completed checkpoint. Resume requires a compatible native application; an older App asks for an update rather than restarting at the beginning.
+
 ## Equalization and shared presets
 
 In Settings → Playback, open **Equalization and AutoEq**. The current profile loads on opening; **Load current profile** reads it again. Select DSP mode to enable these controls. Parametric mode offers 1–32 bands. Graphic modes offer 10, 15 or 31 fixed-frequency sliders. Channels are linked by default; unlink them to edit left/right independently. Switching modes or linking again retains the inactive settings. Apply the draft explicitly; current and already preloaded tracks retain their captured settings.

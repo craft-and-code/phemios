@@ -1,3 +1,4 @@
+import { createSignal, Show } from "solid-js";
 import { expect } from "storybook/test";
 import { PlaybackQueueView } from "../../../src/components/PlaybackQueueView";
 import { StickyHeader } from "../../../src/components/StickyHeader";
@@ -252,5 +253,45 @@ export const DisconnectedQueueNotice: Story = {
       reference = emptyGeometry("reference");
     for (const key of ["x", "y", "size", "textTop"] as const)
       expect(Math.abs(queue[key] - reference[key])).toBeLessThan(1);
+  },
+};
+
+/** The real stopped-player wrappers must fill the scene, including with the queue open. */
+export const StoppedPlaybackCentered: Story = {
+  render: () => {
+    const [queue, setQueue] = createSignal(false);
+    return (
+      <>
+        <main style={{ height: "520px" }}>
+          <section class="playback-page" classList={{ "queue-open": queue() }}>
+            <div class="playback-main">
+              <div class="playback-idle">
+                <EmptyState icon="visualizer">Aucun morceau en lecture</EmptyState>
+              </div>
+            </div>
+            <Show when={queue()}>
+              <aside class="playback-queue">Liste de lecture</aside>
+            </Show>
+          </section>
+        </main>
+        <button onClick={() => setQueue(!queue())}>Toggle stopped queue</button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const centered = () => {
+      const area = canvasElement.querySelector(".playback-main")!.getBoundingClientRect();
+      const icon = canvasElement.querySelector(".empty-state > svg")!.getBoundingClientRect();
+      const caption = canvasElement.querySelector(".empty-state > p")!.getBoundingClientRect();
+      expect(Math.abs((icon.left + icon.right - area.left - area.right) / 2)).toBeLessThan(1);
+      expect(Math.abs((icon.top + caption.bottom - area.top - area.bottom) / 2)).toBeLessThan(1);
+    };
+    centered();
+    const button = canvasElement.querySelector<HTMLButtonElement>("button")!;
+    button.click();
+    centered();
+    button.click();
+    centered();
+    canvasElement.dataset.uiChecked = "passed";
   },
 };

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal } from "solid-js";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 import { FrequencyBars } from "../../../src/components/FrequencyBars";
 const meta = {
   title: "Media/FrequencyBars",
@@ -73,5 +73,28 @@ export const QuietBands: Story = {
     await userEvent.click(c.getByRole("button", { name: "Silence" }));
     expect(canvasElement.querySelectorAll(".terminal-band i.lit")).toHaveLength(0);
     expect(canvasElement.querySelectorAll(".terminal-band i.peak")).toHaveLength(0);
+  },
+};
+
+export const FallingCrests: Story = {
+  render: (args) => {
+    const [level, setLevel] = createSignal(0.85);
+    return (
+      <>
+        <div class="component-scene">
+          <FrequencyBars {...args} levels={Array(24).fill(level())} />
+        </div>
+        <button onClick={() => setLevel(0.05)}>Quiet</button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const crest = canvasElement.querySelector<HTMLElement>(".frequency-crest")!;
+    await waitFor(() => expect(Number.parseFloat(crest.style.bottom)).toBeGreaterThanOrEqual(85));
+    expect(getComputedStyle(crest).backgroundColor).toBe("rgb(255, 255, 255)");
+    await userEvent.click(c.getByRole("button", { name: "Quiet" }));
+    await waitFor(() => expect(Number.parseFloat(crest.style.bottom)).toBeLessThan(80));
+    await waitFor(() => expect(crest.style.opacity).toBe("0"), { timeout: 2500 });
   },
 };

@@ -82,6 +82,11 @@ type Story = StoryObj<typeof meta>;
 export const EntityKinds: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
+    expect(c.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      "Artistes",
+      "Albums",
+      "Titres",
+    ]);
     await expect(c.getAllByText("Album", { exact: true })).toHaveLength(2);
     expect(c.queryByText("Note de l’artiste")).not.toBeInTheDocument();
     expect(c.getByText("Titre", { exact: true })).toBeInTheDocument();
@@ -94,12 +99,12 @@ export const EntityKinds: Story = {
       ".rated-rating-bound .stars button:not(.selected) svg",
     )!;
     expect(getComputedStyle(emptyStar).stroke).not.toBe("none");
-    const count = canvasElement.querySelector(".rated-result-count")!;
+    const count = canvasElement.querySelector(".selection-result-count")!;
     const lastBound = [...canvasElement.querySelectorAll(".rated-rating-bound")].at(-1)!;
     expect(
       lastBound.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(canvasElement.querySelector(".rating-summary")!.textContent).toContain("Titre ");
+    expect(canvasElement.querySelector(".rating-summary")!.textContent).toContain("Artiste ");
     const summary = canvasElement.querySelector(".rating-summary")!;
     expect(getComputedStyle(summary).display).toBe("flex");
     expect(parseFloat(getComputedStyle(summary).columnGap)).toBeGreaterThan(0);
@@ -129,6 +134,11 @@ export const EntityKinds: Story = {
       "#/artist/artist%3Aone",
     );
     await select("Tout");
+    expect(c.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      "Artistes",
+      "Albums",
+      "Titres",
+    ]);
     expect(c.getAllByText("Album", { exact: true })).toHaveLength(2);
     expect(c.getByText("Titre", { exact: true })).toBeInTheDocument();
     canvasElement.dataset.ratingsChecked = "passed";

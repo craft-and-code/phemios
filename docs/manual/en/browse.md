@@ -33,3 +33,21 @@ These operations require an Aède engine advertising manual-collection support. 
 When creating from a filtered selection, check **Freeze results when creating** to save the current matching tracks immediately. The original rule remains available for restoration. The collection mode sits beside its name. Its pencil expands an editor below the row: intelligent collections expose name and rule; manual collections show the same album/track search used by the playback queue. Add/remove actions save immediately; use Save changes for the name/rule form. Stale edits fail visibly and require reopening the editor. Resizing the window interrupts an active rail gesture without changing its last admitted selection.
 
 The creation checkbox sits below Name, with its caption on the same line. Checking/unchecking it keeps the pop-in size unchanged. In Collections, the mode badge is informational; Freeze stays hidden until you open the pencil. Freezing and restoring a rule require confirmation in a modal above navigation. The pencil also offers **Edit in Advanced Search** with the current rule prefilled graphically. **Update collection** keeps the same collection; Cancel makes no write. Aède preserves condition groups and navigation filters. An older active engine shows an update/restart explanation. Rail gestures also stop if their container changes width/position during the gesture, preserving the last valid selection.
+
+## Browse library folders
+
+**Folders** appears just before **External players** in the menu. It browses the watched roots of the selected Local or Server library; it does not provide unrestricted access to the computer. An older running Aède engine asks for an update/restart instead of displaying an empty library.
+
+Click a folder once to enter it. Use breadcrumbs, Back/Forward and Parent to move around. List/grid views, sorting and filters apply to the entries already loaded; **Load more** reads the next page. Enable multiple selection, or hold Command/Control/Shift, to select folders without entering them. **Play** and **Add to queue** use indexed tracks, including tracks in selected subfolders. Scan unindexed audio before playing it here. Personal album omissions apply when a folder is expanded; explicitly selected files remain playable.
+
+**Show in file manager** reveals a selected local item; on Linux it opens a selected folder directly, or the containing directory for a file. These system actions require the native application and the local library, and are unavailable for server paths. **Copy path** copies the current directory path. Folder favourites belong only to this explorer session and reset when its source/account/catalogue context changes. The view never moves, renames, deletes or edits source files.
+
+Enable **Preview**, then select an image, JSON, LOG or M3U/M3U8 to inspect its content. **Show file** replaces the folders with the reader; Close or Escape returns to the selection. M3U lists are displayed as text: no referenced path or link is opened. Each file’s download button is separate from playback.
+
+Album track checkboxes also control newly generated album and artist M3Us. An administrator can use Save/Update M3U to regenerate them explicitly after changing inclusion. Download retrieves the existing file; changing a checkbox alone does not rewrite it.
+
+## Album PDF booklets
+
+In album information, next to its Play button, **Digital Booklet · PDF** indicates an available booklet. Click the label to open the document in your system’s default PDF reader. When several booklets exist, each label displays its document name.
+
+Aède recognizes PDF filenames containing “Digital Booklet”, case-insensitively, in the album folder and its track folders. Spaces, hyphens and underscores between the two words are accepted. Detection requires no new scan. Opening uses the desktop App and an Aède engine supporting booklets.

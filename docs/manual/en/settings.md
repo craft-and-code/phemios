@@ -8,6 +8,18 @@ Shortcuts configures key combinations. Editing fields and dialogs keep their nor
 
 In Playback, Keep the screen active during playback makes a temporary system request. Pause and stop release it. Operating-system capabilities and policies can limit the behaviour; permanent lock settings are not changed.
 
+## Tag vocabulary
+
+In **Tags**, use **Sort tags A to Z** for natural alphanumeric order: Tag 2 precedes Tag 10. Drag a row’s grip for a custom order; with the keyboard, select a row and use **Alt + Up/Down**. The first ten tags are offered directly when adding tags, alongside autocomplete. Choosing a tag preserves any unfinished text in the input.
+
+To remove a suggestion, select its row and choose **Remove the selected tag from the vocabulary**. Existing annotations stay intact; explicitly entering and saving that tag restores it. Suggestion order and exclusions stay on this device, partitioned by account and library.
+
+## Tracks excluded from albums
+
+The **Excluded tracks** tab lists unchecked album tracks in the selected library for the connected account. Check a track to include it again in its album playback and bulk additions. Links open its track or album page; results are paged by 50. **Refresh** reloads the account’s omissions.
+
+Audio files and existing saved playlists remain unchanged. Older engines need an update and restart to provide this private search. The checkbox tooltip describes its available action: **Exclude** for an included track, **Include** for an excluded track.
+
 ## Several accounts, one catalogue
 
 Aède owns accounts, permissions and parental rules. Phémios exposes them in Settings. An administrator can restrict artists, radio, podcasts and listening budgets for a supervised account; administration and locking details belong to the [Aède manual](https://craft-and-code.github.io/aede/docs/en/server/accounts.html).

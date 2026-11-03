@@ -2,15 +2,31 @@
 
 Les annotations appartiennent au compte connecté. Le catalogue peut être commun ; vos favoris, notes, étoiles, collections et historique ne deviennent pas ceux des autres utilisateurs.
 
+## Personnaliser votre accueil
+
+Cliquez sur le logo Phémios ou sur votre photo ronde, en haut à droite après les Réglages. L’accueil commence par **Mon espace**, l’**Horloge** et la **Météo**, puis **Mes évènements** sur toute la seconde ligne. Le dernier album, les albums écoutés en entier et votre temps d’écoute connu suivent en troisième ligne. Les Tops Artistes, Albums et Titres sont en avant-dernière ligne, avant les genres, radios et podcasts. **Ma collection** reprend les tuiles de Statistiques sur toute la largeur, avec uniquement les données de votre compte. Les durées anciennes inconnues restent signalées ; les compteurs d’albums sont des visites de pistes et les albums terminés peuvent l’être en plusieurs séances.
+
+**Personnaliser** affiche une poignée et un œil sur chaque widget. Glissez la poignée pour déplacer le widget : un repère horizontal ou vertical montre son emplacement d’arrivée ; au clavier, utilisez les flèches ou Début/Fin. L’œil masque ou réaffiche le widget. Les widgets masqués restent visibles en grisé pendant la personnalisation pour pouvoir les rétablir. La photo et l’organisation sont synchronisées avec votre compte Aède.
+
+Dans **Mon espace**, choisissez une photo de votre appareil ou un lien d’image HTTPS. Au premier affichage sans lieu enregistré, la météo demande votre position au système. Autorisez-la ou choisissez une ville ; **Ma position** permet de réessayer. Le lieu est conservé dans votre profil, sans suivi automatique de vos déplacements. La météo affiche sept jours sans agrandir le widget. Le calendrier sous l’horloge permet de parcourir les mois sans décaler les autres widgets ; cliquez sur le mois pour revenir à aujourd’hui. Mon espace affiche **À écouter plus tard** entre la photo et la citation, avec lecture et retrait des éléments en attente. Mon espace affiche une citation sourcée différente chaque jour, issue d’une première sélection hors ligne de sept textes. Les écoutes de radios et podcasts commencent à être comptées avec ce suivi ; les écoutes antérieures ne sont pas reconstituées.
+
 ## Annoter sans modifier les fichiers
 
-Le cœur et les étoiles enregistrent directement la modification. Recliquez sur une note identique pour l’enlever. Le crayon ouvre l’édition des tags et des notes personnelles ; validez ces modifications avec Enregistrer.
+Le cœur et les étoiles enregistrent directement la modification. Recliquez sur une note identique pour l’enlever. Le crayon ouvre l’édition des tags et des notes personnelles ; les tags validés s’enregistrent automatiquement et les notes se valident avec Enregistrer.
 
-Entrée crée un tag. Vous pouvez saisir plusieurs tags séparés par des virgules, puis appuyer sur Entrée. La virgule seule ne valide rien. La croix d’une pastille la retire. Les tags existants servent à l’autocomplétion ; Paramètres → Tags permet de gérer ce vocabulaire. Les notes disposent d’une mise en forme visuelle et d’un téléchargement quand elles contiennent du texte.
+Entrée crée un tag. Vous pouvez saisir plusieurs tags séparés par des virgules, puis appuyer sur Entrée. La virgule seule ne valide rien. La croix d’une pastille la retire. Les dix premiers tags du vocabulaire sont proposés directement ; leur sélection conserve le texte en cours de saisie. L’autocomplétion reste disponible. Un tag existant sélectionné conserve son nom complet, même s’il contient une virgule. Paramètres → Tags permet de trier ou réordonner ce vocabulaire. Les notes disposent d’une mise en forme visuelle et d’un téléchargement quand elles contiennent du texte.
+
+## Retrouver les favoris
+
+**Favoris** affiche **Tout** par défaut : les **Artistes**, puis les **Albums**, puis les **Titres**. Le sélecteur permet de ne garder qu’un type, et la recherche affine la sélection. Le compteur à droite indique le nombre total de résultats ; les titres sont paginés par 50.
+
+Les artistes et les titres apparaissent lorsqu’ils ont leur propre cœur favori. Comme auparavant, le groupe Albums comprend aussi les albums principaux des artistes favoris. Le groupe Titres conserve uniquement les titres marqués individuellement. Ouvrez une fiche pour modifier son favori. Le mode Cover Flow reste disponible en choisissant Albums.
+
+Les albums et artistes suivent le même ordre alphabétique dans Favoris et Notes. Le bouton d’inversion agit dans les vues Albums ou Artistes seules ; Tout conserve ces groupes dans l’ordre croissant.
 
 ## Retrouver les éléments notés
 
-L’entrée **Notes** du menu affiche **Tout** par défaut : les titres notés d’abord, puis les albums et artistes. Vous pouvez choisir **Albums**, **Titres** ou **Artistes**, puis filtrer entre une note minimale et une note maximale. La recherche en haut de l’application affine cette sélection. Le choix du type conserve les limites d’étoiles.
+L’entrée **Notes** du menu affiche **Tout** par défaut : les artistes notés d’abord, puis les albums et enfin les titres. Vous pouvez choisir **Albums**, **Titres** ou **Artistes**, puis filtrer entre une note minimale et une note maximale. La recherche en haut de l’application affine cette sélection. Le choix du type conserve les limites d’étoiles.
 
 Chaque carte indique son type à côté de sa note. Pour les albums, une note plus élevée attribuée à l’artiste principal peut être héritée : la carte reste identifiée comme **Album**. Les titres et les artistes affichent uniquement leur propre note. Ouvrez leur fiche pour la modifier. Les titres sont paginés par 50 dans l’ordre du catalogue.
 
@@ -29,3 +45,33 @@ Glissez les poignées pour réorganiser les occurrences. Les tris numérique, al
 Un changement de compte réinitialise l’ambiance sélectionnée et son brouillon de modification. Les anciennes pages personnelles restent masquées pendant le chargement du nouveau compte. Un échec de chargement des ambiances affiche son erreur dans cette vue, sans obliger à quitter l’application.
 
 La pop-in de création propose aussi Figer les résultats dès la création. Dans Collections, le badge de mode est près du nom. Le crayon ouvre directement sous la collection le formulaire nom/règle ou le sélecteur de pistes manuel. Voir [collections manuelles](browse.md#collections-manuelles).
+
+## À écouter plus tard et détails de l’accueil
+
+L’icône horloge avec un plus (**À écouter plus tard**) en haut à gauche d’une pochette ajoute ou retire son artiste, album ou titre sans lancer la lecture. Pour un artiste, Aède sélectionne ses albums et ses collaborations interprétées. Mon espace affiche les albums/titres en attente, avec lecture et corbeille. Cliquez sur la corbeille pour retirer l’album ou le titre de cette liste ; le résultat confirmé apparaît immédiatement. Cette liste est synchronisée avec le compte Aède choisi. Un ancien moteur sans `listen_later_v1` demande explicitement une mise à jour.
+
+Dans la présentation en liste des artistes, l’icône **À écouter plus tard** se trouve aussi sur la photo. Son clic sélectionne l’artiste sans ouvrir sa fiche ; le même contrôle est accessible au clavier et sur écran tactile.
+
+Seules les écoutes depuis l’ajout comptent. Toutes les portions et la vraie fin du fichier doivent être confirmées, éventuellement sur plusieurs sessions. Réécouter la même portion ou avancer directement à la fin ne suffit pas. Une occurrence déjà en lecture avant l’ajout est exclue. Les sources indisponibles restent visibles et peuvent être retirées ; les anciennes écoutes complètes ne suppriment pas un nouvel ajout.
+
+Les trois Tops proposent 5, 10, 25, 50 et 100 résultats lorsque le moteur annonce les fenêtres étendues. Albums écoutés en entier montre les trois dernières éditions terminées connues et un compteur global distinct. Dernier album sépare aussi la dernière compilation ; le temps cumulé affiche l’écoute de la veille, avec la couverture inconnue ou minimale signalée. Aujourd’hui ramène le calendrier au mois actuel et reste désactivé quand il est déjà affiché.
+
+Entrée, le choix d’une suggestion ou la croix d’une pastille enregistrent immédiatement le changement de tags. L’écriture continue après un changement de page tant que le même compte reste connecté. Un échec demeure visible et peut être réessayé. Une virgule ou un fragment non validé restent un brouillon ; Enregistrer les notes et tags récupère aussi ce fragment. Les notes conservent leur validation explicite.
+
+## Évènements et restauration de la fenêtre
+
+L’Accueil s’ouvre au démarrage. Une sélection restaurée conserve son titre et sa position dans le lecteur, avec Prêt à reprendre plutôt qu’une demande de choisir un autre album. Les icônes À écouter plus tard des pochettes suivent le survol, le focus et le comportement tactile du Play. Dans la fiche Album, l’icône se trouve à droite de la ligne ALBUM/COMPILATION.
+
+Évènements → Calendriers accepte jusqu’à huit liens d’abonnement ICS nommés provenant d’Apple/iCloud, Google Agenda ou Outlook. Utilisez le lien d’abonnement du fournisseur, pas sa page de connexion ou sa page de calendrier. Phémios ne publie et ne modifie pas votre calendrier. Traitez le lien comme privé : les abonnements restent sous votre compte sur cet ordinateur, hors des préférences synchronisées Aède et des sauvegardes portables. Le widget présente les 31 prochains jours à l’ouverture, lors d’une actualisation manuelle et toutes les quinze minutes tant qu’il est visible. Les erreurs, fuseaux absents et limites de récurrence restent indiqués. Ce widget peut être masqué et déplacé. Cette première intégration utilise des abonnements, sans connexion OAuth directe ni édition des évènements.
+
+Une fermeture normale enregistre la taille et la position de la fenêtre dans le compte Aède, avec un rappel local pour le prochain démarrage. La restauration s’adapte aux écrans encore branchés ; en cas d’échec de synchronisation, la position locale est conservée. Un arrêt forcé ne garantit pas une dernière sauvegarde. Les nouvelles commandes natives calendrier/fenêtre nécessitent la prochaine construction de l’App ; les vérifications des sources ne remplacent pas l’App installée.
+
+## Minuterie et trophées de l’Accueil
+
+Le croissant dans **Horloge** propose 15, 30, 45 minutes, 1 ou 2 heures, ou un nombre entier de minutes. Le temps restant s’affiche à côté ; rouvrez le croissant pour modifier ou annuler la minuterie. Elle continue quand vous changez de vue ou masquez le widget. À l’échéance, une lecture en cours baisse progressivement pendant dix secondes puis passe en pause, en conservant votre volume habituel pour la reprise. Le changement de compte/source ou la fermeture de Phémios annule la minuterie. Le fondu musical demande une App native compatible et une sortie PCM avec volume logiciel ; les sorties originales/DoP et HQPlayer sont signalées comme indisponibles. Les radios/podcasts utilisent leur lecteur courant ; une mise en veille de l’ordinateur peut retarder le déclenchement.
+
+**Trophées** est désormais un widget compact sur toute la largeur, personnalisable comme **Ma collection**, avec son nombre dévoilé/total. Il n’est plus dans le menu latéral. Le bouton Actualiser de l’Accueil recharge également les trophées, la météo et les calendriers. **Ma position** utilise la localisation du système : sur Mac, elle peut déjà s’appuyer sur les réseaux Wi-Fi voisins, avec votre autorisation.
+
+La photo de **Mon espace** ouvre une pop-in centrée : choisissez un fichier ou un lien, puis fermez avec la croix ou Échap. Les widgets restent en place. Les cartes d’albums limitent le titre à deux lignes et affichent les caractéristiques source disponibles, par exemple **FLAC · 44,1 kHz / 16 bits**. Après mise à jour du moteur Aède, synchronisez la bibliothèque pour compléter ces informations ; les albums mixtes conservent leurs différentes résolutions. Le liseré d’écoute est également présent dans **Genres**.
+
+Le bouton **Ma position** indique maintenant l’attente et reste indisponible pendant sa demande. En cas de refus, d’expiration ou d’échec de sauvegarde, un message apparaît même si une météo précédente est déjà affichée ; vous pouvez réessayer ou choisir une ville.

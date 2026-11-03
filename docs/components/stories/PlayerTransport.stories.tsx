@@ -5,6 +5,7 @@ import { createSignal } from "solid-js";
 import { CircularPlaybackActionsView } from "../../../src/components/CircularPlaybackActionsView";
 import { QueueAppendView } from "../../../src/components/QueueAppendView";
 import { Icon } from "../../../src/components/Icon";
+import { PlayButton } from "../../../packages/ui/PlayButton";
 const meta = {
   title: "Media/PlayerTransport",
   component: PlayerTransport,
@@ -15,9 +16,7 @@ const meta = {
       <PlayerTransport
         controls={
           <div class="play-control">
-            <button class="play-button" aria-label="Fictional Play">
-              <Icon name="play" />
-            </button>
+            <PlayButton class="play-button" state="play" label="Fictional Play" />
           </div>
         }
         timeline={
@@ -72,13 +71,12 @@ export const StopBadge: Story = {
             timeline={<div />}
             controls={
               <div class="play-control">
-                <button
+                <PlayButton
                   class="play-button"
-                  aria-label="Fictional Play"
+                  state="play"
+                  label="Fictional Play"
                   onClick={() => setPlays(plays() + 1)}
-                >
-                  <Icon name="play" />
-                </button>
+                />
                 <button
                   class="icon-button transport-stop"
                   disabled={disabled()}
@@ -108,8 +106,8 @@ export const StopBadge: Story = {
       p = play.getBoundingClientRect();
     expect(s.width).toBe(a.width);
     expect(s.height).toBe(a.height);
-    expect(s.bottom - p.bottom).toBe(5);
-    expect(s.right - p.right).toBe(7);
+    expect(s.bottom - p.bottom).toBe(6);
+    expect(s.right - p.right).toBe(8);
     for (const key of ["backgroundColor", "padding", "boxShadow"] as const)
       expect(getComputedStyle(stop)[key]).toBe(getComputedStyle(add)[key]);
     // Add deliberately lost its inner border; Stop retains the outlined badge.
@@ -129,6 +127,7 @@ export const StopBadge: Story = {
     expect(getComputedStyle(stop).opacity).toBe("1");
     expect(getComputedStyle(stop).backgroundColor).toBe(getComputedStyle(add).backgroundColor);
     expect(getComputedStyle(stop.querySelector("svg")!).opacity).toBe("0.5");
+    canvasElement.dataset.playBadgeChecked = "passed";
   },
 };
 
@@ -145,11 +144,7 @@ export const FooterClearance: Story = {
         </span>
       </div>
       <PlayerTransport
-        controls={
-          <button class="play-button" aria-label="Play">
-            <Icon name="play" />
-          </button>
-        }
+        controls={<PlayButton class="play-button" state="play" label="Play" />}
         timeline={
           <div class="playback-progress">
             <small>0:00</small>

@@ -79,7 +79,8 @@ body {
   height: 320px;
   overflow: auto;
 }
-.component-frame:has(.player-bar) {
+.component-frame:has(.player-bar),
+.component-frame:has(.hqplayer-settings) {
   max-width: 1200px;
 }
 
@@ -96,4 +97,22 @@ body {
   flex: 1;
   min-height: 0;
   padding: 24px;
+}
+
+/* A folder workspace needs enough room for its sidebar, rows and inspector. */
+.component-frame:has(.folder-browser) {
+  max-width: 1600px;
+  padding: 16px;
+}
+
+.component-frame:has(.home-dashboard) {
+  max-width: 1480px;
+}
+
+.component-frame:has(.header-home-avatar) {
+  max-width: 1480px;
+  padding: 0;
+}
+.home-header-story {
+  min-height: 70px;
 }

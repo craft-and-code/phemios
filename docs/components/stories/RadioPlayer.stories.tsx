@@ -1,14 +1,15 @@
+import { stationLogoBytes } from "../fixtures/station-logo";
 import { PlayerTransport } from "../../../src/components/PlayerTransport";
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 import { RadioPlayerBarView } from "../../../src/components/RadioPlayerBarView";
 import { Icon } from "../../../src/components/Icon";
 const meta = {
   title: "Media/RadioPlayer",
   component: RadioPlayerBarView,
   args: {
-    station: { name: "Example FM", country: "Fictional country" },
+    station: { uuid: "fictional-station", name: "Example FM", country: "Fictional country" },
     status: "playing",
     error: "",
     volume: 0.5,
@@ -118,5 +119,23 @@ export const StableGeometry: Story = {
         expect(Math.abs(center - baseline[index]!)).toBeLessThan(0.6),
       );
     }
+    canvasElement.dataset.radioLogoChecked = "passed";
+  },
+};
+
+export const StationLogo: Story = {
+  args: { loadLogo: () => stationLogoBytes() },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector<HTMLImageElement>(".idle-cover img")?.naturalWidth).toBe(
+        40,
+      ),
+    );
+    const link = within(canvasElement).getByRole("link", { name: "Ouvrir Radio" });
+    expect(link).toHaveAttribute("href", "#/radio");
+    const rect = link.getBoundingClientRect();
+    expect(rect.width).toBe(48);
+    expect(rect.height).toBe(48);
+    canvasElement.dataset.radioLogoChecked = "passed";
   },
 };

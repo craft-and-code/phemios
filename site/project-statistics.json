@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "project": "Phémios",
+  "generated_at": "2026-11-03T18:24:36+00:00",
+  "revision": "ce9b99f10fcb6b984ab97e78af86417073a0d216",
+  "commits_reachable_from_head": 412,
+  "source_roots": [
+    "core",
+    "crates",
+    "src",
+    "src-tauri",
+    "packages",
+    "scripts",
+    "tools",
+    "site",
+    "tests",
+    "docs/components"
+  ],
+  "source": {
+    "files": 1710,
+    "physical_lines": 198858,
+    "nonblank_lines": 196548
+  },
+  "by_language": {
+    "CSS": {
+      "files": 59,
+      "physical_lines": 15180,
+      "nonblank_lines": 14888
+    },
+    "HTML": {
+      "files": 2,
+      "physical_lines": 699,
+      "nonblank_lines": 699
+    },
+    "JavaScript": {
+      "files": 60,
+      "physical_lines": 6450,
+      "nonblank_lines": 6293
+    },
+    "Python": {
+      "files": 2,
+      "physical_lines": 91,
+      "nonblank_lines": 83
+    },
+    "Rust": {
+      "files": 317,
+      "physical_lines": 42753,
+      "nonblank_lines": 42117
+    },
+    "Shell": {
+      "files": 2,
+      "physical_lines": 94,
+      "nonblank_lines": 93
+    },
+    "TypeScript": {
+      "files": 1268,
+      "physical_lines": 133591,
+      "nonblank_lines": 132375
+    }
+  },
+  "source_fingerprint": "fa903b40932c327a4d995447f6a1a4a2cd882551b7b7c3f061e65c9e28a9d4a9",
+  "line_definition": "Physical source lines, including blank lines and comments; not semantic statements.",
+  "scope_note": "Authored working-tree source, including local edits; HEAD commit count excludes uncommitted changes. Dependencies, generated output, hidden files, Markdown, JSON, manifests, lockfiles and binary assets are excluded. No test execution count is inferred from source lines."
+}

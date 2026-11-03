@@ -1,6 +1,7 @@
+import { TagPersistence } from "../fixtures/TagPersistence";
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 import { TagInput } from "../../../src/components/TagInput";
 import { t } from "../../../src/i18n";
 import { controlledValue } from "../fixtures/controlled";
@@ -80,5 +81,39 @@ export const EnterCommitsFragments: Story = {
     await expect(
       canvas.queryByRole("button", { name: t("Retirer le tag {0}", "live") }),
     ).not.toBeInTheDocument();
+  },
+};
+
+export const SavedAcrossNavigation: Story = {
+  render: () => <TagPersistence />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByRole("combobox"), "live{Enter}");
+    await userEvent.click(canvas.getByRole("button", { name: "Leave page" }));
+    await waitFor(() => expect(canvas.getByLabelText("Stored tags")).toHaveTextContent("live"));
+    await userEvent.click(canvas.getByRole("button", { name: "Return to tags" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Retirer le tag live" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Leave page" }));
+    await waitFor(() => expect(canvas.getByLabelText("Stored tags")).toHaveTextContent(/^$/));
+    await userEvent.click(canvas.getByRole("button", { name: "Return to tags" }));
+    expect(canvas.queryByRole("button", { name: "Retirer le tag live" })).toBeNull();
+    canvasElement.dataset.tagPersistenceChecked = "passed";
+  },
+};
+
+export const SavedTagWithComma: Story = {
+  args: { value: [], vocabulary: ["Rhythm, Blues"] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Rhythm, Blues" }));
+    expect(canvas.getByRole("button", { name: "Retirer le tag Rhythm, Blues" })).toBeVisible();
+    expect(canvasElement.querySelectorAll(".tag-pill")).toHaveLength(1);
+    await userEvent.click(canvas.getByRole("button", { name: "Retirer le tag Rhythm, Blues" }));
+    await userEvent.type(canvas.getByRole("combobox"), "Jazz, Rh");
+    await userEvent.click(canvas.getByRole("option", { name: "Rhythm, Blues" }));
+    expect(canvas.getByRole("button", { name: "Retirer le tag Rhythm, Blues" })).toBeVisible();
+    expect(canvas.getByRole("button", { name: "Retirer le tag Jazz" })).toBeVisible();
+    expect(canvasElement.querySelectorAll(".tag-pill")).toHaveLength(2);
+    canvasElement.dataset.tagCommaChecked = "passed";
   },
 };

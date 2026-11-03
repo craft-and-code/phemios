@@ -11,6 +11,8 @@ const config: StorybookConfig = {
   },
   staticDirs: [{ from: "../../../public/geography", to: "/geography" }],
   addons: ["@storybook/addon-docs"],
+  // Serve metadata separately instead of blocking every preview transform on extraction.
+  features: { experimentalDocgenServer: true },
   core: { disableTelemetry: true },
 };
 export default config;
