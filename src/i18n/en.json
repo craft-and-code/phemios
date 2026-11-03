@@ -3085,5 +3085,7 @@
   "Les préférences météo ne sont pas encore disponibles.": "Weather preferences are not yet available.",
   "La position n’a pas pu être enregistrée. Réessayez.": "The location could not be saved. Try again.",
   "Choisissez une photo PNG, JPEG ou WebP de {0} Mio maximum.": "Choose a PNG, JPEG or WebP photo up to {0} MiB.",
-  "PNG, JPEG ou WebP · {0} Mio maximum. La photo est réduite automatiquement.": "PNG, JPEG or WebP · up to {0} MiB. The photo is resized automatically."
+  "PNG, JPEG ou WebP · {0} Mio maximum. La photo est réduite automatiquement.": "PNG, JPEG or WebP · up to {0} MiB. The photo is resized automatically.",
+  "La localisation nécessite un contexte sécurisé. Recherchez une ville ou utilisez une connexion HTTPS.": "Location requires a secure context. Search for a city or use an HTTPS connection.",
+  "Localisation bloquée par le système ou cette fenêtre. Vérifiez les réglages de localisation de Phémios ou de votre navigateur, puis réessayez. Sinon, recherchez une ville.": "Location is blocked by the system or this window. Check the location settings for Phémios or your browser, then try again. Otherwise, search for a city."
 }

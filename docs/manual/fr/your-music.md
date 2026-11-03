@@ -77,3 +77,5 @@ La photo de **Mon espace** ouvre une pop-in centrée : choisissez un fichier ou 
 Le bouton **Ma position** indique maintenant l’attente et reste indisponible pendant sa demande. En cas de refus, d’expiration ou d’échec de sauvegarde, un message apparaît même si une météo précédente est déjà affichée ; vous pouvez réessayer ou choisir une ville.
 
 La fenêtre de photo de profil précise les formats PNG/JPEG/WebP et la taille maximale de **16 Mio** du fichier d’origine. L’image est réduite automatiquement pour son enregistrement avec le compte.
+
+Si **Ma position** est bloquée sur Mac, vérifiez **Réglages Système → Confidentialité et sécurité → Service de localisation** pour Phémios ou votre navigateur. Le refus peut également venir de la fenêtre intégrée ; il ne signifie pas forcément que vous avez refusé une demande. La recherche de ville reste disponible. Les déclarations natives de localisation ne sont mises à jour dans une App installée qu’à sa reconstruction.

@@ -135,7 +135,7 @@ it("never requests geolocation until called and turns refusal into a city-search
   );
   vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
   expect(getCurrentPosition).not.toHaveBeenCalled();
-  await expect(requestWeatherPosition()).rejects.toThrow("Recherchez une ville");
+  await expect(requestWeatherPosition()).rejects.toThrow("réglages de localisation");
   expect(getCurrentPosition).toHaveBeenCalledOnce();
 });
 it("retires a delayed location callback after cancellation", async () => {
@@ -180,4 +180,12 @@ it("refuses gaps in the three-day forecast or a forecast detached from the provi
   const shifted = weatherFixture();
   shifted.current.time = "2026-11-02T14:00";
   expect(() => parseWeatherMeasurement(shifted)).toThrow();
+});
+
+it("explains an insecure location context without requesting a position", async () => {
+  vi.stubGlobal("isSecureContext", false);
+  const getCurrentPosition = vi.fn();
+  vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
+  await expect(requestWeatherPosition()).rejects.toThrow("contexte sécurisé");
+  expect(getCurrentPosition).not.toHaveBeenCalled();
 });

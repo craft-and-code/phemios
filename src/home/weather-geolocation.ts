@@ -3,6 +3,14 @@ import { parseHomeWeatherLocation, type HomeWeatherLocation } from "./weather-lo
 /** One-shot location for the unconfigured Home widget or its explicit button; no watcher or reverse-geocoding request. */
 export function requestWeatherPosition(signal?: AbortSignal): Promise<HomeWeatherLocation> {
   if (signal?.aborted) return Promise.reject(signal.reason);
+  if (globalThis.isSecureContext === false)
+    return Promise.reject(
+      new Error(
+        t(
+          "La localisation nécessite un contexte sécurisé. Recherchez une ville ou utilisez une connexion HTTPS.",
+        ),
+      ),
+    );
   if (typeof navigator === "undefined" || !navigator.geolocation)
     return Promise.reject(new Error(t("Géolocalisation indisponible. Recherchez une ville.")));
   return new Promise((resolve, reject) => {
@@ -43,7 +51,9 @@ export function requestWeatherPosition(signal?: AbortSignal): Promise<HomeWeathe
           finish(
             new Error(
               error.code === 1
-                ? t("Accès à la position refusé. Recherchez une ville.")
+                ? t(
+                    "Localisation bloquée par le système ou cette fenêtre. Vérifiez les réglages de localisation de Phémios ou de votre navigateur, puis réessayez. Sinon, recherchez une ville.",
+                  )
                 : error.code === 3
                   ? t("La localisation a expiré. Recherchez une ville.")
                   : t("Position indisponible. Recherchez une ville."),

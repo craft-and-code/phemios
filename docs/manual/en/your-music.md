@@ -77,3 +77,5 @@ The photo in **My space** opens a centred modal: choose a file or link, then clo
 **My location** now shows waiting feedback and stays unavailable while its request is pending. Refusal, timeout or a failed save displays a message even when an earlier forecast remains visible; retry or choose a city.
 
 The profile photo dialog states PNG/JPEG/WebP and the original-file limit of **16 MiB**. The image is automatically resized before saving it with the account.
+
+If **My location** is blocked on Mac, check **System Settings → Privacy & Security → Location Services** for Phémios or your browser. The embedded window can also refuse access; the message does not necessarily mean you denied a prompt. City search stays available. Source location declarations only reach an installed App when it is rebuilt.
