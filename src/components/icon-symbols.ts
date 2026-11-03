@@ -1,3 +1,12 @@
+import UserRound from "lucide-solid/icons/user-round";
+import Moon from "lucide-solid/icons/moon";
+import LocateFixed from "lucide-solid/icons/locate-fixed";
+import Languages from "lucide-solid/icons/languages";
+import ClockPlus from "lucide-solid/icons/clock-plus";
+import ListX from "lucide-solid/icons/list-x";
+import Copy from "lucide-solid/icons/copy";
+import Maximize from "lucide-solid/icons/maximize";
+import Minimize from "lucide-solid/icons/minimize";
 import ArrowDownAZ from "lucide-solid/icons/arrow-down-a-z";
 import ArrowDownUp from "lucide-solid/icons/arrow-down-up";
 import ArrowDownWideNarrow from "lucide-solid/icons/arrow-down-wide-narrow";
@@ -34,6 +43,7 @@ import Globe from "lucide-solid/icons/globe";
 import GripVertical from "lucide-solid/icons/grip-vertical";
 import HardDrive from "lucide-solid/icons/hard-drive";
 import Heading2 from "lucide-solid/icons/heading-2";
+import Image from "lucide-solid/icons/image";
 import Heart from "lucide-solid/icons/heart";
 import History from "lucide-solid/icons/rotate-ccw-clock";
 import Italic from "lucide-solid/icons/italic";
@@ -107,6 +117,11 @@ const symbols = new Map<string, LucideIcon>(
     "ipod-square": SquarePlay,
     "ipod-shuffle": Shuffle,
     folder: FolderOpen,
+    copy: Copy,
+    maximize: Maximize,
+    minimize: Minimize,
+    particles: Sparkles,
+    image: Image,
     integrity: ShieldCheck,
     "cover-size": Scan,
     external: ExternalLink,
@@ -116,6 +131,10 @@ const symbols = new Map<string, LucideIcon>(
     crossfade: Combine,
     "chevron-right": ChevronRight,
     book: BookOpen,
+    language: Languages,
+    location: LocateFixed,
+    sleep: Moon,
+    user: UserRound,
     trophy: Trophy,
     lock: LockKeyhole,
     "cover-flow": GalleryHorizontalEnd,
@@ -131,6 +150,7 @@ const symbols = new Map<string, LucideIcon>(
     landscape: Mountain,
     "lyrics-timed": FileClock,
     lyrics: FileText,
+    document: FileText,
     plus: Plus,
     minus: Minus,
     "chevron-up": ChevronUp,
@@ -184,7 +204,9 @@ const symbols = new Map<string, LucideIcon>(
     missing: TriangleAlert,
     eye: Eye,
     "eye-off": EyeOff,
+    "excluded-tracks": ListX,
     label: Bookmark,
+    "listen-later": ClockPlus,
     note: Music2,
     genres: Piano,
     tags: Tags,

@@ -1,3 +1,4 @@
+import type { PersonalKind } from "../library/personal-items";
 import { createSignal } from "solid-js";
 import { locale, type Language } from "../i18n";
 import { initialCoverageSort, type CoverageSort } from "../library/coverage-sort";
@@ -11,11 +12,12 @@ export interface ViewControls {
   labelsSort: "name" | "albums";
   labelsDescending: boolean;
   labelAlbumsReverse: boolean;
+  favouritesKind: PersonalKind;
   favouritesReverse: boolean;
   favouritesCompact: boolean;
   favouritesFlow: boolean;
   collectionsReverse: boolean;
-  ratedKind: "all" | "albums" | "tracks" | "artists";
+  ratedKind: PersonalKind;
   ratedReverse: boolean;
   ratedCompact: boolean;
   ratedMinimum: number;
@@ -41,6 +43,7 @@ export function createViewSession() {
     labelsSort: "name",
     labelsDescending: false,
     labelAlbumsReverse: false,
+    favouritesKind: "all",
     favouritesReverse: false,
     favouritesCompact: false,
     favouritesFlow: false,

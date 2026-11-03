@@ -475,11 +475,12 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
 }
 .playback-view-header h1 {
   font-size: clamp(18px, 2.6vw, 30px);
+  line-height: 1.15;
   margin: 0;
 }
 .playback-view-header p {
   color: var(--muted);
-  margin: 6px 0 0;
+  margin: 0;
 }
 .audio-scene {
   display: block;
@@ -1019,14 +1020,14 @@ main:has(> .playback-page) > :not(.playback-page) {
   height: min(200px, 40%);
   pointer-events: none;
 }
-.frequency-backdrop > div {
+.frequency-backdrop > div:not(.frequency-peaks) {
   display: grid;
   grid-template-rows: minmax(0, 1fr) 20px;
   text-align: center;
 }
 .frequency-bar {
-  opacity: 0.18;
-  background: linear-gradient(to top, var(--accent), transparent);
+  opacity: 1;
+  background: var(--accent);
   transform-origin: center bottom;
   transition: transform 100ms linear;
   border-radius: 4px;
@@ -1160,7 +1161,7 @@ main:has(> .playback-page) > :not(.playback-page) {
 .untimed-lyrics-controls {
   position: absolute;
   z-index: 3;
-  bottom: 12px;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -1479,7 +1480,7 @@ body {
   margin-block: 4px 12px;
 }
 .terminal-band {
-  opacity: 0.55;
+  opacity: 1;
   display: grid;
   grid-template-rows: repeat(10, 1fr);
   gap: 5px;
@@ -1836,13 +1837,18 @@ textarea,
   grid-template-columns: minmax(0, 1fr) max-content 36px;
   gap: 16px;
 }
-.history-row > a {
+.history-row > :is(a, .history-title) {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .history-visit {
+  max-width: min(38vw, 32rem);
+  overflow-wrap: anywhere;
+  text-align: right;
+  justify-items: end;
+  min-width: 0;
   display: grid;
   gap: 4px;
 }
@@ -1899,11 +1905,13 @@ textarea,
     grid-template-columns: minmax(0, 1fr) 36px;
     gap: 6px 12px;
   }
-  .history-row > a {
+  .history-row > :is(a, .history-title) {
     grid-column: 1;
     grid-row: 1;
   }
   .history-visit {
+    max-width: 100%;
+    justify-self: end;
     grid-column: 1;
     grid-row: 2;
   }
@@ -2112,6 +2120,8 @@ main:has(> .library-page .cover-flow) > :not(.library-page) {
 
 /* A stopped transport keeps its queue pane and centres the idle state in the remaining scene. */
 .playback-idle {
+  flex: 1;
+  width: 100%;
   min-width: 0;
   min-height: 0;
   display: grid;
@@ -2565,4 +2575,110 @@ main:has(> .tracks-page) {
 }
 .web-login .action-button {
   justify-self: start;
+}
+
+/* Cover Flow already owns its cover-size token; cap the overlay at a moderate size. */
+.cover-flow-card > button.cover-play.icon-button {
+  width: clamp(32px, calc(var(--cover-size) * 0.13), 64px);
+  height: clamp(32px, calc(var(--cover-size) * 0.13), 64px);
+  padding: clamp(7px, calc(var(--cover-size) * 0.028), 14px);
+}
+.cover-flow-card > button.cover-play.icon-button > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.folder-favorite-action[aria-pressed="true"] svg {
+  color: var(--accent);
+  fill: var(--accent);
+}
+.playback-main {
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.playback-main > .playback-stage {
+  flex: 1;
+  min-height: 0;
+}
+.playback-view-actions {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  gap: 8px;
+  z-index: 6;
+}
+.playback-view-actions > button {
+  position: relative;
+}
+.playback-main .playback-view-header {
+  padding-right: 100px;
+}
+.playback-page.is-immersive {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  min-height: 0;
+  visibility: visible;
+  background: var(--background);
+  overflow: hidden;
+}
+.playback-page.is-immersive .playback-main {
+  height: 100%;
+  min-height: 0;
+}
+.player-bar .now-playing > span > .playing-artist-line {
+  margin-top: -2px;
+  transform: translateY(-2px);
+}
+
+.app:has(.playback-page.is-immersive) > :is(.topbar, .sidebar, .player-bar),
+.app main:has(.playback-page.is-immersive) > :not(.playback-page) {
+  visibility: hidden;
+}
+
+.frequency-backdrop > .frequency-peaks {
+  position: absolute;
+  inset: 0 0 20px;
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 5px;
+  z-index: 1;
+}
+.frequency-peaks > span {
+  position: relative;
+}
+.frequency-crest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #fff;
+  transform: translateY(50%);
+}
+
+.history-title,
+.personal-list .history-title {
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.history-title:hover:not(:disabled) {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.history-title:disabled {
+  cursor: default;
 }

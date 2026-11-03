@@ -1,0 +1,120 @@
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { Icon } from "../Icon";
+import { t } from "../../i18n";
+import type { HomeDashboardProps, HomeMediaItem } from "./types";
+type MediaActions = Pick<HomeDashboardProps, "artwork" | "onOpen" | "onPlay">;
+/** Existing host artwork remains authoritative; stories may supply already resident image URLs. */
+export function MediaArtwork(props: { item: HomeMediaItem; actions: MediaActions }) {
+  const [failed, setFailed] = createSignal(false);
+  const rendered = createMemo(() => props.actions.artwork?.(props.item));
+  createEffect(() => {
+    void props.item.image;
+    setFailed(false);
+  });
+  return (
+    <div
+      aria-hidden="true"
+      class="home-media-art"
+      classList={{ "home-media-art-artist": props.item.kind === "artist" }}
+    >
+      <Show
+        when={rendered()}
+        fallback={
+          <Show
+            when={props.item.image && !failed()}
+            fallback={
+              <Icon
+                name={
+                  props.item.kind === "artist"
+                    ? "users"
+                    : props.item.kind === "radio"
+                      ? "radio"
+                      : props.item.kind === "podcast"
+                        ? "podcast"
+                        : "disc"
+                }
+              />
+            }
+          >
+            <img
+              src={props.item.image}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              onError={() => setFailed(true)}
+            />
+          </Show>
+        }
+      >
+        {(value) => value()}
+      </Show>
+    </div>
+  );
+}
+/** Rankings keep navigation and explicit playback separate on mouse, touch and keyboard. */
+export function MediaList(props: {
+  items: readonly HomeMediaItem[];
+  actions: MediaActions;
+  ranked?: boolean;
+  onRemove?: ((item: HomeMediaItem) => void) | undefined;
+  removeBusy?: boolean | undefined;
+  limit?: number | undefined;
+}) {
+  return (
+    <Show
+      when={props.items.length}
+      fallback={<p class="home-empty">{t("Aucune écoute enregistrée pour cette sélection.")}</p>}
+    >
+      <ol class="home-media-list" classList={{ "home-media-ranked": props.ranked }}>
+        <For each={props.items.slice(0, props.limit ?? props.items.length)}>
+          {(item, index) => (
+            <li>
+              <Show when={props.ranked}>
+                <span class="home-media-rank">{index() + 1}</span>
+              </Show>
+              <button
+                type="button"
+                class="home-media-open"
+                onClick={() => props.actions.onOpen(item)}
+                title={t("Ouvrir {0}", item.title)}
+              >
+                <MediaArtwork item={item} actions={props.actions} />
+                <span class="home-media-copy">
+                  <strong>{item.title}</strong>
+                  <Show when={item.subtitle}>
+                    <small>{item.subtitle}</small>
+                  </Show>
+                </span>
+              </button>
+              <Show when={item.value}>
+                <small class="home-media-value">{item.value}</small>
+              </Show>
+              <Show when={props.onRemove}>
+                <button
+                  type="button"
+                  class="icon-button quiet home-media-remove"
+                  aria-label={t("Retirer {0} de À écouter plus tard", item.title)}
+                  title={t("Retirer {0} de À écouter plus tard", item.title)}
+                  disabled={props.removeBusy}
+                  onClick={() => props.onRemove?.(item)}
+                >
+                  <Icon name="trash" />
+                </button>
+              </Show>
+              <Show when={props.actions.onPlay && item.kind !== "genre" && item.playable !== false}>
+                <button
+                  type="button"
+                  class="icon-button quiet home-media-play"
+                  aria-label={t("Lire {0}", item.title)}
+                  onClick={() => props.actions.onPlay?.(item)}
+                >
+                  <Icon name="play" />
+                </button>
+              </Show>
+            </li>
+          )}
+        </For>
+      </ol>
+    </Show>
+  );
+}

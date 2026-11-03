@@ -48,7 +48,7 @@ function read(hash: string, state: unknown): Entry {
     return {
       hash,
       top: value.top,
-      ...(sections.some((s) => s.id === value.section)
+      ...(value.section === "home" || sections.some((s) => s.id === value.section)
         ? { section: value.section as Section }
         : {}),
       ...(value.section === "collections" && isCollectionMenuId(value.collectionMenu)
@@ -70,7 +70,7 @@ export function createNavigation(
 ) {
   const initial = host.current();
   // A previous frontend lifetime cannot establish ownership of retained private display names.
-  const [entry, setEntry] = createSignal<Entry>({ hash: initial.hash || "#/artists", top: 0 });
+  const [entry, setEntry] = createSignal<Entry>({ hash: initial.hash || "#/home", top: 0 });
   const route = createMemo(() => parseRoute(entry().hash));
   const activeSection = createMemo(() => {
     const current = route();
@@ -136,7 +136,7 @@ export function createNavigation(
     );
   const unlisten = host.listen(() => {
     const current = host.current(),
-      hash = current.hash || "#/artists";
+      hash = current.hash || "#/home";
     if (hash === entry().hash) return;
     remember();
     const sameOwner =

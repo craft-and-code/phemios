@@ -25,6 +25,7 @@ export interface Artist {
 
 /** A release edition, kept distinct from a recording or composition. */
 export interface Album {
+  audioFormats?: readonly import("./album-format").AlbumAudioFormat[];
   reference: string;
   artist: string | null;
   title: string;

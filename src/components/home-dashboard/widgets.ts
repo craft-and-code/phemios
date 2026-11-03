@@ -1,0 +1,20 @@
+import type { HomeWidgetId } from "./types";
+/** One registry supplies the dashboard, its visibility controls and host preference migration. */
+export const homeWidgets: readonly { id: HomeWidgetId; title: string; icon: string }[] = [
+  { id: "profile", title: "Mon espace", icon: "user" },
+  { id: "clock", title: "Horloge", icon: "history" },
+  { id: "weather", title: "Météo", icon: "globe" },
+  { id: "events", title: "Mes évènements", icon: "calendar" },
+  { id: "lastAlbum", title: "Dernier album écouté", icon: "history" },
+  { id: "completedAlbums", title: "Albums écoutés en entier", icon: "check" },
+  { id: "listeningTime", title: "Temps d’écoute cumulé", icon: "volume" },
+  { id: "personalSummary", title: "Ma collection", icon: "library" },
+  { id: "achievements", title: "Trophées", icon: "trophy" },
+  { id: "weeklyListening", title: "Mes sept derniers jours", icon: "stats" },
+  { id: "topArtists", title: "Artistes les plus écoutés", icon: "users" },
+  { id: "topAlbums", title: "Albums les plus écoutés", icon: "disc" },
+  { id: "topTracks", title: "Titres les plus écoutés", icon: "note" },
+  { id: "genres", title: "Mes genres musicaux", icon: "genres" },
+  { id: "radios", title: "Mes radios", icon: "radio" },
+  { id: "podcasts", title: "Mes podcasts", icon: "podcast" },
+];

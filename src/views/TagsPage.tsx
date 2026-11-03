@@ -5,17 +5,15 @@ import { CatalogActions } from "../components/CatalogActions";
 import { AccountNotice } from "../components/AccountNotice";
 import { PageLoader } from "../components/PageLoader";
 import { StickyHeader } from "../components/StickyHeader";
-import { ResultCount } from "../components/ResultCount";
+import { TagsFilters } from "../components/TagsFilters";
 import { CoverPlay } from "../components/CoverPlay";
 import { EmptyState } from "../components/EmptyState";
 import { createMemo, For, Show } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
-import { normalizeName } from "../library/filtering";
 import { tagCatalog, taggedEntries, taggedTrackWindow } from "../library/tag-catalog";
 import { cachedTagCard, parseTagCard } from "../library/tag-cards";
 import { requestAede } from "../platform/desktop";
-import { selectTags, additiveCountrySelection, isMac } from "../library/selection";
 import { referenceSource } from "../library/sources";
 import { SourceBadge } from "../components/SourceBadge";
 import { Icon } from "../components/Icon";
@@ -95,59 +93,31 @@ export function TagsPage(props: {
   return (
     <section class="page result-page tags-page" classList={{ "density-compact": compact() }}>
       <StickyHeader visible={!!library.localSession() || !!library.serverSession()}>
-        <div class="selection-filter-row">
-          <ResultCount value={entries().length} />
-          <Show when={vocabulary().length}>
-            <div class="tag-choices" aria-label={t("Choisir un tag")}>
-              <button aria-pressed={!props.selected.length} onClick={() => props.onSelect([])}>
-                {t("Tous les tags")}
-              </button>
-              <For
-                each={vocabulary().filter((tag) =>
-                  normalizeName(tag.label).includes(normalizeName(props.query)),
-                )}
-              >
-                {(tag) => (
-                  <button
-                    aria-pressed={props.selected.includes(tag.key)}
-                    onClick={(event) =>
-                      props.onSelect(
-                        selectTags(
-                          props.selected,
-                          tag.key,
-                          additiveCountrySelection(event, isMac()),
-                        ),
-                      )
-                    }
-                    title={t("{0} élément(s) tagué(s)", tag.count)}
-                  >
-                    {tag.label}
-                    <span class="tag-count">{tag.count}</span>
-                  </button>
-                )}
-              </For>
-            </div>
-          </Show>
-          <div class="selection-create-action">
-            <CatalogActions
-              reverseLabel={t("Inverser le tri")}
-              reverse={reverse()}
-              compact={compact()}
-              onReverse={() => {
-                props.setOffset(0);
-                setReverse(!reverse());
-              }}
-              onCompact={() => setCompact(!compact())}
-            >
-              <SelectionCollection
-                disabled={
-                  !entries().some((row) => referenceSource(row.reference) === library.source())
-                }
-                expression={tagCollectionExpression(props.selected, props.query)}
-              />
-            </CatalogActions>
-          </div>
-        </div>
+        <TagsFilters
+          query={props.query}
+          vocabulary={vocabulary()}
+          selected={props.selected}
+          onSelect={props.onSelect}
+          count={entries().length}
+        >
+          <CatalogActions
+            reverseLabel={t("Inverser le tri")}
+            reverse={reverse()}
+            compact={compact()}
+            onReverse={() => {
+              props.setOffset(0);
+              setReverse(!reverse());
+            }}
+            onCompact={() => setCompact(!compact())}
+          >
+            <SelectionCollection
+              disabled={
+                !entries().some((row) => referenceSource(row.reference) === library.source())
+              }
+              expression={tagCollectionExpression(props.selected, props.query)}
+            />
+          </CatalogActions>
+        </TagsFilters>
       </StickyHeader>
       <AccountNotice connected={!!library.localSession() || !!library.serverSession()} />
       <Show when={!entries().length}>
@@ -213,7 +183,14 @@ export function TagsPage(props: {
                           {(url) => <img src={url()} alt="" decoding="async" />}
                         </Show>
                       </div>
-                      <strong>{value().label}</strong>
+                      <strong title={value().label}>{value().label}</strong>
+                      <Show when={value().audioFormat}>
+                        {(format) => (
+                          <small class="album-audio-format" title={format()}>
+                            {format()}
+                          </small>
+                        )}
+                      </Show>
                     </a>
                     <CoverPlay
                       reference={target.reference}

@@ -65,3 +65,37 @@
 .tagged-placeholder p {
   font-size: 12px;
 }
+
+.tag-vocabulary-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.settings-tag-vocabulary .object-list {
+  height: 360px;
+}
+.tag-quick-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 10px;
+}
+.tag-quick-choice {
+  border-radius: 16px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.tag-quick-choice[aria-pressed="true"] {
+  border-color: var(--border);
+  color: var(--muted);
+  background: var(--surface);
+}
+
+.tags-filter-choices {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.tags-filter-choices .tag-choices {
+  margin: 0;
+}

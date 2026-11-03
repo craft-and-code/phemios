@@ -1,3 +1,4 @@
+import { ArtistPlaybackSummary } from "../components/ArtistPlaybackSummary";
 import { bundledAsset } from "../bundled-assets";
 import { BiographyLanguageNotice } from "../components/BiographyLanguageNotice";
 import { createAccountSavedArticles } from "../encyclopedia/account-saved";
@@ -190,20 +191,14 @@ export function ArtistPage(props: {
                   ["playing", "paused"].includes(library.player.state().status)
                 }
               >
-                <div class="artist-playing track-heading">
-                  <span class="track-number">{library.player.current()?.number}.</span>
-                  <PlayingBars reference={library.player.current()?.reference ?? ""} />
-                  <a
-                    class="track-title"
-                    href={`#/track/${encodeURIComponent(library.player.current()?.reference ?? "")}`}
-                  >
-                    {library.player.current()?.title}
-                  </a>
-                  <small>
-                    {t("En")} {library.player.state().status === "paused" ? "pause" : "lecture"} ·{" "}
-                    {library.player.current()?.album?.title}
-                  </small>
-                </div>
+                <ArtistPlaybackSummary
+                  reference={library.player.current()?.reference ?? ""}
+                  number={library.player.current()?.number}
+                  title={library.player.current()?.title ?? ""}
+                  album={library.player.current()?.album?.title ?? ""}
+                  paused={library.player.state().status === "paused"}
+                  bars={<PlayingBars reference={library.player.current()?.reference ?? ""} />}
+                />
               </Show>
               <div class="section-heading">
                 <h2>{catalogue().credited ? t("Albums crédités") : t("Discographie")}</h2>

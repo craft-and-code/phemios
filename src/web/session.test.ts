@@ -161,3 +161,44 @@ it("live supervision retires Web audio instead of using unaccounted original exp
   await expect(session.request("/api/me/v1/parental")).rejects.toThrow("desktop");
   expect(retire).toHaveBeenCalledOnce();
 });
+
+it.each(["library_folder_denied", "other"])(
+  "reports a folder permission denial only for the explicit code: %s",
+  async (code) => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(login("first"))
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ error: { code, message: "untrusted" } }), { status: 403 }),
+        ),
+    );
+    const session = new WebSession("https://music.example", () => {});
+    await session.login("https://music.example", "first", "password");
+    await expect(session.request("/api/me/v1/folders")).rejects.toThrow(
+      code === "library_folder_denied" ? "droits d’accès" : "403",
+    );
+    expect(session.current()?.account.id).toBe("first");
+  },
+);
+
+it("keeps only bounded client-declared listening writes alive during page dismissal", async () => {
+  const fetcher = vi
+    .fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Response(JSON.stringify({ accepted: true, client_declared: true })),
+    )
+    .mockResolvedValueOnce(login("first"));
+  vi.stubGlobal("fetch", fetcher);
+  const session = new WebSession("https://music.example", () => {});
+  await session.login("https://music.example", "first", "password");
+  await session.request("/api/me/v1/external-listening", {}, "POST", { event_id: "example" });
+  expect(fetcher.mock.calls[1]?.[1]).toMatchObject({
+    keepalive: true,
+    credentials: "omit",
+    headers: { Authorization: "Bearer " + "a".repeat(64) },
+  });
+  await session.request("/api/v1/status");
+  expect(fetcher.mock.calls[2]?.[1]?.keepalive).toBeUndefined();
+});

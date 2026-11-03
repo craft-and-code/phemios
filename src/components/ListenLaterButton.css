@@ -1,0 +1,63 @@
+/* Inherit the exact cover Play geometry and hover/touch rules, mirroring its corner. */
+.cover-listen-later.cover-play.icon-button {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: auto;
+  z-index: 4;
+}
+.cover-listen-later.selected svg {
+  color: var(--accent);
+  fill: none;
+}
+.cover-listen-later.partial svg {
+  color: var(--accent);
+}
+.cover-listen-later.listen-later-header.icon-button {
+  position: static;
+  flex: 0 0 auto;
+  opacity: 1;
+}
+.artist-presentation > .cover-listen-later {
+  opacity: 0;
+}
+.artist-presentation:hover > .cover-listen-later,
+.artist-presentation:focus-within > .cover-listen-later {
+  opacity: 1;
+}
+.artist-presentation-discography > .cover-listen-later.icon-button {
+  width: 40px;
+  height: 40px;
+  background: transparent;
+  border-color: var(--text);
+}
+@media (hover: none) {
+  .artist-presentation > .cover-listen-later {
+    opacity: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  button.cover-play.icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.cover-listen-later.listen-later-header.icon-button {
+  width: 40px;
+  height: 40px;
+}
+.cover-listen-later.listen-later-header.icon-button > svg {
+  width: 22px;
+  height: 22px;
+}
+.cover-listen-later.listen-later-header.icon-button:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.cover-listen-later.listen-later-header.icon-button:is(:hover, :focus-visible):not(:disabled)
+  > svg {
+  color: currentColor;
+}

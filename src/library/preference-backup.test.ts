@@ -1,4 +1,5 @@
 import { saveToolPreferences, readToolPreferences } from "./tool-preferences";
+import { defaultHomeSettings } from "../home/settings";
 import { expect, it } from "vitest";
 import {
   exportPreferenceBackup,
@@ -124,4 +125,47 @@ it("round-trips individual analysis disclosures and accepts older backups", () =
   const old = JSON.parse(exportPreferenceBackup(from));
   delete old.values["phemios.tools.v1"].analysisSections;
   expect(() => parsePreferenceBackup(JSON.stringify(old))).not.toThrow();
+});
+
+it("round-trips Home layout, explicit weather location and a passive profile image", () => {
+  const from = store(),
+    to = store(),
+    home = defaultHomeSettings();
+  home.layout.reverse();
+  home.layout[0]!.visible = false;
+  home.limits = { albums: 100, tracks: 10, artists: 50 };
+  home.avatarUrl = "https://images.example/profile.jpg";
+  home.location = { name: "Example city", latitude: 45, longitude: 2 };
+  from.setItem("phemios.home.v1", JSON.stringify(home));
+  applyPreferenceBackup(to, parsePreferenceBackup(exportPreferenceBackup(from)));
+  expect(JSON.parse(to.getItem("phemios.home.v1")!)).toEqual(home);
+});
+it("accepts pre-Home backups without clearing a newer personal dashboard", () => {
+  const old = JSON.parse(exportPreferenceBackup(store()));
+  delete old.values["phemios.home.v1"];
+  const parsed = parsePreferenceBackup(JSON.stringify(old));
+  expect(Object.hasOwn(parsed, "phemios.home.v1")).toBe(false);
+  const destination = store(),
+    held = JSON.stringify({
+      ...defaultHomeSettings(),
+      avatarUrl: "https://images.example/kept.jpg",
+    });
+  destination.setItem("phemios.home.v1", held);
+  applyPreferenceBackup(destination, parsed);
+  expect(destination.getItem("phemios.home.v1")).toBe(held);
+  old.values["phemios.home.v1"] = { version: 999 };
+  expect(() => parsePreferenceBackup(JSON.stringify(old))).toThrow();
+});
+
+it("round-trips a captured window without inventing one for older backups", () => {
+  const source = store(),
+    target = store();
+  const placement = { version: 1, x: -1280, y: 0, width: 1280, height: 860, maximized: false };
+  source.setItem("phemios.window.v1", JSON.stringify(placement));
+  const snapshot = JSON.parse(exportPreferenceBackup(source));
+  expect(parsePreferenceBackup(JSON.stringify(snapshot))["phemios.window.v1"]).toEqual(placement);
+  target.setItem("phemios.window.v1", JSON.stringify(placement));
+  delete snapshot.values["phemios.window.v1"];
+  applyPreferenceBackup(target, parsePreferenceBackup(JSON.stringify(snapshot)));
+  expect(target.getItem("phemios.window.v1")).toBe(JSON.stringify(placement));
 });

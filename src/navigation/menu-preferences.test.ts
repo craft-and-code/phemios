@@ -102,11 +102,10 @@ it("moves the legacy default tools order but preserves explicitly customised too
 
 it("groups Encyclopedia and discoveries directly after Relations", () => {
   const order = defaultMenuOrder();
-  expect(order.indexOf("achievements")).toBeGreaterThan(order.indexOf("heading:tools"));
-  expect(order.slice(order.indexOf("relations"), order.indexOf("relations") + 3)).toEqual([
+  expect(order).not.toContain("achievements");
+  expect(order.slice(order.indexOf("relations"), order.indexOf("relations") + 2)).toEqual([
     "relations",
     "encyclopedia",
-    "achievements",
   ]);
   const legacy = order.filter((id) => !["encyclopedia", "achievements"].includes(id));
   legacy.splice(legacy.indexOf("history"), 0, "achievements");
@@ -115,7 +114,7 @@ it("groups Encyclopedia and discoveries directly after Relations", () => {
     getItem: () => JSON.stringify({ version: 2, order: legacy, hidden: ["achievements"] }),
   });
   expect(restored.order).toEqual(order);
-  expect(restored.hidden).toEqual(["achievements"]);
+  expect(restored.hidden).toEqual([]);
   const custom = moveMenu(order, "encyclopedia", "artists");
   expect(
     readMenuPreferences({
@@ -138,7 +137,7 @@ it("migrates the preceding default tools order while retaining customised positi
     readMenuPreferences({
       getItem: () => JSON.stringify({ version: 3, order: custom, hidden: [] }),
     }).order,
-  ).toEqual(custom);
+  ).toEqual(custom.filter((id) => id !== "achievements"));
 });
 
 it("retains custom names without changing identities, order or hidden menus", () => {
@@ -301,4 +300,31 @@ it("preserves old spacer positions and refuses invalid new heading labels withou
     ).toThrow();
     expect(raw).toBe(retained);
   }
+});
+
+it("inserts Folders before external players without discarding a customised order", () => {
+  const previous = { version: 9, order: ["players", "albums", "artists"], hidden: ["albums"] };
+  const next = readMenuPreferences({ getItem: () => JSON.stringify(previous) });
+  expect(next.order.indexOf("folders")).toBe(next.order.indexOf("players") - 1);
+  expect(next.order.filter((id) => ["players", "albums", "artists"].includes(id))).toEqual(
+    previous.order,
+  );
+  expect(next.hidden).toEqual(previous.hidden);
+});
+
+it("retires the trophies menu from both defaults and saved navigation while retaining unrelated labels", () => {
+  expect(defaultMenuOrder()).not.toContain("achievements");
+  const order = [...defaultMenuOrder(), "achievements"];
+  const restored = readMenuPreferences({
+    getItem: () =>
+      JSON.stringify({
+        version: 9,
+        order,
+        hidden: ["achievements"],
+        labels: { achievements: "Old trophies", artists: "My artists" },
+      }),
+  });
+  expect(restored.order).not.toContain("achievements");
+  expect(restored.hidden).not.toContain("achievements");
+  expect(restored.labels?.artists).toBe("My artists");
 });

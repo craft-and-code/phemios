@@ -90,80 +90,86 @@ export function TrackResults(props: {
       <div class="track-main-row">
         <div class="track-heading">
           {props.albumVisibility}
-          <span class="track-number">{props.number}.</span>
-          <TrackIntegrity
-            result={props.integrity}
-            id={`${id}-integrity-toggle`}
-            controls={`${id}-integrity-detail`}
-            expanded={integrityDetails.open()}
-            onToggle={integrityDetails.toggle}
-          />
-          <PlayingBars reference={props.track.reference} />
-          <a class="track-title" href={`#/track/${encodeURIComponent(props.track.reference)}`}>
-            {props.track.title}
-          </a>
-          <Show when={props.origin}>
-            <SourceBadge reference={props.track.reference} />
-          </Show>
-          <small>
-            {duration() === null
-              ? t("Durée inconnue")
-              : `${Math.floor(duration()! / 60000)}:${String(Math.floor(duration()! / 1000) % 60).padStart(2, "0")}`}
-          </small>
-          <div class="track-actions">
-            <Show when={props.track.analysis_available ?? props.track.analyses.length > 0}>
-              <button
-                class="icon-button quiet"
-                title={t("Afficher ou masquer l’analyse FlacCompagnon")}
-                aria-label={t("Analyse FlacCompagnon de {0}", props.track.title)}
-                aria-expanded={analysis()}
-                aria-controls={`${id}-analysis`}
-                aria-pressed={analysis()}
-                onClick={() => setAnalysis(!analysis())}
-              >
-                <Icon name="wave" />
-              </button>
-            </Show>
-            <Show when={props.track.spectrum_available}>
-              <button
-                class="icon-button quiet"
-                title={t("Afficher ou masquer le spectre")}
-                aria-label={t("Spectre de {0}", props.track.title)}
-                aria-expanded={spectrum()}
-                aria-controls={`${id}-spectrum`}
-                aria-pressed={spectrum()}
-                onClick={() => {
-                  const visible = !spectrum();
-                  setSpectrum(visible);
-                }}
-              >
-                <Icon name="spectrum" />
-              </button>
-            </Show>
-            <Show
-              when={words.available() || words.visible()}
-              fallback={<LyricsDownload reference={props.track.reference} />}
-            >
-              <button
-                class="icon-button quiet"
-                title={`${t("Afficher ou masquer les paroles")} · ${words.lyrics()?.synced === true ? t("Paroles synchronisées") : words.lyrics()?.synced === false ? t("Paroles non synchronisées") : t("Synchronisation à vérifier")}`}
-                aria-label={t("Paroles de {0}", props.track.title)}
-                disabled={!library.sessionFor(props.track.reference) && !words.visible()}
-                aria-expanded={words.visible()}
-                aria-controls={`${id}-lyrics`}
-                aria-pressed={words.visible()}
-                onClick={words.toggle}
-              >
-                <LyricsIcon synced={words.lyrics()?.synced} />
-              </button>
-            </Show>
-            <CoverPlay
-              reference={props.track.reference}
-              title={props.track.title}
-              class="quiet track-play"
-              append
-              onPlay={props.onPlay}
+          <div class="track-heading-content">
+            <span class="track-number">{props.number}.</span>
+            <TrackIntegrity
+              result={props.integrity}
+              id={`${id}-integrity-toggle`}
+              controls={`${id}-integrity-detail`}
+              expanded={integrityDetails.open()}
+              onToggle={integrityDetails.toggle}
             />
+            <PlayingBars reference={props.track.reference} />
+            <a
+              class="track-title"
+              title={props.track.title}
+              href={`#/track/${encodeURIComponent(props.track.reference)}`}
+            >
+              {props.track.title}
+            </a>
+            <Show when={props.origin}>
+              <SourceBadge reference={props.track.reference} />
+            </Show>
+            <small>
+              {duration() === null
+                ? t("Durée inconnue")
+                : `${Math.floor(duration()! / 60000)}:${String(Math.floor(duration()! / 1000) % 60).padStart(2, "0")}`}
+            </small>
+            <div class="track-actions">
+              <Show when={props.track.analysis_available ?? props.track.analyses.length > 0}>
+                <button
+                  class="icon-button quiet"
+                  title={t("Afficher ou masquer l’analyse FlacCompagnon")}
+                  aria-label={t("Analyse FlacCompagnon de {0}", props.track.title)}
+                  aria-expanded={analysis()}
+                  aria-controls={`${id}-analysis`}
+                  aria-pressed={analysis()}
+                  onClick={() => setAnalysis(!analysis())}
+                >
+                  <Icon name="wave" />
+                </button>
+              </Show>
+              <Show when={props.track.spectrum_available}>
+                <button
+                  class="icon-button quiet"
+                  title={t("Afficher ou masquer le spectre")}
+                  aria-label={t("Spectre de {0}", props.track.title)}
+                  aria-expanded={spectrum()}
+                  aria-controls={`${id}-spectrum`}
+                  aria-pressed={spectrum()}
+                  onClick={() => {
+                    const visible = !spectrum();
+                    setSpectrum(visible);
+                  }}
+                >
+                  <Icon name="spectrum" />
+                </button>
+              </Show>
+              <Show
+                when={words.available() || words.visible()}
+                fallback={<LyricsDownload reference={props.track.reference} />}
+              >
+                <button
+                  class="icon-button quiet"
+                  title={`${t("Afficher ou masquer les paroles")} · ${words.lyrics()?.synced === true ? t("Paroles synchronisées") : words.lyrics()?.synced === false ? t("Paroles non synchronisées") : t("Synchronisation à vérifier")}`}
+                  aria-label={t("Paroles de {0}", props.track.title)}
+                  disabled={!library.sessionFor(props.track.reference) && !words.visible()}
+                  aria-expanded={words.visible()}
+                  aria-controls={`${id}-lyrics`}
+                  aria-pressed={words.visible()}
+                  onClick={words.toggle}
+                >
+                  <LyricsIcon synced={words.lyrics()?.synced} />
+                </button>
+              </Show>
+              <CoverPlay
+                reference={props.track.reference}
+                title={props.track.title}
+                class="quiet track-play"
+                append
+                onPlay={props.onPlay}
+              />
+            </div>
           </div>
         </div>
         <Show when={props.context}>

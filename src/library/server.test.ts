@@ -195,3 +195,29 @@ it("retains composer identities while distinguishing an old projection from no c
   ).toEqual(["artist:writer"]);
   expect(() => parseSnapshot({ ...snapshot, albums: [{ ...album, composers: [42] }] })).toThrow();
 });
+
+it("retains optional sourced album audio formats and refuses malformed summaries", () => {
+  const album = {
+    reference: "release:fixture",
+    artist: null,
+    title: "Horizons",
+    year: 2026,
+    compilation: false,
+    tags: [],
+    track_count: 1,
+  };
+  const fixture = { ...publicSnapshot(), albums: [album] };
+  const formats = [{ container: "flac", codec: "flac", sample_rate: 96000, bit_depth: 24 }];
+  expect(
+    parseSnapshot({ ...fixture, albums: [{ ...album, audio_formats: formats }] }).albums[0]
+      ?.audioFormats,
+  ).toEqual(formats);
+  expect(parseSnapshot(fixture).albums[0]?.audioFormats).toBeUndefined();
+  for (const audio_formats of [
+    null,
+    {},
+    [{ ...formats[0], sample_rate: -1 }],
+    [{ ...formats[0], bit_depth: "24" }],
+  ])
+    expect(() => parseSnapshot({ ...fixture, albums: [{ ...album, audio_formats }] })).toThrow();
+});

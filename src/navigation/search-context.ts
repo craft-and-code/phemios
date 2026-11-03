@@ -4,12 +4,14 @@ import type { Section } from "./routes";
 export function searchContext(section?: Section) {
   if (
     [
+      "home",
       "playback",
       "radio",
       "podcasts",
       "cd",
       "concerts",
       "players",
+      "folders",
       "doctor",
       "statistics",
       "achievements",

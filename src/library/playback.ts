@@ -1,3 +1,6 @@
+import { bindPlaybackClose, waitForPlaybackPause } from "./playback-close";
+import { createQueueResume } from "./queue-resume";
+import { capturePlaybackBookmark, type PlaybackBookmark } from "./playback-bookmark";
 const originalPolicy = (value: string) => value === "dop" || value === "bit-perfect";
 import { readPlaybackReference, supportsAlbumVisibility } from "./album-visibility";
 import { readPlaybackProfile, writePlaybackProfile } from "./playback-profile";
@@ -48,7 +51,12 @@ export function createPlayback(
   beforeStart: () => void = () => {},
   sessionFor?: (reference: string) => AccountSession | undefined,
   availableFor?: (reference: string) => boolean,
-  localCd?: { native: Accessor<boolean>; allowed: Accessor<boolean> },
+  localCd?: {
+    native: Accessor<boolean>;
+    beforeClose?: () => Promise<void>;
+    allowed: Accessor<boolean>;
+    resumeScope?: (source: SourceId) => string | undefined;
+  },
 ) {
   const nativeReady = () => localCd?.native() === true;
   const outputReady = () => ready() || nativeReady();
@@ -527,6 +535,33 @@ export function createPlayback(
     }
     if (["playing", "paused"].includes(state().status)) await action("policy", value);
   }
+  /** The mode picker routes HQPlayer to its real output, never to a fictitious DSP policy. */
+  async function chooseMode(value: string) {
+    if (
+      busy() ||
+      isCd() ||
+      !["hqplayer", "without-effects", "dsp", "dop", "bit-perfect"].includes(value)
+    )
+      return;
+    const held = lifetime,
+      profile = interfaceProfileIdentity();
+    const current = () => held === lifetime && profile === interfaceProfileIdentity();
+    if (value === "hqplayer") {
+      if (device() === "@hqplayer") return;
+      if (!outputs().some((output) => output.id === "@hqplayer")) {
+        setError(t("Connectez HQPlayer dans Préférences · Lecture, puis actualisez les sorties."));
+        return;
+      }
+      if (originalPolicy(policy())) await choosePolicy("without-effects");
+      if (current() && !originalPolicy(policy())) await chooseOutput("@hqplayer");
+      return;
+    }
+    if (device() === "@hqplayer" || state().device === "@hqplayer") {
+      await chooseOutput("");
+      if (!current() || device() === "@hqplayer" || state().device === "@hqplayer") return;
+    }
+    if (current()) await choosePolicy(value);
+  }
   /** Public cache visibility does not grant another source's session or playback permission. */
   function canStart(reference = target()) {
     if (cdReference(reference))
@@ -540,7 +575,18 @@ export function createPlayback(
     if (!reference || !ready() || (availableFor && !availableFor(reference))) return false;
     return !sessionFor || ["user", "admin"].includes(sessionFor(reference)?.account.role ?? "");
   }
-  async function startRows(rows: PlayableSelection[], index: number, epoch: number) {
+  async function startRows(
+    rows: PlayableSelection[],
+    index: number,
+    epoch: number,
+    resume?: Pick<PlaybackBookmark, "positionMs" | "order" | "shuffled" | "repeat">,
+  ) {
+    if (resume) {
+      const runtime = await getRuntimeInfo();
+      if (epoch !== generation) return;
+      if (!runtime.capabilities?.includes("native_playback_resume"))
+        throw Error(t("Mettez à jour Phémios pour reprendre la file enregistrée."));
+    }
     if (rows.some((row) => !canStart(row.reference))) throw new Error(t("Lecture indisponible."));
     // A new run may retain the same reference/index (HQPlayer has no queue ticket).
     // Retire unsent seeks before startup IO, rather than waiting for its first snapshot.
@@ -570,6 +616,10 @@ export function createPlayback(
     }
     await configureAudio(epoch);
     if (epoch !== generation) return;
+    if (resume) {
+      await playbackControl("repeat", resume.repeat);
+      if (epoch !== generation) return;
+    }
     if (rows.some((row) => !canStart(row.reference))) throw new Error(t("Lecture indisponible."));
     const disc = cdReference(rows[0]?.reference ?? "");
     if (disc) {
@@ -582,14 +632,24 @@ export function createPlayback(
         index,
       );
     } else {
-      await playbackStart(
-        rows.map((row) => row.reference),
-        device(),
-        index,
-        policy(),
-      );
+      if (resume)
+        await playbackStart(
+          rows.map((row) => row.reference),
+          device(),
+          index,
+          policy(),
+          { positionMs: resume.positionMs, order: resume.order, shuffled: resume.shuffled },
+        );
+      else
+        await playbackStart(
+          rows.map((row) => row.reference),
+          device(),
+          index,
+          policy(),
+        );
     }
     if (epoch !== generation) return;
+    restoredBookmark = undefined;
     await refresh(epoch, rows);
   }
   /** Physical tracks share the same metadata publication and poll as the catalogue player. */
@@ -613,7 +673,17 @@ export function createPlayback(
       }
     }
   }
-  async function startReference(reference = target()) {
+  async function startReference(reference = target(), positionMs?: number) {
+    if (
+      positionMs !== undefined &&
+      (!reference.startsWith("track:") ||
+        !Number.isSafeInteger(positionMs) ||
+        positionMs < 0 ||
+        positionMs > 31_536_000_000)
+    ) {
+      setError(t("Position de reprise invalide."));
+      return;
+    }
     const cd = cdReference(reference);
     if (cd) {
       const disc = discTarget();
@@ -630,8 +700,10 @@ export function createPlayback(
     beforeStart();
     const current = selection()[state().index];
     if (
+      positionMs === undefined &&
       state().status === "paused" &&
-      (current?.reference === reference || current?.album?.reference === reference)
+      ((current?.reference === reference && selection().length === 1) ||
+        current?.album?.reference === reference)
     ) {
       await action("resume");
       return;
@@ -649,7 +721,19 @@ export function createPlayback(
       if (!current()) return;
       const data = catalog(),
         rows = playbackSelection(response, data.albums, data.artists);
-      await startRows(rows, 0, epoch);
+      await startRows(
+        rows,
+        0,
+        epoch,
+        positionMs
+          ? {
+              positionMs,
+              order: rows.map((_, index) => index),
+              shuffled: false,
+              repeat: audio().repeat,
+            }
+          : undefined,
+      );
     } catch (failure) {
       if (epoch === generation) setError(message(failure));
     } finally {
@@ -799,6 +883,29 @@ export function createPlayback(
     if (!canTogglePlayback()) return;
     if (playbackToggleAction(state().status) === "pause") return action("pause");
     if (state().status === "paused") return action("resume");
+    if (restoredBookmark) {
+      const saved = capturePlaybackBookmark(
+        restoredBookmark.owner,
+        selection(),
+        orderedQueue().map((row) => row.index),
+        state(),
+      );
+      if (!saved) return;
+      if (saved.rows.some((row) => !canStart(row.reference))) return;
+      beforeStart();
+      setBusy(true);
+      setError("");
+      cancel();
+      const epoch = generation;
+      try {
+        await startRows(saved.rows, saved.index, epoch, saved);
+      } catch (failure) {
+        if (epoch === generation) setError(message(failure));
+      } finally {
+        if (epoch === generation) setBusy(false);
+      }
+      return;
+    }
     const first = orderedQueue()[0];
     if (first) return playQueueOccurrence(first.index);
     if (discTarget()) return startDisc(discTarget()!);
@@ -882,6 +989,7 @@ export function createPlayback(
     )
       return;
     if (busy()) return;
+    if (command === "resume" && state().status === "paused") beforeStart();
     if (command === "queue" && !["playing", "paused", "connecting"].includes(state().status)) {
       const edit = value as { queue_id?: unknown; order?: unknown } | null;
       const held = orderedQueue().map((row) => row.index),
@@ -1108,7 +1216,8 @@ export function createPlayback(
   /** Remove exactly one occurrence; only the currently removed stream may stop or advance. */
   async function removeOccurrence(occurrence: number) {
     const existing = selection(),
-      order = orderedQueue().map((row) => row.index);
+      order = orderedQueue().map((row) => row.index),
+      retainedCursor = restoredBookmark ? state() : undefined;
     if (busy() || !order.includes(occurrence) || state().device === "@hqplayer") return false;
     addition++;
     setAppending(false);
@@ -1152,9 +1261,30 @@ export function createPlayback(
           const remaining = original.map((index) => existing[index]!);
           const remapped = new Map(original.map((index, slot) => [index, slot]));
           const next = retained.map((index) => remapped.get(index)!);
+          if (!remaining.length) resumePersistence.clear();
           setSelection(remaining);
           setRetainedOrder(next);
-          setState({ ...value, total: remaining.length, queue: next, volume: state().volume });
+          const current =
+            retainedCursor && retainedCursor.index !== occurrence
+              ? remapped.get(retainedCursor.index)
+              : undefined;
+          setState({
+            ...value,
+            total: remaining.length,
+            queue: next,
+            volume: state().volume,
+            ...(current === undefined
+              ? {}
+              : {
+                  index: current,
+                  reference: retainedCursor!.reference,
+                  position_ms: retainedCursor!.position_ms,
+                  duration_ms: retainedCursor!.duration_ms,
+                  shuffled: retainedCursor!.shuffled,
+                  repeat: retainedCursor!.repeat,
+                }),
+          });
+          if (!remaining.length) restoredBookmark = undefined;
         }
       });
       if (["playing", "paused", "connecting"].includes(value.status)) void refresh(epoch);
@@ -1185,6 +1315,8 @@ export function createPlayback(
       if (epoch !== generation) return false;
       if (value.status !== "idle" || value.total || value.queue.length || value.reference)
         throw new Error(t("File de lecture invalide."));
+      resumePersistence.clear();
+      restoredBookmark = undefined;
       batch(() => {
         setSelection([]);
         setRetainedOrder([]);
@@ -1209,6 +1341,7 @@ export function createPlayback(
   let revocation: { epoch: number; pending: Promise<boolean> } | undefined;
   /** Revoke audio admission immediately, including an unfinished start. Native Clear also cancels pending HQPlayer activation. */
   function revoke(): Promise<boolean> {
+    restoredBookmark = undefined;
     if (revocation?.epoch === generation) return revocation.pending;
     addition++;
     lifetime++;
@@ -1268,6 +1401,7 @@ export function createPlayback(
     }
   }
   function reset() {
+    restoredBookmark = undefined;
     setClearing(false);
     addition++;
     setAppending(false);
@@ -1376,6 +1510,53 @@ export function createPlayback(
       (reference) =>
         !!reference && !cdReference(reference) && referenceSource(reference) === source,
     );
+  let restoredBookmark: PlaybackBookmark | undefined;
+  const resumePersistence = createQueueResume({
+    scope: localCd?.resumeScope,
+    session: (source) => sessionFor?.(`track:@phemios/${source}/resume`),
+    rows: selection,
+    order: () => orderedQueue().map((row) => row.index),
+    state,
+    failure: (failure) => setError(message(failure)),
+    restore: (saved) => {
+      if (selection().length || busy()) return;
+      restoredBookmark = saved;
+      batch(() => {
+        setSelection(saved.rows);
+        setRetainedOrder(saved.order);
+        setState({
+          ...idlePlayback,
+          volume: state().volume,
+          reference: saved.rows[saved.index]!.reference,
+          index: saved.index,
+          total: saved.rows.length,
+          queue: saved.order,
+          position_ms: saved.positionMs,
+          duration_ms: saved.durationMs,
+          shuffled: saved.shuffled,
+          repeat: saved.repeat,
+        });
+      });
+    },
+  });
+  bindPlaybackClose({
+    pause: () =>
+      waitForPlaybackPause({
+        busy,
+        status: () => state().status,
+        pause: () => action("pause"),
+        refresh: async () => {
+          clearTimeout(timer);
+          timer = undefined;
+          await refresh(generation);
+        },
+      }),
+    save: async () => {
+      resumePersistence.flush();
+      await localCd?.beforeClose?.();
+    },
+    failure: (failure) => setError(message(failure)),
+  });
   return {
     isCd,
     setDiscTarget,
@@ -1408,6 +1589,7 @@ export function createPlayback(
     policy,
     isDop: () => policy() === "dop",
     choosePolicy,
+    chooseMode,
     chooseCrossfade,
     dsp,
     chooseDsp,

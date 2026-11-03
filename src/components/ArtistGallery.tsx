@@ -1,3 +1,4 @@
+import { ListenLaterButton } from "./ListenLaterButton";
 import { createArtistLogoRecovery } from "../library/artist-logo-recovery";
 import { referenceSource } from "../library/sources";
 import { Feedback } from "./Feedback";
@@ -98,8 +99,14 @@ export function ArtistGallery(props: { artists: readonly Artist[]; view: ArtistV
                   image={image()}
                   logo={library.image(artist.reference, "logo")}
                   badge={<SourceBadge reference={artist.reference} />}
+                  bookmark={<ListenLaterButton reference={artist.reference} title={artist.name} />}
                   play={
-                    <CoverPlay reference={artist.reference} title={artist.name} append="badge" />
+                    <CoverPlay
+                      bookmark={false}
+                      reference={artist.reference}
+                      title={artist.name}
+                      append="badge"
+                    />
                   }
                   fallback={
                     <Show

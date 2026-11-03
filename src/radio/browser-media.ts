@@ -19,10 +19,11 @@ export function browserRadioMedia(
     level = 0.5;
   let playing = () => {},
     waiting = () => {},
-    failure = () => {};
+    failure = () => {},
+    inactive = () => {};
   audio.preload = "none";
   function clearAudio() {
-    audio.onplaying = audio.onwaiting = audio.onerror = null;
+    audio.onplaying = audio.onwaiting = audio.onerror = audio.onpause = audio.onended = null;
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
@@ -85,6 +86,9 @@ export function browserRadioMedia(
     audio.onerror = () => {
       if (!released && (plain || played)) failure();
     };
+    audio.onpause = audio.onended = () => {
+      if (!released) inactive();
+    };
   }
   bind();
   return {
@@ -133,10 +137,11 @@ export function browserRadioMedia(
         await audio.play();
       }
     },
-    callbacks(onPlaying, onWaiting, onFailure) {
+    callbacks(onPlaying, onWaiting, onFailure, onInactive) {
       playing = onPlaying;
       waiting = onWaiting;
       failure = onFailure;
+      inactive = onInactive ?? (() => {});
     },
     sample(target) {
       target.fill(0);

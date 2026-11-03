@@ -75,7 +75,7 @@ it("ignores click-sized movement and foreign pointers, then admits exactly one c
     expect(drop).not.toHaveBeenCalled();
     drag.pointerUp(dom.event(60, 70));
     drag.pointerUp(dom.event(60, 70));
-    expect(drop).toHaveBeenCalledExactlyOnceWith("one", dom.hit, 70);
+    expect(drop).toHaveBeenCalledExactlyOnceWith("one", dom.hit, 70, 60);
     dispose();
   });
 });

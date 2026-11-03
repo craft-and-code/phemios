@@ -6,6 +6,7 @@ export interface TransferOptions {
   replace: boolean;
 }
 export interface TransferPreview {
+  omitted?: number;
   id: string;
   tracks: number;
   bytes: number;

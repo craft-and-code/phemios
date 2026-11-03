@@ -1,3 +1,4 @@
+import { defaultHomeSettings } from "../home/settings";
 import { t } from "../i18n";
 import { writePreferenceEntries } from "./preference-storage";
 import { accountSettingKeys, parseAccountSettings } from "./saved-settings";
@@ -13,6 +14,7 @@ const empty = { getItem: () => null, setItem: () => {} };
 export function exportPreferenceBackup(storage: Pick<Storage, "getItem">): string {
   const defaults: PreferenceBackup = {
     "phemios.appearance": readPreferences(empty),
+    "phemios.home.v1": defaultHomeSettings(),
     "phemios.navigation.v1": { version: 6, ...readMenuPreferences(empty) },
     "phemios.tools.v1": readToolPreferences(empty),
     "phemios.shortcuts.v1": parseShortcuts(null),
@@ -24,9 +26,10 @@ export function exportPreferenceBackup(storage: Pick<Storage, "getItem">): strin
     "phemios.spectrum-style": "gradient",
   };
   const values = Object.fromEntries(
-    accountSettingKeys.map((key) => {
+    accountSettingKeys.flatMap((key) => {
       const raw = storage.getItem(key);
-      return [key, raw === null ? defaults[key] : JSON.parse(raw)];
+      const value = raw === null ? defaults[key] : JSON.parse(raw);
+      return value === undefined ? [] : [[key, value]];
     }),
   );
   const raw = JSON.stringify({ format: "phemios-preferences", version: 1, values }, null, 2);
@@ -50,7 +53,9 @@ export function parsePreferenceBackup(raw: string): PreferenceBackup {
     typeof values !== "object" ||
     Array.isArray(values) ||
     accountSettingKeys
-      .filter((key) => key !== "phemios.keep-awake")
+      .filter(
+        (key) => !["phemios.keep-awake", "phemios.home.v1", "phemios.window.v1"].includes(key),
+      )
       .some((key) => !Object.hasOwn(values, key)) ||
     Object.keys(values).some((key) => !accountSettingKeys.some((known) => known === key))
   )

@@ -1,0 +1,39 @@
+import { Icon } from "./Icon";
+import { Show } from "solid-js";
+import { t } from "../i18n";
+/** Queue acquisition stays independent; the drawer supplies its own close control. */
+export function PlaybackViewActions(props: {
+  expanded: boolean;
+  queue: boolean;
+  onExpand: () => void;
+  onQueue: () => void;
+}) {
+  const label = () =>
+    props.expanded
+      ? t("Quitter le plein écran de la vue Lecture")
+      : t("Afficher la vue Lecture en plein écran");
+  return (
+    <div class="playback-view-actions">
+      <button
+        class="icon-button quiet"
+        aria-label={label()}
+        title={label()}
+        aria-pressed={props.expanded}
+        onClick={props.onExpand}
+      >
+        <Icon name={props.expanded ? "minimize" : "maximize"} />
+      </button>
+      <Show when={!props.queue}>
+        <button
+          class="icon-button quiet"
+          aria-label={t("Afficher ou masquer la liste de lecture")}
+          title={t("Afficher ou masquer la liste de lecture")}
+          aria-pressed={props.queue}
+          onClick={props.onQueue}
+        >
+          <Icon name="list" />
+        </button>
+      </Show>
+    </div>
+  );
+}

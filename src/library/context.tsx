@@ -1,3 +1,8 @@
+import { createPlaybackSleepTimer } from "./sleep-playback";
+import { createWindowPlacement } from "./window-placement";
+import { createListenLater } from "./listen-later";
+import { createExternalListening } from "../home/external-listening";
+import { parentalPolicyStamp } from "./parental-controls";
 import { bindWebMediaRetirement } from "../web/media-retirement";
 import { webEnabled, webMode } from "../web/runtime";
 import { demoArtwork } from "../web/catalog";
@@ -61,6 +66,8 @@ import {
 import { parseSnapshot, type AccountSession, type Snapshot, type Annotation } from "./server";
 import type { Artist, Album } from "./types";
 interface Library {
+  externalListening: ReturnType<typeof createExternalListening>;
+  sleepTimer: ReturnType<typeof createPlaybackSleepTimer>;
   displayAwake: ReturnType<typeof createDisplayAwake>;
   parental: ReturnType<typeof createParentalAccess>;
   queueLyrics: ReturnType<typeof createQueueLyrics>;
@@ -123,6 +130,7 @@ interface Library {
   updateAnnotation: (reference: string, value: Annotation | null) => void;
   annotations: Record<string, Annotation | undefined>;
   tagPreferences: ReturnType<typeof createTagPreferences>;
+  listenLater?: ReturnType<typeof createListenLater>;
 }
 const Context = createContext<Library>();
 /** Public catalog is cached; own annotations and session secrets remain separate. */
@@ -324,6 +332,12 @@ export function LibraryProvider(props: ParentProps) {
       throw new Error(t("Session invalide."));
   }, setConnected);
   const savedSettings = createSavedSettings(session, source);
+  const windowPlacement = createWindowPlacement({
+    ready: savedSettings.ready,
+    writable: () => session()?.account.role !== "auditor",
+    flush: savedSettings.flush,
+    failure: setError,
+  });
   const cdAllowed = () =>
     (["local", "server"] as const).every((owner) => {
       const account = sessionAt(owner);
@@ -346,10 +360,27 @@ export function LibraryProvider(props: ParentProps) {
     },
     sessionFor,
     (reference) => referenceSource(reference) === "local" || connected(),
-    { native: isNative, allowed: cdAllowed },
+    {
+      native: isNative,
+      beforeClose: windowPlacement.save,
+      allowed: cdAllowed,
+      resumeScope: (source) =>
+        parental.available(source)
+          ? parentalPolicyStamp(parental.status(source)?.policy)
+          : undefined,
+    },
   );
   createEffect(() => {
     if (!cdAllowed() && player.isCd()) void player.revoke();
+  });
+  const externalListening = createExternalListening({
+    capture: () => {
+      const origin = source(),
+        owner = sessionAt(origin);
+      return owner ? { source: origin, owner } : undefined;
+    },
+    session: sessionAt,
+    report: (message) => setError(t("Statistiques") + " : " + message),
   });
   const radioGuard = createParentalMedia({
     access: parental,
@@ -368,10 +399,13 @@ export function LibraryProvider(props: ParentProps) {
   const radio = createRadioPlayback(
     resolveRadio,
     async () => {
+      const selected = radio.station();
+      if (selected) externalListening.beginRadio(selected);
       podcast.stop();
       await prepareNetworkPlayback(
         player,
         t("Arrêtez la lecture de la bibliothèque avant de lancer la radio."),
+        "pause",
       );
     },
     browserRadioMedia,
@@ -383,10 +417,14 @@ export function LibraryProvider(props: ParentProps) {
   const podcastListened = createAccountPodcasts(session, source);
   const podcast = createPodcastPlayback(
     async () => {
+      const feed = podcast.podcast(),
+        selected = podcast.episode();
+      if (feed && selected) externalListening.beginPodcast(feed, selected);
       radio.stop();
       await prepareNetworkPlayback(
         player,
         t("Arrêtez la lecture de la bibliothèque avant de lancer le podcast."),
+        "pause",
       );
     },
     browserPodcastMedia,
@@ -408,6 +446,29 @@ export function LibraryProvider(props: ParentProps) {
     );
   createEffect(() => radioGuard.observe(radio.status()));
   createEffect(() => podcastGuard.observe(podcast.status()));
+  createEffect(() => externalListening.observe("radio", radio.status()));
+  createEffect(() => externalListening.observe("podcast", podcast.status()));
+  createEffect(() => {
+    serverSession();
+    localSession();
+    externalListening.retire();
+  });
+  onMount(() => {
+    const suspend = () => externalListening.suspend(),
+      resume = () => externalListening.resume();
+    window.addEventListener("pagehide", suspend);
+    window.addEventListener("beforeunload", suspend);
+    window.addEventListener("pageshow", resume);
+    document.addEventListener("freeze", suspend);
+    document.addEventListener("resume", resume);
+    onCleanup(() => {
+      window.removeEventListener("pagehide", suspend);
+      window.removeEventListener("beforeunload", suspend);
+      window.removeEventListener("pageshow", resume);
+      document.removeEventListener("freeze", suspend);
+      document.removeEventListener("resume", resume);
+    });
+  });
 
   createEffect(on([session, source], () => podcast.stop(), { defer: true }));
 
@@ -429,6 +490,12 @@ export function LibraryProvider(props: ParentProps) {
       ["playing", "connecting"].includes(radio.status()) ||
       ["playing", "connecting"].includes(podcast.status()),
   });
+  const sleepIdentity = createMemo(() => ({
+    local: localSession(),
+    server: serverSession(),
+    source: source(),
+  }));
+  const sleepTimer = createPlaybackSleepTimer({ identity: sleepIdentity, player, radio, podcast });
   const displayAwake = createDisplayAwake({
     native: isNative(),
     playing: () => anyAudioPlaying(player.state().status, radio.status(), podcast.status()),
@@ -843,7 +910,16 @@ export function LibraryProvider(props: ParentProps) {
   });
   onCleanup(missingArtwork.dispose);
 
+  const listenLater = createListenLater({
+    session: (owner) => (parental.available(owner) ? sessionAt(owner) : undefined),
+    checkpoint: () => {
+      const current = player.state();
+      return `${current.queue_id}:${current.index}:${current.reference}:${current.history_confirmed}:${admittedSnapshot("local")?.scannedAt}:${admittedSnapshot("server")?.scannedAt}`;
+    },
+    failure: setError,
+  });
   const value: Library = {
+    externalListening,
     parental,
     savedSettings,
     queueLyrics,
@@ -866,6 +942,7 @@ export function LibraryProvider(props: ParentProps) {
       },
     },
     tasks,
+    sleepTimer,
     displayAwake,
     radio,
     podcast,
@@ -910,6 +987,7 @@ export function LibraryProvider(props: ParentProps) {
     mediaErrors: () => Object.values(imageErrors).filter(Boolean).length,
     annotations,
     tagPreferences,
+    listenLater,
     updateAnnotation: (ref, value) => {
       if (!sessionFor(ref) || !parental.available(referenceSource(ref))) return;
       const checked = value === null ? null : parseAnnotation(value, ref);

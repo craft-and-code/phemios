@@ -1017,8 +1017,8 @@ describe("queue additions", () => {
     vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn() }),
   );
   afterEach(() => vi.unstubAllGlobals());
-  // Queue data belongs to the running controller, never to persisted interface preferences.
-  it("starts a new app session empty while retaining a prepared queue throughout the current controller lifetime", async () => {
+  // Anonymous controllers keep prepared rows in memory; no account owns a persisted bookmark.
+  it("starts an anonymous controller empty while retaining its own prepared queue", async () => {
     await createRoot(async (dispose) => {
       const first = createPlayback(
         () => true,
@@ -3134,5 +3134,92 @@ it("cancels output discovery and ignores the old reply without ending its succes
     await fresh;
     expect(player.discovering()).toBe(false);
     dispose();
+  });
+});
+
+it("can restore Sans DSP while disconnected without opening a native output", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      const player = createPlayback(() => false);
+      await player.choosePolicy("dsp");
+      expect(player.policy()).toBe("dsp");
+      await player.choosePolicy("without-effects");
+      expect(player.policy()).toBe("without-effects");
+      expect(playbackControl).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("routes mode selection to the real HQPlayer output and can leave it for album DSP", async () => {
+  await createRoot(async (dispose) => {
+    const player = createPlayback(() => true);
+    try {
+      vi.mocked(playbackOutputs).mockResolvedValue([
+        { id: "@hqplayer", name: "HQPlayer", default: false },
+      ]);
+      const discovery = player.discover();
+      await vi.advanceTimersByTimeAsync(1000);
+      await discovery;
+      await player.chooseMode("hqplayer");
+      expect(player.device()).toBe("@hqplayer");
+      expect(player.policy()).toBe("without-effects");
+      vi.mocked(playbackState).mockResolvedValue({
+        ...idlePlayback,
+        status: "playing",
+        reference: "track:one",
+        total: 2,
+        device: "@hqplayer",
+      });
+      await player.start(tracks, album, "Fixture");
+      vi.mocked(playbackState).mockResolvedValue({ ...idlePlayback });
+      vi.mocked(playbackControl).mockClear();
+      await player.chooseMode("dsp");
+      expect(player.device()).toBe("");
+      expect(player.policy()).toBe("dsp");
+      expect(playbackControl).toHaveBeenCalledWith("stop", "");
+      expect(playbackControl).not.toHaveBeenCalledWith("policy", "hqplayer");
+      await player.start(tracks, album, "Fixture");
+      expect(playbackStart).toHaveBeenLastCalledWith(["track:one", "track:two"], "", 0, "dsp");
+    } finally {
+      dispose();
+    }
+  });
+});
+it("keeps the HQPlayer mode when output retirement fails", async () => {
+  await createRoot(async (dispose) => {
+    const player = createPlayback(() => true);
+    try {
+      await player.chooseOutput("@hqplayer");
+      vi.mocked(playbackState).mockResolvedValue({
+        ...idlePlayback,
+        status: "playing",
+        reference: "track:one",
+        total: 2,
+        device: "@hqplayer",
+      });
+      await player.start(tracks, album, "Fixture");
+      vi.mocked(playbackControl).mockRejectedValueOnce(Error("Retirement refused"));
+      await player.chooseMode("dsp");
+      expect(player.device()).toBe("@hqplayer");
+      expect(player.policy()).toBe("without-effects");
+      expect(player.error()).toBe("Retirement refused");
+    } finally {
+      dispose();
+    }
+  });
+});
+it("does not select a disconnected HQPlayer output", async () => {
+  await createRoot(async (dispose) => {
+    const player = createPlayback(() => true);
+    try {
+      await player.chooseMode("hqplayer");
+      expect(player.device()).toBe("");
+      expect(player.error()).not.toBe("");
+      expect(playbackControl).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
   });
 });

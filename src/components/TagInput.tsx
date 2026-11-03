@@ -1,3 +1,4 @@
+import { normalizeName } from "../library/filtering";
 import { t } from "../i18n";
 import {
   createEffect,
@@ -9,7 +10,7 @@ import {
   onMount,
   Show,
 } from "solid-js";
-import { commitTags, completeTagDraft, tagSuggestions } from "../library/tags";
+import { commitTags, commitTagSuggestion, tagSuggestions } from "../library/tags";
 import { Icon } from "./Icon";
 /** Token editor with a current-owner saved vocabulary and a readable pending fragment on save. */
 export function TagInput(props: {
@@ -34,9 +35,13 @@ export function TagInput(props: {
     props.onPending(!!value.trim());
     setActive(-1);
   };
-  const commit = (value = draft()) => {
-    const tags = commitTags(props.value, value);
-    props.onEntered?.(commitTags([], value));
+  const commit = (suggestion?: string) => {
+    const entered =
+      suggestion === undefined
+        ? commitTags([], draft())
+        : commitTagSuggestion([], draft(), suggestion);
+    const tags = commitTags([...props.value, ...entered], "");
+    props.onEntered?.(entered);
     props.onChange(tags);
     fragment("");
     setOpen(false);
@@ -52,7 +57,7 @@ export function TagInput(props: {
     ),
   );
   onMount(() => {
-    props.onRead(() => commit());
+    props.onRead(() => commitTags(props.value, draft()));
     if (props.autofocus) input?.focus();
   });
   return (
@@ -87,9 +92,7 @@ export function TagInput(props: {
             if (event.isComposing) return;
             if (event.key === "Enter") {
               event.preventDefault();
-              commit(
-                active() >= 0 ? completeTagDraft(draft(), suggestions()[active()] ?? "") : draft(),
-              );
+              commit(active() >= 0 ? suggestions()[active()] : undefined);
             } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
               setOpen(true);
@@ -121,7 +124,7 @@ export function TagInput(props: {
                 role="option"
                 aria-selected={active() === index()}
                 onPointerDown={(event) => event.preventDefault()}
-                onClick={() => commit(completeTagDraft(draft(), tag))}
+                onClick={() => commit(tag)}
               >
                 {tag}
               </li>
@@ -146,9 +149,37 @@ export function TagInput(props: {
           )}
         </For>
       </div>
+      <Show when={props.vocabulary.length}>
+        <div class="tag-quick-picks" role="group" aria-label={t("Accès rapide aux tags")}>
+          <For each={props.vocabulary.slice(0, 10)}>
+            {(tag) => {
+              const selected = () =>
+                props.value.some((value) => normalizeName(value) === normalizeName(tag));
+              return (
+                <button
+                  type="button"
+                  class="tag-quick-choice"
+                  aria-pressed={selected()}
+                  disabled={props.disabled || selected()}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    if (props.disabled || selected()) return;
+                    props.onEntered?.([tag]);
+                    props.onChange(commitTags([...props.value, tag], ""));
+                    setActive(-1);
+                    input?.focus();
+                  }}
+                >
+                  {tag}
+                </button>
+              );
+            }}
+          </For>
+        </div>
+      </Show>
       <small>
         {t(
-          "Validez avec Entrée. Séparez plusieurs tags par des virgules. Les tags sont enregistrés avec les notes.",
+          "Validez avec Entrée. Séparez plusieurs tags par des virgules. Les tags validés sont enregistrés automatiquement.",
         )}{" "}
       </small>
     </div>

@@ -6,7 +6,7 @@ import { engineVersions } from "../library/product-versions";
 import { wikipediaDocument } from "../encyclopedia/document";
 import { t } from "../i18n";
 import { referenceSource, type SourceId } from "../library/sources";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri, Channel } from "@tauri-apps/api/core";
 import { version as appVersion } from "../../package.json";
 
 /** Versioned bridge metadata; no music folders or credentials are exposed. */
@@ -236,12 +236,14 @@ export const playbackStart = (
   device: string,
   index: number,
   policy = "without-effects",
+  resume?: { positionMs: number; order: readonly number[]; shuffled: boolean },
 ) =>
   nativeCall<void>("playback_start", {
     tracks,
     device,
     index,
     policy,
+    ...(resume ? { resume } : {}),
     expectedSession: nativeSessions[tracks[0] ? referenceSource(tracks[0]) : requestSource],
   });
 /** Append exact occurrences to the captured native queue, never restarting the current output. */
@@ -267,6 +269,8 @@ export const searchRadio = (
   offset: number,
   secureOnly: boolean,
 ) => nativeCall<unknown>("radio_search", { name, country, tag, offset, secureOnly });
+/** UUID-bound public logo bytes, validated as a passive image by the presentation host. */
+export const radioImage = (uuid: string) => nativeCall<ArrayBuffer>("radio_image", { uuid });
 export const radioStatistics = () => nativeCall<unknown>("radio_statistics");
 export const resolveRadio = (uuid: string) => nativeCall<unknown>("radio_resolve", { uuid });
 
@@ -546,3 +550,63 @@ export const playbackProfile = (
 /** Local-user library operations are validated and persisted entirely by Aède. */
 export const playbackPresets = (request: string) =>
   nativeCall<string>("playback_presets", { request });
+
+/** OS actions accept only a current local engine selector, never a frontend path. */
+export const libraryFolderAction = (
+  id: string,
+  action: "open" | "reveal",
+  source: SourceId,
+  account: import("../library/server").AccountSession,
+) =>
+  reachableCall<void>(source, account.nativeSession, "library_folder_action", {
+    id,
+    action,
+    source,
+    expectedSession: account.nativeSession,
+  });
+
+/** Stream an opaque library file through the current source into native Downloads. */
+export const libraryFolderDownload = (
+  id: string,
+  source: SourceId,
+  account: import("../library/server").AccountSession,
+) =>
+  reachableCall<string>(source, account.nativeSession, "library_folder_download", {
+    id,
+    source,
+    expectedSession: account.nativeSession,
+  });
+
+/** A private IPC channel needs no broad event, window or filesystem plugin permissions. */
+export async function listenForPlaybackClose(
+  callback: (ticket: number) => Promise<void>,
+): Promise<() => Promise<void>> {
+  const runtime = await getRuntimeInfo();
+  if (!runtime.capabilities?.includes("native_playback_resume")) return async () => {};
+  const channel = new Channel<number>();
+  channel.onmessage = (ticket) => {
+    void callback(ticket);
+  };
+  const ticket = await nativeCall<number>("playback_close_listen", { channel });
+  return () => nativeCall<void>("playback_close_unlisten", { ticket });
+}
+export const finishPlaybackClose = (ticket: number) =>
+  nativeCall<void>("playback_finish_close", { ticket });
+
+/** Narrow main-window placement operations; native code validates and fits connected screens. */
+export const readWindowPlacement = () => nativeCall<unknown | null>("window_placement_read");
+export const applyWindowPlacement = (
+  placement: import("../library/window-placement-model").WindowPlacement,
+) => nativeCall<void>("window_placement_apply", { placement });
+
+/** Subscription URLs are sent only on explicit addition and remain in the native private store. */
+export const calendarSources = (
+  source: SourceId,
+  owner: import("../library/server").AccountSession,
+  change?: { id?: number; name?: string; url?: string },
+) => nativeCall<unknown>("calendar_sources", { source, session: owner.nativeSession, ...change });
+export const calendarFeed = (
+  source: SourceId,
+  owner: import("../library/server").AccountSession,
+  id: number,
+) => nativeCall<string>("calendar_feed", { source, session: owner.nativeSession, id });

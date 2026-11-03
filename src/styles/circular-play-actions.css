@@ -28,7 +28,7 @@
 .circular-play-actions > .queue-append.icon-button,
 .play-control > .transport-stop.icon-button {
   position: absolute;
-  right: -7px;
+  right: -8px;
   z-index: 2;
   display: grid;
   place-items: center;
@@ -46,12 +46,12 @@
   pointer-events: auto;
 }
 .circular-play-actions > .queue-append.icon-button {
-  top: -5px;
+  top: -6px;
   border: 0;
 }
 .play-control > .transport-stop.icon-button {
   top: auto;
-  bottom: -5px;
+  bottom: -6px;
 }
 .circular-play-actions > .queue-append.icon-button.download-complete {
   color: var(--accent);

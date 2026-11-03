@@ -581,3 +581,67 @@ it.each(["same", "replacement", "logout-return", "disposed"] as const)(
     }
   },
 );
+
+it("keeps an in-flight task and the following download alive when the invoking drawer is unmounted", async () => {
+  vi.useFakeTimers();
+  let dispose = () => {},
+    hide = () => {};
+  const retained = new Set<string>();
+  const [jobs, setJobs] = createSignal<Job[]>([]);
+  const [queue, setQueue] = createSignal([
+    { reference: "track:first", title: "First" },
+    { reference: "track:next", title: "Next" },
+  ]);
+  vi.mocked(requestAede).mockImplementation(async (path, query) =>
+    path.endsWith("/status")
+      ? { capabilities: ["fetch_track_lyrics"] }
+      : {
+          track: query?.track,
+          lyrics: retained.has(String(query?.track))
+            ? { source: "tag", synced: true, lines: [{ text: "Fixture", at_ms: 0 }] }
+            : null,
+        },
+  );
+  const cancel = vi.fn();
+  const start = vi.fn(async (_kind, ref: string) => {
+    const id = ref === "track:first" ? 1 : 2;
+    if (id === 2) retained.add(ref);
+    setJobs((v) => [
+      ...v,
+      {
+        task_id: id,
+        source: "server",
+        kind: "lyrics",
+        release: ref,
+        status: id === 1 ? "running" : "completed",
+      },
+    ]);
+    return id;
+  });
+  const controller = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createQueueLyrics({ queue, sessionFor: () => owner, tasks: { start, jobs, cancel } });
+  });
+  let run!: Promise<void>;
+  createRoot((cleanup) => {
+    hide = cleanup;
+    run = controller.acquire();
+  });
+  try {
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(start).toHaveBeenCalledOnce();
+    hide();
+    setQueue((rows) => rows.map((row) => ({ ...row })));
+    expect(controller.busy()).toBe(true);
+    retained.add("track:first");
+    setJobs((rows) => rows.map((row) => ({ ...row, status: "completed" })));
+    await vi.advanceTimersByTimeAsync(350);
+    await run;
+    expect(start.mock.calls.map((call) => call[1])).toEqual(["track:first", "track:next"]);
+    expect(cancel).not.toHaveBeenCalled();
+    expect(controller.busy()).toBe(false);
+  } finally {
+    dispose();
+    vi.useRealTimers();
+  }
+});

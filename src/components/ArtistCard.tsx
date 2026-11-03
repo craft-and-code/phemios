@@ -13,12 +13,14 @@ export function ArtistCard(props: {
   logo?: string | undefined;
   fallback: JSX.Element;
   badge?: JSX.Element;
+  bookmark?: JSX.Element;
   play: JSX.Element;
   children?: JSX.Element;
 }) {
   return (
     <article class={`artist-presentation artist-presentation-${props.view}`}>
       <a class="artist-presentation-open" href={props.href} aria-hidden="true" tabIndex={-1} />
+      {props.bookmark}
       <Show when={props.logo && props.view === "discography"}>
         <a class="artist-presentation-logo" href={props.href}>
           <img

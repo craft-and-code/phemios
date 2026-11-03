@@ -5,8 +5,8 @@ import { useLibrary } from "../library/context";
 import { tagVocabulary } from "../library/tags";
 import { suggestionVocabulary } from "../library/tag-preferences";
 import { referenceSource, sourceLabel } from "../library/sources";
-import { Icon } from "../components/Icon";
-import { EmptyState } from "../components/EmptyState";
+import { TagVocabularyView } from "../components/TagVocabularyView";
+
 /** Current-owner vocabulary management leaves tags already written on music intact. */
 export function SettingsTags() {
   const library = useLibrary(),
@@ -18,6 +18,7 @@ export function SettingsTags() {
       ),
     ),
   );
+  const identity = createMemo(() => ({ session: library.session(), source: library.source() }));
   const rows = () =>
     suggestionVocabulary(vocabulary(), preferences.entries(), library.session(), library.source());
   return (
@@ -46,31 +47,19 @@ export function SettingsTags() {
       <Show when={!library.session()}>
         <p class="notice">{t("Connectez-vous pour accéder aux données de votre compte.")}</p>
       </Show>
-      <Show
-        when={rows().length}
-        fallback={<EmptyState icon="tags">{t("Aucun tag enregistré.")}</EmptyState>}
-      >
-        <ul class="personal-list">
-          <For each={rows()}>
-            {(tag) => (
-              <li>
-                <strong>{tag}</strong>
-                <small>{t("Proposé en autocomplétion")}</small>
-                <button
-                  class="icon-button quiet"
-                  aria-label={t("Supprimer le tag {0} du vocabulaire", tag)}
-                  onClick={() => {
-                    const session = library.session();
-                    if (session) preferences.update(session, tag, true, library.source());
-                  }}
-                >
-                  <Icon name="trash" />
-                </button>
-              </li>
-            )}
-          </For>
-        </ul>
-      </Show>
+      <TagVocabularyView
+        tags={rows()}
+        identity={identity()}
+        disabled={!library.session()}
+        onOrder={(tags) => {
+          const session = library.session();
+          if (session) preferences.order(session, tags, library.source());
+        }}
+        onExclude={(tag) => {
+          const session = library.session();
+          if (session) preferences.update(session, tag, true, library.source());
+        }}
+      />
     </section>
   );
 }

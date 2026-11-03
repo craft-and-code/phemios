@@ -1,0 +1,16 @@
+.startup-failure {
+  box-sizing: border-box;
+  padding: 32px;
+  color: #eee;
+  background: #151515;
+  min-height: 100vh;
+  font-family: system-ui, sans-serif;
+}
+.startup-failure pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.startup-failure button {
+  padding: 10px 16px;
+  cursor: pointer;
+}

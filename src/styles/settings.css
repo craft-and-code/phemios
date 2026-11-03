@@ -482,9 +482,6 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 1rem;
 }
-.hqplayer-settings {
-  max-width: 58rem;
-}
 .hqplayer-settings form {
   display: grid;
   gap: 1rem;

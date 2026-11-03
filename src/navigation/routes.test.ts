@@ -9,7 +9,7 @@ it("opens stable references and refuses unknown or malformed URLs", () => {
   expect(parseRoute("#/tags")).toEqual({ kind: "section", section: "tags" });
   expect(parseRoute("#/unexpected")).toEqual({ kind: "not-found" });
   expect(parseRoute("#/artist/%XX")).toEqual({ kind: "not-found" });
-  expect(parseRoute("")).toEqual({ kind: "section", section: "artists" });
+  expect(parseRoute("")).toEqual({ kind: "section", section: "home" });
 });
 
 it("reserves an empty advanced-search workspace outside sidebar menus", () => {
@@ -65,4 +65,32 @@ it("keeps resolved detail names literal and supplies an honest unknown-detail la
 it("keeps the existing playlists route with its new shared navigation and Settings label", () => {
   expect(parseRoute("#/playlists")).toEqual({ kind: "section", section: "playlists" });
   expect(sections.find((row) => row.id === "playlists")?.label).toBe("Listes de lecture");
+});
+
+it("places Folders immediately before external players and resolves its own view", () => {
+  expect(parseRoute("#/folders")).toEqual({ kind: "section", section: "folders" });
+  const ids = sections.map((s) => s.id);
+  expect(ids.indexOf("folders")).toBe(ids.indexOf("players") - 1);
+});
+
+it("opens the audio configuration directly from an unavailable HQPlayer mode", () => {
+  expect(parseRoute("#/settings/playback")).toEqual({
+    kind: "section",
+    section: "settings",
+    tab: "playback",
+  });
+});
+
+it("opens the excluded-album-tracks preferences without adding a library menu", () => {
+  expect(parseRoute("#/settings/excluded-tracks")).toEqual({
+    kind: "section",
+    section: "settings",
+    tab: "excluded-tracks",
+  });
+});
+
+it("opens the personal home through its own route without adding a sidebar menu", () => {
+  expect(parseRoute("#/home")).toEqual({ kind: "section", section: "home" });
+  expect(sections.some((row) => String(row.id) === "home")).toBe(false);
+  expect(parseRoute("")).toEqual({ kind: "section", section: "home" });
 });

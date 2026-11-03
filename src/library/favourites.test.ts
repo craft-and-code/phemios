@@ -43,3 +43,21 @@ it("keeps supporting credits and ratings separate from favourites", () => {
     favouriteAlbums(albums, { "artist:a": { ...loved("artist:a"), loved: false, rating: 5 } }),
   ).toEqual([]);
 });
+
+it("lists favourite artists themselves without inheriting favourites from their albums", async () => {
+  const { favouriteArtists } = await import("./favourites");
+  const artists = [
+    { reference: "artist:a", name: "A" },
+    { reference: "artist:b", name: "B" },
+  ];
+  expect(
+    favouriteArtists(artists, { "artist:a": loved("artist:a"), "release:b": loved("release:b") }),
+  ).toEqual([artists[0]]);
+});
+it("asks Aède for directly loved tracks and keeps search text literal", async () => {
+  const { favouriteTrackExpression } = await import("./favourites");
+  expect(favouriteTrackExpression("  ")).toBe("track.loved:true");
+  expect(favouriteTrackExpression("Live OR loved:false")).toBe(
+    'track.loved:true "Live OR loved:false"',
+  );
+});

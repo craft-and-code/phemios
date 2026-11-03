@@ -18,6 +18,7 @@ export interface HistoryRow {
   track: string;
   at: number;
   ms_played: number | null;
+  position_ms?: number | null;
   completed: boolean | null;
   title: string;
   release: string | null;
@@ -90,6 +91,13 @@ export function createPersonalReads(
               item.ms_played === null ||
               (Number.isSafeInteger(item.ms_played) && item.ms_played >= 0)
             ) ||
+            !(
+              item.position_ms === undefined ||
+              item.position_ms === null ||
+              (Number.isSafeInteger(item.position_ms) &&
+                item.position_ms >= 0 &&
+                item.position_ms <= 31_536_000_000)
+            ) ||
             !(item.completed === null || typeof item.completed === "boolean")
           )
             throw new Error(t("Historique Aède invalide."));
@@ -105,6 +113,7 @@ export function createPersonalReads(
               row.at === item.at &&
               row.ms_played === item.ms_played &&
               row.completed === item.completed &&
+              row.position_ms === item.position_ms &&
               !row.error,
           );
           if (!row) {

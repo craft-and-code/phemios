@@ -9,6 +9,7 @@ function station(value: unknown): Station {
   return parseStations([
     {
       stationuuid: row.uuid,
+      favicon: row.image,
       name: row.name,
       country: row.country,
       countrycode: row.countryCode,

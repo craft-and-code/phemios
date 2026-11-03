@@ -6,7 +6,7 @@ export interface ListInsertion<T extends string = string> {
 /** Each insertion gap has one canonical edge, shared by its preview and released destination. */
 export function listInsertion<T extends string>(
   list: HTMLElement,
-  attribute: "data-object-item" | "data-menu-item",
+  attribute: "data-object-item" | "data-menu-item" | "data-home-widget",
   items: readonly T[],
   hit: Element | null,
   y: number,

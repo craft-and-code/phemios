@@ -1,0 +1,58 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { mediaSleepTarget } from "./sleep-fade";
+afterEach(() => vi.useRealTimers());
+it("reaches silence before pausing without writing a volume preference", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(0);
+  let current = true;
+  const gain = vi.fn(),
+    pause = vi.fn(() => {
+      current = false;
+    });
+  const pending = mediaSleepTarget({ current: () => current, gain, pause }).fade(
+    10000,
+    new AbortController().signal,
+  );
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(gain).toHaveBeenLastCalledWith(0.5);
+  expect(pause).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(5000);
+  await pending;
+  expect(gain).toHaveBeenLastCalledWith(0);
+  expect(pause).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
+});
+it("cancelling restores transient gain only on the original voice", async () => {
+  vi.useFakeTimers();
+  const gain = vi.fn(),
+    pause = vi.fn(),
+    controller = new AbortController();
+  const pending = mediaSleepTarget({ current: () => true, gain, pause }).fade(
+    10000,
+    controller.signal,
+  );
+  const rejected = expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  await vi.advanceTimersByTimeAsync(1000);
+  controller.abort();
+  await rejected;
+  expect(gain).toHaveBeenLastCalledWith(1);
+  expect(pause).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+});
+it("replacing the voice retires the envelope without touching the new audio", async () => {
+  vi.useFakeTimers();
+  let current = true;
+  const gain = vi.fn(),
+    pause = vi.fn();
+  const pending = mediaSleepTarget({ current: () => current, gain, pause }).fade(
+    10000,
+    new AbortController().signal,
+  );
+  const rejected = expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  const count = gain.mock.calls.length;
+  current = false;
+  await vi.advanceTimersByTimeAsync(25);
+  await rejected;
+  expect(gain).toHaveBeenCalledTimes(count);
+  expect(pause).not.toHaveBeenCalled();
+});

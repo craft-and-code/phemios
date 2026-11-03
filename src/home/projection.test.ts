@@ -1,0 +1,145 @@
+import { afterEach, expect, it } from "vitest";
+import { changeLanguage } from "../i18n";
+import { emptyHomeData, homeDataFromStatistics, parseHomeStatistics } from "./projection";
+import { homeStatisticsFixture } from "./projection-test-fixtures";
+afterEach(() => changeLanguage("fr"));
+it("projects shared counters without deriving durations, rankings, album completion or percentages", () => {
+  const raw = homeStatisticsFixture("local");
+  const data = homeDataFromStatistics(parseHomeStatistics(raw, "local"));
+  expect(data.topAlbums.value?.[0]?.id).toBe("release:@phemios/local/one");
+  expect(data.topAlbums.value?.[0]?.value).toContain("12");
+  expect(data.genres.value?.[0]?.value).not.toContain("%");
+  expect(data.radios.value?.[0]).toMatchObject({
+    id: "station-one",
+    kind: "radio",
+    playable: false,
+    value: "0 h 1 min",
+  });
+  expect(data.podcasts.value?.[0]?.value).toBe("0 h 2 min");
+  expect(data.completedAlbums.value?.items?.[0]?.subtitle).toContain("inconnue");
+  expect(data.listeningTime.incomplete).toContain("création");
+  expect(data.weather.status).toBe("unavailable");
+});
+it("keeps zero known minima unavailable and distinguishes partial and unknown days", () => {
+  const raw = homeStatisticsFixture();
+  raw.duration = {
+    ...raw.duration,
+    recorded_native_ms: null,
+    known_native_ms: 0,
+    retained_native_ms: 0,
+    coverage: "partial",
+  };
+  raw.coverage.native_duration_complete = false;
+  raw.daily[0] = { ...raw.daily[0]!, coverage: "unknown" };
+  raw.daily[1] = { ...raw.daily[1]!, coverage: "partial", native_ms: 45000, native_visits: 1 };
+  const data = homeDataFromStatistics(parseHomeStatistics(raw, "server"));
+  expect(data.listeningTime.status).toBe("unavailable");
+  expect(data.listeningTime.value).toBeUndefined();
+  expect(data.weeklyListening.value?.[0]?.amount).toBeUndefined();
+  expect(data.weeklyListening.value?.[1]?.amount).toBe(45000);
+  expect(data.weeklyListening.value?.[1]?.valueLabel).toContain("minimum");
+  expect(data.weeklyListening.value?.[2]?.amount).toBe(0);
+  expect(data.weeklyListening.incomplete).toBeTruthy();
+});
+it("uses the engine's cumulative completed total independently of its bounded recent list", () => {
+  const raw = homeStatisticsFixture();
+  raw.coverage.completed_album_count = 42;
+  raw.personal_summary.completed_albums = 42;
+  raw.completed_albums = Array.from({ length: 10 }, (_, i) => ({
+    ...raw.completed_albums[0]!,
+    reference: `release:${i}`,
+  }));
+  const data = homeDataFromStatistics(parseHomeStatistics(raw, "server"));
+  expect(data.completedAlbums.value?.value).toBe("42");
+  expect(data.completedAlbums.value?.items).toHaveLength(10);
+});
+it("refuses foreign identities, unsafe measurements, incoherent scopes and malformed daily calendars", () => {
+  const variants: ((value: ReturnType<typeof homeStatisticsFixture>) => void)[] = [
+    (value) => {
+      value.top_tracks[0]!.reference = "track:@phemios/local/wrong";
+    },
+    (value) => {
+      value.top_albums[0]!.reference = "artist:wrong";
+    },
+    (value) => {
+      value.top_tracks[0]!.play_count = Number.MAX_SAFE_INTEGER + 1;
+    },
+    (value) => {
+      value.duration.known_native_ms = NaN;
+    },
+    (value) => {
+      value.coverage.native_duration_complete = false;
+    },
+    (value) => {
+      value.daily[1]!.date = "2026-02-30";
+    },
+    (value) => {
+      value.daily[1]!.date = "2026-01-05";
+    },
+    (value) => {
+      value.daily[1]!.start_at += 1;
+    },
+    (value) => {
+      value.daily.pop();
+    },
+    (value) => {
+      value.daily[6]!.coverage = "not_started";
+    },
+    (value) => {
+      value.external.client_declared = false;
+    },
+    (value) => {
+      value.external.radios.push(value.external.radios[0]!);
+    },
+    (value) => {
+      value.top_albums = Array.from({ length: 101 }, (_, i) => ({
+        ...value.top_albums[0]!,
+        reference: `release:${i}`,
+      }));
+    },
+  ];
+  for (const mutate of variants) {
+    const raw = homeStatisticsFixture();
+    mutate(raw);
+    expect(() => parseHomeStatistics(raw, "server")).toThrow();
+  }
+  expect(() => parseHomeStatistics(homeStatisticsFixture(), "local")).toThrow();
+});
+it("reformats the same engine evidence after a language change and never fabricates ready empty states", () => {
+  const parsed = parseHomeStatistics(homeStatisticsFixture(), "server");
+  const french = homeDataFromStatistics(parsed).weeklyListening.value?.[0]?.label;
+  changeLanguage("en");
+  expect(homeDataFromStatistics(parsed).weeklyListening.value?.[0]?.label).not.toBe(french);
+  for (const resource of Object.values(emptyHomeData("error", "offline"))) {
+    expect(resource.status).toBe("error");
+    expect(resource.value).toBeUndefined();
+    expect(resource.message).toBe("offline");
+  }
+});
+
+it("preserves an unknown zero legacy date instead of displaying 1 January 1970", () => {
+  const raw = homeStatisticsFixture();
+  raw.completed_albums[0]!.last_completed_track_at = 0;
+  const data = homeDataFromStatistics(parseHomeStatistics(raw, "server"));
+  expect(data.completedAlbums.value?.items?.[0]?.subtitle).toContain("inconnue");
+});
+
+it("keeps yesterday's unknown or partial duration explicit and projects a separate compilation", () => {
+  const raw = homeStatisticsFixture();
+  const expanded = {
+    ...raw,
+    last_compilation: {
+      reference: "release:compilation",
+      title: "Various",
+      last_played_at: raw.generated_at - 10,
+    },
+  };
+  expanded.daily[5] = { ...expanded.daily[5]!, coverage: "unknown", native_ms: 0 };
+  let data = homeDataFromStatistics(parseHomeStatistics(expanded, "server"));
+  expect(data.listeningTime.value?.secondary?.value).toContain("inconnue");
+  expect(data.lastCompilation?.value?.title).toBe("Various");
+  expanded.daily[5] = { ...expanded.daily[5]!, coverage: "partial", native_ms: 60000 };
+  data = homeDataFromStatistics(parseHomeStatistics(expanded, "server"));
+  expect(data.listeningTime.value?.secondary?.value).toBe("0 h 1 min");
+  expect(data.listeningTime.value?.secondary?.detail).toContain("Minimum");
+});

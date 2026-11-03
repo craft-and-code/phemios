@@ -9,6 +9,7 @@ import { SettingsImports } from "./SettingsImports";
 import { SettingsBackup } from "./SettingsBackup";
 import { SettingsShortcuts } from "./SettingsShortcuts";
 import { Feedback } from "../components/Feedback";
+import { SettingsExcludedTracks } from "./SettingsExcludedTracks";
 import { SettingsPlayback } from "./SettingsPlayback";
 import { SettingsLanguage } from "./SettingsLanguage";
 import { SettingsNavigation } from "./SettingsNavigation";
@@ -31,6 +32,9 @@ export function SettingsPage(props: {
   createEffect(() => {
     if (tab() === "navigation") untrack(() => void props.collectionChoices?.refresh());
   });
+  createEffect(() => {
+    if (props.tab) setTab(props.tab);
+  });
   const tabs = [
     { icon: "library", id: "libraries", label: t("Bibliothèques") },
     { icon: "users", id: "accounts", label: t("Comptes") },
@@ -38,8 +42,9 @@ export function SettingsPage(props: {
     { icon: "globe", id: "services", label: t("Sources externes") },
     { icon: "terminal", id: "aede", label: "Aède" },
     { icon: "volume", id: "playback", label: t("Lecture") },
+    { icon: "excluded-tracks", id: "excluded-tracks", label: t("Titres exclus") },
     { icon: "tags", id: "tags", label: t("Tags") },
-    { icon: "alphabet", id: "language", label: t("Langue") },
+    { icon: "language", id: "language", label: t("Langue") },
     { icon: "palette", id: "appearance", label: t("Couleurs et thèmes") },
     { icon: "menu", id: "navigation", label: t("Navigation") },
     { icon: "keyboard", id: "shortcuts", label: t("Raccourcis") },
@@ -58,7 +63,8 @@ export function SettingsPage(props: {
         "backup",
         "about",
       ].includes(item.id) ||
-      (webMode() === "personal" && ["accounts", "parental", "aede", "tags"].includes(item.id)),
+      (webMode() === "personal" &&
+        ["accounts", "parental", "aede", "tags", "excluded-tracks"].includes(item.id)),
   );
   return (
     <section class="page settings-page">
@@ -121,6 +127,9 @@ export function SettingsPage(props: {
         </Show>
         <Show when={tab() === "playback"}>
           <SettingsPlayback />
+        </Show>
+        <Show when={tab() === "excluded-tracks"}>
+          <SettingsExcludedTracks />
         </Show>
         <Show when={tab() === "tags"}>
           <SettingsTags />

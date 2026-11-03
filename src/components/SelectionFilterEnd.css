@@ -1,0 +1,35 @@
+.selection-filter-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-inline-start: auto;
+}
+.selection-filter-end .selection-result-count {
+  min-inline-size: 17ch;
+  margin-inline-start: 0;
+  text-align: end;
+  white-space: nowrap;
+}
+@media (max-width: 800px) {
+  .selection-filter-end {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+}
+@media (max-width: 480px) {
+  .selection-filter-end {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: end;
+    gap: 8px;
+  }
+  .selection-filter-end .selection-result-count {
+    min-block-size: 1.5em;
+  }
+}
+
+.selection-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

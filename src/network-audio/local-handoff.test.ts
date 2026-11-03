@@ -187,3 +187,90 @@ it.each([false, true])(
     });
   },
 );
+
+it("resumes the interrupted album position after a radio is stopped", async () => {
+  const { createRadioPlayback } = await import("../radio/playback");
+  await createRoot(async (dispose) => {
+    let status: "playing" | "paused" | "idle" = "playing",
+      position = 87000;
+    let radio: ReturnType<typeof createRadioPlayback> | undefined;
+    const album = {
+      reference: "release:one",
+      title: "Release",
+      artist: null,
+      year: null,
+      compilation: false,
+      tags: [],
+    };
+    vi.mocked(playbackStart).mockResolvedValue(undefined);
+    vi.mocked(playbackState).mockImplementation(async () => ({
+      ...idlePlayback,
+      status,
+      position_ms: position,
+      reference: "track:one",
+      total: 1,
+      queue: [0],
+    }));
+    vi.mocked(playbackControl).mockImplementation(async (command) => {
+      if (command === "stop") {
+        status = "idle";
+        position = 0;
+      }
+      if (command === "pause") status = "paused";
+      if (command === "resume") status = "playing";
+    });
+    const player = createPlayback(
+      () => true,
+      () => ({ albums: [album], artists: [] }),
+      () => radio?.stop(),
+    );
+    await player.start(
+      [
+        {
+          reference: "track:one",
+          title: "First",
+          duration_ms: 180000,
+          analyses: [],
+        },
+      ],
+      album,
+      "Artist",
+    );
+    let playing = () => {};
+    radio = createRadioPlayback(
+      async (uuid) => ({ stationuuid: uuid, url: "https://radio.example/live" }),
+      () => prepareNetworkPlayback(player, "Pause failed", "pause"),
+      () => ({
+        prepare: () => {},
+        source: () => {},
+        volume: () => {},
+        release: () => {},
+        callbacks: (started) => {
+          playing = started;
+        },
+        play: async () => playing(),
+      }),
+    );
+    try {
+      await radio.start({
+        uuid: "12345678-1234-1234-1234-123456789012",
+        name: "Fiction FM",
+        country: "",
+        codec: "MP3",
+        bitrate: 128,
+        tags: "",
+      });
+      expect(radio.status()).toBe("playing");
+      expect(player.state().status).toBe("paused");
+      expect(player.state().position_ms).toBe(87000);
+      radio.stop();
+      await player.togglePlayback();
+      expect(player.state().status).toBe("playing");
+      expect(player.state().position_ms).toBe(87000);
+      expect(playbackStart).toHaveBeenCalledTimes(1);
+      expect(playbackControl).toHaveBeenCalledWith("resume", null);
+    } finally {
+      dispose();
+    }
+  });
+});

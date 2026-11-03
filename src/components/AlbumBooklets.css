@@ -1,0 +1,34 @@
+.album-primary-actions,
+.album-booklets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.album-booklet-label.phemios-button {
+  border-radius: 999px;
+  min-width: 0;
+  max-width: 100%;
+}
+.album-booklet-label > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: start;
+}
+.album-booklet-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.album-booklet-format {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.album-primary-actions > .album-booklets {
+  margin-inline-start: 8px;
+}

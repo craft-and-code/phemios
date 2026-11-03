@@ -79,15 +79,17 @@ it.each(
     const library = mountLibrary();
     await library.enableLocal();
     const media = mockMedia();
-    let status: "playing" | "idle" = "playing";
+    let status: "playing" | "paused" | "idle" = "playing";
     vi.mocked(playbackState).mockImplementation(async () => ({
       ...idlePlayback,
       status,
-      reference: status === "playing" ? "track:@phemios/local/one" : "",
-      total: status === "playing" ? 1 : 0,
+      reference: status !== "idle" ? "track:@phemios/local/one" : "",
+      total: status !== "idle" ? 1 : 0,
+      position_ms: 250,
     }));
     vi.mocked(playbackControl).mockImplementation(async (command) => {
       if (command === "stop") status = "idle";
+      if (command === "pause") status = "paused";
     });
     let finish!: () => void;
     const pending = () =>
@@ -126,7 +128,8 @@ it.each(
       expect(library.player.state().status).toBe("playing");
       await external();
       expect(media.play).toHaveBeenCalledOnce();
-      expect(library.player.state().status).toBe("idle");
+      expect(library.player.state().status).toBe("paused");
+      expect(library.player.state().position_ms).toBe(250);
     } finally {
       finish?.();
       await starting;
@@ -139,18 +142,18 @@ it.each([
   { source: "podcast", retirement: "stop" },
   { source: "podcast", retirement: "logout" },
 ] as const)(
-  "retires $source handoff during native Stop after $retirement",
+  "retires $source handoff during native Pause after $retirement",
   async ({ source, retirement }) => {
     const library = mountLibrary();
     await library.enableLocal();
     const media = mockMedia();
-    let status: "playing" | "idle" = "playing";
+    let status: "playing" | "paused" | "idle" = "playing";
     vi.mocked(playbackControl).mockResolvedValue(undefined);
     vi.mocked(playbackState).mockImplementation(async () => ({
       ...idlePlayback,
       status,
-      reference: status === "playing" ? "track:@phemios/local/one" : "",
-      total: status === "playing" ? 1 : 0,
+      reference: status !== "idle" ? "track:@phemios/local/one" : "",
+      total: status !== "idle" ? 1 : 0,
     }));
     await library.player.start(
       [{ reference: "track:@phemios/local/one", title: "First", duration_ms: 1000, analyses: [] }],
@@ -169,7 +172,7 @@ it.each([
       () =>
         new Promise<void>((resolve) => {
           finish = () => {
-            status = "idle";
+            status = "paused";
             resolve();
           };
         }),

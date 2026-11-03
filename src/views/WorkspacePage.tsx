@@ -1,3 +1,5 @@
+import { HomePage } from "./HomePage";
+import { FavouritesPage } from "./FavouritesPage";
 import { webEnabled } from "../web/runtime";
 import { WebPlayersPage } from "../web/WebPlayersPage";
 import { CollectionMenuPage } from "./CollectionMenuPage";
@@ -29,6 +31,7 @@ import { DoctorPage } from "./DoctorPage";
 import { StatisticsPage } from "./StatisticsPage";
 import { RelationsPage } from "./RelationsPage";
 import { PersonalPage } from "./PersonalPage";
+import { FoldersPage } from "./FoldersPage";
 import { PlayersPage } from "./PlayersPage";
 import { AnalysisPage } from "./AnalysisPage";
 /** Section services stay reactive while navigation keeps the same workspace owner. */
@@ -46,6 +49,7 @@ export function WorkspacePage(props: {
   section: Section;
   query: string;
   compact: boolean;
+  onHomeGenre?: (genre: string) => void;
   onStatisticsBrowse: Parameters<typeof StatisticsPage>[0]["onBrowse"];
 }) {
   const library = useLibrary();
@@ -60,6 +64,9 @@ export function WorkspacePage(props: {
       }
     >
       <Switch>
+        <Match when={props.section === "home"}>
+          <HomePage onGenre={props.onHomeGenre} />
+        </Match>
         <Match when={props.collectionMenu}>
           {(target) => (
             <CollectionMenuPage
@@ -132,12 +139,18 @@ export function WorkspacePage(props: {
         <Match when={props.section === "analysis"}>
           <AnalysisPage query={props.query} />
         </Match>
+        <Match when={props.section === "folders"}>
+          <FoldersPage />
+        </Match>
         <Match when={props.section === "players"}>
           <Show when={webEnabled()} fallback={<PlayersPage />}>
             <WebPlayersPage />
           </Show>
         </Match>
-        <Match when={["favourites", "collections", "history"].includes(props.section)}>
+        <Match when={props.section === "favourites"}>
+          <FavouritesPage query={props.query} />
+        </Match>
+        <Match when={["collections", "history"].includes(props.section)}>
           <PersonalPage
             section={props.section}
             query={props.query}

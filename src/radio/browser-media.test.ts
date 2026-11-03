@@ -99,3 +99,18 @@ it("leaves native HLS playback untouched instead of attaching a known unsupporte
   expect(f.audios[0]?.crossOrigin).toBeNull();
   media.release();
 });
+
+it("reports passive radio pause and EOF without allowing released elements to revive playback", async () => {
+  const f = fixture(),
+    inactive = vi.fn();
+  const media = browserRadioMedia({ audio: f.factory });
+  media.callbacks(vi.fn(), vi.fn(), vi.fn(), inactive);
+  media.source("https://radio.example.org/live.mp3");
+  await media.play();
+  f.audios[0]?.onpause?.(new Event("pause"));
+  f.audios[0]?.onended?.(new Event("ended"));
+  expect(inactive).toHaveBeenCalledTimes(2);
+  media.release();
+  expect(f.audios[0]?.onpause).toBeNull();
+  expect(f.audios[0]?.onended).toBeNull();
+});

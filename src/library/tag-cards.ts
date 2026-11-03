@@ -1,3 +1,4 @@
+import { albumFormatLabel } from "./album-format";
 import { t } from "../i18n";
 import type { Album, Artist } from "./types";
 export interface TagCard {
@@ -5,6 +6,7 @@ export interface TagCard {
   label: string;
   kind: "artist" | "album" | "track";
   cover: string | null;
+  audioFormat?: string;
 }
 /** Uniform cards keep directly tagged targets distinct, including contributor-only artists. */
 export function cachedTagCard(
@@ -21,7 +23,14 @@ export function cachedTagCard(
       cover: albums.find((album) => album.artist === reference)?.reference ?? null,
     };
   const album = albums.find((row) => row.reference === reference);
-  if (album) return { reference, label: album.title, kind: "album", cover: reference };
+  if (album)
+    return {
+      reference,
+      label: album.title,
+      kind: "album",
+      cover: reference,
+      ...(album.audioFormats?.length ? { audioFormat: albumFormatLabel(album.audioFormats) } : {}),
+    };
   return undefined;
 }
 /** A missing cached target is resolved by its exact owner-qualified identity, never hidden or inferred. */

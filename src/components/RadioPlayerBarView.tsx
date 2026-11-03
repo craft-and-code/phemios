@@ -1,11 +1,14 @@
-import { PlayButton } from "../../packages/ui";
+import { Show } from "solid-js";
+import { StationLogo } from "./StationLogo";
+import { PlayButton } from "../../packages/ui/PlayButton";
 import { Feedback } from "./Feedback";
 import { PlayerTransport } from "./PlayerTransport";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
 /** Presentation-only radio footer; callbacks belong to the active transport owner. */
 export function RadioPlayerBarView(props: {
-  station: { name: string; country: string } | undefined;
+  station: { uuid: string; name: string; country: string; image?: string } | undefined;
+  loadLogo?: ((uuid: string) => Promise<ArrayBuffer>) | undefined;
   status: "idle" | "connecting" | "playing" | "paused" | "error";
   error: string;
   volume: number;
@@ -27,7 +30,11 @@ export function RadioPlayerBarView(props: {
     <footer class="player-bar radio-player" aria-label={t("Lecture radio")}>
       <div class="now-playing">
         <a class="idle-cover" href="#/radio" aria-label={t("Ouvrir Radio")}>
-          <Icon name="radio" />
+          <Show when={props.station} fallback={<Icon name="radio" />}>
+            {(station) => (
+              <StationLogo uuid={station().uuid} image={station().image} load={props.loadLogo} />
+            )}
+          </Show>
         </a>
         <span>
           <strong>{props.station?.name}</strong>

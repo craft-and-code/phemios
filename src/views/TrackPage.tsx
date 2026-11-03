@@ -64,6 +64,28 @@ export function TrackPage(props: {
                     <a href={`#/album/${encodeURIComponent(a().reference)}`}>
                       <Artwork album={a()} />
                     </a>
+                    <CoverPlay
+                      listenLaterReference={props.reference}
+                      reference={a().reference}
+                      title={a().title}
+                      label={t("Lire l’album à partir de ce titre")}
+                      disabled={
+                        siblingRead.loading() ||
+                        !!siblingRead.error() ||
+                        !siblings()?.some((track) => track.reference === props.reference)
+                      }
+                      onPlay={() =>
+                        library.player.start(
+                          siblings() ?? [],
+                          a(),
+                          library.artists().find((artist) => artist.reference === a().artist)
+                            ?.name ?? t("Artistes divers"),
+                          (siblings() ?? []).findIndex(
+                            (track) => track.reference === props.reference,
+                          ),
+                        )
+                      }
+                    />
                   </div>
                 )}
               </Show>
@@ -94,7 +116,7 @@ export function TrackPage(props: {
                   append="badge"
                   reference={props.reference}
                   title={row().title}
-                  label={t("Lire ce titre")}
+                  label={t("Lire uniquement ce titre")}
                 />
               </div>
             </div>

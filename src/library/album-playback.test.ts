@@ -109,3 +109,54 @@ it("does not launch an album after its owner changes during capability discovery
     }
   });
 });
+
+it("replaces a paused album queue when explicitly playing only its current track", async () => {
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+  await createRoot(async (dispose) => {
+    const session = owner();
+    vi.mocked(requestAede)
+      .mockResolvedValueOnce({ capabilities: ["album_track_visibility"] })
+      .mockResolvedValueOnce({ items: [row("one", 1), row("two", 2), row("three", 3)] })
+      .mockResolvedValueOnce({ items: [row("two", 2)] });
+    vi.mocked(playbackState)
+      .mockResolvedValueOnce({
+        ...idlePlayback,
+        status: "playing",
+        reference: "track:two",
+        total: 3,
+        index: 1,
+      })
+      .mockResolvedValueOnce({
+        ...idlePlayback,
+        status: "paused",
+        reference: "track:two",
+        total: 3,
+        index: 1,
+      })
+      .mockResolvedValue({
+        ...idlePlayback,
+        status: "playing",
+        reference: "track:two",
+        total: 1,
+        index: 0,
+      });
+    const player = createPlayback(
+      () => true,
+      () => ({ albums: [album], artists: [] }),
+      () => {},
+      () => session,
+    );
+    try {
+      await player.start(tracks, album, "Artist", 1);
+      await player.action("pause");
+      await player.startReference("track:two");
+      expect(playbackStart).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(playbackStart).mock.calls[1]?.[0]).toEqual(["track:two"]);
+      expect(player.queue().length).toBe(1);
+    } finally {
+      player.reset();
+      dispose();
+      vi.unstubAllGlobals();
+    }
+  });
+});

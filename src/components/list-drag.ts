@@ -7,8 +7,10 @@ export function createListDrag(options: {
   contains: (key: string) => boolean;
   start: (key: string) => void;
   end: () => void;
-  over?: ((hit: Element | null, y: number) => void) | undefined;
-  drop: (key: string, hit: Element | null, y: number) => void;
+  over?: ((hit: Element | null, y: number, x: number) => void) | undefined;
+  drop: (key: string, hit: Element | null, y: number, x: number) => void;
+  /** Extend the shared inert preview with the current presentation context. */
+  previewClass?: string;
 }) {
   const [dragged, setDragged] = createSignal<string>();
   let held:
@@ -47,7 +49,7 @@ export function createListDrag(options: {
       wrapper = document.createElement("div"),
       list = row.parentElement!.cloneNode(false) as HTMLElement,
       copy = row.cloneNode(true) as HTMLLIElement;
-    wrapper.className = "settings-card navigation-menu-editor list-drag-preview";
+    wrapper.className = `settings-card navigation-menu-editor list-drag-preview ${options.previewClass ?? ""}`;
     wrapper.style.width = `${box.width}px`;
     wrapper.setAttribute("aria-hidden", "true");
     wrapper.setAttribute("inert", "");
@@ -132,7 +134,11 @@ export function createListDrag(options: {
         options.start(held.key);
       }
       position(event.clientX, event.clientY);
-      options.over?.(document.elementFromPoint(event.clientX, event.clientY), event.clientY);
+      options.over?.(
+        document.elementFromPoint(event.clientX, event.clientY),
+        event.clientY,
+        event.clientX,
+      );
     },
     pointerUp(event: Pointer) {
       if (!held || held.pointer !== event.pointerId) return;
@@ -143,7 +149,7 @@ export function createListDrag(options: {
       try {
         if (accepted) {
           event.preventDefault();
-          options.drop(key, hit, event.clientY);
+          options.drop(key, hit, event.clientY, event.clientX);
         }
       } finally {
         cancel();
@@ -170,14 +176,14 @@ export function createListDrag(options: {
         return;
       }
       event.preventDefault();
-      options.over?.(event.target as Element | null, event.clientY);
+      options.over?.(event.target as Element | null, event.clientY, event.clientX);
     },
     nativeDrop(event: DragEvent) {
       try {
         if (valid()) {
           event.preventDefault();
           event.stopPropagation?.();
-          options.drop(held!.key, event.target as Element | null, event.clientY);
+          options.drop(held!.key, event.target as Element | null, event.clientY, event.clientX);
         }
       } finally {
         cancel();

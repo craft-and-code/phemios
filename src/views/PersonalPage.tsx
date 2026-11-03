@@ -1,12 +1,10 @@
+import { HistoryTrackRow } from "../components/HistoryTrackRow";
 import { useViewSession } from "../navigation/ViewSession";
 import { QueueAppend } from "../components/QueueAppend";
 import { CollectionEditor } from "../components/CollectionEditor";
 import { CollectionFreezeToggle } from "../components/CollectionFreezeToggle";
 import { CollectionMode } from "../components/CollectionMode";
 import { createManualCollection } from "../library/collection-content";
-import { CatalogActions } from "../components/CatalogActions";
-import { CoverFlow } from "../components/CoverFlow";
-import { createCoverPosition } from "../visualizer/cover-position";
 import { readCollectionPlayback } from "../library/collection-playback";
 import { Pagination } from "../components/Pagination";
 import { ActivityGlyph } from "../components/ActivityGlyph";
@@ -18,27 +16,21 @@ import { AccountNotice } from "../components/AccountNotice";
 import { collectionDuration } from "../library/detail-format";
 import { StickyHeader } from "../components/StickyHeader";
 import { Feedback } from "../components/Feedback";
-import { ResultCount } from "../components/ResultCount";
 import { ChoiceSelect } from "../components/ChoiceSelect";
 import { Icon } from "../components/Icon";
 import { RenameCollection } from "../components/RenameCollection";
-import { SelectionCollection } from "../components/SelectionCollection";
-import { personalCollectionExpression } from "../library/personal-collection";
 import { DeleteCollection } from "../components/DeleteCollection";
 import { EmptyState } from "../components/EmptyState";
 import { locale } from "../i18n";
 import { t } from "../i18n";
-import { referenceSource } from "../library/sources";
 import { createSignal, For, Show } from "solid-js";
 import { HistoryReset } from "../components/HistoryReset";
 import { CollectionAlbums } from "../components/CollectionAlbums";
 import { useLibrary } from "../library/context";
-import { normalizeName, filterAlbums } from "../library/filtering";
-import { AlbumGrid } from "../components/AlbumGrid";
+import { normalizeName } from "../library/filtering";
 import { JobControls } from "../components/JobControls";
 import { M3UExport, downloadM3U, type M3UFile } from "../components/M3UExport";
 import { requestAede } from "../platform/desktop";
-import { favouriteAlbums } from "../library/favourites";
 import { createPersonalReads } from "../library/personal-reads";
 import { createPersonalActions } from "../library/personal-actions";
 import { createSavedCollection } from "../library/collection-save";
@@ -64,10 +56,7 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
   const library = useLibrary(),
     [editingCollection, setEditingCollection] = createSignal(false),
     [name, setName] = createSignal(""),
-    [reverse, setReverse] = useViewSession().control("favouritesReverse"),
     [collectionsReverse, setCollectionsReverse] = useViewSession().control("collectionsReverse"),
-    [compact, setCompact] = useViewSession().control("favouritesCompact"),
-    [flow, setFlow] = useViewSession().control("favouritesFlow"),
     [expression, setExpression] = createSignal(""),
     [collectionKind, setCollectionKind] = createSignal("smart"),
     [freezeAtCreation, setFreezeAtCreation] = createSignal(false),
@@ -78,7 +67,6 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
     [playingCollection, setPlayingCollection] = createSignal(""),
     [openedCollection, setOpenedCollection] = createSignal(""),
     [offset, setOffset] = createSignal(0);
-  const position = createCoverPosition();
   let nameInput: HTMLInputElement | undefined;
   const actions = createPersonalActions(
     () => props.section,
@@ -206,72 +194,11 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
         setMessage(failure instanceof Error ? failure.message : t("Téléchargement impossible."));
     }
   }
-  const favourites = () =>
-    filterAlbums(
-      favouriteAlbums(
-        library.albums().filter((a) => referenceSource(a.reference) === library.source()),
-        library.annotations,
-      ),
-      library.artists(),
-      {
-        mode: "alphabet",
-        years: [0, 9999],
-        alphabet: [0, 26],
-        includeUnknownYear: true,
-        query: props.query,
-      },
-    ).sort(
-      (a, b) => normalizeName(a.title).localeCompare(normalizeName(b.title)) * (reverse() ? -1 : 1),
-    );
   return (
     <section
       class="page result-page personal-page"
       classList={{ "history-page": props.section === "history" }}
     >
-      <Show when={props.section === "favourites"}>
-        <StickyHeader visible={!!library.session()}>
-          <div class="personal-selection-actions">
-            <ResultCount value={favourites().length} />
-            <CatalogActions
-              reverse={reverse()}
-              compact={compact()}
-              coverFlow={flow()}
-              onReverse={() => setReverse(!reverse())}
-              onCompact={() => {
-                setFlow(false);
-                setCompact(!compact());
-              }}
-              onCoverFlow={() => {
-                setCompact(false);
-                setFlow(!flow());
-              }}
-            >
-              <SelectionCollection
-                disabled={!favourites().length}
-                expression={personalCollectionExpression("favourites", props.query)}
-              />
-            </CatalogActions>
-          </div>
-        </StickyHeader>
-        <AccountNotice connected={!!library.session()} />
-        <Show
-          when={favourites().length}
-          fallback={
-            <EmptyState icon={sectionIcon(props.section)}>
-              {t("Aucun album favori dans cette sélection.")}
-            </EmptyState>
-          }
-        >
-          <div
-            class="personal-albums"
-            classList={{ "density-compact": compact(), "personal-flow": flow() }}
-          >
-            <Show when={flow()} fallback={<AlbumGrid albums={favourites()} compact={compact()} />}>
-              <CoverFlow albums={favourites()} position={position} reverse={reverse()} />
-            </Show>
-          </div>
-        </Show>
-      </Show>
       <Show when={props.section === "collections"}>
         <StickyHeader visible={!!library.session()}>
           <div class="personal-selection-actions">
@@ -576,7 +503,16 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
                 <Icon name={library.player.state().status === "playing" ? "volume" : "pause"} />
                 <div>
                   <small>{t("Écoute en cours")}</small>
-                  <a href={`#/track/${encodeURIComponent(row().reference)}`}>{row().title}</a>
+                  <button
+                    class="history-title"
+                    disabled={library.player.busy() || !library.player.canStart(row().reference)}
+                    onClick={() => {
+                      if (library.player.state().status === "paused")
+                        void library.player.action("resume");
+                    }}
+                  >
+                    {row().title}
+                  </button>
                   <small>
                     {row().artist} · {row().album?.title}
                   </small>
@@ -591,29 +527,32 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
               )}
             >
               {(row) => (
-                <li class="history-row">
-                  <a href={historyTrackAction(row).href} title={row.title}>
-                    {row.title}
-                  </a>
-                  <div class="history-visit">
-                    <small>
-                      {new Date(row.at * 1000).toLocaleString(locale())} ·{" "}
-                      {row.ms_played === null
-                        ? t("Durée inconnue")
-                        : t("{0} s écoutées", Math.round(row.ms_played / 1000))}
-                    </small>
-                    <Show when={row.error}>
-                      <small>{row.error}</small>
-                    </Show>
-                  </div>
-                  <CoverPlay
-                    reference={historyTrackAction(row).reference}
-                    title={row.title}
-                    disabled={historyTrackAction(row).disabled}
-                    class="history-play"
-                    append
-                  />
-                </li>
+                <HistoryTrackRow
+                  row={row}
+                  disabled={
+                    historyTrackAction(row).disabled ||
+                    library.player.busy() ||
+                    !library.player.canStart(row.track)
+                  }
+                  onPlay={() =>
+                    void library.player.startReference(
+                      row.track,
+                      historyTrackAction(row).positionMs,
+                    )
+                  }
+                  actions={
+                    <CoverPlay
+                      reference={historyTrackAction(row).reference}
+                      title={row.title}
+                      disabled={historyTrackAction(row).disabled}
+                      class="history-play"
+                      onPlay={() =>
+                        library.player.startReference(row.track, historyTrackAction(row).positionMs)
+                      }
+                      append
+                    />
+                  }
+                />
               )}
             </For>
           </ul>

@@ -120,6 +120,9 @@ export function TransferPanel(props: {
                 fileSize(preview().bytes),
               )}
             </strong>
+            <Show when={(preview().omitted ?? 0) > 0}>
+              <p>{t("{0} titre(s) décoché(s) ignoré(s).", preview().omitted ?? 0)}</p>
+            </Show>
             <p>
               {props.ipod
                 ? t(

@@ -1,6 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { requestAede } from "../platform/desktop";
-import { readPlaybackReference, supportsAlbumVisibility } from "./album-visibility";
+import {
+  readPlaybackReference,
+  supportsAlbumVisibility,
+  supportsAlbumVisibilityQuery,
+} from "./album-visibility";
 import { parseAnnotation } from "./annotation-loading";
 import type { AccountSession } from "./server";
 vi.mock("../platform/desktop", () => ({ requestAede: vi.fn() }));
@@ -70,4 +74,13 @@ it("preserves track-only boolean omissions and rejects malformed private values"
   for (const album_hidden of [null, 1, "true"])
     expect(() => parseAnnotation({ ...row, album_hidden })).toThrow();
   expect(() => parseAnnotation({ ...row, reference: "release:one", album_hidden: true })).toThrow();
+});
+
+it("requires the dedicated private query capability, scoped to the selected source", async () => {
+  const session = owner();
+  vi.mocked(requestAede).mockResolvedValue({ capabilities: ["album_track_visibility"] });
+  expect(await supportsAlbumVisibilityQuery("local", session)).toBe(false);
+  expect(requestAede).toHaveBeenCalledWith("/api/v1/status", {}, "GET", null, "local", session);
+  vi.mocked(requestAede).mockResolvedValue({ capabilities: ["album_track_visibility_query"] });
+  expect(await supportsAlbumVisibilityQuery("server", session)).toBe(true);
 });

@@ -1,4 +1,5 @@
-import { Switch, Match } from "solid-js";
+import { ListenLaterButton } from "./ListenLaterButton";
+import { Switch, Match, Show } from "solid-js";
 import { CircularPlaybackActionsView } from "./CircularPlaybackActionsView";
 import { QueueAppend } from "./QueueAppend";
 import { PlaybackActionsView } from "./PlaybackActionsView";
@@ -7,11 +8,13 @@ import { CoverPlayView } from "./CoverPlayView";
 /** Lists use paired square actions; circular catalogue controls opt into a persistent corner badge. */
 export function CoverPlay(props: {
   reference: string;
+  listenLaterReference?: string;
   title: string;
   class?: string;
   disabled?: boolean;
   append?: boolean | "badge" | undefined;
   detail?: boolean;
+  bookmark?: boolean;
   label?: string;
   onPlay?: (() => void | Promise<void>) | undefined;
 }) {
@@ -33,33 +36,48 @@ export function CoverPlay(props: {
     />
   );
   return (
-    <Switch fallback={play()}>
-      <Match when={props.append === "badge"}>
-        <CircularPlaybackActionsView
-          play={play()}
-          append={
-            <QueueAppend
-              reference={props.reference}
-              title={props.title}
-              disabled={props.disabled}
-            />
-          }
+    <>
+      <Show
+        when={
+          props.bookmark !== false &&
+          !props.detail &&
+          props.append !== true &&
+          /^(artist|release|track):/.test(props.listenLaterReference ?? props.reference)
+        }
+      >
+        <ListenLaterButton
+          reference={props.listenLaterReference ?? props.reference}
+          title={props.title}
         />
-      </Match>
-      <Match when={props.append === true}>
-        <PlaybackActionsView
-          class={props.class}
-          append={
-            <QueueAppend
-              reference={props.reference}
-              title={props.title}
-              class={`cover-play ${props.class ?? ""}`}
-              disabled={props.disabled}
-            />
-          }
-          play={play()}
-        />
-      </Match>
-    </Switch>
+      </Show>
+      <Switch fallback={play()}>
+        <Match when={props.append === "badge"}>
+          <CircularPlaybackActionsView
+            play={play()}
+            append={
+              <QueueAppend
+                reference={props.reference}
+                title={props.title}
+                disabled={props.disabled}
+              />
+            }
+          />
+        </Match>
+        <Match when={props.append === true}>
+          <PlaybackActionsView
+            class={props.class}
+            append={
+              <QueueAppend
+                reference={props.reference}
+                title={props.title}
+                class={`cover-play ${props.class ?? ""}`}
+                disabled={props.disabled}
+              />
+            }
+            play={play()}
+          />
+        </Match>
+      </Switch>
+    </>
   );
 }

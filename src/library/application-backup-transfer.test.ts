@@ -155,7 +155,9 @@ it("keeps the review after failed restore and applies preferences only after suc
   await view.transfer.apply();
   expect(view.personalRestored).toHaveBeenCalledTimes(1);
   expect(view.preferencesApplied).toHaveBeenCalledTimes(1);
-  expect([...view.storage.values.keys()].sort()).toEqual([...accountSettingKeys].sort());
+  expect([...view.storage.values.keys()].sort()).toEqual(
+    accountSettingKeys.filter((key) => key !== "phemios.window.v1").sort(),
+  );
   view.transfer.dispose();
 });
 it.each(["logout", "auditor"] as const)("never restores personal data while %s", async (change) => {

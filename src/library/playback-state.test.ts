@@ -136,3 +136,13 @@ it("accepts the shared generated-PCM observer and refuses malformed feedback", (
     parsePlayback({ ...state, dsp_feedback: { ...feedback(), input_rms_dbfs: [NaN, 0] } }),
   ).toThrow();
 });
+
+it("validates optional native sleep telemetry without fabricating support on older hosts", () => {
+  expect(parsePlayback(state).sleep_token).toBeUndefined();
+  expect(parsePlayback({ ...state, sleep_token: 3, sleep_fading: true })).toMatchObject({
+    sleep_token: 3,
+    sleep_fading: true,
+  });
+  for (const change of [{ sleep_token: -1 }, { sleep_token: "3" }, { sleep_fading: "true" }])
+    expect(() => parsePlayback({ ...state, ...change })).toThrow();
+});

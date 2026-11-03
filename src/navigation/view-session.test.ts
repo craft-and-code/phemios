@@ -67,3 +67,13 @@ it("retains the selected rating entity type without changing the saved star rang
   expect(session.control("ratedMaximum")[0]()).toBe(5);
   expect(createViewSession().control("ratedKind")[0]()).toBe("all");
 });
+
+it("keeps favourites and rating type filters independent", () => {
+  const session = createViewSession();
+  expect(session.control("favouritesKind")[0]()).toBe("all");
+  session.control("favouritesKind")[1]("artists");
+  session.control("ratedKind")[1]("tracks");
+  expect(session.control("favouritesKind")[0]()).toBe("artists");
+  expect(session.control("ratedKind")[0]()).toBe("tracks");
+  expect(createViewSession().control("favouritesKind")[0]()).toBe("all");
+});

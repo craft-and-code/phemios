@@ -12,7 +12,7 @@ export interface PodcastMedia {
   volume: (n: number) => void;
   seek: (seconds: number) => void;
   callbacks: (
-    change: (status: "playing" | "connecting" | "ended" | "error") => void,
+    change: (status: "playing" | "connecting" | "paused" | "ended" | "error") => void,
     time: (position: number, duration: number) => void,
   ) => void;
 }
@@ -39,18 +39,28 @@ export function browserPodcastMedia(): PodcastMedia {
     },
     release: () => {
       audio.onplaying = null;
+      audio.onpause = null;
       audio.onwaiting = null;
       audio.onended = null;
       audio.onerror = null;
       audio.ontimeupdate = null;
       audio.onloadedmetadata = null;
+      audio.onseeking = null;
+      audio.onseeked = null;
       audio.pause();
       audio.removeAttribute("src");
       audio.load();
     },
     callbacks: (change, time) => {
       audio.onplaying = () => change("playing");
+      audio.onpause = () => {
+        if (!audio.ended) change("paused");
+      };
       audio.onwaiting = () => change("connecting");
+      audio.onseeking = () => change("connecting");
+      audio.onseeked = () => {
+        if (!audio.paused) change(audio.readyState >= 3 ? "playing" : "connecting");
+      };
       audio.onended = () => change("ended");
       audio.onerror = () => change("error");
       const update = () => time(audio.currentTime, audio.duration);
@@ -99,6 +109,7 @@ export function createPodcastPlayback(
     retainedOwner = undefined;
   }
   function stop() {
+    sleepLevel = 1;
     release();
     setEpisode(undefined);
     setPodcast(undefined);
@@ -119,6 +130,7 @@ export function createPodcastPlayback(
     }, 20000);
   }
   async function start(feed: Podcast, row: Episode) {
+    sleepLevel = 1;
     const ownerCurrent = captureOwner();
     if (!ownerCurrent()) return;
     const inheritVolume = ["idle", "ended", "error"].includes(status()) || inheritingVolume,
@@ -156,7 +168,16 @@ export function createPodcastPlayback(
       }
       audio.callbacks(
         (next) => {
-          if (epoch !== held || status() === "paused") return;
+          if (epoch !== held) return;
+          if (status() === "paused") {
+            // A late/system Play cannot bypass explicit resume and its authorization.
+            if (next === "playing") audio.pause();
+            return;
+          }
+          if (next === "paused") {
+            pause();
+            return;
+          }
           if (next === "error") {
             fail();
             return;
@@ -187,12 +208,18 @@ export function createPodcastPlayback(
         setError(t("Relancez explicitement la lecture de cet épisode."));
     }
   }
+  let sleepLevel = 1;
+  const sleepGain = (factor: number) => {
+    sleepLevel = Math.max(0, Math.min(1, factor));
+    media?.volume(volume() * sleepLevel);
+  };
   function pause() {
     if (!episode()) return;
     clearTimeout(stall);
     playAttempt++;
     setStatus("paused");
     media?.pause();
+    sleepGain(1);
   }
   async function resume() {
     if (!media) {
@@ -223,6 +250,7 @@ export function createPodcastPlayback(
     }
   }
   function changeVolume(n: number, remember = true) {
+    sleepLevel = 1;
     if (!Number.isFinite(n) || n < 0 || n > 1) return;
     volumeRevision++;
     inheritingVolume = false;
@@ -242,6 +270,8 @@ export function createPodcastPlayback(
   }
   onCleanup(stop);
   return {
+    sleepGain,
+    sleepIdentity: () => `${epoch}:${volumeRevision}`,
     episode,
     podcast,
     status,

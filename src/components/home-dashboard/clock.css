@@ -1,0 +1,125 @@
+.home-clock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  min-height: 165px;
+  padding-block: 10px;
+}
+.home-clock-face {
+  width: 116px;
+  height: 116px;
+  flex-shrink: 0;
+}
+.home-clock-ring {
+  fill: var(--background);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.home-clock-mark {
+  stroke: var(--muted);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+.home-clock-hour,
+.home-clock-minute {
+  stroke: var(--text);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.home-clock-minute {
+  stroke-width: 2;
+}
+.home-clock-second {
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+.home-clock-pivot {
+  fill: var(--accent);
+}
+.home-clock-time {
+  display: block;
+  font-size: 32px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -1.5px;
+}
+.home-clock p {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+@media (max-width: 400px) {
+  .home-clock {
+    gap: 16px;
+  }
+  .home-clock-face {
+    width: 100px;
+    height: 100px;
+  }
+  .home-clock-time {
+    font-size: 28px;
+  }
+}
+
+.home-calendar {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  margin-top: 10px;
+}
+.home-calendar header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.home-calendar-month {
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  text-transform: capitalize;
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+}
+.home-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 12px;
+  text-align: center;
+  font-size: 11px;
+}
+.home-calendar-grid > * {
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  height: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.home-calendar-weekday {
+  color: var(--muted);
+  font-size: 9px;
+}
+.home-calendar-outside {
+  color: var(--muted);
+  opacity: 0.5;
+}
+.home-calendar-today {
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--background);
+  font-weight: 600;
+}
+
+.home-calendar-today-action {
+  flex: 0 0 auto;
+  padding: 6px;
+  min-height: 32px;
+  font-size: 10px;
+}
+.home-calendar-month {
+  line-height: 1.2;
+  font-size: 11px;
+}

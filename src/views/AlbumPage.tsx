@@ -1,3 +1,4 @@
+import { ListenLaterButton } from "../components/ListenLaterButton";
 import { referenceSource } from "../library/sources";
 import { AlbumDspSettings } from "../components/AlbumDspSettings";
 import { supportsAlbumVisibility } from "../library/album-visibility";
@@ -93,7 +94,14 @@ export function AlbumPage(props: {
           <CoverPreview album={props.album} onClose={() => setEnlarged(false)} />
         </Show>
         <div class="detail-hero-text">
-          <p class="eyebrow">{props.album.compilation ? "COMPILATION" : "ALBUM"}</p>
+          <div class="album-eyebrow-row">
+            <p class="eyebrow">{props.album.compilation ? "COMPILATION" : "ALBUM"}</p>
+            <ListenLaterButton
+              reference={props.album.reference}
+              title={props.album.title}
+              placement="header"
+            />
+          </div>
           <div class="detail-title">
             <h1>{props.album.title}</h1>
             <SourceBadge reference={props.album.reference} />
@@ -126,13 +134,16 @@ export function AlbumPage(props: {
             onGenres={props.onGenres}
             onCountry={props.onCountry}
           />
-          <CoverPlay
-            detail
-            append="badge"
-            reference={props.album.reference}
-            title={props.album.title}
-            label={t("Lire l’album")}
-          />
+          <div class="album-primary-actions">
+            <CoverPlay
+              detail
+              append="badge"
+              reference={props.album.reference}
+              title={props.album.title}
+              label={t("Lire l’album")}
+            />
+            <AlbumBookletActions reference={props.album.reference} />
+          </div>
         </div>
       </div>
       <AnnotationPanel reference={props.album.reference} kind="album" />
@@ -146,7 +157,6 @@ export function AlbumPage(props: {
             />
           </div>
           <div class="detail-export-actions">
-            <AlbumBookletActions reference={props.album.reference} />
             <AlbumIntegrity
               busy={integrity.busy()}
               cancellable={integrity.canCancel()}

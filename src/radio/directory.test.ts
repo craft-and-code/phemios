@@ -82,3 +82,17 @@ it("refuses protocol-only and retired relay literals while preserving public any
   for (const host of ["192.0.0.9", "192.0.0.10"])
     expect(streamUrl(`https://${host}/audio`)).toBe(`https://${host}/audio`);
 });
+
+it("keeps only public logo metadata and leaves stations without a logo usable", () => {
+  expect(
+    parseStations([{ ...station, favicon: "https://radio.example.org/icon.png" }]).stations[0]!
+      .image,
+  ).toBe("https://radio.example.org/icon.png");
+  for (const favicon of [
+    "",
+    "file:///private/icon.png",
+    "http://127.0.0.1/icon.png",
+    "https://user:password@example.org/icon.png",
+  ])
+    expect(parseStations([{ ...station, favicon }]).stations[0]!.image).toBeUndefined();
+});

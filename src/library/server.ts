@@ -1,3 +1,4 @@
+import { parseAlbumFormats } from "./album-format";
 import { parseParentalPolicy, type ParentalPolicy } from "./parental-controls";
 import { t } from "../i18n";
 import { parseCatalogTrack, type CatalogTrack } from "./track-page";
@@ -143,6 +144,9 @@ export function parseSnapshot(value: unknown): Snapshot {
     if (row.added_at != null && (!Number.isSafeInteger(row.added_at) || Number(row.added_at) < 0))
       throw new Error(t("Date d’ajout Aède invalide."));
     return {
+      ...(row.audio_formats === undefined
+        ? {}
+        : { audioFormats: parseAlbumFormats(row.audio_formats) }),
       addedAt: row.added_at == null ? null : Number(row.added_at),
       reference: string(row.reference),
       artist: row.artist === null ? null : string(row.artist),

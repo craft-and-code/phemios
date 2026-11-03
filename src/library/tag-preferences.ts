@@ -1,5 +1,6 @@
 import type { SourceId } from "./sources";
 import { createSignal } from "solid-js";
+import { commitTags, compareTags } from "./tags";
 import { normalizeName } from "./filtering";
 import { t } from "../i18n";
 import type { AccountSession } from "./server";
@@ -7,6 +8,7 @@ type Store = Pick<Storage, "getItem" | "setItem">;
 interface Entry {
   scope: string;
   tags: string[];
+  order?: string[];
 }
 const key = "phemios.tag-suggestions.v1";
 const scope = (session: AccountSession, source: SourceId) =>
@@ -29,7 +31,16 @@ export function readTagPreferences(storage: Pick<Storage, "getItem">): Entry[] {
         typeof row.scope !== "string" ||
         !Array.isArray(row.tags) ||
         row.tags.length > 4096 ||
-        row.tags.some((tag: unknown) => typeof tag !== "string" || !tag.trim() || tag.length > 256),
+        row.tags.some(
+          (tag: unknown) => typeof tag !== "string" || !tag.trim() || tag.length > 256,
+        ) ||
+        (row.order !== undefined &&
+          (!Array.isArray(row.order) ||
+            row.order.length > 4096 ||
+            row.order.some(
+              (tag: unknown) => typeof tag !== "string" || !tag.trim() || tag.length > 256,
+            ) ||
+            new Set(row.order.map(normalizeName)).size !== row.order.length)),
     )
   )
     throw new Error(t("Préférences de tags illisibles."));
@@ -57,7 +68,8 @@ export function setTagExcluded(
     );
   if (excluded) tags.push(tag.trim());
   const next = entries.filter((row) => row.scope !== id);
-  if (tags.length) next.push({ scope: id, tags });
+  const previous = entries.find((row) => row.scope === id);
+  if (tags.length || previous?.order?.length) next.push({ ...previous, scope: id, tags });
   const encoded = JSON.stringify(next);
   readTagPreferences({ getItem: () => encoded });
   storage.setItem(key, encoded);
@@ -79,7 +91,7 @@ export function rememberEnteredTags(
         ? { ...row, tags: row.tags.filter((tag) => !entered.has(normalizeName(tag))) }
         : row,
     )
-    .filter((row) => row.tags.length);
+    .filter((row) => row.tags.length || row.order?.length);
   storage.setItem(key, JSON.stringify(next));
   return next;
 }
@@ -90,7 +102,36 @@ export function suggestionVocabulary(
   source: SourceId = "server",
 ): string[] {
   const excluded = new Set(excludedTags(entries, session, source).map(normalizeName));
-  return vocabulary.filter((tag) => !excluded.has(normalizeName(tag)));
+  const order = session
+    ? (entries.find((row) => row.scope === scope(session, source))?.order ?? [])
+    : [];
+  const ranks = new Map(order.map((tag, index) => [normalizeName(tag), index]));
+  return vocabulary
+    .filter((tag) => !excluded.has(normalizeName(tag)))
+    .sort(
+      (a, b) =>
+        (ranks.get(normalizeName(a)) ?? Number.MAX_SAFE_INTEGER) -
+          (ranks.get(normalizeName(b)) ?? Number.MAX_SAFE_INTEGER) || compareTags(a, b),
+    );
+}
+/** Reorder the visible vocabulary without dropping retained tags absent from a partial annotation cache. */
+export function setTagOrder(
+  storage: Store,
+  session: AccountSession,
+  order: readonly string[],
+  source: SourceId = "server",
+): Entry[] {
+  const entries = readTagPreferences(storage),
+    id = scope(session, source),
+    previous = entries.find((row) => row.scope === id);
+  const visible = commitTags(order, "");
+  const retained = commitTags([...visible, ...(previous?.order ?? [])], "");
+  const next = entries.filter((row) => row.scope !== id);
+  next.push({ ...previous, scope: id, tags: previous?.tags ?? [], order: retained });
+  const encoded = JSON.stringify(next);
+  readTagPreferences({ getItem: () => encoded });
+  storage.setItem(key, encoded);
+  return next;
 }
 /** Failed storage writes leave the previous confirmed vocabulary intact. */
 export function createTagPreferences(storage: Store = localStorage) {
@@ -104,6 +145,14 @@ export function createTagPreferences(storage: Store = localStorage) {
   return {
     entries,
     error,
+    order: (session: AccountSession, tags: readonly string[], source: SourceId = "server") => {
+      try {
+        setEntries(setTagOrder(storage, session, tags, source));
+        setError("");
+      } catch (failure) {
+        setError(String(failure));
+      }
+    },
     remember: (session: AccountSession, tags: readonly string[], source: SourceId = "server") => {
       try {
         setEntries(rememberEnteredTags(storage, session, tags, source));

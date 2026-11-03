@@ -125,10 +125,30 @@ export class WebSession {
         credentials: "omit",
         redirect: "error",
         cache: "no-store",
+        ...(method === "POST" && path === "/api/me/v1/external-listening"
+          ? { keepalive: true }
+          : {}),
         signal: combined,
       });
       combined.throwIfAborted();
-      if (!response.ok) throw new Error(`Aède : requête refusée (${response.status}).`);
+      if (!response.ok) {
+        if (
+          response.status === 403 &&
+          ["/api/me/v1/folders", "/api/me/v1/folders/content"].includes(path)
+        ) {
+          const bytes = await boundedBody(response, 16 * 1024);
+          combined.throwIfAborted();
+          let code: unknown;
+          try {
+            code = JSON.parse(new TextDecoder().decode(bytes))?.error?.code;
+          } catch {
+            /* Unknown errors keep the generic status. */
+          }
+          if (code === "library_folder_denied")
+            throw new Error("Accès au dossier ou au fichier refusé. Vérifiez ses droits d’accès.");
+        }
+        throw new Error(`Aède : requête refusée (${response.status}).`);
+      }
       const bytes = await boundedBody(response, media ? 64 * 1024 * 1024 : 16 * 1024 * 1024);
       combined.throwIfAborted();
       if (generation !== this.generation || account !== this.account)

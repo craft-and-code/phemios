@@ -18,6 +18,7 @@ import type { BiographyReturn } from "./library/biography-navigation";
 import { CatalogSearch } from "./components/CatalogSearch";
 import { searchContext } from "./navigation/search-context";
 import { AlbumCount } from "./components/AlbumCount";
+import { HomeHeaderAvatar } from "./components/HomeHeaderAvatar";
 import { BrandWordmark } from "./components/BrandWordmark";
 import { parentalRouteAllowed } from "./library/parental-route";
 import { EmptyState } from "./components/EmptyState";
@@ -175,6 +176,16 @@ function AppContent() {
   );
   const filters = scopedFilters.value,
     setFilters = scopedFilters.set;
+  function browseGenres(genres: readonly string[]) {
+    scopedFilters.select("genres", {
+      mode: "none",
+      query: "",
+      countries: [],
+      genre: undefined,
+      genres,
+    });
+    navigation.navigate("#/genres", { resetScroll: true });
+  }
   function browseAlbumYear(year: number) {
     scopedFilters.select("albums", selectAlbumYear(filters(), year));
     navigation.navigate("#/albums", { resetScroll: true });
@@ -412,7 +423,7 @@ function AppContent() {
         >
           <Icon name="menu" />
         </button>
-        <a class="wordmark" href="#/artists">
+        <a class="wordmark" href="#/home" aria-label={t("Accueil")}>
           <BrandWordmark />
         </a>
         <CatalogSearch
@@ -450,6 +461,7 @@ function AppContent() {
           />
           <Icon name="gear" />
         </a>
+        <HomeHeaderAvatar active={current().kind === "section" && section() === "home"} />
       </header>
       <Show when={sidebar()}>
         <aside class="sidebar" aria-label={t("Navigation principale")}>
@@ -804,6 +816,7 @@ function AppContent() {
                                     collectionRead={collectionRead}
                                     albumCatalog={albumCatalog}
                                     compact={compact()}
+                                    onHomeGenre={(genre) => browseGenres([genre])}
                                     section={section()}
                                     query={
                                       route.kind === "section" && route.collectionMenu
@@ -899,16 +912,7 @@ function AppContent() {
                         artist={artist()}
                         onYear={browseAlbumYear}
                         compact={compact() && section() !== "artists"}
-                        onGenres={(genres) => {
-                          scopedFilters.select("genres", {
-                            mode: "none",
-                            query: "",
-                            countries: [],
-                            genre: undefined,
-                            genres,
-                          });
-                          navigation.navigate("#/genres", { resetScroll: true });
-                        }}
+                        onGenres={browseGenres}
                         onCountry={(country) => {
                           scopedFilters.select("countries", {
                             mode: "none",
@@ -931,16 +935,7 @@ function AppContent() {
                     {(album) => (
                       <AlbumPage
                         album={album()}
-                        onGenres={(genres) => {
-                          scopedFilters.select("genres", {
-                            mode: "none",
-                            query: "",
-                            countries: [],
-                            genre: undefined,
-                            genres,
-                          });
-                          navigation.navigate("#/genres", { resetScroll: true });
-                        }}
+                        onGenres={browseGenres}
                         onCountry={(country) => {
                           scopedFilters.select("countries", {
                             mode: "none",
@@ -962,16 +957,7 @@ function AppContent() {
                     reference={(route as { reference: string }).reference}
                     onTitle={setLabelTitle}
                     onYear={browseAlbumYear}
-                    onGenres={(genres) => {
-                      scopedFilters.select("genres", {
-                        mode: "none",
-                        query: "",
-                        countries: [],
-                        genre: undefined,
-                        genres,
-                      });
-                      navigation.navigate("#/genres", { resetScroll: true });
-                    }}
+                    onGenres={browseGenres}
                   />
                 </Show>
                 <Show when={route.kind === "track"}>

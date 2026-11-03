@@ -1,0 +1,284 @@
+.home-weather {
+  position: relative;
+  min-height: 165px;
+}
+.home-weather-copy {
+  position: relative;
+  z-index: 1;
+  min-height: 110px;
+  padding-top: 4px;
+  padding-right: 110px;
+}
+.home-weather-temperature {
+  font-weight: 400;
+  font-size: 40px;
+  line-height: 1;
+  letter-spacing: -2px;
+}
+.home-weather h3 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.home-weather p {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.home-weather small {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  margin-top: 5px;
+}
+.home-weather-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.home-weather-actions .phemios-button {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  justify-content: center;
+  padding: 10px 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.home-weather-actions svg {
+  width: 13px;
+  height: 13px;
+}
+.home-weather-scene {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 130px;
+  height: 130px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.home-weather-orb {
+  position: absolute;
+  top: 22px;
+  left: 44px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 40px color-mix(in srgb, var(--accent) 18%, transparent);
+  animation: home-weather-breathe 7s ease-in-out infinite alternate;
+}
+.home-weather-orb::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  border-radius: 50%;
+}
+.home-weather-cloud {
+  display: none;
+  position: absolute;
+  top: 55px;
+  left: 38px;
+  width: 72px;
+  height: 24px;
+  border-radius: 25px;
+  background: color-mix(in srgb, var(--text) 70%, var(--surface));
+  animation: home-weather-drift 8s ease-in-out infinite alternate;
+}
+.home-weather-cloud::before,
+.home-weather-cloud::after {
+  content: "";
+  position: absolute;
+  bottom: 7px;
+  left: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: inherit;
+}
+.home-weather-cloud::after {
+  left: 35px;
+  width: 25px;
+  height: 25px;
+}
+.home-weather-cloud-back {
+  top: 40px;
+  left: 6px;
+  opacity: 0.5;
+  transform: scale(0.7);
+  animation-delay: -3s;
+}
+.home-weather-clouds .home-weather-cloud,
+.home-weather-rain .home-weather-cloud,
+.home-weather-snow .home-weather-cloud,
+.home-weather-storm .home-weather-cloud {
+  display: block;
+}
+.home-weather-rain .home-weather-orb,
+.home-weather-snow .home-weather-orb,
+.home-weather-storm .home-weather-orb,
+.home-weather-fog .home-weather-orb {
+  opacity: 0.12;
+}
+.home-weather-particles {
+  display: none;
+  position: absolute;
+  inset: 76px 20px 0;
+}
+.home-weather-rain .home-weather-particles,
+.home-weather-snow .home-weather-particles,
+.home-weather-storm .home-weather-particles {
+  display: block;
+}
+.home-weather-particles i {
+  position: absolute;
+  left: calc(var(--weather-particle) * 8%);
+  top: -10px;
+  width: 1px;
+  height: 12px;
+  background: var(--text);
+  opacity: 0.5;
+  animation: home-weather-rain 1.3s linear infinite;
+  animation-delay: calc(var(--weather-particle) * -0.19s);
+}
+.home-weather-snow .home-weather-particles i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  animation: home-weather-snow 4s linear infinite;
+  animation-delay: calc(var(--weather-particle) * -0.43s);
+}
+.home-weather-storm .home-weather-cloud {
+  animation: home-weather-storm 6s ease-in-out infinite;
+}
+.home-weather-fog-bands {
+  display: none;
+}
+.home-weather-fog .home-weather-fog-bands {
+  display: block;
+  position: absolute;
+  inset: 32px 16px;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 13px,
+    color-mix(in srgb, var(--text) 23%, transparent) 13px,
+    color-mix(in srgb, var(--text) 23%, transparent) 17px
+  );
+  border-radius: 30%;
+  animation: home-weather-drift 7s ease-in-out infinite alternate;
+}
+.home-weather-night .home-weather-orb {
+  background: var(--text);
+  box-shadow: none;
+}
+.home-weather-night .home-weather-orb::after {
+  inset: -3px -3px 13px 13px;
+  background: var(--surface);
+  border: 0;
+}
+@keyframes home-weather-breathe {
+  to {
+    transform: scale(1.06);
+  }
+}
+@keyframes home-weather-drift {
+  to {
+    translate: 7px -2px;
+  }
+}
+@keyframes home-weather-rain {
+  to {
+    transform: translate(-10px, 70px);
+    opacity: 0;
+  }
+}
+@keyframes home-weather-snow {
+  to {
+    transform: translate(14px, 70px);
+    opacity: 0;
+  }
+}
+@keyframes home-weather-storm {
+  0%,
+  90%,
+  100% {
+    opacity: 0.7;
+  }
+  93% {
+    opacity: 1;
+  }
+  96% {
+    opacity: 0.7;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-weather-scene *,
+  .home-weather-scene *::after {
+    animation: none !important;
+  }
+}
+
+.home-weather-paused *,
+.home-weather-paused *::after {
+  animation-play-state: paused;
+}
+
+.home-weather-forecast {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  position: relative;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.home-weather-forecast > div {
+  display: grid;
+  gap: 5px;
+  text-align: center;
+}
+.home-weather-forecast span,
+.home-weather-forecast small {
+  font-size: 9px;
+  color: var(--muted);
+}
+.home-weather-forecast strong {
+  font-size: 10px;
+  font-weight: 500;
+}
+.home-weather .home-weather-attribution {
+  font-size: 8px;
+  margin-top: 12px;
+}
+
+.home-weather {
+  container-type: inline-size;
+}
+.home-weather h3 {
+  overflow-wrap: anywhere;
+}
+@container (max-width: 270px) {
+  .home-weather-actions .phemios-button {
+    font-size: 10px;
+    gap: 5px;
+    padding-inline: 4px;
+  }
+  .home-weather-actions .phemios-button:first-child {
+    flex: 1.2;
+  }
+}
+
+.home-weather-forecast > div {
+  min-width: 0;
+}
+.home-weather-forecast :is(span, strong, small) {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

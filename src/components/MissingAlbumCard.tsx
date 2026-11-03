@@ -93,7 +93,7 @@ export function MissingAlbumCard(props: { album: MissingAlbum }) {
         </Show>
       </div>
       <div class="missing-album-title">
-        <strong>{props.album.title}</strong>
+        <strong title={props.album.title}>{props.album.title}</strong>
         <small>
           {props.album.artist_name} · {props.album.year ?? t("Année inconnue")}{" "}
           <SourceBadge reference={props.album.artist} />

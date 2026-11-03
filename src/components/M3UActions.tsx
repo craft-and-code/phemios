@@ -3,10 +3,11 @@ import { t } from "../i18n";
 import { Icon } from "./Icon";
 import { ActivityGlyph } from "./ActivityGlyph";
 import { DownloadButton } from "./DownloadButton";
-/** Both stable album actions remain visible; existence permits download and prevents redundant publication. */
+/** Keep stable album actions while allowing explicit regeneration after inclusion changes. */
 export function M3UActions(props: {
   available: boolean;
   canCreate: boolean;
+  canUpdate?: boolean;
   enabled: boolean;
   busy: boolean;
   identity: unknown;
@@ -18,9 +19,19 @@ export function M3UActions(props: {
       <button
         type="button"
         class="icon-button quiet"
-        aria-label={t("Enregistrer le M3U sur Aède")}
-        title={t("Enregistrer le M3U sur Aède")}
-        disabled={!props.enabled || !props.canCreate || props.available || props.busy}
+        aria-label={t(
+          props.available && props.canUpdate
+            ? "Mettre à jour le M3U sur Aède"
+            : "Enregistrer le M3U sur Aède",
+        )}
+        title={t(
+          props.available && props.canUpdate
+            ? "Mettre à jour le M3U sur Aède"
+            : "Enregistrer le M3U sur Aède",
+        )}
+        disabled={
+          !props.enabled || props.busy || (props.available ? !props.canUpdate : !props.canCreate)
+        }
         onClick={props.onCreate}
       >
         <Show when={props.busy && !props.available} fallback={<Icon name="playlist" />}>

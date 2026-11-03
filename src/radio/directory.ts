@@ -2,6 +2,7 @@ import { t } from "../i18n";
 import { publicMediaAddress } from "../platform/public-media-address";
 export interface Station {
   uuid: string;
+  image?: string;
   name: string;
   country: string;
   countryCode?: string;
@@ -35,6 +36,9 @@ export function parseStations(value: unknown) {
       throw new Error(t("Station radio invalide."));
     return {
       uuid,
+      ...(publicMediaAddress(row.favicon, 2048)
+        ? { image: publicMediaAddress(row.favicon, 2048)!.href }
+        : {}),
       name: text("name"),
       ...(typeof row.countrycode === "string" && /^[A-Z]{2}$/.test(row.countrycode)
         ? { countryCode: row.countrycode }

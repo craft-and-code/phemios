@@ -1,3 +1,6 @@
+import { loadRadioLogo } from "../radio/logo-provider";
+import { RadioStationDisplay } from "../components/RadioStationDisplay";
+import { StationLogo } from "../components/StationLogo";
 import { webEnabled } from "../web/runtime";
 import { createRadioDialTransport } from "../radio/dial-transport";
 import { RadioWave } from "../components/RadioWave";
@@ -188,6 +191,7 @@ export function RadioPage(props: { query: string }) {
         />
         <Show when={library.session()}>
           <RadioFavourites
+            loadLogo={loadRadioLogo}
             favourites={favourites}
             play={(station) => void radio.start(station)}
             busy={radio.status() === "connecting"}
@@ -252,20 +256,11 @@ export function RadioPage(props: { query: string }) {
         </Show>
         <Show when={stations().length}>
           <div class="radio-tuner">
-            <div class="radio-display">
-              <Icon name="radio" />
-              <div>
-                <small>
-                  {t("RADIO INTERNET · STATION")}{" "}
-                  {String(offset() + selected() + 1).padStart(2, "0")}
-                </small>
-                <strong>{chosen()?.name}</strong>
-                <span>
-                  {countryName(chosen()?.countryCode, chosen()?.country ?? null)} ·{" "}
-                  {chosen()?.codec || t("Format inconnu")}
-                  {chosen()?.bitrate ? ` · ${chosen()?.bitrate} kbit/s` : ""}
-                </span>
-              </div>
+            <RadioStationDisplay
+              station={chosen()}
+              position={offset() + selected() + 1}
+              loadLogo={loadRadioLogo}
+            >
               <Show when={chosen()}>
                 {(station) => (
                   <button
@@ -296,7 +291,7 @@ export function RadioPage(props: { query: string }) {
               >
                 <Icon name={dialTransport.stopping() ? "stop" : "play"} />
               </button>
-            </div>
+            </RadioStationDisplay>
             <div class="radio-dial">
               <svg class="radio-scale" viewBox="0 0 900 120" aria-hidden="true">
                 <RadioWave
@@ -370,9 +365,7 @@ export function RadioPage(props: { query: string }) {
                     aria-pressed={selected() === i()}
                     onClick={() => tuner.choose(i())}
                   >
-                    <span class="radio-station-number">
-                      {String(offset() + i() + 1).padStart(2, "0")}
-                    </span>
+                    <StationLogo uuid={station.uuid} image={station.image} load={loadRadioLogo} />
                     <span>
                       <strong>{station.name}</strong>
                       <small>

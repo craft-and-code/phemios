@@ -7,7 +7,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   const values = new Map<string, string>();
   vi.stubGlobal("window", new EventTarget());
-  vi.stubGlobal("document", { documentElement: { style: { setProperty: vi.fn() } } });
+  vi.stubGlobal(
+    "document",
+    Object.assign(new EventTarget(), { documentElement: { style: { setProperty: vi.fn() } } }),
+  );
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => values.set(key, value),

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { commitTags, completeTagDraft, tagSuggestions, tagVocabulary } from "./tags";
+import { commitTags, commitTagSuggestion, tagSuggestions, tagVocabulary } from "./tags";
 import type { Annotation } from "./server";
 it("commits Enter-confirmed comma-separated input as trimmed distinct tokens without empty pills", () => {
   expect(commitTags(["music"], " Music, live ,, jazz ")).toEqual(["music", "live", "jazz"]);
@@ -30,8 +30,13 @@ it("bounds suggestions and preserves entered/saved spelling", () => {
   expect(commitTags(["Rock"], "rock")).toEqual(["Rock"]);
 });
 it("completes the final comma-separated fragment without losing pending earlier tags", () => {
-  expect(completeTagDraft("music, li", "live")).toBe("music,live");
-  expect(commitTags([], completeTagDraft("music, li", "live"))).toEqual(["music", "live"]);
+  expect(commitTagSuggestion([], "music, li", "live")).toEqual(["music", "live"]);
+  expect(commitTagSuggestion(["music"], "music, li", "live")).toEqual(["music", "live"]);
   expect(tagSuggestions(["music", "live"], "music, li", [])).toEqual(["live"]);
   expect(tagSuggestions(["music", "live"], "music, mu", [])).toEqual([]);
+});
+
+it("keeps a saved comma-containing label atomic while committing earlier draft fragments", () => {
+  expect(commitTagSuggestion([], "Jazz, Rh", "Rhythm, Blues")).toEqual(["Jazz", "Rhythm, Blues"]);
+  expect(commitTagSuggestion(["Rhythm, Blues"], "rh", "Rhythm, Blues")).toEqual(["Rhythm, Blues"]);
 });

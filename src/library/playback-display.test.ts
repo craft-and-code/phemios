@@ -82,3 +82,12 @@ it("keeps current track metadata authoritative after another album is added", ()
   for (const status of ["playing", "paused"] as const)
     expect(playbackDisplay(current, { status, reference: current.reference }, queue)).toBe(current);
 });
+
+it("labels a restored stopped selection as ready to resume instead of asking for another album", async () => {
+  const { playbackStatusLabel } = await import("./playback-display");
+  expect(playbackStatusLabel({ ...idlePlayback, position_ms: 42000 }, true)).toBe(
+    "Prêt à reprendre",
+  );
+  expect(playbackStatusLabel(idlePlayback, true)).toBe("Prêt à lire");
+  expect(playbackStatusLabel(idlePlayback, false)).toBe("Choisissez un album ou une piste.");
+});

@@ -231,3 +231,8 @@ it("loads composer album markers through the shared account state and removes th
   await tick();
   expect(request).not.toHaveBeenCalled();
 });
+
+it("enables genre completion markers through the same eligibility policy as albums", () => {
+  expect(albumListeningCatalog("genres")).toBe(true);
+  expect(albumListeningCatalog("artists")).toBe(false);
+});

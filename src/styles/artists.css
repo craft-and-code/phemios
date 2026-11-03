@@ -296,8 +296,16 @@ main:has(> .artist-featured-library) > :not(.library-page) {
   background: transparent;
   opacity: 1;
 }
-.artist-presentation-discography .artist-presentation-play .cover-play.icon-button:hover {
+/* Artist Play and Listen later share one contrasting accent hover/focus treatment. */
+.artist-presentation button.play-action.icon-button:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--accent);
   border-color: var(--accent);
+  color: var(--accent-text);
+}
+.artist-presentation
+  button.play-action.icon-button:is(:hover, :focus-visible):not(:disabled)
+  > svg {
+  color: currentColor;
 }
 
 /* Editorial rows match the wide-photo reference while retaining independent album links. */

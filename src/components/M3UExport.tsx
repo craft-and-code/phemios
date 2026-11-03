@@ -78,7 +78,12 @@ export function M3UExport(props: {
     const action = state.begin();
     if (!action) return;
     try {
-      if (!action.scope.session || file() || lookup.current() !== null || lookup.loading()) return;
+      if (
+        !action.scope.session ||
+        (lookup.current() === undefined && !state.file()) ||
+        lookup.loading()
+      )
+        return;
       const saved = await saveLibraryM3U(action.scope.reference, props.title, action.current);
       if (saved) action.file({ ...saved, source: referenceSource(action.scope.reference) });
     } catch (failure) {
@@ -96,6 +101,7 @@ export function M3UExport(props: {
           !lookup.loading() &&
           scope().session?.account.role === "admin"
         }
+        canUpdate={!!file() && !lookup.loading() && scope().session?.account.role === "admin"}
         enabled={!!scope().session}
         busy={busy()}
         identity={downloadIdentity()}

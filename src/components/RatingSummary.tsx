@@ -1,9 +1,11 @@
+import { entityKindLabel } from "./entity-kind-label";
+import type { PersonalItemKind } from "../library/personal-items";
 import { Show } from "solid-js";
 import { t } from "../i18n";
-export type RatingKind = "album" | "track" | "artist";
+export type RatingKind = PersonalItemKind;
 /** Type and stars remain separated; unknown ratings never become zero stars. */
 export function RatingSummary(props: { kind: RatingKind; value?: number | null | undefined }) {
-  const kind = () => ({ album: t("Album"), track: t("Titre"), artist: t("Artiste") })[props.kind];
+  const kind = () => entityKindLabel(props.kind);
   const valid = () =>
     Number.isInteger(props.value) && (props.value ?? 0) >= 1 && (props.value ?? 0) <= 5;
   return (

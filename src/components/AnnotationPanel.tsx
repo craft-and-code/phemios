@@ -11,11 +11,12 @@ import { useLibrary } from "../library/context";
 import { createAnnotationRead } from "../library/annotation-read";
 import { annotationWriter, type AnnotationPatch } from "../library/annotation-writes";
 import { requestAede } from "../platform/desktop";
+import { createAnnotationTagWriter } from "../library/annotation-tag-writes";
 import { TagInput } from "./TagInput";
 import { tagVocabulary } from "../library/tags";
 import { NoteEditor } from "./NoteEditor";
 import { Icon } from "./Icon";
-/** Icons save their own fields immediately; notes/tags stay in an explicit draft. */
+/** Validated tags, stars and hearts save independently; rich notes retain their explicit draft. */
 export function AnnotationPanel(props: { reference: string; kind: "artist" | "album" | "track" }) {
   const library = useLibrary();
   const [editing, setEditing] = createSignal(false);
@@ -50,8 +51,16 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
     const current = () => !disposed && writer() === controller;
     const controller = annotationWriter({
       reference,
-      active: () => !!session && session === library.sessionFor(props.reference),
-      request: (patch) => requestAede("/api/me/v1/annotation", { ref: reference }, "PUT", patch),
+      active: () => !!session && session === library.sessionFor(reference),
+      request: (patch) =>
+        requestAede(
+          "/api/me/v1/annotation",
+          { ref: reference },
+          "PUT",
+          patch,
+          referenceSource(reference),
+          session,
+        ),
       publish: (saved) => library.updateAnnotation(reference, saved),
       pending: (count) => {
         if (current()) setPending(count);
@@ -129,6 +138,27 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
       setFailure(error instanceof Error ? error.message : t("Enregistrement impossible."));
     }
   }
+  const saveTags = createAnnotationTagWriter({
+    writer,
+    current,
+    saved: (value) => {
+      setTags(value);
+      setSavedTags(value);
+      setFailure("");
+      const session = library.sessionFor(props.reference);
+      if (session && enteredTags.length)
+        library.tagPreferences.remember(
+          session,
+          enteredTags.filter((tag) =>
+            value.some((saved) => normalizeName(saved) === normalizeName(tag)),
+          ),
+          referenceSource(props.reference),
+        );
+      enteredTags = [];
+      setMessage(t("Tags enregistrés dans votre compte Aède."));
+    },
+    failed: setFailure,
+  });
   async function saveNotes() {
     const held = writer(),
       currentNote = readNote(),
@@ -138,11 +168,12 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
     setFailure("");
     try {
       await held.write({
-        note: currentNote || null,
+        ...(!editorUnavailable() ? { note: currentNote || null } : {}),
         tags: currentTags,
       });
       if (current(held)) {
         setSavedNote(currentNote);
+        setTags(currentTags);
         setSavedTags(currentTags);
         const session = library.sessionFor(props.reference);
         if (session && enteredTags.length)
@@ -239,6 +270,7 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
             onClick={() => {
               enteredTags = [];
               setEditorUnavailable(true);
+              readNote = () => note();
               setEditing(true);
             }}
           >
@@ -291,11 +323,13 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
             library.sessionFor(props.reference),
             referenceSource(props.reference),
           )}
-          disabled={blocked()}
+          disabled={blocked() || savingNotes()}
           resetKey={`${library.sessionFor(props.reference)?.account.id ?? ""}:${props.reference}`}
           onChange={(value) => {
             setTags(value);
             setMessage("");
+            setFailure("");
+            void saveTags(value);
           }}
           onPending={setPendingTag}
           onRead={(read) => {
@@ -306,7 +340,7 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
           <NoteHeading />
           <NoteEditor
             value={note()}
-            disabled={blocked()}
+            disabled={blocked() || savingNotes()}
             onChange={(value) => {
               setNote(value);
               setMessage("");
@@ -320,7 +354,13 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
         <div class="annotation-edit-actions">
           <button
             class="primary"
-            disabled={blocked() || savingNotes() || editorUnavailable()}
+            disabled={
+              blocked() ||
+              savingNotes() ||
+              (editorUnavailable() &&
+                !pendingTag() &&
+                JSON.stringify(tags()) === JSON.stringify(savedTags()))
+            }
             onClick={saveNotes}
           >
             {t("Enregistrer les notes et tags")}{" "}

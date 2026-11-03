@@ -1,0 +1,31 @@
+.home-sleep-toggle.active {
+  color: var(--accent);
+}
+.home-sleep-countdown {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.home-sleep-dialog {
+  width: min(440px, calc(100vw - 32px));
+  box-sizing: border-box;
+}
+.home-sleep-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.home-sleep-custom {
+  display: flex;
+  gap: 8px;
+  margin: 6px 0 16px;
+}
+.home-sleep-custom input {
+  flex: 1;
+  min-width: 0;
+}
+.home-sleep-error {
+  font-size: 11px;
+  max-width: 160px;
+}

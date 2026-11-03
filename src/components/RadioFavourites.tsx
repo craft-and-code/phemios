@@ -1,3 +1,4 @@
+import { StationLogo } from "./StationLogo";
 import { Feedback } from "./Feedback";
 import { For, Show } from "solid-js";
 import { t, countryName } from "../i18n";
@@ -12,6 +13,7 @@ export function RadioFavourites(props: {
   >;
   play: (station: Station) => void;
   busy: boolean;
+  loadLogo?: ((uuid: string) => Promise<ArrayBuffer>) | undefined;
   writable: boolean;
 }) {
   return (
@@ -35,7 +37,7 @@ export function RadioFavourites(props: {
                   onClick={() => props.play(station)}
                   aria-label={t("Écouter {0}", station.name)}
                 >
-                  <Icon name="play" />
+                  <StationLogo uuid={station.uuid} image={station.image} load={props.loadLogo} />
                   <span>
                     <strong>{station.name}</strong>
                     <small>{countryName(station.countryCode, station.country)}</small>

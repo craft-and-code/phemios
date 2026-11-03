@@ -13,7 +13,12 @@ export interface RadioMedia {
   volume: (value: number) => void;
   play: () => Promise<void>;
   release: () => void;
-  callbacks: (playing: () => void, waiting: () => void, failure: () => void) => void;
+  callbacks: (
+    playing: () => void,
+    waiting: () => void,
+    failure: () => void,
+    inactive?: () => void,
+  ) => void;
 }
 /** Latest explicit selection owns the media; captured authorization binds its owner before preparation.
  * Admission remains immediately before play. Disposal closes media permanently; uninterrupted stalls share one deadline.
@@ -51,19 +56,27 @@ export function createRadioPlayback(
     media = undefined;
   }
   function stop() {
+    sleepLevel = 1;
     setRevision((value) => value + 1);
     release();
     setStation(undefined);
     setStatus("idle");
     setError("");
   }
+  let sleepLevel = 1;
+  const sleepGain = (factor: number) => {
+    sleepLevel = Math.max(0, Math.min(1, factor));
+    media?.volume(volume() * sleepLevel);
+  };
   function pause() {
+    sleepLevel = 1;
     if (!station()) return;
     setRevision((value) => value + 1);
     release();
     setStatus("paused");
   }
   async function start(selected: Station) {
+    sleepLevel = 1;
     if (!alive) return;
     setRevision((value) => value + 1);
     const inheritVolume = status() === "idle" || volumeRevision === 0 || inheritingVolume,
@@ -125,6 +138,9 @@ export function createRadioPlayback(
             ),
           );
         },
+        () => {
+          if (held === epoch && alive) pause();
+        },
       );
       audio.volume(volume());
       audio.source(url);
@@ -155,6 +171,7 @@ export function createRadioPlayback(
     }
   }
   function changeVolume(value: number, remember = true) {
+    sleepLevel = 1;
     if (!Number.isFinite(value) || value < 0 || value > 1) return;
     volumeRevision++;
     inheritingVolume = false;
@@ -168,6 +185,8 @@ export function createRadioPlayback(
     stop();
   });
   return {
+    sleepGain,
+    sleepIdentity: () => `${revision()}:${volumeRevision}`,
     station,
     sample(target: Float32Array<ArrayBuffer>) {
       target.fill(0);

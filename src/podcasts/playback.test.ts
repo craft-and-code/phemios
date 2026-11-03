@@ -1,6 +1,6 @@
 import { createRoot } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
-import { createPodcastPlayback, type PodcastMedia } from "./playback";
+import { createPodcastPlayback, browserPodcastMedia, type PodcastMedia } from "./playback";
 import { feed } from "./test-fixtures";
 afterEach(() => vi.useRealTimers());
 function fixture() {
@@ -388,3 +388,80 @@ it.each(["resolve", "reject"] as const)(
     });
   },
 );
+
+it("reports seek buffering through the existing media state and clears retired seek callbacks", () => {
+  const audios: TestAudio[] = [];
+  class TestAudio {
+    preload = "";
+    src = "";
+    volume = 1;
+    currentTime = 0;
+    duration = 100;
+    paused = false;
+    ended = false;
+    readyState = 4;
+    played = { length: 0, start: () => 0, end: () => 0 };
+    onplaying: (() => void) | null = null;
+    onpause: (() => void) | null = null;
+    onwaiting: (() => void) | null = null;
+    onended: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    ontimeupdate: (() => void) | null = null;
+    onloadedmetadata: (() => void) | null = null;
+    onseeking: (() => void) | null = null;
+    onseeked: (() => void) | null = null;
+    constructor() {
+      audios.push(this);
+    }
+    play() {
+      return Promise.resolve();
+    }
+    pause() {
+      this.paused = true;
+    }
+    removeAttribute() {}
+    load() {}
+  }
+  vi.stubGlobal("Audio", TestAudio);
+  try {
+    const media = browserPodcastMedia(),
+      states: string[] = [],
+      audio = audios[0]!;
+    media.callbacks(
+      (status) => states.push(status),
+      () => {},
+    );
+    audio.onplaying?.();
+    audio.onseeking?.();
+    audio.onseeked?.();
+    expect(states).toEqual(["playing", "connecting", "playing"]);
+    audio.paused = true;
+    audio.onpause?.();
+    expect(states.at(-1)).toBe("paused");
+    audio.onseeking?.();
+    audio.onseeked?.();
+    expect(states.at(-1)).toBe("connecting");
+    media.release();
+    expect(audio.onseeking).toBeNull();
+    expect(audio.onseeked).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("re-pauses an unexpected playing callback while explicit finite playback is paused", async () => {
+  await createRoot(async (dispose) => {
+    const f = fixture(),
+      player = createPodcastPlayback(
+        async () => {},
+        () => f.media,
+      );
+    await player.start(feed, feed.episodes[0]!);
+    player.pause();
+    vi.mocked(f.media.pause).mockClear();
+    f.change("playing");
+    expect(player.status()).toBe("paused");
+    expect(f.media.pause).toHaveBeenCalledOnce();
+    dispose();
+  });
+});

@@ -113,7 +113,7 @@ it("serializes independent preference writes and never sends queued changes to a
 });
 
 it("retains disabled and floating scenes and terminal bars through owner preferences", () => {
-  for (const scene of ["off", "floating"])
+  for (const scene of ["off", "floating", "dust"])
     expect(
       parseAccountSettings({
         values: { "phemios.visualizer": scene, "phemios.spectrum-style": "terminal" },

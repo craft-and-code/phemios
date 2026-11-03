@@ -1,4 +1,6 @@
-import { publicJson, publicText } from "./public-http";
+import { stationLogoAddresses } from "../radio/logo-addresses";
+import { radioLogoType } from "../radio/logo-loader";
+import { publicBytes, publicJson, publicText } from "./public-http";
 const seeds = ["https://de1.api.radio-browser.info", "https://nl1.api.radio-browser.info"];
 let mirrors = [...seeds].sort(() => Math.random() - 0.5),
   discovery: Promise<void> | undefined;
@@ -45,6 +47,37 @@ export async function webRadio(
     if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(uuid))
       throw new Error("Station invalide.");
     path = `/json/url/${uuid}`;
+  }
+  if (command === "radio_image") {
+    const uuid = String(args.uuid);
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(uuid))
+      throw Error("Station invalide.");
+    await discover(signal);
+    let failure: unknown;
+    let addresses: string[] = [];
+    for (const base of mirrors.slice(0, 3)) {
+      try {
+        const rows = await publicJson(`${base}/json/stations/byuuid/${uuid}`, signal);
+        const row = Array.isArray(rows) ? rows.find((row) => row.stationuuid === uuid) : undefined;
+        addresses = stationLogoAddresses(row);
+        if (!addresses.length) throw Error("Logo radio indisponible.");
+        break;
+      } catch (error) {
+        failure = error;
+        if (signal.aborted) throw error;
+      }
+    }
+    for (const address of addresses) {
+      try {
+        const bytes = await publicBytes(address, signal, 256 * 1024);
+        if (!radioLogoType(bytes.buffer)) throw Error("Logo radio illisible.");
+        return bytes.buffer;
+      } catch (error) {
+        failure = error;
+        if (signal.aborted) throw error;
+      }
+    }
+    throw failure ?? Error("Logo radio indisponible.");
   }
   await discover(signal);
   let failure: unknown;

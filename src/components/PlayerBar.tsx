@@ -1,3 +1,4 @@
+import { PlaybackModeSelect } from "./PlaybackModeSelect";
 import { PlayButton } from "../../packages/ui";
 import { webEnabled } from "../web/runtime";
 import { RefreshButton } from "./RefreshButton";
@@ -6,7 +7,7 @@ import { cdReference } from "../cd/model";
 import { DurationToggle } from "./DurationToggle";
 import { PlayerTransport } from "./PlayerTransport";
 import { playbackToggleAction, repeatDisabled } from "../navigation/contextual-play";
-import { playbackDisplay } from "../library/playback-display";
+import { playbackDisplay, playbackStatusLabel } from "../library/playback-display";
 import { playbackTransport } from "../library/playback-transport";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { WaveformSeek } from "./WaveformSeek";
@@ -43,19 +44,13 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
         ? false
         : state().volume === 0;
   const active = () => ["playing", "paused"].includes(state().status);
-  const timelineVisible = () => ["playing", "paused", "connecting"].includes(state().status);
+  const timelineVisible = () =>
+    ["playing", "paused", "connecting"].includes(state().status) ||
+    (state().status === "idle" && !!state().reference && !!displayed());
   const toggleAction = () => playbackToggleAction(state().status);
   const disabled = () => player.busy() || !active();
   const issue = () => t(player.error() || state().error || "");
-  const status = () =>
-    ({
-      idle: t("Choisissez un album ou une piste."),
-      connecting: t("Connexion du flux audio…"),
-      playing: t("Lecture"),
-      paused: t("En pause"),
-      ended: t("Fin de la sélection"),
-      error: t("Lecture interrompue"),
-    })[state().status];
+  const status = () => playbackStatusLabel(state(), !!displayed());
   return (
     <footer class="player-bar" aria-label={t("Lecture")}>
       <div class="now-playing">
@@ -112,7 +107,7 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
               {(row) => <PlayingFavourite reference={row().reference} />}
             </Show>
           </span>
-          <small>
+          <small class="playing-artist-line">
             <Show when={displayed()?.album?.artist} fallback={displayed()?.artist}>
               {(artist) => (
                 <a class="playing-artist-link" href={`#/artist/${encodeURIComponent(artist())}`}>
@@ -331,41 +326,19 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
                 onRefresh={() => player.discover()}
               />
             </div>
-            <label>
-              {t("Mode de lecture")}{" "}
-              <ChoiceSelect
-                label={t("Mode de lecture")}
-                disabled={
-                  webEnabled() ||
-                  !player.ready() ||
-                  player.busy() ||
-                  player.device() === "@hqplayer" ||
-                  player.isCd()
-                }
-                value={
-                  player.isCd()
-                    ? "without-effects"
-                    : player.device() === "@hqplayer"
-                      ? "hqplayer"
-                      : player.policy()
-                }
-                onChange={(value) => void player.choosePolicy(value)}
-                options={[
-                  { value: "hqplayer", label: t("Traitement HQPlayer"), disabled: true },
-                  { value: "without-effects", label: t("Sans DSP") },
-                  {
-                    value: "dop",
-                    label: t("DSD via DoP · DAC compatible requis"),
-                    disabled: webEnabled(),
-                  },
-                  { value: "dsp", label: t("DSP · normalisation album"), disabled: webEnabled() },
-                  {
-                    value: "bit-perfect",
-                    label: t("PCM entier · sortie native dédiée"),
-                  },
-                ]}
-              />
-            </label>
+            <PlaybackModeSelect
+              policy={player.policy()}
+              busy={player.busy()}
+              web={webEnabled()}
+              cd={player.isCd()}
+              hq={player.device() === "@hqplayer"}
+              hqAvailable={player.outputs().some((output) => output.id === "@hqplayer")}
+              onSetupHq={() => {
+                window.location.hash = "#/settings/playback";
+              }}
+              onChange={(value) => void player.chooseMode(value)}
+            />
+
             <Show
               when={
                 !direct() &&

@@ -1,3 +1,5 @@
+import { parseWindowPlacement } from "./window-placement-model";
+import { parseHomeSettings } from "../home/settings";
 import { parseAudioPreferences } from "./audio-preferences";
 import { parseShortcuts } from "../navigation/shortcuts-policy";
 import { readPreferences, applyPreferences } from "./preferences";
@@ -39,6 +41,8 @@ export function parseAccountSettings(raw: unknown): Record<string, unknown> {
       if (JSON.stringify(value).length > 8192)
         throw new Error(t("Préférences de compte invalides."));
       const storage = { getItem: () => JSON.stringify(value), setItem: () => {} };
+      if (key === "phemios.window.v1") parseWindowPlacement(value);
+      if (key === "phemios.home.v1") parseHomeSettings(value);
       if (key === "phemios.appearance") readPreferences(storage);
       if (key === "phemios.navigation.v1") readMenuPreferences(storage);
       if (key === "phemios.tools.v1") readToolPreferences(storage);
@@ -51,7 +55,7 @@ export function parseAccountSettings(raw: unknown): Record<string, unknown> {
         throw new Error(t("Préférences de compte invalides."));
       if (
         key === "phemios.visualizer" &&
-        !["off", "sphere", "waves", "landscape", "floating"].includes(String(value))
+        !["off", "sphere", "waves", "landscape", "floating", "dust"].includes(String(value))
       )
         throw new Error(t("Préférences de compte invalides."));
       if (key === "phemios.spectrum-style" && !["gradient", "terminal"].includes(String(value)))
@@ -65,6 +69,7 @@ export function createSavedSettings(
   session: () => AccountSession | undefined,
   source: () => SourceId,
 ) {
+  const [ready, setReady] = createSignal(false);
   const [error, setError] = createSignal(""),
     [status, setStatus] = createSignal("");
   let generation = 0,
@@ -79,6 +84,7 @@ export function createSavedSettings(
     // Retired patches retain their own guards but must not delay this profile's first write.
     queue = Promise.resolve();
     loaded = false;
+    setReady(false);
     loading = !!identity;
     edited = new Map();
     setError("");
@@ -117,6 +123,7 @@ export function createSavedSettings(
         if (!replaceInterfaceProfile(projection, next)) return;
         applyPreferences(readPreferences(interfacePreferences));
         loaded = true;
+        setReady(true);
         loading = false;
         window.dispatchEvent(new Event("phemios-settings-loaded"));
         window.dispatchEvent(new Event("phemios-preferences"));
@@ -202,5 +209,14 @@ export function createSavedSettings(
     window.dispatchEvent(new Event("phemios-settings-loaded"));
     window.dispatchEvent(new Event("phemios-preferences"));
   });
-  return { error, status };
+  return {
+    error,
+    status,
+    ready,
+    async flush() {
+      await queue;
+      if (session() && (!loaded || error()))
+        throw Error(error() || t("Synchronisation des préférences indisponible."));
+    },
+  };
 }

@@ -1,0 +1,110 @@
+import { SleepTimerControl } from "./SleepTimerControl";
+import { createUniqueId, Show } from "solid-js";
+import { Icon } from "../Icon";
+import type { createListDrag } from "../list-drag";
+import { t } from "../../i18n";
+import type { HomeDashboardProps, HomeWidgetId } from "./types";
+import { homeWidgets } from "./widgets";
+import { WidgetContent, WidgetLimit } from "./WidgetContent";
+/** All cards share discoverable pointer/keyboard grips and visibility controls. */
+export function WidgetCard(props: {
+  id: HomeWidgetId;
+  host: HomeDashboardProps;
+  editing: boolean;
+  hidden: boolean;
+  drag: ReturnType<typeof createListDrag>;
+  hint: string;
+  onMove: (direction: -1 | 1) => void;
+  onEdge: (edge: "first" | "last") => void;
+  onToggleVisibility: () => void;
+}) {
+  const heading = createUniqueId(),
+    definition = () => homeWidgets.find((row) => row.id === props.id)!;
+  return (
+    <li
+      class={`home-widget home-widget-${props.id}`}
+      data-home-widget={props.id}
+      classList={{
+        "home-widget-hidden": props.hidden,
+        "home-widget-dragged": props.drag.dragged() === props.id,
+      }}
+    >
+      <section aria-labelledby={heading}>
+        <header class="home-widget-header">
+          <h2 id={heading}>
+            <Icon name={definition().icon} />
+            {t(definition().title)}
+          </h2>
+          <div class="home-widget-header-actions">
+            <Show when={!props.hidden}>
+              <WidgetLimit id={props.id} host={props.host} />
+              <Show when={props.id === "clock" && props.host.sleepTimer}>
+                {(timer) => <SleepTimerControl timer={timer()} />}
+              </Show>
+            </Show>
+            <Show when={props.editing}>
+              <div class="home-widget-move-actions">
+                <button
+                  type="button"
+                  class="icon-button quiet home-widget-grip"
+                  aria-label={t("Déplacer {0}", t(definition().title))}
+                  title={t("Glisser pour déplacer · flèches haut/bas au clavier")}
+                  aria-describedby={props.hint}
+                  disabled={props.host.busy}
+                  onPointerDown={(event) => props.drag.pointerDown(event, props.id)}
+                  onPointerMove={props.drag.pointerMove}
+                  onPointerUp={props.drag.pointerUp}
+                  onPointerCancel={props.drag.cancel}
+                  onLostPointerCapture={props.drag.cancel}
+                  onKeyDown={(event) => {
+                    if (
+                      ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight", "Home", "End"].includes(
+                        event.key,
+                      )
+                    ) {
+                      event.preventDefault();
+                      if (!props.host.busy) {
+                        if (event.key === "Home" || event.key === "End")
+                          props.onEdge(event.key === "Home" ? "first" : "last");
+                        else
+                          props.onMove(
+                            event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1,
+                          );
+                      }
+                    }
+                  }}
+                >
+                  <Icon name="grip" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-button quiet home-widget-visibility"
+                  aria-label={
+                    props.hidden
+                      ? t("Afficher {0}", t(definition().title))
+                      : t("Masquer {0}", t(definition().title))
+                  }
+                  title={
+                    props.hidden
+                      ? t("Afficher {0}", t(definition().title))
+                      : t("Masquer {0}", t(definition().title))
+                  }
+                  aria-pressed={!props.hidden}
+                  disabled={props.host.busy}
+                  onClick={props.onToggleVisibility}
+                >
+                  <Icon name={props.hidden ? "eye-off" : "eye"} />
+                </button>
+              </div>
+            </Show>
+          </div>
+        </header>
+        <div class="home-widget-content">
+          <Show when={!props.hidden} fallback={<p class="home-empty">{t("Widget masqué")}</p>}>
+            <WidgetContent id={props.id} host={props.host} />
+          </Show>
+        </div>
+      </section>
+    </li>
+  );
+}

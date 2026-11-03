@@ -48,6 +48,7 @@ export function menuHeading(id: Section): MenuItem {
       "statistics",
       "achievements",
       "encyclopedia",
+      "folders",
       "players",
     ].includes(id)
   )
@@ -107,6 +108,7 @@ function validate(raw: unknown): MenuPreferences {
   const validId = (id: unknown): id is LegacyMenuItem =>
     typeof id === "string" &&
     (id === "recent" ||
+      id === "achievements" ||
       ids().includes(id as Section) ||
       Object.hasOwn(headings, id) ||
       isCollectionMenuId(id) ||
@@ -134,7 +136,7 @@ function validate(raw: unknown): MenuPreferences {
   if (
     value.version === 1 &&
     [...value.order, ...value.hidden].some(
-      (id) => id !== "recent" && !ids().includes(id as Section),
+      (id) => id !== "recent" && id !== "achievements" && !ids().includes(id as Section),
     )
   )
     throw new Error(t("Configuration du menu illisible."));
@@ -187,7 +189,10 @@ function validate(raw: unknown): MenuPreferences {
     saved.splice(saved.indexOf("players"), 0, "achievements", "encyclopedia");
   }
   const priorTools = saved.filter(
-    (id) => ids().includes(id as Section) && menuHeading(id as Section) === "heading:tools",
+    (id) =>
+      id !== "folders" &&
+      (id === "achievements" || ids().includes(id as Section)) &&
+      menuHeading(id as Section) === "heading:tools",
   );
   if (
     value.version !== 4 &&
@@ -212,14 +217,18 @@ function validate(raw: unknown): MenuPreferences {
     saved.splice(saved.indexOf("concerts"), 0, "cd");
   if (!saved.includes("composers") && saved.includes("genres"))
     saved.splice(saved.indexOf("genres") + 1, 0, "composers");
+  if (!saved.includes("folders") && saved.includes("players"))
+    saved.splice(saved.indexOf("players"), 0, "folders");
   const oldDefault = ids().filter((id) => saved.includes(id));
   const untouched =
     value.version === 1 &&
     saved.length === oldDefault.length &&
     saved.every((id, index) => id === oldDefault[index]);
-  const order = addHeadings(
+  const order: MenuItem[] = addHeadings(
     untouched ? ids() : [...saved, ...ids().filter((id) => !saved.includes(id))],
-  );
+  ).filter((id) => id !== "achievements");
+  for (let index = hidden.length - 1; index >= 0; index--)
+    if (hidden[index] === "achievements") hidden.splice(index, 1);
   if (order.length > 96 || hidden.some((id) => !order.includes(id)))
     throw new Error(t("Configuration du menu illisible."));
   const labels: Partial<Record<MenuItem, string>> = {};
@@ -227,7 +236,7 @@ function validate(raw: unknown): MenuPreferences {
     if (!value.labels || typeof value.labels !== "object" || Array.isArray(value.labels))
       throw new Error(t("Configuration du menu illisible."));
     for (const [id, name] of Object.entries(value.labels)) {
-      if (id === "recent") continue;
+      if (id === "recent" || id === "achievements") continue;
       if (
         !order.includes(id as MenuItem) ||
         (id.startsWith("separator:") && value.version !== 9) ||

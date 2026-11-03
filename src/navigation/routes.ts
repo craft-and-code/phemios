@@ -1,6 +1,7 @@
 import { isCollectionMenuId, type CollectionMenuId } from "./collection-menu";
 import { t } from "../i18n";
 export type Section =
+  | "home"
   | "cd"
   | "concerts"
   | "encyclopedia"
@@ -26,12 +27,18 @@ export type Section =
   | "doctor"
   | "analysis"
   | "relations"
+  | "folders"
   | "players"
   | "statistics"
   | "settings"
   | "advanced-search";
 export type Route =
-  | { kind: "section"; section: Section; tab?: "services"; collectionMenu?: CollectionMenuId }
+  | {
+      kind: "section";
+      section: Section;
+      tab?: "services" | "playback" | "excluded-tracks";
+      collectionMenu?: CollectionMenuId;
+    }
   | { kind: "artist" | "album" | "track" | "label"; reference: string }
   | { kind: "not-found" };
 
@@ -57,28 +64,34 @@ export const sections: readonly { id: Section; label: string; symbol: string }[]
   { id: "concerts", label: t("Concerts"), symbol: "concerts" },
   { id: "relations", label: t("Relations"), symbol: "graph" },
   { id: "encyclopedia", label: t("Encyclopédie"), symbol: "book" },
-  { id: "achievements", label: t("Trophées"), symbol: "trophy" },
   { id: "doctor", label: "Diagnostic", symbol: "doctor" },
   { id: "analysis", label: t("Analyses"), symbol: "wave" },
   { id: "statistics", label: t("Statistiques"), symbol: "stats" },
+  { id: "folders", label: t("Dossiers"), symbol: "folder" },
   { id: "players", label: t("Lecteurs externes"), symbol: "drive" },
 ];
 
 /** Hash navigation works in native packaged assets without server rewrites. */
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, "");
-  if (!path) return { kind: "section", section: "artists" };
+  if (!path) return { kind: "section", section: "home" };
   if (path.startsWith("collection/")) {
     const id = `collection:${path.slice("collection/".length)}`;
     return isCollectionMenuId(id)
       ? { kind: "section", section: "collections", collectionMenu: id }
       : { kind: "not-found" };
   }
+  if (path === "achievements") return { kind: "section", section: "home" };
+  if (path === "home") return { kind: "section", section: "home" };
   if (path === "recent") return { kind: "section", section: "albums" };
   if (path === "playback") return { kind: "section", section: "playback" };
   if (path === "advanced-search") return { kind: "section", section: "advanced-search" };
   if (path === "settings/services")
     return { kind: "section", section: "settings", tab: "services" };
+  if (path === "settings/playback")
+    return { kind: "section", section: "settings", tab: "playback" };
+  if (path === "settings/excluded-tracks")
+    return { kind: "section", section: "settings", tab: "excluded-tracks" };
   if (path === "settings") return { kind: "section", section: "settings" };
   const section = sections.find((candidate) => candidate.id === path);
   if (section) return { kind: "section", section: section.id };
@@ -98,6 +111,7 @@ export function parseRoute(hash: string): Route {
 
 /** Result states use the same semantic glyph as their navigation section. */
 export function sectionIcon(section: Section): string {
+  if (section === "home") return "home";
   return sections.find((item) => item.id === section)?.symbol ?? "disc";
 }
 
@@ -108,7 +122,12 @@ export function artistCatalog(section: Section): boolean {
 
 /** Catalogue views that display the account-private album completion marker. */
 export function albumListeningCatalog(section: Section): boolean {
-  return section === "albums" || section === "compilations" || section === "composers";
+  return (
+    section === "albums" ||
+    section === "compilations" ||
+    section === "composers" ||
+    section === "genres"
+  );
 }
 
 /** Name an actual origin page; utilities have no sidebar item, and entity names stay untranslated. */
@@ -118,6 +137,7 @@ export function navigationLabel(
   detailName: (detail: Extract<Route, { reference: string }>) => string | undefined,
 ): string {
   if (route.kind === "section") {
+    if (route.section === "home") return t("Accueil");
     if (route.section === "playback") return t("Lecture");
     if (route.section === "advanced-search") return t("Recherche avancée");
     if (route.section === "settings") return t("Paramètres");

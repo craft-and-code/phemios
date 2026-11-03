@@ -1,0 +1,67 @@
+/* Paint the input locally: native checkbox accents vary across WebKit and system themes. */
+.album-track-include.phemios-checkbox-row {
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--album-track-hit-size, 50px);
+  height: var(--album-track-hit-size, 50px);
+  justify-content: center;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+/* Bound wrapped titles so widening the full-height square cannot amplify wrapping. */
+.track-heading:has(> .album-track-include) .track-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.album-track-include.phemios-checkbox-row > input[type="checkbox"] {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #3d454b;
+  border-radius: 3px;
+  background: #15191d;
+}
+.album-track-include.phemios-checkbox-row > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.album-track-checkbox-mark {
+  visibility: hidden;
+  display: flex;
+  color: #cfd6dc;
+}
+.album-track-checkbox-mark svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
+.album-track-include > input:checked + span .album-track-checkbox-mark {
+  visibility: visible;
+}
+.album-track-include > input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.album-track-include > input:disabled {
+  opacity: 0.5;
+}
+.album-track-include:has(> input:disabled) .album-track-checkbox-mark {
+  opacity: 0.5;
+}
+@media (forced-colors: active) {
+  .album-track-include.phemios-checkbox-row > input[type="checkbox"] {
+    appearance: auto;
+  }
+  .album-track-include .album-track-checkbox-mark {
+    display: none;
+  }
+}

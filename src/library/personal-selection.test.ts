@@ -1,0 +1,220 @@
+import { createRoot, createSignal } from "solid-js";
+import { expect, it, vi } from "vitest";
+import { createPersonalSelection } from "./personal-selection";
+import { createViewSession } from "../navigation/view-session";
+import type { AccountSession, Annotation } from "./server";
+import type { Album, Artist } from "./types";
+import type { PersonalTrackScope } from "./personal-tracks";
+const owner: AccountSession = {
+  server: "https://music.example",
+  account: { id: "listener", username: "listener", role: "user" },
+};
+const artist = (reference: string): Artist => ({
+  reference,
+  name: reference,
+  genre: "Jazz",
+  country: null,
+  biography: "",
+  artwork: false,
+});
+const album = (reference: string, artist: string): Album => ({
+  reference,
+  artist,
+  title: reference,
+  year: 2000,
+  compilation: false,
+  tags: [],
+});
+const annotation = (reference: string): Annotation => ({
+  reference,
+  loved: true,
+  rating: null,
+  note: null,
+  tags: [],
+});
+const page = (offset = 0, total = 1) => ({
+  offset,
+  limit: 50,
+  total,
+  scanned_at: 7,
+  items: Array.from({ length: Math.min(50, Math.max(0, total - offset)) }, (_, i) => ({
+    reference: `track:${offset + i}`,
+    title: `Track ${offset + i}`,
+    release: null,
+    album_title: null,
+    disc_no: null,
+    track_no: null,
+    album_position: null,
+    spectrum_available: false,
+    analysis_available: false,
+    duration_ms: null,
+    analyses: [],
+  })),
+});
+const settle = async () => {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+};
+it("combines the favourite identities with inherited principal albums and a private track-only query", async () => {
+  let dispose!: () => void;
+  const read = vi.fn(async (_scope: PersonalTrackScope, _offset: number) => page());
+  const rows = createRoot((end) => {
+    dispose = end;
+    const controls = createViewSession();
+    return createPersonalSelection(
+      {
+        source: () => "server",
+        session: () => owner,
+        trackSources: () => [{ source: "server", identity: "fixture", scannedAt: 7 }],
+        artists: () => [artist("artist:a"), artist("artist:b"), artist("artist:@phemios/local/a")],
+        albums: () => [
+          {
+            ...album("release:a", "artist:a"),
+            audioFormats: [{ container: "flac", codec: "flac", sample_rate: 44100, bit_depth: 16 }],
+          },
+          album("release:b", "artist:b"),
+        ],
+        annotations: {
+          "artist:a": annotation("artist:a"),
+          "release:b": annotation("release:b"),
+          "artist:@phemios/local/a": annotation("artist:@phemios/local/a"),
+        },
+      },
+      {
+        mode: "favourites",
+        query: () => "",
+        kind: controls.control("favouritesKind")[0],
+        minimum: () => 1,
+        maximum: () => 5,
+        reverse: () => false,
+      },
+      read,
+    );
+  });
+  try {
+    await settle();
+    expect(rows.artists().map((row) => row.reference)).toEqual(["artist:a"]);
+    expect(rows.albumItems().map((row) => row.reference)).toEqual(["release:a", "release:b"]);
+    expect(rows.trackItems().map((row) => row.reference)).toEqual(["track:0"]);
+    expect(rows.albumItems()[0]?.audioFormat).toBe("FLAC · 44,1 kHz / 16 bits");
+    expect(rows.count()).toBe(4);
+    expect(read.mock.calls[0]?.[0].expression).toBe("track.loved:true");
+    expect(read.mock.calls[0]?.[0].owner).toBe(owner);
+    expect(read.mock.calls[0]?.[0].source).toBe("server");
+  } finally {
+    dispose();
+  }
+});
+it("keeps a favourite track page during unrelated view/rating changes and refreshes when its heart changes", async () => {
+  let dispose!: () => void;
+  let total = 51;
+  const read = vi.fn(async (_scope: PersonalTrackScope, offset: number) => page(offset, total));
+  const host = createRoot((end) => {
+    dispose = end;
+    const controls = createViewSession(),
+      [annotations, setAnnotations] = createSignal<Record<string, Annotation>>({
+        "track:0": annotation("track:0"),
+      });
+    controls.control("favouritesKind")[1]("tracks");
+    const rows = createPersonalSelection(
+      {
+        source: () => "server",
+        session: () => owner,
+        trackSources: () => [{ source: "server", identity: "fixture", scannedAt: 7 }],
+        artists: () => [],
+        albums: () => [],
+        get annotations() {
+          return annotations();
+        },
+      },
+      {
+        mode: "favourites",
+        query: () => "",
+        kind: controls.control("favouritesKind")[0],
+        minimum: controls.control("ratedMinimum")[0],
+        maximum: controls.control("ratedMaximum")[0],
+        reverse: controls.control("favouritesReverse")[0],
+      },
+      read,
+    );
+    return { rows, controls, setAnnotations };
+  });
+  try {
+    await settle();
+    host.rows.tracks.setOffset(50);
+    await settle();
+    expect(host.rows.tracks.offset()).toBe(50);
+    host.controls.control("ratedMinimum")[1](4);
+    host.controls.control("ratedKind")[1]("artists");
+    host.controls.control("playbackQueue")[1](true);
+    host.setAnnotations({ "track:0": { ...annotation("track:0"), rating: 5 } });
+    await settle();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(host.rows.tracks.offset()).toBe(50);
+    total = 49;
+    host.setAnnotations({ "track:0": { ...annotation("track:0"), loved: false } });
+    await settle();
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(host.rows.tracks.offset()).toBe(0);
+    expect(host.rows.trackItems()).toHaveLength(49);
+  } finally {
+    dispose();
+  }
+});
+
+it("uses the same alphabetical artist/album order in Notes and Favourites without a hidden All reversal", async () => {
+  for (const mode of ["ratings", "favourites"] as const) {
+    let dispose!: () => void;
+    const host = createRoot((end) => {
+      dispose = end;
+      const [kind, setKind] = createSignal<import("./personal-items").PersonalKind>("all"),
+        [reverse, setReverse] = createSignal(false);
+      const values = Object.fromEntries(
+        ["artist:a", "artist:z", "release:a", "release:z"].map((ref) => [
+          ref,
+          { ...annotation(ref), rating: ref.endsWith(":a") ? 1 : 5 },
+        ]),
+      );
+      const rows = createPersonalSelection(
+        {
+          source: () => "server",
+          session: () => owner,
+          trackSources: () => [{ source: "server", identity: "fixture", scannedAt: 7 }],
+          artists: () => [artist("artist:z"), artist("artist:a")],
+          albums: () => [album("release:z", "artist:z"), album("release:a", "artist:a")],
+          annotations: values,
+        },
+        { mode, kind, reverse, query: () => "", minimum: () => 1, maximum: () => 5 },
+        async () => page(),
+      );
+      return { rows, setKind, setReverse };
+    });
+    try {
+      await settle();
+      expect(host.rows.albumItems().map((row) => row.reference)).toEqual([
+        "release:a",
+        "release:z",
+      ]);
+      expect(host.rows.artists().map((row) => row.reference)).toEqual(["artist:a", "artist:z"]);
+      host.setReverse(true);
+      expect(host.rows.albumItems().map((row) => row.reference)).toEqual([
+        "release:a",
+        "release:z",
+      ]);
+      host.setKind("albums");
+      expect(host.rows.albumItems().map((row) => row.reference)).toEqual([
+        "release:z",
+        "release:a",
+      ]);
+      host.setKind("artists");
+      expect(host.rows.artists().map((row) => row.reference)).toEqual(["artist:z", "artist:a"]);
+      host.setKind("all");
+      expect(host.rows.artists().map((row) => row.reference)).toEqual(["artist:a", "artist:z"]);
+      expect(host.rows.albumItems().map((row) => row.reference)).toEqual([
+        "release:a",
+        "release:z",
+      ]);
+    } finally {
+      dispose();
+    }
+  }
+});

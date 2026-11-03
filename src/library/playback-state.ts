@@ -5,6 +5,8 @@ import { parseCdWaveform } from "../cd/waveform";
 import type { Waveform } from "./waveform";
 /** Public native playback state. Its clock counts source frames consumed by the callback. */
 export interface PlaybackState {
+  sleep_token?: number;
+  sleep_fading?: boolean;
   playback_evidence?: PlaybackEvidence | null;
   dsp_feedback?: DspFeedback | null;
   ramp_ms?: number;
@@ -88,6 +90,8 @@ const count = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) &
 export function parsePlayback(value: unknown): PlaybackState {
   const v = object(value);
   if (
+    (v.sleep_token !== undefined && !count(v.sleep_token)) ||
+    (v.sleep_fading !== undefined && typeof v.sleep_fading !== "boolean") ||
     (v.ramp_ms !== undefined && (!count(v.ramp_ms) || Number(v.ramp_ms) > 100)) ||
     (v.dsd_pcm_rate !== undefined && ![88200, 176400, 352800].includes(Number(v.dsd_pcm_rate))) ||
     (v.dsd_pcm_rate !== undefined && typeof v.dsd_pcm_rate !== "number") ||

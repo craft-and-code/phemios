@@ -141,7 +141,7 @@ export interface HeldRadioStart {
   firstMedia: FixtureRadioMedia;
   finish: () => Promise<void>;
 }
-/** Hold actual provider wiring at native Stop, its real gain queue, or public station resolution. */
+/** Hold actual provider wiring at native Pause, its real gain queue, or public station resolution. */
 export async function holdRadioStart(
   fixture: RadioOwners,
   barrier: StartBarrier,
@@ -151,12 +151,12 @@ export async function holdRadioStart(
     release = deferred<void>();
   let changing: Promise<void> | undefined;
   if (barrier === "handoff") {
-    let status: "playing" | "idle" = "playing";
+    let status: "playing" | "paused" | "idle" = "playing";
     vi.mocked(playbackState).mockImplementation(async () => ({
       ...idlePlayback,
       status,
-      reference: status === "playing" ? "track:@phemios/server/fixture" : "",
-      total: status === "playing" ? 1 : 0,
+      reference: status !== "idle" ? "track:@phemios/server/fixture" : "",
+      total: status !== "idle" ? 1 : 0,
     }));
     await library.player.start(
       [
@@ -179,10 +179,10 @@ export async function holdRadioStart(
     );
     expect(library.player.state().status).toBe("playing");
     vi.mocked(playbackControl).mockImplementation(async (command) => {
-      if (command === "stop") {
+      if (command === "pause") {
         entered.resolve();
         await release.promise;
-        status = "idle";
+        status = "paused";
       }
     });
   } else if (barrier === "volume") {

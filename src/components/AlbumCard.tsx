@@ -1,3 +1,4 @@
+import { albumFormatLabel } from "../library/album-format";
 import { RatingSummary } from "./RatingSummary";
 import { Show } from "solid-js";
 import { t } from "../i18n";
@@ -18,6 +19,7 @@ export function AlbumCard(props: {
     <AlbumCardView
       href={href()}
       title={props.album.title}
+      audioFormat={albumFormatLabel(props.album.audioFormats)}
       year={props.album.year ?? t("Année inconnue")}
       artwork={<Artwork album={props.album} unplayed={props.unplayed} />}
       source={<SourceBadge reference={props.album.reference} />}
