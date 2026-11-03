@@ -75,3 +75,5 @@ Le croissant dans **Horloge** propose 15, 30, 45 minutes, 1 ou 2 heures, ou un n
 La photo de **Mon espace** ouvre une pop-in centrée : choisissez un fichier ou un lien, puis fermez avec la croix ou Échap. Les widgets restent en place. Les cartes d’albums limitent le titre à deux lignes et affichent les caractéristiques source disponibles, par exemple **FLAC · 44,1 kHz / 16 bits**. Après mise à jour du moteur Aède, synchronisez la bibliothèque pour compléter ces informations ; les albums mixtes conservent leurs différentes résolutions. Le liseré d’écoute est également présent dans **Genres**.
 
 Le bouton **Ma position** indique maintenant l’attente et reste indisponible pendant sa demande. En cas de refus, d’expiration ou d’échec de sauvegarde, un message apparaît même si une météo précédente est déjà affichée ; vous pouvez réessayer ou choisir une ville.
+
+La fenêtre de photo de profil précise les formats PNG/JPEG/WebP et la taille maximale de **16 Mio** du fichier d’origine. L’image est réduite automatiquement pour son enregistrement avec le compte.

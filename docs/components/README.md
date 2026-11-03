@@ -124,3 +124,5 @@ EQ corrections: `Settings/Equalization/InteractiveCurve` checks that both the na
 `Home/Dashboard/ListenLaterRemoval` checks the actual trash glyph, exact album/track callbacks and visible removal while retaining the existing list and remaining row. `ReadyDataRefresh` exercises weather, metrics, rankings and latest-album updates while retaining the temperature node. The generic `ResourceView` exposes reactive value accessors to all production callers. Artist scenarios compare Play/Listen later hover and glyph contrast, including selected state; the Album heading fixture uses actual hero markup with short/long titles, remaining-width expansion and narrow-content wrapping.
 
 `Actions/AlbumBooklets` covers readable PDF labels, no empty layout wrapper, opening state and exact document selection. `Controls/ListenLater/EditorialPortrait` checks that the list-row action stays inside the photo, remains above its navigation layer and toggles without navigation at desktop and compact widths.
+
+`Home/AvatarEncoding` exercises the real browser raster encoder with a detailed fictional cover; its companion unit regression covers silent WebP-to-PNG fallback.

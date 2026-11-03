@@ -75,3 +75,5 @@ The crescent in **Clock** offers 15, 30, 45 minutes, 1 or 2 hours, or a positive
 The photo in **My space** opens a centred modal: choose a file or link, then close with the cross or Escape. Widgets stay in place. Album cards limit titles to two lines and show available source properties, for example **FLAC · 44.1 kHz / 16 bits**. After updating the Aède engine, synchronize the library to populate these fields; mixed editions retain their different resolutions. The listening marker is also available in **Genres**.
 
 **My location** now shows waiting feedback and stays unavailable while its request is pending. Refusal, timeout or a failed save displays a message even when an earlier forecast remains visible; retry or choose a city.
+
+The profile photo dialog states PNG/JPEG/WebP and the original-file limit of **16 MiB**. The image is automatically resized before saving it with the account.

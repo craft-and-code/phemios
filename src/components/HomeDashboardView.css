@@ -394,3 +394,8 @@
 .home-widget-achievements .achievement-card small {
   font-size: 10px;
 }
+
+.home-avatar-file-hint {
+  font-size: 12px;
+  margin: 0;
+}

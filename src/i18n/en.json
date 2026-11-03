@@ -3083,5 +3083,7 @@
   "Formats audio d’album invalides.": "Invalid album audio formats.",
   "{0} bits": "{0} bits",
   "Les préférences météo ne sont pas encore disponibles.": "Weather preferences are not yet available.",
-  "La position n’a pas pu être enregistrée. Réessayez.": "The location could not be saved. Try again."
+  "La position n’a pas pu être enregistrée. Réessayez.": "The location could not be saved. Try again.",
+  "Choisissez une photo PNG, JPEG ou WebP de {0} Mio maximum.": "Choose a PNG, JPEG or WebP photo up to {0} MiB.",
+  "PNG, JPEG ou WebP · {0} Mio maximum. La photo est réduite automatiquement.": "PNG, JPEG or WebP · up to {0} MiB. The photo is resized automatically."
 }

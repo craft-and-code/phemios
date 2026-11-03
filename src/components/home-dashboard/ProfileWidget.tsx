@@ -8,6 +8,7 @@ import type { HomeDashboardProps } from "./types";
 import { ResourceView } from "./ResourceView";
 import { MediaList } from "./MediaList";
 import { dailyHomeQuote } from "./quotes";
+import { homeAvatarMaximumMiB } from "../../home/settings";
 /** Picking an avatar is an explicit host intent; this editor never fetches a typed URL or saves data. */
 export function ProfileWidget(props: { host: HomeDashboardProps }) {
   const [editing, setEditing] = createSignal(false),
@@ -165,6 +166,12 @@ export function ProfileWidget(props: { host: HomeDashboardProps }) {
           >
             {t("Choisir sur mon appareil")}
           </Button>
+          <p class="muted home-avatar-file-hint">
+            {t(
+              "PNG, JPEG ou WebP · {0} Mio maximum. La photo est réduite automatiquement.",
+              homeAvatarMaximumMiB,
+            )}
+          </p>
           <form
             onSubmit={(event) => {
               event.preventDefault();

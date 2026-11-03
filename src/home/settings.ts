@@ -3,6 +3,10 @@ import { parseHomeWeatherLocation, type HomeWeatherLocation } from "./weather-lo
 import { homeWidgets } from "../components/home-dashboard/widgets";
 import type { HomeDashboardLimits, HomeWidgetLayout } from "../components/home-dashboard/types";
 export const homePreferenceKey = "phemios.home.v1";
+/** Original local image budget, shared by the encoder and its visible file-picker hint. */
+export const homeAvatarMaximumMiB = 16;
+/** Leave room for the other Home fields inside one 8 KiB account preference. */
+export const homeAvatarMaximumDataLength = 6500;
 export type HomeLocation = HomeWeatherLocation;
 export interface HomeSettings {
   version: 1;
@@ -23,7 +27,8 @@ export function homeAvatarUrl(raw: string): string {
   if (typeof raw !== "string") throw new Error(t("Photo invalide."));
   const value = raw.trim();
   if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) {
-    if (value.length > 6500) throw new Error(t("La photo est trop volumineuse."));
+    if (value.length > homeAvatarMaximumDataLength)
+      throw new Error(t("La photo est trop volumineuse."));
     try {
       atob(value.slice(value.indexOf(",") + 1));
     } catch {
