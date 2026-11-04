@@ -258,6 +258,13 @@ pub(super) fn format(value: &Value, reference: &str, rate: u32) -> Result<Format
 
 /// Preserve server confirmation semantics while making known storage failures actionable.
 pub(super) fn failure(value: &Value) -> String {
+    crate::diagnostics::http(
+        "WS",
+        "/api/me/v1/playback",
+        None,
+        value["code"].as_str(),
+        std::time::Duration::ZERO,
+    );
     let known = match value["code"].as_str() {
         Some("unsupported_dsd_output") => Some(
             "Le mode DoP exige un fichier DSD non compressé et un DAC compatible. Pour ce fichier, choisissez DSP ou Sans DSP.",

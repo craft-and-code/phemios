@@ -160,6 +160,16 @@ impl Engine {
     }
     /// Start or reuse only this process's child, authenticating with a retained generated secret.
     pub fn start(&mut self) -> Result<crate::network::Client, String> {
+        crate::diagnostics::lifecycle("local_engine_start");
+        let result = self.start_inner();
+        crate::diagnostics::lifecycle(if result.is_ok() {
+            "local_engine_ready"
+        } else {
+            "local_engine_failed"
+        });
+        result
+    }
+    fn start_inner(&mut self) -> Result<crate::network::Client, String> {
         let mut value = self.config()?;
         if value["password"].is_null() {
             let mut bytes = [0; 32];
@@ -261,7 +271,12 @@ impl Engine {
         self.certificate.take();
         if let Some(mut child) = self.child.take() {
             std::thread::spawn(move || {
-                let _ = child.wait();
+                let result = child.wait();
+                crate::diagnostics::lifecycle(if result.is_ok_and(|status| status.success()) {
+                    "local_engine_stopped"
+                } else {
+                    "local_engine_failed"
+                });
             });
         }
     }

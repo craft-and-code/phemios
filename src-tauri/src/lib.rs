@@ -14,6 +14,7 @@ mod cd_image;
 mod cd_metadata;
 mod commands;
 mod concerts;
+mod diagnostics;
 mod display_awake;
 mod encyclopedia;
 mod exports;
@@ -56,6 +57,7 @@ pub fn run() -> Result<(), tauri::Error> {
         })
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            diagnostics::install(app.handle());
             #[cfg(target_os = "macos")]
             menu::install(app)?;
             app.manage(std::sync::Arc::new(calendar::Calendars(
@@ -159,6 +161,11 @@ pub fn run() -> Result<(), tauri::Error> {
             personal_backup::personal_backup_read,
             personal_backup::personal_backup_restore,
             exports::statistics_export,
+            diagnostics::diagnostic_status,
+            diagnostics::diagnostic_tail,
+            diagnostics::diagnostic_event,
+            diagnostics::diagnostic_export,
+            diagnostics::diagnostic_clear,
             exports::preferences_import,
             exports::preferences_export,
             themes::theme_import,
@@ -219,6 +226,9 @@ pub fn run() -> Result<(), tauri::Error> {
         ])
         .build(tauri::generate_context!())?;
     app.run(|handle, event| {
+        if matches!(event, tauri::RunEvent::Exit) {
+            diagnostics::shutdown(handle);
+        }
         if let tauri::RunEvent::ExitRequested { api, .. } = event
             && handle.state::<playback_close::Close>().request(handle)
         {

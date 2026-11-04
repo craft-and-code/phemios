@@ -21,7 +21,26 @@ pub(super) fn connect_admitted(
             current()?;
         }
         let mut retryable = false;
+        let began = Instant::now();
         let result = connect_once(client, deadline, &mut retryable);
+        if let Err(error) = &result {
+            let code = match error.as_str() {
+                "Impossible de joindre Aède." => Some("transport_error"),
+                "La connexion sécurisée à Aède a échoué. Vérifiez le certificat du serveur." => {
+                    Some("tls_failure")
+                }
+                _ => None,
+            };
+            if let Some(code) = code {
+                crate::diagnostics::http(
+                    "WS",
+                    "/api/me/v1/playback",
+                    None,
+                    Some(code),
+                    began.elapsed(),
+                );
+            }
+        }
         if result.is_err() {
             current()?;
         }
@@ -68,6 +87,7 @@ fn connect_once(
     deadline: Instant,
     retryable: &mut bool,
 ) -> Result<Socket, String> {
+    let began = Instant::now();
     let (server, token) = client.playback_credentials();
     let address = format!(
         "{}/api/me/v1/playback",
@@ -137,6 +157,20 @@ fn connect_once(
     )
     .map_err(|error| match error {
         tungstenite::HandshakeError::Failure(tungstenite::Error::Http(response)) => {
+            let detail = response
+                .body()
+                .as_deref()
+                .filter(|body| body.len() <= 8192)
+                .and_then(|body| serde_json::from_slice::<serde_json::Value>(body).ok());
+            crate::diagnostics::http(
+                "WS",
+                "/api/me/v1/playback",
+                Some(response.status().as_u16()),
+                detail
+                    .as_ref()
+                    .and_then(|value| value["error"]["code"].as_str()),
+                began.elapsed(),
+            );
             *retryable = capacity_refusal(response.status().as_u16(), response.body().as_deref());
             crate::network::playback_failure(response.status().as_u16(), response.body().as_deref())
         }
@@ -155,6 +189,13 @@ fn connect_once(
     };
     tcp.set_read_timeout(Some(Duration::from_millis(20)))
         .map_err(|_| "Transport audio indisponible.")?;
+    crate::diagnostics::http(
+        "WS",
+        "/api/me/v1/playback",
+        Some(101),
+        None,
+        began.elapsed(),
+    );
     Ok(socket)
 }
 pub(super) fn transient(error: &tungstenite::Error) -> bool {

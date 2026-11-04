@@ -39,6 +39,7 @@ pub(crate) async fn playback_state(
         Ok((snapshot, origin))
     })
     .await?;
+    phemios_core::diagnostics::playback(&snapshot);
     public_snapshot(snapshot, origin)
 }
 #[tauri::command]

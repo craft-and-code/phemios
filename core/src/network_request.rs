@@ -51,6 +51,7 @@ impl Client {
         if !allowed(method, path) {
             return Err("Opération native non prise en charge.".into());
         }
+        let started = Instant::now();
         let url = format!("{}{}", self.server, path);
         let response = if method == "GET" {
             read_response(
@@ -65,9 +66,19 @@ impl Client {
                     for (key, value) in query {
                         request = request.query(key, value);
                     }
-                    request
-                        .call()
-                        .map_err(|_| "Impossible de joindre Aède.".to_string())
+                    let attempt = Instant::now();
+                    let response = request.call();
+                    crate::diagnostics::http(
+                        method,
+                        path,
+                        response
+                            .as_ref()
+                            .ok()
+                            .map(|response| response.status().as_u16()),
+                        response.as_ref().err().map(|_| "transport_error"),
+                        attempt.elapsed(),
+                    );
+                    response.map_err(|_| "Impossible de joindre Aède.".to_string())
                 },
                 &current,
             )
@@ -119,7 +130,20 @@ impl Client {
             request
                 .send(data.as_bytes())
                 .map_err(|_| "Impossible de joindre Aède.".to_string())
-        }?;
+        };
+        if method != "GET" {
+            crate::diagnostics::http(
+                method,
+                path,
+                response
+                    .as_ref()
+                    .ok()
+                    .map(|response| response.status().as_u16()),
+                response.as_ref().err().map(|_| "transport_error"),
+                started.elapsed(),
+            );
+        }
+        let response = response?;
         current()?;
         if !response.status().is_success() {
             let status = response.status().as_u16();
@@ -132,6 +156,15 @@ impl Client {
                 .ok()
                 .and_then(|bytes| serde_json::from_slice(&bytes).ok());
             current()?;
+            crate::diagnostics::http(
+                method,
+                path,
+                Some(status),
+                detail
+                    .as_ref()
+                    .and_then(|value: &Value| value["error"]["code"].as_str()),
+                started.elapsed(),
+            );
             return Err(errors::request_failure(
                 status,
                 method,

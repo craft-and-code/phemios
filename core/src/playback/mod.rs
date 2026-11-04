@@ -381,7 +381,15 @@ impl Player {
         };
         let handle = std::thread::spawn(move || {
             let _authority = cd_authority::Guard::new(permission, source.failure());
-            if let Err(error) = actor::run(source, index, (device, policy), rx, &state, &signals) {
+            let began = std::time::Instant::now();
+            crate::diagnostics::ipc("playback_worker", "started", 0);
+            let result = actor::run(source, index, (device, policy), rx, &state, &signals);
+            crate::diagnostics::ipc(
+                "playback_worker",
+                if result.is_ok() { "ok" } else { "error" },
+                began.elapsed().as_millis().min(u128::from(u64::MAX)) as u64,
+            );
+            if let Err(error) = result {
                 signals.paused.store(true, Ordering::Relaxed);
                 if let Ok(mut s) = state.lock() {
                     s.status = "error";

@@ -137,11 +137,22 @@ impl Client {
             return Err("Identifiants invalides.".into());
         }
         let data = json!({"username":username,"password":password}).to_string();
+        let began = Instant::now();
         let response = agent
             .post(format!("{server}/api/auth/v1/session"))
             .header("Content-Type", "application/json")
-            .send(data.as_bytes())
-            .map_err(|_| "Impossible de joindre Aède.".to_string())?;
+            .send(data.as_bytes());
+        crate::diagnostics::http(
+            "POST",
+            "/api/auth/v1/session",
+            response
+                .as_ref()
+                .ok()
+                .map(|response| response.status().as_u16()),
+            response.as_ref().err().map(|_| "transport_error"),
+            began.elapsed(),
+        );
+        let response = response.map_err(|_| "Impossible de joindre Aède.".to_string())?;
         let answer = decode(&bytes(response, 64 * 1024)?)?;
         let token = answer["token"]
             .as_str()

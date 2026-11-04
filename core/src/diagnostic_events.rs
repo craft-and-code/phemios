@@ -1,0 +1,244 @@
+//! One allowlist for live records and retained-file export; arbitrary text is never copied.
+use serde_json::{Value, json};
+use std::time::Duration;
+fn label<'a>(value: &str, allowed: &'a [&'a str]) -> &'a str {
+    allowed
+        .iter()
+        .copied()
+        .find(|known| *known == value)
+        .unwrap_or("other")
+}
+fn text<'a>(value: &'a Value, key: &str) -> &'a str {
+    value[key].as_str().unwrap_or("")
+}
+fn version(value: &str) -> String {
+    if !value.is_empty()
+        && value.len() <= 32
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || byte == b'.')
+    {
+        value.into()
+    } else {
+        "unknown".into()
+    }
+}
+pub(super) fn header(app: &str, embedded: &Value) -> Value {
+    let revision = text(embedded, "audio_revision");
+    json!({"category":"build","app":version(app),"aede":version(text(embedded,"aede")),"analysis":version(text(embedded,"flaccompagnon")),"audio_revision":if revision.len()==40 && revision.bytes().all(|byte|byte.is_ascii_hexdigit()) {revision} else {"unknown"},"local_changes":embedded["local_changes"].as_bool(),"os":std::env::consts::OS,"arch":std::env::consts::ARCH})
+}
+fn route(path: &str) -> String {
+    let path = path.split(['?', '#']).next().unwrap_or("");
+    let Some((prefix, rest)) = ["/api/me/v1/", "/api/admin/v1/", "/api/auth/v1/", "/api/v1/"]
+        .into_iter()
+        .find_map(|prefix| path.strip_prefix(prefix).map(|rest| (prefix, rest)))
+    else {
+        return "other".into();
+    };
+    let mut parts = rest.split('/');
+    let root = label(
+        parts.next().unwrap_or(""),
+        &[
+            "session",
+            "password",
+            "status",
+            "roots",
+            "accounts",
+            "tasks",
+            "source-review",
+            "network-audio",
+            "presentation",
+            "stats",
+            "doctor",
+            "analysis",
+            "album",
+            "artist",
+            "track",
+            "lyrics",
+            "booklets",
+            "waveform",
+            "query",
+            "labels",
+            "label",
+            "missing",
+            "parental",
+            "annotation",
+            "annotations",
+            "preferences",
+            "moods",
+            "m3u",
+            "m3u-files",
+            "collections",
+            "collection",
+            "search",
+            "achievements",
+            "album-listening",
+            "history",
+            "background-priority",
+            "mood-features",
+            "check",
+            "analyze",
+            "generate",
+            "spectrum",
+            "scan",
+            "fetch",
+            "exports",
+            "folders",
+            "playback",
+        ],
+    );
+    if root == "other" {
+        return root.into();
+    }
+    let suffix = if root == "presentation" && parts.clone().next() == Some("playback") {
+        "/playback"
+    } else if parts.next().is_some() {
+        "/…"
+    } else {
+        ""
+    };
+    format!("{prefix}{root}{suffix}")
+}
+fn code(value: &str) -> &str {
+    label(
+        value,
+        &[
+            "request_limit",
+            "transport_error",
+            "tls_failure",
+            "request_timeout",
+            "request_failed",
+            "playback_busy",
+            "authentication_busy",
+            "inspection_busy",
+            "personal_busy",
+            "store_busy",
+            "store_error",
+            "accounts_unavailable",
+            "user_unavailable",
+            "album_profile_busy",
+            "album_profile_unavailable",
+            "waveform_busy",
+            "unauthorized",
+            "forbidden",
+            "session_limit",
+            "login_limited",
+            "authentication_expired",
+            "server_shutdown",
+            "invalid_start",
+            "invalid_control",
+            "source_changed",
+            "source_unavailable",
+            "track_not_found",
+            "decode_failed",
+            "unsupported_dsd_output",
+            "history_failed",
+            "profile_failed",
+            "profile_owned",
+            "invalid_query",
+            "invalid_body",
+            "queue_changed",
+            "stream_failed",
+        ],
+    )
+}
+pub(super) fn http(
+    method: &str,
+    path: &str,
+    status: Option<u16>,
+    raw_code: Option<&str>,
+    elapsed: Duration,
+) -> Value {
+    json!({"category":"http","method":label(method,&["GET","POST","PUT","PATCH","DELETE","HEAD","WS"]),"route":route(path),"status":status.filter(|status|(100..=599).contains(status)),"code":raw_code.map(code),"elapsed_ms":elapsed.as_millis().min(86_400_000) as u64})
+}
+pub(super) fn playback(snapshot: &Value) -> Value {
+    json!({"category":"playback","status":label(text(snapshot,"status"),&["idle","connecting","playing","paused","ended","error"]),"policy":label(text(snapshot,"policy"),&["without-effects","dsp","dop","bit-perfect"]),"rate":snapshot["sample_rate"].as_u64().filter(|rate|(8000..=24_576_000).contains(rate)),"underrun_frames":snapshot["underrun_frames"].as_u64(),"history_confirmed":snapshot["history_confirmed"].as_bool(),"has_error":snapshot["error"].as_str().is_some_and(|value|!value.is_empty()),"dsp_processing_active":snapshot["dsp_processing_active"].as_bool(),"normalization":label(text(&snapshot["dsp_settings"],"normalize"),&["off","track","album"])})
+}
+pub(super) fn ipc(command: &str, outcome: &str, elapsed_ms: u64) -> Value {
+    json!({"category":"ipc","command":label(command,&["playback_start","playback_control","playback_append","playback_devices","playback_state","playback_profile","playback_worker","local_start","local_stop","local_status","aede_login","aede_logout","aede_request","aede_sync","radio_start","radio_stop","podcast_start","room_capture","room_capture_cancel"]),"outcome":label(outcome,&["started","ok","error","cancelled"]),"elapsed_ms":elapsed_ms.min(86_400_000)})
+}
+pub(super) fn lifecycle(raw_code: &str) -> Value {
+    json!({"category":"lifecycle","code":label(raw_code,&["startup","shutdown","frontend_error","unhandled_rejection","native_panic","local_engine_start","local_engine_ready","local_engine_stopped","local_engine_failed"])})
+}
+fn source_file<'a>(file: &'a str, suffixes: &[&str]) -> &'a str {
+    let name = file
+        .split(['?', '#'])
+        .next()
+        .unwrap_or("")
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("");
+    if suffixes.iter().any(|suffix| name.ends_with(suffix))
+        && name.len() <= 128
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
+    {
+        name
+    } else {
+        "unknown"
+    }
+}
+pub(super) fn panic(file: &str, line: u32) -> Value {
+    json!({"category":"panic","file":source_file(file,&[".rs"]),"line":line})
+}
+pub(super) fn frontend(name: &str, file: &str, line: u32, column: u32) -> Value {
+    json!({"category":"frontend","kind":label(name,&["Error","TypeError","RangeError","SyntaxError","ReferenceError","URIError","EvalError","DOMException"]),"file":source_file(file,&[".js",".ts",".tsx"]),"line":line,"column":column})
+}
+pub(super) fn clean_entry(entry: &Value) -> Result<Value, String> {
+    let event = &entry["event"];
+    let at = entry["at"]
+        .as_u64()
+        .filter(|at| *at <= 8_640_000_000_000_000)
+        .ok_or("Journal de diagnostic invalide.")?;
+    let event = match text(event, "category") {
+        "http" => http(
+            text(event, "method"),
+            text(event, "route"),
+            event["status"]
+                .as_u64()
+                .and_then(|value| u16::try_from(value).ok()),
+            event["code"].as_str(),
+            Duration::from_millis(event["elapsed_ms"].as_u64().unwrap_or(0)),
+        ),
+        "frontend" => frontend(
+            text(event, "kind"),
+            text(event, "file"),
+            event["line"]
+                .as_u64()
+                .and_then(|value| u32::try_from(value).ok())
+                .unwrap_or(0),
+            event["column"]
+                .as_u64()
+                .and_then(|value| u32::try_from(value).ok())
+                .unwrap_or(0),
+        ),
+        "panic" => panic(
+            text(event, "file"),
+            event["line"]
+                .as_u64()
+                .and_then(|line| u32::try_from(line).ok())
+                .unwrap_or(0),
+        ),
+        "ipc" => ipc(
+            text(event, "command"),
+            text(event, "outcome"),
+            event["elapsed_ms"].as_u64().unwrap_or(0),
+        ),
+        "lifecycle" => lifecycle(text(event, "code")),
+        "playback" => {
+            let snapshot = json!({"status":event["status"],"policy":event["policy"],"sample_rate":event["rate"],"underrun_frames":event["underrun_frames"],"history_confirmed":event["history_confirmed"],"error":if event["has_error"]==true {"redacted"}else{""},"dsp_processing_active":event["dsp_processing_active"],"dsp_settings":{"normalize":event["normalization"]}});
+            playback(&snapshot)
+        }
+        "build" => header(
+            text(event, "app"),
+            &json!({"aede":event["aede"],"flaccompagnon":event["analysis"],"audio_revision":event["audio_revision"],"local_changes":event["local_changes"]}),
+        ),
+        _ => return Err("Journal de diagnostic invalide.".into()),
+    };
+    Ok(json!({"at":at,"event":event}))
+}
+
+#[cfg(test)]
+#[path = "diagnostic_events_tests.rs"]
+mod tests;

@@ -36,7 +36,7 @@ pub(crate) async fn statistics_export(
     })
     .await
 }
-fn write_document(path: &Path, document: &str) -> Result<(), String> {
+pub(super) fn write_document(path: &Path, document: &str) -> Result<(), String> {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let folder = path.parent().ok_or("Fichier non enregistré.")?;
     let temporary = folder.join(format!(

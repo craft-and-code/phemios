@@ -22,6 +22,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
         os_alarms: serde_json::json!({"supported":phemios_core::os_alarms::supported(),"wakeId":phemios_core::os_alarms::wake_id(std::env::args_os()),"wakeSource":phemios_core::os_alarms::wake_source(std::env::args_os())}),
         capabilities: &[
             "native_session_read",
+            "diagnostic_export",
             "native_sleep_fade",
             "native_window_placement",
             "calendar_subscriptions",
