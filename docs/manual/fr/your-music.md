@@ -85,3 +85,15 @@ Gardez Phémios ouvert, ou cochez **Lancer Phémios si l’application est ferm�
 La fenêtre de photo de profil précise les formats PNG/JPEG/WebP et la taille maximale de **16 Mio** du fichier d’origine. L’image est réduite automatiquement pour son enregistrement avec le compte.
 
 Si **Ma position** est bloquée sur Mac, vérifiez **Réglages Système → Confidentialité et sécurité → Service de localisation** pour Phémios ou votre navigateur. Le refus peut également venir de la fenêtre intégrée ; il ne signifie pas forcément que vous avez refusé une demande. La recherche de ville reste disponible. Les déclarations natives de localisation ne sont mises à jour dans une App installée qu’à sa reconstruction.
+
+La photo fait partie de la préférence Accueil de votre compte Aède. Le message **Enregistré dans votre compte Aède** confirme son envoi ; une simple apparition à l’écran ne suffit pas en cas d’erreur de synchronisation. La réussite d’un autre réglage n’efface plus une erreur de photo : choisissez à nouveau la photo après avoir résolu la cause affichée.
+
+Si le stockage d’Aède est brièvement occupé, Phémios retente automatiquement cette sauvegarde pendant quelques secondes, avec la même photo et le même compte. Une erreur durable reste affichée sans confirmation trompeuse.
+
+### Coffrets
+
+Le menu **Coffrets**, placé avant **Compilations**, affiche les albums dont plusieurs disques sont présents dans votre bibliothèque, y compris les compilations. Le nombre de CD apparaît avec l’année. Vous retrouvez les mêmes filtres, tris, modes grille/liste/Cover Flow et commandes de lecture. Vous pouvez aussi créer une collection intelligente depuis cette sélection. Si le nombre de disques n’est pas encore fourni, mettez à jour et redémarrez Aède, puis synchronisez Phémios.
+
+### Albums, EP et singles d’un artiste
+
+La discographie propose **Tous**, **Albums**, **EP** et **Singles**, puis les autres types présents, avec leurs nombres. Ce filtre concerne les publications de votre bibliothèque. Un clic sur le filtre actif revient à Tous. Les types sont lus dans les tags ou les métadonnées déjà récupérées et approuvées par Aède ; sans renseignement fiable, la publication reste dans **Type non renseigné**. Aucun téléchargement de discographie n’est lancé. Après une mise à jour du moteur, synchronisez Phémios pour recevoir ces informations. Les EP et singles portent aussi leur type à côté de l’année. Les albums studio manquants restent affichés même avec un filtre de type, sous réserve de l’option **Afficher les albums manquants** dans Préférences → Bibliothèques ; ils conservent leur mention Manquant et ne sont pas comptés parmi vos publications. Pour récupérer ces discographies dans la bibliothèque connectée, cochez **Discographies · albums manquants** dans Préférences → Sources externes, puis cliquez sur **Lancer l’enrichissement**. Cette récupération est indépendante de l’affichage et reste désactivée par défaut ; aucun téléchargement ne démarre à l’ouverture d’une fiche. Les données récupérées par une autre instance Aède ne sont pas transférées automatiquement.

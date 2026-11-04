@@ -85,3 +85,15 @@ Keep Phémios open, or select **Launch Phémios when the app is closed (macOS)**
 The profile photo dialog states PNG/JPEG/WebP and the original-file limit of **16 MiB**. The image is automatically resized before saving it with the account.
 
 If **My location** is blocked on Mac, check **System Settings → Privacy & Security → Location Services** for Phémios or your browser. The embedded window can also refuse access; the message does not necessarily mean you denied a prompt. City search stays available. Source location declarations only reach an installed App when it is rebuilt.
+
+The photo belongs to the Home preference in your Aède account. **Saved to your Aède account** confirms publication; appearing on screen alone does not establish synchronization when an error is shown. Saving another setting no longer clears an avatar failure: choose the photo again after resolving the reported cause.
+
+If Aède’s store is briefly busy, Phémios retries this save for a few seconds with the same photo and account. A persistent failure stays visible without a false save confirmation.
+
+### Box sets
+
+**Box sets**, immediately before **Compilations**, shows editions with several discs present in your library, including compilations. The CD count appears beside the year. Filters, sorting, grid/list/Cover Flow and playback controls are shared with Compilations, and the selection can become a smart collection. If disc counts are not available yet, update and restart Aède, then synchronize Phémios.
+
+### An artist’s albums, EPs and singles
+
+Discography offers **All**, **Albums**, **EP** and **Singles**, followed by other present types and their counts. The filter covers publications in your library. Clicking the active filter returns to All. Types come from tags or trusted metadata already retained by Aède; publications without reliable evidence remain **Unspecified type**. No discography download starts. Synchronize Phémios after updating the engine to receive these facts. EPs and singles also show their type beside the year. Missing studio albums remain visible across type filters while **Show missing albums** is enabled in Settings → Libraries; they retain their Missing marker and do not contribute to owned-publication counts. To retrieve discographies for the connected library, select **Discographies · missing albums** in Settings → External sources, then start enrichment. This download choice is separate from display and disabled by default; opening an artist does not contact providers. Another Aède instance’s retained data is not transferred automatically.
