@@ -465,3 +465,34 @@ it("re-pauses an unexpected playing callback while explicit finite playback is p
     dispose();
   });
 });
+
+it.each(["seek", "pause-resume"])(
+  "retires the sleep envelope after an explicit podcast %s",
+  async (action) => {
+    await createRoot(async (dispose) => {
+      const f = fixture(),
+        player = createPodcastPlayback(
+          async () => {},
+          () => f.media,
+        );
+      try {
+        await player.start(feed, feed.episodes[0]!);
+        f.time(10, 90);
+        player.changeVolume(0.8);
+        const before = player.sleepIdentity();
+        player.sleepGain(0.25);
+        if (action === "seek") player.seek(20);
+        else {
+          player.pause();
+          await player.resume();
+        }
+        expect(player.sleepIdentity()).not.toBe(before);
+        expect(f.media.volume).toHaveBeenLastCalledWith(0.8);
+        expect(player.volume()).toBe(0.8);
+        expect(player.status()).toBe("playing");
+      } finally {
+        dispose();
+      }
+    });
+  },
+);

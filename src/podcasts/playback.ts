@@ -97,6 +97,7 @@ export function createPodcastPlayback(
     playAttempt = 0,
     audible = 0.5,
     volumeRevision = 0,
+    sleepRevision = 0,
     inheritingVolume = false,
     stall: ReturnType<typeof setTimeout> | undefined,
     retainedOwner: (() => boolean) | undefined;
@@ -215,6 +216,7 @@ export function createPodcastPlayback(
   };
   function pause() {
     if (!episode()) return;
+    sleepRevision++;
     clearTimeout(stall);
     playAttempt++;
     setStatus("paused");
@@ -236,6 +238,8 @@ export function createPodcastPlayback(
       stop();
       return;
     }
+    sleepRevision++;
+    sleepGain(1);
     setStatus("connecting");
     watch(held);
     try {
@@ -263,6 +267,8 @@ export function createPodcastPlayback(
     if (!media || !Number.isFinite(n) || n < 0 || !duration() || n > duration()) return;
     try {
       media.seek(n);
+      sleepRevision++;
+      sleepGain(1);
       setPosition(n);
     } catch {
       setError(t("Position de lecture indisponible pour cet épisode."));
@@ -271,7 +277,7 @@ export function createPodcastPlayback(
   onCleanup(stop);
   return {
     sleepGain,
-    sleepIdentity: () => `${epoch}:${volumeRevision}`,
+    sleepIdentity: () => `${epoch}:${volumeRevision}:${sleepRevision}`,
     episode,
     podcast,
     status,
