@@ -44,7 +44,7 @@ Cliquez dans la forme d’onde pour déplacer la tête de lecture. Le trait sous
 
 ## Sortie et traitements
 
-L’icône des réglages audio choisit la sortie, selon les périphériques reconnus. Sans DSP et DSP correspondent à des politiques distinctes ; la disponibilité du bit-perfect dépend du transport et du matériel. Un flux PCM distant ne devient pas bit-perfect par un simple choix d’étiquette.
+L’icône des réglages audio choisit la sortie, selon les périphériques reconnus. Un périphérique explicitement choisi est conservé lors d’un changement de transport si la nouvelle route annonce exactement la même identité matérielle. Les interfaces à plusieurs sorties peuvent recevoir la stéréo sur la première paire ; les autres sorties restent silencieuses. Sans DSP et DSP correspondent à des politiques distinctes ; la disponibilité du bit-perfect dépend du transport et du matériel. Un flux PCM distant ne devient pas bit-perfect par un simple choix d’étiquette.
 
 Dans l’App desktop, Paramètres → Lecture propose aussi la normalisation (désactivée, par titre ou par album), les graves, les aigus et la préamplification. Ces réglages concernent les prochains titres de bibliothèque préparés en mode DSP ; Sans DSP, CD, DoP et HQPlayer ne les utilisent pas. Les corrections positives réservent de la marge ; une préamplification positive peut toutefois provoquer un écrêtage. La sortie entière finale utilise un dither TPDF uniquement pour les échantillons dont la précision doit être réduite ; la sortie flottante et les valeurs exactement représentables restent inchangées.
 
@@ -52,7 +52,7 @@ Le fondu entre les titres se règle en mode DSP. Mélanger deux morceaux transfo
 
 Le panneau du lecteur distingue **DSP** du réglage **Normalisation** : choisissez **Désactivée**, **Par titre** ou **Par album** directement sous le mode. Le même réglage est utilisé dans les Préférences. Sans connexion HQPlayer, son mode reste indisponible ; **Configurer HQPlayer** ouvre explicitement les Préférences, sans détourner la sélection d’un mode.
 
-**PCM entier · DAC USB exclusif** transmet les échantillons entiers d’un FLAC ou WAV PCM mono/stéréo à leur fréquence et précision d’origine. Dans l’implémentation actuelle, une sortie USB compatible sous macOS est réservée au lecteur. Ce chemin n’utilise ni DSP, ni normalisation, ni volume logiciel. Choisissez explicitement un DAC dans la liste ; Play reste indisponible tant qu’aucune sortie entière n’est sélectionnée. Les haut-parleurs intégrés et le Bluetooth conservent les modes Sans DSP et DSP. Le choix du mode ne constitue pas une qualification matérielle.
+**PCM entier · DAC USB exclusif** transmet les échantillons entiers d’un FLAC ou WAV PCM mono/stéréo à leur fréquence et précision d’origine. Dans l’implémentation actuelle, une sortie USB compatible sous macOS est réservée au lecteur, avec un seul flux de sortie dédié et sans entrée audio. Les interfaces avec entrées et un flux de sortie plus large ne sont pas encore prises en charge par ce transport entier ; utilisez DSP ou Sans DSP. Ce chemin n’utilise ni DSP, ni normalisation, ni volume logiciel. Choisissez explicitement un DAC dans la liste ; Play reste indisponible tant qu’aucune sortie entière n’est sélectionnée. Les haut-parleurs intégrés et le Bluetooth conservent les modes Sans DSP et DSP. Le choix du mode ne constitue pas une qualification matérielle.
 
 ## Écouter le DSD sans conversion PCM
 

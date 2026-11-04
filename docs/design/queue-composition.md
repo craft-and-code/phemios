@@ -67,3 +67,9 @@ The historical title and its Play action start only that track at Aède's option
 ## Radio and podcast handoff
 
 An explicit radio or podcast start confirms music Pause before admitting the external stream. It retains the native occurrence order and consumed position; an already paused queue is left paused. Pending music configuration/start remains a refused handoff. External Stop leaves that queue available, and footer Play resumes the same occurrence instead of starting its album again. Explicit music Resume retires external streams through the same transport owner callback. LAN renderer admission retains its separate Stop handshake. Cancellation, logout and exact initiating-account checks remain required across the pause boundary.
+
+## M3U playback and manual collection snapshots
+
+M3U detail places Play immediately after Download. Play uses the existing captured-owner selection resolver and player admission, preserving stored order and repeated occurrences; preview/download do not start playback. Account, source, selected file and catalogue freshness remain admission boundaries.
+
+The manual collection editor exposes the same Artists/Albums/Tracks/Collections/M3U/All picker. It resolves a selected row through that canonical service, deduplicates its track identities and submits one revision-bound atomic edit. It copies current content without retaining a link or following later changes. Aede-core remains the membership codec and validation owner. The native HTTP adapter allows 512 KiB only for the collection PATCH; ordinary JSON writes retain 16 KiB.

@@ -44,7 +44,7 @@ Click the waveform to seek. A pointer line marks the target. Click duration to s
 
 ## Output and processing
 
-Audio settings selects a recognized output device. Without DSP and DSP are distinct policies; bit-perfect availability depends on transport and hardware. Selecting a label cannot make a remote PCM stream bit-perfect.
+Audio settings selects a recognized output device. An explicitly selected device is retained across transport changes when the destination route advertises the exact same hardware identity. Multi-output interfaces can carry stereo on the first pair while other outputs remain silent. Without DSP and DSP are distinct policies; bit-perfect availability depends on transport and hardware. Selecting a label cannot make a remote PCM stream bit-perfect.
 
 Desktop Settings → Playback also exposes normalization (off, per track or per album), bass, treble and preamplification. These settings apply to the next prepared library tracks in DSP mode; Without DSP, CD, DoP and HQPlayer do not use these controls. Positive tone boosts reserve headroom; positive preamplification can still cause clipping. The final integer output uses TPDF dither only for samples needing reduced precision; float output and exactly representable samples remain unchanged.
 
@@ -52,7 +52,7 @@ Crossfade is configured in DSP mode. Mixing two tracks necessarily transforms th
 
 The footer separates **DSP** from **Normalization**: choose **Off**, **Per track** or **Per album** directly below the mode. Preferences uses the same setting. HQPlayer remains unavailable until connected; **Configure HQPlayer** explicitly opens Preferences instead of turning mode selection into navigation.
 
-**Integer PCM · exclusive USB DAC** sends integer samples from supported mono/stereo FLAC and PCM WAV at their original rate and precision. The current implementation reserves a compatible USB output on macOS. It uses no DSP, normalization or software volume. Explicitly choose a DAC from the output list; Play remains unavailable until an integer output is selected. Built-in speakers and Bluetooth retain Without DSP and DSP modes. Mode selection does not qualify hardware.
+**Integer PCM · exclusive USB DAC** sends integer samples from supported mono/stereo FLAC and PCM WAV at their original rate and precision. The current implementation reserves a compatible USB output on macOS, with a single dedicated output stream and no audio input. Duplex interfaces with a wider output stream are not yet supported by this integer transport; use DSP or Without DSP. It uses no DSP, normalization or software volume. Explicitly choose a DAC from the output list; Play remains unavailable until an integer output is selected. Built-in speakers and Bluetooth retain Without DSP and DSP modes. Mode selection does not qualify hardware.
 
 ## DSD playback without PCM conversion
 
