@@ -50,6 +50,10 @@ Dans l’App desktop, Paramètres → Lecture propose aussi la normalisation (d�
 
 Le fondu entre les titres se règle en mode DSP. Mélanger deux morceaux transforme nécessairement leur signal. Les explications du moteur et les limites de sortie se trouvent chez [Aède](https://craft-and-code.github.io/aede/docs/fr/dsp/start.html). HQPlayer nécessite une installation distincte et un accès aux fichiers ; Phémios ne fournit pas HQPlayer.
 
+Le panneau du lecteur distingue **DSP** du réglage **Normalisation** : choisissez **Désactivée**, **Par titre** ou **Par album** directement sous le mode. Le même réglage est utilisé dans les Préférences. Sans connexion HQPlayer, son mode reste indisponible ; **Configurer HQPlayer** ouvre explicitement les Préférences, sans détourner la sélection d’un mode.
+
+**PCM entier · DAC USB exclusif** transmet les échantillons entiers d’un FLAC ou WAV PCM mono/stéréo à leur fréquence et précision d’origine. Dans l’implémentation actuelle, une sortie USB compatible sous macOS est réservée au lecteur. Ce chemin n’utilise ni DSP, ni normalisation, ni volume logiciel. Choisissez explicitement un DAC dans la liste ; Play reste indisponible tant qu’aucune sortie entière n’est sélectionnée. Les haut-parleurs intégrés et le Bluetooth conservent les modes Sans DSP et DSP. Le choix du mode ne constitue pas une qualification matérielle.
+
 ## Écouter le DSD sans conversion PCM
 
 Dans l’App desktop mise à jour, choisissez **DSD via DoP · DAC compatible requis**, actualisez les sorties, puis sélectionnez explicitement votre DAC. Aède doit aussi être à jour et redémarré. Ce choix est local à cette exécution de Phémios ; il ne se synchronise pas vers le navigateur ou une autre machine.

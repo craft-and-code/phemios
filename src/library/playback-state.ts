@@ -56,6 +56,7 @@ export interface PlaybackState {
 }
 export interface AudioOutput {
   dop?: boolean;
+  integer?: boolean;
   id: string;
   name: string;
   default: boolean;
@@ -242,11 +243,18 @@ export function parseOutputs(value: unknown): AudioOutput[] {
   const seen = new Set<string>();
   return value.map((item) => {
     const v = object(item);
+    const original = v.dop === true || v.integer === true;
     if (
       typeof v.id !== "string" ||
       !v.id ||
-      (v.dop === true ? new TextEncoder().encode(v.id).length > 4111 : v.id.length > 2048) ||
+      (original
+        ? new TextEncoder().encode(v.id).length > (v.integer === true ? 4105 : 4111)
+        : v.id.length > 2048) ||
       (v.dop !== undefined && typeof v.dop !== "boolean") ||
+      (v.integer !== undefined && typeof v.integer !== "boolean") ||
+      (v.integer === true && v.dop === true) ||
+      (v.integer === true && !v.id.startsWith("@integer/")) ||
+      (v.integer !== true && v.id.startsWith("@integer/")) ||
       (v.dop === true && !v.id.startsWith("@dop/")) ||
       (v.dop !== true && v.id.startsWith("@dop/")) ||
       seen.has(v.id) ||
@@ -260,6 +268,7 @@ export function parseOutputs(value: unknown): AudioOutput[] {
       name: v.name,
       default: v.default,
       ...(v.dop === undefined ? {} : { dop: v.dop as boolean }),
+      ...(v.integer === undefined ? {} : { integer: v.integer as boolean }),
     };
   });
 }

@@ -1,3 +1,4 @@
+import { errorMessage } from "./aede-availability";
 import { parseWindowPlacement } from "./window-placement-model";
 import { parseHomeSettings } from "../home/settings";
 import { parseAudioPreferences } from "./audio-preferences";
@@ -5,7 +6,7 @@ import { parseShortcuts } from "../navigation/shortcuts-policy";
 import { readPreferences, applyPreferences } from "./preferences";
 import { readMenuPreferences } from "../navigation/menu-preferences";
 import { readToolPreferences } from "./tool-preferences";
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import { createEffect, createSignal, onCleanup, on } from "solid-js";
 import { t } from "../i18n";
 import { requestAede } from "../platform/desktop";
 import type { AccountSession } from "./server";
@@ -76,69 +77,72 @@ export function createSavedSettings(
     loaded = false,
     loading = false,
     edited = new Map<string, unknown>(),
+    failed = new Map<string, string>(),
     queue: Promise<void> = Promise.resolve();
-  createEffect(() => {
-    const identity = session(),
-      origin = source(),
-      epoch = ++generation;
-    // Retired patches retain their own guards but must not delay this profile's first write.
-    queue = Promise.resolve();
-    loaded = false;
-    setReady(false);
-    loading = !!identity;
-    edited = new Map();
-    setError("");
-    setStatus("");
-    const owner = accountPreferenceOwner(identity, origin);
-    try {
-      activateInterfaceProfile(owner, (values) => parseAccountSettings({ values }));
-    } catch (failure) {
-      setError(String(failure));
-    }
-    applyPreferences(readPreferences(interfacePreferences));
-    window.dispatchEvent(new Event("phemios-settings-loaded"));
-    window.dispatchEvent(new Event("phemios-preferences"));
-    if (!identity) return;
-    const projection = interfaceProfileIdentity();
-    void (async () => {
+  createEffect(
+    on([session, source], ([identity, origin]) => {
+      // Settings listeners read playback/UI signals; only identity changes may rehydrate the profile.
+      const epoch = ++generation;
+      // Retired patches retain their own guards but must not delay this profile's first write.
+      queue = Promise.resolve();
+      loaded = false;
+      setReady(false);
+      loading = !!identity;
+      edited = new Map();
+      failed = new Map();
+      setError("");
+      setStatus("");
+      const owner = accountPreferenceOwner(identity, origin);
       try {
-        const info = await requestAede<{ capabilities?: string[] }>(
-          "/api/v1/status",
-          {},
-          "GET",
-          null,
-          origin,
-          identity,
-        );
-        if (!info.capabilities?.includes("account_preferences"))
-          throw new Error(
-            t("Mettez à jour puis redémarrez Aède pour synchroniser vos préférences."),
-          );
-        if (epoch !== generation || session() !== identity) return;
-        const values = parseAccountSettings(
-          await requestAede("/api/me/v1/preferences", {}, "GET", null, origin, identity),
-        );
-        if (epoch !== generation || session() !== identity) return;
-        const next = { ...values, ...Object.fromEntries(edited) };
-        if (!replaceInterfaceProfile(projection, next)) return;
-        applyPreferences(readPreferences(interfacePreferences));
-        loaded = true;
-        setReady(true);
-        loading = false;
-        window.dispatchEvent(new Event("phemios-settings-loaded"));
-        window.dispatchEvent(new Event("phemios-preferences"));
-        setStatus("");
-        for (const [key, value] of edited) enqueue(key, value, identity, origin, epoch);
-        edited.clear();
+        activateInterfaceProfile(owner, (values) => parseAccountSettings({ values }));
       } catch (failure) {
-        if (epoch === generation) {
-          loading = false;
-          setStatus("");
-          setError(String(failure));
-        }
+        setError(String(failure));
       }
-    })();
-  });
+      applyPreferences(readPreferences(interfacePreferences));
+      window.dispatchEvent(new Event("phemios-settings-loaded"));
+      window.dispatchEvent(new Event("phemios-preferences"));
+      if (!identity) return;
+      const projection = interfaceProfileIdentity();
+      void (async () => {
+        try {
+          const info = await requestAede<{ capabilities?: string[] }>(
+            "/api/v1/status",
+            {},
+            "GET",
+            null,
+            origin,
+            identity,
+          );
+          if (!info.capabilities?.includes("account_preferences"))
+            throw new Error(
+              t("Mettez à jour puis redémarrez Aède pour synchroniser vos préférences."),
+            );
+          if (epoch !== generation || session() !== identity) return;
+          const values = parseAccountSettings(
+            await requestAede("/api/me/v1/preferences", {}, "GET", null, origin, identity),
+          );
+          if (epoch !== generation || session() !== identity) return;
+          const next = { ...values, ...Object.fromEntries(edited) };
+          if (!replaceInterfaceProfile(projection, next)) return;
+          applyPreferences(readPreferences(interfacePreferences));
+          loaded = true;
+          setReady(true);
+          loading = false;
+          window.dispatchEvent(new Event("phemios-settings-loaded"));
+          window.dispatchEvent(new Event("phemios-preferences"));
+          setStatus("");
+          for (const [key, value] of edited) enqueue(key, value, identity, origin, epoch);
+          edited.clear();
+        } catch (failure) {
+          if (epoch === generation) {
+            loading = false;
+            setStatus("");
+            setError(String(failure));
+          }
+        }
+      })();
+    }),
+  );
   function save(event: Event) {
     const identity = session(),
       origin = source(),
@@ -176,22 +180,42 @@ export function createSavedSettings(
       if (epoch !== generation || identity !== session()) return;
       setStatus(t("Enregistrement…"));
       try {
-        await requestAede(
-          "/api/me/v1/preferences",
-          {},
-          "PATCH",
-          { values: { [key]: value } },
-          origin,
-          identity,
-        );
+        // This endpoint has no revision conflict: its fixed 409 text means refusal before writing.
+        // The native bridge exposes only translated text, so keep both supported languages.
+        for (let attempt = 0; ; attempt++) {
+          if (epoch !== generation || identity !== session()) return;
+          try {
+            await requestAede(
+              "/api/me/v1/preferences",
+              {},
+              "PATCH",
+              { values: { [key]: value } },
+              origin,
+              identity,
+            );
+            break;
+          } catch (failure) {
+            if (
+              attempt >= 4 ||
+              ![
+                "Les données ont changé ou sont occupées. Réessayez.",
+                "Data changed or is busy. Retry.",
+              ].includes(errorMessage(failure))
+            )
+              throw failure;
+            await new Promise<void>((resolve) => setTimeout(resolve, 150 * 2 ** attempt));
+          }
+        }
         if (epoch === generation) {
-          setStatus(t("Enregistré dans votre compte Aède."));
-          setError("");
+          failed.delete(key);
+          setError([...new Set(failed.values())].join(" · "));
+          setStatus(failed.size ? "" : t("Enregistré dans votre compte Aède."));
         }
       } catch (failure) {
         if (epoch === generation) {
+          failed.set(key, String(failure));
           setStatus("");
-          setError(String(failure));
+          setError([...new Set(failed.values())].join(" · "));
         }
       }
     });

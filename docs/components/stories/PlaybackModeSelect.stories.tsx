@@ -1,6 +1,8 @@
 import { createSignal, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within } from "storybook/test";
+import { PlaybackNormalizationSelect } from "../../../src/components/PlaybackNormalizationSelect";
+import type { DspSettings } from "../../../src/library/audio-preferences";
 import { PlaybackModeSelect } from "../../../src/components/PlaybackModeSelect";
 import { t } from "../../../src/i18n";
 const meta = {
@@ -20,6 +22,7 @@ const selectPlain: NonNullable<Story["play"]> = async ({ canvasElement }) => {
   await userEvent.click(trigger);
   await userEvent.click(within(document.body).getByRole("option", { name: t("Sans DSP") }));
   expect(trigger).toHaveTextContent(t("Sans DSP"));
+  canvasElement.dataset.plainModeChecked = "passed";
 };
 export const Offline: Story = { play: selectPlain };
 export const Web: Story = { args: { web: true }, play: selectPlain };
@@ -36,15 +39,14 @@ export const ConnectedHq: Story = {
     const trigger = c.getByRole("combobox", { name: t("Mode de lecture") });
     expect(trigger).toBeEnabled();
     await userEvent.click(trigger);
-    await userEvent.click(
-      within(document.body).getByRole("option", { name: t("DSP · normalisation album") }),
-    );
-    expect(trigger).toHaveTextContent(t("DSP · normalisation album"));
+    await userEvent.click(within(document.body).getByRole("option", { name: t("DSP") }));
+    expect(trigger).toHaveTextContent(t("DSP"));
     await userEvent.click(trigger);
     await userEvent.click(
       within(document.body).getByRole("option", { name: t("Traitement HQPlayer") }),
     );
     expect(trigger).toHaveTextContent(t("Traitement HQPlayer"));
+    canvasElement.dataset.hqModeChecked = "passed";
   },
 };
 export const ConfigureHq: Story = {
@@ -62,9 +64,61 @@ export const ConfigureHq: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await userEvent.click(c.getByRole("combobox", { name: t("Mode de lecture") }));
+    expect(
+      within(document.body).getByRole("option", { name: t("HQPlayer · non connecté") }),
+    ).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(
-      within(document.body).getByRole("option", { name: t("HQPlayer · configurer la connexion") }),
+      within(document.body).getByRole("option", { name: t("HQPlayer · non connecté") }),
     );
+    expect(c.queryByRole("status")).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(c.getByRole("button", { name: t("Configurer HQPlayer") }));
     expect(c.getByRole("status")).toHaveTextContent("Open audio preferences");
+    canvasElement.dataset.hqSetupChecked = "passed";
+  },
+};
+
+export const DspNormalization: Story = {
+  render: (args) => {
+    const [policy, setPolicy] = createSignal("without-effects");
+    const [normalize, setNormalize] = createSignal<DspSettings["normalize"]>("track");
+    return (
+      <div
+        class="audio-settings-panel"
+        style={{
+          position: "relative",
+          bottom: "auto",
+          right: "auto",
+          margin: "24px",
+          width: "360px",
+        }}
+      >
+        <PlaybackModeSelect {...args} policy={policy()} onChange={setPolicy} />
+        <Show when={policy() === "dsp"}>
+          <PlaybackNormalizationSelect
+            value={normalize()}
+            disabled={false}
+            onChange={setNormalize}
+          />
+        </Show>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const mode = c.getByRole("combobox", { name: t("Mode de lecture") });
+    await userEvent.click(mode);
+    await userEvent.click(within(document.body).getByRole("option", { name: t("DSP") }));
+    const normalization = c.getByRole("combobox", { name: t("Normalisation") });
+    expect(normalization).toHaveTextContent(t("Par titre"));
+    await userEvent.click(normalization);
+    await userEvent.click(within(document.body).getByRole("option", { name: t("Par album") }));
+    expect(normalization).toHaveTextContent(t("Par album"));
+    expect(mode).toHaveTextContent(t("DSP"));
+    await userEvent.click(normalization);
+    await userEvent.click(within(document.body).getByRole("option", { name: t("Désactivée") }));
+    expect(normalization).toHaveTextContent(t("Désactivée"));
+    expect(mode).toHaveTextContent(t("DSP"));
+    canvasElement.dataset.normalizationChecked = "passed";
   },
 };

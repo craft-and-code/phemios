@@ -50,6 +50,10 @@ Desktop Settings → Playback also exposes normalization (off, per track or per 
 
 Crossfade is configured in DSP mode. Mixing two tracks necessarily transforms their signal. Engine processing and output limitations belong to [Aède](https://craft-and-code.github.io/aede/docs/en/dsp/start.html). HQPlayer needs a separate installation and access to the files; Phémios does not include HQPlayer.
 
+The footer separates **DSP** from **Normalization**: choose **Off**, **Per track** or **Per album** directly below the mode. Preferences uses the same setting. HQPlayer remains unavailable until connected; **Configure HQPlayer** explicitly opens Preferences instead of turning mode selection into navigation.
+
+**Integer PCM · exclusive USB DAC** sends integer samples from supported mono/stereo FLAC and PCM WAV at their original rate and precision. The current implementation reserves a compatible USB output on macOS. It uses no DSP, normalization or software volume. Explicitly choose a DAC from the output list; Play remains unavailable until an integer output is selected. Built-in speakers and Bluetooth retain Without DSP and DSP modes. Mode selection does not qualify hardware.
+
 ## DSD playback without PCM conversion
 
 In an updated desktop App, select **DSD over DoP · compatible DAC required**, refresh outputs, then explicitly choose your DAC. Aède must also be updated and restarted. This choice belongs to the current Phémios process; it does not synchronize to a browser or another machine.

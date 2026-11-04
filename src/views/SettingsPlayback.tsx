@@ -1,6 +1,6 @@
 import { HqPlayerSettingsView } from "../components/HqPlayerSettingsView";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
-import { ChoiceSelect } from "../../packages/ui/ChoiceSelect";
+import { PlaybackNormalizationSelect } from "../components/PlaybackNormalizationSelect";
 import { PlaybackCompatibilityView } from "../components/PlaybackCompatibilityView";
 import { createDspLabels } from "../components/playbackDspLabels";
 import { DspFeedback } from "../../packages/ui";
@@ -26,6 +26,7 @@ export function SettingsPlayback() {
     [error, setError] = createSignal(""),
     [message, setMessage] = createSignal(""),
     [busy, setBusy] = createSignal(false);
+  const originalOutput = () => ["dop", "bit-perfect"].includes(library.player.policy());
   try {
     setValue(readHqPlayer(localStorage.getItem(hqPlayerKey)));
   } catch (failure) {
@@ -90,9 +91,7 @@ export function SettingsPlayback() {
               step="1"
               value={library.player.rampMs()}
               disabled={
-                library.player.busy() ||
-                library.player.isDop() ||
-                library.player.device() === "@hqplayer"
+                library.player.busy() || originalOutput() || library.player.device() === "@hqplayer"
               }
               onChange={async (event) => {
                 const input = event.currentTarget;
@@ -113,7 +112,7 @@ export function SettingsPlayback() {
           disabled={
             library.player.busy() ||
             library.player.isCd() ||
-            library.player.isDop() ||
+            originalOutput() ||
             library.player.device() === "@hqplayer"
           }
           onRate={(rate) => void library.player.chooseDsdPcmRate(rate)}
@@ -134,29 +133,19 @@ export function SettingsPlayback() {
           <Show when={isNative()}>
             <PlaybackPresets />
           </Show>
-          <label>
-            {t("Normalisation")}
-            <ChoiceSelect
-              value={library.player.dsp().normalize}
-              disabled={
-                library.player.busy() ||
-                library.player.policy() !== "dsp" ||
-                library.player.isCd() ||
-                library.player.device() === "@hqplayer"
-              }
-              onChange={(e: string) => {
-                const normalize = e;
-                if (normalize === "off" || normalize === "track" || normalize === "album")
-                  void library.player.chooseDsp({ ...library.player.dsp(), normalize });
-              }}
-              label={[t("Normalisation")].join("")}
-              options={[
-                { value: String("off"), label: [t("Désactivée")].join("") },
-                { value: String("track"), label: [t("Par titre")].join("") },
-                { value: String("album"), label: [t("Par album")].join("") },
-              ]}
-            />
-          </label>
+          <PlaybackNormalizationSelect
+            value={library.player.dsp().normalize}
+            disabled={
+              !isNative() ||
+              library.player.busy() ||
+              library.player.policy() !== "dsp" ||
+              library.player.isCd() ||
+              library.player.device() === "@hqplayer"
+            }
+            onChange={(normalize) =>
+              void library.player.chooseDsp({ ...library.player.dsp(), normalize })
+            }
+          />
           <For
             each={[
               { key: "bass" as const, label: "Graves" },

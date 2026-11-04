@@ -13,6 +13,8 @@ import {
   saveToolPreferences,
   readToolPreferences,
 } from "./tool-preferences";
+import { createHomeProfile } from "../home/profile";
+import { defaultHomeSettings } from "../home/settings";
 import { readPreferences, defaultPreferences } from "./preferences";
 vi.mock("../platform/desktop", () => ({ requestAede: vi.fn() }));
 let values: Map<string, string>;
@@ -396,5 +398,216 @@ it("keeps patches for the active preference profile ordered", async () => {
     dispose();
     completions.forEach((complete) => complete());
     await settle();
+  }
+});
+
+it("does not acknowledge all preferences when an unrelated save succeeds after a failed avatar write", async () => {
+  const home = { ...defaultHomeSettings(), avatarUrl: "data:image/png;base64,AA==" };
+  let refusePhoto = true;
+  const stored: Record<string, unknown> = {};
+  vi.mocked(requestAede).mockImplementation(async (path, _query, method, body) => {
+    if (path.endsWith("status")) return { capabilities: ["account_preferences"] };
+    if (method === "GET") return { values: stored };
+    const patch = (body as { values: Record<string, unknown> }).values;
+    if (refusePhoto && Object.hasOwn(patch, "phemios.home.v1")) throw Error("Photo write refused");
+    Object.assign(stored, patch);
+    return { values: stored };
+  });
+  let dispose!: () => void;
+  const owner = account("photo-owner");
+  const settings = createRoot((end) => {
+    dispose = end;
+    return createSavedSettings(
+      () => owner,
+      () => "server",
+    );
+  });
+  try {
+    await settle();
+    interfacePreferences.setItem("phemios.home.v1", JSON.stringify(home));
+    announceSetting("phemios.home.v1", JSON.stringify(home));
+    await settle();
+    expect(settings.error()).toContain("Photo write refused");
+    announceSetting("phemios.duration", "true");
+    await settle();
+    expect(stored["phemios.duration"]).toBe(true);
+    expect(stored["phemios.home.v1"]).toBeUndefined();
+    expect(settings.error()).toContain("Photo write refused");
+    expect(settings.status()).not.toContain("Enregistré dans");
+    await expect(settings.flush()).rejects.toThrow("Photo write refused");
+    refusePhoto = false;
+    announceSetting("phemios.home.v1", JSON.stringify(home));
+    await settings.flush();
+    expect(stored["phemios.home.v1"]).toEqual(home);
+    expect(settings.error()).toBe("");
+    expect(settings.status()).toContain("Enregistré dans");
+  } finally {
+    dispose();
+  }
+});
+
+it("publishes a prepared avatar to the account and restores it with an empty device cache", async () => {
+  const avatar = "data:image/png;base64,AA==",
+    owner = account("portrait-owner");
+  const stored: Record<string, unknown> = {};
+  vi.mocked(requestAede).mockImplementation(
+    async (path, _query, method, body, source, identity) => {
+      expect(source).toBe("server");
+      expect(identity).toBe(owner);
+      if (path.endsWith("status")) return { capabilities: ["account_preferences"] };
+      if (method === "PATCH")
+        Object.assign(
+          stored,
+          structuredClone((body as { values: Record<string, unknown> }).values),
+        );
+      return { values: structuredClone(stored) };
+    },
+  );
+  const mount = () =>
+    createRoot((dispose) => {
+      const settings = createSavedSettings(
+        () => owner,
+        () => "server",
+      );
+      const profile = createHomeProfile({
+        identity: () => owner,
+        read: () => interfacePreferences.getItem("phemios.home.v1"),
+        write: (value) => {
+          const raw = JSON.stringify(value);
+          interfacePreferences.setItem("phemios.home.v1", raw);
+          announceSetting("phemios.home.v1", raw);
+        },
+        encode: async () => avatar,
+      });
+      return { settings, profile, dispose };
+    });
+  const first = mount();
+  try {
+    await settle();
+    first.profile.reload();
+    await first.profile.avatar({} as File);
+    await first.settings.flush();
+    expect(stored["phemios.home.v1"]).toEqual({ ...defaultHomeSettings(), avatarUrl: avatar });
+  } finally {
+    first.dispose();
+  }
+  values.clear();
+  const second = mount();
+  try {
+    await settle();
+    second.profile.reload();
+    expect(second.profile.value().avatarUrl).toBe(avatar);
+    expect(second.settings.error()).toBe("");
+    const patches = vi.mocked(requestAede).mock.calls.filter((call) => call[2] === "PATCH");
+    expect(patches).toHaveLength(1);
+  } finally {
+    second.dispose();
+  }
+});
+
+it.each(["Les données ont changé ou sont occupées. Réessayez.", "Data changed or is busy. Retry."])(
+  "retries an unchanged avatar preference only after a refused store conflict: %s",
+  async (message) => {
+    vi.useFakeTimers();
+    let attempts = 0;
+    const home = { ...defaultHomeSettings(), avatarUrl: "data:image/png;base64,AA==" };
+    const stored: Record<string, unknown> = {};
+    vi.mocked(requestAede).mockImplementation(async (path, _query, method, body) => {
+      if (path.endsWith("status")) return { capabilities: ["account_preferences"] };
+      if (method === "GET") return { values: stored };
+      if (++attempts <= 2) throw Error(message);
+      Object.assign(stored, (body as { values: Record<string, unknown> }).values);
+      return { values: stored };
+    });
+    let dispose!: () => void;
+    const owner = account("busy-photo"),
+      settings = createRoot((end) => {
+        dispose = end;
+        return createSavedSettings(
+          () => owner,
+          () => "server",
+        );
+      });
+    try {
+      await settle();
+      interfacePreferences.setItem("phemios.home.v1", JSON.stringify(home));
+      announceSetting("phemios.home.v1", JSON.stringify(home));
+      await settle();
+      expect(stored["phemios.home.v1"]).toBeUndefined();
+      expect(settings.status()).toContain("Enregistrement");
+      await vi.advanceTimersByTimeAsync(3000);
+      await settings.flush();
+      expect(attempts).toBe(3);
+      expect(stored["phemios.home.v1"]).toEqual(home);
+      expect(settings.error()).toBe("");
+      expect(settings.status()).toContain("Enregistré dans");
+    } finally {
+      dispose();
+      vi.useRealTimers();
+    }
+  },
+);
+
+it("bounds preference conflict retries and retains the local photo without a false account acknowledgement", async () => {
+  vi.useFakeTimers();
+  vi.mocked(requestAede).mockImplementation(async (path, _query, method) => {
+    if (path.endsWith("status")) return { capabilities: ["account_preferences"] };
+    if (method === "GET") return { values: {} };
+    throw Error("Les données ont changé ou sont occupées. Réessayez.");
+  });
+  let dispose!: () => void;
+  const owner = account("blocked-photo"),
+    settings = createRoot((end) => {
+      dispose = end;
+      return createSavedSettings(
+        () => owner,
+        () => "server",
+      );
+    });
+  const home = { ...defaultHomeSettings(), avatarUrl: "data:image/png;base64,AA==" };
+  try {
+    await settle();
+    interfacePreferences.setItem("phemios.home.v1", JSON.stringify(home));
+    announceSetting("phemios.home.v1", JSON.stringify(home));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(vi.mocked(requestAede).mock.calls.filter((row) => row[2] === "PATCH")).toHaveLength(5);
+    expect(JSON.parse(interfacePreferences.getItem("phemios.home.v1")!).avatarUrl).toBe(
+      home.avatarUrl,
+    );
+    await expect(settings.flush()).rejects.toThrow("occupées");
+    expect(settings.status()).not.toContain("Enregistré dans");
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    dispose();
+    vi.useRealTimers();
+  }
+});
+
+it("retires a waiting preference retry when its owner is replaced", async () => {
+  vi.useFakeTimers();
+  vi.mocked(requestAede).mockImplementation(async (path, _query, method) => {
+    if (path.endsWith("status")) return { capabilities: ["account_preferences"] };
+    if (method === "GET") return { values: {} };
+    throw Error("Les données ont changé ou sont occupées. Réessayez.");
+  });
+  let dispose!: () => void;
+  const [session, setSession] = createSignal<AccountSession | undefined>(account("old"));
+  const settings = createRoot((end) => {
+    dispose = end;
+    return createSavedSettings(session, () => "server");
+  });
+  try {
+    await settle();
+    announceSetting("phemios.duration", "true");
+    await settle();
+    expect(settings.status()).toContain("Enregistrement");
+    setSession(account("new"));
+    await vi.advanceTimersByTimeAsync(5000);
+    await settings.flush();
+    expect(vi.mocked(requestAede).mock.calls.filter((row) => row[2] === "PATCH")).toHaveLength(1);
+    expect(settings.error()).toBe("");
+  } finally {
+    dispose();
+    vi.useRealTimers();
   }
 });

@@ -2,6 +2,12 @@ import { bindPlaybackClose, waitForPlaybackPause } from "./playback-close";
 import { createQueueResume } from "./queue-resume";
 import { capturePlaybackBookmark, type PlaybackBookmark } from "./playback-bookmark";
 const originalPolicy = (value: string) => value === "dop" || value === "bit-perfect";
+const outputMatchesPolicy = (policy: string, device: string) =>
+  policy === "dop"
+    ? device.startsWith("@dop/")
+    : policy === "bit-perfect"
+      ? device.startsWith("@integer/")
+      : !device.startsWith("@dop/") && !device.startsWith("@integer/");
 import { readPlaybackReference, supportsAlbumVisibility } from "./album-visibility";
 import { readPlaybackProfile, writePlaybackProfile } from "./playback-profile";
 import { cdReference, cdSelection, type CdDisc } from "../cd/model";
@@ -271,7 +277,7 @@ export function createPlayback(
     },
   );
   async function chooseRampMs(ms: number) {
-    if (busy() || !nativeReady() || policy() === "dop" || device() === "@hqplayer") return;
+    if (busy() || !nativeReady() || originalPolicy(policy()) || device() === "@hqplayer") return;
     if (!Number.isInteger(ms) || ms < 0 || ms > 100) {
       setError(t("Durée de rampe PCM invalide."));
       return;
@@ -305,7 +311,7 @@ export function createPlayback(
     },
   );
   async function chooseDsdPcmRate(rate: number) {
-    if (busy() || !nativeReady() || isCd() || policy() === "dop" || device() === "@hqplayer")
+    if (busy() || !nativeReady() || isCd() || originalPolicy(policy()) || device() === "@hqplayer")
       return;
     if (![88200, 176400, 352800].includes(rate)) {
       setError(t("Fréquence PCM DSD invalide."));
@@ -340,7 +346,7 @@ export function createPlayback(
     },
   );
   async function chooseAssumeAlacLayout(enabled: boolean) {
-    if (busy() || !nativeReady() || isCd() || policy() === "dop" || device() === "@hqplayer")
+    if (busy() || !nativeReady() || isCd() || originalPolicy(policy()) || device() === "@hqplayer")
       return;
     setError("");
     setAssumeAlacLayout(enabled);
@@ -348,7 +354,7 @@ export function createPlayback(
   }
   async function chooseDsp(next: DspSettings) {
     dspIntent++;
-    if (busy() || !nativeReady() || isCd() || policy() === "dop" || device() === "@hqplayer")
+    if (busy() || !nativeReady() || isCd() || originalPolicy(policy()) || device() === "@hqplayer")
       return;
     try {
       setError("");
@@ -502,6 +508,7 @@ export function createPlayback(
         await writeDsp.settled();
         if (epoch !== generation) return;
         if (
+          originalPolicy(policy()) ||
           ["playing", "paused", "connecting"].includes(state().status) ||
           state().device === "@hqplayer"
         )
@@ -571,7 +578,11 @@ export function createPlayback(
         device() !== "@hqplayer" &&
         !originalPolicy(policy())
       );
-    if (policy() === "dop" && (!nativeReady() || !device().startsWith("@dop/"))) return false;
+    if (
+      originalPolicy(policy()) &&
+      (!nativeReady() || !device() || !outputMatchesPolicy(policy(), device()))
+    )
+      return false;
     if (!reference || !ready() || (availableFor && !availableFor(reference))) return false;
     return !sessionFor || ["user", "admin"].includes(sessionFor(reference)?.account.role ?? "");
   }
@@ -593,12 +604,22 @@ export function createPlayback(
     progress.reset();
     // Startup belongs to this source before capability IO can race a logout.
     setPendingReference(rows[index]?.reference ?? rows[0]?.reference ?? "");
-    if (policy() === "dop") {
+    if (originalPolicy(policy())) {
+      const dop = policy() === "dop";
       const reference = rows[index]?.reference ?? rows[0]?.reference ?? "";
       const runtime = await getRuntimeInfo();
       if (epoch !== generation) return;
-      if (!runtime.native || !runtime.capabilities?.includes("native_dsd_dop"))
-        throw new Error(t("Mettez à jour Phémios pour utiliser une sortie DSD via DoP."));
+      if (
+        !runtime.native ||
+        !runtime.capabilities?.includes(dop ? "native_dsd_dop" : "native_integer_pcm")
+      )
+        throw new Error(
+          t(
+            dop
+              ? "Mettez à jour Phémios pour utiliser une sortie DSD via DoP."
+              : "Mettez à jour Phémios pour utiliser le PCM entier natif.",
+          ),
+        );
       const info = await requestAede<{ capabilities?: unknown }>(
         "/api/v1/status",
         {},
@@ -610,9 +631,15 @@ export function createPlayback(
       if (epoch !== generation) return;
       if (
         !Array.isArray(info?.capabilities) ||
-        !info.capabilities.includes("dsd_original_playback")
+        !info.capabilities.includes(dop ? "dsd_original_playback" : "integer_pcm_transport_v1")
       )
-        throw new Error(t("Mettez à jour puis redémarrez Aède pour lire le DSD via DoP."));
+        throw new Error(
+          t(
+            dop
+              ? "Mettez à jour puis redémarrez Aède pour lire le DSD via DoP."
+              : "Mettez à jour puis redémarrez Aède pour le transport PCM entier.",
+          ),
+        );
     }
     await configureAudio(epoch);
     if (epoch !== generation) return;
@@ -1162,8 +1189,14 @@ export function createPlayback(
     }
   }
   async function volume(value: number) {
-    if (policy() === "dop") {
-      setError(t("Le volume logiciel est indisponible en DoP ; utilisez le DAC."));
+    if (originalPolicy(policy())) {
+      setError(
+        t(
+          policy() === "dop"
+            ? "Le volume logiciel est indisponible en DoP ; utilisez le DAC."
+            : "Le volume logiciel est indisponible en PCM entier ; utilisez le DAC.",
+        ),
+      );
       return;
     }
     if (!Number.isFinite(value) || value < 0 || value > 1) return;
@@ -1188,7 +1221,7 @@ export function createPlayback(
   }
   async function chooseOutput(id: string) {
     if (busy()) return;
-    if ((policy() === "dop") !== id.startsWith("@dop/") && id !== "") {
+    if (id !== "" && !outputMatchesPolicy(policy(), id)) {
       setError(t("Cette sortie ne correspond pas au transport DSD/PCM choisi."));
       return;
     }

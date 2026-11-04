@@ -1,4 +1,9 @@
-import { activateInterfaceProfile, interfacePreferences } from "./account-preferences";
+import { createSavedSettings } from "./saved-settings";
+import {
+  activateInterfaceProfile,
+  interfacePreferences,
+  interfaceProfileIdentity,
+} from "./account-preferences";
 import { createRoot } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPlayback } from "./playback";
@@ -3222,4 +3227,102 @@ it("does not select a disconnected HQPlayer output", async () => {
       dispose();
     }
   });
+});
+
+it("keeps DSP mode selected while the real preference synchronizer restores playback listeners", async () => {
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("document", { documentElement: { style: { setProperty: vi.fn() }, lang: "fr" } });
+  let dispose!: () => void;
+  let p!: ReturnType<typeof createPlayback>;
+  createRoot((end) => {
+    dispose = end;
+    p = createPlayback(() => false);
+    createSavedSettings(
+      () => undefined,
+      () => "server",
+    );
+  });
+  try {
+    await Promise.resolve();
+    const identity = interfaceProfileIdentity();
+    for (const policy of ["dsp", "without-effects", "dsp"] as const) {
+      await p.chooseMode(policy);
+      expect(p.policy()).toBe(policy);
+      expect(JSON.parse(interfacePreferences.getItem("phemios.audio.v1")!).policy).toBe(policy);
+      expect(interfaceProfileIdentity()).toBe(identity);
+    }
+    expect(playbackControl).not.toHaveBeenCalled();
+    expect(requestAede).not.toHaveBeenCalled();
+  } finally {
+    dispose();
+  }
+});
+
+it("preserves DSP selected during account hydration without restarting the read or losing its pending save", async () => {
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("document", { documentElement: { style: { setProperty: vi.fn() }, lang: "fr" } });
+  const owner = {
+    server: "http://127.0.0.1:3412",
+    nativeSession: "fixture-session",
+    account: { id: "fixture-owner", username: "fixture-owner", role: "user" as const },
+  };
+  let finish!: (value: unknown) => void;
+  vi.mocked(requestAede).mockImplementation(async (path, _query, method) => {
+    if (path === "/api/v1/status") return { capabilities: ["account_preferences"] };
+    if (method === "GET")
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    return {};
+  });
+  let dispose!: () => void;
+  let p!: ReturnType<typeof createPlayback>;
+  let settings!: ReturnType<typeof createSavedSettings>;
+  createRoot((end) => {
+    dispose = end;
+    p = createPlayback(() => false);
+    settings = createSavedSettings(
+      () => owner,
+      () => "server",
+    );
+  });
+  try {
+    for (let step = 0; step < 12; step++) await Promise.resolve();
+    expect(finish).toBeTypeOf("function");
+    const identity = interfaceProfileIdentity();
+    await p.chooseMode("dsp");
+    expect(p.policy()).toBe("dsp");
+    finish({
+      values: {
+        "phemios.audio.v1": {
+          volume: 0.5,
+          crossfadeMs: 0,
+          repeat: "off",
+          policy: "without-effects",
+        },
+      },
+    });
+    for (let step = 0; step < 12; step++) await Promise.resolve();
+    await settings.flush();
+    expect(p.policy()).toBe("dsp");
+    expect(settings.ready()).toBe(true);
+    expect(interfaceProfileIdentity()).toBe(identity);
+    expect(
+      vi.mocked(requestAede).mock.calls.filter((call) => call[0] === "/api/v1/status"),
+    ).toHaveLength(1);
+    expect(
+      vi
+        .mocked(requestAede)
+        .mock.calls.filter((call) => call[2] === "GET" && call[0] === "/api/me/v1/preferences"),
+    ).toHaveLength(1);
+    const writes = vi.mocked(requestAede).mock.calls.filter((call) => call[2] === "PATCH");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.[3]).toEqual({
+      values: { "phemios.audio.v1": expect.objectContaining({ policy: "dsp" }) },
+    });
+    expect(writes[0]?.[4]).toBe("server");
+    expect(writes[0]?.[5]).toBe(owner);
+  } finally {
+    dispose();
+  }
 });

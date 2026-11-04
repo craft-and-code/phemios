@@ -219,3 +219,156 @@ it("retains legacy PCM selector bounds and admits the complete UTF-8 native DoP 
   ])
     expect(() => parsePlayback({ ...idlePlayback, ...change })).toThrow();
 });
+
+it("requires an explicit integer output and rejects outputs from another transport in either direction", async () => {
+  await createRoot(async (dispose) => {
+    vi.mocked(getRuntimeInfo).mockResolvedValue({
+      ...runtime,
+      capabilities: ["native_dsd_dop", "native_integer_pcm"],
+    });
+    const p = player();
+    try {
+      await p.choosePolicy("bit-perfect");
+      expect(p.policy()).toBe("bit-perfect");
+      expect(p.canStart("track:one")).toBe(false);
+      await p.chooseOutput("ordinary-output");
+      expect(p.device()).toBe("");
+      await p.chooseOutput("@dop/coreaudio:fixture");
+      expect(p.device()).toBe("");
+      await p.chooseOutput("@integer/coreaudio:fixture");
+      expect(p.device()).toBe("@integer/coreaudio:fixture");
+      expect(p.canStart("track:one")).toBe(true);
+      await p.choosePolicy("without-effects");
+      await p.chooseOutput("@integer/coreaudio:fixture");
+      expect(p.device()).toBe("");
+    } finally {
+      dispose();
+    }
+  });
+});
+it("preserves integer-output identity and its complete UTF-8 envelope without mixing transport flags", () => {
+  const output = {
+    id: "@integer/coreaudio:" + "é".repeat(2043),
+    name: "DAC",
+    default: false,
+    integer: true,
+  };
+  expect(parseOutputs([output])[0]).toEqual(output);
+  for (const change of [
+    { integer: undefined },
+    { integer: "true" },
+    { dop: true },
+    { id: "ordinary-output" },
+    { id: "@integer/coreaudio:" + "é".repeat(2044) },
+  ])
+    expect(() => parseOutputs([{ ...output, ...change }])).toThrow();
+});
+it("checks integer support on the source before starting and leaves DSP preferences and software gain untouched", async () => {
+  await createRoot(async (dispose) => {
+    vi.mocked(getRuntimeInfo).mockResolvedValue({
+      ...runtime,
+      capabilities: ["native_integer_pcm"],
+    });
+    const p = player();
+    try {
+      await p.choosePolicy("bit-perfect");
+      await p.chooseOutput("@integer/coreaudio:fixture");
+      const before = { ...p.dsp() };
+      const preference = stored.get(audioPreferenceKey);
+      vi.mocked(playbackControl).mockClear();
+      await p.chooseDsp({ ...before, normalize: "track" });
+      await p.chooseRampMs(10);
+      await p.chooseDsdPcmRate(176400);
+      await p.chooseAssumeAlacLayout(true);
+      await p.volume(0.2);
+      expect(p.dsp()).toEqual(before);
+      expect(stored.get(audioPreferenceKey)).toBe(preference);
+      expect(playbackControl).not.toHaveBeenCalled();
+      vi.mocked(requestAede).mockResolvedValue({ capabilities: [] });
+      await p.start(tracks, album, "Artist");
+      expect(playbackStart).not.toHaveBeenCalled();
+      expect(p.error()).toMatch(/Aède/);
+      vi.mocked(requestAede).mockResolvedValue({ capabilities: ["integer_pcm_transport_v1"] });
+      await p.start(tracks, album, "Artist");
+      expect(playbackStart).toHaveBeenLastCalledWith(
+        ["track:one"],
+        "@integer/coreaudio:fixture",
+        0,
+        "bit-perfect",
+      );
+      expect(playbackControl).toHaveBeenCalledWith("repeat", "off");
+      expect(playbackControl).not.toHaveBeenCalledWith("volume", expect.anything());
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it.each(
+  (["dop", "bit-perfect"] as const).flatMap((policy) =>
+    (["ended", "error"] as const).map((status) => ({ policy, status })),
+  ),
+)("retires $policy after $status before returning to software DSP", async ({ policy, status }) => {
+  await createRoot(async (dispose) => {
+    vi.mocked(getRuntimeInfo).mockResolvedValue({
+      ...runtime,
+      capabilities: ["native_dsd_dop", "native_integer_pcm"],
+    });
+    vi.mocked(requestAede).mockResolvedValue({
+      capabilities: ["dsd_original_playback", "integer_pcm_transport_v1"],
+    });
+    const p = player(),
+      device = policy === "dop" ? "@dop/coreaudio:fixture" : "@integer/coreaudio:fixture";
+    try {
+      await p.choosePolicy(policy);
+      await p.chooseOutput(device);
+      vi.mocked(playbackState).mockResolvedValue({
+        ...idlePlayback,
+        status,
+        reference: "track:one",
+        total: 1,
+        device,
+      });
+      await p.start(tracks, album, "Artist");
+      expect(p.state().status).toBe(status);
+      vi.mocked(playbackControl).mockClear();
+      vi.mocked(playbackState).mockResolvedValue(idlePlayback);
+      await p.chooseMode("dsp");
+      expect(playbackControl).toHaveBeenCalledWith("stop", null);
+      expect(p.policy()).toBe("dsp");
+      expect(p.device()).toBe("");
+    } finally {
+      dispose();
+    }
+  });
+});
+it("keeps the original transport and device when retiring an ended integer route fails", async () => {
+  await createRoot(async (dispose) => {
+    vi.mocked(getRuntimeInfo).mockResolvedValue({
+      ...runtime,
+      capabilities: ["native_integer_pcm"],
+    });
+    vi.mocked(requestAede).mockResolvedValue({ capabilities: ["integer_pcm_transport_v1"] });
+    const p = player(),
+      device = "@integer/coreaudio:fixture";
+    try {
+      await p.choosePolicy("bit-perfect");
+      await p.chooseOutput(device);
+      vi.mocked(playbackState).mockResolvedValue({
+        ...idlePlayback,
+        status: "ended",
+        reference: "track:one",
+        total: 1,
+        device,
+      });
+      await p.start(tracks, album, "Artist");
+      vi.mocked(playbackControl).mockRejectedValueOnce(new Error("Device retirement failed"));
+      await p.chooseMode("dsp");
+      expect(p.policy()).toBe("bit-perfect");
+      expect(p.device()).toBe(device);
+      expect(p.error()).toBe("Device retirement failed");
+    } finally {
+      dispose();
+    }
+  });
+});

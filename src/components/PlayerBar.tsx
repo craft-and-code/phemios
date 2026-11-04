@@ -1,3 +1,5 @@
+import { PlaybackNormalizationSelect } from "./PlaybackNormalizationSelect";
+import { isNative } from "../platform/desktop";
 import { PlaybackModeSelect } from "./PlaybackModeSelect";
 import { PlayButton } from "../../packages/ui";
 import { webEnabled } from "../web/runtime";
@@ -263,6 +265,9 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
         </Show>
 
         <details
+          onToggle={() => {
+            if (audioSettings?.open && !player.outputs().length) void player.discover();
+          }}
           class="audio-settings"
           ref={(element) => {
             audioSettings = element;
@@ -291,7 +296,9 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
                 <span>{t("Sortie audio")}</span>{" "}
                 <ChoiceSelect
                   label={t("Sortie audio")}
-                  disabled={!player.ready() || player.busy() || player.discovering()}
+                  disabled={
+                    (!isNative() && !player.ready()) || player.busy() || player.discovering()
+                  }
                   value={player.device()}
                   onFocus={() => {
                     if (!player.outputs().length) void player.discover();
@@ -304,7 +311,7 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
                         dop()
                           ? "Choisir un DAC compatible DoP"
                           : direct()
-                            ? "Choisir une sortie entière dédiée"
+                            ? "Choisir un DAC USB pour le PCM entier"
                             : "Sortie système",
                       ),
                       disabled: direct(),
@@ -321,7 +328,7 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
                 class="audio-output-refresh"
                 label={t("Actualiser les sorties audio")}
                 busy={player.discovering()}
-                disabled={!player.ready() || player.busy()}
+                disabled={(!isNative() && !player.ready()) || player.busy()}
                 onCancel={player.cancelDiscovery}
                 onRefresh={() => player.discover()}
               />
@@ -336,9 +343,20 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
               onSetupHq={() => {
                 window.location.hash = "#/settings/playback";
               }}
-              onChange={(value) => void player.chooseMode(value)}
+              onChange={(value) => {
+                void player.chooseMode(value).then(() => {
+                  if (player.policy() === value && !player.outputs().length) void player.discover();
+                });
+              }}
             />
 
+            <Show when={player.policy() === "dsp" && player.device() !== "@hqplayer"}>
+              <PlaybackNormalizationSelect
+                value={player.dsp().normalize}
+                disabled={!isNative() || player.busy() || player.isCd()}
+                onChange={(normalize) => void player.chooseDsp({ ...player.dsp(), normalize })}
+              />
+            </Show>
             <Show
               when={
                 !direct() &&
@@ -358,7 +376,7 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
             <Show when={player.policy() === "bit-perfect"}>
               <small>
                 {t(
-                  "PCM entier FLAC/WAV, fréquence et précision originales. Sortie USB CoreAudio explicite, aucun DSP ni volume logiciel. Qualification matérielle distincte.",
+                  "PCM entier : FLAC/WAV mono ou stéréo, à la fréquence et à la précision d’origine. Ce mode réserve un DAC USB compatible sous macOS. Les haut-parleurs intégrés et le Bluetooth ne sont pas pris en charge sur cette route. Aucun DSP, normalisation ni volume logiciel ; réglez le volume sur le DAC.",
                 )}
               </small>
             </Show>
