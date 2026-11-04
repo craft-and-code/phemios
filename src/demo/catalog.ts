@@ -46,6 +46,7 @@ export const demoAlbums: readonly Album[] = [
     title: "Les heures bleues",
     year: 2022,
     compilation: false,
+    releaseCategory: "album",
     tags: ["nocturne"],
   },
   {
@@ -54,6 +55,7 @@ export const demoAlbums: readonly Album[] = [
     title: "Les îles lentes",
     year: 2015,
     compilation: false,
+    releaseCategory: "ep",
     tags: ["piano"],
   },
   {
@@ -62,6 +64,7 @@ export const demoAlbums: readonly Album[] = [
     title: "Lisières",
     year: 2010,
     compilation: false,
+    releaseCategory: "single",
     tags: [],
   },
   {
@@ -70,6 +73,7 @@ export const demoAlbums: readonly Album[] = [
     title: "Matière d’aube",
     year: 2004,
     compilation: false,
+    releaseCategory: "live",
     tags: ["live"],
   },
   {
@@ -78,6 +82,7 @@ export const demoAlbums: readonly Album[] = [
     title: "Le premier jour",
     year: 1999,
     compilation: false,
+    releaseCategory: "album",
     tags: [],
   },
   {
@@ -86,6 +91,7 @@ export const demoAlbums: readonly Album[] = [
     title: "Fragments de nuit",
     year: null,
     compilation: false,
+    releaseCategory: "unknown",
     tags: [],
   },
   {
@@ -94,6 +100,7 @@ export const demoAlbums: readonly Album[] = [
     title: "Lignes de fuite",
     year: 2019,
     compilation: false,
+    releaseCategory: "album",
     tags: ["ambiant"],
   },
   {
@@ -102,6 +109,7 @@ export const demoAlbums: readonly Album[] = [
     title: "Courants",
     year: 2023,
     compilation: false,
+    releaseCategory: "album",
     tags: [],
   },
   {
@@ -110,6 +118,7 @@ export const demoAlbums: readonly Album[] = [
     title: "À travers les villes",
     year: 1974,
     compilation: false,
+    releaseCategory: "album",
     tags: [],
   },
   {
@@ -118,6 +127,7 @@ export const demoAlbums: readonly Album[] = [
     title: "Terre intérieure",
     year: 1986,
     compilation: false,
+    releaseCategory: "album",
     tags: [],
   },
   {
@@ -126,6 +136,7 @@ export const demoAlbums: readonly Album[] = [
     title: "Lumière oblique",
     year: 1996,
     compilation: false,
+    releaseCategory: "album",
     tags: [],
   },
   {
@@ -134,6 +145,7 @@ export const demoAlbums: readonly Album[] = [
     title: "Au bord du silence",
     year: 2018,
     compilation: false,
+    releaseCategory: "album",
     tags: ["piano"],
   },
   {
@@ -142,6 +154,7 @@ export const demoAlbums: readonly Album[] = [
     title: "Nocturnes",
     year: 2007,
     compilation: false,
+    releaseCategory: "album",
     tags: [],
   },
   {

@@ -8,7 +8,7 @@ it("keeps Compilations in a grid initially and retains existing album/collection
     const [scope, setScope] = createSignal<FilterScope>("albums");
     const view = createCatalogPresentation(scope);
     expect(view.value()).toBe("cover-flow");
-    for (const next of ["compilations", "genres", "artists"] as const) {
+    for (const next of ["boxsets", "compilations", "genres", "artists"] as const) {
       setScope(next);
       expect(view.value()).toBe("grid");
       expect(view.resizable()).toBe(true);
@@ -21,7 +21,7 @@ it("keeps Compilations in a grid initially and retains existing album/collection
     dispose();
   });
 });
-it.each(["albums", "compilations", "composers", pin] as const)(
+it.each(["albums", "boxsets", "compilations", "composers", pin] as const)(
   "resizes %s in list/grid and disables sizing in Cover Flow, including repeated choices",
   (scope) => {
     createRoot((dispose) => {

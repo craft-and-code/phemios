@@ -1,3 +1,4 @@
+import { parseReleaseCategory } from "./release-types";
 import { parseAlbumFormats } from "./album-format";
 import { parseParentalPolicy, type ParentalPolicy } from "./parental-controls";
 import { t } from "../i18n";
@@ -143,7 +144,16 @@ export function parseSnapshot(value: unknown): Snapshot {
       throw new Error(t("Année Aède invalide."));
     if (row.added_at != null && (!Number.isSafeInteger(row.added_at) || Number(row.added_at) < 0))
       throw new Error(t("Date d’ajout Aède invalide."));
+    if (
+      row.disc_count !== undefined &&
+      (!Number.isSafeInteger(row.disc_count) || Number(row.disc_count) < 0)
+    )
+      throw new Error(t("Champ Aède invalide."));
     return {
+      ...(row.release_category === undefined
+        ? {}
+        : { releaseCategory: parseReleaseCategory(row.release_category) }),
+      ...(row.disc_count === undefined ? {} : { discCount: Number(row.disc_count) }),
       ...(row.audio_formats === undefined
         ? {}
         : { audioFormats: parseAlbumFormats(row.audio_formats) }),

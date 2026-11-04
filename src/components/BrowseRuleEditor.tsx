@@ -32,6 +32,7 @@ export function BrowseRuleEditor(props: {
                   artists: "Artistes",
                   tracks: "Pistes",
                   albums: "Albums",
+                  boxsets: "Coffrets",
                   compilations: "Compilations",
                   countries: "Pays",
                   genres: "Genres",

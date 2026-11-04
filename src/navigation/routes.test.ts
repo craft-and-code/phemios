@@ -94,3 +94,10 @@ it("opens the personal home through its own route without adding a sidebar menu"
   expect(sections.some((row) => String(row.id) === "home")).toBe(false);
   expect(parseRoute("")).toEqual({ kind: "section", section: "home" });
 });
+
+it("opens box sets immediately before Compilations and shares the album completion markers", () => {
+  expect(parseRoute("#/boxsets")).toEqual({ kind: "section", section: "boxsets" });
+  expect(sections.findIndex((row) => row.id === "boxsets") + 1).toBe(
+    sections.findIndex((row) => row.id === "compilations"),
+  );
+});

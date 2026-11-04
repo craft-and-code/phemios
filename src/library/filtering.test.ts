@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { filterAlbums, filterArtists, initialIndex, shiftInterval } from "./filtering";
+import {
+  catalogAlbumsForView,
+  filterAlbums,
+  filterArtists,
+  initialIndex,
+  shiftInterval,
+} from "./filtering";
 import type { Album, Artist, Filters } from "./types";
 
 const artists: Artist[] = [
@@ -126,4 +132,22 @@ it("unions multiple selected genres while retaining country intersection", () =>
     }),
   ).toHaveLength(1);
   expect(filterAlbums(albums, artists, { ...defaults, genres: ["Absent"] })).toHaveLength(0);
+});
+
+it("selects box sets independently from compilation status and does not invent legacy disc counts", () => {
+  const editions = [
+    { ...albums[0]!, reference: "single", discCount: 1 },
+    { ...albums[0]!, reference: "box", discCount: 3 },
+    { ...albums[0]!, reference: "compilation-box", discCount: 2, compilation: true },
+    { ...albums[0]!, reference: "legacy", compilation: true },
+  ];
+  expect(catalogAlbumsForView(editions, "boxsets").map((row) => row.reference)).toEqual([
+    "box",
+    "compilation-box",
+  ]);
+  expect(catalogAlbumsForView(editions, "compilations").map((row) => row.reference)).toEqual([
+    "compilation-box",
+    "legacy",
+  ]);
+  expect(catalogAlbumsForView(editions, "albums")).toEqual(editions);
 });

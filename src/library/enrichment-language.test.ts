@@ -9,6 +9,7 @@ afterEach(() => {
 });
 const preferences = {
   summaries: true,
+  discography: false,
   covers: false,
   fanart: false,
   lyrics: false,
@@ -51,4 +52,20 @@ it("captures the submitting language even when the App changes language during a
     expect.objectContaining({ lang: "fr" }),
     "local",
   );
+});
+
+it("requests discographies on the explicitly chosen source only when selected, independently from biographies", async () => {
+  for (const source of ["local", "server"] as const) {
+    const input = enrichmentOptions({ ...preferences, summaries: false, discography: true });
+    expect(input).toMatchObject({ musicbrainz: true, discography: true, summaries: false });
+    expect(input).not.toHaveProperty("lang");
+    expect(requestAede).not.toHaveBeenCalled();
+    vi.mocked(requestAede)
+      .mockResolvedValueOnce({ capabilities: ["fetch_musicbrainz_first"] })
+      .mockResolvedValueOnce({ task_id: 9 });
+    await startSourceEnrichment(source, input, () => true);
+    expect(requestAede).toHaveBeenLastCalledWith("/api/admin/v1/fetch", {}, "POST", input, source);
+    vi.resetAllMocks();
+  }
+  expect(enrichmentOptions({ ...preferences, discography: false }).discography).toBe(false);
 });

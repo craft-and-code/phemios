@@ -25,6 +25,7 @@ import { Icon } from "../components/Icon";
 export function SettingsServices() {
   const prefs = createToolPreferences();
   const summaries = () => prefs.value().summaries,
+    discography = () => prefs.value().discography,
     covers = () => prefs.value().covers,
     fanartPass = () => prefs.value().fanart,
     lyrics = () => prefs.value().lyrics,
@@ -213,6 +214,13 @@ export function SettingsServices() {
           {t("Biographies")}
         </CheckboxRow>
         <CheckboxRow
+          checked={discography()}
+          onChange={(event) => prefs.update({ discography: event.currentTarget.checked })}
+          labelProps={{ class: "check" }}
+        >
+          {t("Discographies · albums manquants")}
+        </CheckboxRow>
+        <CheckboxRow
           checked={covers()}
           onChange={(e) => setCovers(e.currentTarget.checked)}
           labelProps={{ class: "check" }}
@@ -250,7 +258,7 @@ export function SettingsServices() {
             launching() ||
             enrichmentActive() ||
             !targets().some((s) => !excluded().includes(s)) ||
-            ![summaries(), covers(), fanartPass(), lyrics(), discogs()].some(Boolean)
+            ![summaries(), discography(), covers(), fanartPass(), lyrics(), discogs()].some(Boolean)
           }
           onClick={async () => {
             if (busy() || launching() || enrichmentActive()) return;

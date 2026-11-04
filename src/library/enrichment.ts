@@ -22,11 +22,15 @@ export async function startEnrichment(
 export type EnrichmentOptions = Record<string, boolean | string | string[]>;
 /** Label marks need identified label IDs before the explicitly requested Fanart pass. */
 export function enrichmentOptions(
-  value: Pick<ToolPreferences, "summaries" | "covers" | "fanart" | "lyrics" | "discogs">,
+  value: Pick<
+    ToolPreferences,
+    "summaries" | "discography" | "covers" | "fanart" | "lyrics" | "discogs"
+  >,
 ): EnrichmentOptions {
   return {
     musicbrainz: true,
     summaries: value.summaries,
+    discography: value.discography,
     ...(value.summaries ? { lang: locale() } : {}),
     covers: value.covers,
     images: value.covers,

@@ -85,6 +85,11 @@ export function SettingsLibraries() {
         >
           {t("Afficher les albums manquants dans les discographies")}
         </CheckboxRow>
+        <p class="muted">
+          {t(
+            "L’affichage utilise les discographies déjà récupérées pour cette bibliothèque. Pour les obtenir, cochez « Discographies · albums manquants » dans Sources externes, puis lancez l’enrichissement.",
+          )}
+        </p>
       </div>
       <div class="settings-card">
         <h2>{t("Bibliothèque locale")}</h2>

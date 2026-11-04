@@ -1,3 +1,5 @@
+import { ReleaseTypeFilter } from "../components/ReleaseTypeFilter";
+import type { ReleaseCategory } from "../library/release-types";
 import { ArtistPlaybackSummary } from "../components/ArtistPlaybackSummary";
 import { bundledAsset } from "../bundled-assets";
 import { BiographyLanguageNotice } from "../components/BiographyLanguageNotice";
@@ -18,14 +20,14 @@ import {
 } from "../platform/desktop";
 import { Feedback } from "../components/Feedback";
 import { AlbumCount } from "../components/AlbumCount";
-import { artistCatalogue } from "../library/artist-catalogue";
+import { artistDiscography } from "../library/artist-catalogue";
 import { createToolPreferences } from "../library/tool-preferences";
 import { BiographyText } from "../components/BiographyText";
 import { MissingAlbumsStatus } from "../components/MissingAlbumsStatus";
 import { SourceBadge } from "../components/SourceBadge";
 import { t, countryName } from "../i18n";
 import { AnnotationPanel } from "../components/AnnotationPanel";
-import { createMemo, createEffect, on, onCleanup, For, Show } from "solid-js";
+import { createMemo, createEffect, createSignal, on, onCleanup, For, Show } from "solid-js";
 import { PlayingBars } from "../components/PlayingBars";
 import { AlbumGrid } from "../components/AlbumGrid";
 import { useLibrary } from "../library/context";
@@ -71,8 +73,24 @@ export function ArtistPage(props: {
   ]);
   const linker = createBiographyLinker(() => props.artist.reference);
   const preferences = createToolPreferences();
-  const catalogue = createMemo(() => artistCatalogue(props.artist, library.albums()));
+  const [releaseCategory, setReleaseCategory] = createSignal<ReleaseCategory>();
+  const catalogue = createMemo(() =>
+    artistDiscography(
+      props.artist,
+      library.albums(),
+      library.missing.rows(),
+      preferences.value().showMissingAlbums,
+      releaseCategory(),
+    ),
+  );
   const albums = () => catalogue().featured;
+  createEffect(
+    on(
+      () => props.artist.reference,
+      () => setReleaseCategory(undefined),
+    ),
+  );
+
   const appearances = () => (catalogue().credited ? [] : catalogue().appearances);
   const banner = () =>
     library.demo && props.artist.artwork
@@ -203,22 +221,28 @@ export function ArtistPage(props: {
               <div class="section-heading">
                 <h2>{catalogue().credited ? t("Albums crédités") : t("Discographie")}</h2>
                 <span role="status">
-                  <AlbumCount value={albums().length} /> {t("dans la sélection")}
+                  <AlbumCount value={catalogue().selected.length} /> {t("dans la sélection")}
                 </span>
               </div>
+              <ReleaseTypeFilter
+                albums={albums()}
+                value={releaseCategory()}
+                onChange={setReleaseCategory}
+              />
+              <Show when={albums().some((album) => album.releaseCategory === undefined)}>
+                <p class="notice">
+                  {t(
+                    "Mettez à jour et redémarrez Aède, puis synchronisez Phémios pour afficher les types de publication.",
+                  )}
+                </p>
+              </Show>
               <AlbumGrid
                 compact={props.compact}
-                albums={albums()}
-                missing={
-                  preferences.value().showMissingAlbums && !catalogue().credited
-                    ? library.missing
-                        .rows()
-                        .filter((row) => !row.set_aside && row.artist === props.artist.reference)
-                    : []
-                }
+                albums={catalogue().selected}
+                missing={catalogue().missing}
                 chronological
               />
-              <Show when={preferences.value().showMissingAlbums && !catalogue().credited}>
+              <Show when={catalogue().showMissing}>
                 <MissingAlbumsStatus artist={props.artist.reference} />
               </Show>
               <Show when={appearances().length}>

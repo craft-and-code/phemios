@@ -160,10 +160,18 @@ it.each([
   "identifies labels only for requested Fanart/Discogs enrichment (%o)",
   ({ fanart, discogs, labels }) => {
     expect(
-      enrichmentOptions({ summaries: false, covers: true, lyrics: false, fanart, discogs }),
+      enrichmentOptions({
+        summaries: false,
+        discography: false,
+        covers: true,
+        lyrics: false,
+        fanart,
+        discogs,
+      }),
     ).toEqual({
       musicbrainz: true,
       summaries: false,
+      discography: false,
       covers: true,
       images: true,
       lyrics: false,

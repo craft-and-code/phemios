@@ -213,8 +213,8 @@ export function createNavigation(
       if (fallback) navigate(fallback.href);
     }
   }
-  /** Re-clicking either view icon returns through its actual history entry and viewport. */
-  function toggleSection(section: "settings" | "playback") {
+  /** Re-clicking a view icon returns through its actual history entry and viewport. */
+  function toggleSection(section: "settings" | "playback" | "home") {
     const current = route();
     if (backPending) {
       if (current.kind !== "section" || current.section !== section) navigate(`#/${section}`);

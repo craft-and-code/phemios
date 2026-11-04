@@ -49,6 +49,7 @@ import Heart from "lucide-solid/icons/heart";
 import History from "lucide-solid/icons/rotate-ccw-clock";
 import Italic from "lucide-solid/icons/italic";
 import Keyboard from "lucide-solid/icons/keyboard";
+import Package from "lucide-solid/icons/package";
 import Layers from "lucide-solid/icons/layers";
 import LayoutGrid from "lucide-solid/icons/layout-grid";
 import Library from "lucide-solid/icons/library";
@@ -200,6 +201,7 @@ const symbols = new Map<string, LucideIcon>(
     cd: DiscAlbum,
     eject: Eject,
     disc: Disc3,
+    boxsets: Package,
     layers: Layers,
     grid: LayoutGrid,
     globe: Globe,

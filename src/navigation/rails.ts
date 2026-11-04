@@ -4,7 +4,7 @@ export function catalogRails(route: Route): boolean {
   return (
     route.kind === "section" &&
     (!!route.collectionMenu ||
-      ["artists", "albums", "compilations", "countries", "genres", "composers"].includes(
+      ["artists", "albums", "boxsets", "compilations", "countries", "genres", "composers"].includes(
         route.section,
       ))
   );

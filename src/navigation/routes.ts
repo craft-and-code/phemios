@@ -9,6 +9,7 @@ export type Section =
   | "artists"
   | "albums"
   | "tracks"
+  | "boxsets"
   | "compilations"
   | "countries"
   | "genres"
@@ -46,6 +47,7 @@ export const sections: readonly { id: Section; label: string; symbol: string }[]
   { id: "artists", label: t("Artistes"), symbol: "users" },
   { id: "albums", label: t("Albums"), symbol: "disc" },
   { id: "tracks", label: t("Pistes"), symbol: "list" },
+  { id: "boxsets", label: t("Coffrets"), symbol: "boxsets" },
   { id: "compilations", label: t("Compilations"), symbol: "layers" },
   { id: "countries", label: t("Pays"), symbol: "globe" },
   { id: "genres", label: t("Genres"), symbol: "genres" },
@@ -124,6 +126,7 @@ export function artistCatalog(section: Section): boolean {
 export function albumListeningCatalog(section: Section): boolean {
   return (
     section === "albums" ||
+    section === "boxsets" ||
     section === "compilations" ||
     section === "composers" ||
     section === "genres"

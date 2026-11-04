@@ -1,3 +1,5 @@
+import { releaseCategoryDetail } from "../library/release-types";
+import { albumDiscLabel } from "../library/album-format";
 import { ScrubRange } from "./ScrubRange";
 import { createCoverMotion, coverWindow } from "../visualizer/cover-motion";
 import { coverLetterStops, type CoverPosition } from "../visualizer/cover-position";
@@ -193,7 +195,14 @@ export function CoverFlow(props: {
               )}
             </Show>
             <small>
-              {album()!.year ?? t("Année inconnue")} · {index() + 1}/{props.albums.length}
+              {[
+                album()!.year ?? t("Année inconnue"),
+                albumDiscLabel(album()!.discCount),
+                releaseCategoryDetail(album()!.releaseCategory),
+                `${index() + 1}/${props.albums.length}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </small>
           </div>
         </div>

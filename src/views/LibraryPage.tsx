@@ -1,3 +1,4 @@
+import { catalogAlbumsForView } from "../library/filtering";
 import { webEnabled } from "../web/runtime";
 import { composerAlbumOrder, composerAlbumNames } from "../library/composers";
 import { supportsCoverFlow } from "../navigation/catalog-presentation";
@@ -97,9 +98,12 @@ export function LibraryPage(props: LibraryPageProps) {
       : undefined,
   );
   const albums = createMemo(() => {
-    const matched = filterAlbums(baseAlbums(), library.artists(), props.filters, props.now)
-      .filter((item) => props.section !== "compilations" || item.compilation)
-      .filter((item) => props.section !== "composers" || !!item.composers?.length);
+    const matched = filterAlbums(
+      catalogAlbumsForView(baseAlbums(), props.section),
+      library.artists(),
+      props.filters,
+      props.now,
+    );
     return props.section === "composers"
       ? composerAlbumOrder(matched, library.artists(), props.filters.composers, props.reverse)
       : [...matched].sort((a, b) => compare(a.title, b.title));
@@ -126,6 +130,18 @@ export function LibraryPage(props: LibraryPageProps) {
           }
         >
           <Feedback error persistent message={listening.error()} />
+          <Show
+            when={
+              props.section === "boxsets" &&
+              library.albums().some((album) => album.discCount === undefined)
+            }
+          >
+            <p class="notice">
+              {t(
+                "Mettez à jour et redémarrez Aède, puis synchronisez Phémios pour afficher tous les coffrets.",
+              )}
+            </p>
+          </Show>
           <Show when={props.section === "composers"}>
             <Show when={library.albums().some((album) => album.composers === undefined)}>
               <p class="notice">

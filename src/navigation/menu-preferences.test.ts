@@ -328,3 +328,22 @@ it("retires the trophies menu from both defaults and saved navigation while reta
   expect(restored.hidden).not.toContain("achievements");
   expect(restored.labels?.artists).toBe("My artists");
 });
+
+it("inserts Box sets before a saved Compilations entry without resetting custom order, labels or visibility", () => {
+  const saved = {
+    version: 9,
+    order: ["genres", "compilations", "albums"],
+    hidden: ["compilations"],
+    labels: { compilations: "Various artists" },
+  };
+  const relevant = (order: readonly string[]) =>
+    order.filter((id) => ["genres", "boxsets", "compilations", "albums"].includes(id));
+  const value = readMenuPreferences({ getItem: () => JSON.stringify(saved) });
+  expect(relevant(value.order)).toEqual(["genres", "boxsets", "compilations", "albums"]);
+  expect(value.hidden).toEqual(["compilations"]);
+  expect(value.labels?.compilations).toBe("Various artists");
+  const reordered = { ...saved, order: ["genres", "compilations", "albums", "boxsets"] };
+  expect(relevant(readMenuPreferences({ getItem: () => JSON.stringify(reordered) }).order)).toEqual(
+    ["genres", "compilations", "albums", "boxsets"],
+  );
+});

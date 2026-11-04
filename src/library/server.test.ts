@@ -221,3 +221,43 @@ it("retains optional sourced album audio formats and refuses malformed summaries
   ])
     expect(() => parseSnapshot({ ...fixture, albums: [{ ...album, audio_formats }] })).toThrow();
 });
+
+it("retains supplied disc counts and keeps a legacy edition unknown", () => {
+  const snapshot = {
+    artists: [artist],
+    albums: [album],
+    server: "https://fixture.example",
+    accountId: "fixture",
+    scannedAt: 1,
+  };
+  expect(parseSnapshot(snapshot).albums[0]?.discCount).toBeUndefined();
+  for (const disc_count of [0, 1, 3])
+    expect(
+      parseSnapshot({ ...snapshot, albums: [{ ...album, disc_count }] }).albums[0]?.discCount,
+    ).toBe(disc_count);
+  for (const disc_count of [null, "2", -1, 1.5, true, Number.MAX_SAFE_INTEGER + 1])
+    expect(() => parseSnapshot({ ...snapshot, albums: [{ ...album, disc_count }] })).toThrow();
+});
+
+it("retains an explicit publication category without guessing legacy album types", () => {
+  const snapshot = {
+    artists: [artist],
+    albums: [album],
+    server: "https://fixture.example",
+    accountId: "fixture",
+    scannedAt: 1,
+  };
+  expect(parseSnapshot(snapshot).albums[0]?.releaseCategory).toBeUndefined();
+  expect(
+    parseSnapshot({ ...snapshot, albums: [{ ...album, release_category: "ep" }] }).albums[0]
+      ?.releaseCategory,
+  ).toBe("ep");
+  expect(
+    parseSnapshot({ ...snapshot, albums: [{ ...album, release_category: "unknown" }] }).albums[0]
+      ?.releaseCategory,
+  ).toBe("unknown");
+  for (const release_category of [null, 1, "", "unrecognized"])
+    expect(() =>
+      parseSnapshot({ ...snapshot, albums: [{ ...album, release_category }] }),
+    ).toThrow();
+});

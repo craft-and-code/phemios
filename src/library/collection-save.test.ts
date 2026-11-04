@@ -234,3 +234,24 @@ it("does not fall back to a reused name when the selected collection ID has disa
     "local",
   );
 });
+
+it("preserves the box-set constraint only after the engine confirms support", async () => {
+  vi.mocked(requestAede).mockClear();
+  const expression =
+    'browse-v1:{"view":"boxsets","mode":"none","years":[0,9999],"alphabet":[0,26],"includeUnknownYear":true,"query":""}';
+  vi.mocked(requestAede).mockResolvedValue({ capabilities: ["dynamic_browse_collections"] });
+  await expect(saveBrowsingCollection("Multi-disc", expression, () => true)).rejects.toThrow(
+    /coffrets/,
+  );
+  expect(requestAede).toHaveBeenCalledTimes(1);
+  vi.mocked(requestAede).mockResolvedValue({
+    capabilities: ["dynamic_browse_collections", "dynamic_browse_boxsets"],
+  });
+  await saveBrowsingCollection("Multi-disc", expression, () => true);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/collection",
+    { name: "Multi-disc" },
+    "PUT",
+    { expression, create_only: true },
+  );
+});

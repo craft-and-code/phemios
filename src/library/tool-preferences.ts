@@ -12,6 +12,7 @@ export interface ToolPreferences {
   full: boolean;
   threads: number;
   summaries: boolean;
+  discography: boolean;
   covers: boolean;
   fanart: boolean;
   lyrics: boolean;
@@ -20,7 +21,9 @@ export interface ToolPreferences {
   trackPageSize: number;
   showMissingAlbums: boolean;
   coverSize: number;
-  coverSizes: Partial<Record<"albums" | "compilations" | "genres" | "composers", number>>;
+  coverSizes: Partial<
+    Record<"albums" | "boxsets" | "compilations" | "genres" | "composers", number>
+  >;
 }
 export const defaultToolPreferences: ToolPreferences = {
   analysisSections: [],
@@ -28,6 +31,7 @@ export const defaultToolPreferences: ToolPreferences = {
   full: false,
   threads: 0,
   summaries: true,
+  discography: false,
   covers: true,
   fanart: false,
   lyrics: false,
@@ -55,7 +59,8 @@ function validCoverOverrides(value: unknown): boolean {
     !Array.isArray(value) &&
     Object.entries(value).every(
       ([key, size]) =>
-        ["albums", "compilations", "genres", "composers"].includes(key) && validCoverSize(size),
+        ["albums", "boxsets", "compilations", "genres", "composers"].includes(key) &&
+        validCoverSize(size),
     )
   );
 }
@@ -72,6 +77,7 @@ function validate(raw: unknown): ToolPreferences {
       row.showMissingAlbums === undefined ? true : row.showMissingAlbums,
       row.full,
       row.summaries,
+      row.discography === undefined ? false : row.discography,
       row.covers,
       row.fanart,
       row.lyrics,
@@ -102,6 +108,7 @@ function validate(raw: unknown): ToolPreferences {
     coverSize: row.coverSize === undefined ? 150 : row.coverSize,
     coverSizes: row.coverSizes === undefined ? {} : row.coverSizes,
     discogs: row.discogs === undefined ? false : row.discogs,
+    discography: row.discography === undefined ? false : row.discography,
     showMissingAlbums: row.showMissingAlbums === undefined ? true : row.showMissingAlbums,
   };
 }

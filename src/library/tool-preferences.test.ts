@@ -178,3 +178,29 @@ it("keeps the last acknowledged analysis sections after a rejected write and res
     "identity",
   ]);
 });
+
+it("keeps discography downloads opt-in while migrating and saving the independent missing-display choice", () => {
+  const storage = store();
+  expect(readToolPreferences(storage)).toMatchObject({
+    discography: false,
+    showMissingAlbums: true,
+  });
+  saveToolPreferences(storage, { discography: true });
+  saveToolPreferences(storage, { showMissingAlbums: false });
+  expect(readToolPreferences(storage)).toMatchObject({
+    discography: true,
+    showMissingAlbums: false,
+  });
+  const old = JSON.parse(storage.getItem()!);
+  delete old.discography;
+  storage.setItem("phemios.tools.v1", JSON.stringify(old));
+  expect(readToolPreferences(storage)).toMatchObject({
+    discography: false,
+    showMissingAlbums: false,
+  });
+  const retained = storage.getItem();
+  expect(() =>
+    saveToolPreferences(storage, { discography: "true" as unknown as boolean }),
+  ).toThrow();
+  expect(storage.getItem()).toBe(retained);
+});

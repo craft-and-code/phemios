@@ -112,17 +112,14 @@ export function MissingAlbumsStatus(props: { artist?: string }) {
       <Show when={error()}>
         <p role="alert">{error()}</p>
       </Show>
-      <Show
-        when={library.missing
-          .rows()
-          .some((row) => !row.set_aside && (!props.artist || row.artist === props.artist))}
-      >
-        <small>
-          {t(
-            "Manquants : albums studio issus des discographies MusicBrainz récupérées, absents de cette bibliothèque.",
-          )}
-        </small>
-      </Show>
+      <small>
+        {t(
+          "Manquants : albums studio issus des discographies MusicBrainz récupérées, absents de cette bibliothèque.",
+        )}{" "}
+        {t(
+          "L’affichage utilise les discographies déjà récupérées pour cette bibliothèque. Pour les obtenir, cochez « Discographies · albums manquants » dans Sources externes, puis lancez l’enrichissement.",
+        )}
+      </small>
     </div>
   );
 }

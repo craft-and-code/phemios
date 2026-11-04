@@ -1,3 +1,4 @@
+import { catalogAlbumsForView } from "./library/filtering";
 import { webEnabled, webUnavailable } from "./web/runtime";
 import { WebStatus } from "./web/WebStatus";
 import { ViewSessionProvider, useViewSession } from "./navigation/ViewSession";
@@ -250,6 +251,7 @@ function AppContent() {
   });
   const catalogAlbums = () =>
     collectionTarget() ? (collectionRead.current() ?? []) : library.albums();
+  const browseAlbums = createMemo(() => catalogAlbumsForView(catalogAlbums(), catalogSection()));
   const albumCatalog: AlbumCatalogControls = {
     get filters() {
       return filters();
@@ -372,7 +374,7 @@ function AppContent() {
   const [biographyReturn, setBiographyReturn] = createSignal<BiographyReturn>();
   const context = () =>
     artistCatalog(catalogSection()) && current().kind === "section"
-      ? t("Initiale de l’artiste · année de ses albums")
+      ? t("Année de ses albums - initiale de l’artiste")
       : t("Initiale du titre · année de l’album");
   const hasFilters = () => catalogRails(current());
   return (
@@ -407,7 +409,10 @@ function AppContent() {
           navigation.goBack();
         } else if (href) {
           const toggle = anchor.getAttribute("data-view-toggle");
-          if ((toggle === "settings" || toggle === "playback") && href === `#/${toggle}`) {
+          if (
+            (toggle === "settings" || toggle === "playback" || toggle === "home") &&
+            href === `#/${toggle}`
+          ) {
             event.preventDefault();
             navigation.toggleSection(toggle);
           } else if (navigation.navigate(href)) event.preventDefault();
@@ -561,29 +566,22 @@ function AppContent() {
                 artistCatalog(catalogSection())
                   ? filterArtists(principalArtists(), library.albums(), filters()).length
                   : filterAlbums(
-                      catalogSection() === "composers"
-                        ? library.albums().filter((album) => album.composers?.length)
-                        : catalogAlbums(),
+                      browseAlbums(),
                       library.artists(),
                       filters(),
                       filters().recentOnly ? recentNow() : 0,
-                    ).filter((album) => catalogSection() !== "compilations" || album.compilation)
-                      .length
+                    ).length
               }
               value={filters()}
               setValue={setFilters}
               context={context()}
               yearDomain={yearDomain()}
-              hasUnknownYear={catalogAlbums().some((album) => album.year === null)}
+              hasUnknownYear={browseAlbums().some((album) => album.year === null)}
               histogram={distributions(
                 current().kind === "section" && artistCatalog(catalogSection())
                   ? principalArtists()
                   : library.artists(),
-                catalogSection() === "composers"
-                  ? library.albums().filter((album) => album.composers?.length)
-                  : catalogAlbums().filter(
-                      (album) => catalogSection() !== "compilations" || album.compilation,
-                    ),
+                browseAlbums(),
                 filters(),
                 current().kind === "section" && artistCatalog(catalogSection()),
                 filters().recentOnly ? recentNow() : 0,
@@ -648,13 +646,16 @@ function AppContent() {
               <Show
                 when={
                   hasFilters() &&
-                  ["albums", "compilations", "genres", "composers"].includes(catalogSection())
+                  ["albums", "boxsets", "compilations", "genres", "composers"].includes(
+                    catalogSection(),
+                  )
                 }
               >
                 <CoverSize
                   value={
                     browsing.value().coverSizes[
-                      catalogSection() as "albums" | "compilations" | "genres" | "composers"
+                      catalogSection() as
+                        "albums" | "boxsets" | "compilations" | "genres" | "composers"
                     ] ?? browsing.value().coverSize
                   }
                   resetValue={browsing.value().coverSize}
@@ -729,6 +730,7 @@ function AppContent() {
             ![
               "artists",
               "albums",
+              "boxsets",
               "compilations",
               "countries",
               "genres",
@@ -796,6 +798,7 @@ function AppContent() {
                     when={[
                       "artists",
                       "albums",
+                      "boxsets",
                       "compilations",
                       "countries",
                       "genres",
@@ -885,7 +888,8 @@ function AppContent() {
                           compact={compact()}
                           coverSize={
                             browsing.value().coverSizes[
-                              section() as "albums" | "compilations" | "genres" | "composers"
+                              section() as
+                                "albums" | "boxsets" | "compilations" | "genres" | "composers"
                             ] ?? browsing.value().coverSize
                           }
                           section={section()}

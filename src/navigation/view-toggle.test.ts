@@ -2,7 +2,7 @@ import { createRoot, createSignal } from "solid-js";
 import { expect, it } from "vitest";
 import { createNavigation } from "./history";
 import { navigationTestHost } from "./history-test-host";
-it.each(["settings", "playback"] as const)(
+it.each(["settings", "playback", "home"] as const)(
   "returns from %s to the exact previous detail and viewport",
   (section) => {
     createRoot((dispose) => {
@@ -34,15 +34,18 @@ it("unwinds nested Settings and Playback visits in their real order", () => {
     dispose();
   });
 });
-it("uses a safe catalogue fallback for a directly opened section", () => {
-  createRoot((dispose) => {
-    const view = navigationTestHost("#/settings");
-    const nav = createNavigation(view.host, () => "Catalogue");
-    nav.toggleSection("settings");
-    expect(nav.route()).toEqual({ kind: "section", section: "artists" });
-    dispose();
-  });
-});
+it.each(["settings", "playback", "home"] as const)(
+  "uses a safe catalogue fallback for a directly opened %s",
+  (section) => {
+    createRoot((dispose) => {
+      const view = navigationTestHost(`#/${section}`);
+      const nav = createNavigation(view.host, () => "Catalogue");
+      nav.toggleSection(section);
+      expect(nav.route()).toEqual({ kind: "section", section: "artists" });
+      dispose();
+    });
+  },
+);
 it("uses the new origin after ordinary navigation rather than an older toggle visit", () => {
   createRoot((dispose) => {
     const view = navigationTestHost("#/albums");
@@ -56,7 +59,7 @@ it("uses the new origin after ordinary navigation rather than an older toggle vi
   });
 });
 
-it.each(["settings", "playback"] as const)(
+it.each(["settings", "playback", "home"] as const)(
   "does not show a previous account's private return label after closing %s",
   (section) => {
     const state = createRoot((dispose) => {

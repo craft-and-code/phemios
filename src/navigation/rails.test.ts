@@ -18,3 +18,7 @@ it("shares album rails with a pinned collection but not the collection manager o
   expect(catalogRails({ kind: "section", section: "collections" })).toBe(false);
   expect(catalogRails({ kind: "album", reference: "album:fixture" })).toBe(false);
 });
+
+it("exposes both ordinary album rails for box sets", () => {
+  expect(catalogRails({ kind: "section", section: "boxsets" })).toBe(true);
+});

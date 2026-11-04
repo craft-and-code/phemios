@@ -187,3 +187,16 @@ export function matchesComposers(album: Album, filters: Filters): boolean {
     filters.composers.some((reference) => album.composers?.includes(reference))
   );
 }
+
+/** Use the engine’s edition facts consistently for cards, counters and histogram domains. */
+export function catalogAlbumsForView(albums: readonly Album[], view: string): Album[] {
+  return albums.filter((album) =>
+    view === "compilations"
+      ? album.compilation
+      : view === "boxsets"
+        ? (album.discCount ?? 0) > 1
+        : view === "composers"
+          ? !!album.composers?.length
+          : true,
+  );
+}

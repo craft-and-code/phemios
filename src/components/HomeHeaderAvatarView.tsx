@@ -12,6 +12,7 @@ export function HomeHeaderAvatarView(props: {
     <a
       class="header-home-avatar"
       href="#/home"
+      data-view-toggle="home"
       aria-label={t("Accueil")}
       title={t("Accueil")}
       aria-current={props.active ? "page" : undefined}

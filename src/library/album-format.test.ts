@@ -1,3 +1,4 @@
+import { albumDiscLabel } from "./album-format";
 import { expect, it } from "vitest";
 import { albumFormatLabel, parseAlbumFormats } from "./album-format";
 it("presents source format and precision without turning unknown values into a CD default", () => {
@@ -35,4 +36,11 @@ it("refuses corrupt summaries and retains unknown source facts", () => {
     Array(4097).fill(row),
   ])
     expect(() => parseAlbumFormats(invalid)).toThrow();
+});
+
+it("labels only known multi-disc editions", () => {
+  expect(albumDiscLabel(undefined)).toBe("");
+  expect(albumDiscLabel(0)).toBe("");
+  expect(albumDiscLabel(1)).toBe("");
+  expect(albumDiscLabel(3)).toBe("3 CD");
 });

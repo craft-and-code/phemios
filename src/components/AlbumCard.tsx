@@ -21,6 +21,8 @@ export function AlbumCard(props: {
       title={props.album.title}
       audioFormat={albumFormatLabel(props.album.audioFormats)}
       year={props.album.year ?? t("Année inconnue")}
+      discCount={props.album.discCount}
+      releaseCategory={props.album.releaseCategory}
       artwork={<Artwork album={props.album} unplayed={props.unplayed} />}
       source={<SourceBadge reference={props.album.reference} />}
       rating={

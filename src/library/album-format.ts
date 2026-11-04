@@ -57,3 +57,8 @@ export function albumFormatLabel(formats: readonly AlbumAudioFormat[] | undefine
     })
     .join(" ; ");
 }
+
+/** A missing legacy count never invents a single-disc fact. */
+export function albumDiscLabel(count: number | undefined): string {
+  return count !== undefined && count > 1 ? t("{0} CD", count) : "";
+}

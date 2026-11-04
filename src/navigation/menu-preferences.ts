@@ -217,6 +217,8 @@ function validate(raw: unknown): MenuPreferences {
     saved.splice(saved.indexOf("concerts"), 0, "cd");
   if (!saved.includes("composers") && saved.includes("genres"))
     saved.splice(saved.indexOf("genres") + 1, 0, "composers");
+  if (!saved.includes("boxsets") && saved.includes("compilations"))
+    saved.splice(saved.indexOf("compilations"), 0, "boxsets");
   if (!saved.includes("folders") && saved.includes("players"))
     saved.splice(saved.indexOf("players"), 0, "folders");
   const oldDefault = ids().filter((id) => saved.includes(id));

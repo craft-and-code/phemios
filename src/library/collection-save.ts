@@ -34,6 +34,10 @@ export async function saveBrowsingCollection(
     genres?: unknown;
     view?: string;
   };
+  if (criteria.view === "boxsets" && !capabilities.includes("dynamic_browse_boxsets"))
+    throw new Error(
+      t("Mettez à jour puis redémarrez Aède pour conserver les coffrets dans une collection."),
+    );
   if (criteria.view === "composers" && !capabilities.includes("dynamic_browse_composers"))
     throw new Error(
       t("Mettez à jour puis redémarrez Aède pour conserver les compositeurs dans une collection."),

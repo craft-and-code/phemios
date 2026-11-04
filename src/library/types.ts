@@ -31,6 +31,10 @@ export interface Album {
   title: string;
   year: number | null;
   compilation: boolean;
+  /** Derived from local tags/trusted cached metadata in Aède; absent in old caches. */
+  releaseCategory?: import("./release-types").ReleaseCategory;
+  /** Distinct discs present in Aède’s edition; absent in older engines/caches. */
+  discCount?: number;
   /** Sourced genre labels in Aède’s presentation; owner tags belong to annotations/search fields. */
   tags: readonly string[];
   contributors?: readonly string[];
