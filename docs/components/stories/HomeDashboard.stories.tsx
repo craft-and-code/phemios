@@ -3,6 +3,7 @@ import { createSignal } from "solid-js";
 import { createJSXDecorator, type Meta, type StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within, fireEvent } from "storybook/test";
 import { HomeDashboardView } from "../../../src/components/HomeDashboardView";
+import { Icon } from "../../../src/components/Icon";
 import { homeData, homeLayout } from "../fixtures/home-dashboard";
 import type { PlaybackAlarm } from "../../../src/library/alarm-model";
 const meta = {
@@ -502,6 +503,14 @@ export const ListenLaterControls: Story = {
   ),
 
   args: {
+    artwork: (item) =>
+      item.kind === "album" ? (
+        <div class="artwork real-art">
+          <span class="cover-fallback">
+            <Icon name="disc" />
+          </span>
+        </div>
+      ) : undefined,
     data: {
       ...homeData,
       listenLater: {

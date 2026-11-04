@@ -2,6 +2,16 @@
 @import "./home-dashboard/media.css";
 @import "./home-dashboard/weather.css";
 @import "./home-dashboard/clock.css";
+.home-page,
+.home-dashboard,
+.home-avatar-editor,
+.home-weather-dialog,
+.home-calendar-dialog,
+.home-sleep-dialog,
+.home-alarm-dialog {
+  -webkit-user-select: none;
+  user-select: none;
+}
 .home-dashboard {
   width: 100%;
   max-width: 1280px;
