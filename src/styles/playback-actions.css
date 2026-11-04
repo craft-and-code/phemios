@@ -126,3 +126,11 @@
     pointer-events: auto;
   }
 }
+
+/* Mirror the top-right Play inset without changing cover/list sizing. */
+button.cover-play.cover-queue-append {
+  top: auto;
+  bottom: 8px;
+  right: 8px;
+  left: auto;
+}

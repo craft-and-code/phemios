@@ -5,7 +5,7 @@ import { QueueAppend } from "./QueueAppend";
 import { PlaybackActionsView } from "./PlaybackActionsView";
 import { useLibrary } from "../library/context";
 import { CoverPlayView } from "./CoverPlayView";
-/** Lists use paired square actions; circular catalogue controls opt into a persistent corner badge. */
+/** Covers share three independent corners; lists and detail circles retain their existing action clusters. */
 export function CoverPlay(props: {
   reference: string;
   listenLaterReference?: string;
@@ -78,6 +78,14 @@ export function CoverPlay(props: {
           />
         </Match>
       </Switch>
+      <Show when={!props.detail && !props.append}>
+        <QueueAppend
+          reference={props.reference}
+          title={props.title}
+          class="cover-play play-action cover-queue-append"
+          disabled={props.disabled}
+        />
+      </Show>
     </>
   );
 }

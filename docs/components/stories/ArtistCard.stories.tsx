@@ -5,6 +5,7 @@ import { expect, userEvent, within } from "storybook/test";
 import { ArtistCard } from "../../../src/components/ArtistCard";
 import { Icon } from "../../../src/components/Icon";
 import { CoverPlayView } from "../../../src/components/CoverPlayView";
+import { ListenLaterButtonView } from "../../../src/components/ListenLaterButtonView";
 import { createSignal } from "solid-js";
 const image = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#264247"/><stop offset="1" stop-color="#151718"/></linearGradient></defs><rect width="400" height="400" fill="url(#a)"/><circle cx="200" cy="150" r="58" fill="#819586"/><path d="M80 400V300a120 100 0 0 1 240 0v100" fill="#516a65"/></svg>')}`;
 const meta = {
@@ -300,12 +301,19 @@ export const EditorialAlbumPlayback: Story = {
                 <a href={`#/album/${title}`} title={title}>
                   <img class="artwork" src={image} alt={title} />
                 </a>
+                <ListenLaterButtonView title={title} selected={false} onToggle={async () => {}} />
                 <CoverPlayView
                   reference={`release:${title}`}
                   title={title}
                   onPlay={async () => {
                     setStarts(title);
                   }}
+                />
+                <QueueAppendView
+                  reference={`release:${title}`}
+                  title={title}
+                  class="cover-play play-action cover-queue-append"
+                  onAppend={async () => 1}
                 />
               </div>
             ))}
@@ -323,12 +331,21 @@ export const EditorialAlbumPlayback: Story = {
       const preview = button.closest(".artist-album-preview")!;
       const cover = preview.getBoundingClientRect(),
         bounds = button.getBoundingClientRect();
-      expect(Math.abs(bounds.left + bounds.width / 2 - cover.left - cover.width / 2)).toBeLessThan(
-        0.1,
-      );
-      expect(Math.abs(bounds.top + bounds.height / 2 - cover.top - cover.height / 2)).toBeLessThan(
-        0.1,
-      );
+      const later = preview.querySelector(".cover-listen-later")!.getBoundingClientRect(),
+        add = preview.querySelector(".cover-queue-append")!.getBoundingClientRect();
+      expect(Math.abs(bounds.right - cover.right + 8)).toBeLessThan(1);
+      expect(Math.abs(bounds.top - cover.top - 8)).toBeLessThan(1);
+      expect(Math.abs(later.left - cover.left - 8)).toBeLessThan(1);
+      expect(Math.abs(later.top - bounds.top)).toBeLessThan(1);
+      expect(Math.abs(add.right - bounds.right)).toBeLessThan(1);
+      expect(Math.abs(add.bottom - cover.bottom + 8)).toBeLessThan(1);
+      expect(add.top).toBeGreaterThan(bounds.bottom);
+      expect([add.width, add.height, later.width, later.height]).toEqual([
+        bounds.width,
+        bounds.height,
+        bounds.width,
+        bounds.height,
+      ]);
       button.focus();
       expect(getComputedStyle(button).opacity).toBe("1");
       expect(

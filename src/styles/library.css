@@ -2219,12 +2219,20 @@ main:has(> .album-catalog-state) > :not(.album-catalog-state) {
 }
 
 /* Shared cover actions use the same filled accent affordance in every catalogue. */
-button.cover-play.icon-button:is(:hover, :focus-visible):not(:disabled) {
+/* Pending commands keep their active paint while the native disabled guard rejects repeats. */
+button.cover-play.icon-button[aria-busy="true"] {
+  opacity: 1;
+  pointer-events: auto;
+  cursor: progress;
+}
+button.cover-play.icon-button:is(:hover, :focus-visible):not(:disabled),
+button.cover-play.icon-button[aria-busy="true"] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-text);
 }
-button.cover-play.icon-button:is(:hover, :focus-visible):not(:disabled) > svg {
+button.cover-play.icon-button:is(:hover, :focus-visible):not(:disabled) > svg,
+button.cover-play.icon-button[aria-busy="true"] > svg {
   color: currentColor;
 }
 .album-card strong {

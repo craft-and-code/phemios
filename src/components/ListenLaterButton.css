@@ -6,8 +6,13 @@
   right: auto;
   z-index: 4;
 }
+.cover-listen-later.cover-play.icon-button.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
 .cover-listen-later.selected svg {
-  color: var(--accent);
+  color: currentColor;
   fill: none;
 }
 .cover-listen-later.partial svg {
