@@ -4,7 +4,7 @@ import { createSignal } from "solid-js";
 import { AlbumCsvImportMapping } from "../../../src/components/AlbumCsvImportMapping";
 import { AlbumCsvImportPreview } from "../../../src/components/AlbumCsvImportPreview";
 import { suggestAlbumCsvMapping } from "../../../src/imports/album-csv-plan";
-const headers = ["Artist", "Album", "Year", "Editorial Rating", "My Rating", "Tags", "Note"];
+const headers = ["Artist", "Album", "Year", "Editorial Rating", "My Rating", "Étiquettes", "Note"];
 const meta = {
   title: "Data/AlbumCsvImport",
   component: AlbumCsvImportMapping,

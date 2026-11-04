@@ -20,7 +20,7 @@ const scope = (session: AccountSession, source: SourceId) =>
 export function readTagPreferences(storage: Pick<Storage, "getItem">): Entry[] {
   const raw = storage.getItem(key);
   if (raw === null) return [];
-  if (raw.length > 262144) throw new Error(t("Préférences de tags illisibles."));
+  if (raw.length > 262144) throw new Error(t("Préférences d’étiquettes illisibles."));
   const entries: unknown = JSON.parse(raw);
   if (
     !Array.isArray(entries) ||
@@ -43,7 +43,7 @@ export function readTagPreferences(storage: Pick<Storage, "getItem">): Entry[] {
             new Set(row.order.map(normalizeName)).size !== row.order.length)),
     )
   )
-    throw new Error(t("Préférences de tags illisibles."));
+    throw new Error(t("Préférences d’étiquettes illisibles."));
   return entries as Entry[];
 }
 export function excludedTags(

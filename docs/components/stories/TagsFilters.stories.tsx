@@ -67,7 +67,7 @@ export const StableCount: Story = {
     }
     await userEvent.click(canvas.getByRole("button", { name: "Live 5" }));
     expect(canvas.getByRole("button", { name: "Live 5" })).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(canvas.getByRole("button", { name: "Tous les tags" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Toutes les étiquettes" }));
     expect(canvas.getByRole("button", { name: "Live 5" })).toHaveAttribute("aria-pressed", "false");
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
     canvasElement.dataset.tagHeaderChecked = "passed";

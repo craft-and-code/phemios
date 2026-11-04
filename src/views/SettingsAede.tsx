@@ -65,7 +65,7 @@ export function SettingsAede() {
       <h2>{t("Générations Aède")}</h2>
       <p class="muted">
         {t(
-          "Chaque action traite toute la bibliothèque sélectionnée. Tout lancer exécute les quatre étapes dans l’ordre, en arrière-plan. Les fichiers audio et leurs tags restent intacts.",
+          "Chaque action traite toute la bibliothèque sélectionnée. Tout lancer exécute les quatre étapes dans l’ordre, en arrière-plan. Les fichiers audio et leurs étiquettes restent intacts.",
         )}
       </p>
       <Show when={sources().length > 1}>

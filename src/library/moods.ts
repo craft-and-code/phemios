@@ -160,12 +160,12 @@ export function moodReason(reason: MoodPage["items"][number]["reason"]): string 
   if (!reason.tag) return t("Genre : {0}", reason.genre ?? "");
   switch (reason.scope) {
     case "track":
-      return t("Tag de la piste : {0}", reason.tag);
+      return t("Étiquette de la piste : {0}", reason.tag);
     case "album":
-      return t("Tag de l’album : {0}", reason.tag);
+      return t("Étiquette de l’album : {0}", reason.tag);
     case "artist":
-      return t("Tag de l’artiste : {0}", reason.tag);
+      return t("Étiquette de l’artiste : {0}", reason.tag);
     default:
-      return t("Tag : {0}", reason.tag);
+      return t("Étiquette : {0}", reason.tag);
   }
 }

@@ -19,7 +19,7 @@ export function integrityReading(model: AnalysisModel): ReportReading {
       label: "MD5 audio FLAC conforme",
       detail: "L’audio décodé correspond à la signature enregistrée dans le FLAC.",
       proof:
-        "La comparaison porte sur l’audio entièrement décodé et la signature interne STREAMINFO. Les tags et la pochette n’entrent pas dans ce contrôle.",
+        "La comparaison porte sur l’audio entièrement décodé et la signature interne STREAMINFO. Les étiquettes et la pochette n’entrent pas dans ce contrôle.",
     },
     Mismatch: {
       tone: "bad",

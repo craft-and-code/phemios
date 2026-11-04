@@ -34,10 +34,16 @@ it("validates bounded mood criteria and exact track explanation rather than inve
 });
 
 it("accepts specific evidence from new servers and preserves older reason explanations", () => {
-  expect(moodReason({ tag: "calm", genre: null, scope: "track" })).toBe("Tag de la piste : calm");
-  expect(moodReason({ tag: "calm", genre: null, scope: "album" })).toBe("Tag de l’album : calm");
-  expect(moodReason({ tag: "calm", genre: null, scope: "artist" })).toBe("Tag de l’artiste : calm");
-  expect(moodReason({ tag: "calm", genre: null })).toBe("Tag : calm");
+  expect(moodReason({ tag: "calm", genre: null, scope: "track" })).toBe(
+    "Étiquette de la piste : calm",
+  );
+  expect(moodReason({ tag: "calm", genre: null, scope: "album" })).toBe(
+    "Étiquette de l’album : calm",
+  );
+  expect(moodReason({ tag: "calm", genre: null, scope: "artist" })).toBe(
+    "Étiquette de l’artiste : calm",
+  );
+  expect(moodReason({ tag: "calm", genre: null })).toBe("Étiquette : calm");
   expect(moodReason({ tag: null, genre: "ambient", scope: "genre" })).toBe("Genre : ambient");
   const page = {
     moods: [{ rule, count: 1 }],

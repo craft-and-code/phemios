@@ -19,7 +19,9 @@ export function RoleHelp() {
         </p>
         <p>
           <strong>{t("Utilisateur")}</strong> —{" "}
-          {t("Consulte et écoute la bibliothèque ; gère ses favoris, notes, tags et collections.")}
+          {t(
+            "Consulte et écoute la bibliothèque ; gère ses favoris, notes, étiquettes et collections.",
+          )}
         </p>
         <p>
           <strong>{t("Auditeur")}</strong> —{" "}

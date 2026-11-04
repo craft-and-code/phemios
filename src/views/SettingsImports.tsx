@@ -172,7 +172,7 @@ export function SettingsImports() {
       <h2>{t("Importer des annotations d’albums")}</h2>
       <p>
         {t(
-          "Importez dans votre compte Aède les favoris, étoiles, tags et notes présents dans un fichier CSV/TSV d’albums.",
+          "Importez dans votre compte Aède les favoris, étoiles, étiquettes et notes présents dans un fichier CSV/TSV d’albums.",
         )}
       </p>
       <Show when={library.trackSources().length > 1}>
@@ -224,7 +224,7 @@ export function SettingsImports() {
           </p>
           <p class="muted">
             {t(
-              "Aucun fichier audio n’est modifié. Les albums ambigus, absents ou en conflit sont ignorés ; les tags sont ajoutés sans supprimer les tags existants.",
+              "Aucun fichier audio n’est modifié. Les albums ambigus, absents ou en conflit sont ignorés ; les étiquettes sont ajoutées sans supprimer les étiquettes existantes.",
             )}
           </p>
           <label class="album-csv-import-file">

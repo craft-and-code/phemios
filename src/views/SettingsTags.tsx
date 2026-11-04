@@ -37,10 +37,10 @@ export function SettingsTags() {
           </For>
         </div>
       </Show>
-      <h2>{t("Tags proposés")}</h2>
+      <h2>{t("Étiquettes proposées")}</h2>
       <p class="muted">
         {t(
-          "Supprimer un tag le retire du vocabulaire et de l’autocomplétion. Les annotations existantes sont conservées. Une nouvelle saisie du tag le réintroduit.",
+          "Supprimer une étiquette la retire du vocabulaire et de l’autocomplétion. Les annotations existantes sont conservées. Une nouvelle saisie de l’étiquette la réintroduit.",
         )}
       </p>
       <Feedback error message={preferences.error()} />

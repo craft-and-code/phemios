@@ -179,7 +179,7 @@ export function TrackPage(props: {
               </section>
             </Show>
             <section>
-              <h2>{t("Tags du fichier")}</h2>
+              <h2>{t("Étiquettes du fichier")}</h2>
               <dl class="file-tags">
                 <For each={Object.entries(row().tags)}>
                   {([key, values]) => (

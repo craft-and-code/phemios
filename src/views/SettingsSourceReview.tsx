@@ -32,7 +32,7 @@ export function SettingsSourceReview() {
       <h3>{t("Correspondances MusicBrainz")}</h3>
       <p class="muted">
         {t(
-          "Vérifiez l’identité proposée avant de récupérer une biographie. Ces décisions s’appliquent au catalogue commun ; vos fichiers audio et leurs tags restent intacts.",
+          "Vérifiez l’identité proposée avant de récupérer une biographie. Ces décisions s’appliquent au catalogue commun ; vos fichiers audio et leurs étiquettes restent intacts.",
         )}
       </p>
       <For

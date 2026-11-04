@@ -9,7 +9,7 @@ type Story = StoryObj<typeof meta>;
 export const Interactive: Story = {
   play: ({ canvasElement }) => {
     expect(
-      within(canvasElement).getByRole("listbox", { name: "Ordre des tags proposés" }),
+      within(canvasElement).getByRole("listbox", { name: "Ordre des étiquettes proposées" }),
     ).toBeVisible();
     canvasElement.dataset.tagVocabularyChecked = "passed";
   },
@@ -17,19 +17,19 @@ export const Interactive: Story = {
 export const SortingAndQuickChoices: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement),
-      list = canvas.getByRole("listbox", { name: "Ordre des tags proposés" });
+      list = canvas.getByRole("listbox", { name: "Ordre des étiquettes proposées" });
     const rows = () =>
       within(list)
         .getAllByRole("option")
         .map((row) => row.getAttribute("data-object-item"));
     expect(rows().slice(0, 3)).toEqual(["Tag 10", "Tag 2", "Album"]);
-    await userEvent.click(canvas.getByRole("button", { name: "Trier les tags de A à Z" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Trier les étiquettes de A à Z" }));
     expect(rows().slice(-2)).toEqual(["Tag 2", "Tag 10"]);
     await userEvent.click(within(list).getByRole("option", { name: "Tag 10" }));
     await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
     expect(rows().slice(-2)).toEqual(["Tag 10", "Tag 2"]);
     const editor = within(canvasElement.querySelector<HTMLElement>(".tag-editor")!);
-    const quick = editor.getByRole("group", { name: "Accès rapide aux tags" });
+    const quick = editor.getByRole("group", { name: "Accès rapide aux étiquettes" });
     expect(
       within(quick)
         .getAllByRole("button")

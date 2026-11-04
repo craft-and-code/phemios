@@ -61,25 +61,27 @@ export const Disabled: Story = { args: { disabled: true } };
 export const EnterCommitsFragments: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const input = canvas.getByRole("combobox", { name: t("Tags") });
+    const input = canvas.getByRole("combobox", { name: t("Étiquettes") });
     await userEvent.type(input, "live, instrumental");
     await expect(
-      canvas.queryByRole("button", { name: t("Retirer le tag {0}", "live") }),
+      canvas.queryByRole("button", { name: t("Retirer l’étiquette {0}", "live") }),
     ).not.toBeInTheDocument();
     await userEvent.keyboard("{Enter}");
     await expect(
-      canvas.getByRole("button", { name: t("Retirer le tag {0}", "live") }),
+      canvas.getByRole("button", { name: t("Retirer l’étiquette {0}", "live") }),
     ).toBeInTheDocument();
     await expect(
-      canvas.getByRole("button", { name: t("Retirer le tag {0}", "instrumental") }),
+      canvas.getByRole("button", { name: t("Retirer l’étiquette {0}", "instrumental") }),
     ).toBeInTheDocument();
     await userEvent.keyboard("{Backspace}");
     await expect(
-      canvas.getByRole("button", { name: t("Retirer le tag {0}", "instrumental") }),
+      canvas.getByRole("button", { name: t("Retirer l’étiquette {0}", "instrumental") }),
     ).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole("button", { name: t("Retirer le tag {0}", "live") }));
+    await userEvent.click(
+      canvas.getByRole("button", { name: t("Retirer l’étiquette {0}", "live") }),
+    );
     await expect(
-      canvas.queryByRole("button", { name: t("Retirer le tag {0}", "live") }),
+      canvas.queryByRole("button", { name: t("Retirer l’étiquette {0}", "live") }),
     ).not.toBeInTheDocument();
   },
 };

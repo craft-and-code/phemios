@@ -16,9 +16,9 @@ export function TagsFilters(props: {
     <div class="selection-filter-row tags-filter-row">
       <div class="tags-filter-choices">
         <Show when={props.vocabulary.length}>
-          <div class="tag-choices" aria-label={t("Choisir un tag")}>
+          <div class="tag-choices" aria-label={t("Choisir une étiquette")}>
             <button aria-pressed={!props.selected.length} onClick={() => props.onSelect([])}>
-              {t("Tous les tags")}
+              {t("Toutes les étiquettes")}
             </button>
             <For
               each={props.vocabulary.filter((tag) =>

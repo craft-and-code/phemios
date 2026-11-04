@@ -41,7 +41,7 @@ export function searchContext(section?: Section) {
       message = t("Rechercher dans les albums notés");
       break;
     case "tags":
-      message = t("Rechercher un tag");
+      message = t("Rechercher une étiquette");
       break;
     case "collections":
       message = t("Rechercher une collection");
@@ -59,6 +59,6 @@ export function searchContext(section?: Section) {
         disabled: false,
         contextual: false,
         label: t("Rechercher dans tous les champs du catalogue"),
-        placeholder: t("Artiste, titre, pays, genre, tag…"),
+        placeholder: t("Artiste, titre, pays, genre, étiquette…"),
       };
 }

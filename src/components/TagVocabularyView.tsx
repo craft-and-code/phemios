@@ -34,31 +34,31 @@ export function TagVocabularyView(props: {
           icon={<Icon name="alphabet" />}
           onClick={() => props.onOrder([...props.tags].sort(compareTags))}
         >
-          {t("Trier les tags de A à Z")}
+          {t("Trier les étiquettes de A à Z")}
         </Button>
         <Button
           disabled={props.disabled || !selected() || !props.tags.includes(selected()!)}
           icon={<Icon name="trash" />}
           onClick={remove}
         >
-          {t("Supprimer le tag sélectionné du vocabulaire")}
+          {t("Supprimer l’étiquette sélectionnée du vocabulaire")}
         </Button>
       </div>
       <p class="muted">
         {t(
-          "Glissez les tags pour choisir leur ordre. Au clavier : Alt + flèche haut ou bas. Les dix premiers sont proposés lors de la saisie.",
+          "Glissez les étiquettes pour choisir leur ordre. Au clavier : Alt + flèche haut ou bas. Les dix premières sont proposées lors de la saisie.",
         )}
       </p>
       <Show
         when={props.tags.length}
-        fallback={<EmptyState icon="tags">{t("Aucun tag enregistré.")}</EmptyState>}
+        fallback={<EmptyState icon="tags">{t("Aucune étiquette enregistrée.")}</EmptyState>}
       >
         <ObjectList
-          label={t("Ordre des tags proposés")}
+          label={t("Ordre des étiquettes proposées")}
           items={props.tags}
           selected={selected()}
           onSelect={setSelected}
-          empty={t("Aucun tag enregistré.")}
+          empty={t("Aucune étiquette enregistrée.")}
           identity={props.identity}
           disabled={props.disabled}
           onDelete={remove}

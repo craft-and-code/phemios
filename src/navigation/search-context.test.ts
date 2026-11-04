@@ -13,7 +13,7 @@ it("scopes search wording only to Your music and keeps the catalogue wording els
     "playlists",
   ] as const)
     expect(searchContext(scope).contextual).toBe(true);
-  expect(searchContext("tags").placeholder).toBe("Rechercher un tag");
+  expect(searchContext("tags").placeholder).toBe("Rechercher une étiquette");
   for (const scope of [
     "artists",
     "albums",

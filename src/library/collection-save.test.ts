@@ -82,7 +82,9 @@ it("refuses tag rules on legacy servers before any mutation", async () => {
   vi.mocked(requestAede).mockClear();
   vi.mocked(requestAede).mockResolvedValue({ capabilities: ["dynamic_browse_collections"] });
   const expression = 'browse-v1:{"view":"tags","tags":["music"]}';
-  await expect(saveBrowsingCollection("Tags", expression, () => true)).rejects.toThrow(/tags/);
+  await expect(saveBrowsingCollection("Tags", expression, () => true)).rejects.toThrow(
+    /étiquettes/,
+  );
   expect(requestAede).toHaveBeenCalledTimes(1);
   vi.mocked(requestAede).mockResolvedValue({
     capabilities: ["dynamic_browse_collections", "dynamic_browse_tags"],

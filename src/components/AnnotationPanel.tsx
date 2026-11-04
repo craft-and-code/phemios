@@ -155,7 +155,7 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
           referenceSource(props.reference),
         );
       enteredTags = [];
-      setMessage(t("Tags enregistrés dans votre compte Aède."));
+      setMessage(t("Étiquettes enregistrées dans votre compte Aède."));
     },
     failed: setFailure,
   });
@@ -184,7 +184,7 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
             ),
             referenceSource(props.reference),
           );
-        setMessage(t("Notes et tags enregistrés dans votre compte Aède."));
+        setMessage(t("Notes et étiquettes enregistrées dans votre compte Aède."));
         setEditing(false);
       }
     } catch (error) {
@@ -260,13 +260,13 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
         </button>
       </div>
       <div class="section-heading annotation-text-heading">
-        <h3>{t("Tags et notes personnelles")}</h3>
+        <h3>{t("Étiquettes et notes personnelles")}</h3>
         <Show when={!editing()}>
           <button
             class="icon-button quiet"
             disabled={blocked()}
-            aria-label={t("Modifier les tags et notes")}
-            title={t("Modifier les tags et notes")}
+            aria-label={t("Modifier les étiquettes et notes")}
+            title={t("Modifier les étiquettes et notes")}
             onClick={() => {
               enteredTags = [];
               setEditorUnavailable(true);
@@ -282,10 +282,10 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
         when={editing()}
         fallback={
           <div class="annotation-reading">
-            <div class="tag-pills" aria-label={t("Tags enregistrés")}>
+            <div class="tag-pills" aria-label={t("Étiquettes enregistrées")}>
               <Show
                 when={savedTags().length}
-                fallback={<p class="muted">{t("Aucun tag personnel.")}</p>}
+                fallback={<p class="muted">{t("Aucune étiquette personnelle.")}</p>}
               >
                 <For each={savedTags()}>{(tag) => <span class="tag-pill">{tag}</span>}</For>
               </Show>
@@ -363,7 +363,7 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
             }
             onClick={saveNotes}
           >
-            {t("Enregistrer les notes et tags")}{" "}
+            {t("Enregistrer les notes et étiquettes")}{" "}
           </button>
           <button
             class="quiet"
@@ -388,7 +388,7 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
         fallback={<Feedback message={message()} onClose={() => setMessage("")} />}
       >
         <p role="status">
-          {pending() ? t("Enregistrement dans Aède…") : t("Notes et tags non enregistrés.")}
+          {pending() ? t("Enregistrement dans Aède…") : t("Notes et étiquettes non enregistrées.")}
         </p>
       </Show>
       <Show when={failure()}>

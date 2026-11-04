@@ -19,7 +19,7 @@ export function AlbumCsvImportMapping(props: {
     { key: "year", label: "Année" },
     { key: "rating", label: "Étoiles personnelles (1–5)" },
     { key: "loved", label: "Favori" },
-    { key: "tags", label: "Tags" },
+    { key: "tags", label: "Étiquettes" },
     { key: "note", label: "Note personnelle" },
   ];
   return (
@@ -48,10 +48,10 @@ export function AlbumCsvImportMapping(props: {
           )}
         </For>
         <label>
-          <span>{t("Séparateur des tags")}</span>
+          <span>{t("Séparateur des étiquettes")}</span>
           <ChoiceSelect
             value={props.mapping.tagSeparator}
-            label={t("Séparateur des tags")}
+            label={t("Séparateur des étiquettes")}
             disabled={props.disabled}
             options={[
               { value: ";", label: ";" },

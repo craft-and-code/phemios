@@ -39,7 +39,7 @@ export function BrowseRuleEditor(props: {
                   composers: "Compositeurs",
                   rated: "Notes",
                   favourites: "Favoris",
-                  tags: "Tags",
+                  tags: "Étiquettes",
                   label: "Label",
                 } as Record<string, string>
               )[value] ?? value,
@@ -171,7 +171,7 @@ export function BrowseRuleEditor(props: {
                     {
                       countries: "Pays",
                       genres: "Genres",
-                      tags: "Tags",
+                      tags: "Étiquettes",
                       composers: "Compositeurs",
                     } as Record<string, string>
                   )[key] ?? key,

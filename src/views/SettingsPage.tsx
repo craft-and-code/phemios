@@ -43,7 +43,7 @@ export function SettingsPage(props: {
     { icon: "terminal", id: "aede", label: "Aède" },
     { icon: "volume", id: "playback", label: t("Lecture") },
     { icon: "excluded-tracks", id: "excluded-tracks", label: t("Titres exclus") },
-    { icon: "tags", id: "tags", label: t("Tags") },
+    { icon: "tags", id: "tags", label: t("Étiquettes") },
     { icon: "language", id: "language", label: t("Langue") },
     { icon: "palette", id: "appearance", label: t("Couleurs et thèmes") },
     { icon: "menu", id: "navigation", label: t("Navigation") },

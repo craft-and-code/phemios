@@ -364,7 +364,7 @@ export function MoodsPage(props: { query: string }) {
             />
           </label>
           <label>
-            {t("Tags, séparés par des virgules")}
+            {t("Étiquettes, séparées par des virgules")}
             <input value={tags()} onInput={(event) => setTags(event.currentTarget.value)} />
           </label>
           <label>
@@ -373,7 +373,7 @@ export function MoodsPage(props: { query: string }) {
           </label>
           <p class="muted">
             {t(
-              "Les tags d’ambiance de la piste priment sur ceux de l’album, puis de l’artiste. Sans tag d’ambiance, les genres sont utilisés.",
+              "Les étiquettes d’ambiance de la piste priment sur celles de l’album, puis de l’artiste. Sans étiquette d’ambiance, les genres sont utilisés.",
             )}
           </p>
           <div class="settings-actions">

@@ -64,7 +64,7 @@ export function homeDataFromStatistics(stats: HomeStatistics): HomeDashboardData
     "Titres favoris",
     "Éléments notés",
     "Éléments avec une note personnelle",
-    "Tags personnels distincts",
+    "Étiquettes personnelles distinctes",
     "Listes de lecture",
     "Collections",
     "Titres écoutés",

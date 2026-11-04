@@ -62,7 +62,7 @@ export function TagInput(props: {
   });
   return (
     <div class="tag-editor">
-      <label for={id}>{t("Tags")}</label>
+      <label for={id}>{t("Étiquettes")}</label>
       <div class="tag-field" classList={{ disabled: props.disabled }}>
         <input
           ref={(element) => {
@@ -80,7 +80,7 @@ export function TagInput(props: {
           }
           disabled={props.disabled}
           value={draft()}
-          placeholder={t("Ajouter un tag…")}
+          placeholder={t("Ajouter une étiquette…")}
           autocomplete="off"
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
@@ -115,7 +115,7 @@ export function TagInput(props: {
           id={`${id}-suggestions`}
           class="tag-suggestions"
           role="listbox"
-          aria-label={t("Tags enregistrés proposés")}
+          aria-label={t("Étiquettes enregistrées proposées")}
         >
           <For each={suggestions()}>
             {(tag, index) => (
@@ -132,7 +132,7 @@ export function TagInput(props: {
           </For>
         </ul>
       </Show>
-      <div class="tag-pills" aria-label={t("Tags validés")}>
+      <div class="tag-pills" aria-label={t("Étiquettes validées")}>
         <For each={props.value}>
           {(tag, index) => (
             <span class="tag-pill">
@@ -140,7 +140,7 @@ export function TagInput(props: {
               <button
                 class="tag-remove"
                 disabled={props.disabled}
-                aria-label={t("Retirer le tag {0}", tag)}
+                aria-label={t("Retirer l’étiquette {0}", tag)}
                 onClick={() => props.onChange(props.value.filter((_, i) => i !== index()))}
               >
                 <Icon name="close" />
@@ -150,7 +150,7 @@ export function TagInput(props: {
         </For>
       </div>
       <Show when={props.vocabulary.length}>
-        <div class="tag-quick-picks" role="group" aria-label={t("Accès rapide aux tags")}>
+        <div class="tag-quick-picks" role="group" aria-label={t("Accès rapide aux étiquettes")}>
           <For each={props.vocabulary.slice(0, 10)}>
             {(tag) => {
               const selected = () =>
@@ -179,7 +179,7 @@ export function TagInput(props: {
       </Show>
       <small>
         {t(
-          "Validez avec Entrée. Séparez plusieurs tags par des virgules. Les tags validés sont enregistrés automatiquement.",
+          "Validez avec Entrée. Séparez plusieurs étiquettes par des virgules. Les étiquettes validées sont enregistrées automatiquement.",
         )}{" "}
       </small>
     </div>

@@ -78,7 +78,7 @@ export function MoodFeatures(props: {
       </Show>
       <p class="muted">
         {t(
-          "Les tags personnels priment. Avec au moins deux exemples tagués sur des pistes ou albums, Aède recherche des sons proches. Sans exemples suffisants, les genres restent utilisés.",
+          "Les étiquettes personnelles priment. Avec au moins deux exemples étiquetés sur des pistes ou albums, Aède recherche des sons proches. Sans exemples suffisants, les genres restent utilisés.",
         )}
       </p>
     </section>

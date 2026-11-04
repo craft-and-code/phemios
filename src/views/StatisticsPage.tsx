@@ -277,7 +277,7 @@ export function StatisticsPage(props: {
                     [t("Notes personnelles"), own().filter((value) => value?.note).length],
                     [t("Entités notées"), ratings().length],
                     [
-                      t("Tags personnels distincts"),
+                      t("Étiquettes personnelles distinctes"),
                       new Set(own().flatMap((value) => value?.tags ?? [])).size,
                     ],
                   ] as const

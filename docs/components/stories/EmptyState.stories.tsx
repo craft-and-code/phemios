@@ -33,7 +33,7 @@ export const Layout: Story = {
   render: () => (
     <div>
       {[
-        "Tags",
+        "Étiquettes",
         "Moods",
         "Favorites",
         "Rated",

@@ -316,7 +316,7 @@ export function AdvancedSearchPage() {
                         onChange={(value) => bound("rating", 1, value ? String(value) : "")}
                       />
                     </div>
-                    {field("tag", "Tags · séparés par des virgules")}
+                    {field("tag", "Étiquettes · séparées par des virgules")}
                     {field("note", "Note personnelle")}
                     {range("played", "Nombre d’écoutes")}
                     {flag("favourite", "Favoris")}

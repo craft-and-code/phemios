@@ -239,7 +239,7 @@ export function AnalysisReport(props: AnalysisReportProps) {
             >
               <p>
                 {tr(
-                  "Elles identifient les octets, tags et images compris. Sans référence à comparer, elles ne constituent pas un verdict d’intégrité.",
+                  "Elles identifient les octets, étiquettes et images compris. Sans référence à comparer, elles ne constituent pas un verdict d’intégrité.",
                 )}
               </p>
               <dl>

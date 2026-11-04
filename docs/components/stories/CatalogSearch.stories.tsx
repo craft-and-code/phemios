@@ -52,7 +52,7 @@ export const ContextAndRetainedQueries: Story = {
       "Morning",
     );
     await userEvent.click(canvas.getByRole("button", { name: "tags" }));
-    const tags = canvas.getByRole("searchbox", { name: "Rechercher un tag" });
+    const tags = canvas.getByRole("searchbox", { name: "Rechercher une étiquette" });
     expect(tags).toHaveValue("");
     await userEvent.type(tags, "music");
     await userEvent.click(canvas.getByRole("button", { name: "favourites" }));
@@ -65,7 +65,9 @@ export const ContextAndRetainedQueries: Story = {
       canvas.getByRole("searchbox", { name: "Rechercher dans tous les champs du catalogue" }),
     ).toHaveValue("Morning");
     await userEvent.click(canvas.getByRole("button", { name: "tags" }));
-    expect(canvas.getByRole("searchbox", { name: "Rechercher un tag" })).toHaveValue("music");
+    expect(canvas.getByRole("searchbox", { name: "Rechercher une étiquette" })).toHaveValue(
+      "music",
+    );
     await userEvent.click(canvas.getByRole("button", { name: "radio" }));
     expect(canvas.getByRole("searchbox")).toBeDisabled();
     expect(canvas.getByRole("searchbox")).toHaveValue("");
