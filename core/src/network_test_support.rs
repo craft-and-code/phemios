@@ -7,7 +7,7 @@ pub(crate) fn client(server: String) -> super::Client {
         agent: super::agent(),
         server,
         token: "fictional".into(),
-        account: serde_json::json!({"account":{"role":"user"}}),
+        account: serde_json::json!({"role":"user"}),
     }
 }
 

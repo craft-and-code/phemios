@@ -9,6 +9,32 @@ pub(super) fn request_failure(
     detail: Option<&Value>,
 ) -> String {
     let code = detail.and_then(|v| v["error"]["code"].as_str());
+    if matches!(status, 429 | 503) {
+        let message = match code {
+            Some("accounts_unavailable") => Some(
+                "Aède ne peut pas lire ses comptes. Vérifiez les permissions et les journaux du serveur.",
+            ),
+            Some("authentication_busy") => Some(
+                "Aède est temporairement occupé à vérifier les connexions. Réessayez dans quelques instants.",
+            ),
+            Some("inspection_busy" | "personal_busy") => {
+                Some("Aède prépare d’autres demandes. Patientez un instant puis réessayez.")
+            }
+            Some("playback_busy") => Some(
+                "Toutes les connexions de lecture d’Aède sont utilisées. Arrêtez une autre lecture ou réessayez dans quelques instants.",
+            ),
+            Some("session_limit") => {
+                Some("La limite de sessions Aède est atteinte. Déconnectez une session inutilisée.")
+            }
+            Some("login_limited") => Some(
+                "Trop de tentatives de connexion à Aède. Patientez une minute avant de réessayer.",
+            ),
+            _ => None,
+        };
+        if let Some(message) = message {
+            return message.into();
+        }
+    }
     if status == 403
         && code == Some("library_folder_denied")
         && method == "GET"

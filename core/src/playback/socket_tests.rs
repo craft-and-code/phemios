@@ -165,3 +165,196 @@ fn handshake_errors_distinguish_busy_servers_from_refused_sessions() {
         assert_eq!(error, expected, "HTTP {status}");
     }
 }
+
+#[test]
+fn a_busy_handshake_can_recover_before_sending_one_start() {
+    use std::io::Write;
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let client =
+        crate::network::test_support::client(format!("http://{}", listener.local_addr().unwrap()));
+    let (stop, stopped) = std::sync::mpsc::channel();
+    let peer = thread::spawn(move || {
+        let deadline = std::time::Instant::now() + Duration::from_secs(4);
+        let mut attempts = 0;
+        loop {
+            if stopped.try_recv().is_ok() {
+                return (attempts, 0);
+            }
+            let tcp = match listener.accept() {
+                Ok((tcp, _)) => tcp,
+                Err(error)
+                    if error.kind() == std::io::ErrorKind::WouldBlock
+                        && std::time::Instant::now() < deadline =>
+                {
+                    thread::sleep(Duration::from_millis(2));
+                    continue;
+                }
+                Err(error) => panic!("missing upgrade: {error}"),
+            };
+            tcp.set_nonblocking(false).unwrap();
+            tcp.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            attempts += 1;
+            if attempts <= 2 {
+                let mut tcp = tcp;
+                let mut header = Vec::new();
+                use std::io::Read;
+                while !header.ends_with(b"\r\n\r\n") {
+                    let mut byte = [0];
+                    tcp.read_exact(&mut byte).unwrap();
+                    header.push(byte[0]);
+                    assert!(header.len() < 8192);
+                }
+                let body = r#"{"error":{"code":"playback_busy","message":"untrusted detail"}}"#;
+                write!(
+                    tcp,
+                    "HTTP/1.1 503 Busy\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .unwrap();
+            } else {
+                let mut socket = tungstenite::accept_hdr(tcp, Authenticated).unwrap();
+                assert_eq!(socket.read().unwrap().into_text().unwrap(), "start");
+                return (attempts, 1);
+            }
+        }
+    });
+    let result = connect(&client);
+    let success = result.is_ok();
+    if let Ok(mut socket) = result {
+        socket.send(Message::Text("start".into())).unwrap();
+    }
+    stop.send(()).unwrap();
+    let (attempts, starts) = peer.join().unwrap();
+    assert!(success, "one Play must wait for bounded handshake capacity");
+    assert_eq!((attempts, starts), (3, 1));
+}
+
+#[test]
+fn only_known_temporary_admission_codes_can_retry_an_upgrade() {
+    for code in [
+        "playback_busy",
+        "authentication_busy",
+        "inspection_busy",
+        "personal_busy",
+    ] {
+        let body = serde_json::json!({"error":{"code":code}}).to_string();
+        for status in [429, 503] {
+            assert!(capacity_refusal(status, Some(body.as_bytes())));
+        }
+        for status in [400, 401, 403, 409, 500] {
+            assert!(!capacity_refusal(status, Some(body.as_bytes())));
+        }
+    }
+    for code in [
+        "accounts_unavailable",
+        "session_limit",
+        "login_limited",
+        "unknown",
+    ] {
+        let body = serde_json::json!({"error":{"code":code}}).to_string();
+        assert!(!capacity_refusal(503, Some(body.as_bytes())));
+    }
+    assert!(!capacity_refusal(503, None));
+    assert!(!capacity_refusal(503, Some(b"not JSON")));
+    assert!(!capacity_refusal(503, Some(&vec![b' '; 8193])));
+}
+
+#[test]
+fn cancelling_after_a_busy_upgrade_refusal_does_not_dispatch_another_connection() {
+    use std::io::{Read, Write};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let client =
+        crate::network::test_support::client(format!("http://{}", listener.local_addr().unwrap()));
+    let active = Arc::new(AtomicBool::new(true));
+    let retire = active.clone();
+    let peer = thread::spawn(move || {
+        let mut tcp = listener.accept().unwrap().0;
+        tcp.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        let mut header = Vec::new();
+        while !header.ends_with(b"\r\n\r\n") {
+            let mut byte = [0];
+            tcp.read_exact(&mut byte).unwrap();
+            header.push(byte[0]);
+            assert!(header.len() < 8192);
+        }
+        retire.store(false, Ordering::Release);
+        let body = r#"{"error":{"code":"authentication_busy"}}"#;
+        write!(
+            tcp,
+            "HTTP/1.1 503 Busy\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+        listener.set_nonblocking(true).unwrap();
+        thread::sleep(Duration::from_millis(200));
+        assert!(
+            listener.accept().is_err(),
+            "retired preparation must not reconnect"
+        );
+    });
+    let result = connect_admitted(&client, || {
+        if active.load(Ordering::Acquire) {
+            Ok(())
+        } else {
+            Err("fixture cancelled".into())
+        }
+    });
+    peer.join().unwrap();
+    assert_eq!(result.err().unwrap(), "fixture cancelled");
+}
+
+#[test]
+fn persistent_capacity_refusals_stop_after_three_unupgraded_attempts() {
+    use std::io::{Read, Write};
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let client =
+        crate::network::test_support::client(format!("http://{}", listener.local_addr().unwrap()));
+    let (stop, stopped) = std::sync::mpsc::channel();
+    let peer = thread::spawn(move || {
+        let mut attempts = 0;
+        let deadline = std::time::Instant::now() + Duration::from_secs(4);
+        while stopped.try_recv().is_err() && std::time::Instant::now() < deadline {
+            let mut tcp = match listener.accept() {
+                Ok((tcp, _)) => tcp,
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    thread::sleep(Duration::from_millis(2));
+                    continue;
+                }
+                Err(e) => panic!("accept failed: {e}"),
+            };
+            tcp.set_nonblocking(false).unwrap();
+            tcp.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            let mut header = Vec::new();
+            while !header.ends_with(b"\r\n\r\n") {
+                let mut byte = [0];
+                tcp.read_exact(&mut byte).unwrap();
+                header.push(byte[0]);
+                assert!(header.len() < 8192);
+            }
+            attempts += 1;
+            let body = r#"{"error":{"code":"playback_busy"}}"#;
+            write!(
+                tcp,
+                "HTTP/1.1 503 Busy\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            )
+            .unwrap();
+        }
+        attempts
+    });
+    let result = connect(&client);
+    stop.send(()).unwrap();
+    assert_eq!(peer.join().unwrap(), 3);
+    assert!(
+        result
+            .err()
+            .unwrap()
+            .contains("Toutes les connexions de lecture")
+    );
+}

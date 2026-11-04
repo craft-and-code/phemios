@@ -177,3 +177,22 @@ fn home_statistics_reuse_recursive_identity_mapping_and_keep_external_keys() {
     map(&mut value, Source::Local, false).unwrap();
     assert_eq!(value, original);
 }
+
+#[test]
+fn m3u_artwork_qualifies_only_album_identities_and_preserves_file_paths() {
+    let mut value = json!({"items":[{"id":"m3u-file-example","path":"/music/mix.m3u",
+        "artwork":{"albums":["release:one","release:two"],"album_count":2}}]});
+    let original = value.clone();
+    map(&mut value, Source::Local, true).unwrap();
+    assert_eq!(
+        value["items"][0]["artwork"]["albums"][0],
+        qualify("release:one", Source::Local)
+    );
+    assert_eq!(
+        value["items"][0]["artwork"]["albums"][1],
+        qualify("release:two", Source::Local)
+    );
+    assert_eq!(value["items"][0]["path"], original["items"][0]["path"]);
+    map(&mut value, Source::Local, false).unwrap();
+    assert_eq!(value, original);
+}

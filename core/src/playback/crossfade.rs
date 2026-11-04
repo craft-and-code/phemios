@@ -620,6 +620,7 @@ pub(super) fn stream(
     signals: &Arc<Signals>,
 ) -> Result<Option<Command>, String> {
     let (device, policy) = route;
+    update(state, |s| s.retirement_confirmed = true)?;
     signals.paused.store(true, Ordering::Relaxed);
     let reference = state.lock().map_err(|_| "État audio indisponible.")?.tracks[initial.0].clone();
     let preferred = match super::music_clock::prepare(client, &reference, policy, commands)? {
@@ -635,6 +636,7 @@ pub(super) fn stream(
         captured.effects = Default::default();
         captured.render = Default::default();
     }
+    update(state, |s| s.retirement_confirmed = false)?;
     let output = Output::open_profile(device, signals.clone(), preferred, captured.render)?;
     let (captured, post) = post::prepare_captured_output(
         captured,
@@ -683,16 +685,22 @@ pub(super) fn stream(
         pending_seek: None,
     };
     let result = mixer.run(ms, commands);
-    finish_visit(result, || mixer.finish())
+    finish_visit(result, || mixer.finish(), state)
 }
 
 // Cleanup completes before the actor chooses whether to advance its live queue.
 fn finish_visit(
     result: Result<Option<Command>, String>,
     retire: impl FnOnce() -> Result<(), String>,
+    state: &Mutex<State>,
 ) -> Result<Option<Command>, String> {
     let stopped = retire();
-    result.and_then(|command| stopped.map(|()| command))
+    update(state, |s| s.retirement_confirmed = stopped.is_ok())?;
+    match (result, stopped) {
+        (Err(primary), Err(cleanup)) if primary != cleanup => Err(format!("{primary}\n{cleanup}")),
+        (Err(error), _) | (_, Err(error)) => Err(error),
+        (Ok(command), Ok(())) => Ok(command),
+    }
 }
 
 // Recheck the captured successor at the last point before opening its source.

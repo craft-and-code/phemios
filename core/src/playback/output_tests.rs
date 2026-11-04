@@ -918,3 +918,35 @@ fn sleep_envelope_attenuates_all_output_channels_to_silence_without_changing_sav
     assert_eq!(signals.volume.load(Ordering::Relaxed), volume);
     assert!(signals.sleep.take_completed());
 }
+
+#[test]
+fn stereo_on_four_channel_interfaces_leaves_unused_outputs_and_eof_silent() {
+    for processed in [false, true] {
+        let (mut producer, mut consumer) = RingBuffer::new(8);
+        let mut source = [0.; 8];
+        source[..2].copy_from_slice(&[0.25, -0.5]);
+        producer.push(source).unwrap();
+        let signals = Signals::default();
+        signals.volume.store(1_f32.to_bits(), Ordering::Relaxed);
+        signals.paused.store(false, Ordering::Relaxed);
+        signals.finished.store(true, Ordering::Relaxed);
+        signals.processed.store(processed, Ordering::Relaxed);
+        let consumed = AtomicU64::new(0);
+        let mut transport =
+            super::super::transport::Transport::with_ramp_ms(48000, Arc::default(), 0).unwrap();
+        let mut output = [i16::MAX; 8];
+        render(
+            &mut output,
+            4,
+            &mut consumer,
+            &signals,
+            &consumed,
+            &mut super::super::spectrum::Spectrum::new(48000),
+            &mut transport,
+        );
+        assert!((output[0] - 8192).abs() <= 2);
+        assert!((i32::from(output[1]) + 16384).abs() <= 2);
+        assert_eq!(&output[2..], &[0; 6], "processed={processed}");
+        assert_eq!(consumed.load(Ordering::Relaxed), 1);
+    }
+}

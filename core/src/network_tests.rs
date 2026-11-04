@@ -967,3 +967,28 @@ fn listen_later_is_explicitly_readable_and_mutable_without_wider_route_authority
     }
     assert!(!allowed("POST", "/api/me/v1/listen-later/other"));
 }
+
+#[test]
+fn unavailable_accounts_and_playback_capacity_have_distinct_safe_diagnostics() {
+    let detail = json!({"error":{"code":"accounts_unavailable","message":"untrusted secret"}});
+    let accounts = errors::request_failure(503, "GET", "/api/me/v1/playback", false, Some(&detail));
+    assert!(accounts.contains("comptes"), "{accounts}");
+    assert!(!accounts.contains("occupé") && !accounts.contains("secret"));
+    let full = errors::request_failure(
+        503,
+        "GET",
+        "/api/me/v1/playback",
+        false,
+        Some(&json!({"error":{"code":"playback_busy"}})),
+    );
+    assert!(full.contains("connexions de lecture"), "{full}");
+    assert_ne!(accounts, full);
+    let session = errors::request_failure(
+        429,
+        "POST",
+        "/api/auth/v1/session",
+        false,
+        Some(&json!({"error":{"code":"session_limit"}})),
+    );
+    assert!(session.contains("session"), "{session}");
+}

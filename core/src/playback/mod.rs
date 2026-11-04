@@ -105,6 +105,7 @@ struct State {
     rate: u32,
     error: String,
     confirmed: bool,
+    retirement_confirmed: bool,
     device: String,
     policy: Policy,
     shuffled: bool,
@@ -276,9 +277,13 @@ impl Player {
             || tracks.len() > 4096
             || index >= tracks.len()
             || !valid_device(policy, &device)
-            || tracks
-                .iter()
-                .any(|r| protocol::start(r, 48000, policy).is_err())
+            || tracks.iter().any(|r| {
+                if policy == Policy::Integer {
+                    aede_audio::integer_transport::start_request(r, true, 1000).is_err()
+                } else {
+                    protocol::start(r, 48000, policy).is_err()
+                }
+            })
         {
             return Err(
                 "Sélection audio invalide ou trop volumineuse (4096 pistes maximum).".into(),
@@ -322,6 +327,7 @@ impl Player {
             let _ = old.commands.send(Command::Stop);
             self.join_retired(old.handle, "Arrêt du lecteur interrompu.")?;
         }
+        self.signals.sleep.cancel();
         let (tx, rx) = mpsc::sync_channel(32);
         let state = self.state.clone();
         let signals = self.signals.clone();
@@ -470,15 +476,18 @@ impl Player {
     // join only retires that worker; it does not certify native restoration or
     // history. Report its error before any replacement/clear can reset State.
     // Taking the worker first lets a later explicit retry acknowledge the error.
+    // A confirmed PCM cleanup or failure before device preparation can be replaced
+    // without reporting the already-published source error a second time.
     fn join_retired(&self, handle: JoinHandle<()>, interrupted: &str) -> Result<(), String> {
         if handle.join().is_err() {
             update(&self.state, |state| {
                 state.status = "error";
                 state.error = interrupted.into();
+                state.retirement_confirmed = false;
             })?;
         }
         let state = self.state.lock().map_err(|_| "État audio indisponible.")?;
-        if state.status == "error" && !state.error.is_empty() {
+        if state.status == "error" && !state.error.is_empty() && !state.retirement_confirmed {
             Err(state.error.clone())
         } else {
             Ok(())

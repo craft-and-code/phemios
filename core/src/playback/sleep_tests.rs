@@ -112,3 +112,41 @@ fn completion_from_a_replaced_fade_cannot_pause_the_current_timer() {
     signal.complete(current);
     assert!(!signal.take_completed());
 }
+
+#[test]
+fn an_explicit_new_selection_retires_an_old_sleep_fade_without_requiring_a_volume_command() {
+    for expired in [false, true] {
+        let player = super::super::Player::default();
+        player.state.lock().unwrap().status = "paused";
+        player.signals.sleep.start();
+        if expired {
+            player.signals.sleep.deadline.store(0, Ordering::Relaxed);
+        }
+        let volume = player.snapshot().unwrap()["volume"].clone();
+        let client = crate::network::test_support::client("http://127.0.0.1:1".into());
+        // Without-effects reads the original clock before opening any device;
+        // this unreachable test authority cannot reach hardware.
+        let started = player.start(
+            client,
+            vec!["track:fixture".into()],
+            String::new(),
+            0,
+            "without-effects",
+        );
+        let fading = player.snapshot().unwrap()["sleep_fading"].clone();
+        if let Some(worker) = player.worker.lock().unwrap().take() {
+            worker.handle.join().unwrap();
+        }
+        assert!(started.is_ok(), "{started:?}");
+        assert_eq!(fading, false, "expired={expired}");
+        assert_eq!(player.snapshot().unwrap()["volume"], volume);
+        let mut reopened = Fade::new(48000).unwrap();
+        for _ in 0..241 {
+            reopened.factor(&player.signals.sleep, player.signals.sleep.now());
+        }
+        assert_eq!(
+            reopened.factor(&player.signals.sleep, player.signals.sleep.now()),
+            1.
+        );
+    }
+}

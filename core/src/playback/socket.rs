@@ -1,9 +1,73 @@
 use crate::network::Client;
 use std::net::{TcpStream, ToSocketAddrs};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tungstenite::{WebSocket, client::IntoClientRequest, stream::MaybeTlsStream};
 pub(super) type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
 pub(super) fn connect(client: &Client) -> Result<Socket, String> {
+    connect_admitted(client, || Ok(()))
+}
+
+/// Retry only an explicit capacity refusal before the WebSocket is upgraded.
+/// No start request or audio is replayed; cancellation is checked during backoff.
+/// The already-admitted first connection retains its ordinary Start/Stop exchange.
+pub(super) fn connect_admitted(
+    client: &Client,
+    current: impl Fn() -> Result<(), String>,
+) -> Result<Socket, String> {
+    let deadline = Instant::now() + Duration::from_secs(8);
+    let mut attempt = 0;
+    loop {
+        if attempt > 0 {
+            current()?;
+        }
+        let mut retryable = false;
+        let result = connect_once(client, deadline, &mut retryable);
+        if result.is_err() {
+            current()?;
+        }
+        match result {
+            Err(error) if retryable && attempt < 2 && Instant::now() < deadline => {
+                let until = (Instant::now() + Duration::from_millis(150 << attempt)).min(deadline);
+                while Instant::now() < until {
+                    current()?;
+                    std::thread::sleep(
+                        Duration::from_millis(10)
+                            .min(until.saturating_duration_since(Instant::now())),
+                    );
+                }
+                if Instant::now() >= deadline {
+                    return Err(error);
+                }
+                attempt += 1;
+            }
+            result => return result,
+        }
+    }
+}
+
+fn capacity_refusal(status: u16, body: Option<&[u8]>) -> bool {
+    matches!(status, 429 | 503)
+        && body
+            .filter(|v| v.len() <= 8192)
+            .and_then(|v| serde_json::from_slice::<serde_json::Value>(v).ok())
+            .is_some_and(|v| {
+                matches!(
+                    v["error"]["code"].as_str(),
+                    Some(
+                        "authentication_busy"
+                            | "playback_busy"
+                            | "inspection_busy"
+                            | "personal_busy"
+                    )
+                )
+            })
+}
+
+fn connect_once(
+    client: &Client,
+    deadline: Instant,
+    retryable: &mut bool,
+) -> Result<Socket, String> {
     let (server, token) = client.playback_credentials();
     let address = format!(
         "{}/api/me/v1/playback",
@@ -29,16 +93,26 @@ pub(super) fn connect(client: &Client) -> Result<Socket, String> {
         });
     let addresses = (host, port)
         .to_socket_addrs()
-        .map_err(|_| "Serveur audio introuvable.")?;
+        .map_err(|_| "Impossible de joindre Aède.")?;
     let mut tcp = None;
     for address in addresses.take(8) {
-        if let Ok(stream) = TcpStream::connect_timeout(&address, Duration::from_secs(3)) {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            break;
+        }
+        if let Ok(stream) =
+            TcpStream::connect_timeout(&address, Duration::from_secs(3).min(remaining))
+        {
             tcp = Some(stream);
             break;
         }
     }
-    let tcp = tcp.ok_or("Impossible de joindre le flux audio Aède.")?;
-    tcp.set_read_timeout(Some(Duration::from_secs(5)))
+    let tcp = tcp.ok_or("Impossible de joindre Aède.")?;
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    if remaining.is_zero() {
+        return Err("Flux audio refusé : vérifiez la session et le serveur Aède.".into());
+    }
+    tcp.set_read_timeout(Some(remaining))
         .map_err(|_| "Transport audio indisponible.")?;
     tcp.set_write_timeout(Some(Duration::from_secs(2)))
         .map_err(|_| "Transport audio indisponible.")?;
@@ -63,7 +137,14 @@ pub(super) fn connect(client: &Client) -> Result<Socket, String> {
     )
     .map_err(|error| match error {
         tungstenite::HandshakeError::Failure(tungstenite::Error::Http(response)) => {
-            crate::network::failure(response.status().as_u16())
+            *retryable = capacity_refusal(response.status().as_u16(), response.body().as_deref());
+            crate::network::playback_failure(response.status().as_u16(), response.body().as_deref())
+        }
+        tungstenite::HandshakeError::Failure(tungstenite::Error::Io(_)) => {
+            "Impossible de joindre Aède.".to_owned()
+        }
+        tungstenite::HandshakeError::Failure(tungstenite::Error::Tls(_)) => {
+            "La connexion sécurisée à Aède a échoué. Vérifiez le certificat du serveur.".to_owned()
         }
         _ => "Flux audio refusé : vérifiez la session et le serveur Aède.".to_owned(),
     })?;

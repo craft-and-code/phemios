@@ -174,10 +174,14 @@ fn speaker_group_cleanup_does_not_jump_to_a_removed_preload() {
         total: 3,
         ..State::default()
     });
-    let result = finish_visit(Ok(None), || {
-        super::super::removal::edit(&mut state.lock().unwrap(), 1, false)?;
-        Ok(())
-    })
+    let result = finish_visit(
+        Ok(None),
+        || {
+            super::super::removal::edit(&mut state.lock().unwrap(), 1, false)?;
+            Ok(())
+        },
+        &state,
+    )
     .unwrap();
     let mut queue = super::super::queue::Queue::new(3, 0);
     let live = state.lock().unwrap();
@@ -197,10 +201,15 @@ fn speaker_group_cleanup_does_not_jump_to_a_removed_preload() {
 fn natural_speaker_group_end_follows_reorder_repeat_and_cleanup_failure() {
     let mut queue = super::super::queue::Queue::new(3, 0);
     let mut order = vec![0, 1, 2];
-    let action = finish_visit(Ok(None), || {
-        order.swap(1, 2);
-        Ok(())
-    })
+    let state = Mutex::new(State::default());
+    let action = finish_visit(
+        Ok(None),
+        || {
+            order.swap(1, 2);
+            Ok(())
+        },
+        &state,
+    )
     .unwrap();
     assert!(action.is_none());
     queue.synchronize(&order, true, 3).unwrap();
@@ -209,8 +218,46 @@ fn natural_speaker_group_end_follows_reorder_repeat_and_cleanup_failure() {
     assert!(queue.advance("off", true));
     assert_eq!(queue.index(), 2);
     assert!(matches!(
-        finish_visit(Ok(Some(Command::Jump(1))), || Ok(())).unwrap(),
+        finish_visit(Ok(Some(Command::Jump(1))), || Ok(()), &state).unwrap(),
         Some(Command::Jump(1))
     ));
-    assert!(finish_visit(Ok(None), || Err("cleanup failed".into())).is_err());
+    assert!(finish_visit(Ok(None), || Err("cleanup failed".into()), &state).is_err());
+}
+
+#[test]
+fn a_failed_pcm_preparation_with_confirmed_retirement_does_not_require_an_extra_stop() {
+    let player = super::super::Player::default();
+    let result = finish_visit(
+        Err("temporary source failure".into()),
+        || Ok(()),
+        &player.state,
+    );
+    {
+        let mut state = player.state.lock().unwrap();
+        state.status = "error";
+        state.error = result.err().unwrap();
+    }
+    let (commands, _received) = std::sync::mpsc::sync_channel(4);
+    *player.worker.lock().unwrap() = Some(super::super::Worker {
+        commands,
+        handle: std::thread::spawn(|| {}),
+    });
+    assert!(
+        player.halt().is_ok(),
+        "cleanup was confirmed; the next Play must not consume the same error again"
+    );
+}
+
+#[test]
+fn a_primary_pcm_failure_does_not_hide_an_independent_retirement_failure() {
+    let state = Mutex::new(State::default());
+    let failure = finish_visit(
+        Err("source failed".into()),
+        || Err("retirement failed".into()),
+        &state,
+    )
+    .err()
+    .unwrap();
+    assert!(failure.contains("source failed"));
+    assert!(failure.contains("retirement failed"));
 }

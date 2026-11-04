@@ -100,6 +100,7 @@ pub(super) fn stream(
         }
     };
     current()?;
+    update(state, |s| s.retirement_confirmed = true)?;
     let settings = Settings {
         buffer_ms: buffer,
         prefill_ms: buffer / 5,
@@ -289,6 +290,7 @@ pub(super) fn stream(
                                 )?;
                                 seeking = Some(ms);
                             } else {
+                                update(state, |s| s.retirement_confirmed = false)?;
                                 let native = NetworkOutput::open(ctx, device, settings)?;
                                 output = Some(native);
                                 update(state, |s| {
@@ -345,7 +347,9 @@ pub(super) fn stream(
                             recorded = true;
                         }
                         Some("error") => return Err(protocol::failure(&value)),
-                        Some("ready") | Some("ended") => {}
+                        // Interactive catalogue notifications do not carry PCM or
+                        // establish completion; SDK payload/EOF and consumed ACKs do.
+                        Some("queue" | "track" | "track_end" | "ready" | "ended") => {}
                         _ => return Err("Réponse PCM entière inattendue.".into()),
                     }
                 }
@@ -383,6 +387,9 @@ pub(super) fn stream(
         }
     })();
     let cleanup = close(&mut output, state, reference, queue, index);
+    update(state, |s| {
+        s.retirement_confirmed &= cleanup.is_ok();
+    })?;
     match (result, cleanup) {
         (Ok(v), Ok(_)) => Ok(v),
         (Err(e), Ok(_)) => Err(e),

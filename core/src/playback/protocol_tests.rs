@@ -404,3 +404,35 @@ fn album_context_requires_shared_validation_and_client_processing_confirmation()
     value["channels"] = json!(1);
     assert!(format(&value, "track:album", 48000).is_err());
 }
+
+#[test]
+fn album_profile_failures_are_distinct_from_checkpoint_failures_and_do_not_echo_server_text() {
+    for (code, expected) in [
+        ("album_profile_busy", "Profils DSP occupés"),
+        (
+            "album_profile_unavailable",
+            "Impossible de lire les profils DSP",
+        ),
+        ("state_failed", "données privées de lecture"),
+        ("state_conflict", "autre session"),
+    ] {
+        let result = failure(&json!({"code":code,"message":"secret server path"}));
+        assert!(result.contains(expected), "{result}");
+        assert!(!result.contains("secret"));
+    }
+}
+
+#[test]
+fn incompatible_source_transports_have_actionable_french_errors_without_server_text() {
+    for (code, expected) in [
+        ("unsupported_dsd_output", "Le mode DoP exige un fichier DSD"),
+        ("decode_failed", "décoder le fichier audio"),
+        ("source_changed", "Rescannez"),
+        ("source_unavailable", "fichier audio est indisponible"),
+    ] {
+        let result =
+            failure(&json!({"code":code,"message":"original DSD transport / private detail"}));
+        assert!(result.contains(expected), "{result}");
+        assert!(!result.contains("private detail"));
+    }
+}

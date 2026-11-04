@@ -450,3 +450,152 @@ fn an_already_failed_retired_worker_is_reported_once_and_an_explicit_retry_can_a
     assert!(retry.is_ok());
     assert_eq!(player.snapshot().unwrap()["status"], "idle");
 }
+
+#[test]
+fn integer_start_admits_catalogue_tracks_through_its_own_wire_builder() {
+    let player = Player::default();
+    let client = crate::network::test_support::client("http://127.0.0.1:1".into());
+    for (tracks, device) in [
+        (
+            vec!["/private/source.flac".into()],
+            "@integer/coreaudio:fixture",
+        ),
+        (
+            vec![format!("track:{}", "x".repeat(3500))],
+            "@integer/coreaudio:fixture",
+        ),
+        (vec!["track:one".into()], "ordinary-output"),
+    ] {
+        assert!(
+            player
+                .start(client.clone(), tracks, device.into(), 0, "bit-perfect")
+                .is_err()
+        );
+        assert!(player.worker.lock().unwrap().is_none());
+    }
+    // The unreachable test authority never supplies a format, so no device opens.
+    let accepted = player.start(
+        client,
+        vec!["track:one".into(), "track:two".into()],
+        "@integer/coreaudio:fixture".into(),
+        1,
+        "bit-perfect",
+    );
+    if let Some(worker) = player.worker.lock().unwrap().take() {
+        worker.handle.join().unwrap();
+    }
+    assert!(accepted.is_ok(), "{accepted:?}");
+}
+
+#[test]
+fn a_server_refusal_before_original_format_allows_one_stop_without_replaying_the_error() {
+    for (policy, device, field, encoding) in [
+        ("dop", "@dop/coreaudio:fixture", "dsd_output", "dop"),
+        (
+            "bit-perfect",
+            "@integer/coreaudio:fixture",
+            "pcm_encoding",
+            "s32le_v1",
+        ),
+    ] {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let client = crate::network::test_support::client(format!(
+            "http://{}",
+            listener.local_addr().unwrap()
+        ));
+        let peer = std::thread::spawn(move || {
+            let tcp = listener.accept().unwrap().0;
+            tcp.set_read_timeout(Some(std::time::Duration::from_secs(3)))
+                .unwrap();
+            let mut socket = tungstenite::accept(tcp).unwrap();
+            let request: Value =
+                serde_json::from_str(socket.read().unwrap().to_text().unwrap()).unwrap();
+            assert_eq!(request[field], encoding);
+            socket.send(tungstenite::Message::Text(json!({"type":"error","code":"source_unavailable","message":"source refused before format"}).to_string().into())).unwrap();
+            // No format or payload: a native device cannot have opened.
+        });
+        let player = Player::default();
+        player
+            .start(
+                client,
+                vec!["track:fixture".into()],
+                device.into(),
+                0,
+                policy,
+            )
+            .unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while player
+            .worker
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|w| !w.handle.is_finished())
+        {
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        peer.join().unwrap();
+        let failure = player.snapshot().unwrap();
+        assert_eq!(failure["status"], "error");
+        assert_eq!(failure["history_confirmed"], false);
+        let retired = player.halt();
+        assert!(retired.is_ok(), "{policy}: {retired:?}");
+        assert_eq!(player.snapshot().unwrap()["status"], "idle");
+        assert_eq!(player.snapshot().unwrap()["history_confirmed"], false);
+        assert!(player.worker.lock().unwrap().is_none());
+    }
+}
+
+#[test]
+fn worker_panics_invalidate_a_preformat_retirement_proof() {
+    let player = Player::default();
+    player.state.lock().unwrap().retirement_confirmed = true;
+    let (commands, _received) = mpsc::sync_channel(4);
+    *player.worker.lock().unwrap() = Some(Worker {
+        commands,
+        handle: std::thread::spawn(|| panic!("fictional worker failure")),
+    });
+    assert_eq!(player.halt(), Err("Arrêt audio interrompu.".into()));
+    assert_eq!(player.snapshot().unwrap()["status"], "error");
+}
+
+#[test]
+fn failed_original_connection_can_be_stopped_without_a_second_error() {
+    for (policy, device) in [
+        ("dop", "@dop/coreaudio:fixture"),
+        ("bit-perfect", "@integer/coreaudio:fixture"),
+    ] {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let client = crate::network::test_support::client(format!(
+            "http://{}",
+            listener.local_addr().unwrap()
+        ));
+        drop(listener);
+        let player = Player::default();
+        player
+            .start(
+                client,
+                vec!["track:fixture".into()],
+                device.into(),
+                0,
+                policy,
+            )
+            .unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while player
+            .worker
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|w| !w.handle.is_finished())
+        {
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert_eq!(player.snapshot().unwrap()["status"], "error");
+        assert!(player.halt().is_ok(), "{policy}");
+        assert_eq!(player.snapshot().unwrap()["status"], "idle");
+        assert_eq!(player.snapshot().unwrap()["history_confirmed"], false);
+    }
+}

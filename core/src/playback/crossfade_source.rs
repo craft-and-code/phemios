@@ -239,7 +239,13 @@ fn pump(
     native: Option<NativeRequest>,
 ) -> Result<(), String> {
     let (rate, policy) = output;
-    let mut socket = socket::connect(client)?;
+    let mut socket = socket::connect_admitted(client, || {
+        if clock.stop.load(Ordering::Acquire) {
+            Err("Préparation audio annulée.".into())
+        } else {
+            Ok(())
+        }
+    })?;
     send(
         &mut socket,
         serde_json::from_str(&protocol::album_profiles_request(

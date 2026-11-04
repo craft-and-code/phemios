@@ -258,6 +258,32 @@ pub(super) fn format(value: &Value, reference: &str, rate: u32) -> Result<Format
 
 /// Preserve server confirmation semantics while making known storage failures actionable.
 pub(super) fn failure(value: &Value) -> String {
+    let known = match value["code"].as_str() {
+        Some("unsupported_dsd_output") => Some(
+            "Le mode DoP exige un fichier DSD non compressé et un DAC compatible. Pour ce fichier, choisissez DSP ou Sans DSP.",
+        ),
+        Some("source_changed") => Some("Le fichier audio a changé. Rescannez la bibliothèque."),
+        Some("source_unavailable" | "track_not_found") => Some(
+            "Le fichier audio est indisponible. Vérifiez le disque et actualisez la bibliothèque.",
+        ),
+        Some("decode_failed") => Some(
+            "Aède ne peut pas décoder le fichier audio avec ce mode de lecture. Vérifiez son format et son intégrité.",
+        ),
+        Some("album_profile_busy") => {
+            Some("Profils DSP occupés. Patientez un instant puis réessayez.")
+        }
+        Some("album_profile_unavailable") => Some(
+            "Impossible de lire les profils DSP. Vérifiez les permissions et les journaux Aède.",
+        ),
+        Some("state_failed") => {
+            Some("Les données privées de lecture sont indisponibles. Consultez les journaux Aède.")
+        }
+        Some("state_conflict") => Some("Une autre session utilise cette reprise de lecture."),
+        _ => None,
+    };
+    if let Some(detail) = known {
+        return format!("Lecture Aède refusée : {detail}");
+    }
     let message = value["message"].as_str().unwrap_or("erreur du serveur");
     let detail = match message {
         "history source changed or became unavailable; rescan the library" => {

@@ -78,7 +78,20 @@ pub(crate) fn failure(status: u16) -> String {
 fn bytes(mut response: ureq::http::Response<ureq::Body>, limit: u64) -> Result<Vec<u8>, String> {
     let status = response.status().as_u16();
     if !(200..300).contains(&status) {
-        return Err(failure(status));
+        let detail = response
+            .body_mut()
+            .with_config()
+            .limit(8192)
+            .read_to_vec()
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok());
+        return Err(errors::request_failure(
+            status,
+            "GET",
+            "",
+            false,
+            detail.as_ref(),
+        ));
     }
     response
         .body_mut()
@@ -86,6 +99,13 @@ fn bytes(mut response: ureq::http::Response<ureq::Body>, limit: u64) -> Result<V
         .limit(limit)
         .read_to_vec()
         .map_err(|_| "Réponse Aède trop grande ou interrompue.".into())
+}
+/// The WebSocket upgrade shares safe HTTP diagnostics, never remote free text.
+pub(crate) fn playback_failure(status: u16, bytes: Option<&[u8]>) -> String {
+    let detail = bytes
+        .filter(|body| body.len() <= 8192)
+        .and_then(|body| serde_json::from_slice(body).ok());
+    errors::request_failure(status, "GET", "/api/me/v1/playback", false, detail.as_ref())
 }
 fn decode(data: &[u8]) -> Result<Value, String> {
     if data.is_empty() {

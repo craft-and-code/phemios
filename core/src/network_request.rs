@@ -95,7 +95,12 @@ impl Client {
         } else {
             // Absence is an empty HTTP body, never JSON null (notably task Stop).
             let data = body.map(Value::to_string).unwrap_or_default();
-            if data.len() > 16 * 1024 {
+            let limit = if method == "PATCH" && path == "/api/me/v1/collection" {
+                512 * 1024
+            } else {
+                16 * 1024
+            };
+            if data.len() > limit {
                 return Err("Requête trop grande.".into());
             }
             let mut request = if method == "PATCH" {

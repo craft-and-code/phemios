@@ -195,6 +195,7 @@ fn run_with(
         }
     };
     current()?;
+    update(state, |s| s.retirement_confirmed = true)?;
     signals.paused.store(false, Ordering::Release);
     let mut socket = socket::connect(client)?;
     socket
@@ -373,6 +374,7 @@ fn run_with(
                                 seek_sent = true;
                             } else if !seeking {
                                 current()?;
+                                update(state, |s| s.retirement_confirmed = false)?;
                                 let prepared = factory(next, device)?;
                                 prepared.pause();
                                 output = Some(prepared);
@@ -508,6 +510,10 @@ fn run_with(
         // Closing cancels that inaudible visit without an invalid old-epoch ACK.
         let _ = socket.close(None);
     }
+    // Failed connection/source admission owns no DAC; failed cleanup still requires acknowledgement.
+    update(state, |s| {
+        s.retirement_confirmed = original.is_none() && retired.is_ok() && stopped.is_ok();
+    })?;
     let mut errors = Vec::new();
     if let Err(error) = result.as_ref() {
         errors.push(error.clone());
