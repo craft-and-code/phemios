@@ -1,3 +1,6 @@
+import { readLibrarySelection } from "../library/selection-read";
+import { queueAdditionSelection } from "../library/playback-selection";
+import type { QueueSearchItem } from "../library/queue-search";
 import { batch, createSignal, onCleanup, onMount } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
@@ -54,7 +57,7 @@ export function ManualCollectionDialog(props: {
     alive = false;
     dialog?.close();
   });
-  async function change(action: "add" | "remove", reference: string, key = reference) {
+  async function change(action: "add" | "remove", input: string | QueueSearchItem, key: string) {
     const page = members.current();
     if (!current() || props.disabled || pending() || !page || members.loading()) return;
     setPending(key);
@@ -62,10 +65,34 @@ export function ManualCollectionDialog(props: {
     setError("");
     setAdded("");
     try {
+      const value =
+        typeof input === "string"
+          ? undefined
+          : await readLibrarySelection(
+              input,
+              props.owner,
+              library.albums(),
+              library.trackSources().find((row) => row.source === props.source)?.scannedAt,
+              current,
+            );
+      if (!current() || (typeof input !== "string" && value === undefined)) return;
+      const references =
+        typeof input === "string"
+          ? [input]
+          : [
+              ...new Set(
+                queueAdditionSelection(
+                  value,
+                  library.albums(),
+                  library.artists(),
+                  input.reference,
+                ).map((row) => row.reference),
+              ),
+            ];
       const updated = await editCollectionContent(
         { ...definition(), revision: page.revision },
         action,
-        [reference],
+        references,
         props.source,
         props.owner,
         current,
@@ -98,7 +125,7 @@ export function ManualCollectionDialog(props: {
       busy={!!pending() || !!props.disabled}
       loading={members.loading()}
       error={error() || members.error()}
-      onRemove={(row) => void change("remove", row.reference)}
+      onRemove={(row) => void change("remove", row.reference, row.reference)}
       onOffset={setOffset}
       onRefresh={() => {
         setError("");
@@ -109,7 +136,6 @@ export function ManualCollectionDialog(props: {
       <QueueAddView
         title={t("Ajouter au contenu")}
         footer={t("Choix manuel de la collection")}
-        categories={["albums", "tracks"]}
         identity={props.owner}
         category={search.category()}
         query={search.query()}
@@ -122,7 +148,13 @@ export function ManualCollectionDialog(props: {
         more={search.read.current()?.more ?? false}
         offset={search.offset()}
         origins={false}
-        image={(row) => (row.album ? library.image(row.album, "cover") : undefined)}
+        image={(row) =>
+          row.album
+            ? library.image(row.album, "cover")
+            : row.reference?.startsWith("artist:")
+              ? library.image(row.reference, "portrait")
+              : undefined
+        }
         disabled={() =>
           props.disabled || pending() || !members.current() || members.loading()
             ? t("Veuillez patienter…")
@@ -131,12 +163,11 @@ export function ManualCollectionDialog(props: {
         actionLabel={(row) => t("Ajouter {0} à la collection", row.title)}
         onAdd={(row) => {
           if (
-            row.reference &&
             row.source === props.source &&
             !search.waiting() &&
             search.read.current()?.items.includes(row)
           )
-            void change("add", row.reference, row.key);
+            void change("add", row, row.key);
         }}
         onQuery={search.setQuery}
         onCategory={search.chooseCategory}

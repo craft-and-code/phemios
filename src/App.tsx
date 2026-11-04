@@ -372,10 +372,6 @@ function AppContent() {
   };
   const backLink = navigation.backLink;
   const [biographyReturn, setBiographyReturn] = createSignal<BiographyReturn>();
-  const context = () =>
-    artistCatalog(catalogSection()) && current().kind === "section"
-      ? t("Année de ses albums - initiale de l’artiste")
-      : t("Initiale du titre · année de l’album");
   const hasFilters = () => catalogRails(current());
   return (
     <div
@@ -574,7 +570,6 @@ function AppContent() {
               }
               value={filters()}
               setValue={setFilters}
-              context={context()}
               yearDomain={yearDomain()}
               hasUnknownYear={browseAlbums().some((album) => album.year === null)}
               histogram={distributions(

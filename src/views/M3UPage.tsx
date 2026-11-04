@@ -1,3 +1,6 @@
+import { M3UToolbar } from "../components/M3UToolbar";
+import { PlaylistArtwork } from "../components/PlaylistArtwork";
+import { readLibrarySelection } from "../library/selection-read";
 import { useViewSession } from "../navigation/ViewSession";
 import { Pagination } from "../components/Pagination";
 import { RefreshButton } from "../components/RefreshButton";
@@ -18,7 +21,7 @@ import {
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
 import { createM3UBrowser } from "../library/m3u-browser";
-import type { M3UKind } from "../library/m3u-files";
+import { m3uInventoryMessage, type M3UKind } from "../library/m3u-files";
 import { downloadM3U } from "../components/M3UExport";
 import { PageLoader } from "../components/PageLoader";
 import { Feedback } from "../components/Feedback";
@@ -89,6 +92,38 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
       if (!disposed) setBusy(false);
     }
   }
+  async function play() {
+    const held = scope(),
+      file = reads.detail();
+    if (!held || !file || reads.detailLoading() || busy()) return;
+    const current = reads.captureFile(held, file.id);
+    setMessage("");
+    setFailed(false);
+    try {
+      await library.player.readSelection(
+        (admitted) =>
+          readLibrarySelection(
+            {
+              key: `${held.source}:${file.id}`,
+              source: held.source,
+              title: file.name,
+              detail: "",
+              playlist: { id: file.id, kind: held.kind },
+            },
+            held.session,
+            library.albums(),
+            library.trackSources().find((row) => row.source === held.source)?.scannedAt,
+            () => !disposed && current() && admitted(),
+          ),
+        held.source,
+      );
+    } catch (failure) {
+      if (!disposed && current()) {
+        setFailed(true);
+        setMessage(failure instanceof Error ? failure.message : String(failure));
+      }
+    }
+  }
   function choose(next: M3UKind) {
     batch(() => {
       setOffset(0);
@@ -98,48 +133,42 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
   return (
     <section class="page m3u-page">
       <StickyHeader visible={!!library.session()}>
-        <div class="m3u-toolbar">
-          {props.navigation}
-          <div class="choices" aria-label={t("Origine des listes M3U")}>
-            <button aria-pressed={kind() === "files"} onClick={() => choose("files")}>
-              {t("Fichiers de la bibliothèque")}
-            </button>
-            <button aria-pressed={kind() === "exports"} onClick={() => choose("exports")}>
-              {t("Exports enregistrés")}
-            </button>
-          </div>
-          <Show when={reads.page()}>
-            {(page) => <span class="muted">{t("{0} liste(s)", page().total)}</span>}
-          </Show>
-          <RefreshButton
-            identity={library.session()}
-            label={t("Actualiser les listes M3U")}
-            busy={reads.refreshing() || reads.detailLoading()}
-            disabled={
-              !library.session() ||
-              (reads.pending() && !reads.refreshing() && !reads.detailLoading())
-            }
-            onCancel={reads.cancel}
-            onRefresh={() => {
-              void reads.refetch();
-              if (reads.selected()) void reads.retryDetail();
-            }}
-          />
-        </div>
+        <M3UToolbar
+          navigation={props.navigation}
+          kind={kind()}
+          onChoose={choose}
+          total={reads.page()?.total}
+          refresh={
+            <RefreshButton
+              identity={library.session()}
+              label={t("Actualiser les listes M3U")}
+              busy={reads.refreshing() || reads.detailLoading()}
+              disabled={
+                !library.session() ||
+                (reads.pending() && !reads.refreshing() && !reads.detailLoading())
+              }
+              onCancel={reads.cancel}
+              onRefresh={() => {
+                void reads.refetch();
+                if (reads.selected()) void reads.retryDetail();
+              }}
+            />
+          }
+        />
       </StickyHeader>
       <AccountNotice />
       <Feedback error message={reads.error()} />
-      <Show
-        when={
-          reads.page() && (reads.page()!.unavailable_roots || reads.page()!.unreadable_directories)
-        }
-      >
+      <Feedback
+        error
+        persistent
+        class="m3u-inventory-notice"
+        message={m3uInventoryMessage(reads.page())}
+      />
+      <Show when={reads.artworkSupported() === false}>
         <Feedback
-          error
+          persistent
           message={t(
-            "Inventaire partiel : {0} dossier(s) indisponible(s), {1} répertoire(s) illisible(s).",
-            reads.page()!.unavailable_roots,
-            reads.page()!.unreadable_directories,
+            "Les pochettes M3U nécessitent un moteur Aède plus récent. Mettez à jour puis redémarrez votre bibliothèque.",
           )}
         />
       </Show>
@@ -167,7 +196,11 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
                     aria-pressed={reads.selected() === row.id}
                     onClick={() => reads.select(row.id)}
                   >
-                    <Icon name="playlist" />
+                    <PlaylistArtwork
+                      covers={row.artwork?.albums.map((reference) =>
+                        library.image(reference, "cover"),
+                      )}
+                    />
                     <span class="m3u-row-name">
                       <strong>{row.name}</strong>
                       <Show when={row.path}>
@@ -210,13 +243,31 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
                 <>
                   <div class="section-heading">
                     <h2 title={file().name}>{file().name}</h2>
-                    <DownloadButton
-                      identity={downloadIdentity()}
-                      label={t("Télécharger le M3U")}
-                      disabled={reads.detailLoading()}
-                      busy={busy()}
-                      onClick={download}
-                    />
+                    <div class="detail-export-actions">
+                      <DownloadButton
+                        identity={downloadIdentity()}
+                        label={t("Télécharger le M3U")}
+                        disabled={reads.detailLoading()}
+                        busy={busy()}
+                        onClick={download}
+                      />
+                      <button
+                        type="button"
+                        class="icon-button quiet"
+                        aria-label={t("Lire la liste {0}", file().name)}
+                        title={t("Lire la liste {0}", file().name)}
+                        disabled={
+                          reads.detailLoading() ||
+                          busy() ||
+                          library.player.busy() ||
+                          !file().titles.length ||
+                          !library.player.canStart(`track:@phemios/${scope()?.source}/queue`)
+                        }
+                        onClick={() => void play()}
+                      >
+                        <Icon name="play" />
+                      </button>
+                    </div>
                   </div>
                   <Show when={file().path}>
                     <p class="muted m3u-file-path" title={file().path}>

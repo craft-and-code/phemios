@@ -273,7 +273,8 @@
   color: #697064;
   font-size: 26px;
 }
-.stars .selected {
+.stars .selected,
+.stars .previewed {
   color: var(--accent);
 }
 .annotation-panel textarea {
@@ -2249,4 +2250,43 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
 
 .density-compact .album-title-link .album-audio-format {
   order: 2;
+}
+
+.album-disc-filters {
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0 16px;
+}
+
+.album-disc-filters > .choice-chips {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+.album-disc-filters > .icon-button {
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  flex-shrink: 0;
+}
+
+.album-disc-filters > .icon-button > svg {
+  width: 15px;
+  height: 15px;
+}
+.artist-contributions > section {
+  margin-top: 32px;
+}
+/* The label belongs to each card so all collaborators share the same wrapping grid. */
+.album-card-heading {
+  min-width: 0;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  grid-column: 1 / -1;
 }

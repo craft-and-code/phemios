@@ -10,7 +10,6 @@ const meta = {
     value: filters,
     setValue: () => {},
     yearDomain: [1990, 2020],
-    context: "Fictional album catalogue",
     histogram: { years: [{ value: 2000, count: 8 }], alphabet: [{ value: 2, count: 8 }] },
     countLabel: "albums",
     resultCount: 8,
@@ -25,6 +24,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Selection: Story = {
   play: async ({ canvasElement }) => {
+    expect(within(canvasElement).queryByText("Fictional album catalogue")).not.toBeInTheDocument();
     const row = canvasElement.querySelector(".filter-options")!;
     const controls = [...row.querySelectorAll("button")];
     const centers = controls.map((element) => {
@@ -34,10 +34,11 @@ export const Selection: Story = {
     });
     const reference = centers[0]!;
     for (const center of centers) expect(Math.abs(center - reference)).toBeLessThan(1);
-    for (const element of row.querySelectorAll("label, .filter-context")) {
+    for (const element of row.querySelectorAll("label")) {
       const box = element.getBoundingClientRect();
       expect(Math.abs(box.top + box.height / 2 - reference)).toBeLessThan(1);
     }
+    canvasElement.dataset.filterToolbarChecked = "passed";
   },
 };
 
@@ -53,12 +54,13 @@ export const HiddenRails: Story = {
       ).toBeLessThan(1);
     }
     const switches = canvasElement.querySelector(".rail-switches")!.getBoundingClientRect();
-    const context = canvasElement.querySelector(".filter-context")!.getBoundingClientRect();
     const count = canvasElement
       .querySelector(".filter-options > .result-count")!
       .getBoundingClientRect();
-    expect(context.left).toBeGreaterThan(switches.right);
+    expect(Math.abs(switches.left - bar.left)).toBeLessThan(1);
     expect(Math.abs(count.left + count.width / 2 - (bar.left + bar.width / 2))).toBeLessThan(1);
+    expect(canvasElement.querySelector(".filter-context")).toBeNull();
+    canvasElement.dataset.filterToolbarChecked = "passed";
   },
 };
 
@@ -88,6 +90,7 @@ export const ToggleWithoutMovingControls: Story = {
         for (let j = 0; j < 4; j++)
           expect(Math.abs(next[i]![j]! - initial[i]![j]!)).toBeLessThan(1);
     }
+    canvasElement.dataset.filterToolbarChecked = "passed";
   },
 };
 export const NarrowToggle: Story = {

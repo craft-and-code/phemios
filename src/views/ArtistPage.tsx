@@ -1,3 +1,4 @@
+import { ArtistContributions } from "../components/ArtistContributions";
 import { ReleaseTypeFilter } from "../components/ReleaseTypeFilter";
 import type { ReleaseCategory } from "../library/release-types";
 import { ArtistPlaybackSummary } from "../components/ArtistPlaybackSummary";
@@ -91,7 +92,8 @@ export function ArtistPage(props: {
     ),
   );
 
-  const appearances = () => (catalogue().credited ? [] : catalogue().appearances);
+  const participations = () =>
+    catalogue().credited ? catalogue().selected : catalogue().participations;
   const banner = () =>
     library.demo && props.artist.artwork
       ? bundledAsset("demo/landscape.svg")
@@ -218,17 +220,28 @@ export function ArtistPage(props: {
                   bars={<PlayingBars reference={library.player.current()?.reference ?? ""} />}
                 />
               </Show>
-              <div class="section-heading">
-                <h2>{catalogue().credited ? t("Albums crédités") : t("Discographie")}</h2>
-                <span role="status">
-                  <AlbumCount value={catalogue().selected.length} /> {t("dans la sélection")}
-                </span>
-              </div>
-              <ReleaseTypeFilter
-                albums={albums()}
-                value={releaseCategory()}
-                onChange={setReleaseCategory}
-              />
+              <Show when={!catalogue().credited && (albums().length || catalogue().showMissing)}>
+                <div class="section-heading">
+                  <h2>{t("Discographie")}</h2>
+                  <span role="status">
+                    <AlbumCount value={catalogue().selected.length} /> {t("dans la sélection")}
+                  </span>
+                </div>
+                <ReleaseTypeFilter
+                  albums={albums()}
+                  value={releaseCategory()}
+                  onChange={setReleaseCategory}
+                />
+                <AlbumGrid
+                  compact={props.compact}
+                  albums={catalogue().selected}
+                  missing={catalogue().missing}
+                  chronological
+                />
+                <Show when={catalogue().showMissing}>
+                  <MissingAlbumsStatus artist={props.artist.reference} />
+                </Show>
+              </Show>
               <Show when={albums().some((album) => album.releaseCategory === undefined)}>
                 <p class="notice">
                   {t(
@@ -236,19 +249,30 @@ export function ArtistPage(props: {
                   )}
                 </p>
               </Show>
-              <AlbumGrid
-                compact={props.compact}
-                albums={catalogue().selected}
-                missing={catalogue().missing}
-                chronological
-              />
-              <Show when={catalogue().showMissing}>
-                <MissingAlbumsStatus artist={props.artist.reference} />
-              </Show>
-              <Show when={appearances().length}>
-                <h2>{t("Participations")}</h2>
-                <AlbumGrid compact={props.compact} albums={appearances()} chronological />
-              </Show>
+              <ArtistContributions
+                participations={participations()}
+                compilations={catalogue().compilations}
+                artists={library.artists()}
+                filters={
+                  catalogue().credited &&
+                  albums().length > 0 && (
+                    <ReleaseTypeFilter
+                      albums={albums()}
+                      value={releaseCategory()}
+                      onChange={setReleaseCategory}
+                    />
+                  )
+                }
+              >
+                {(rows, heading) => (
+                  <AlbumGrid
+                    compact={props.compact}
+                    albums={rows}
+                    heading={heading}
+                    chronological
+                  />
+                )}
+              </ArtistContributions>
               <Show when={props.artist.relations?.length}>
                 <section class="artist-collaborations">
                   <h2>{t("Collaborations")}</h2>

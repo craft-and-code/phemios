@@ -66,3 +66,41 @@ it("keeps missing studio albums while filtering owned publication types, respect
   expect(artistDiscography(artist, [album], claims, true).missing).toEqual([]);
   expect(artistDiscography(artist, [album], claims, true).showMissing).toBe(false);
 });
+
+it("separates credited compilations from other appearances without duplicating a guest-only discography", () => {
+  const compilation = {
+    ...album,
+    reference: "release:compilation",
+    artist: null,
+    compilation: true,
+  };
+  const typed = { ...album, reference: "release:typed", releaseCategory: "compilation" as const };
+  const selection = artistCatalogue(artist, [album, compilation, typed]);
+  expect(selection.participations).toEqual([album]);
+  expect(selection.compilations).toEqual([compilation, typed]);
+  expect(selection.featured).toEqual([album]);
+  expect(artistCatalogue(artist, [compilation]).featured).toEqual([]);
+  expect(
+    artistCatalogue({ ...artist, reference: "artist:unrelated" }, [compilation]).compilations,
+  ).toEqual([]);
+});
+
+it("moves a principal artist's compilations to the separate section without hiding missing studio claims", () => {
+  const own = { ...album, reference: "release:own", artist: artist.reference };
+  const compilation = { ...own, reference: "release:anthology", compilation: true };
+  const selection = artistCatalogue(artist, [compilation, own]);
+  expect(selection.principal).toEqual([compilation, own]);
+  expect(selection.featured).toEqual([own]);
+  expect(selection.compilations).toEqual([compilation]);
+  expect(selection.credited).toBe(false);
+  expect(artistDiscography(artist, [compilation, own], [], true).showMissing).toBe(true);
+});
+it("retains participation order and distinct identities for a flat grid", () => {
+  const other = { ...album, reference: "release:other", artist: "artist:other-band" };
+  const second = { ...album, reference: "release:two" };
+  expect(artistCatalogue(artist, [album, other, second]).participations).toEqual([
+    album,
+    other,
+    second,
+  ]);
+});

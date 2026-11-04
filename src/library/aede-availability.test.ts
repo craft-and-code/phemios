@@ -61,8 +61,8 @@ it("centralizes transport messages without hiding a partial failure or an unauth
       true,
     ),
   ).toBe("Local · Accès refusé.");
-  expect(inlineAedeError("Error: Impossible de joindre Aède.", false)).toBe(
-    "Impossible de joindre Aède.",
+  expect(inlineAedeError("Error: Impossible de joindre Aède.", false)).toContain(
+    "Impossible de joindre Aède. Vérifiez qu’Aède est démarré",
   );
   expect(inlineAedeError("Unable to reach Aède.", true)).toBe("");
 });
@@ -91,4 +91,13 @@ it("retries an opted-in failed read once on recovery, never on a normal success,
   aedeAvailability.success("server", "new-owner");
   expect(retry).toHaveBeenCalledTimes(1);
   aedeAvailability.owner("server");
+});
+
+it("explains an unreachable server without confusing it with a busy or refused operation", () => {
+  expect(inlineAedeError("Impossible de joindre Aède.", false)).toContain("démarré");
+  expect(inlineAedeError("Impossible de joindre Aède.", false)).toContain("port");
+  expect(
+    inlineAedeError("Aède est occupé. Réessayez dans quelques instants.", false),
+  ).not.toContain("démarré");
+  expect(inlineAedeError("Accès refusé.", false)).toBe("Accès refusé.");
 });

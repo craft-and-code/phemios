@@ -3326,3 +3326,42 @@ it("preserves DSP selected during account hydration without restarting the read 
     dispose();
   }
 });
+
+it("starts a clicked occurrence inside a narrowed disc and refuses a missing start reference", async () => {
+  await createRoot(async (dispose) => {
+    const player = createPlayback(
+      () => true,
+      () => ({ albums: [album], artists: [] }),
+    );
+    const value = {
+      items: tracks.map((track, index) => ({
+        reference: track.reference,
+        title: track.title,
+        release: album.reference,
+        number: index + 1,
+        album_total: 4,
+      })),
+    };
+    vi.mocked(playbackState).mockResolvedValue({
+      ...idlePlayback,
+      status: "playing",
+      total: 2,
+      index: 1,
+      queue: [0, 1],
+      reference: "track:two",
+    });
+    await player.readSelection(async () => value, "server", "track:two");
+    expect(playbackStart).toHaveBeenCalledWith(
+      ["track:one", "track:two"],
+      "",
+      1,
+      "without-effects",
+    );
+    vi.mocked(playbackStart).mockClear();
+    await expect(
+      player.readSelection(async () => value, "server", "track:missing"),
+    ).rejects.toThrow(/piste/);
+    expect(playbackStart).not.toHaveBeenCalled();
+    dispose();
+  });
+});

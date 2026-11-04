@@ -180,14 +180,55 @@ export const Editorial: Story = {
 export const VerticalGallery: Story = {
   args: { ...Discography.args },
   decorators: [
-    (Story) => (
-      <div class="artist-featured-library">
+    (_Story, context) => (
+      <div class="artist-featured-library artist-gallery-sizing">
         <div>
-          <div class="library-results" style={{ width: "1000px", height: "580px", flex: "none" }}>
+          <div
+            class="library-results"
+            style={{
+              width: `${Number(context.parameters.galleryWidth ?? 1000)}px`,
+              height: `${Number(context.parameters.galleryHeight ?? 580)}px`,
+              flex: "none",
+            }}
+          >
             <ul class="artist-presentations artist-presentations-discography">
-              {[0, 1, 2, 3, 4, 5].map(() => (
+              {Array.from(
+                { length: Number(context.parameters.galleryCount ?? 6) },
+                (_, index) => index,
+              ).map(() => (
                 <li>
-                  <Story />
+                  <ArtistCard
+                    {...meta.args}
+                    view="discography"
+                    play={
+                      <CircularPlaybackActionsView
+                        play={
+                          <CoverPlayView
+                            reference="artist:fictional"
+                            title="The Northern Lights"
+                            onPlay={async () => {}}
+                          />
+                        }
+                        append={
+                          <QueueAppendView
+                            reference="artist:fictional"
+                            title="The Northern Lights"
+                            onAppend={async () => 8}
+                          />
+                        }
+                      />
+                    }
+                  >
+                    <div class="artist-presentation-thumbnails">
+                      {["First", "Beyond"].map((title) => (
+                        <div class="artist-album-preview">
+                          <a href={`#/album/${title}`} title={title}>
+                            <img class="artwork" src={image} alt={title} />
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  </ArtistCard>
                 </li>
               ))}
             </ul>
@@ -220,7 +261,65 @@ export const VerticalGallery: Story = {
     expect(
       Math.abs(rowDistance - scroller.getBoundingClientRect().height - 20),
     ).toBeLessThanOrEqual(2);
+    canvasElement.dataset.gallerySizingChecked = "passed";
   },
+};
+
+/** Measure the actual production container: no width inferred from the physical display. */
+function checkGallerySize(canvasElement: HTMLElement, proportional: boolean) {
+  const scroller = canvasElement.querySelector<HTMLElement>(".library-results")!,
+    grid = canvasElement.querySelector<HTMLElement>(".artist-presentations")!,
+    cards = [...canvasElement.querySelectorAll<HTMLElement>(".artist-presentation")],
+    area = scroller.getBoundingClientRect(),
+    row = grid.getBoundingClientRect(),
+    first = cards[0]!.getBoundingClientRect(),
+    columns = cards.filter(
+      (card) => Math.abs(card.getBoundingClientRect().top - first.top) < 1,
+    ).length;
+  const legacyColumns = Math.floor((row.width + 20) / 300);
+  if (proportional) {
+    expect(first.width / area.height).toBeGreaterThanOrEqual(0.48);
+    expect(columns).toBeLessThan(legacyColumns);
+  } else {
+    expect(columns).toBe(legacyColumns);
+    expect(Math.abs(first.width - (row.width - (columns - 1) * 20) / columns)).toBeLessThan(1);
+  }
+  expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth);
+  for (const card of cards) {
+    const rect = card.getBoundingClientRect();
+    expect(Math.abs(rect.height - area.height)).toBeLessThanOrEqual(2);
+    expect(rect.left).toBeGreaterThanOrEqual(row.left);
+    expect(rect.right).toBeLessThanOrEqual(row.right + 1);
+    const covers = card.querySelectorAll(".artist-album-preview .artwork");
+    expect(covers).toHaveLength(2);
+    expect(card.querySelector(".artist-presentation-play .cover-play")).not.toBeNull();
+    for (const cover of covers) {
+      const bounds = cover.getBoundingClientRect();
+      expect(Math.abs(bounds.width - bounds.height)).toBeLessThan(2);
+      expect(bounds.right).toBeLessThanOrEqual(rect.right);
+    }
+  }
+  canvasElement.dataset.gallerySizingChecked = "passed";
+}
+export const LargeVerticalGallery: Story = {
+  ...VerticalGallery,
+  parameters: { galleryWidth: 2200, galleryHeight: 1000, galleryCount: 12 },
+  play: ({ canvasElement }) => checkGallerySize(canvasElement, true),
+};
+export const UltraWideVerticalGallery: Story = {
+  ...VerticalGallery,
+  parameters: { galleryWidth: 2800, galleryHeight: 800, galleryCount: 12 },
+  play: ({ canvasElement }) => checkGallerySize(canvasElement, true),
+};
+export const DesktopVerticalGallery: Story = {
+  ...VerticalGallery,
+  parameters: { galleryWidth: 1600, galleryHeight: 900, galleryCount: 12 },
+  play: ({ canvasElement }) => checkGallerySize(canvasElement, false),
+};
+export const WideShortVerticalGallery: Story = {
+  ...VerticalGallery,
+  parameters: { galleryWidth: 2200, galleryHeight: 500, galleryCount: 12 },
+  play: ({ canvasElement }) => checkGallerySize(canvasElement, false),
 };
 
 export const NarrowEditorial: Story = {

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { trackMetadataTarget } from "./track-metadata-links";
+import { trackMetadataTarget, trackMetadataParts } from "./track-metadata-links";
 import type { Artist, Album } from "./types";
 const person: Artist = {
   reference: "artist:guest",
@@ -133,4 +133,100 @@ it("opens sort-name fields through exact source-owned names before reordered ali
     ),
   ).toEqual({ kind: "route", href: "#/artist/artist%3Aliteral" });
   expect(trackMetadataTarget("COMMENT", "Guest, The", row, [named], [])).toBeUndefined();
+});
+
+it("links canonical MusicBrainz IDs to their own entity types without catalogue or network resolution", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  for (const [field, page] of [
+    ["musicbrainz_albumartistid", "artist"],
+    ["musicbrainz_artistid", "artist"],
+    ["musicbrainz_albumid", "release"],
+    ["musicbrainz_releasegroupid", "release-group"],
+    ["musicbrainz_recordingid", "recording"],
+    ["musicbrainz_trackid", "track"],
+    ["musicbrainz_releasetrackid", "track"],
+    ["musicbrainz_workid", "work"],
+    ["musicbrainz_labelid", "label"],
+  ])
+    expect(trackMetadataTarget(field!, id, detail, [], [])).toEqual({
+      kind: "route",
+      href: `https://musicbrainz.org/${page}/${id}`,
+      external: true,
+    });
+  expect(
+    trackMetadataTarget("MUSICBRAINZ_ALBUMID", ` ${id.toUpperCase()} `, detail, [], []),
+  ).toEqual({ kind: "route", href: `https://musicbrainz.org/release/${id}`, external: true });
+});
+it("keeps malformed, combined and unrelated metadata as text instead of manufacturing external links", () => {
+  for (const value of [
+    "not-an-id",
+    "https://example.org/",
+    "javascript:alert(1)",
+    "11111111-1111-4111-8111-111111111111/extra",
+    "11111111-1111-4111-8111-111111111111;11111111-1111-4111-8111-111111111111",
+  ]) {
+    expect(trackMetadataTarget("musicbrainz_albumid", value, detail, [], [])).toBeUndefined();
+  }
+  expect(
+    trackMetadataTarget("comment", "11111111-1111-4111-8111-111111111111", detail, [], []),
+  ).toBeUndefined();
+});
+
+it("links semicolon and featuring members separately while preserving every supplied character", () => {
+  const input = "Guest; Composer; Guest feat. Composer";
+  const row = {
+    ...detail,
+    credits: [
+      ...detail.credits,
+      { ...detail.credits[0]!, reference: "artist:composer", name: "Composer" },
+    ],
+  };
+  const parts = trackMetadataParts("performer:guitar", input, row);
+  expect(parts.map((part) => part.value).join("")).toBe(input);
+  expect(parts.filter((part) => !part.literal).map((part) => part.value)).toEqual([
+    "Guest",
+    "Composer",
+    "Guest",
+    "Composer",
+  ]);
+  expect(trackMetadataParts("COMMENT", input, row)).toEqual([{ value: input, literal: false }]);
+  expect(trackMetadataParts("PERFORMER", "Earth, Wind & Fire", row)).toEqual([
+    { value: "Earth, Wind & Fire", literal: false },
+  ]);
+});
+it("keeps exact composite credits when Aède has not supplied their individual members", () => {
+  const name = "Guest feat. Composer";
+  const row = { ...detail, credits: [{ ...detail.credits[0]!, name }] };
+  expect(trackMetadataParts("performer", name, row)).toEqual([{ value: name, literal: false }]);
+});
+
+it("splits explicitly named featured members even when Aède retains the composite credit", () => {
+  const value = "Guest; Composer; Guest feat. Composer";
+  const track = { ...detail, credits: [{ ...detail.credits[0]!, name: "Guest feat. Composer" }] };
+  expect(
+    trackMetadataParts("performer", value, track)
+      .filter((part) => !part.literal)
+      .map((part) => part.value),
+  ).toEqual(["Guest", "Composer", "Guest", "Composer"]);
+  expect(trackMetadataParts("performer", " feat. ", detail)).toEqual([
+    { value: " feat. ", literal: true },
+  ]);
+  const empty = "; Guest;; Composer;";
+  expect(
+    trackMetadataParts("performer", empty, detail)
+      .map((part) => part.value)
+      .join(""),
+  ).toBe(empty);
+});
+
+it("keeps a featured joiner inert when individual identities are not catalogued yet", () => {
+  const parts = trackMetadataParts("performer", "Guest feat. New Guest", {
+    ...detail,
+    credits: [],
+  });
+  expect(parts).toEqual([
+    { value: "Guest", literal: false },
+    { value: " feat. ", literal: true },
+    { value: "New Guest", literal: false },
+  ]);
 });

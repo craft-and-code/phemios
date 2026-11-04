@@ -206,10 +206,47 @@ export const DenseYears: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "1900 : 0 albums" }));
     expect(canvas.getByRole("slider", { name: "Années : début" })).toHaveValue("1900");
     expect(canvas.getByRole("slider", { name: "Années : fin" })).toHaveValue("1900");
+    expect(canvasElement.querySelector("output")).toHaveTextContent(/^1900$/);
+    const instruction = canvas
+      .getByText("Cliquez ou glissez sur les barres")
+      .getBoundingClientRect();
+    const ticks = canvasElement.querySelector(".rail-ticks")!.getBoundingClientRect();
+    expect(instruction.top).toBeGreaterThanOrEqual(ticks.bottom);
+    expect(
+      Math.abs((instruction.left + instruction.right - ticks.left - ticks.right) / 2),
+    ).toBeLessThan(2);
+    canvasElement.dataset.singleRangeChecked = "passed";
   },
 };
 
 export const AdaptiveLabels: Story = {
   args: { domain: [1900, 2020], ticks: [1900, 1940, 1980, 2020] },
   play: ({ canvasElement }) => adaptiveRailLabels(canvasElement),
+};
+
+export const ResetSelection: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const reset = canvas.getByRole("button", { name: t("Réinitialiser {0}", "Années") });
+    await expect(reset).toBeEnabled();
+    await userEvent.click(reset);
+    await expect(canvas.getByRole("slider", { name: t("{0} : début", "Années") })).toHaveValue(
+      "1990",
+    );
+    await expect(canvas.getByRole("slider", { name: t("{0} : fin", "Années") })).toHaveValue(
+      "2020",
+    );
+    await expect(reset).toBeDisabled();
+  },
+};
+
+export const SingleLetter: Story = {
+  args: { ...Alphabet.args, value: [3, 3] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvasElement.querySelector("output")).toHaveTextContent(/^C$/);
+    await userEvent.click(canvas.getByRole("button", { name: "E : 12 albums" }));
+    expect(canvasElement.querySelector("output")).toHaveTextContent(/^E$/);
+    canvasElement.dataset.singleRangeChecked = "passed";
+  },
 };

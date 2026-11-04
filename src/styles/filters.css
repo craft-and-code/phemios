@@ -29,9 +29,6 @@
   padding: 5px 8px;
   font-size: 11px;
 }
-.filter-context {
-  margin-right: auto;
-}
 .range-rail {
   margin: 20px 2px 0;
 }
@@ -50,9 +47,22 @@
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
-.rail-heading small {
-  margin-left: auto;
+.rail-instruction {
+  margin: 4px 9px 0;
+  text-align: center;
+  color: var(--muted);
   font-size: 10px;
+}
+.rail-heading .rail-reset {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  margin-left: auto;
+}
+.rail-reset svg {
+  width: 14px;
+  height: 14px;
 }
 .rail-track {
   height: 54px;
@@ -161,18 +171,11 @@
     padding-left: 24px;
     padding-right: 24px;
   }
-  .filter-context {
-    order: 3;
-    flex-basis: 100%;
-  }
   .filter-options {
     gap: 10px;
   }
   .filter-options > button {
     margin-left: auto;
-  }
-  .rail-heading small {
-    display: none;
   }
 }
 
@@ -314,13 +317,4 @@
 }
 .filter-leading .rail-switches {
   flex-shrink: 0;
-}
-.filter-leading .filter-context {
-  margin: 0;
-  flex-basis: auto;
-  order: initial;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

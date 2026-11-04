@@ -51,6 +51,7 @@ beforeEach(() => {
   });
   vi.mocked(getRuntimeInfo).mockResolvedValue(runtime);
   vi.mocked(playbackState).mockResolvedValue(idlePlayback);
+  vi.mocked(playbackOutputs).mockResolvedValue([]);
   vi.mocked(playbackControl).mockResolvedValue(idlePlayback);
   vi.mocked(requestAede).mockResolvedValue({ capabilities: ["dsd_original_playback"] });
 });
@@ -185,6 +186,7 @@ it("discovers only the selected transport and returns safely to software PCM con
     await pending;
     expect(playbackOutputs).toHaveBeenCalledWith("dop");
     expect(p.outputs()[0]?.dop).toBe(true);
+    vi.mocked(playbackOutputs).mockResolvedValue([]);
     await p.choosePolicy("without-effects");
     expect(p.device()).toBe("");
     expect(p.outputs()).toEqual([]);
@@ -367,6 +369,122 @@ it("keeps the original transport and device when retiring an ended integer route
       expect(p.policy()).toBe("bit-perfect");
       expect(p.device()).toBe(device);
       expect(p.error()).toBe("Device retirement failed");
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("retains the explicitly chosen physical device across native transport modes using discovered identities", async () => {
+  await createRoot(async (dispose) => {
+    vi.mocked(getRuntimeInfo).mockResolvedValue({
+      ...runtime,
+      capabilities: ["native_dsd_dop", "native_integer_pcm"],
+    });
+    vi.mocked(playbackOutputs).mockImplementation(async (mode) => [
+      mode === "dop"
+        ? { id: "@dop/coreaudio:fixture", name: "USB DAC", default: false, dop: true }
+        : mode === "bit-perfect"
+          ? { id: "@integer/coreaudio:fixture", name: "USB DAC", default: false, integer: true }
+          : { id: "coreaudio:fixture", name: "USB DAC", default: false },
+    ]);
+    const p = player();
+    try {
+      await p.chooseOutput("coreaudio:fixture");
+      await p.chooseMode("dop");
+      expect(p.policy()).toBe("dop");
+      expect(p.device()).toBe("@dop/coreaudio:fixture");
+      await p.chooseMode("dsp");
+      expect(p.policy()).toBe("dsp");
+      expect(p.device()).toBe("coreaudio:fixture");
+      await p.chooseMode("bit-perfect");
+      expect(p.policy()).toBe("bit-perfect");
+      expect(p.device()).toBe("@integer/coreaudio:fixture");
+      expect(p.canStart("track:one")).toBe(true);
+      expect(p.outputs().map((output) => output.id)).toEqual(["@integer/coreaudio:fixture"]);
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("does not select a same-named device or a default when the explicit physical device is absent", async () => {
+  await createRoot(async (dispose) => {
+    vi.mocked(getRuntimeInfo).mockResolvedValue({
+      ...runtime,
+      capabilities: ["native_integer_pcm"],
+    });
+    vi.mocked(playbackOutputs).mockResolvedValue([
+      { id: "@integer/coreaudio:other", name: "USB DAC", default: false, integer: true },
+    ]);
+    const p = player();
+    try {
+      await p.chooseOutput("coreaudio:fixture");
+      await p.chooseMode("bit-perfect");
+      expect(p.policy()).toBe("bit-perfect");
+      expect(p.device()).toBe("");
+      expect(p.canStart("track:one")).toBe(false);
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("keeps the admitted original route until Stop and its state refresh complete", async () => {
+  await createRoot(async (dispose) => {
+    const p = player();
+    try {
+      await select(p);
+      let stop!: () => void;
+      vi.mocked(playbackControl).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            stop = () => resolve(idlePlayback);
+          }),
+      );
+      let snapshot!: () => void;
+      vi.mocked(playbackState).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            snapshot = () => resolve(idlePlayback);
+          }),
+      );
+      vi.mocked(playbackOutputs).mockResolvedValue([
+        { id: "coreaudio:fixture", name: "USB DAC", default: false },
+      ]);
+      const switching = p.chooseMode("dsp");
+      for (let step = 0; step < 8; step++) await Promise.resolve();
+      expect(p.busy()).toBe(true);
+      expect(p.policy()).toBe("dop");
+      expect(p.device()).toBe("@dop/coreaudio:fixture");
+      stop();
+      for (let step = 0; step < 8; step++) await Promise.resolve();
+      expect(p.policy()).toBe("dop");
+      expect(p.device()).toBe("@dop/coreaudio:fixture");
+      await p.chooseOutput("coreaudio:other");
+      snapshot();
+      await switching;
+      expect(p.policy()).toBe("dsp");
+      expect(p.device()).toBe("coreaudio:fixture");
+      expect(p.busy()).toBe(false);
+      expect(playbackStart).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("retains the previous route when destination device discovery fails", async () => {
+  await createRoot(async (dispose) => {
+    const p = player();
+    try {
+      await select(p);
+      vi.mocked(playbackOutputs).mockRejectedValueOnce(new Error("Device discovery failed"));
+      await p.chooseMode("dsp");
+      expect(p.policy()).toBe("dop");
+      expect(p.device()).toBe("@dop/coreaudio:fixture");
+      expect(p.error()).toBe("Device discovery failed");
+      expect(p.busy()).toBe(false);
     } finally {
       dispose();
     }

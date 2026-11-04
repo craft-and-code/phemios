@@ -186,6 +186,14 @@ main:has(> .artist-featured-library) > :not(.library-page) {
   align-items: stretch;
   grid-auto-rows: 100cqh;
 }
+/* Keep the 280px baseline through 1600px of content width, then grow with
+   available width and height instead of adding ever narrower poster columns. */
+.artist-featured-library .artist-presentations-discography {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(280px, min(50cqh, calc(280px + (100cqw - 1600px) / 3)))), 1fr)
+  );
+}
 .artist-presentations-discography > li {
   width: 100%;
   min-height: 0;

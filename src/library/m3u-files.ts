@@ -1,3 +1,4 @@
+import { referenceSource, type SourceId } from "./sources";
 import { t } from "../i18n";
 import type { M3UFile } from "../components/M3UExport";
 import { m3uTitles } from "./m3u-preview";
@@ -7,12 +8,19 @@ export interface M3URow {
   name: string;
   track_count: number | null;
   path?: string;
+  artwork?: { albums: string[]; album_count: number };
+}
+export interface M3UIssue {
+  path: string | null;
+  kind: "root_unavailable" | "path_unreadable";
+  reason: "permission_denied" | "unavailable";
 }
 export interface M3UPageData {
   items: M3URow[];
   total: number;
   unavailable_roots: number;
   unreadable_directories: number;
+  issues?: M3UIssue[];
 }
 function validId(value: unknown, kind: M3UKind): value is string {
   return (
@@ -31,8 +39,13 @@ function text(value: unknown, maximum = 32768): value is string {
 function count(value: unknown): value is number {
   return Number.isSafeInteger(value) && Number(value) >= 0;
 }
-/** Metadata-only file rows never invent a track count or resolve untrusted paths. */
-export function parseM3UPage(raw: unknown, offset: number, kind: M3UKind): M3UPageData {
+/** Optional artwork retains Aède’s exact source-owned albums; file rows never interpret entry paths. */
+export function parseM3UPage(
+  raw: unknown,
+  offset: number,
+  kind: M3UKind,
+  source?: SourceId,
+): M3UPageData {
   const page = raw as Record<string, unknown>;
   if (
     !page ||
@@ -53,7 +66,30 @@ export function parseM3UPage(raw: unknown, offset: number, kind: M3UKind): M3UPa
       (kind === "files" && (!text(row.path) || row.track_count !== null))
     )
       throw Error(t("Page M3U Aède invalide."));
+    let artwork: M3URow["artwork"];
+    if (row.artwork !== undefined) {
+      const art = row.artwork as Record<string, unknown> | null;
+      if (
+        !art ||
+        !count(art.album_count) ||
+        art.album_count < 1 ||
+        art.album_count > 4096 ||
+        !Array.isArray(art.albums) ||
+        art.albums.length !== Math.min(4, art.album_count) ||
+        !art.albums.every(
+          (ref): ref is string =>
+            text(ref, 32768) &&
+            ref.startsWith("release:") &&
+            ref.length > 8 &&
+            (!source || referenceSource(ref) === source),
+        ) ||
+        new Set(art.albums).size !== art.albums.length
+      )
+        throw Error(t("Page M3U Aède invalide."));
+      artwork = { albums: art.albums, album_count: art.album_count };
+    }
     return {
+      ...(artwork ? { artwork } : {}),
       id: row.id,
       name: row.name,
       track_count: row.track_count as number | null,
@@ -65,7 +101,24 @@ export function parseM3UPage(raw: unknown, offset: number, kind: M3UKind): M3UPa
     (kind === "files" && (!count(page.unavailable_roots) || !count(page.unreadable_directories)))
   )
     throw Error(t("Page M3U Aède invalide."));
+  let issues: M3UIssue[] | undefined;
+  if (kind === "files" && page.issues !== undefined) {
+    if (!Array.isArray(page.issues) || page.issues.length > 32)
+      throw Error(t("Page M3U Aède invalide."));
+    issues = page.issues.map((value) => {
+      const issue = value as Record<string, unknown> | null;
+      if (
+        !issue ||
+        !(issue.path === null || text(issue.path, 4096)) ||
+        !(issue.kind === "root_unavailable" || issue.kind === "path_unreadable") ||
+        !(issue.reason === "permission_denied" || issue.reason === "unavailable")
+      )
+        throw Error(t("Page M3U Aède invalide."));
+      return { path: issue.path, kind: issue.kind, reason: issue.reason };
+    });
+  }
   return {
+    ...(issues ? { issues } : {}),
     items,
     total: page.total,
     unavailable_roots: kind === "files" ? Number(page.unavailable_roots) : 0,
@@ -100,4 +153,38 @@ export function parseM3UDetail(
     titles,
     ...(kind === "files" ? { path: row.path as string } : {}),
   };
+}
+
+/** Name actual traversal failures; absent legacy diagnostics never invent a path or a permission verdict. */
+export function m3uInventoryMessage(page: M3UPageData | undefined): string {
+  if (!page || !(page.unavailable_roots || page.unreadable_directories)) return "";
+  const counts = [
+    page.unavailable_roots ? t("{0} dossier(s) indisponible(s)", page.unavailable_roots) : "",
+    page.unreadable_directories ? t("{0} chemin(s) illisible(s)", page.unreadable_directories) : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const lines = [t("Inventaire M3U incomplet : {0}.", counts)];
+  if (page.issues?.length) {
+    for (const issue of page.issues)
+      lines.push(
+        t(
+          "{0} — {1}",
+          issue.path ?? t("Chemin non représentable"),
+          issue.reason === "permission_denied" ? t("Accès refusé") : t("Indisponible ou illisible"),
+        ),
+      );
+    if (page.unavailable_roots + page.unreadable_directories > page.issues.length)
+      lines.push(t("D’autres erreurs ne sont pas détaillées."));
+    lines.push(
+      t("Vérifiez les droits d’accès ou la disponibilité de ces dossiers, puis actualisez."),
+    );
+  } else {
+    lines.push(
+      t(
+        "Ce moteur Aède ne fournit pas les chemins concernés. Mettez-le à jour pour obtenir le détail.",
+      ),
+    );
+  }
+  return lines.join("\n");
 }

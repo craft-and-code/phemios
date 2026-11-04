@@ -132,3 +132,9 @@ EQ corrections: `Settings/Equalization/InteractiveCurve` checks that both the na
 `Home/Dashboard/HeaderTimers` verifies that creation icons remain in Clock while the header displays the sleep countdown and earliest pending alarm/date/count, in front of Refresh. It exercises adjustment, deletion, replacement of the displayed next alarm, an empty manager remaining open and modal retirement on owner replacement. `HeaderTimersHiddenClock` verifies management without Clock, and `ScheduledPlayback` provides a populated visual fixture. Alarm management is a dialog; it is no longer a widget.
 
 `Home/Dashboard/SleepFailure` verifies that expiry errors remain visible after the countdown disappears and can be inspected/dismissed, without a real audio route. Unit cases independently jump the wall clock in both directions while elapsed sleep/fade and bounded native confirmation retain their durations.
+
+`Library/PlaylistArtwork` checks the real M3U row at normal and narrow widths, whole/half/three-tile/four-tile geometry and missing/broken-image placeholders. `Catalog/TrackMetadataLink/IndividualPerformers` checks independent identity links and preserved inert joiners without account or provider requests.
+
+`Library/M3UToolbar` measures the actual left navigation/category group and right count/Refresh edges at wide and narrow widths, plus current selection and named inventory failures. RangeRail's dense-year and single-letter scenarios require a single summary value and a centred instruction beneath the ticks.
+
+ArtistCard gallery sizing scenarios preserve the 1000×580 reference and 1600×900 desktop geometry, exercise wider portrait cards at 2200×1000 and 2800×800, and retain the old density at 2200×500. Every repeated fixture creates its own playback/cover nodes; geometry checks require two actual square covers per card and refuse horizontal overflow.

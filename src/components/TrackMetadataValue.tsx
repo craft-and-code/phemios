@@ -1,16 +1,35 @@
+import { TrackMetadataLink } from "./TrackMetadataLink";
 import { labelDestination } from "../library/label-navigation";
 import { requestAede } from "../platform/desktop";
-import { Show, createMemo, createSignal, onCleanup } from "solid-js";
-import { trackMetadataTarget, type MetadataBrowse } from "../library/track-metadata-links";
+import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
+import {
+  trackMetadataTarget,
+  trackMetadataParts,
+  type MetadataBrowse,
+  type MetadataTarget,
+} from "../library/track-metadata-links";
 import type { TrackDetail } from "../library/track-detail";
 import { useLibrary } from "../library/context";
 /** File metadata preserves its original text while linking source-qualified catalogue identities. */
-export function TrackMetadataValue(props: {
+interface MetadataProps {
   field: string;
   value: string;
   detail: TrackDetail;
   onBrowse: (target: MetadataBrowse) => void;
-}) {
+}
+export function TrackMetadataValue(props: MetadataProps) {
+  const parts = createMemo(() => trackMetadataParts(props.field, props.value, props.detail));
+  return (
+    <For each={parts()}>
+      {(part) => (
+        <Show when={!part.literal} fallback={part.value}>
+          <TrackMetadataItem {...props} value={part.value} />
+        </Show>
+      )}
+    </For>
+  );
+}
+function TrackMetadataItem(props: MetadataProps) {
   const library = useLibrary(),
     [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal("");
@@ -96,9 +115,10 @@ export function TrackMetadataValue(props: {
             </>
           }
         >
-          <a class="metadata-link" href={(value() as { href: string }).href}>
-            {props.value}
-          </a>
+          <TrackMetadataLink
+            target={value() as Extract<MetadataTarget, { kind: "route" }>}
+            value={props.value}
+          />
         </Show>
       )}
     </Show>

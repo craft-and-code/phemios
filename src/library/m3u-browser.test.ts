@@ -62,6 +62,7 @@ it("lists metadata and searches every folder before reading only the explicit se
   const { read, dispose } = mount(request);
   await settle();
   expect(read.page()?.items).toHaveLength(1);
+  expect(read.artworkSupported()).toBe(false);
   expect(request).toHaveBeenNthCalledWith(
     2,
     "/api/me/v1/m3u-files",
@@ -317,5 +318,28 @@ it("retires download acknowledgement when the same file is selected again", asyn
   await settle();
   expect(current()).toBe(false);
   expect(read.captureFile(initial, id)()).toBe(true);
+  dispose();
+});
+
+it("requests optional artwork only when advertised, in the existing bounded page request", async () => {
+  const request = vi.fn(async (path: string) =>
+    path.endsWith("status") ? { capabilities: ["library_m3u_files", "m3u_artwork_v1"] } : page,
+  );
+  const { read, dispose } = mount(request);
+  await settle();
+  expect(read.page()?.items).toHaveLength(1);
+  expect(request).toHaveBeenNthCalledWith(
+    2,
+    "/api/me/v1/m3u-files",
+    {
+      offset: "0",
+      limit: "50",
+      q: "artist",
+      artwork: "true",
+    },
+    "server",
+  );
+  expect(read.artworkSupported()).toBe(true);
+  expect(request).toHaveBeenCalledTimes(2);
   dispose();
 });

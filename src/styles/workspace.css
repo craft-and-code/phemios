@@ -343,8 +343,27 @@ main:has(.m3u-page) > .library-source {
   flex-wrap: wrap;
   margin-bottom: 20px;
 }
-.m3u-toolbar > .icon-button {
+.m3u-toolbar-start,
+.m3u-toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.m3u-toolbar-start {
+  flex-wrap: wrap;
+}
+.m3u-toolbar-start .choices {
+  margin: 0;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.m3u-toolbar-end {
   margin-left: auto;
+  flex-shrink: 0;
+}
+.m3u-list-count {
+  white-space: nowrap;
 }
 .m3u-row-name {
   flex: 1;
@@ -778,4 +797,48 @@ button:is(:hover, :focus-visible) .activity-glyph > .activity-stop {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
+}
+
+.playlist-artwork {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-raised);
+}
+.playlist-artwork[data-count="0"],
+.playlist-artwork[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.playlist-artwork[data-count="2"] {
+  grid-template-rows: minmax(0, 1fr);
+}
+.playlist-artwork[data-count="3"] .playlist-artwork-tile:first-child {
+  grid-row: span 2;
+}
+.playlist-artwork-tile,
+.playlist-artwork[data-count="0"] {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+}
+.playlist-artwork-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.playlist-artwork-tile svg {
+  width: 16px;
+  height: 16px;
+}
+
+.m3u-inventory-notice > span {
+  white-space: pre-line;
 }

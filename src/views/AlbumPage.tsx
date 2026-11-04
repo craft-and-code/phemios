@@ -1,3 +1,5 @@
+import { AlbumDiscFilter } from "../components/AlbumDiscFilter";
+import { readPlaybackReference } from "../library/album-visibility";
 import { ListenLaterButton } from "../components/ListenLaterButton";
 import { referenceSource } from "../library/sources";
 import { AlbumDspSettings } from "../components/AlbumDspSettings";
@@ -17,7 +19,7 @@ import { AlbumMetadata } from "../components/AlbumMetadata";
 import { SourceBadge } from "../components/SourceBadge";
 import { t } from "../i18n";
 import { AnnotationPanel } from "../components/AnnotationPanel";
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
 import { TrackResults } from "../components/TrackResults";
 import { AnalysisDownload } from "../components/AnalysisDownload";
 import { CoverPreview } from "../components/CoverPreview";
@@ -65,6 +67,36 @@ export function AlbumPage(props: {
     cancel: (id, source) => library.tasks.cancel(id, source),
   });
   const discs = createMemo(() => discGroups(tracks() ?? []));
+  const [selectedDisc, setSelectedDisc] = createSignal<number | null | undefined>();
+  createEffect(
+    on([() => props.album.reference, () => library.sessionFor(props.album.reference)], () =>
+      setSelectedDisc(undefined),
+    ),
+  );
+  const visibleDiscs = () =>
+    discs().filter((disc) => selectedDisc() === undefined || disc.disc === selectedDisc());
+  async function playDisc(disc: number | null, explicit?: string) {
+    const reference = props.album.reference;
+    const owner = library.sessionFor(reference);
+    if (!owner) return;
+    await library.player
+      .readSelection(
+        (admitted) =>
+          readPlaybackReference(
+            reference,
+            owner,
+            () =>
+              admitted() &&
+              props.album.reference === reference &&
+              library.sessionFor(reference) === owner,
+            explicit,
+            disc,
+          ),
+        referenceSource(reference),
+        explicit,
+      )
+      .catch(() => {}); // The shared player retains the actionable error.
+  }
   const completed = () => library.tasks.jobs().filter((job) => job.status === "completed").length;
   let lastCompleted = completed();
   createEffect(() => {
@@ -155,6 +187,14 @@ export function AlbumPage(props: {
             <TrackDurationTotal
               tracks={trackRead.loading() || trackRead.error() ? undefined : tracks()}
             />
+            <Show when={selectedDisc() !== undefined && !trackRead.loading() && !trackRead.error()}>
+              <TrackDurationTotal
+                label={
+                  selectedDisc() === null ? t("Disque non renseigné") : t("CD {0}", selectedDisc())
+                }
+                tracks={visibleDiscs().flatMap((disc) => disc.tracks.map((row) => row.track))}
+              />
+            </Show>
           </div>
           <div class="detail-export-actions">
             <AlbumIntegrity
@@ -195,6 +235,15 @@ export function AlbumPage(props: {
             />
           </div>
         </div>
+        <Show when={discs().length > 1 && !trackRead.loading() && !trackRead.error()}>
+          <AlbumDiscFilter
+            discs={discs()}
+            value={selectedDisc()}
+            onChange={setSelectedDisc}
+            disabled={library.player.busy() || !library.player.canStart(props.album.reference)}
+            onPlay={(disc) => void playDisc(disc)}
+          />
+        </Show>
         <Feedback error persistent message={integrity.error()} />
         <Feedback error persistent message={visibilityRead.error()} />
         <div ref={setLyricFeedbackHost} class="album-lyrics-feedback" />
@@ -215,7 +264,7 @@ export function AlbumPage(props: {
         <Show when={tracks() && !trackRead.loading() && !tracks()?.length}>
           <p class="muted">{t("Aucune piste dans cet album.")}</p>
         </Show>
-        <For each={discs()}>
+        <For each={visibleDiscs()}>
           {(disc) => (
             <section class="album-disc">
               <Show when={discs().length > 1}>
@@ -237,12 +286,14 @@ export function AlbumPage(props: {
                       }
                       integrity={integrity.result(integrityPath(row.track.reference))}
                       onPlay={() =>
-                        void library.player.start(
-                          tracks() ?? [],
-                          props.album,
-                          artist()?.name ?? t("Artistes divers"),
-                          row.index,
-                        )
+                        selectedDisc() !== undefined
+                          ? void playDisc(selectedDisc()!, row.track.reference)
+                          : void library.player.start(
+                              tracks() ?? [],
+                              props.album,
+                              artist()?.name ?? t("Artistes divers"),
+                              row.index,
+                            )
                       }
                     />
                   )}

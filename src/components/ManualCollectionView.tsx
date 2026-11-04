@@ -44,7 +44,7 @@ export function ManualCollectionView(props: {
       </Show>
       <p>
         {t(
-          "Ajoutez des albums ou des pistes. Les albums ajoutent leurs pistes actuelles, sans suivre leurs évolutions futures.",
+          "Ajoutez des artistes, albums, pistes, collections ou M3U. Leur contenu actuel est copié, sans suivre leurs évolutions futures.",
         )}
       </p>
       <div class="manual-collection-layout">

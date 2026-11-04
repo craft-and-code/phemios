@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { ResultCount } from "./ResultCount";
 import { RangeRailBounds } from "./RangeRailBounds";
 import { t } from "../i18n";
@@ -34,8 +35,10 @@ export function RangeRail(props: Props) {
   const span = () => props.domain[1] - props.domain[0];
   const position = (value: number) =>
     span() === 0 ? 0 : ((value - props.domain[0]) / span()) * 100;
-  const label = createMemo(
-    () => `${props.format(props.value[0])} — ${props.format(props.value[1])}`,
+  const label = createMemo(() =>
+    props.value[0] === props.value[1]
+      ? props.format(props.value[0])
+      : `${props.format(props.value[0])} — ${props.format(props.value[1])}`,
   );
   const counts = createMemo(() => new Map(props.bins.map((bin) => [bin.value, bin.count])));
   const maximum = createMemo(() => Math.max(1, ...props.bins.map((bin) => bin.count)));
@@ -83,7 +86,21 @@ export function RangeRail(props: Props) {
         <Show when={props.resultCount !== undefined}>
           <ResultCount value={props.resultCount!} />
         </Show>
-        <small>{t("Cliquez ou glissez sur les barres")}</small>
+        <button
+          type="button"
+          class="icon-button quiet rail-reset"
+          aria-label={t("Réinitialiser {0}", props.label)}
+          title={t("Réinitialiser {0}", props.label)}
+          disabled={props.value[0] === props.domain[0] && props.value[1] === props.domain[1]}
+          onClick={() => {
+            drag.cancel();
+            setKeyEdge(undefined);
+            setHover(undefined);
+            props.onChange([props.domain[0], props.domain[1]]);
+          }}
+        >
+          <Icon name="refresh" />
+        </button>
       </div>
       <div
         class="rail-track"
@@ -214,6 +231,7 @@ export function RangeRail(props: Props) {
           position={position}
         />
       </div>
+      <p class="rail-instruction">{t("Cliquez ou glissez sur les barres")}</p>
     </section>
   );
 }

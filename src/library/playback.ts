@@ -2,6 +2,7 @@ import { bindPlaybackClose, waitForPlaybackPause } from "./playback-close";
 import { createQueueResume } from "./queue-resume";
 import { capturePlaybackBookmark, type PlaybackBookmark } from "./playback-bookmark";
 const originalPolicy = (value: string) => value === "dop" || value === "bit-perfect";
+const physicalOutputId = (device: string) => device.replace(/^@(dop|integer)\//, "");
 const outputMatchesPolicy = (policy: string, device: string) =>
   policy === "dop"
     ? device.startsWith("@dop/")
@@ -517,9 +518,23 @@ export function createPlayback(
         if (value === "dop") await playbackControl("mute", false);
         await refresh(epoch);
         if (epoch !== generation) return;
-        setPolicy(value);
-        setDevice("");
-        setOutputs([]);
+        const destinationOutputs = parseOutputs(await playbackOutputs(value));
+        if (epoch !== generation) return;
+        const selected = device();
+        // Transport wrappers retain the host's exact device identity. Never match a
+        // display name or promote a system default into an explicit original-bit DAC.
+        const retained = selected
+          ? destinationOutputs.find(
+              (output) =>
+                outputMatchesPolicy(value, output.id) &&
+                physicalOutputId(output.id) === physicalOutputId(selected),
+            )?.id
+          : undefined;
+        batch(() => {
+          setPolicy(value);
+          setDevice(retained ?? "");
+          setOutputs(destinationOutputs);
+        });
         // A native DAC is chosen in this process, never synchronized into the browser or another machine.
         if (!originalPolicy(value))
           saveAudio({ ...audio(), policy: value as AudioPreferences["policy"] });
@@ -777,13 +792,15 @@ export function createPlayback(
   async function readSelection(
     load: (current: () => boolean) => Promise<unknown>,
     source: SourceId,
+    initialReference?: string,
   ) {
-    return admitSelection(undefined, load, source);
+    return admitSelection(undefined, load, source, initialReference);
   }
   async function admitSelection(
     value: unknown,
     load?: (current: () => boolean) => Promise<unknown>,
     source?: SourceId,
+    initialReference?: string,
   ) {
     if (!ready() || busy() || !catalog || (source && !canStart(`track:@phemios/${source}/queue`)))
       return;
@@ -802,7 +819,12 @@ export function createPlayback(
       }
       const data = catalog(),
         rows = playbackSelection(resolved, data.albums, data.artists);
-      await startRows(rows, 0, epoch);
+      const index =
+        initialReference === undefined
+          ? 0
+          : rows.findIndex((row) => row.reference === initialReference);
+      if (index < 0) throw Error(t("La piste demandée n’est plus dans cette sélection."));
+      await startRows(rows, index, epoch);
     } catch (failure) {
       if (epoch === generation) {
         setError(message(failure));

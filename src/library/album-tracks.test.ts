@@ -82,3 +82,14 @@ it("retires album pagination after its captured owner changes", async () => {
     owner,
   );
 });
+
+it("groups zero and absent disc ordinals together without changing queue positions", () => {
+  const tracks = [null, 0, 1, 2].map((disc_no, index) => ({
+    ...rows[index]!,
+    disc_no,
+    analyses: [],
+  }));
+  const groups = discGroups(tracks);
+  expect(groups.map((group) => group.disc)).toEqual([null, 1, 2]);
+  expect(groups[0]?.tracks.map((row) => row.index)).toEqual([0, 1]);
+});

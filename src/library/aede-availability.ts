@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { batch, createEffect, createSignal, on } from "solid-js";
 import type { SourceId } from "./sources";
 /** Readable diagnostics never expose the JavaScript Error wrapper. */
@@ -61,7 +62,14 @@ export function inlineAedeError(value: unknown, centralized: boolean): string {
         .split("\n")
         .filter((line) => !isAedeConnectionError(line))
         .join("\n")
-    : message;
+    : message
+        .split("\n")
+        .map((line) =>
+          isAedeConnectionError(line)
+            ? `${line} ${t("Vérifiez qu’Aède est démarré, puis l’adresse, le port et la connexion réseau.")}`
+            : line,
+        )
+        .join("\n");
 }
 
 /** Only failed reads opt in: a confirmed recovery retries them once, never a write or playback action. */

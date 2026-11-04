@@ -84,3 +84,33 @@ it("requires the dedicated private query capability, scoped to the selected sour
   vi.mocked(requestAede).mockResolvedValue({ capabilities: ["album_track_visibility_query"] });
   expect(await supportsAlbumVisibilityQuery("server", session)).toBe(true);
 });
+
+it("admits an exact disc selector only through the advertised private Aede contract", async () => {
+  const session = owner();
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({ capabilities: ["album_track_visibility", "album_disc_playback"] })
+    .mockResolvedValue({ items: [] });
+  await readPlaybackReference("release:album", session, () => true, "track:two", 2);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/presentation/playback",
+    { ref: "release:album", track: "track:two", disc: "2" },
+    "GET",
+    null,
+    "server",
+    session,
+  );
+  await readPlaybackReference("release:album", session, () => true, undefined, null);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/presentation/playback",
+    { ref: "release:album", disc: "0" },
+    "GET",
+    null,
+    "server",
+    session,
+  );
+  const old = owner();
+  vi.mocked(requestAede).mockResolvedValue({ capabilities: ["album_track_visibility"] });
+  await expect(
+    readPlaybackReference("release:album", old, () => true, undefined, 2),
+  ).rejects.toThrow(/redémarr/);
+});

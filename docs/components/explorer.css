@@ -116,3 +116,8 @@ body {
 .home-header-story {
   min-height: 70px;
 }
+
+/* Full-size artist galleries must exercise their actual container dimensions. */
+.component-frame:has(.artist-gallery-sizing) {
+  max-width: none;
+}

@@ -32,12 +32,21 @@ export function createM3UBrowser(scope: Accessor<M3UScope | undefined>, request:
   });
   const [selection, setSelection] = createSignal<{ scope: M3UScope; id: string }>();
   let capability:
-    { session: AccountSession; source: SourceId; promise: Promise<boolean> } | undefined;
+    | {
+        session: AccountSession;
+        source: SourceId;
+        promise: Promise<{ files: boolean; artwork: boolean }>;
+      }
+    | undefined;
   function supported(input: M3UScope) {
     if (capability?.session !== input.session || capability.source !== input.source) {
       const promise = request("/api/v1/status", {}, input.source).then((value) => {
         const raw = value as { capabilities?: unknown };
-        return Array.isArray(raw?.capabilities) && raw.capabilities.includes("library_m3u_files");
+        const capabilities = Array.isArray(raw?.capabilities) ? raw.capabilities : [];
+        return {
+          files: capabilities.includes("library_m3u_files"),
+          artwork: capabilities.includes("m3u_artwork_v1"),
+        };
       });
       const retained = { session: input.session, source: input.source, promise };
       capability = retained;
@@ -54,7 +63,7 @@ export function createM3UBrowser(scope: Accessor<M3UScope | undefined>, request:
       try {
         const modern = await supported(input);
         if (disposed || !admission.current() || !same(input, scope())) return { input };
-        if (!modern && (input.kind === "files" || input.query))
+        if (!modern.files && (input.kind === "files" || input.query))
           throw Error(
             t(
               "Mettez à jour puis redémarrez Aède pour parcourir les fichiers M3U de vos dossiers.",
@@ -66,14 +75,16 @@ export function createM3UBrowser(scope: Accessor<M3UScope | undefined>, request:
             {
               offset: String(input.offset),
               limit: "50",
+              ...(modern.artwork ? { artwork: "true" } : {}),
               ...(input.query ? { q: input.query } : {}),
             },
             input.source,
           ),
           input.offset,
           input.kind,
+          input.source,
         );
-        return { input, data };
+        return { input, data, artworkSupported: modern.artwork };
       } catch (failure) {
         return { input, error: String(failure) };
       }
@@ -103,6 +114,7 @@ export function createM3UBrowser(scope: Accessor<M3UScope | undefined>, request:
     details.current()?.input === activeSelection() ? details.current() : undefined;
   return {
     page: () => currentPage()?.data,
+    artworkSupported: () => currentPage()?.artworkSupported,
     error: () => currentPage()?.error ?? "",
     loading: () => !disposed && !!scope() && pages.loading() && !currentPage()?.data,
     refreshing: () => !disposed && !!scope() && pages.loading(),

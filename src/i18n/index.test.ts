@@ -67,3 +67,15 @@ it("preserves all translation parameters and covers each literal UI message", ()
       expect(Object.hasOwn(dictionary, message), `${file}: ${message}`).toBe(true);
     }
 });
+
+it("localizes shared PCM output refusals without confusing device format with the source file", () => {
+  expect(translate("fr", "Unsupported output format.")).toBe(
+    "Format de sortie audio non pris en charge par ce périphérique.",
+  );
+  expect(translate("fr", "The device does not support the requested PCM clock.")).toBe(
+    "Le périphérique ne prend pas en charge la fréquence PCM demandée.",
+  );
+  expect(translate("en", "Format de sortie audio non pris en charge par ce périphérique.")).toBe(
+    "Unsupported output format.",
+  );
+});

@@ -191,7 +191,6 @@ export function TracksPage(props: {
             yearDomain={props.yearDomain}
             value={props.filters}
             setValue={props.onFilters}
-            context={t("Initiale de la piste · année de l’album")}
             histogram={histogram()}
             countLabel={t("pistes")}
             resultCount={page()?.total ?? 0}

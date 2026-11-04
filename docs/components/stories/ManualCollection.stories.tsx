@@ -48,7 +48,6 @@ const meta = {
             title="Ajouter au contenu"
             footer="Choix manuel de la collection"
             category={category()}
-            categories={["albums", "tracks"]}
             query={query()}
             rows={[
               {
@@ -116,4 +115,15 @@ export const Empty: Story = { args: { members: [], total: 0 } };
 export const Narrow: Story = {
   args: { members: initial },
   globals: { viewport: { value: "mobile1", isRotated: false } },
+};
+
+export const AllSelectionKinds: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const name of ["Artistes", "Albums", "Pistes", "Collections", "M3U", "Tous"]) {
+      const button = canvas.getByRole("button", { name: new RegExp(`^${name}$`) });
+      await userEvent.click(button);
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+    }
+  },
 };

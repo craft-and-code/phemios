@@ -5,6 +5,7 @@ import { Show, type JSX } from "solid-js";
 export function AlbumCardView(props: {
   href: string;
   title: string;
+  heading?: JSX.Element;
   year: string | number;
   discCount?: number | undefined;
   releaseCategory?: ReleaseCategory | undefined;
@@ -16,6 +17,9 @@ export function AlbumCardView(props: {
 }) {
   return (
     <article class="album-card">
+      <Show when={props.heading}>
+        <div class="album-card-heading">{props.heading}</div>
+      </Show>
       <div class="album-cover">
         <a class="album-art-link" href={props.href}>
           {props.artwork}

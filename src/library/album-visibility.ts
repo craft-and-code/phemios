@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { requestAede } from "../platform/desktop";
 import type { AccountSession } from "./server";
 import { referenceSource, type SourceId } from "./sources";
@@ -59,14 +60,26 @@ export async function readPlaybackReference(
   owner?: AccountSession,
   current = () => true,
   explicit?: string,
+  disc?: number | null,
 ): Promise<unknown> {
   if (!current()) return;
+  if (disc !== undefined && !owner) throw Error(t("Connectez-vous pour lire un CD de cet album."));
   if (!owner) return requestAede("/api/v1/presentation/playback", { ref: reference });
   const personal = await supportsAlbumVisibility(reference, owner);
+  if (disc !== undefined) {
+    const capabilities = await sourceCapabilities(referenceSource(reference), owner);
+    if (!current()) return;
+    if (!personal || !capabilities.includes("album_disc_playback"))
+      throw Error(t("Mettez à jour puis redémarrez Aède pour lire un CD de cet album."));
+  }
   if (!current()) return;
   return requestAede(
     personal ? "/api/me/v1/presentation/playback" : "/api/v1/presentation/playback",
-    { ref: reference, ...(personal && explicit ? { track: explicit } : {}) },
+    {
+      ref: reference,
+      ...(personal && explicit ? { track: explicit } : {}),
+      ...(disc === undefined ? {} : { disc: String(disc ?? 0) }),
+    },
     "GET",
     null,
     referenceSource(reference),

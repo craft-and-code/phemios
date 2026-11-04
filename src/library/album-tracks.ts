@@ -117,9 +117,10 @@ export function discGroups(tracks: readonly AlbumTrack[]) {
     tracks: { track: AlbumTrack; index: number; number: number }[];
   }[] = [];
   tracks.forEach((track, index) => {
+    const disc = track.disc_no !== null && track.disc_no > 0 ? track.disc_no : null;
     let group = groups[groups.length - 1];
-    if (!group || group.disc !== track.disc_no) {
-      group = { disc: track.disc_no, tracks: [] };
+    if (!group || group.disc !== disc) {
+      group = { disc, tracks: [] };
       groups.push(group);
     }
     group.tracks.push({ track, index, number: track.track_no ?? group.tracks.length + 1 });

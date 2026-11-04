@@ -28,6 +28,8 @@ The accepted stack is SolidJS, TypeScript, Vite and Tauri 2. Prettier, Oxlint an
 
 `tools/check.sh` is authoritative: formatting, lint, behavioral tests, TypeScript/build, bridge compatibility, Rust format/tests/Clippy/Rustdoc and native executable build. Run it before commits. `npm run build:native` additionally bundles the app. Distinguish browser checks, native host checks, other platforms and physical audio/copy acceptance.
 
+Visual changes also follow [UI acceptance](docs/coding/ui-acceptance.md#visual-change-completion): verify the real component and production styles in a browser, with a focused geometry/interaction regression for the reported defect. Source checks alone do not establish visual acceptance.
+
 ## Documentation and Git
 
 Repository-facing documentation, comments and commits are English; the initial UI is French. Use fictional libraries and generic paths. Keep durable design in `docs/design/`, present status in `docs/coding/current-state.md`, and stable engineering rules here. Markdown has no maximum line length. Commit one coherent part at a time, with imperative English subjects of at most 72 characters. Create commits only when the user requests them; do not publish or push without authorization.

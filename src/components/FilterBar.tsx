@@ -15,7 +15,6 @@ export function FilterBar(props: {
   yearDomain: Interval;
   value: Filters;
   setValue: (value: Filters) => void;
-  context: string;
   histogram: { years: CountBin[]; alphabet: CountBin[] };
   countLabel: string;
   resultCount: number;
@@ -47,9 +46,6 @@ export function FilterBar(props: {
               <Icon name="alphabet" />
             </button>
           </div>
-          <span class="filter-context" title={props.context}>
-            {props.context}
-          </span>
         </div>
         <Show when={props.value.mode === "none"}>
           <ResultCount value={props.resultCount} />

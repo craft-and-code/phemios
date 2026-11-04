@@ -1,6 +1,6 @@
 import { albumFormatLabel } from "../library/album-format";
 import { RatingSummary } from "./RatingSummary";
-import { Show } from "solid-js";
+import { Show, type JSX } from "solid-js";
 import { t } from "../i18n";
 import type { Album } from "../library/types";
 import { Artwork } from "./Artwork";
@@ -13,12 +13,14 @@ export function AlbumCard(props: {
   compact?: boolean | undefined;
   unplayed?: boolean | undefined;
   rating?: number | undefined;
+  heading?: JSX.Element;
 }) {
   const href = () => `#/album/${encodeURIComponent(props.album.reference)}`;
   return (
     <AlbumCardView
       href={href()}
       title={props.album.title}
+      heading={props.heading}
       audioFormat={albumFormatLabel(props.album.audioFormats)}
       year={props.album.year ?? t("Année inconnue")}
       discCount={props.album.discCount}

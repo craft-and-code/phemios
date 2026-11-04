@@ -4,7 +4,7 @@ import type { MissingAlbum } from "../library/missing";
 import { albumEntries } from "../library/album-order";
 import { t } from "../i18n";
 import { AlbumCard } from "./AlbumCard";
-import { For, Show } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 import type { Album } from "../library/types";
 
 /** Each local edition keeps its own identity and cover when opening details. */
@@ -18,6 +18,7 @@ export function AlbumGrid(props: {
   chronological?: boolean;
   emptyIcon?: string;
   rating?: (album: Album) => number;
+  heading?: ((album: Album) => JSX.Element) | undefined;
 }) {
   const entries = () =>
     albumEntries(props.albums, props.missing, props.chronological, props.reverse);
@@ -43,6 +44,7 @@ export function AlbumGrid(props: {
                 fallback={
                   <AlbumCard
                     album={album}
+                    heading={props.heading?.(album)}
                     compact={props.compact}
                     unplayed={props.unplayed?.(album)}
                     rating={props.rating?.(album)}
