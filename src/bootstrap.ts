@@ -5,6 +5,9 @@ let failed = false;
 function fail(error: unknown) {
   console.error("Phémios startup failed", error);
   if (failed) return;
+  void import("./platform/desktop")
+    .then(({ recordDiagnostic }) => recordDiagnostic("frontend_error"))
+    .catch(() => {});
   failed = true;
   const detail =
     error instanceof Error

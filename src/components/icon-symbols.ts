@@ -154,6 +154,7 @@ const symbols = new Map<string, LucideIcon>(
     "lyrics-timed": FileClock,
     lyrics: FileText,
     document: FileText,
+    diagnostic: FileText,
     plus: Plus,
     minus: Minus,
     "chevron-up": ChevronUp,

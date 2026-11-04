@@ -3,6 +3,7 @@ import { WebSettings } from "../web/WebSettings";
 import { useLibrary } from "../library/context";
 import type { createCollectionMenuChoices } from "../library/collection-menu-choices";
 import { SettingsParental } from "./SettingsParental";
+import { SettingsDiagnostics } from "./SettingsDiagnostics";
 import { SettingsAbout } from "./SettingsAbout";
 import { SettingsAede } from "./SettingsAede";
 import { SettingsImports } from "./SettingsImports";
@@ -36,6 +37,7 @@ export function SettingsPage(props: {
     if (props.tab) setTab(props.tab);
   });
   const tabs = [
+    { icon: "diagnostic", id: "diagnostics", label: t("Diagnostic") },
     { icon: "library", id: "libraries", label: t("Bibliothèques") },
     { icon: "users", id: "accounts", label: t("Comptes") },
     { icon: "lock", id: "parental", label: t("Contrôle parental") },
@@ -151,6 +153,9 @@ export function SettingsPage(props: {
         </Show>
         <Show when={tab() === "appearance"}>
           <SettingsAppearance />
+        </Show>
+        <Show when={tab() === "diagnostics"}>
+          <SettingsDiagnostics />
         </Show>
         <Show when={tab() === "about"}>
           <SettingsAbout />

@@ -1,3 +1,4 @@
+import { listenDiagnosticFaults } from "./platform/desktop";
 import { catalogAlbumsForView } from "./library/filtering";
 import { webEnabled, webUnavailable } from "./web/runtime";
 import { WebStatus } from "./web/WebStatus";
@@ -91,6 +92,7 @@ import { WorkspacePage } from "./views/WorkspacePage";
 
 /** Shared shell; the explicit Web demo has a separate synthetic authority and no real server session. */
 export function App() {
+  onCleanup(listenDiagnosticFaults());
   return (
     <ViewSessionProvider>
       <AppContent />

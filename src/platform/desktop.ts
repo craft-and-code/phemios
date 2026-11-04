@@ -20,6 +20,8 @@ export interface RuntimeInfo {
   embedded?: { aede: string; flaccompagnon: string };
 }
 
+let diagnosticReady = false;
+
 /** Browser previews stay offline and report their lack of native capabilities. */
 export async function getRuntimeInfo(): Promise<RuntimeInfo> {
   if (!isTauri()) {
@@ -35,6 +37,7 @@ export async function getRuntimeInfo(): Promise<RuntimeInfo> {
   if (info.bridgeVersion !== 1) {
     throw new Error(t("Incompatible Phémios desktop bridge. Update the application."));
   }
+  diagnosticReady = info.capabilities?.includes("diagnostic_export") === true;
   return info.embedded !== undefined ? { ...info, embedded: engineVersions(info.embedded)! } : info;
 }
 
@@ -47,9 +50,18 @@ async function nativeCall<T>(command: string, args: Record<string, unknown> = {}
     if (webEnabled()) return (await import("../web/bridge")).webCall<T>(command, args);
     throw new Error(t("La connexion Aède nécessite l’application desktop."));
   }
+  const started = performance.now();
+  if (
+    (command.startsWith("playback_") && command !== "playback_state") ||
+    command === "local_start"
+  )
+    recordDiagnostic(command, "started");
   try {
-    return await invoke<T>(command, { version: 1, ...args });
+    const result = await invoke<T>(command, { version: 1, ...args });
+    if (command !== "playback_state") recordDiagnostic(command, "ok", performance.now() - started);
+    return result;
   } catch (error) {
+    recordDiagnostic(command, "error", performance.now() - started);
     throw new Error(typeof error === "string" ? t(error) : t("Opération native impossible."));
   }
 }
@@ -619,3 +631,61 @@ export const alarmJob = (
   id: string,
   at?: number,
 ) => nativeCall<void>("alarm_job", { source, session: owner.nativeSession, id, at: at ?? null });
+
+/** Diagnostic transport never sends command arguments, credentials or raw errors. */
+export function recordDiagnostic(command: string, outcome = "error", elapsedMs = 0): void {
+  if (
+    !isTauri() ||
+    command.startsWith("diagnostic_") ||
+    (!diagnosticReady && command !== "frontend_error" && command !== "unhandled_rejection")
+  )
+    return;
+  void invoke<void>("diagnostic_event", {
+    version: 1,
+    command,
+    outcome,
+    elapsedMs: Math.max(0, Math.round(elapsedMs)),
+  }).catch(() => {});
+}
+/** Application-wide fault labels survive view changes, without retaining exception text. */
+export function listenDiagnosticFaults(): () => void {
+  if (!isTauri()) return () => {};
+  const error = (event: ErrorEvent) => {
+      void invoke<void>("diagnostic_event", {
+        version: 1,
+        command: "frontend_error",
+        outcome: "error",
+        elapsedMs: 0,
+        errorKind: event.error instanceof Error ? event.error.name : "",
+        file: event.filename.split(/[?#]/, 1)[0]?.split(/[\\/]/).at(-1) ?? "",
+        line: event.lineno,
+        column: event.colno,
+      }).catch(() => {});
+    },
+    rejection = (event: PromiseRejectionEvent) => {
+      void invoke<void>("diagnostic_event", {
+        version: 1,
+        command: "unhandled_rejection",
+        outcome: "error",
+        elapsedMs: 0,
+        errorKind: event.reason instanceof Error ? event.reason.name : "",
+      }).catch(() => {});
+    };
+  window.addEventListener("error", error);
+  window.addEventListener("unhandledrejection", rejection);
+  return () => {
+    window.removeEventListener("error", error);
+    window.removeEventListener("unhandledrejection", rejection);
+  };
+}
+export interface DiagnosticStatus {
+  error?: string;
+  available: boolean;
+  incomplete: boolean;
+  dropped: number;
+}
+export const diagnosticStatus = () => nativeCall<DiagnosticStatus>("diagnostic_status");
+export const diagnosticExport = () => nativeCall<boolean>("diagnostic_export");
+export const diagnosticClear = () => nativeCall<void>("diagnostic_clear");
+
+export const diagnosticTail = () => nativeCall<unknown>("diagnostic_tail");

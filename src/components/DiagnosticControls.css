@@ -1,0 +1,31 @@
+.diagnostic-console-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+.diagnostic-console-heading h3 {
+  margin: 0;
+}
+.settings-card .diagnostic-console {
+  margin-block: 12px;
+  padding: 16px;
+  height: clamp(200px, 40vh, 480px);
+  max-height: none;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.6;
+  cursor: text;
+  user-select: text;
+}
+.diagnostic-console code {
+  user-select: text;
+}

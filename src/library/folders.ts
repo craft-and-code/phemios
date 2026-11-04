@@ -97,15 +97,4 @@ export function libraryFolderProvider(read: FolderRead, current: () => boolean):
     },
   };
 }
-/** Clipboard work starts within the user gesture, including WebKit's promised-Blob path. */
-export async function copyFolderLocation(path: Promise<string>): Promise<void> {
-  if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
-    await navigator.clipboard.write([
-      new ClipboardItem({ "text/plain": path.then((p) => new Blob([p], { type: "text/plain" })) }),
-    ]);
-  } else {
-    const value = await path;
-    if (!navigator.clipboard?.writeText) throw Error(t("Le presse-papiers est indisponible."));
-    await navigator.clipboard.writeText(value);
-  }
-}
+export { copyText as copyFolderLocation } from "../platform/clipboard";
