@@ -1,3 +1,5 @@
+/* @refresh reload */
+// A replaced context must reload its consumers instead of mixing provider identities.
 import { createAlarmPlayback } from "./alarm-playback";
 import { createPlaybackSleepTimer } from "./sleep-playback";
 import { createWindowPlacement } from "./window-placement";
