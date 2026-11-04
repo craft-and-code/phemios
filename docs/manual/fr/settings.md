@@ -8,11 +8,11 @@ Raccourcis permet de configurer les combinaisons. Les champs de saisie et dialog
 
 Dans Lecture, Garder l’écran actif pendant la lecture demande temporairement au système de maintenir l’écran. La pause et l’arrêt libèrent la demande. Les politiques et capacités du système peuvent limiter ce comportement ; aucun réglage permanent de verrouillage n’est modifié.
 
-## Vocabulaire des tags
+## Vocabulaire des étiquettes
 
-Dans **Tags**, utilisez **Trier les tags de A à Z** pour un ordre alphanumérique : Tag 2 précède Tag 10. Glissez la poignée d’une ligne pour choisir votre propre ordre ; au clavier, sélectionnez la ligne puis utilisez **Alt + flèche haut/bas**. Les dix premiers tags sont proposés directement dans les champs d’ajout, en plus de l’autocomplétion. Choisir un tag conserve le texte encore en cours de saisie.
+Dans **Étiquettes**, utilisez **Trier les étiquettes de A à Z** pour un ordre alphanumérique : Tag 2 précède Tag 10. Glissez la poignée d’une ligne pour choisir votre propre ordre ; au clavier, sélectionnez la ligne puis utilisez **Alt + flèche haut/bas**. Les dix premières étiquettes sont proposées directement dans les champs d’ajout, en plus de l’autocomplétion. Choisir une étiquette conserve le texte encore en cours de saisie.
 
-Pour retirer une suggestion, sélectionnez sa ligne puis **Supprimer le tag sélectionné du vocabulaire**. Les annotations déjà enregistrées restent intactes ; saisir puis enregistrer explicitement ce tag le rétablit. L’ordre et les exclusions de suggestions sont conservés sur cet appareil, séparément pour chaque compte et bibliothèque.
+Pour retirer une suggestion, sélectionnez sa ligne puis **Supprimer l’étiquette sélectionnée du vocabulaire**. Les annotations déjà enregistrées restent intactes ; saisir puis enregistrer explicitement cette étiquette le rétablit. L’ordre et les exclusions de suggestions sont conservés sur cet appareil, séparément pour chaque compte et bibliothèque.
 
 ## Titres exclus des albums
 
@@ -24,7 +24,7 @@ Les fichiers audio et les listes de lecture déjà enregistrées restent inchang
 
 Aède porte les comptes, permissions et règles de contrôle parental. Phémios les présente dans les réglages. Un administrateur peut limiter artistes, radios, podcasts et budgets d’écoute d’un compte supervisé ; les détails d’administration et de verrouillage sont dans le [manuel Aède](https://craft-and-code.github.io/aede/docs/fr/server/accounts.html).
 
-Les dossiers et le catalogue peuvent être communs. Tags personnels, étoiles, favoris, historique et collections restent privés. Se déconnecter cache les données du compte précédent ; une lecture invitée n’adopte pas ses annotations.
+Les dossiers et le catalogue peuvent être communs. Étiquettes personnelles, étoiles, favoris, historique et collections restent privés. Se déconnecter cache les données du compte précédent ; une lecture invitée n’adopte pas ses annotations.
 
 ## Sauvegarder ses choix
 
@@ -63,3 +63,9 @@ Si les préférences audio sont illisibles, leurs données restent intactes et u
 Le DSP natif de la bibliothèque propose de 1 à 32 bandes sélectionnables, avec huit bandes initiales et l’égaliseur désactivé par défaut. Chaque bande possède un type, une fréquence, un Q et un gain lorsque le type le permet. Un Q plus élevé resserre une cloche ou un coupe-bande. Réduire le nombre de bandes conserve les réglages masqués et les désactive. Réinitialiser restaure explicitement les huit bandes neutres initiales.
 
 Les réglages prennent effet à la prochaine ouverture de sortie : relancer la lecture pour appliquer le nouveau profil. Les fréquences actives doivent rester sous la moitié de la fréquence de sortie. Les corrections positives et les réserves pour les transitoires peuvent réduire le gain appliqué ; la protection true peak finale est une option distincte. Ces réglages d’écoute ne modifient ni fichiers ni analyses source et restent indisponibles sans effets, en DoP, pour les CD et les sorties externes.
+
+## Diagnostic de l’application
+
+Le premier onglet Diagnostic affiche en direct les 200 derniers événements techniques. Décochez Afficher en direct pour figer le texte ; l’enregistrement continue. Copier le texte copie ce qui est affiché. Exporter le diagnostic ouvre une boîte de sauvegarde pour conserver les journaux dans un fichier JSON. Effacer le journal retire seulement les journaux de diagnostic.
+
+Les journaux restent sur cet ordinateur et sont conservés après redémarrage, dans la limite de trois fichiers de 512 Kio. Aucun envoi automatique n’a lieu. Les identifiants, titres, chemins privés et contenus des requêtes sont exclus. Un avertissement signale les données incomplètes ou une autre instance utilisant déjà le journal. Une ancienne version de Phémios doit être reconstruite et relancée pour disposer de ces commandes.

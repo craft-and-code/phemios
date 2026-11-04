@@ -2,6 +2,8 @@
 
 ## Request diagnostics
 
+The native [application journal](diagnostics.md) adds persistent, redacted HTTP/audio/lifecycle diagnostics with a live Preferences tab, text copy and JSON export. Its technical scope and lifetime differ from the owner-scoped frontend summaries below.
+
 Known Aède internal errors and unreadable-personal-data errors link to **View diagnostics** in Phémios. The native `user_unavailable` code receives specific compatibility guidance without echoing server-controlled messages or recommending a reset/scan. Other internal errors no longer refer to an inaccessible server journal.
 
 The diagnostic dialog contains up to 64 recent JSON-request failures in frontend memory, scoped to the exact current local/server native sessions. It retains time, source, method, a sanitized endpoint label and a fixed error category. Queries, bodies, credentials, account/task/file identifiers and raw response/error text are never retained. Logout/replacement clears that source and closes the dialog; late old-session failures are ignored. This is a client request journal, not captured server stderr, a persistent audit ledger or a diagnosis of every server-side cause. Escape/Close dismisses it without retrying a mutation.

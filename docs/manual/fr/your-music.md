@@ -14,7 +14,7 @@ Dans **Mon espace**, choisissez une photo de votre appareil ou un lien d’image
 
 Le cœur et les étoiles enregistrent directement la modification. Recliquez sur une note identique pour l’enlever. Le crayon ouvre l’édition des tags et des notes personnelles ; les tags validés s’enregistrent automatiquement et les notes se valident avec Enregistrer.
 
-Entrée crée un tag. Vous pouvez saisir plusieurs tags séparés par des virgules, puis appuyer sur Entrée. La virgule seule ne valide rien. La croix d’une pastille la retire. Les dix premiers tags du vocabulaire sont proposés directement ; leur sélection conserve le texte en cours de saisie. L’autocomplétion reste disponible. Un tag existant sélectionné conserve son nom complet, même s’il contient une virgule. Paramètres → Tags permet de trier ou réordonner ce vocabulaire. Les notes disposent d’une mise en forme visuelle et d’un téléchargement quand elles contiennent du texte.
+Entrée crée une étiquette. Vous pouvez saisir plusieurs étiquettes séparées par des virgules, puis appuyer sur Entrée. La virgule seule ne valide rien. La croix d’une pastille la retire. Les dix premières étiquettes du vocabulaire sont proposés directement ; leur sélection conserve le texte en cours de saisie. L’autocomplétion reste disponible. Une étiquette existante sélectionnée conserve son nom complet, même s’il contient une virgule. Paramètres → Étiquettes permet de trier ou réordonner ce vocabulaire. Les notes disposent d’une mise en forme visuelle et d’un téléchargement quand elles contiennent du texte.
 
 ## Retrouver les favoris
 

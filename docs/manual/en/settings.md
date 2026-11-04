@@ -63,3 +63,9 @@ Unreadable audio preferences retain their stored bytes and a visible error. The 
 Native library DSP offers 1–32 selectable bands, with eight initially configured and master bypass off. Each band has a type, frequency, Q and gain where applicable. Increasing Q narrows a bell or notch. Reducing the band count retains the hidden settings and bypasses them. Reset explicitly restores the initial eight neutral bands.
 
 Controls take effect when the native output next opens; restart playback to apply a new profile. Active frequencies must fit below half the output sample rate. Positive corrections and transient reserves can reduce the applied gain; the final true-peak protector is a separate option. These listening controls never change files or source analyses and remain unavailable for without-effects, DoP, CDs and external output.
+
+## Application diagnostics
+
+The first Diagnostics tab shows the latest 200 technical events live. Turn off Show live to freeze the text while recording continues. Copy text copies the visible journal. Export diagnostics opens a save dialog for the retained JSON report. Clear the journal removes only diagnostic records.
+
+The journal stays on this computer across restarts, bounded to three 512 KiB files. Nothing is uploaded automatically. Credentials, titles, private paths and request contents are excluded. Warnings identify incomplete records or another instance owning the journal. An older Phémios build needs rebuilding and restarting to provide these commands.

@@ -138,3 +138,5 @@ EQ corrections: `Settings/Equalization/InteractiveCurve` checks that both the na
 `Library/M3UToolbar` measures the actual left navigation/category group and right count/Refresh edges at wide and narrow widths, plus current selection and named inventory failures. RangeRail's dense-year and single-letter scenarios require a single summary value and a centred instruction beneath the ticks.
 
 ArtistCard gallery sizing scenarios preserve the 1000×580 reference and 1600×900 desktop geometry, exercise wider portrait cards at 2200×1000 and 2800×800, and retain the old density at 2200×500. Every repeated fixture creates its own playback/cover nodes; geometry checks require two actual square covers per card and refuse horizontal overflow.
+
+`Settings/DiagnosticControls` uses production Preferences styles to check the live journal, freeze/copy/export/clear actions, equal action heights and gaps, contained narrow wrapping and independent pending actions. It uses fictional logs and never accesses native journals or the system clipboard.
