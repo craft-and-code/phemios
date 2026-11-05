@@ -69,8 +69,14 @@ export function createPodcastReader(options: {
     try {
       const data = await acquire(current);
       if (!data || !current() || !options.allowed(data.url)) return;
-      if (action === "preview") options.previewed?.(data);
-      else if (actor && (await actor.save(data, current)) && current()) options.saved(data);
+      if (action === "preview") {
+        options.previewed?.(data);
+        return true;
+      }
+      if (actor && (await actor.save(data, current)) && current()) {
+        options.saved(data);
+        return true;
+      }
     } catch (failure) {
       if (current()) setError(String(failure));
     } finally {
@@ -93,5 +99,15 @@ export function createPodcastReader(options: {
   function subscribe(feed: Podcast) {
     return run("subscribe", async () => feed);
   }
-  return { busy, error, cancel, load, subscribe };
+  /** Explicit recovery reuses ordinary refresh and stops on cancellation, owner change or failure. */
+  async function refreshAll(feeds: readonly Podcast[]) {
+    if (!alive || busy()) return;
+    const held = options.owner();
+    for (const feed of feeds) {
+      const before = revision;
+      const updated = await load(feed.url, "refresh", feed.image);
+      if (!updated || !alive || options.owner() !== held || revision !== before + 1) return;
+    }
+  }
+  return { busy, error, cancel, load, subscribe, refreshAll };
 }

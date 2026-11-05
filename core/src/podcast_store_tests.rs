@@ -435,3 +435,46 @@ fn cover_recovery_changes_only_artwork_of_an_existing_current_feed() {
         assert_eq!(store.read(Source::Server, &client).unwrap(), reply);
     }
 }
+
+#[test]
+fn a_feed_refresh_preserves_newer_artwork_unless_it_supplies_a_replacement() {
+    let (client, _) = support::sessions();
+    let sandbox = Sandbox::new();
+    let store = Store::new(sandbox.0.clone());
+    let mut captured = feed();
+    store
+        .update(Source::Server, &client, "save", &captured)
+        .unwrap();
+    store
+        .update(
+            Source::Server,
+            &client,
+            "cover",
+            &json!({"url":captured["url"],"image":"https://example.org/recovered.jpg"}),
+        )
+        .unwrap();
+    store
+        .update(
+            Source::Server,
+            &client,
+            "mark",
+            &json!({"feed":captured["url"],"id":"listened"}),
+        )
+        .unwrap();
+    captured["title"] = json!("Fresh publisher title");
+    let refreshed = store
+        .update(Source::Server, &client, "save", &captured)
+        .unwrap();
+    assert_eq!(
+        refreshed["feeds"][0]["image"],
+        "https://example.org/recovered.jpg"
+    );
+    assert_eq!(refreshed["feeds"][0]["title"], captured["title"]);
+    assert_eq!(refreshed["episodes"][0]["id"], "listened");
+    captured["image"] = json!("https://example.org/replacement.jpg");
+    let replaced = store
+        .update(Source::Server, &client, "save", &captured)
+        .unwrap();
+    assert_eq!(replaced["feeds"][0]["image"], captured["image"]);
+    assert_eq!(replaced["episodes"], refreshed["episodes"]);
+}

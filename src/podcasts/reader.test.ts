@@ -394,3 +394,130 @@ it("clears a previous feed failure when its preview or selection is dismissed", 
     state.dispose();
   }
 });
+
+it("refreshes retained feeds sequentially and preserves their approved artwork", async () => {
+  const feeds: Podcast[] = [
+    feed,
+    { ...feed, url: "https://example.org/second.xml", image: "https://example.org/retained.jpg" },
+  ];
+  const images = ["https://example.org/new.jpg", feeds[1]!.image];
+  const saved = vi.fn(),
+    save = vi.fn(async () => true);
+  const read = vi.fn(async (url: string) => url);
+  const state = createRoot((dispose) => ({
+    dispose,
+    reader: createPodcastReader({
+      owner: () => "account",
+      selected: () => feed.url,
+      writable: () => true,
+      capture: () => ({ current: () => true, save }),
+      resolve: async (url) => url,
+      read,
+      allowed: () => true,
+      saved,
+      decode: (_xml, url) => ({ ...feed, url, ...(url === feed.url ? { image: images[0]! } : {}) }),
+    }),
+  }));
+  try {
+    expect(read).not.toHaveBeenCalled();
+    await state.reader.refreshAll(feeds);
+    expect(read.mock.calls.map(([url]) => url)).toEqual(feeds.map((row) => row.url));
+    expect(save.mock.calls).toHaveLength(2);
+    expect(saved.mock.calls.map(([row]) => row.image)).toEqual(images);
+    expect(state.reader.error()).toBe("");
+  } finally {
+    state.dispose();
+  }
+});
+it.each(["cancel", "owner", "dispose"])(
+  "stops a subscription refresh batch after %s",
+  async (reason) => {
+    const [owner, changeOwner] = createSignal({});
+    let finish!: (xml: string) => void;
+    const read = vi.fn(
+      () =>
+        new Promise<string>((done) => {
+          finish = done;
+        }),
+    );
+    const save = vi.fn(async () => true);
+    const state = createRoot((dispose) => ({
+      dispose,
+      reader: createPodcastReader({
+        owner,
+        selected: () => feed.url,
+        writable: () => true,
+        capture: () => ({ current: () => true, save }),
+        resolve: async (url) => url,
+        read,
+        allowed: () => true,
+        saved: vi.fn(),
+        decode: () => feed,
+      }),
+    }));
+    const pending = state.reader.refreshAll([
+      feed,
+      { ...feed, url: "https://example.org/second.xml" },
+    ]);
+    if (reason === "cancel") state.reader.cancel();
+    else if (reason === "owner") changeOwner({});
+    else state.dispose();
+    finish("xml");
+    await pending;
+    expect(read).toHaveBeenCalledOnce();
+    expect(save).not.toHaveBeenCalled();
+    expect(state.reader.busy()).toBe("");
+    state.dispose();
+  },
+);
+it("retains a refresh batch failure without starting the next publisher request", async () => {
+  const read = vi.fn(async () => {
+    throw Error("Publisher unavailable");
+  });
+  const state = createRoot((dispose) => ({
+    dispose,
+    reader: createPodcastReader({
+      owner: () => "account",
+      selected: () => feed.url,
+      writable: () => true,
+      capture: () => ({ current: () => true, save: vi.fn(async () => true) }),
+      resolve: async (url) => url,
+      read,
+      allowed: () => true,
+      saved: vi.fn(),
+    }),
+  }));
+  try {
+    await state.reader.refreshAll([feed, { ...feed, url: "https://example.org/second.xml" }]);
+    expect(read).toHaveBeenCalledOnce();
+    expect(state.reader.error()).toContain("Publisher unavailable");
+  } finally {
+    state.dispose();
+  }
+});
+
+it("stops a refresh batch if its native publication is refused", async () => {
+  const read = vi.fn(async () => "xml");
+  const saved = vi.fn();
+  const state = createRoot((dispose) => ({
+    dispose,
+    reader: createPodcastReader({
+      owner: () => "account",
+      selected: () => feed.url,
+      writable: () => true,
+      capture: () => ({ current: () => true, save: async () => false }),
+      resolve: async (url) => url,
+      read,
+      allowed: () => true,
+      saved,
+      decode: () => feed,
+    }),
+  }));
+  try {
+    await state.reader.refreshAll([feed, { ...feed, url: "https://example.org/second.xml" }]);
+    expect(read).toHaveBeenCalledOnce();
+    expect(saved).not.toHaveBeenCalled();
+  } finally {
+    state.dispose();
+  }
+});

@@ -102,7 +102,11 @@ impl Store {
                     .as_array_mut()
                     .ok_or("Données podcasts illisibles.")?;
                 if let Some(row) = rows.iter_mut().find(|row| row["url"] == payload["url"]) {
+                    let image = payload.get("image").or_else(|| row.get("image")).cloned();
                     *row = payload.clone();
+                    if let Some(image) = image {
+                        row["image"] = image;
+                    }
                 } else {
                     rows.push(payload.clone());
                 }
