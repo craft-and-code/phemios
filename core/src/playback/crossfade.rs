@@ -34,6 +34,7 @@ struct Mixer<'a> {
     current: Voice,
     next: Option<Voice>,
     retired: Option<Voice>,
+    retiring: Vec<Voice>,
     sent: u64,
     mixing: Option<(u64, u64)>,
     progress: Instant,
@@ -53,6 +54,7 @@ impl Mixer<'_> {
         )
     }
     fn tick(&mut self) -> Result<(), String> {
+        retire_voices(&mut self.retiring)?;
         let requested = {
             let state = self.state.lock().map_err(|_| "État audio indisponible.")?;
             if self
@@ -66,6 +68,25 @@ impl Mixer<'_> {
             }
         };
         if let Some((token, desired)) = requested {
+            for voice in std::iter::once(&mut self.current)
+                .chain(self.next.iter_mut())
+                .chain(self.retired.iter_mut())
+            {
+                if let Some(controls) = voice.live_controls(&desired)? {
+                    if let Some(processing) = &mut voice.own {
+                        processing.update_controls(voice.token, controls.tone, controls.gain_db)?;
+                    } else if !voice.independent {
+                        self.processing.update_controls(
+                            voice.token,
+                            controls.tone,
+                            controls.gain_db,
+                        )?;
+                    }
+                    voice.settings.bass = desired.bass;
+                    voice.settings.treble = desired.treble;
+                    voice.settings.preamp = desired.preamp;
+                }
+            }
             if let Some(post) = &mut self.post
                 && let Some(effects) = self
                     .current
@@ -182,7 +203,7 @@ impl Mixer<'_> {
         Ok(next)
     }
     fn prepare(&mut self, ms: u64) -> Result<(), String> {
-        if self.mixing.is_some() || self.retired.is_some() {
+        if self.mixing.is_some() || self.retired.is_some() || !self.retiring.is_empty() {
             return Ok(());
         }
         let successor = self.successor()?;
@@ -248,6 +269,7 @@ impl Mixer<'_> {
             .into_iter()
             .chain(self.next.iter_mut())
             .chain(self.retired.iter_mut())
+            .chain(self.retiring.iter_mut())
         {
             if let Err(error) = voice.finish() {
                 failure = Some(error);
@@ -283,9 +305,11 @@ impl Mixer<'_> {
             }
             VoiceSlot::Current => {}
         }
-        for voice in self.next.iter_mut().chain(self.retired.iter_mut()) {
-            voice.finish()?;
-        }
+        // At most two obsolete voices remain owned while their saved replies arrive.
+        // No successor is opened until this list drains; seek audio need not await history.
+        self.retiring.extend(self.next.take());
+        self.retiring.extend(self.retired.take());
+        retire_voices(&mut self.retiring)?;
         self.current
             .source
             .seek(position, self.current.native_played(consumed))?;
@@ -677,6 +701,7 @@ pub(super) fn stream(
         current,
         next: None,
         retired: None,
+        retiring: Vec::new(),
         sent: 0,
         mixing: None,
         progress: Instant::now(),
@@ -712,6 +737,23 @@ fn preload_reference(state: &Mutex<State>, index: usize) -> Result<Option<String
         None
     })
 }
+
+// Poll only finished workers: history errors stay observable and handles remain bounded.
+fn retire_voices(voices: &mut Vec<Voice>) -> Result<(), String> {
+    let mut index = 0;
+    while index < voices.len() {
+        if voices[index].retire()? {
+            voices.swap_remove(index);
+        } else {
+            index += 1;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "seek_retirement_tests.rs"]
+mod seek_retirement_tests;
 
 #[cfg(test)]
 #[path = "crossfade_tests.rs"]

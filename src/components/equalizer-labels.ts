@@ -5,11 +5,18 @@ import { t } from "../i18n";
 export function createEqualizerLabels() {
   const dspLabels = createDspLabels();
   const labels = createMemo<Record<string, string>>(() => ({
+    "Remove band": t("Supprimer la bande"),
+    "Reset equalizer": t("Réinitialiser l’égalisation"),
+    "Add band": t("Ajouter une bande"),
+    "Rotary controls": t("Potentiomètres"),
+    "Double-click the curve to add a band": t(
+      "Double-cliquez sur la courbe pour ajouter une bande",
+    ),
     Equalization: t("Égalisation et AutoEq"),
     "Q width": t("Largeur Q"),
-    "Compatible filter changes use a short transition. Gain, protection and output changes apply when playback reopens.":
+    "Compatible filters, bass, treble and preamp use a short transition. Normalization, protection and output changes require playback to reopen.":
       t(
-        "Les changements de filtres compatibles utilisent une courte transition. Le gain, la protection et la sortie changent à la prochaine ouverture de lecture.",
+        "Les filtres compatibles, les graves, les aigus et le préampli changent avec une courte transition. La normalisation, la protection et la sortie nécessitent une réouverture de lecture.",
       ),
     "Load current profile": t("Charger le profil courant"),
     "Display rate": t("Fréquence d’affichage"),

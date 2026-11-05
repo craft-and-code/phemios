@@ -56,7 +56,7 @@ export function EqualizerPoints(props: Props) {
     current.moved = true;
     current.last = p;
     props.point(current.id, {
-      action: "equalizer_point",
+      action: handle.curve_y !== undefined ? "equalizer_curve_point" : "equalizer_point",
       channel: current.channel,
       band: current.band,
       position:
@@ -76,7 +76,7 @@ export function EqualizerPoints(props: Props) {
             <Show when={handle().q_left != null && handle().q_right != null}>
               <path
                 class="equalizer-q-guide"
-                d={`M${plotPosition(handle().x, handle().y).x},${plotPosition(handle().x, handle().y).y + 6}v10M${plotPosition(handle().q_left!, handle().y).x},${plotPosition(handle().x, handle().y).y + 16}H${plotPosition(handle().q_right!, handle().y).x}`}
+                d={`M${plotPosition(handle().x, handle().curve_y ?? handle().y).x},${plotPosition(handle().x, handle().curve_y ?? handle().y).y + 6}v10M${plotPosition(handle().q_left!, handle().y).x},${plotPosition(handle().x, handle().curve_y ?? handle().y).y + 16}H${plotPosition(handle().q_right!, handle().y).x}`}
               />
             </Show>
             <For each={["center", "left", "right"] as const}>
@@ -98,8 +98,11 @@ export function EqualizerPoints(props: Props) {
                           !props.view.equalizer.enabled || !band()?.enabled,
                         "equalizer-point-clipped": handle().clipped,
                       }}
-                      cx={plotPosition(x() ?? handle().x, handle().y).x}
-                      cy={plotPosition(handle().x, handle().y).y + (width === "center" ? 0 : 16)}
+                      cx={plotPosition(x() ?? handle().x, handle().curve_y ?? handle().y).x}
+                      cy={
+                        plotPosition(handle().x, handle().curve_y ?? handle().y).y +
+                        (width === "center" ? 0 : 16)
+                      }
                       r={width === "center" ? "6" : "4"}
                       role="button"
                       tabindex={props.disabled ? -1 : 0}
@@ -144,10 +147,10 @@ export function EqualizerPoints(props: Props) {
                           width,
                           drag: new PointDrag(
                             width === "center"
-                              ? { ...handle() }
+                              ? { ...handle(), y: handle().curve_y ?? handle().y }
                               : {
                                   x: x() ?? handle().x,
-                                  y: handle().y,
+                                  y: handle().curve_y ?? handle().y,
                                   move_x: true,
                                   move_y: false,
                                 },
@@ -197,7 +200,10 @@ export function EqualizerPoints(props: Props) {
                             : handle().move_x;
                         if (!allowed) return;
                         props.key({
-                          action: "equalizer_point",
+                          action:
+                            handle().curve_y !== undefined
+                              ? "equalizer_curve_point"
+                              : "equalizer_point",
                           channel: props.channel,
                           band: handle().band,
                           key: event.key,

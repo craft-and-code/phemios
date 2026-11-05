@@ -195,6 +195,31 @@ impl Voice {
                 (p.tone, p.gain_db)
             }))
     }
+    /// Prepare shared live source controls without changing normalization, source routes or clocks.
+    pub fn live_controls(
+        &self,
+        next: &DspSettings,
+    ) -> Result<Option<aede_audio::playback::PreparedControls>, String> {
+        if self.policy != Policy::Dsp
+            || self.format.is_none()
+            || (self.settings.bass == next.bass
+                && self.settings.treble == next.treble
+                && self.settings.preamp == next.preamp)
+        {
+            return Ok(None);
+        }
+        self.settings.live_source_controls(
+            next,
+            self.output_rate,
+            self.settings.received_gain(
+                self.format.as_ref().and_then(|f| f.pcm_peak),
+                self.format
+                    .as_ref()
+                    .and_then(|f| f.normalization_reference_lufs),
+            )?,
+            self.format.as_ref().and_then(|f| f.album_dsp.as_deref()),
+        )
+    }
     pub fn headroom(&self) -> Result<aede_audio::dsp::effects::Headroom, String> {
         let peak = self.format.as_ref().and_then(|f| f.pcm_peak);
         self.settings.headroom(self.output_rate, peak)

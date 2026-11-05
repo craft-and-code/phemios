@@ -156,18 +156,10 @@
   position: relative;
   z-index: 1;
 }
-.equalizer-dust {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  opacity: 0.65;
-}
 .equalizer-curve .equalizer-control-line {
   stroke: var(--accent, #d8f36a);
   stroke-width: 2;
-  stroke-dasharray: 3 4;
+  stroke-dasharray: none;
   pointer-events: none;
 }
 
@@ -177,4 +169,14 @@
 .equalizer-q-width[aria-disabled="true"] {
   cursor: default;
   opacity: 0.4;
+}
+
+.equalizer-parametric th:last-child:has(.sr-only) {
+  width: 2.5rem;
+}
+.equalizer-knob-band h4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }

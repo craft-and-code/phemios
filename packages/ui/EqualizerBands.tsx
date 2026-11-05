@@ -1,3 +1,5 @@
+import { X } from "lucide-solid";
+import { IconButton } from "./IconButton";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { Index, Show } from "solid-js";
 import type { EqBand, EqControls, EqView } from "./equalizer-editor";
@@ -5,6 +7,7 @@ export function EqualizerBands(props: {
   view: EqView;
   channel: number;
   disabled: boolean;
+  remove?: ((band: number) => void) | undefined;
   label: (key: string) => string;
   edit: (change: (controls: EqControls, view: EqView) => void) => void;
 }) {
@@ -49,6 +52,11 @@ export function EqualizerBands(props: {
                 <th>Hz</th>
                 <th>dB</th>
                 <th>Q</th>
+                <Show when={props.remove}>
+                  <th>
+                    <span class="sr-only">{props.label("Remove band")}</span>
+                  </th>
+                </Show>
               </tr>
             </thead>
             <tbody>
@@ -87,6 +95,17 @@ export function EqualizerBands(props: {
                     <td>{number(index, band, "frequency_hz", "Frequency")}</td>
                     <td>{number(index, band, "gain_db", "Gain")}</td>
                     <td>{number(index, band, "q", "Width")}</td>
+                    <Show when={props.remove}>
+                      <td>
+                        <IconButton
+                          icon={<X />}
+                          size="row"
+                          label={`${props.label("Remove band")} ${index + 1}`}
+                          disabled={props.disabled || channel().bands.length <= 1}
+                          onClick={() => props.remove?.(index)}
+                        />
+                      </td>
+                    </Show>
                   </tr>
                 )}
               </Index>

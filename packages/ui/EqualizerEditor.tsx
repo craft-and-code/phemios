@@ -1,4 +1,5 @@
-import type { EqualizerAudio } from "./EqualizerBackdrop";
+import { EqualizerKnobs } from "./EqualizerKnobs";
+import type { EqualizerAudio } from "./equalizer-view";
 import { onMount } from "solid-js";
 import { CheckboxRow } from "./CheckboxRow";
 import { ChoiceSelect } from "./ChoiceSelect";
@@ -47,7 +48,8 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
   const [opened, setOpened] = createSignal(Boolean(props.initiallyOpen));
   const [state, setState] = createSignal(model.state),
     [channel, setChannel] = createSignal(0),
-    [roomBusy, setRoomBusy] = createSignal(false);
+    [roomBusy, setRoomBusy] = createSignal(false),
+    [knobs, setKnobs] = createSignal(false);
   const label = (text: string) => props.label?.(text) ?? text;
   const disabled = () => Boolean(props.disabled || state().busy || state().gesturing || roomBusy());
   const controlsDisabled = () =>
@@ -95,6 +97,14 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
             ]}
           />
         </label>
+        <Show when={state().view?.band_actions && props.operate}>
+          <Button
+            disabled={formsDisabled()}
+            onClick={() => void model.operation({ action: "equalizer_reset" })}
+          >
+            {label("Reset equalizer")}
+          </Button>
+        </Show>
         <Button
           type="button"
           disabled={disabled() || !state().dirty || Boolean(state().error)}
@@ -105,7 +115,7 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
       </div>
       <p>
         {label(
-          "Compatible filter changes use a short transition. Gain, protection and output changes apply when playback reopens.",
+          "Compatible filters, bass, treble and preamp use a short transition. Normalization, protection and output changes require playback to reopen.",
         )}
       </p>
       <Show when={state().error}>
@@ -308,13 +318,51 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
                 operation={(request) => void model.operation(request)}
               />
             </Show>
-            <EqualizerBands
-              view={view()}
-              channel={channel()}
-              disabled={formsDisabled()}
-              label={label}
-              edit={edit}
-            />
+            <div class="equalizer-toolbar">
+              <Button type="button" aria-pressed={knobs()} onClick={() => setKnobs(!knobs())}>
+                {label("Rotary controls")}
+              </Button>
+            </div>
+            <Show
+              when={knobs()}
+              fallback={
+                <EqualizerBands
+                  view={view()}
+                  channel={channel()}
+                  disabled={formsDisabled()}
+                  label={label}
+                  edit={edit}
+                  remove={
+                    view().band_actions && props.operate
+                      ? (band) =>
+                          void model.operation({
+                            action: "equalizer_remove",
+                            channel: channel(),
+                            band,
+                          })
+                      : undefined
+                  }
+                />
+              }
+            >
+              <EqualizerKnobs
+                view={view()}
+                channel={channel()}
+                disabled={formsDisabled()}
+                label={label}
+                edit={edit}
+                remove={
+                  view().band_actions && props.operate
+                    ? (band) =>
+                        void model.operation({
+                          action: "equalizer_remove",
+                          channel: channel(),
+                          band,
+                        })
+                    : undefined
+                }
+              />
+            </Show>
             <p>
               {label(
                 "Modes retain their settings. The actual output clock is checked again at playback.",

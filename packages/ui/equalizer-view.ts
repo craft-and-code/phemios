@@ -1,3 +1,8 @@
+/** Optional host telemetry, retained for editor API compatibility without a backdrop. */
+export interface EqualizerAudio {
+  playing: boolean;
+  levels: readonly number[];
+}
 import type { RoomControls } from "./RoomCorrection";
 import type { SourceView } from "./SourceChannels";
 import { parseEffectsView, type EffectsView } from "./effects-view";
@@ -6,6 +11,7 @@ export interface PointHandle {
   band: number;
   x: number;
   y: number;
+  curve_y?: number;
   move_x: boolean;
   move_y: boolean;
   adjust_q: boolean;
@@ -34,6 +40,7 @@ export interface EqControls {
   right: EqControls | null;
 }
 export interface EqView {
+  band_actions?: boolean;
   room?: RoomControls;
   source_channels?: SourceView;
   version: number;
@@ -116,7 +123,7 @@ export function parseView(text: string): EqView {
               h.band < value.response.channels[c]!.bands.length &&
               [h.x, h.y].every((v) => Number.isFinite(v) && v >= 0 && v <= 1) &&
               [h.move_x, h.move_y, h.adjust_q, h.clipped].every((v) => typeof v === "boolean") &&
-              [h.q_left, h.q_right].every(
+              [h.curve_y, h.q_left, h.q_right].every(
                 (v) =>
                   v == null || (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1),
               ),
@@ -124,6 +131,8 @@ export function parseView(text: string): EqView {
       ))
   )
     throw Error("Invalid equalizer parameter handles.");
+  if (value.band_actions !== undefined && typeof value.band_actions !== "boolean")
+    throw Error("Invalid equalizer editing capabilities.");
   if (value.effects !== undefined) parseEffectsView(value.effects);
   return value;
 }

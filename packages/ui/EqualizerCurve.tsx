@@ -1,6 +1,6 @@
-import { EqualizerBackdrop, type EqualizerAudio } from "./EqualizerBackdrop";
+import { type EqualizerAudio } from "./equalizer-view";
 import { EqualizerPoints } from "./EqualizerPoints";
-import { plotPosition } from "./equalizer-geometry";
+import { plotPosition, pointerPosition } from "./equalizer-geometry";
 import { For, Show } from "solid-js";
 import type { EqView } from "./equalizer-editor";
 /** Only plot coordinates live here; every gain value comes from the actual Rust coefficients. */
@@ -29,11 +29,22 @@ export function EqualizerCurve(props: {
   return (
     <figure class="equalizer-curve">
       <div class="equalizer-plot">
-        <EqualizerBackdrop audio={props.audio} />
         <svg
           viewBox="0 0 800 220"
           role={props.controls ? "group" : "img"}
           aria-label={props.label("Frequency response")}
+          onDblClick={(event) => {
+            if (
+              !props.controls ||
+              props.controls.disabled ||
+              props.view.equalizer.mode !== "parametric" ||
+              (event.target as Element).closest(".equalizer-point,.equalizer-q-width")
+            )
+              return;
+            const p = pointerPosition(event.currentTarget, event.clientX, event.clientY);
+            if (p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1)
+              props.controls.key({ action: "equalizer_add", channel: props.channel, ...p });
+          }}
         >
           <title>{props.label("Frequency response")}</title>
           <For
@@ -97,13 +108,7 @@ export function EqualizerCurve(props: {
           <polyline
             class="equalizer-control-line"
             aria-label={props.label("Control points")}
-            points={[...(props.view.handles?.[props.channel] ?? [])]
-              .sort((a, b) => a.x - b.x)
-              .map((h) => {
-                const p = plotPosition(h.x, h.y);
-                return `${p.x},${p.y}`;
-              })
-              .join(" ")}
+            points={points(props.view.response.channels[props.channel]!.sum_db)}
           />
           <Show when={props.controls}>
             {(controls) => (
@@ -119,7 +124,27 @@ export function EqualizerCurve(props: {
       </div>
       <figcaption>
         {props.label("Theoretical response at")} {props.view.response.sample_rate} Hz ·{" "}
-        {props.label("Left / right, display ±24 dB")} · {props.label("Dotted line: control points")}
+        {props.label("Left / right, display ±24 dB")} ·{" "}
+        <Show when={props.controls && props.view.equalizer.mode === "parametric"}>
+          {props.label("Double-click the curve to add a band")}
+          <button
+            type="button"
+            disabled={
+              props.controls?.disabled ||
+              props.view.equalizer.band_count >= props.view.limits.band_count[1]
+            }
+            onClick={() =>
+              props.controls?.key({
+                action: "equalizer_add",
+                channel: props.channel,
+                x: 0.5,
+                y: 0.5,
+              })
+            }
+          >
+            {props.label("Add band")}
+          </button>
+        </Show>
       </figcaption>
     </figure>
   );

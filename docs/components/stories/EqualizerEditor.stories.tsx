@@ -1,7 +1,9 @@
+import bandActions from "../fixtures/equalizer-band-actions.json";
+import aggregate from "../fixtures/equalizer-aggregate.json";
 import widthFixture from "../fixtures/equalizer-width.json";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { createMemo, createSignal, onMount, onCleanup } from "solid-js";
-import { expect, userEvent, within, waitFor } from "storybook/test";
+import { createMemo, createSignal } from "solid-js";
+import { expect, fireEvent, userEvent, within, waitFor } from "storybook/test";
 import { EqualizerEditor } from "../../../packages/ui/EqualizerEditor";
 import settingsStyles from "../../../src/styles/settings.css?raw";
 import fixtures from "../fixtures/equalizer-views.json";
@@ -209,10 +211,8 @@ export const InteractiveCurve: Story = {
     await expect(c.getByRole("button", { name: "Apply to playback" })).toBeEnabled();
     await waitFor(() => expect(line.getAttribute("points")).not.toBe(before));
     expect(response.getAttribute("points")).not.toBe(responseBefore);
-    for (const circle of canvasElement.querySelectorAll(".equalizer-point"))
-      expect(line.getAttribute("points")).toContain(
-        `${circle.getAttribute("cx")},${circle.getAttribute("cy")}`,
-      );
+    expect(line.getAttribute("points")).toBe(response.getAttribute("points"));
+    expect(canvasElement.querySelector(".equalizer-dust")).toBeNull();
     canvasElement.dataset.uiChecked = "passed";
   },
 };
@@ -228,37 +228,6 @@ export const SettingsStylesLoadedLast: Story = {
       <style>{settingsStyles}</style>
     </div>
   ),
-};
-
-/** Real shared backdrop, animated by fictional telemetry without native playback. */
-export const SuspendedDust: Story = {
-  render: (args) => {
-    const [playing, setPlaying] = createSignal(true);
-    return (
-      <>
-        <EqualizerEditor
-          {...args}
-          audio={{
-            get playing() {
-              return playing();
-            },
-            levels: [0.6, 0.3, 0.2, 0.7],
-          }}
-        />
-        <button onClick={() => setPlaying(!playing())}>Toggle dust animation</button>
-      </>
-    );
-  },
-  args: { ...InteractiveCurve.args, audio: { playing: true, levels: [0.6, 0.3, 0.2, 0.7] } },
-  play: async ({ canvasElement }) => {
-    await within(canvasElement).findByRole("button", { name: /^Band 6: 1000 Hz, 3 dB/ });
-    await waitFor(() =>
-      expect(
-        canvasElement.querySelector(".equalizer-dust")?.getBoundingClientRect().height,
-      ).toBeGreaterThan(100),
-    );
-    expect(canvasElement.querySelector(".equalizer-dust")).toHaveAttribute("aria-hidden", "true");
-  },
 };
 
 /** Recorded native reply for the equivalent +0.5 dB pointer position; no filter math in JS. */
@@ -286,40 +255,6 @@ export const PointerCurve: Story = {
   },
 };
 
-/** Repeated native snapshots with unchanged values must not keep restarting the animation clock. */
-export const DustThroughTelemetry: Story = {
-  args: { ...InteractiveCurve.args },
-  render: (args) => {
-    const [audio, setAudio] = createSignal({ playing: true, levels: [0.6, 0.3, 0.2, 0.7] });
-    onMount(() => {
-      const timer = setInterval(() => setAudio((value) => ({ ...value })), 8);
-      onCleanup(() => clearInterval(timer));
-    });
-    return (
-      <>
-        <button onClick={() => setAudio((value) => ({ ...value, playing: !value.playing }))}>
-          Toggle animation
-        </button>
-        <EqualizerEditor {...args} audio={audio()} />
-      </>
-    );
-  },
-  play: async ({ canvasElement }) => {
-    await within(canvasElement).findByRole("button", { name: /^Band 6: 1000 Hz, 3 dB/ });
-    const canvas = canvasElement.querySelector<HTMLCanvasElement>(".equalizer-dust")!;
-    await waitFor(() => expect(canvas.width).toBeGreaterThan(100));
-    await document.fonts.ready;
-    const before = canvas.toDataURL();
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    expect(canvas.toDataURL()).not.toBe(before);
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Toggle animation" }));
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    const paused = canvas.toDataURL();
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(canvas.toDataURL()).toBe(paused);
-    canvasElement.dataset.dustChecked = "passed";
-  },
-};
 export const StableFilterColumns: Story = {
   args: { ...InteractiveCurve.args },
   render: (args) => {
@@ -394,5 +329,105 @@ export const WidthCurve: Story = {
     });
     expect(getComputedStyle(handle).touchAction).toBe("none");
     canvasElement.dataset.widthReady = "passed";
+  },
+};
+
+export const AggregateCurve: Story = {
+  args: {
+    initiallyOpen: true,
+    read: async () => JSON.stringify(aggregate.document),
+    inspect: async (text) =>
+      JSON.stringify(
+        JSON.parse(text).equalizer.bands[0].gain_db === 3.1 ? aggregate.knob.view : aggregate.view,
+      ),
+    operate: async (_text, operation) => {
+      const request = JSON.parse(operation);
+      const recorded = request.action === "equalizer_add" ? aggregate.add : aggregate.point;
+      for (const [key, value] of Object.entries(recorded.request)) {
+        if (typeof value === "number")
+          expect(request[key]).toBeCloseTo(value, key === "x" || key === "y" ? 2 : 8);
+        else expect(request[key]).toEqual(value);
+      }
+      return JSON.stringify(recorded.reply);
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const handle = await c.findByRole("button", { name: /^Band 1: 1000 Hz, 3 dB/ });
+    const line = canvasElement.querySelector(".equalizer-control-line")!;
+    const before = line.getAttribute("points");
+    handle.focus();
+    await userEvent.keyboard("{ArrowUp}");
+    await waitFor(() => expect(line.getAttribute("points")).not.toBe(before));
+    expect(canvasElement.querySelector(".equalizer-dust")).toBeNull();
+    canvasElement.dataset.aggregateChecked = "passed";
+  },
+};
+export const RotaryBands: Story = {
+  args: { ...AggregateCurve.args },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole("spinbutton", { name: "Bands" });
+    await userEvent.click(c.getByRole("button", { name: "Rotary controls" }));
+    const gain = c.getByRole("slider", { name: "Band 1 Gain" });
+    gain.focus();
+    fireEvent.input(gain, { target: { value: "3.1" } });
+    await waitFor(() => expect(gain).toHaveValue("3.1"));
+    expect(c.getByText("3.1 dB")).toBeVisible();
+    canvasElement.dataset.rotaryChecked = "passed";
+  },
+};
+
+export const AddCurveBand: Story = {
+  args: { ...AggregateCurve.args },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole("button", { name: "Add band" }));
+    await waitFor(() => expect(c.getByRole("spinbutton", { name: "Bands" })).toHaveValue(2));
+    canvasElement.dataset.addChecked = "passed";
+  },
+};
+
+export const DoubleClickCurve: Story = {
+  args: { ...AggregateCurve.args },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole("button", { name: "Add band" });
+    const svg = canvasElement.querySelector<SVGSVGElement>(".equalizer-plot svg")!;
+    const p = new DOMPoint(400, 110).matrixTransform(svg.getScreenCTM()!);
+    fireEvent.doubleClick(svg, { clientX: p.x, clientY: p.y });
+    await waitFor(() => expect(c.getByRole("spinbutton", { name: "Bands" })).toHaveValue(2));
+    canvasElement.dataset.doubleClickChecked = "passed";
+  },
+};
+
+export const SixBandsAndActions: Story = {
+  args: {
+    initiallyOpen: true,
+    read: async () => JSON.stringify(bandActions.document),
+    inspect: async () => JSON.stringify(bandActions.view),
+    operate: async (_document, operation) => {
+      const request = JSON.parse(operation);
+      const action =
+        request.action === "equalizer_remove"
+          ? bandActions.remove
+          : request.action === "equalizer_reset"
+            ? bandActions.reset
+            : bandActions.add;
+      expect(request).toEqual(action.request);
+      return JSON.stringify(action.reply);
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const count = await c.findByRole("spinbutton", { name: "Bands" });
+    expect(count).toHaveValue(6);
+    await userEvent.click(c.getByRole("button", { name: "Remove band 1" }));
+    await waitFor(() => expect(count).toHaveValue(5));
+    await userEvent.click(c.getByRole("button", { name: "Reset equalizer" }));
+    await waitFor(() => expect(count).toHaveValue(6));
+    await userEvent.click(c.getByRole("button", { name: "Add band" }));
+    await waitFor(() => expect(count).toHaveValue(7));
+    canvasElement.dataset.bandActionsChecked = "passed";
   },
 };
