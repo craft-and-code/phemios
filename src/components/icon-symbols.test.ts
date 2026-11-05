@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { iconNames, resolveIcon } from "./icon-symbols";
 import Radio from "lucide-solid/icons/radio";
 import MicSignal from "lucide-solid/icons/mic-signal";
+import RadioTower from "lucide-solid/icons/radio-tower";
 
 it("resolves the complete saved/navigation vocabulary while retaining neutral unknown symbols", () => {
   for (const name of iconNames) expect(typeof resolveIcon(name)).toBe("function");
@@ -24,7 +25,8 @@ it("keeps opposite transport actions and confirmed synchronized lyrics visually 
     expect(resolveIcon(a)).not.toBe(resolveIcon(b));
 });
 
-it("uses the receiver for podcasts and the microphone signal for radio everywhere", () => {
-  expect(resolveIcon("podcast")).toBe(Radio);
-  expect(resolveIcon("radio")).toBe(MicSignal);
+it("shares the requested Radio, Podcasts and Streaming glyphs across every caller", () => {
+  expect(resolveIcon("radio")).toBe(RadioTower);
+  expect(resolveIcon("podcast")).toBe(MicSignal);
+  expect(resolveIcon("streaming")).toBe(Radio);
 });
