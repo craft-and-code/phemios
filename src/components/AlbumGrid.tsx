@@ -19,6 +19,7 @@ export function AlbumGrid(props: {
   emptyIcon?: string;
   rating?: (album: Album) => number;
   heading?: ((album: Album) => JSX.Element) | undefined;
+  details?: ((album: Album) => JSX.Element) | undefined;
 }) {
   const entries = () =>
     albumEntries(props.albums, props.missing, props.chronological, props.reverse);
@@ -45,6 +46,7 @@ export function AlbumGrid(props: {
                   <AlbumCard
                     album={album}
                     heading={props.heading?.(album)}
+                    details={props.details?.(album)}
                     compact={props.compact}
                     unplayed={props.unplayed?.(album)}
                     rating={props.rating?.(album)}

@@ -168,7 +168,11 @@ export function SettingsPlayback() {
                     library.player.isCd() ||
                     library.player.device() === "@hqplayer"
                   }
-                  onChange={(e) =>
+                  onDblClick={() =>
+                    void library.player.chooseDsp({ ...library.player.dsp(), [item.key]: 0 })
+                  }
+                  title={t("Double-cliquez pour remettre à zéro")}
+                  onInput={(e) =>
                     void library.player.chooseDsp({
                       ...library.player.dsp(),
                       [item.key]: Number(e.currentTarget.value),

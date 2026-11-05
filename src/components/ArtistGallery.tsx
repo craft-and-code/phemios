@@ -77,6 +77,7 @@ export function ArtistGallery(props: { artists: readonly Artist[]; view: ArtistV
             const fallback = () => albums()[0];
             return (
               <li
+                data-artist-reference={artist.reference}
                 ref={(element) => {
                   if (artist.media?.logo !== undefined) return;
                   elements.set(element, artist.reference);

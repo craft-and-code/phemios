@@ -93,3 +93,38 @@ it("groups zero and absent disc ordinals together without changing queue positio
   expect(groups.map((group) => group.disc)).toEqual([null, 1, 2]);
   expect(groups[0]?.tracks.map((row) => row.index)).toEqual([0, 1]);
 });
+
+it("loads only exact credited placements without renumbering the album positions", async () => {
+  vi.mocked(requestAede).mockImplementation(async (path) =>
+    path === "/api/v1/status"
+      ? { capabilities: ["artist_track_pages"] }
+      : {
+          items: [rows[1], rows[30]].map((row) => ({ ...row, release: "release:fictional" })),
+          total: 2,
+          offset: 0,
+          scanned_at: 123,
+        },
+  );
+  const selected = await albumTracks("release:fictional", undefined, "artist:guest");
+  expect(selected.map((row) => row.album_position)).toEqual([2, 31]);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/v1/presentation/tracks",
+    { ref: "release:fictional", artist: "artist:guest", offset: "0", limit: "50" },
+    "GET",
+    null,
+    "server",
+    undefined,
+  );
+});
+it("refuses unsupported artist filtering and cross-source artist identities before selecting tracks", async () => {
+  vi.mocked(requestAede).mockClear().mockResolvedValue({ capabilities: [] });
+  await expect(albumTracks("release:fictional", undefined, "artist:guest")).rejects.toThrow(
+    /redémarr/i,
+  );
+  expect(requestAede).toHaveBeenCalledTimes(1);
+  vi.mocked(requestAede).mockClear();
+  await expect(
+    albumTracks("release:fictional", undefined, "artist:@phemios/local/guest"),
+  ).rejects.toThrow();
+  expect(requestAede).not.toHaveBeenCalled();
+});

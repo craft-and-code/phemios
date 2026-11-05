@@ -14,13 +14,16 @@ export function AlbumCard(props: {
   unplayed?: boolean | undefined;
   rating?: number | undefined;
   heading?: JSX.Element;
+  details?: JSX.Element;
 }) {
   const href = () => `#/album/${encodeURIComponent(props.album.reference)}`;
   return (
     <AlbumCardView
       href={href()}
+      reference={props.album.reference}
       title={props.album.title}
       heading={props.heading}
+      details={props.details}
       audioFormat={albumFormatLabel(props.album.audioFormats)}
       year={props.album.year ?? t("Année inconnue")}
       discCount={props.album.discCount}

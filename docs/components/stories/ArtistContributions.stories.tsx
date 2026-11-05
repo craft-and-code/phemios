@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, within } from "storybook/test";
+import { expect, within, userEvent } from "storybook/test";
 import { For, type JSX } from "solid-js";
 import { ArtistContributions } from "../../../src/components/ArtistContributions";
+import { ContributionTracksView } from "../../../src/components/ContributionTracksView";
 import { AlbumCardView } from "../../../src/components/AlbumCardView";
 import type { Album, Artist } from "../../../src/library/types";
 const artists: Artist[] = [
@@ -55,7 +56,11 @@ const compilation = {
   title: "Shared Horizons",
   compilation: true,
 };
-const renderAlbums = (albums: readonly Album[], heading?: (album: Album) => JSX.Element) => (
+const renderAlbums = (
+  albums: readonly Album[],
+  heading?: (album: Album) => JSX.Element,
+  details?: (album: Album) => JSX.Element,
+) => (
   <div class="album-grid" style={{ "--album-cover-min": "140px" }}>
     <For each={albums}>
       {(album) => (
@@ -63,6 +68,7 @@ const renderAlbums = (albums: readonly Album[], heading?: (album: Album) => JSX.
           href={`#/album/${album.reference}`}
           title={album.title}
           heading={heading?.(album)}
+          details={details?.(album)}
           year={album.year ?? "—"}
           artwork={
             <div class="artwork" data-palette="1">
@@ -165,5 +171,84 @@ export const English: Story = {
     expect(canvas.getByRole("heading", { name: "Compilation" })).toBeVisible();
     expect(canvas.getByRole("link", { name: "With The Northern Lights" })).toBeVisible();
     canvasElement.dataset.contributionChecked = "passed";
+  },
+};
+
+export const CreditedTracks: Story = {
+  args: {
+    tracks: (album) => (
+      <ContributionTracksView
+        tracks={
+          album.reference === "release:one"
+            ? [
+                {
+                  reference: "track:guest-one",
+                  title: "A very long guest performance title which stays inside its album card",
+                },
+                { reference: "track:guest-two", title: "Evening theme" },
+              ]
+            : []
+        }
+        onOpen={() => {}}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const cards = [
+      ...canvasElement.querySelectorAll<HTMLElement>(".artist-participations .album-card"),
+    ];
+    const before = cards.map(
+      (card) => card.querySelector(".album-cover")!.getBoundingClientRect().top,
+    );
+    await userEvent.click(within(cards[0]!).getByText("Titres concernés"));
+    const track = within(cards[0]!).getByRole("link", { name: "Evening theme" });
+    expect(track).toBeVisible();
+    expect(track).toHaveAttribute("href", "#/track/track%3Aguest-two");
+    expect(track.closest(".album-title-link")).toBeNull();
+    for (let i = 0; i < cards.length; i++) {
+      const top = cards[i]!.querySelector(".album-cover")!.getBoundingClientRect().top;
+      if (before[i] === before[0]) expect(top).toBe(before[i]);
+      else expect(top).toBeGreaterThanOrEqual(before[i]!);
+      expect(cards[i]!.scrollWidth).toBeLessThanOrEqual(cards[i]!.clientWidth + 1);
+    }
+    await userEvent.click(within(cards[1]!).getByText("Titres concernés"));
+    expect(within(cards[1]!).getByText("Aucun crédit par piste renseigné.")).toBeVisible();
+    canvasElement.dataset.creditedTracksChecked = "passed";
+  },
+};
+export const NarrowCreditedTracks: Story = {
+  ...CreditedTracks,
+  decorators: [
+    (Story) => (
+      <div style={{ width: "320px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
+};
+
+export const LiveRecordings: Story = {
+  args: {
+    concerts: [
+      {
+        ...editions[0]!,
+        reference: "release:live",
+        title: "Night on stage",
+        releaseCategory: "live",
+      },
+    ],
+  },
+  play: ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const live = c.getByRole("heading", { name: "Concert" });
+    expect(live.getBoundingClientRect().top).toBeLessThan(
+      c.getByRole("heading", { name: "Participations" }).getBoundingClientRect().top,
+    );
+    expect(canvasElement.querySelector(".artist-concerts")).toHaveTextContent("Night on stage");
+    expect(canvasElement.querySelector(".artist-participations")).not.toHaveTextContent(
+      "Night on stage",
+    );
+    canvasElement.dataset.liveSectionChecked = "passed";
   },
 };

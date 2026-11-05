@@ -1,3 +1,4 @@
+import { ArtistContributionTracks } from "../components/ArtistContributionTracks";
 import { ArtistContributions } from "../components/ArtistContributions";
 import { ReleaseTypeFilter } from "../components/ReleaseTypeFilter";
 import type { ReleaseCategory } from "../library/release-types";
@@ -232,12 +233,14 @@ export function ArtistPage(props: {
                   value={releaseCategory()}
                   onChange={setReleaseCategory}
                 />
-                <AlbumGrid
-                  compact={props.compact}
-                  albums={catalogue().selected}
-                  missing={catalogue().missing}
-                  chronological
-                />
+                <Show when={catalogue().editions.length || catalogue().missing.length}>
+                  <AlbumGrid
+                    compact={props.compact}
+                    albums={catalogue().editions}
+                    missing={catalogue().missing}
+                    chronological
+                  />
+                </Show>
                 <Show when={catalogue().showMissing}>
                   <MissingAlbumsStatus artist={props.artist.reference} />
                 </Show>
@@ -251,6 +254,13 @@ export function ArtistPage(props: {
               </Show>
               <ArtistContributions
                 participations={participations()}
+                concerts={catalogue().concerts}
+                tracks={(album) => (
+                  <ArtistContributionTracks
+                    album={album.reference}
+                    artist={props.artist.reference}
+                  />
+                )}
                 compilations={catalogue().compilations}
                 artists={library.artists()}
                 filters={
@@ -264,11 +274,12 @@ export function ArtistPage(props: {
                   )
                 }
               >
-                {(rows, heading) => (
+                {(rows, heading, details) => (
                   <AlbumGrid
                     compact={props.compact}
                     albums={rows}
                     heading={heading}
+                    details={details}
                     chronological
                   />
                 )}

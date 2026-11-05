@@ -196,3 +196,30 @@ fn m3u_artwork_qualifies_only_album_identities_and_preserves_file_paths() {
     map(&mut value, Source::Local, false).unwrap();
     assert_eq!(value, original);
 }
+
+#[test]
+fn credited_track_selectors_unwrap_both_entities_and_refuse_mixed_sources() {
+    for source in [Source::Local, Source::Server] {
+        let mut query = std::collections::BTreeMap::from([
+            ("ref".into(), qualify("release:fixture", source)),
+            ("artist".into(), qualify("artist:guest", source)),
+        ]);
+        assert_eq!(
+            request_origin(&mut query, &mut None, Source::Server).unwrap(),
+            source
+        );
+        assert_eq!(query["ref"], "release:fixture");
+        assert_eq!(query["artist"], "artist:guest");
+    }
+    let mut mixed = std::collections::BTreeMap::from([
+        ("ref".into(), qualify("release:fixture", Source::Local)),
+        ("artist".into(), qualify("artist:guest", Source::Server)),
+    ]);
+    assert!(request_origin(&mut mixed, &mut None, Source::Local).is_err());
+    let mut name = std::collections::BTreeMap::from([("artist".into(), "Literal name".into())]);
+    assert_eq!(
+        request_origin(&mut name, &mut None, Source::Local).unwrap(),
+        Source::Local
+    );
+    assert_eq!(name["artist"], "Literal name");
+}

@@ -28,7 +28,24 @@ const ordinal = (value: unknown) =>
 export async function albumTracks(
   reference: string,
   admission?: { owner: AccountSession; current: () => boolean },
+  artist?: string,
 ): Promise<AlbumTrack[]> {
+  if (artist) {
+    if (!/^artist:.+/.test(artist) || referenceSource(artist) !== referenceSource(reference))
+      throw new Error(t("Crédit Aède invalide."));
+    if (admission && !admission.current()) return [];
+    const status = await requestAede<{ capabilities?: string[] }>(
+      "/api/v1/status",
+      {},
+      "GET",
+      null,
+      referenceSource(reference),
+      admission?.owner,
+    );
+    if (admission && !admission.current()) return [];
+    if (!status.capabilities?.includes("artist_track_pages"))
+      throw new Error(t("Mettez à jour puis redémarrez Aède pour afficher les titres concernés."));
+  }
   const tracks: AlbumTrack[] = [],
     seen = new Set<string>();
   let total: number | undefined, stamp: number | undefined;
@@ -39,6 +56,7 @@ export async function albumTracks(
         "/api/v1/presentation/tracks",
         {
           ref: reference,
+          ...(artist ? { artist } : {}),
           offset: String(tracks.length),
           limit: "50",
         },
@@ -83,7 +101,12 @@ export async function albumTracks(
         typeof row.title !== "string" ||
         !ordinal(row.disc_no) ||
         !ordinal(row.track_no) ||
-        row.album_position !== tracks.length + 1 ||
+        (artist
+          ? row.release !== reference ||
+            !Number.isSafeInteger(row.album_position) ||
+            Number(row.album_position) <= (tracks.at(-1)?.album_position ?? 0) ||
+            Number(row.album_position) > 4096
+          : row.album_position !== tracks.length + 1) ||
         (row.duration_ms !== null &&
           (!Number.isSafeInteger(row.duration_ms) || Number(row.duration_ms) < 0)) ||
         typeof row.analysis_available !== "boolean" ||
@@ -97,7 +120,7 @@ export async function albumTracks(
         title: row.title,
         disc_no: row.disc_no as number | null,
         track_no: row.track_no as number | null,
-        album_position: tracks.length + 1,
+        album_position: Number(row.album_position),
         duration_ms: row.duration_ms as number | null,
         analysis_available: row.analysis_available,
         spectrum_available: row.spectrum_available,

@@ -104,3 +104,19 @@ it("retains participation order and distinct identities for a flat grid", () => 
     second,
   ]);
 });
+
+it("separates owned Live editions without reclassifying a guest appearance or missing claims", () => {
+  const own = { ...album, reference: "release:own", artist: artist.reference };
+  const live = { ...own, reference: "release:live", releaseCategory: "live" as const };
+  const guest = { ...album, reference: "release:guest-live", releaseCategory: "live" as const };
+  const all = artistDiscography(artist, [own, live, guest], [], true);
+  expect(all.editions).toEqual([own]);
+  expect(all.concerts).toEqual([live]);
+  expect(all.participations).toEqual([guest]);
+  const filtered = artistDiscography(artist, [own, live, guest], [], true, "live");
+  expect(filtered.editions).toEqual([]);
+  expect(filtered.concerts).toEqual([live]);
+  const guestOnly = artistDiscography(artist, [guest], [], false);
+  expect(guestOnly.editions).toEqual([guest]);
+  expect(guestOnly.concerts).toEqual([]);
+});

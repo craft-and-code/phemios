@@ -21,6 +21,8 @@ export interface ToolPreferences {
   trackPageSize: number;
   showMissingAlbums: boolean;
   coverSize: number;
+  albumAlphabetThreshold: number;
+  artistAlphabetThreshold: number;
   coverSizes: Partial<
     Record<"albums" | "boxsets" | "compilations" | "genres" | "composers", number>
   >;
@@ -40,6 +42,8 @@ export const defaultToolPreferences: ToolPreferences = {
   trackPageSize: 50,
   showMissingAlbums: true,
   coverSize: 150,
+  albumAlphabetThreshold: 1000,
+  artistAlphabetThreshold: 200,
   coverSizes: {},
 };
 /** Cover rails use bounded pixel steps; only catalogue sections may override the default. */
@@ -90,6 +94,14 @@ function validate(raw: unknown): ToolPreferences {
       artistView === "editorial"
     ) ||
     !validAnalysisSections(row.analysisSections === undefined ? [] : row.analysisSections) ||
+    (row.albumAlphabetThreshold !== undefined &&
+      (!Number.isInteger(row.albumAlphabetThreshold) ||
+        row.albumAlphabetThreshold < 0 ||
+        row.albumAlphabetThreshold > 1000000)) ||
+    (row.artistAlphabetThreshold !== undefined &&
+      (!Number.isInteger(row.artistAlphabetThreshold) ||
+        row.artistAlphabetThreshold < 0 ||
+        row.artistAlphabetThreshold > 1000000)) ||
     !validCoverSize(row.coverSize === undefined ? 150 : row.coverSize) ||
     !validCoverOverrides(row.coverSizes === undefined ? {} : row.coverSizes) ||
     !Number.isInteger(row.threads) ||
@@ -106,6 +118,8 @@ function validate(raw: unknown): ToolPreferences {
     analysisSections: row.analysisSections === undefined ? [] : row.analysisSections,
     artistView: artistView === "editorial" ? "editorial" : "discography",
     coverSize: row.coverSize === undefined ? 150 : row.coverSize,
+    albumAlphabetThreshold: row.albumAlphabetThreshold ?? 1000,
+    artistAlphabetThreshold: row.artistAlphabetThreshold ?? 200,
     coverSizes: row.coverSizes === undefined ? {} : row.coverSizes,
     discogs: row.discogs === undefined ? false : row.discogs,
     discography: row.discography === undefined ? false : row.discography,

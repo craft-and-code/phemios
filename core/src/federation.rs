@@ -140,8 +140,12 @@ pub fn request_origin(
         .map(resolve)
         .transpose()?
         .map_or(fallback, |value| value.0);
-    for key in ["ref", "reference", "track"] {
+    for key in ["ref", "reference", "track", "artist"] {
         if let Some(reference) = query.get_mut(key) {
+            // Album browsing may use a literal artist name instead of an identity.
+            if key == "artist" && !reference.starts_with("artist:") {
+                continue;
+            }
             let (owner, raw) = resolve(reference)?;
             if owner != origin {
                 return Err("Origines incompatibles.".into());

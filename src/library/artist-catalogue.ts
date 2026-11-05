@@ -33,11 +33,18 @@ export function artistDiscography(
 ) {
   const catalogue = artistCatalogue(artist, albums);
   const showMissing = showMissingAlbums && !catalogue.credited;
+  const selected = catalogue.featured.filter(
+    (album) => !category || (album.releaseCategory ?? "unknown") === category,
+  );
   return {
     ...catalogue,
-    selected: catalogue.featured.filter(
-      (album) => !category || (album.releaseCategory ?? "unknown") === category,
-    ),
+    selected,
+    editions: catalogue.credited
+      ? selected
+      : selected.filter((album) => album.releaseCategory !== "live"),
+    concerts: catalogue.credited
+      ? []
+      : selected.filter((album) => album.releaseCategory === "live"),
     showMissing,
     missing: showMissing
       ? missing.filter((row) => !row.set_aside && row.artist === artist.reference)

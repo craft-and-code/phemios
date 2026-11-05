@@ -204,3 +204,32 @@ it("keeps discography downloads opt-in while migrating and saving the independen
   ).toThrow();
   expect(storage.getItem()).toBe(retained);
 });
+
+it("migrates the album alphabet threshold and refuses invalid limits without changing stored settings", () => {
+  const storage = store();
+  expect(readToolPreferences(storage).albumAlphabetThreshold).toBe(1000);
+  saveToolPreferences(storage, { albumAlphabetThreshold: 500 });
+  expect(readToolPreferences(storage).albumAlphabetThreshold).toBe(500);
+  saveToolPreferences(storage, { albumAlphabetThreshold: 0 });
+  for (const limit of [-1, 1.5, 1000001, NaN])
+    expect(() => saveToolPreferences(storage, { albumAlphabetThreshold: limit })).toThrow();
+  expect(readToolPreferences(storage).albumAlphabetThreshold).toBe(0);
+});
+
+it("retains a separate artist index threshold while migrating existing account settings", () => {
+  const storage = store();
+  expect(readToolPreferences(storage).artistAlphabetThreshold).toBe(200);
+  saveToolPreferences(storage, { albumAlphabetThreshold: 4000, artistAlphabetThreshold: 50 });
+  expect(readToolPreferences(storage)).toMatchObject({
+    albumAlphabetThreshold: 4000,
+    artistAlphabetThreshold: 50,
+  });
+  for (const value of [-1, 0.5, 1000001, NaN])
+    expect(() => saveToolPreferences(storage, { artistAlphabetThreshold: value })).toThrow();
+  saveToolPreferences(storage, { artistAlphabetThreshold: 0 });
+  expect(readToolPreferences(storage).albumAlphabetThreshold).toBe(4000);
+  const old = JSON.parse(storage.getItem()!);
+  delete old.artistAlphabetThreshold;
+  storage.setItem("phemios.tools.v1", JSON.stringify(old));
+  expect(readToolPreferences(storage).artistAlphabetThreshold).toBe(200);
+});

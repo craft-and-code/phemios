@@ -4,8 +4,10 @@ import { Show, type JSX } from "solid-js";
 /** Shared catalog markup keeps cover actions beside, never inside, the navigation link. */
 export function AlbumCardView(props: {
   href: string;
+  reference?: string;
   title: string;
   heading?: JSX.Element;
+  details?: JSX.Element;
   year: string | number;
   discCount?: number | undefined;
   releaseCategory?: ReleaseCategory | undefined;
@@ -16,7 +18,7 @@ export function AlbumCardView(props: {
   actions: JSX.Element;
 }) {
   return (
-    <article class="album-card">
+    <article class="album-card" data-album-reference={props.reference}>
       <Show when={props.heading}>
         <div class="album-card-heading">{props.heading}</div>
       </Show>
@@ -59,6 +61,7 @@ export function AlbumCardView(props: {
           )}
         </Show>
       </a>
+      {props.details}
     </article>
   );
 }

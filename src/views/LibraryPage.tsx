@@ -1,3 +1,7 @@
+import { scrollToAlbum } from "../library/alphabet";
+import { AlphabetRail } from "../components/AlphabetRail";
+import { albumInitial, alphabetVisible, albumAlphabetTitle } from "../library/alphabet";
+import { createToolPreferences } from "../library/tool-preferences";
 import { catalogAlbumsForView } from "../library/filtering";
 import { webEnabled } from "../web/runtime";
 import { composerAlbumOrder, composerAlbumNames } from "../library/composers";
@@ -97,18 +101,43 @@ export function LibraryPage(props: LibraryPageProps) {
       ? composerAlbumNames(library.albums(), library.artists(), props.filters.composers)
       : undefined,
   );
+  const catalogueAlbums = createMemo(() => catalogAlbumsForView(baseAlbums(), props.section));
   const albums = createMemo(() => {
-    const matched = filterAlbums(
-      catalogAlbumsForView(baseAlbums(), props.section),
-      library.artists(),
-      props.filters,
-      props.now,
-    );
+    const matched = filterAlbums(catalogueAlbums(), library.artists(), props.filters, props.now);
     return props.section === "composers"
       ? composerAlbumOrder(matched, library.artists(), props.filters.composers, props.reverse)
       : [...matched].sort((a, b) => compare(a.title, b.title));
   });
   const artistView = () => artistCatalog(props.section);
+  const tools = createToolPreferences();
+  let results: HTMLDivElement | undefined;
+  const hasAlphabet = () =>
+    alphabetVisible(
+      props.section === "artists" ? principals().length : baseAlbums().length,
+      props.section === "artists"
+        ? tools.value().artistAlphabetThreshold
+        : tools.value().albumAlphabetThreshold,
+      !!props.coverFlow,
+      props.section,
+    );
+  const alphabetTitle = (album: Album) => albumAlphabetTitle(props.section, album, composerNames());
+  const jump = (letter: string) => {
+    if (props.section === "artists") {
+      const artist = artists().find((row) => albumInitial(row.name) === letter);
+      const node = Array.from(
+        results?.querySelectorAll<HTMLElement>("[data-artist-reference]") ?? [],
+      ).find((node) => node.dataset.artistReference === artist?.reference);
+      if (node) scrollToAlbum(node);
+      return;
+    }
+    const album = albums().find((row) => albumInitial(alphabetTitle(row)) === letter);
+    if (!album) return;
+    const node = Array.from(
+      results?.querySelectorAll<HTMLElement>("[data-album-reference]") ?? [],
+    ).find((node) => node.dataset.albumReference === album.reference);
+    if (node) scrollToAlbum(node);
+  };
+
   return (
     <section
       class="page library-page"
@@ -119,12 +148,40 @@ export function LibraryPage(props: LibraryPageProps) {
       }}
       aria-label={props.label ?? t("Catalogue")}
     >
-      <div classList={{ "country-layout": props.section === "countries" }}>
+      <div
+        classList={{
+          "country-layout": props.section === "countries",
+          "album-alphabet-layout": hasAlphabet(),
+        }}
+      >
+        <Show when={hasAlphabet()}>
+          <AlphabetRail
+            content={() => results}
+            label={
+              props.section === "artists"
+                ? t("Index alphabétique des artistes")
+                : props.section === "composers"
+                  ? t("Index alphabétique des compositeurs")
+                  : t("Index alphabétique des albums")
+            }
+            available={[
+              ...new Set(
+                props.section === "artists"
+                  ? artists().map((row) => albumInitial(row.name))
+                  : albums().map((row) => albumInitial(alphabetTitle(row))),
+              ),
+            ]}
+            onSelect={jump}
+          />
+        </Show>
         <Show when={props.section === "countries"}>
           <CountryExplorer artists={principals()} selected={countries()} onSelect={setCountry} />
         </Show>
         <div
           class="library-results"
+          ref={(element) => {
+            results = element;
+          }}
           data-navigation-scroll={
             props.section === "artists" && props.artistView === "discography" ? "" : undefined
           }
@@ -182,11 +239,7 @@ export function LibraryPage(props: LibraryPageProps) {
                   unplayed={unplayed}
                   position={props.coverPosition}
                   reverse={props.reverse}
-                  alphabetTitle={
-                    props.section === "composers"
-                      ? (album) => composerNames()?.get(album.reference) ?? ""
-                      : undefined
-                  }
+                  alphabetTitle={alphabetTitle}
                   caption={
                     props.section === "composers"
                       ? (album) =>

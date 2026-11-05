@@ -2290,3 +2290,23 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   white-space: nowrap;
   grid-column: 1 / -1;
 }
+
+.artist-contribution-tracks {
+  min-width: 0;
+  font-size: var(--font-size-sm, 12px);
+  margin-top: 8px;
+}
+.artist-contribution-tracks summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.artist-contribution-tracks :is(ul, p) {
+  margin-block: 8px 0;
+}
+.artist-contribution-tracks ul {
+  padding-left: 18px;
+}
+.artist-contribution-tracks li {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}

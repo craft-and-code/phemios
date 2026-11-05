@@ -5,10 +5,16 @@ import { AlbumCount } from "./AlbumCount";
 /** Present existing credits and compilation facts; the host retains catalogue/playback ownership. */
 export function ArtistContributions(props: {
   participations: readonly Album[];
+  concerts?: readonly Album[];
   compilations: readonly Album[];
   artists: readonly Artist[];
   filters?: JSX.Element;
-  children: (albums: readonly Album[], heading?: (album: Album) => JSX.Element) => JSX.Element;
+  tracks?: (album: Album) => JSX.Element;
+  children: (
+    albums: readonly Album[],
+    heading?: (album: Album) => JSX.Element,
+    details?: (album: Album) => JSX.Element,
+  ) => JSX.Element;
 }) {
   const artists = createMemo(
     () => new Map(props.artists.map((artist) => [artist.reference, artist])),
@@ -31,6 +37,17 @@ export function ArtistContributions(props: {
   );
   return (
     <div class="artist-contributions">
+      <Show when={props.concerts?.length}>
+        <section class="artist-concerts">
+          <div class="section-heading">
+            <h2>{t(props.concerts?.length === 1 ? "Concert" : "Concerts")}</h2>
+            <span>
+              <AlbumCount value={props.concerts!.length} />
+            </span>
+          </div>
+          {props.children(props.concerts!)}
+        </section>
+      </Show>
       <Show when={props.participations.length || props.filters}>
         <section class="artist-participations">
           <div class="section-heading">
@@ -40,7 +57,7 @@ export function ArtistContributions(props: {
             </span>
           </div>
           {props.filters}
-          {props.children(props.participations, heading)}
+          {props.children(props.participations, heading, props.tracks)}
         </section>
       </Show>
       <Show when={props.compilations.length}>
