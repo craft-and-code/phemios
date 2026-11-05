@@ -30,3 +30,8 @@ it("lets floating words be hidden and restored independently of ordinary lyrics"
   expect(playbackWords("sphere", false, true)).toBe(false);
   expect(playbackWords("sphere", true, false)).toBe(true);
 });
+
+it("keeps the cover presentation mutually exclusive with decorative and lyric layers", () => {
+  expect(playbackLayers("cover", true, true)).toEqual({ canvas: false, frequencies: false });
+  expect(playbackWords("cover", true, true)).toBe(false);
+});

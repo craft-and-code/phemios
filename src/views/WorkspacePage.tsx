@@ -51,6 +51,7 @@ export function WorkspacePage(props: {
   query: string;
   compact: boolean;
   onHomeGenre?: (genre: string) => void;
+  onYear: (year: number) => void;
   onStatisticsBrowse: Parameters<typeof StatisticsPage>[0]["onBrowse"];
 }) {
   const library = useLibrary();
@@ -90,7 +91,7 @@ export function WorkspacePage(props: {
           <PlaylistsPage query={props.query} />
         </Match>
         <Match when={props.section === "playback"}>
-          <PlaybackPage />
+          <PlaybackPage onYear={props.onYear} />
         </Match>
         <Match when={props.section === "moods"}>
           <MoodsPage query={props.query} />

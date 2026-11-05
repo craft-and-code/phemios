@@ -2,16 +2,16 @@ import { For } from "solid-js";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
 import { LyricsIcon } from "./LyricsIcon";
-import type { Scene } from "../visualizer/particles";
+import type { PlaybackPresentation } from "../visualizer/layers";
 /** Overlay controls leave scene geometry unchanged; one frequency action cycles all band modes. */
 export function PlaybackVisualControls(props: {
-  scene: Scene;
+  scene: PlaybackPresentation;
   lyricsVisible: boolean;
   synced: boolean | undefined;
   spectrum: boolean;
   barStyle: "gradient" | "terminal";
   bandsAvailable: boolean;
-  onScene: (scene: Scene) => void;
+  onScene: (scene: PlaybackPresentation) => void;
   onLyrics: () => void;
   onBands: () => void;
 }) {
@@ -25,6 +25,7 @@ export function PlaybackVisualControls(props: {
     <div class="scene-controls">
       <For
         each={[
+          { id: "cover" as const, icon: "disc", label: t("Pochette et détails de lecture") },
           { id: "floating" as const, icon: "sparkles", label: t("Paroles flottantes") },
           { id: "sphere" as const, icon: "globe", label: t("Sphère") },
           { id: "waves" as const, icon: "wave", label: t("Vagues") },

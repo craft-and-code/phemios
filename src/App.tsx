@@ -812,6 +812,7 @@ function AppContent() {
                                 when={section() === "tags"}
                                 fallback={
                                   <WorkspacePage
+                                    onYear={browseAlbumYear}
                                     collectionMenu={collectionTarget()}
                                     collectionRead={collectionRead}
                                     albumCatalog={albumCatalog}

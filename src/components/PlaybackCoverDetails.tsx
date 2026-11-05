@@ -1,0 +1,199 @@
+import {
+  createSignal,
+  createEffect,
+  createMemo,
+  Index,
+  Show,
+  onCleanup,
+  onMount,
+  type JSX,
+} from "solid-js";
+import { ChannelMeters } from "./ChannelMeters";
+import { Feedback } from "./Feedback";
+import { pointerCoverTilt, audioCoverScale } from "../visualizer/cover-tilt";
+import { t } from "../i18n";
+import "./PlaybackCoverDetails.css";
+/** Props-only immersive cover, sourced facts and real callback meters; motion is optional. */
+export function PlaybackCoverDetails(props: {
+  reference: string;
+  title: string;
+  artist: string;
+  album: string;
+  artwork: JSX.Element;
+  facts: readonly { label: string; value: JSX.Element }[];
+  credits: readonly { reference: string; name: string; role: string }[];
+  levels: readonly number[];
+  mono: boolean;
+  metersAvailable: boolean;
+  playing: boolean;
+  clipping?: boolean;
+  effects: readonly string[];
+  loading?: boolean;
+  error?: string;
+}) {
+  const [tilt, setTilt] = createSignal({ x: 0, y: 0 });
+  const track = createMemo(() => props.reference);
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let hovering = false;
+  let alive = true,
+    listening = false,
+    permissionAsked = false;
+  let baseline: { beta: number; gamma: number } | undefined;
+  const orientation = (event: DeviceOrientationEvent) => {
+    if (
+      hovering ||
+      reduced.matches ||
+      event.beta === null ||
+      event.gamma === null ||
+      !Number.isFinite(event.beta) ||
+      !Number.isFinite(event.gamma)
+    )
+      return;
+    baseline ??= { beta: event.beta, gamma: event.gamma };
+    setTilt({
+      x: Math.max(-12, Math.min(12, (event.beta - baseline.beta) * 0.5)),
+      y: Math.max(-12, Math.min(12, (event.gamma - baseline.gamma) * 0.5)),
+    });
+  };
+  async function enableMotion(gesture = false) {
+    if (!alive || listening || reduced.matches) return;
+    const type = window.DeviceOrientationEvent as
+      (typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> }) | undefined;
+    if (!type) return;
+    try {
+      if (type.requestPermission) {
+        if (gesture && permissionAsked) return;
+        if (gesture) permissionAsked = true;
+        if ((await type.requestPermission()) !== "granted") {
+          permissionAsked = true;
+          return;
+        }
+      }
+      if (!alive || reduced.matches) return;
+      window.addEventListener("deviceorientation", orientation);
+      listening = true;
+    } catch {
+      /* Optional sensor refusal leaves pointer motion available without a warning panel. */
+    }
+  }
+  createEffect(() => {
+    void track();
+    baseline = undefined;
+    setTilt({ x: 0, y: 0 });
+  });
+  const accessibility = () => {
+    if (reduced.matches) {
+      window.removeEventListener("deviceorientation", orientation);
+      listening = false;
+      setTilt({ x: 0, y: 0 });
+    } else void enableMotion();
+  };
+  onMount(() => {
+    const move = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" || reduced.matches) return;
+      hovering = true;
+      setTilt(
+        pointerCoverTilt(event.clientX, event.clientY, window.innerWidth, window.innerHeight),
+      );
+    };
+    const leave = () => {
+      hovering = false;
+      setTilt({ x: 0, y: 0 });
+    };
+    const activate = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") hovering = false;
+      void enableMotion(true);
+    };
+    window.addEventListener("pointermove", move, { passive: true, capture: true });
+    document.documentElement.addEventListener("pointerleave", leave);
+    window.addEventListener("blur", leave);
+    window.addEventListener("pointerdown", activate, { passive: true, capture: true });
+    onCleanup(() => {
+      window.removeEventListener("pointermove", move, true);
+      document.documentElement.removeEventListener("pointerleave", leave);
+      window.removeEventListener("blur", leave);
+      window.removeEventListener("pointerdown", activate, true);
+    });
+    void enableMotion();
+    reduced.addEventListener("change", accessibility);
+  });
+  onCleanup(() => {
+    alive = false;
+    window.removeEventListener("deviceorientation", orientation);
+    reduced.removeEventListener("change", accessibility);
+  });
+  return (
+    <div class="playback-cover-host">
+      <div class="playback-cover-details">
+        <div class="playback-cover-left">
+          <div class="playback-cover-artwork-area">
+            <div class="playback-cover-perspective">
+              <div
+                class="playback-large-cover"
+                style={{
+                  transform: `rotateX(${tilt().x}deg) rotateY(${tilt().y}deg)`,
+                }}
+              >
+                <div
+                  class="playback-cover-pulse"
+                  style={{
+                    transform: `scale(${audioCoverScale(props.levels, props.playing && props.metersAvailable && !reduced.matches)})`,
+                  }}
+                >
+                  {props.artwork}
+                </div>
+              </div>
+            </div>
+          </div>
+          <ChannelMeters
+            levels={props.levels}
+            mono={props.mono}
+            available={props.metersAvailable}
+            clipping={props.clipping ?? false}
+          />
+        </div>
+        <section class="playback-cover-information">
+          <small>{t("EN ÉCOUTE")}</small>
+          <h1>{props.title}</h1>
+          <h2>{props.artist}</h2>
+          <p class="playback-cover-album">{props.album}</p>
+          <Show when={props.loading}>
+            <p role="status">{t("Chargement des informations…")}</p>
+          </Show>
+          <Feedback error message={props.error ?? ""} />
+          <dl class="playback-signal-facts">
+            <Index each={props.facts}>
+              {(fact) => (
+                <div>
+                  <dt>{fact().label}</dt>
+                  <dd>{fact().value}</dd>
+                </div>
+              )}
+            </Index>
+          </dl>
+          <Show when={props.effects.length}>
+            <h3>{t("Traitements et profil DSP")}</h3>
+            <ul class="playback-effect-list">
+              <Index each={props.effects}>{(effect) => <li>{effect()}</li>}</Index>
+            </ul>
+          </Show>
+          <Show when={props.credits.length}>
+            <h3>{t("Crédits")}</h3>
+            <ul class="playback-credits">
+              <Index each={props.credits}>
+                {(credit) => (
+                  <li>
+                    <a href={`#/artist/${encodeURIComponent(credit().reference)}`}>
+                      {credit().name}
+                    </a>
+                    <span>{credit().role}</span>
+                  </li>
+                )}
+              </Index>
+            </ul>
+          </Show>
+        </section>
+      </div>
+    </div>
+  );
+}

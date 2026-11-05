@@ -1,3 +1,4 @@
+import { PlaybackDetails } from "../components/PlaybackDetails";
 import { PlaybackViewActions } from "../components/PlaybackViewActions";
 import { useViewSession } from "../navigation/ViewSession";
 import { Feedback } from "../components/Feedback";
@@ -13,16 +14,21 @@ import { useLibrary } from "../library/context";
 import { createTrackLyrics } from "../library/track-lyrics";
 import { announceSetting } from "../library/saved-settings";
 import { currentLyricText, activeLyricTime } from "../library/lyrics";
-import { playbackLayers, playbackWords, nextFrequencyMode } from "../visualizer/layers";
+import {
+  playbackLayers,
+  playbackWords,
+  nextFrequencyMode,
+  parsePlaybackPresentation,
+} from "../visualizer/layers";
 import { FrequencyBars } from "../components/FrequencyBars";
 import { PlaybackLyrics } from "../components/PlaybackLyrics";
 import { PlaybackQueue } from "../components/PlaybackQueue";
 import { AudioScene } from "../components/AudioScene";
 import { EmptyState } from "../components/EmptyState";
 import { Artwork } from "../components/Artwork";
-import type { Scene } from "../visualizer/particles";
+import type { PlaybackPresentation } from "../visualizer/layers";
 /** Optional playback workspace; the queue and visuals use the same native clock as the footer. */
-export function PlaybackPage() {
+export function PlaybackPage(props: { onYear: (year: number) => void }) {
   const library = useLibrary(),
     player = library.player,
     [expanded, setExpanded] = createSignal(false),
@@ -31,7 +37,7 @@ export function PlaybackPage() {
     [ordinaryLyrics, setOrdinaryLyrics] = useViewSession().control("ordinaryLyrics"),
     [floatingLyrics, setFloatingLyrics] = useViewSession().control("floatingLyrics"),
     [barStyle, setBarStyle] = createSignal<"gradient" | "terminal">("gradient"),
-    [scene, setScene] = createSignal<Scene>("sphere"),
+    [scene, setScene] = createSignal<PlaybackPresentation>("sphere"),
     [error, setError] = createSignal("");
   onMount(() => {
     const toggleQueue = () => setQueue((value) => !value);
@@ -68,10 +74,9 @@ export function PlaybackPage() {
         }
         const raw = interfacePreferences.getItem("phemios.visualizer");
         if (raw) {
-          const value = JSON.parse(raw);
-          if (!["off", "sphere", "waves", "landscape", "floating", "dust"].includes(value))
-            throw new Error(t("Préférences invalides."));
-          setScene(value === "dust" ? "sphere" : value);
+          const value = parsePlaybackPresentation(JSON.parse(raw));
+          if (value === undefined) throw new Error(t("Préférences invalides."));
+          setScene(value);
         }
       } catch (failure) {
         setError(String(failure));
@@ -101,7 +106,9 @@ export function PlaybackPage() {
   );
   const active = () =>
     !!player.current() && ["playing", "paused", "connecting"].includes(player.state().status);
-  function choose(value: Scene) {
+  const visualScene = () =>
+    scene() === "cover" ? "off" : (scene() as Exclude<PlaybackPresentation, "cover">);
+  function choose(value: PlaybackPresentation) {
     try {
       interfacePreferences.setItem("phemios.visualizer", JSON.stringify(value));
       announceSetting("phemios.visualizer", JSON.stringify(value));
@@ -110,6 +117,40 @@ export function PlaybackPage() {
     } catch (failure) {
       setError(String(failure));
     }
+  }
+  function visualControls() {
+    return (
+      <PlaybackVisualControls
+        scene={scene()}
+        lyricsVisible={playbackWords(visualScene(), ordinaryLyrics(), floatingLyrics())}
+        synced={lyrics()?.synced}
+        spectrum={spectrum()}
+        barStyle={barStyle()}
+        bandsAvailable={
+          !!player.state().spectrum_hz?.length && player.state().device !== "@hqplayer"
+        }
+        onScene={choose}
+        onLyrics={() =>
+          scene() === "floating"
+            ? setFloatingLyrics(!floatingLyrics())
+            : setOrdinaryLyrics(!ordinaryLyrics())
+        }
+        onBands={() => {
+          try {
+            const next = nextFrequencyMode(spectrum(), barStyle());
+            interfacePreferences.setItem("phemios.spectrum-style", JSON.stringify(next.style));
+            interfacePreferences.setItem("phemios.spectrum", JSON.stringify(next.visible));
+            announceSetting("phemios.spectrum-style", JSON.stringify(next.style));
+            announceSetting("phemios.spectrum", JSON.stringify(next.visible));
+            setBarStyle(next.style);
+            setSpectrum(next.visible);
+            setError("");
+          } catch (failure) {
+            setError(String(failure));
+          }
+        }}
+      />
+    );
   }
   return (
     <section
@@ -132,136 +173,124 @@ export function PlaybackPage() {
           }
         >
           <div class="playback-stage">
-            <header class="playback-view-header">
-              <Show when={player.current()?.album}>
-                {(album) => (
-                  <a href={`#/album/${encodeURIComponent(album().reference)}`}>
-                    <Artwork album={album()} thumbnail />
-                  </a>
-                )}
-              </Show>
-              <div>
-                <h1>
-                  <a
-                    href={
-                      cdReference(player.current()?.reference ?? "")
-                        ? "#/cd"
-                        : `#/track/${encodeURIComponent(player.current()?.reference ?? "")}`
-                    }
-                  >
-                    {player.current()?.title}
-                  </a>
-                </h1>
-                <p>
-                  <Show when={player.current()?.album?.artist} fallback={player.current()?.artist}>
-                    {(artist) => (
-                      <a href={`#/artist/${encodeURIComponent(artist())}`}>
-                        {player.current()?.artist}
-                      </a>
-                    )}
+            {visualControls()}
+            <Show
+              when={scene() === "cover"}
+              fallback={
+                <>
+                  <header class="playback-view-header">
+                    <Show when={player.current()?.album}>
+                      {(album) => (
+                        <a href={`#/album/${encodeURIComponent(album().reference)}`}>
+                          <Artwork album={album()} thumbnail />
+                        </a>
+                      )}
+                    </Show>
+                    <div>
+                      <h1>
+                        <a
+                          href={
+                            cdReference(player.current()?.reference ?? "")
+                              ? "#/cd"
+                              : `#/track/${encodeURIComponent(player.current()?.reference ?? "")}`
+                          }
+                        >
+                          {player.current()?.title}
+                        </a>
+                      </h1>
+                      <p>
+                        <Show
+                          when={player.current()?.album?.artist}
+                          fallback={player.current()?.artist}
+                        >
+                          {(artist) => (
+                            <a href={`#/artist/${encodeURIComponent(artist())}`}>
+                              {player.current()?.artist}
+                            </a>
+                          )}
+                        </Show>
+                      </p>
+                    </div>
+                  </header>
+                  <div class="playback-visuals">
+                    <Show
+                      when={
+                        playbackLayers(
+                          visualScene(),
+                          spectrum(),
+                          !!player.state().spectrum_hz?.length,
+                        ).frequencies
+                      }
+                    >
+                      <FrequencyBars
+                        levels={player.state().spectrum ?? []}
+                        frequencies={player.state().spectrum_hz ?? []}
+                        rate={player.state().sample_rate}
+                        style={barStyle()}
+                        position={player.seekPosition()}
+                        reference={player.current()?.reference ?? ""}
+                        playing={player.state().status === "playing"}
+                      />
+                    </Show>
+                    <Show when={scene() !== "off"}>
+                      <AudioScene
+                        scene={visualScene()}
+                        playing={player.state().status === "playing"}
+                        levels={player.state().levels}
+                      />
+                    </Show>
+                    <Show
+                      when={
+                        plain().length &&
+                        playbackWords(visualScene(), ordinaryLyrics(), floatingLyrics())
+                      }
+                    >
+                      <UntimedLyricsControls
+                        index={phrase()}
+                        total={plain().length}
+                        previous={manual.previous}
+                        next={manual.next}
+                      />
+                    </Show>
+                    <PlaybackLyrics
+                      audio={{
+                        levels: player.state().spectrum ?? [],
+                        frequencies: player.state().spectrum_hz ?? [],
+                        position: player.state().position_ms,
+                        reference: player.state().reference,
+                      }}
+                      playing={player.state().status === "playing"}
+                      hidden={!playbackWords(visualScene(), ordinaryLyrics(), floatingLyrics())}
+                      floating={scene() === "floating"}
+                      typography={{
+                        track: player.current()?.reference ?? "",
+                        phase: lyricAct(
+                          lyrics()?.synced === false
+                            ? phrase()
+                            : cueTimes().indexOf(
+                                activeLyricTime(lyrics(), player.seekPosition()) ?? -1,
+                              ),
+                          lyrics()?.synced === false ? plain().length : cueTimes().length,
+                        ),
+                      }}
+                      cue={`${player.current()?.reference}:${lyrics()?.synced === false ? phrase() : activeLyricTime(lyrics(), player.seekPosition())}`}
+                      text={
+                        lyrics()?.synced === false
+                          ? (plain()[phrase()] ?? "")
+                          : currentLyricText(lyrics(), player.seekPosition())
+                      }
+                    />
+                  </div>
+                  <Show when={error()}>
+                    <Feedback error persistent message={error()} />
                   </Show>
-                </p>
-              </div>
-            </header>
-            <div class="playback-visuals">
-              <PlaybackVisualControls
-                scene={scene()}
-                lyricsVisible={playbackWords(scene(), ordinaryLyrics(), floatingLyrics())}
-                synced={lyrics()?.synced}
-                spectrum={spectrum()}
-                barStyle={barStyle()}
-                bandsAvailable={
-                  !!player.state().spectrum_hz?.length && player.state().device !== "@hqplayer"
-                }
-                onScene={choose}
-                onLyrics={() =>
-                  scene() === "floating"
-                    ? setFloatingLyrics(!floatingLyrics())
-                    : setOrdinaryLyrics(!ordinaryLyrics())
-                }
-                onBands={() => {
-                  try {
-                    const next = nextFrequencyMode(spectrum(), barStyle());
-                    interfacePreferences.setItem(
-                      "phemios.spectrum-style",
-                      JSON.stringify(next.style),
-                    );
-                    interfacePreferences.setItem("phemios.spectrum", JSON.stringify(next.visible));
-                    announceSetting("phemios.spectrum-style", JSON.stringify(next.style));
-                    announceSetting("phemios.spectrum", JSON.stringify(next.visible));
-                    setBarStyle(next.style);
-                    setSpectrum(next.visible);
-                    setError("");
-                  } catch (failure) {
-                    setError(String(failure));
-                  }
-                }}
-              />
-              <Show
-                when={
-                  playbackLayers(scene(), spectrum(), !!player.state().spectrum_hz?.length)
-                    .frequencies
-                }
-              >
-                <FrequencyBars
-                  levels={player.state().spectrum ?? []}
-                  frequencies={player.state().spectrum_hz ?? []}
-                  rate={player.state().sample_rate}
-                  style={barStyle()}
-                  position={player.seekPosition()}
-                  reference={player.current()?.reference ?? ""}
-                  playing={player.state().status === "playing"}
-                />
-              </Show>
-              <Show when={scene() !== "off"}>
-                <AudioScene
-                  scene={scene()}
-                  playing={player.state().status === "playing"}
-                  levels={player.state().levels}
-                />
-              </Show>
-              <Show
-                when={plain().length && playbackWords(scene(), ordinaryLyrics(), floatingLyrics())}
-              >
-                <UntimedLyricsControls
-                  index={phrase()}
-                  total={plain().length}
-                  previous={manual.previous}
-                  next={manual.next}
-                />
-              </Show>
-              <PlaybackLyrics
-                audio={{
-                  levels: player.state().spectrum ?? [],
-                  frequencies: player.state().spectrum_hz ?? [],
-                  position: player.state().position_ms,
-                  reference: player.state().reference,
-                }}
-                playing={player.state().status === "playing"}
-                hidden={!playbackWords(scene(), ordinaryLyrics(), floatingLyrics())}
-                floating={scene() === "floating"}
-                typography={{
-                  track: player.current()?.reference ?? "",
-                  phase: lyricAct(
-                    lyrics()?.synced === false
-                      ? phrase()
-                      : cueTimes().indexOf(activeLyricTime(lyrics(), player.seekPosition()) ?? -1),
-                    lyrics()?.synced === false ? plain().length : cueTimes().length,
-                  ),
-                }}
-                cue={`${player.current()?.reference}:${lyrics()?.synced === false ? phrase() : activeLyricTime(lyrics(), player.seekPosition())}`}
-                text={
-                  lyrics()?.synced === false
-                    ? (plain()[phrase()] ?? "")
-                    : currentLyricText(lyrics(), player.seekPosition())
-                }
-              />
-            </div>
-            <Show when={error()}>
-              <Feedback error persistent message={error()} />
-            </Show>
-            <Show when={words.error()}>
-              <Feedback error persistent message={words.error()} />
+                  <Show when={words.error()}>
+                    <Feedback error persistent message={words.error()} />
+                  </Show>
+                </>
+              }
+            >
+              <PlaybackDetails onYear={props.onYear} />
             </Show>
           </div>
         </Show>

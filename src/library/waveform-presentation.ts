@@ -6,19 +6,20 @@ export interface WaveformResult {
   waveform?: Waveform;
   error?: string;
 }
+/** A restored idle source has a displayable cursor; an empty or terminal player does not. */
+export function waveformReference(state: Pick<PlaybackState, "status" | "reference">): string {
+  return ["idle", "playing", "paused", "connecting"].includes(state.status) ? state.reference : "";
+}
 /** Separate immutable envelope geometry from clock/seek updates; never draw a previous track's data. */
 export function createWaveformPresentation(
   state: Accessor<PlaybackState>,
   latest: Accessor<WaveformResult | undefined>,
   draw = waveformPath,
 ) {
-  const reference = createMemo(() => {
-    const value = state();
-    return ["playing", "paused", "connecting"].includes(value.status) ? value.reference : "";
-  });
+  const reference = createMemo(() => waveformReference(state()));
   const current = createMemo(() => {
     const value = latest();
-    return value?.reference === reference() ? value : undefined;
+    return reference() && value?.reference === reference() ? value : undefined;
   });
   return createMemo(() => {
     const row = current();

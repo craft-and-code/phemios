@@ -46,6 +46,38 @@ it("keeps the resident drawing through seek buffering, pause and clock updates, 
     expect(view().path).not.toBe("");
     expect(draw).toHaveBeenCalledTimes(2);
     setState((s) => ({ ...s, status: "idle" }));
+    expect(view().path).not.toBe("");
+    setState((s) => ({ ...s, reference: "" }));
+    expect(view().path).toBe("");
+    dispose();
+  });
+});
+
+it("shows the matching restored envelope before playback without accepting a stale track", () => {
+  createRoot((dispose) => {
+    const state = () => ({
+      ...idlePlayback,
+      reference: "track:restored",
+      position_ms: 700,
+      duration_ms: 1000,
+    });
+    const [latest, setLatest] = createSignal<WaveformResult>({
+      reference: "track:restored",
+      waveform: {
+        reference: "track:restored",
+        duration_ms: 1000,
+        sample_rate: 8000,
+        bucket_frames: 4000,
+        peaks: [0.2, 0.8],
+      },
+    });
+    const view = createWaveformPresentation(state, latest);
+    expect(view().path).not.toBe("");
+    expect(view().duration_ms).toBe(1000);
+    setLatest({
+      reference: "track:other",
+      waveform: { ...latest().waveform!, reference: "track:other" },
+    });
     expect(view().path).toBe("");
     dispose();
   });

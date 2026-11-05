@@ -1,0 +1,400 @@
+import { PlaybackVisualControls } from "../../../src/components/PlaybackVisualControls";
+import { createSignal, onMount, onCleanup, Show } from "solid-js";
+import { PlaybackViewActions } from "../../../src/components/PlaybackViewActions";
+import { createJSXDecorator, type Meta, type StoryObj } from "storybook-solidjs-vite";
+import { expect, fireEvent, waitFor, userEvent, within } from "storybook/test";
+import { PlaybackCoverDetails } from "../../../src/components/PlaybackCoverDetails";
+const meta = {
+  title: "Media/PlaybackCoverDetails",
+  component: PlaybackCoverDetails,
+  args: {
+    reference: "track:fictional",
+    title: "Une lumière dans la nuit",
+    artist: "Ensemble Horizon",
+    album: "Les chemins du ciel",
+    artwork: (
+      <div
+        class="artwork"
+        style={{
+          background: "linear-gradient(140deg,#233c52,#685f82 55%,#c3d0a2)",
+          display: "grid",
+          "place-items": "center",
+          color: "white",
+          "font-size": "32px",
+        }}
+      >
+        HORIZON
+      </div>
+    ),
+    facts: [
+      {
+        label: "Année",
+        value: (
+          <a class="metadata-link" href="#/albums">
+            2024
+          </a>
+        ),
+      },
+      {
+        label: "Labels",
+        value: (
+          <a class="metadata-link" href="#/label/label%3Afictional">
+            Horizon Records
+          </a>
+        ),
+      },
+      { label: "Format source", value: "FLAC" },
+      { label: "Fréquence source", value: "96000 Hz" },
+      { label: "Précision source", value: "24 bits" },
+      { label: "Fréquence de sortie", value: "48000 Hz" },
+      { label: "Sortie", value: "Interface de test" },
+      { label: "Mode de lecture", value: "DSP" },
+    ],
+    credits: [
+      { reference: "artist:fictional", name: "Interprète de démonstration", role: "Piano" },
+    ],
+    levels: [0.25, 0.7, 0.12, 0.45],
+    mono: false,
+    metersAvailable: true,
+    playing: true,
+    effects: [
+      "Profil EQ · 6 bandes",
+      "Crossfeed casque · 30 %",
+      "Limiteur true peak · réduction 0.0 dB",
+    ],
+  },
+  parameters: {
+    docs: {
+      description: {
+        component:
+          "Production layout with fictional source facts and callback levels; no audio or physical device is simulated.",
+      },
+    },
+  },
+} satisfies Meta<typeof PlaybackCoverDetails>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+export const Stereo: Story = {
+  play: async ({ canvasElement, args }) => {
+    await document.fonts.ready;
+    const host = canvasElement.querySelector(".playback-cover-details")!;
+    const cover = canvasElement.querySelector(".playback-cover-perspective")!;
+    expect(cover.getBoundingClientRect().width).toBeGreaterThan(200);
+    expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth + 1);
+    expect(canvasElement.querySelectorAll('[role="meter"]').length).toBe(args.mono ? 1 : 2);
+    expect(within(canvasElement).getByRole("link", { name: "Horizon Records" })).toHaveAttribute(
+      "href",
+      "#/label/label%3Afictional",
+    );
+    const image = canvasElement.querySelector(".playback-large-cover")!.getBoundingClientRect();
+    expect(Math.abs(image.width - image.height)).toBeLessThan(2);
+    canvasElement.dataset.detailsChecked = "passed";
+  },
+};
+export const Mono: Story = { ...Stereo, args: { mono: true, levels: [0.3, 0.75, 0.3, 0.75] } };
+export const OriginalOutput: Story = {
+  args: {
+    metersAvailable: false,
+    effects: [],
+    facts: [{ label: "Mode de lecture", value: "PCM entier" }],
+  },
+};
+export const Narrow: Story = {
+  ...Stereo,
+  render: (args) => (
+    <div style={{ width: "400px", "max-width": "100%" }}>
+      <PlaybackCoverDetails {...args} />
+    </div>
+  ),
+};
+
+export const PlaybackHost: Story = {
+  render: (args) => {
+    const [scene, setScene] =
+      createSignal<import("../../../src/visualizer/layers").PlaybackPresentation>("cover");
+    return (
+      <section
+        class="playback-page"
+        data-playback-host-check
+        style={{ height: "680px", "max-width": "100%" }}
+      >
+        <style>{`.component-frame:has([data-playback-host-check]) { max-width: none; }`}</style>
+        <div class="playback-main">
+          <PlaybackViewActions
+            expanded={false}
+            queue={false}
+            onExpand={() => {}}
+            onQueue={() => {}}
+          />
+          <div class="playback-stage">
+            <PlaybackVisualControls
+              scene={scene()}
+              lyricsVisible={false}
+              synced={false}
+              spectrum={false}
+              barStyle="gradient"
+              bandsAvailable
+              onScene={setScene}
+              onLyrics={() => {}}
+              onBands={() => {}}
+            />
+            <Show
+              when={scene() === "cover"}
+              fallback={
+                <>
+                  <header class="playback-view-header">
+                    <h1>Ordinary presentation</h1>
+                  </header>
+                  <div class="playback-visuals" />
+                </>
+              }
+            >
+              <PlaybackCoverDetails {...args} />
+            </Show>
+          </div>
+        </div>
+      </section>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const toolbar = canvasElement.querySelector(".playback-view-actions")!.getBoundingClientRect();
+    const cover = canvasElement
+      .querySelector(".playback-cover-perspective")!
+      .getBoundingClientRect();
+    expect(toolbar.bottom).toBeLessThanOrEqual(cover.top);
+    const buttons = [...canvasElement.querySelectorAll(".scene-controls button")].map((button) =>
+      button.getBoundingClientRect(),
+    );
+    for (let i = 1; i < buttons.length; i++) {
+      expect(buttons[i]!.left).toBe(buttons[0]!.left);
+      expect(buttons[i]!.top).toBeGreaterThan(buttons[i - 1]!.bottom);
+    }
+    expect(
+      canvasElement.querySelector(
+        '.playback-view-actions [aria-label="Pochette et détails de lecture"]',
+      ),
+    ).toBeNull();
+    const host = canvasElement.querySelector(".playback-cover-host")!;
+    expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth + 1);
+    const stage = canvasElement.querySelector(".playback-stage")!.getBoundingClientRect();
+    const page = canvasElement.querySelector(".playback-page")!.getBoundingClientRect();
+    expect(host.getBoundingClientRect().bottom).toBeLessThanOrEqual(stage.bottom + 1);
+    expect(stage.bottom).toBeLessThanOrEqual(page.bottom);
+    const c = within(canvasElement);
+    const controls = canvasElement.querySelector(".scene-controls")!;
+    const before = controls.getBoundingClientRect();
+    await userEvent.click(c.getByRole("button", { name: /^Sphère$/ }));
+    expect(canvasElement.querySelector(".playback-cover-host")).toBeNull();
+    expect(c.getByRole("button", { name: /^Sphère$/ })).toHaveAttribute("aria-pressed", "true");
+    expect(controls.getBoundingClientRect().top).toBe(before.top);
+    expect(controls.getBoundingClientRect().left).toBe(before.left);
+    await userEvent.click(c.getByRole("button", { name: "Pochette et détails de lecture" }));
+    expect(canvasElement.querySelector(".playback-visuals")).toBeNull();
+    expect(controls.getBoundingClientRect().top).toBe(before.top);
+    expect(controls.getBoundingClientRect().left).toBe(before.left);
+    canvasElement.dataset.hostChecked = "passed";
+  },
+};
+
+export const ContinuousTelemetry: Story = {
+  render: (args) => {
+    const [tick, setTick] = createSignal(0);
+    onMount(() => {
+      const timer = setInterval(() => setTick((n) => n + 1), 16);
+      onCleanup(() => clearInterval(timer));
+    });
+    return (
+      <PlaybackCoverDetails
+        {...args}
+        reference={(tick(), args.reference)}
+        clipping={tick() % 2 === 0}
+        facts={(tick(), args.facts.map((row) => ({ ...row })))}
+        effects={(tick(), args.effects.slice())}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const cover = canvasElement.querySelector<HTMLElement>(".playback-cover-perspective")!;
+    const image = cover.querySelector<HTMLElement>(".playback-large-cover")!;
+    const fact = canvasElement.querySelector(".playback-signal-facts dd")!;
+    const rect = fact.getBoundingClientRect();
+    const initialTransform = image.style.transform;
+    fireEvent.pointerMove(document.body, {
+      pointerType: "mouse",
+      clientX: window.innerWidth * 0.2,
+      clientY: window.innerHeight * 0.2,
+    });
+    await waitFor(() => expect(image.style.transform).not.toBe(initialTransform));
+    const transform = image.style.transform;
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    expect(image.style.transform).toBe(transform);
+    expect(fact.isConnected).toBe(true);
+    const after = fact.getBoundingClientRect();
+    expect(after.x).toBe(rect.x);
+    expect(after.y).toBe(rect.y);
+    expect(
+      canvasElement.querySelector('[aria-label="Activer les mouvements de l’appareil"]'),
+    ).toBeNull();
+    canvasElement.dataset.telemetryChecked = "passed";
+  },
+};
+
+export const WideCredits: Story = {
+  render: (args) => (
+    <div data-wide-credit-check>
+      <style>{`.component-frame:has([data-wide-credit-check]) { max-width: none; }`}</style>
+      <PlaybackCoverDetails {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const info = canvasElement
+      .querySelector(".playback-cover-information")!
+      .getBoundingClientRect();
+    const frequency = canvasElement
+      .querySelector(".playback-signal-facts > div:nth-child(2) dd")!
+      .getBoundingClientRect();
+    const role = canvasElement.querySelector(".playback-credits li span")!.getBoundingClientRect();
+    expect(Math.abs(frequency.left - role.left)).toBeLessThan(1);
+    expect(info.width).toBeLessThanOrEqual(672);
+    canvasElement.dataset.creditsChecked = "passed";
+  },
+};
+
+export const NarrowHost: Story = {
+  ...PlaybackHost,
+  decorators: [
+    createJSXDecorator((Story) => (
+      <div style={{ width: "600px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    )),
+  ],
+};
+
+export const AudioReactiveMotion: Story = {
+  render: (args) => {
+    const [rms, setRms] = createSignal(0),
+      [playing, setPlaying] = createSignal(true);
+    return (
+      <>
+        <PlaybackCoverDetails {...args} levels={[rms(), 1, rms(), 1]} playing={playing()} />
+        <div class="component-controls">
+          <button
+            onClick={() => {
+              setPlaying(true);
+              setRms(0);
+            }}
+          >
+            Silence
+          </button>
+          <button
+            onClick={() => {
+              setPlaying(true);
+              setRms(1);
+            }}
+          >
+            Signal fort
+          </button>
+          <button onClick={() => setPlaying(false)}>Pause</button>
+        </div>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const pulse = canvasElement.querySelector<HTMLElement>(".playback-cover-pulse")!;
+    const scale = () => Number(/scale\(([^)]+)\)/.exec(pulse.style.transform)?.[1]);
+    const fact = canvasElement.querySelector(".playback-signal-facts")!;
+    const host = canvasElement.querySelector(".playback-cover-host")!;
+    const relative = () => ({
+      x: fact.getBoundingClientRect().x - host.getBoundingClientRect().x,
+      y: fact.getBoundingClientRect().y - host.getBoundingClientRect().y,
+    });
+    const before = relative();
+    expect(scale()).toBe(1);
+    await userEvent.click(c.getByRole("button", { name: "Signal fort" }));
+    expect(scale()).toBe(1.06);
+    expect(relative().x).toBe(before.x);
+    expect(relative().y).toBe(before.y);
+    await userEvent.click(c.getByRole("button", { name: /^Pause$/ }));
+    expect(scale()).toBe(1);
+    await userEvent.click(c.getByRole("button", { name: "Silence" }));
+    expect(scale()).toBe(1);
+    canvasElement.dataset.audioMotionChecked = "passed";
+  },
+};
+
+/** Match the real bounded main, including leaving the fixed fullscreen grid. */
+export const FullscreenRoundTrip: Story = {
+  render: (args) => {
+    const [expanded, setExpanded] = createSignal(false);
+    return (
+      <main data-cover-roundtrip style={{ height: "620px", width: "100%", overflow: "hidden" }}>
+        <style>{`.component-frame:has([data-cover-roundtrip]) { max-width: none; }`}</style>
+        <section class="playback-page" classList={{ "is-immersive": expanded() }}>
+          <div class="playback-main">
+            <PlaybackViewActions
+              expanded={expanded()}
+              queue={false}
+              onExpand={() => setExpanded(!expanded())}
+              onQueue={() => {}}
+            />
+            <div class="playback-stage">
+              <PlaybackCoverDetails {...args} />
+            </div>
+          </div>
+        </section>
+      </main>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const c = within(canvasElement);
+    const size = () =>
+      canvasElement.querySelector(".playback-cover-perspective")!.getBoundingClientRect();
+    const before = size();
+    const host = canvasElement.querySelector(".playback-cover-host")!;
+    const meters = canvasElement.querySelector(".channel-meters")!;
+    expect(meters.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      host.getBoundingClientRect().bottom,
+    );
+    for (let i = 0; i < 2; i++) {
+      await userEvent.click(
+        c.getByRole("button", { name: "Afficher la vue Lecture en plein écran" }),
+      );
+      await userEvent.click(
+        c.getByRole("button", { name: "Quitter le plein écran de la vue Lecture" }),
+      );
+      await waitFor(() => expect(Math.abs(size().width - before.width)).toBeLessThan(1));
+      expect(meters.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        host.getBoundingClientRect().bottom,
+      );
+    }
+    const cover = canvasElement.querySelector<HTMLElement>(".playback-large-cover")!;
+    fireEvent.pointerMove(window, {
+      pointerType: "mouse",
+      clientX: window.innerWidth / 2,
+      clientY: window.innerHeight / 2,
+    });
+    await new Promise(requestAnimationFrame);
+    const oldTransform = getComputedStyle(cover).transform;
+    fireEvent.pointerMove(window, { pointerType: "mouse", clientX: 0, clientY: 0 });
+    await new Promise(requestAnimationFrame);
+    expect(getComputedStyle(cover).transitionDuration).toBe("0s");
+    expect(getComputedStyle(cover).transform).not.toBe(oldTransform);
+    canvasElement.dataset.roundtripChecked = "passed";
+  },
+};
+
+export const NarrowFullscreenRoundTrip: Story = {
+  ...FullscreenRoundTrip,
+  decorators: [
+    (Story) => (
+      <div style={{ width: "600px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
+};

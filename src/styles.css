@@ -2594,6 +2594,7 @@ main:has(> .tracks-page) {
 }
 .playback-main {
   min-width: 0;
+  min-height: 0;
   position: relative;
   display: flex;
   flex-direction: column;

@@ -5,7 +5,7 @@ import { PlaybackVisualControls } from "../../../src/components/PlaybackVisualCo
 import { PlaybackLyrics } from "../../../src/components/PlaybackLyrics";
 import { FrequencyBars } from "../../../src/components/FrequencyBars";
 import { nextFrequencyMode, playbackWords } from "../../../src/visualizer/layers";
-import type { Scene } from "../../../src/visualizer/particles";
+import type { PlaybackPresentation } from "../../../src/visualizer/layers";
 import { t } from "../../../src/i18n";
 const meta = {
   title: "Media/PlaybackVisualControls",
@@ -22,7 +22,7 @@ const meta = {
     onBands: () => {},
   },
   render: (args) => {
-    const [scene, setScene] = createSignal<Scene>(args.scene),
+    const [scene, setScene] = createSignal<PlaybackPresentation>(args.scene),
       [floating, setFloating] = createSignal(true),
       [ordinary, setOrdinary] = createSignal(args.lyricsVisible),
       [bands, setBands] = createSignal<{ visible: boolean; style: "gradient" | "terminal" }>({

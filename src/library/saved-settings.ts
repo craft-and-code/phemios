@@ -1,3 +1,4 @@
+import { parsePlaybackPresentation } from "../visualizer/layers";
 import { errorMessage } from "./aede-availability";
 import { parseWindowPlacement } from "./window-placement-model";
 import { parseHomeSettings } from "../home/settings";
@@ -54,10 +55,7 @@ export function parseAccountSettings(raw: unknown): Record<string, unknown> {
         typeof value !== "boolean"
       )
         throw new Error(t("Préférences de compte invalides."));
-      if (
-        key === "phemios.visualizer" &&
-        !["off", "sphere", "waves", "landscape", "floating", "dust"].includes(String(value))
-      )
+      if (key === "phemios.visualizer" && parsePlaybackPresentation(value) === undefined)
         throw new Error(t("Préférences de compte invalides."));
       if (key === "phemios.spectrum-style" && !["gradient", "terminal"].includes(String(value)))
         throw new Error(t("Préférences de compte invalides."));
