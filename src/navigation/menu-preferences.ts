@@ -39,7 +39,7 @@ const headings = {
 export function menuHeading(id: Section): MenuItem {
   if (["moods", "favourites", "rated", "tags", "collections", "history", "playlists"].includes(id))
     return "heading:personal";
-  if (["radio", "podcasts", "cd", "concerts"].includes(id)) return "heading:sources";
+  if (["radio", "podcasts", "streaming", "cd", "concerts"].includes(id)) return "heading:sources";
   if (
     [
       "doctor",
@@ -213,6 +213,8 @@ function validate(raw: unknown): MenuPreferences {
       if (at >= 0) saved.splice(at + 1, 0, id);
     }
   }
+  if (!saved.includes("streaming") && saved.includes("podcasts"))
+    saved.splice(saved.indexOf("podcasts") + 1, 0, "streaming");
   if (!saved.includes("cd") && saved.includes("concerts"))
     saved.splice(saved.indexOf("concerts"), 0, "cd");
   if (!saved.includes("composers") && saved.includes("genres"))

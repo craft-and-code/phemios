@@ -101,3 +101,8 @@ it("opens box sets immediately before Compilations and shares the album completi
     sections.findIndex((row) => row.id === "compilations"),
   );
 });
+
+it("opens streaming in the musical sources group", () => {
+  expect(parseRoute("#/streaming")).toEqual({ kind: "section", section: "streaming" });
+  expect(sections.find((row) => row.id === "streaming")?.symbol).toBe("streaming");
+});

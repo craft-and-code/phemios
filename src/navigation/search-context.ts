@@ -8,6 +8,7 @@ export function searchContext(section?: Section) {
       "playback",
       "radio",
       "podcasts",
+      "streaming",
       "cd",
       "concerts",
       "players",

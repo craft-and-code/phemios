@@ -23,6 +23,7 @@ export type Section =
   | "collections"
   | "history"
   | "playlists"
+  | "streaming"
   | "podcasts"
   | "radio"
   | "doctor"
@@ -62,6 +63,7 @@ export const sections: readonly { id: Section; label: string; symbol: string }[]
   { id: "playlists", label: t("Listes de lecture"), symbol: "playlist" },
   { id: "radio", label: t("Radio"), symbol: "radio" },
   { id: "podcasts", label: t("Podcasts"), symbol: "podcast" },
+  { id: "streaming", label: t("Streaming"), symbol: "streaming" },
   { id: "cd", label: t("CD audio"), symbol: "cd" },
   { id: "concerts", label: t("Concerts"), symbol: "concerts" },
   { id: "relations", label: t("Relations"), symbol: "graph" },

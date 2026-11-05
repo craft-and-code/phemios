@@ -25,6 +25,7 @@ const MoodsPage = lazy(() =>
 );
 import { type Section } from "../navigation/routes";
 import { RatedPage } from "./RatedPage";
+import { StreamingPage } from "./StreamingPage";
 import { PodcastsPage } from "./PodcastsPage";
 import { RadioPage } from "./RadioPage";
 import { DoctorPage } from "./DoctorPage";
@@ -96,6 +97,9 @@ export function WorkspacePage(props: {
         </Match>
         <Match when={props.section === "rated"}>
           <RatedPage query={props.query} />
+        </Match>
+        <Match when={props.section === "streaming"}>
+          <StreamingPage />
         </Match>
         <Match when={props.section === "podcasts"}>
           <Show

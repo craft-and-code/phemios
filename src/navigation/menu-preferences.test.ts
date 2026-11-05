@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  menuHeading,
   readMenuPreferences,
   saveMenuPreferences,
   moveMenu,
@@ -12,17 +13,14 @@ import {
 } from "./menu-preferences";
 import { sections } from "./routes";
 const ids = sections.map((item) => item.id);
-it("shows all sections initially and appends newly available menus without losing a saved order", () => {
+it("shows all sections initially and inserts new menus without reordering saved sections", () => {
   expect(readMenuPreferences({ getItem: () => null })).toEqual({
     order: defaultMenuOrder(),
     hidden: [],
   });
   const saved = { version: 1, order: ["podcasts", "albums"], hidden: ["albums"] };
   const value = readMenuPreferences({ getItem: () => JSON.stringify(saved) });
-  expect(value.order.filter((id) => menuItem(id).kind === "section").slice(0, 2)).toEqual([
-    "podcasts",
-    "albums",
-  ]);
+  expect(value.order.filter((id) => saved.order.includes(id))).toEqual(["podcasts", "albums"]);
   expect(value.order.filter((id) => menuItem(id).kind === "section")).toHaveLength(ids.length);
   expect(value.hidden).toEqual(["albums"]);
 });
@@ -346,4 +344,17 @@ it("inserts Box sets before a saved Compilations entry without resetting custom 
   expect(relevant(readMenuPreferences({ getItem: () => JSON.stringify(reordered) }).order)).toEqual(
     ["genres", "compilations", "albums", "boxsets"],
   );
+});
+
+it("groups streaming with musical sources", () => {
+  expect(menuHeading("streaming")).toBe("heading:sources");
+});
+
+it("inserts Streaming beside Podcasts in an existing grouped menu", () => {
+  const order = defaultMenuOrder().filter((id) => id !== "streaming");
+  const value = readMenuPreferences({
+    getItem: () => JSON.stringify({ version: 9, order, hidden: [] }),
+  });
+  expect(value.order[value.order.indexOf("podcasts") + 1]).toBe("streaming");
+  expect(value.order.indexOf("streaming")).toBeLessThan(value.order.indexOf("heading:tools"));
 });

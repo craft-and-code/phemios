@@ -72,9 +72,10 @@ import Piano from "lucide-solid/icons/piano";
 import Pilcrow from "lucide-solid/icons/pilcrow";
 import Play from "lucide-solid/icons/play";
 import Plus from "lucide-solid/icons/plus";
-import Podcast from "lucide-solid/icons/mic-signal";
+import MicSignal from "lucide-solid/icons/mic-signal";
 import Quote from "lucide-solid/icons/quote";
 import Radio from "lucide-solid/icons/radio";
+import RadioTower from "lucide-solid/icons/radio-tower";
 import RectangleVertical from "lucide-solid/icons/rectangle-vertical";
 import Redo2 from "lucide-solid/icons/redo-2";
 import RefreshCw from "lucide-solid/icons/refresh-cw";
@@ -160,7 +161,7 @@ const symbols = new Map<string, LucideIcon>(
     "chevron-up": ChevronUp,
     "chevron-down": ChevronDown,
     check: Check,
-    podcast: Podcast,
+    podcast: Radio,
     gear: Settings,
     sparkles: Sparkles,
     snowflake: Snowflake,
@@ -168,7 +169,8 @@ const symbols = new Map<string, LucideIcon>(
     trash: Trash2,
     edit: Pencil,
     doctor: Stethoscope,
-    radio: Radio,
+    radio: MicSignal,
+    streaming: RadioTower,
     muted: VolumeX,
     refresh: RefreshCw,
     settings: SlidersHorizontal,

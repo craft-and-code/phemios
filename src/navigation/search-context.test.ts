@@ -37,6 +37,7 @@ it.each([
   "playback",
   "radio",
   "podcasts",
+  "streaming",
   "cd",
   "concerts",
   "players",
