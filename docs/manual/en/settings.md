@@ -60,12 +60,28 @@ Unreadable audio preferences retain their stored bytes and a visible error. The 
 
 ## Parametric equalizer
 
-Native library DSP offers 1–32 selectable bands, with eight initially configured and master bypass off. Each band has a type, frequency, Q and gain where applicable. Increasing Q narrows a bell or notch. Reducing the band count retains the hidden settings and bypasses them. Reset explicitly restores the initial eight neutral bands.
+Native library DSP offers 1–32 selectable bands, with six initially configured and master bypass off. Each band has a type, frequency, Q and gain where applicable. Increasing Q narrows a bell or notch. Reducing the band count retains the hidden settings and bypasses them. Reset explicitly restores the initial six neutral bands.
 
 Controls take effect when the native output next opens; restart playback to apply a new profile. Active frequencies must fit below half the output sample rate. Positive corrections and transient reserves can reduce the applied gain; the final true-peak protector is a separate option. These listening controls never change files or source analyses and remain unavailable for without-effects, DoP, CDs and external output.
 
 ## Application diagnostics
 
-The first Diagnostics tab shows the latest 200 technical events live. Turn off Show live to freeze the text while recording continues. Copy text copies the visible journal. Export diagnostics opens a save dialog for the retained JSON report. Clear the journal removes only diagnostic records.
+The Diagnostics tab, immediately before About, shows the latest 200 technical events live. Turn off Show live to freeze the text while recording continues. Copy text copies the visible journal. Export diagnostics opens a save dialog for the retained JSON report. Clear the journal removes only diagnostic records.
 
 The journal stays on this computer across restarts, bounded to three 512 KiB files. Nothing is uploaded automatically. Credentials, titles, private paths and request contents are excluded. Warnings identify incomplete records or another instance owning the journal. An older Phémios build needs rebuilding and restarting to provide these commands.
+
+The Albums alphabet index appears in list/grid at 1000 albums by default. Change the threshold in Libraries (0 hides it). Click or scrub the letters; the current letter enlarges on touch.
+
+Bass, Treble and Preamp show their value while dragging and update ongoing DSP playback through a short transition. Double-click resets to zero. The EQ curve uses Aède’s calculated response: move points or Q handles, and double-click the curve (or use Add band) to add a parametric point. Rotary controls present the same bands as dials. EQ drafts still require Apply to playback. Normalization, protection and output changes retain their reopening lifecycle.
+
+In Playback, the disc icon opens Cover and details: large artwork, source format, output, credits and DSP profile. RMS/peak levels describe the first channel pair before local volume; unsupported routes explicitly show that no measurement is available. Device motion requires explicit activation and system permission.
+
+Each parametric band offers removal; Reset equalizer restores six neutral bands without changing other DSP stages. Existing customized profiles keep their explicit band count, and edits remain drafts until applied.
+
+The alphabet index occupies the existing left gutter, fills the visible height below the header and stays fixed while scrolling. It hides when height or gutter space is insufficient. Cover and details belongs to Playback’s vertical scene controls. Cover and the other scenes replace one another with controls held in the same position. Tilt follows the pointer throughout the App; an interaction authorizes orientation on browsers requiring activation. Reduced motion remains respected.
+
+After restarting, the restored track shows its waveform and saved cursor in the playback bar when data becomes available. Playback waits for your Play action; waveform seeking remains disabled while the player is idle.
+
+The alphabet threshold also applies to Boxsets, Compilations and Composers, using the complete library’s album count. Composer letters follow credited composer names. Playback artwork also changes size slightly with measured audio level; pause and reduced-motion preferences stop this effect.
+
+The index follows reverse sorting (Z–A). Settings → Libraries has independent album and artist thresholds, defaulting to 1000 and 200. Zero hides the corresponding index. Artist posters keep their existing inner scrolling viewport.

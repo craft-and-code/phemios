@@ -9,7 +9,7 @@ One catalogue brings local and server sources together. When both are present, o
 1. Open the gear, then **Libraries**.
 2. Under **Local library**, click **Start local Aède**.
 3. Click **Add folders…** and select the folder containing your artists and albums. You can add several folders.
-4. Click **Scan folders**: adding a path alone does not start a scan. This discovers files; it is not a FlacCompagnon audio analysis.
+4. Selecting new folders starts a scan automatically. **Scan folders** can run it again later. This discovers files; it is not a FlacCompagnon audio analysis.
 5. Wait for the task result, then use **Reload local catalogue** to reread the catalogue if needed.
 6. Open **Albums** or **Artists** to browse your music.
 
@@ -47,4 +47,8 @@ After disconnection, the server catalogue remains available offline. Under **Set
 
 Under **Local library → Folders excluded from scanning**, the list is read-only. **+** selects folders to exclude. Select a row and use **−** to remove that exclusion. The **−** control in the main folders list instead removes a watched library root. Neither operation deletes audio files.
 
-Aède does not traverse excluded folders or their subfolders during subsequent scans requested by Phémios. Run **Scan folders** after changing rules: previously catalogued excluded tracks disappear only after that scan. Removing an exclusion allows them to return during the next scan.
+Aède does not traverse excluded folders or their subfolders. Changing these rules automatically starts one scan after the batch: excluded tracks leave the catalogue and removed exclusions allow tracks to return. Source files remain untouched.
+
+Configured local-folder and exclusion changes trigger one incremental scan after the batch, including removing the final catalogued root. Cancelling the picker or changing only display order does not scan. Accepted work stays tracked when leaving Settings. No source audio or annotations are deleted. This does not add a background filesystem watcher.
+
+Scanning does not download provider data. **Enrich** submits one Aède task: MusicBrainz identification first, then the selected data/artwork passes, reusing known identifiers and retained answers. Uncertain matches still require review.

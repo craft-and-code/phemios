@@ -9,7 +9,7 @@ Un catalogue commun rassemble vos sources locales et serveur. Quand les deux son
 1. Ouvrez la roue crantée, puis **Bibliothèques**.
 2. Dans **Bibliothèque locale**, cliquez sur **Démarrer Aède local**.
 3. Cliquez sur **Ajouter des dossiers…**, puis sélectionnez le dossier qui contient vos artistes et albums. Vous pouvez en ajouter plusieurs.
-4. Cliquez sur **Scanner les dossiers** : ajouter le chemin seul ne lance pas le scan. Cette analyse découvre les fichiers ; ce n’est pas une analyse audio FlacCompagnon.
+4. L’ajout lance automatiquement un scan après sélection des dossiers. **Scanner les dossiers** permet ensuite de le relancer. Le scan découvre les fichiers ; ce n’est pas une analyse audio FlacCompagnon.
 5. Attendez le résultat de la tâche, puis utilisez **Recharger le catalogue local** pour relire le catalogue si nécessaire.
 6. Revenez dans **Albums** ou **Artistes** pour retrouver votre musique.
 
@@ -47,4 +47,6 @@ Après déconnexion, le catalogue serveur reste disponible hors ligne. Dans **Pa
 
 Dans **Bibliothèque locale → Dossiers exclus du scan**, la liste est en lecture seule. Le bouton **+** sélectionne des dossiers à exclure. Sélectionnez une ligne puis utilisez **−** pour retirer son exclusion. Le bouton **−** de la liste principale retire au contraire un dossier surveillé de la bibliothèque. Ces actions ne suppriment jamais les fichiers audio.
 
-Les dossiers exclus et leurs sous-dossiers ne sont pas parcourus par Aède lors des prochains scans demandés par Phémios. Lancez **Scanner les dossiers** après modification : les anciens titres exclus ne disparaissent du catalogue qu’après ce scan. Retirer une exclusion autorise leur réintégration au scan suivant.
+Les changements de dossiers surveillés et d’exclusions lancent automatiquement un seul scan après le lot de modifications. Les titres retirés du catalogue restent présents sur disque ; retirer une exclusion permet leur réintégration. Annuler le sélecteur ou réorganiser la liste ne lance pas de scan. Le suivi reste actif si vous quittez les Préférences.
+
+Le scan local ne déclenche pas de téléchargement automatique. **Enrichir** demande une seule tâche à Aède : identification MusicBrainz, puis passes sélectionnées (biographies, discographies, images, etc.). Les identifiants des tags et les réponses déjà conservées sont réutilisés ; les correspondances incertaines nécessitent toujours une validation.

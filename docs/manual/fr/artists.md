@@ -46,3 +46,7 @@ Une biographie nécessite un lien Wikidata fourni par MusicBrainz. Aède complè
 Les décisions concernent le catalogue commun et ne changent jamais les fichiers ou leurs tags. Une proposition modifiée entre l’affichage et le clic doit être actualisée avant validation. Si le lancement de la biographie échoue, la décision déjà enregistrée est conservée. Une mise à jour et un redémarrage d’Aède sont nécessaires si le serveur n’expose pas encore cette fonction.
 
 Les albums manquants sont des suggestions de discographie, pas des fichiers que vous pouvez lire. Leur affichage est configurable ; la croix masque une suggestion, que vous pourrez retrouver dans les suggestions masquées. [Aède](https://craft-and-code.github.io/aede/docs/fr/index.html) documente les fournisseurs, la provenance et l’identification.
+
+Dans **Participations**, ouvrez **Titres concernés** sous un album pour afficher les pistes où cet artiste possède un crédit explicite. Chaque titre ouvre sa fiche ; la lecture de l’album reste inchangée. Sans crédit par piste, aucune participation n’est inventée. Cette fonction nécessite le moteur et le client à jour.
+
+La section **Concerts** regroupe les éditions de l’artiste classées Live par Aède, d’après les tags de type de publication ou les métadonnées fiables déjà conservées. Elle concerne les enregistrements en public, pas les dates d’évènements. Un hommage à un groupe ne crée pas un crédit de participation pour ce groupe.

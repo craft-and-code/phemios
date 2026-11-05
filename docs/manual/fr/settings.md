@@ -60,12 +60,28 @@ Si les préférences audio sont illisibles, leurs données restent intactes et u
 
 ## Égaliseur paramétrique
 
-Le DSP natif de la bibliothèque propose de 1 à 32 bandes sélectionnables, avec huit bandes initiales et l’égaliseur désactivé par défaut. Chaque bande possède un type, une fréquence, un Q et un gain lorsque le type le permet. Un Q plus élevé resserre une cloche ou un coupe-bande. Réduire le nombre de bandes conserve les réglages masqués et les désactive. Réinitialiser restaure explicitement les huit bandes neutres initiales.
+Le DSP natif de la bibliothèque propose de 1 à 32 bandes sélectionnables, avec six bandes initiales et l’égaliseur désactivé par défaut. Chaque bande possède un type, une fréquence, un Q et un gain lorsque le type le permet. Un Q plus élevé resserre une cloche ou un coupe-bande. Réduire le nombre de bandes conserve les réglages masqués et les désactive. Réinitialiser restaure explicitement les six bandes neutres initiales.
 
 Les réglages prennent effet à la prochaine ouverture de sortie : relancer la lecture pour appliquer le nouveau profil. Les fréquences actives doivent rester sous la moitié de la fréquence de sortie. Les corrections positives et les réserves pour les transitoires peuvent réduire le gain appliqué ; la protection true peak finale est une option distincte. Ces réglages d’écoute ne modifient ni fichiers ni analyses source et restent indisponibles sans effets, en DoP, pour les CD et les sorties externes.
 
 ## Diagnostic de l’application
 
-Le premier onglet Diagnostic affiche en direct les 200 derniers événements techniques. Décochez Afficher en direct pour figer le texte ; l’enregistrement continue. Copier le texte copie ce qui est affiché. Exporter le diagnostic ouvre une boîte de sauvegarde pour conserver les journaux dans un fichier JSON. Effacer le journal retire seulement les journaux de diagnostic.
+L’onglet Diagnostic, juste avant À propos, affiche en direct les 200 derniers événements techniques. Décochez Afficher en direct pour figer le texte ; l’enregistrement continue. Copier le texte copie ce qui est affiché. Exporter le diagnostic ouvre une boîte de sauvegarde pour conserver les journaux dans un fichier JSON. Effacer le journal retire seulement les journaux de diagnostic.
 
 Les journaux restent sur cet ordinateur et sont conservés après redémarrage, dans la limite de trois fichiers de 512 Kio. Aucun envoi automatique n’a lieu. Les identifiants, titres, chemins privés et contenus des requêtes sont exclus. Un avertissement signale les données incomplètes ou une autre instance utilisant déjà le journal. Une ancienne version de Phémios doit être reconstruite et relancée pour disposer de ces commandes.
+
+L’index alphabétique de la vue Albums apparaît en liste/grille à partir de 1000 albums. Dans Bibliothèques, changez ce seuil (0 le masque). Cliquez ou glissez sur les lettres ; la lettre courante s’agrandit au toucher.
+
+Les tirettes Graves, Aigus et Préamplification affichent leur valeur pendant le déplacement et modifient la lecture DSP en cours par une courte transition. Un double-clic remet la valeur à zéro. La courbe EQ utilise la réponse calculée dans Aède : déplacez les points ou les poignées de Q, et double-cliquez sur la courbe (ou utilisez Ajouter une bande) pour ajouter un point paramétrique. Potentiomètres propose les mêmes bandes sous forme de cadrans. Le brouillon EQ doit toujours être appliqué à la lecture. Les changements de normalisation, de protection et de sortie suivent leur cycle de réouverture.
+
+Dans Lecture, l’icône disque bascule vers Pochette et détails : grande pochette, format source, sortie, crédits et profil DSP. Les niveaux RMS/crêtes sont ceux de la première paire de canaux avant le volume local ; les modes qui ne fournissent pas de mesure l’indiquent. Les mouvements de l’appareil demandent une activation et l’accord du système.
+
+L’égaliseur commence avec six bandes neutres. La croix de chaque bande permet de la supprimer ; Réinitialiser l’égalisation remet six bandes neutres sans changer le reste du DSP. Les anciens profils personnalisés gardent leur nombre de bandes. Les changements restent dans le brouillon jusqu’à leur application.
+
+L’index A–Z occupe la marge gauche existante, sur la hauteur visible sous l’en-tête, et reste fixe pendant le défilement. Il se masque si la hauteur ou la marge sont insuffisantes. L’icône Pochette et détails rejoint les icônes verticales de Lecture. La pochette et les autres scènes se remplacent et gardent leurs commandes au même endroit. L’inclinaison suit la souris dans toute l’App ; sur un appareil nécessitant une autorisation, une interaction dans l’App permet d’autoriser les mouvements. Le réglage système de réduction des animations reste respecté.
+
+Au redémarrage, la piste restaurée affiche sa forme d’onde et sa position sauvegardée dans la barre de lecture dès que les données sont disponibles. La lecture attend votre clic sur Play ; le déplacement dans l’onde reste désactivé tant que le lecteur est à l’arrêt.
+
+Le seuil de l’index alphabétique s’applique aussi aux vues Coffrets, Compilations et Compositeurs, selon le nombre total d’albums de la bibliothèque. Dans Compositeurs, les lettres suivent les noms des compositeurs. La pochette de Lecture peut aussi varier légèrement de taille selon le niveau sonore mesuré ; la pause et le réglage de réduction des animations arrêtent cet effet.
+
+L’index suit le tri inverse (Z–A). Dans Préférences → Bibliothèques, les albums et les artistes ont des seuils indépendants, de 1000 et 200 par défaut. La valeur 0 masque l’index concerné. L’index des artistes utilise le défilement des cartes sans déplacer la page entière.

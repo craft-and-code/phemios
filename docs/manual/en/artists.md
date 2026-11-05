@@ -46,3 +46,7 @@ A biography still needs a MusicBrainz Wikidata link. Aède completes the validat
 Decisions apply to the shared catalogue and never edit audio files or tags. A proposal changed since display must be refreshed before acceptance. If biography submission fails, the already saved decision is retained. Update and restart Aède if the server does not yet advertise this capability.
 
 Missing albums are discography suggestions, not playable files. Their display is configurable; the cross hides a suggestion, which remains accessible among hidden suggestions. [Aède](https://craft-and-code.github.io/aede/docs/en/index.html) documents providers, attribution and identification.
+
+In **Contributions**, open **Credited tracks** below an album to show placements with an explicit credit for that artist. Each title opens its track page; album playback is unchanged. Album-only credits never imply a track credit. This feature requires the updated engine and client.
+
+The artist **Concerts** section groups editions classified as Live by Aède using publication-type tags or trusted retained metadata. It contains live recordings, independently of concert event dates. An album paying tribute to a group does not create a performance credit for that group.
