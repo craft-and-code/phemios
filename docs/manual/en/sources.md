@@ -8,9 +8,9 @@ Click a station to listen. Dragging the dial pauses the station for the tuning s
 
 ## Subscribe to a podcast
 
-In **Podcasts → Discover**, browse the selected country’s top 50 podcasts or search for a name/author. Choose a cover to subscribe and browse episodes. Each card links to its Apple source. **My subscriptions** retains RSS/Apple links and saved shows; subscribing never starts playback. Discovery requires Internet and a compatible native Phémios build.
+In **Podcasts → Discover**, browse the selected country’s top 50 podcasts or search for a name/author. Choose a cover to reveal its episodes in place of the gallery. Use an episode’s **Play** to listen before subscribing; **Subscribe** separately saves the reviewed show. **Back to podcasts** restores the gallery. Each card also links to Apple. Returning to Podcasts keeps your search during the current application session; changing account or library clears it. Discovery requires Internet and a compatible native Phémios build.
 
-Paste its RSS feed address or an Apple Podcasts sharing link, then **Subscribe**. Phémios resolves the public feed; an episode link adds its podcast without starting playback. Other web pages are not necessarily RSS feeds. Choose an episode to play; listened episodes are distinguished. Download can retain an episode on the machine. Episodes appear 25 per page; use the shared arrows to browse retained episodes without another feed request.
+**Open a feed** accepts an RSS address or an Apple Podcasts sharing link. **View episodes** opens the same preview without subscribing or starting playback; you can subscribe afterwards. Other web pages are not necessarily RSS feeds. **My subscriptions** retains your saved shows. Select one to read its episodes, refresh or unsubscribe. If older subscriptions have no covers, use **Recover missing artwork** beside the subscription count. Listened episodes are distinguished, and Download can retain an episode on the machine. Episodes appear 25 per page; the arrows browse retained episodes without another feed request.
 
 Subscriptions and listened state are private per account on this device and included in the selected account’s Phémios backup. Unsubscribing asks for confirmation.
 
