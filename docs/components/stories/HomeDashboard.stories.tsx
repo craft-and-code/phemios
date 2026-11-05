@@ -1013,3 +1013,71 @@ export const SleepFailure: Story = {
     canvasElement.dataset.homeDashboardChecked = "passed";
   },
 };
+
+export const ListeningTimeCoverage: Story = {
+  args: {
+    layout: homeLayout.filter((row) =>
+      ["lastAlbum", "completedAlbums", "listeningTime"].includes(row.id),
+    ),
+    data: {
+      ...homeData,
+      listeningTime: {
+        status: "ready",
+        value: {
+          value: "128 h 42",
+          detail: "Durée de l’historique enregistré.",
+          secondary: { label: "Hier", value: "2 h 15", detail: "Durée enregistrée." },
+        },
+        incomplete: "La durée complète depuis la création du compte est inconnue.",
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const content = canvasElement.querySelector<HTMLElement>(
+      ".home-widget-listeningTime .home-widget-content",
+    )!;
+    expect(content.scrollHeight).toBeLessThanOrEqual(content.clientHeight + 1);
+    const header = content
+      .closest("section")!
+      .querySelector(".home-widget-header")!
+      .getBoundingClientRect();
+    expect(
+      content.querySelector(".home-metric > strong")!.getBoundingClientRect().top - header.bottom,
+    ).toBeLessThan(2);
+    const yesterday = content.querySelector(".home-secondary-metric")!.getBoundingClientRect();
+    expect(
+      content.querySelector(".home-history-note")!.getBoundingClientRect().top - yesterday.bottom,
+    ).toBeGreaterThanOrEqual(18);
+    const note = content.querySelector(".home-history-note")!.getBoundingClientRect();
+    expect(note.bottom).toBeLessThanOrEqual(content.getBoundingClientRect().bottom);
+    canvasElement.dataset.listeningChecked = "passed";
+  },
+};
+
+export const CloudyNight: Story = {
+  args: {
+    layout: homeLayout.filter((row) => row.id === "weather"),
+    data: {
+      ...homeData,
+      weather: {
+        status: "ready",
+        value: {
+          location: "Ville de démonstration",
+          temperature: "9 °C",
+          description: "Partiellement nuageux",
+          kind: "clouds",
+          day: false,
+        },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const scene = canvasElement.querySelector(".home-weather-scene")!,
+      orb = scene.querySelector(".home-weather-orb")!;
+    expect(getComputedStyle(orb).boxShadow).toBe("none");
+    expect(getComputedStyle(orb, "::after").top).toBe("-3px");
+    expect(getComputedStyle(scene.querySelector(".home-weather-cloud")!).display).not.toBe("none");
+    canvasElement.dataset.cloudyNightChecked = "passed";
+  },
+};

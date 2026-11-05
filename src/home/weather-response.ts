@@ -106,6 +106,7 @@ export function presentWeather(value: WeatherMeasurement, name: string): HomeWea
   return {
     location: name,
     temperature: degrees(value.temperature),
+    day: value.day,
     ...weatherCondition(value.code, value.day),
     forecast: value.forecast.map((day) => ({
       label: new Intl.DateTimeFormat(locale(), { weekday: "short", timeZone: "UTC" }).format(

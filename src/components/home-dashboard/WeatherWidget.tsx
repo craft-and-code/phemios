@@ -29,7 +29,7 @@ function WeatherScene(props: { weather: HomeWeather }) {
         scene = element;
       }}
       class={`home-weather-scene home-weather-${props.weather.kind}`}
-      classList={{ "home-weather-paused": !running() }}
+      classList={{ "home-weather-paused": !running(), "is-night": props.weather.day === false }}
       aria-hidden="true"
     >
       <div class="home-weather-orb" />

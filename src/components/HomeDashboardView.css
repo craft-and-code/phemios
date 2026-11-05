@@ -433,3 +433,24 @@
   font-size: 12px;
   margin: 0;
 }
+
+/* Keep the coverage explanation and yesterday's metric inside the existing card height. */
+.home-widget-listeningTime .home-secondary-metric {
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.home-widget-listeningTime .home-secondary-metric h3 {
+  margin-bottom: 6px;
+}
+.home-widget-listeningTime .home-secondary-metric p {
+  margin-block: 6px 0;
+}
+.home-widget-listeningTime .home-metric > p {
+  margin-top: 8px;
+  line-height: 1.4;
+}
+.home-widget-listeningTime .home-history-note {
+  margin-top: 18px;
+  padding-top: 8px;
+  line-height: 1.4;
+}

@@ -6,7 +6,7 @@ import {
   requestWeatherPosition,
   parseHomeWeatherLocation,
 } from "./weather";
-import { parseWeatherMeasurement, weatherCondition } from "./weather-response";
+import { parseWeatherMeasurement, weatherCondition, presentWeather } from "./weather-response";
 import { weatherFixture } from "./weather-test-fixtures";
 afterEach(() => {
   vi.restoreAllMocks();
@@ -188,4 +188,11 @@ it("explains an insecure location context without requesting a position", async 
   vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
   await expect(requestWeatherPosition()).rejects.toThrow("contexte sécurisé");
   expect(getCurrentPosition).not.toHaveBeenCalled();
+});
+
+it("preserves the provider night flag for cloudy conditions without replacing the clouds", () => {
+  const raw = weatherFixture();
+  raw.current.is_day = 0;
+  const measurement = parseWeatherMeasurement(raw);
+  expect(presentWeather(measurement, "Example city")).toMatchObject({ day: false, kind: "clouds" });
 });
