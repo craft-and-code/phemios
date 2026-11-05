@@ -1,25 +1,24 @@
-import { createResource, createSignal, createEffect, on, Show } from "solid-js";
+import { createResource, createEffect, on, onCleanup, Show } from "solid-js";
 import { PageLoader } from "./PageLoader";
 import { PodcastDirectoryView } from "./PodcastDirectoryView";
-import { createPodcastDirectory, type PodcastShow } from "../podcasts/directory";
-import { browsePodcastDirectory, getRuntimeInfo } from "../platform/desktop";
-import { locale } from "../i18n";
+import type { createPodcastDirectory, PodcastShow } from "../podcasts/directory";
+import { getRuntimeInfo } from "../platform/desktop";
 /** Mounted only by the explicit Discover action; it never starts media or bypasses RSS acquisition. */
 export function PodcastDiscovery(props: {
   selected?: string | undefined;
-  owner: () => unknown;
+  directory: ReturnType<typeof createPodcastDirectory>;
   canSubscribe: boolean;
   subscribing: boolean;
   onChoose: (show: PodcastShow) => void;
 }) {
-  const [country, setCountry] = createSignal(locale() === "fr" ? "fr" : "gb"),
-    [term, setTerm] = createSignal("");
+  const directory = props.directory;
+  const { country, setCountry, term, setTerm } = directory;
   const [runtime] = createResource(getRuntimeInfo);
-  const directory = createPodcastDirectory(props.owner, browsePodcastDirectory);
+  onCleanup(directory.cancel);
   const available = () => runtime()?.capabilities?.includes("podcast_directory") === true;
   createEffect(
     on(available, (ready) => {
-      if (ready) void directory.load(country(), "");
+      if (ready && !directory.initialized()) void directory.load(country(), term());
     }),
   );
   return (

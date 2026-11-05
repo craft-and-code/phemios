@@ -28,7 +28,9 @@ export function PodcastsPage(props: { query: string }) {
     [url, setUrl] = createSignal(""),
     [feedDialog, setFeedDialog] = createSignal(false),
     [directorySelection, setDirectorySelection] = createSignal(""),
-    [discover, setDiscover] = createSignal(false),
+    discover = library.podcastDirectory.discover,
+    setDiscover = library.podcastDirectory.setDiscover,
+    [focused, setFocused] = createSignal(false),
     [preview, setPreview] = createSignal<Podcast>(),
     [selected, setSelected] = createSignal(subscriptions.feeds()[0]?.url ?? "");
   const owner = createMemo(() => ({
@@ -41,6 +43,7 @@ export function PodcastsPage(props: { query: string }) {
     error,
     load,
     subscribe,
+    refreshAll,
     cancel: cancelLoad,
   } = createPodcastReader({
     owner,
@@ -52,10 +55,12 @@ export function PodcastsPage(props: { query: string }) {
     allowed: (value) => library.parental.podcastAllowed(value),
     previewed: (data) => {
       setPreview(data);
+      setFocused(true);
       setFeedDialog(false);
       setUrl("");
     },
     saved: (data) => {
+      if (busy() === "refresh") return;
       setPreview(undefined);
       setSelected(data.url);
       setUrl("");
@@ -91,6 +96,7 @@ export function PodcastsPage(props: { query: string }) {
       setDirectorySelection("");
       setPreview(undefined);
       setSelected("");
+      setFocused(false);
       unsubscribe.cancel();
     }),
   );
@@ -145,8 +151,16 @@ export function PodcastsPage(props: { query: string }) {
       )}
     />
   );
+  function backToList() {
+    cancelLoad();
+    setFocused(false);
+    setPreview(undefined);
+    setDirectorySelection("");
+    unsubscribe.cancel();
+  }
   function changeView(value: boolean) {
     cancelLoad();
+    setFocused(false);
     setPreview(undefined);
     setDirectorySelection("");
     unsubscribe.cancel();
@@ -156,6 +170,8 @@ export function PodcastsPage(props: { query: string }) {
     <>
       <PodcastsView
         discover={discover()}
+        focused={focused()}
+        onBack={backToList}
         busy={!!busy()}
         feeds={cards()}
         selected={preview()?.url ?? selected()}
@@ -165,11 +181,26 @@ export function PodcastsPage(props: { query: string }) {
           setPreview(undefined);
           unsubscribe.cancel();
           setSelected(value);
+          setFocused(true);
         }}
         onOpenFeed={() => {
           unsubscribe.cancel();
           setFeedDialog(true);
         }}
+        subscriptionActions={
+          <Show when={subscriptions.feeds().some((feed) => !feed.image)}>
+            <RefreshButton
+              identity={owner()}
+              label={t("Récupérer les pochettes manquantes")}
+              busy={busy() === "refresh"}
+              disabled={
+                !hasWebServices() || !subscriptions.writable() || (!!busy() && busy() !== "refresh")
+              }
+              onCancel={cancelLoad}
+              onRefresh={() => refreshAll(subscriptions.feeds().filter((feed) => !feed.image))}
+            />
+          </Show>
+        }
         feedback={
           <>
             <Show when={subscriptions.loading()}>
@@ -198,7 +229,7 @@ export function PodcastsPage(props: { query: string }) {
         discovery={
           <Show when={discover()}>
             <PodcastDiscovery
-              owner={owner}
+              directory={library.podcastDirectory}
               selected={directorySelection()}
               canSubscribe={subscriptions.writable()}
               subscribing={!!busy()}
@@ -215,18 +246,10 @@ export function PodcastsPage(props: { query: string }) {
             {(current) => (
               <PodcastPreview
                 feed={current()}
+                compact={!preview()}
                 subscribed={subscriptions.feeds().some((row) => row.url === current().url)}
-                canSubscribe={subscriptions.writable()}
+                canSubscribe={subscriptions.writable() && (!busy() || busy() === "subscribe")}
                 busy={busy() === "subscribe"}
-                onBack={
-                  preview()
-                    ? () => {
-                        cancelLoad();
-                        setPreview(undefined);
-                        setDirectorySelection("");
-                      }
-                    : undefined
-                }
                 onSubscribe={() => void subscribe(current())}
                 actions={
                   <Show when={!preview()}>

@@ -105,7 +105,9 @@ export function PodcastDirectoryView(props: {
         {(data) => (
           <>
             <div class="podcast-directory-heading">
-              <h2>{data().term ? t("Résultats de recherche") : t("Podcasts populaires")}</h2>
+              <h2 tabIndex={-1}>
+                {data().term ? t("Résultats de recherche") : t("Podcasts populaires")}
+              </h2>
               <span class="muted">{t("{0} résultat(s)", data().items.length)}</span>
             </div>
             <Show when={data().skipped}>

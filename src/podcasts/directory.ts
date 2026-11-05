@@ -1,6 +1,6 @@
 import { createEffect, createSignal, on, onCleanup, type Accessor } from "solid-js";
 import { podcastUrl } from "./feed";
-import { t } from "../i18n";
+import { locale, t } from "../i18n";
 export interface PodcastShow {
   id: string;
   title: string;
@@ -62,24 +62,35 @@ export function createPodcastDirectory(
 ) {
   const [data, setData] = createSignal<PodcastDirectory>(),
     [busy, setBusy] = createSignal(false),
-    [error, setError] = createSignal("");
+    [error, setError] = createSignal(""),
+    [country, setCountry] = createSignal(locale() === "fr" ? "fr" : "gb"),
+    [term, setTerm] = createSignal(""),
+    [discover, setDiscover] = createSignal(false),
+    [initialized, setInitialized] = createSignal(false);
   let revision = 0,
     alive = true;
+  function cancel() {
+    revision++;
+    setBusy(false);
+  }
   createEffect(
     on(
       owner,
       () => {
-        revision++;
+        cancel();
         setData(undefined);
-        setBusy(false);
         setError("");
+        setCountry(locale() === "fr" ? "fr" : "gb");
+        setTerm("");
+        setDiscover(false);
+        setInitialized(false);
       },
       { defer: true },
     ),
   );
   onCleanup(() => {
     alive = false;
-    revision++;
+    cancel();
   });
   async function load(country: string, term: string, refresh = false) {
     if (!alive || busy()) return;
@@ -87,6 +98,9 @@ export function createPodcastDirectory(
       held = owner();
     const current = () => alive && revision === ticket && owner() === held;
     setBusy(true);
+    setInitialized(true);
+    setCountry(country.toLowerCase());
+    setTerm(term.trim());
     setError("");
     const prior = data();
     if (prior?.country !== country.toLowerCase() || prior?.term !== term.trim()) setData(undefined);
@@ -99,5 +113,18 @@ export function createPodcastDirectory(
       if (current()) setBusy(false);
     }
   }
-  return { data, busy, error, load };
+  return {
+    data,
+    busy,
+    error,
+    load,
+    cancel,
+    country,
+    setCountry,
+    term,
+    setTerm,
+    discover,
+    setDiscover,
+    initialized,
+  };
 }

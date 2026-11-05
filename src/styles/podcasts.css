@@ -140,6 +140,7 @@
 }
 .podcast-directory-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -213,7 +214,6 @@
   gap: 6px;
   color: var(--muted);
   font-size: 12px;
-  margin-top: auto;
 }
 .podcast-directory-source svg {
   flex: 0 0 auto;
@@ -287,6 +287,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.podcast-preview > .podcast-directory-heading h3,
 .podcast-preview-text h2,
 .podcast-preview-text p,
 .podcast-preview > .podcast-directory-heading {
@@ -337,4 +338,8 @@
   .podcast-episode-text {
     flex-basis: min(160px, 100%);
   }
+}
+
+.podcast-detail-workspace {
+  scroll-margin-block-start: 24px;
 }

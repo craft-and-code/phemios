@@ -8,8 +8,10 @@ import { PodcastPreview } from "../../../src/components/PodcastPreview";
 import { PodcastFeedDialog } from "../../../src/components/PodcastFeedDialog";
 import { PodcastEpisodeList } from "../../../src/components/PodcastEpisodeList";
 import { Icon } from "../../../src/components/Icon";
+import { RefreshButton } from "../../../src/components/RefreshButton";
 import { createPodcastReader } from "../../../src/podcasts/reader";
 import type { Podcast } from "../../../src/podcasts/feed";
+import { feed as retainedFeed } from "../../../src/podcasts/test-fixtures";
 import { t } from "../../../src/i18n";
 const shows = Array.from({ length: 14 }, (_, i) => ({
   id: String(i + 1),
@@ -21,11 +23,31 @@ const shows = Array.from({ length: 14 }, (_, i) => ({
   url: `https://example.org/feed-${i + 1}.xml`,
   artwork: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="${["#264c48", "#663c32", "#303451", "#5a5643"][i % 4]}"/><stop offset="1" stop-color="#8c9867"/></linearGradient></defs><rect width="200" height="200" fill="url(#a)"/><circle cx="100" cy="100" r="68" fill="none" stroke="#e0edca" opacity=".4"/><text x="100" y="110" text-anchor="middle" fill="#f0f3e9" font-family="sans-serif" font-size="28">SON ${i + 1}</text></svg>`)}`,
 }));
-function Scenario(props: { readOnly?: boolean; failFeed?: boolean }) {
+// Public metadata identifiers map to local fixture pixels; no provider image is requested.
+const artworkAddress = (id: string) => `https://images.example.org/show-${id}.jpg`;
+const displayedArtwork = (address: string | undefined) =>
+  shows.find((show) => artworkAddress(show.id) === address)?.artwork;
+function Scenario(props: {
+  readOnly?: boolean;
+  failFeed?: boolean;
+  retained?: boolean;
+  missingArtwork?: boolean;
+}) {
   const [discover, setDiscover] = createSignal(false),
-    [feeds, setFeeds] = createSignal<Podcast[]>([]),
-    [selected, select] = createSignal(""),
+    [feeds, setFeeds] = createSignal<Podcast[]>(
+      props.retained
+        ? shows.slice(0, 2).map((show) => ({
+            ...retainedFeed,
+            url: show.url,
+            title: show.title,
+            author: show.author,
+            ...(!props.missingArtwork ? { image: artworkAddress(show.id) } : {}),
+          }))
+        : [],
+    ),
+    [selected, select] = createSignal(props.retained ? shows[0]!.url : ""),
     [preview, setPreview] = createSignal<Podcast>(),
+    [focused, setFocused] = createSignal(false),
     [chosen, choose] = createSignal(""),
     [dialog, setDialog] = createSignal(false),
     [url, setUrl] = createSignal(""),
@@ -51,22 +73,23 @@ function Scenario(props: { readOnly?: boolean; failFeed?: boolean }) {
       setReads((n) => n + 1);
       if (props.failFeed) throw Error("Fixture feed unavailable");
       const show = shows.find((row) => row.url === value)!;
-      return `<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>${show.title}</title><itunes:author>Studio fictif</itunes:author>${["Dans le studio", "L’album qui a tout changé", "La prise parfaite"].map((title, index) => `<item><title>${title}</title><description>Une rencontre pour parler musique et création.</description><itunes:duration>42:10</itunes:duration><pubDate>Wed, 04 Nov 2026 10:00:00 GMT</pubDate><enclosure url="https://example.org/audio-${index}.mp3" type="audio/mpeg"/></item>`).join("")}</channel></rss>`;
+      return `<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>${show.title}</title><itunes:image href="${artworkAddress(show.id)}"/><itunes:author>Studio fictif</itunes:author>${["Dans le studio", "L’album qui a tout changé", "La prise parfaite"].map((title, index) => `<item><title>${title}</title><description>Une rencontre pour parler musique et création.</description><itunes:duration>42:10</itunes:duration><pubDate>Wed, 04 Nov 2026 10:00:00 GMT</pubDate><enclosure url="https://example.org/audio-${index}.mp3" type="audio/mpeg"/></item>`).join("")}</channel></rss>`;
     },
     allowed: () => true,
     previewed: (feed) => {
-      const image = shows.find((r) => r.url === feed.url)?.artwork;
-      setPreview(image ? { ...feed, image } : feed);
+      setPreview(feed);
+      setFocused(true);
       setDialog(false);
     },
     saved: (feed) => {
+      if (reader.busy() === "refresh") return;
       select(feed.url);
       setPreview(undefined);
       setDiscover(false);
     },
   });
   const cards = createMemo(() =>
-    feeds().map((feed) => ({ ...feed, artwork: shows.find((r) => r.url === feed.url)?.artwork })),
+    feeds().map((feed) => ({ ...feed, artwork: displayedArtwork(feed.image) })),
   );
   const data = createMemo(() => ({
     country: "fr",
@@ -82,6 +105,12 @@ function Scenario(props: { readOnly?: boolean; failFeed?: boolean }) {
     <>
       <PodcastsView
         discover={discover()}
+        focused={focused()}
+        onBack={() => {
+          reader.cancel();
+          setPreview(undefined);
+          setFocused(false);
+        }}
         busy={!!reader.busy()}
         feeds={cards()}
         selected={preview()?.url ?? selected()}
@@ -89,12 +118,25 @@ function Scenario(props: { readOnly?: boolean; failFeed?: boolean }) {
           reader.cancel();
           setPreview(undefined);
           setDiscover(value);
+          setFocused(false);
         }}
         onSelect={(value) => {
           setPreview(undefined);
           select(value);
+          setFocused(true);
         }}
         onOpenFeed={() => setDialog(true)}
+        subscriptionActions={
+          <Show when={feeds().some((row) => !row.image)}>
+            <RefreshButton
+              identity="fixture"
+              label={t("Récupérer les pochettes manquantes")}
+              busy={reader.busy() === "refresh"}
+              onCancel={reader.cancel}
+              onRefresh={() => reader.refreshAll(feeds().filter((row) => !row.image))}
+            />
+          </Show>
+        }
         discovery={
           <Show when={discover()}>
             <PodcastDirectoryView
@@ -125,12 +167,40 @@ function Scenario(props: { readOnly?: boolean; failFeed?: boolean }) {
           <Show when={active()}>
             {(feed) => (
               <PodcastPreview
-                feed={feed()}
+                feed={
+                  feed().image
+                    ? {
+                        ...feed(),
+                        image: displayedArtwork(feed().image) ?? feed().image!,
+                      }
+                    : feed()
+                }
+                compact={!preview()}
                 subscribed={feeds().some((r) => r.url === feed().url)}
                 canSubscribe={!props.readOnly}
                 busy={reader.busy() === "subscribe"}
                 onSubscribe={() => void reader.subscribe(feed())}
-                onBack={() => setPreview(undefined)}
+                actions={
+                  <Show when={!preview()}>
+                    <RefreshButton
+                      identity={selected()}
+                      label={t("Actualiser les épisodes")}
+                      busy={reader.busy() === "refresh"}
+                      onCancel={reader.cancel}
+                      onRefresh={() => reader.load(feed().url, "refresh", feed().image)}
+                    />
+                    <button
+                      class="icon-button quiet icon-close"
+                      aria-label={t("Se désabonner")}
+                      onClick={() => {
+                        setFeeds((rows) => rows.filter((row) => row.url !== feed().url));
+                        select(feeds()[0]?.url ?? "");
+                      }}
+                    >
+                      <Icon name="close" />
+                    </button>
+                  </Show>
+                }
               >
                 <PodcastEpisodeList
                   episodes={feed().episodes}
@@ -187,15 +257,14 @@ export const Exploration: Story = {
     await waitFor(() =>
       expect(c.getByRole("region", { name: t("Aperçu du podcast") })).toBeVisible(),
     );
-    expect(c.getByRole("region", { name: t("Découvrir des podcasts") })).toBeVisible();
+    expect(c.queryByRole("region", { name: t("Découvrir des podcasts") })).toBeNull();
     expect(c.getByLabelText("Saves")).toHaveTextContent("0");
     await userEvent.click(c.getByRole("button", { name: t("Lire {0}", "Dans le studio") }));
     expect(c.getByLabelText("Plays")).toHaveTextContent("1");
     expect(c.getByLabelText("Saves")).toHaveTextContent("0");
     const preview = c.getByRole("region", { name: t("Aperçu du podcast") });
-    expect(preview.getBoundingClientRect().top).toBeGreaterThan(
-      canvasElement.querySelector(".podcast-gallery")!.getBoundingClientRect().bottom,
-    );
+    expect(c.getByRole("button", { name: t("Retour aux podcasts") })).toBeVisible();
+    expect(canvasElement.querySelector(".podcast-gallery")!.getBoundingClientRect().height).toBe(0);
     for (const node of canvasElement.querySelectorAll(
       ".podcast-directory-grid, .podcast-preview, .podcast-preview-heading",
     ))
@@ -205,9 +274,13 @@ export const Exploration: Story = {
       expect(Math.abs(box.width - box.height)).toBeLessThan(1);
     }
     await userEvent.click(within(preview).getByRole("button", { name: t("S’abonner") }));
-    await waitFor(() => expect(c.getByText(t("Déjà abonné"))).toBeVisible());
+    await waitFor(() => expect(c.getByLabelText("Saves")).toHaveTextContent("1"));
+    expect(canvasElement.querySelector(".podcast-preview-heading")).toBeNull();
     expect(c.getByLabelText("Reads")).toHaveTextContent("1");
     expect(c.getByLabelText("Saves")).toHaveTextContent("1");
+    await userEvent.click(c.getByRole("button", { name: t("Retour aux podcasts") }));
+    expect(c.getByRole("heading", { name: t("Mes abonnements") })).toBeVisible();
+    expect(c.getByRole("button", { name: t("Consulter {0}", shows[0]!.title) })).toBeVisible();
     canvasElement.dataset.podcastsChecked = "passed";
   },
 };
@@ -316,4 +389,109 @@ export const DirectFeedPreview: Story = {
     expect(c.getByLabelText("Saves")).toHaveTextContent("0");
     canvasElement.dataset.podcastsChecked = "passed";
   },
+};
+
+export const Subscriptions: Story = {
+  args: { retained: true },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const gallery = c.getByRole("region", { name: t("Abonnements podcasts") });
+    expect(gallery.querySelectorAll("img")).toHaveLength(2);
+    for (const image of gallery.querySelectorAll("img")) {
+      await waitFor(() => expect(image.complete && image.naturalWidth > 0).toBe(true));
+      const box = image.getBoundingClientRect();
+      expect(Math.abs(box.width - box.height)).toBeLessThan(1);
+    }
+    const detail = c.getByRole("region", { name: t("Aperçu du podcast") });
+    expect(detail.querySelector(".podcast-preview-heading")).toBeNull();
+    expect(detail.querySelector("img")).toBeNull();
+    await userEvent.click(c.getByRole("button", { name: t("Consulter {0}", shows[1]!.title) }));
+    expect(c.queryByRole("region", { name: t("Abonnements podcasts") })).toBeNull();
+    expect(c.getByRole("region", { name: t("Aperçu du podcast") })).toBeVisible();
+    expect(c.getByLabelText("Reads")).toHaveTextContent("0");
+    await userEvent.click(c.getByRole("button", { name: t("Retour aux podcasts") }));
+    expect(c.getByRole("button", { name: t("Consulter {0}", shows[1]!.title) })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    canvasElement.dataset.podcastsChecked = "passed";
+  },
+};
+export const SubscriptionsNarrow: Story = {
+  ...Subscriptions,
+  decorators: [
+    (Story) => (
+      <div style={{ width: "320px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
+};
+
+export const MissingSubscriptionArtwork: Story = {
+  args: { retained: true, missingArtwork: true },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      gallery = c.getByRole("region", { name: t("Abonnements podcasts") });
+    expect(gallery.querySelectorAll("img")).toHaveLength(0);
+    expect(c.getByLabelText("Reads")).toHaveTextContent("0");
+    await userEvent.click(c.getByRole("button", { name: t("Récupérer les pochettes manquantes") }));
+    await waitFor(() => expect(gallery.querySelectorAll("img")).toHaveLength(2));
+    for (const image of gallery.querySelectorAll("img"))
+      await waitFor(() => expect(image.complete && image.naturalWidth > 0).toBe(true));
+    expect(c.getByLabelText("Reads")).toHaveTextContent("2");
+    expect(c.getByLabelText("Saves")).toHaveTextContent("2");
+    expect(c.getByRole("button", { name: t("Consulter {0}", shows[0]!.title) })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(c.queryByRole("button", { name: t("Récupérer les pochettes manquantes") })).toBeNull();
+    canvasElement.dataset.podcastsChecked = "passed";
+  },
+};
+
+export const ReviewEpisodes: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole("button", { name: t("Découvrir") }));
+    await userEvent.click(c.getByRole("button", { name: t("Consulter {0}", shows[0]!.title) }));
+    await waitFor(() => expect(c.getByRole("button", { name: t("S’abonner") })).toBeVisible());
+    expect(c.queryByRole("region", { name: t("Découvrir des podcasts") })).toBeNull();
+    const pane = canvasElement.querySelector("[data-podcast-scroll]")!;
+    await waitFor(() => {
+      const view = pane.getBoundingClientRect();
+      for (const button of [
+        c.getByRole("button", { name: t("S’abonner") }),
+        c.getByRole("button", { name: t("Lire {0}", "Dans le studio") }),
+      ]) {
+        const rect = button.getBoundingClientRect();
+        expect(rect.top).toBeGreaterThanOrEqual(view.top);
+        expect(rect.bottom).toBeLessThanOrEqual(view.bottom);
+      }
+    });
+    expect(c.getByLabelText("Saves")).toHaveTextContent("0");
+    await userEvent.click(c.getByRole("button", { name: t("Retour aux podcasts") }));
+    expect(c.getByRole("region", { name: t("Découvrir des podcasts") })).toBeVisible();
+    canvasElement.dataset.podcastsChecked = "passed";
+  },
+  decorators: [
+    (Story) => (
+      <div data-podcast-scroll style={{ height: "560px", "overflow-y": "auto" }}>
+        <Story />
+      </div>
+    ),
+  ],
+};
+export const ReviewEpisodesNarrow: Story = {
+  ...ReviewEpisodes,
+  decorators: [
+    (Story) => (
+      <div
+        data-podcast-scroll
+        style={{ height: "560px", width: "320px", "max-width": "100%", "overflow-y": "auto" }}
+      >
+        <Story />
+      </div>
+    ),
+  ],
 };

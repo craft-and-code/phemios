@@ -19,7 +19,7 @@ const meta = {
     children: undefined,
   },
   render: (args) => {
-    const [subscribed, setSubscribed] = createSignal(false),
+    const [subscribed, setSubscribed] = createSignal(args.subscribed),
       [playing, setPlaying] = createSignal("");
     return (
       <div class="podcasts-page">
@@ -83,4 +83,57 @@ export const ReadOnly: Story = {
     expect(c.getByLabelText("Preview playback")).toHaveTextContent(feed.episodes[0]!.id);
     canvasElement.dataset.podcastPreviewChecked = "passed";
   },
+};
+
+export const Subscription: Story = {
+  args: {
+    subscribed: true,
+    compact: true,
+    feed: {
+      ...feed,
+      image:
+        "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23395945'/%3E%3C/svg%3E",
+    },
+    actions: (
+      <>
+        <button class="icon-button quiet" aria-label={t("Actualiser les épisodes")}>
+          <Icon name="refresh" />
+        </button>
+        <button class="icon-button quiet icon-close" aria-label={t("Se désabonner")}>
+          <Icon name="close" />
+        </button>
+      </>
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    expect(canvasElement.querySelector(".podcast-preview-heading")).toBeNull();
+    expect(canvasElement.querySelector("img")).toBeNull();
+    expect(c.queryByRole("heading", { name: feed.title })).toBeNull();
+    expect(c.getByRole("heading", { name: t("Les épisodes") })).toBeVisible();
+    const refresh = c.getByRole("button", { name: t("Actualiser les épisodes") });
+    const remove = c.getByRole("button", { name: t("Se désabonner") });
+    expect(refresh).toBeEnabled();
+    expect(remove).toBeEnabled();
+    const a = refresh.getBoundingClientRect(),
+      b = remove.getBoundingClientRect();
+    expect(Math.abs(a.top + a.height / 2 - b.top - b.height / 2)).toBeLessThan(1);
+    for (const node of canvasElement.querySelectorAll(
+      ".podcast-preview, .podcast-directory-heading",
+    ))
+      expect(node.scrollWidth).toBeLessThanOrEqual(node.clientWidth + 1);
+    await userEvent.click(c.getByRole("button", { name: t("Lire {0}", feed.episodes[0]!.title) }));
+    expect(c.getByLabelText("Preview playback")).toHaveTextContent(feed.episodes[0]!.id);
+    canvasElement.dataset.podcastPreviewChecked = "passed";
+  },
+};
+export const SubscriptionNarrow: Story = {
+  ...Subscription,
+  decorators: [
+    (Story) => (
+      <div style={{ width: "320px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
 };

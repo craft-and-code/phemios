@@ -47,9 +47,10 @@ import {
   type Accessor,
 } from "solid-js";
 import { createAccountPodcasts } from "../podcasts/account-store";
+import { createPodcastDirectory } from "../podcasts/directory";
 import { browserPodcastMedia, createPodcastPlayback } from "../podcasts/playback";
 import { browserRadioMedia, createRadioPlayback } from "../radio/playback";
-import { resolveRadio } from "../platform/desktop";
+import { resolveRadio, browsePodcastDirectory } from "../platform/desktop";
 import { createPlayback } from "./playback";
 import { connectionMonitor } from "./connection";
 import { createLibraryScan } from "./library-scan";
@@ -93,6 +94,7 @@ interface Library {
   radio: ReturnType<typeof createRadioPlayback>;
   podcast: ReturnType<typeof createPodcastPlayback>;
   podcastListened: ReturnType<typeof createAccountPodcasts>;
+  podcastDirectory: ReturnType<typeof createPodcastDirectory>;
   podcastSubscriptions: ReturnType<typeof createAccountPodcasts>;
   tasks: ReturnType<typeof createJobs>;
   scans: ReturnType<typeof createLibraryScan>;
@@ -421,6 +423,12 @@ export function LibraryProvider(props: ParentProps) {
     player.unmutedVolume,
   );
   const podcastListened = createAccountPodcasts(session, source);
+  const podcastDirectoryOwner = createMemo(() => ({
+    session: session(),
+    source: source(),
+    policy: parental.viewScope(),
+  }));
+  const podcastDirectory = createPodcastDirectory(podcastDirectoryOwner, browsePodcastDirectory);
   const podcast = createPodcastPlayback(
     async () => {
       const feed = podcast.podcast(),
@@ -966,6 +974,7 @@ export function LibraryProvider(props: ParentProps) {
     radio,
     podcast,
     podcastListened,
+    podcastDirectory,
     podcastSubscriptions: {
       ...podcastListened,
       feeds: () => podcastListened.feeds().filter((feed) => parental.podcastAllowed(feed.url)),

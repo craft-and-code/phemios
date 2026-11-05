@@ -128,3 +128,68 @@ it.each([
     state.dispose();
   }
 });
+
+it("retains the last search and discovery mode when a page retires without another request", async () => {
+  const read = vi.fn(async () => ({ ...data(), country: "gb", term: "science" }));
+  const state = createRoot((dispose) => ({
+    dispose,
+    directory: createPodcastDirectory(() => "owner", read),
+  }));
+  try {
+    state.directory.setDiscover(true);
+    await state.directory.load("gb", "science");
+    const result = state.directory.data();
+    state.directory.cancel();
+    expect(state.directory.discover()).toBe(true);
+    expect(state.directory.country()).toBe("gb");
+    expect(state.directory.term()).toBe("science");
+    expect(state.directory.data()).toBe(result);
+    expect(state.directory.initialized()).toBe(true);
+    expect(read).toHaveBeenCalledOnce();
+  } finally {
+    state.dispose();
+  }
+});
+it("retires an unfinished search while preserving the last submitted query", async () => {
+  let finish!: (value: unknown) => void;
+  const state = createRoot((dispose) => ({
+    dispose,
+    directory: createPodcastDirectory(
+      () => "owner",
+      () =>
+        new Promise((done) => {
+          finish = done;
+        }),
+    ),
+  }));
+  try {
+    const pending = state.directory.load("gb", "science");
+    state.directory.cancel();
+    finish({ ...data(), country: "gb", term: "science" });
+    await pending;
+    expect(state.directory.data()).toBeUndefined();
+    expect(state.directory.busy()).toBe(false);
+    expect(state.directory.term()).toBe("science");
+    expect(state.directory.initialized()).toBe(true);
+  } finally {
+    state.dispose();
+  }
+});
+it("clears search text, mode and retained results when the exact owner changes", async () => {
+  const [owner, setOwner] = createSignal({});
+  const state = createRoot((dispose) => ({
+    dispose,
+    directory: createPodcastDirectory(owner, async () => ({ ...data(), term: "private query" })),
+  }));
+  try {
+    state.directory.setDiscover(true);
+    await state.directory.load("fr", "private query");
+    setOwner({});
+    expect(state.directory.term()).toBe("");
+    expect(state.directory.discover()).toBe(false);
+    expect(state.directory.data()).toBeUndefined();
+    expect(state.directory.initialized()).toBe(false);
+  } finally {
+    state.dispose();
+  }
+});

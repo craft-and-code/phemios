@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, onCleanup, Show } from "solid-js";
 import { expect, userEvent, within, waitFor } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { PodcastDirectoryView } from "../../../src/components/PodcastDirectoryView";
@@ -74,8 +74,14 @@ export const Covers: Story = {
       const r = card.getBoundingClientRect();
       expect(Math.abs(r.width - r.height)).toBeLessThan(1);
     }
-    for (const card of canvasElement.querySelectorAll(".podcast-directory-card"))
+    for (const card of canvasElement.querySelectorAll(".podcast-directory-card")) {
       expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
+      const choice = card.querySelector(".podcast-directory-choice")!.getBoundingClientRect();
+      const source = card.querySelector(".podcast-directory-source")!.getBoundingClientRect();
+      expect(source.top - choice.bottom).toBeGreaterThanOrEqual(8);
+      expect(source.top - choice.bottom).toBeLessThanOrEqual(12);
+    }
+    canvasElement.dataset.directoryChecked = "passed";
     await userEvent.type(input, "science");
     expect(input).toHaveValue("science");
     await userEvent.click(
@@ -172,5 +178,64 @@ export const FailedRefreshRetainsCards: Story = {
     expect(canvasElement.querySelectorAll(".podcast-directory-card")).toHaveLength(4);
     expect(c.getByRole("button", { name: t("Consulter {0}", items[0]!.title) })).toBeEnabled();
     canvasElement.dataset.directoryRecoveryChecked = "passed";
+  },
+};
+
+export const NavigationRetainsSearch: Story = {
+  render: (args) => {
+    const [visible, setVisible] = createSignal(true),
+      [reads, setReads] = createSignal(0);
+    const directory = createPodcastDirectory(
+      () => "fixture-owner",
+      async (country, term) => {
+        setReads((n) => n + 1);
+        return {
+          country,
+          term,
+          skipped: 0,
+          items: items.map((row) => ({ ...row, artwork: null })),
+        };
+      },
+    );
+    function Page() {
+      onCleanup(directory.cancel);
+      return (
+        <PodcastDirectoryView
+          {...args}
+          country={directory.country()}
+          term={directory.term()}
+          data={directory.data()}
+          busy={directory.busy()}
+          error={directory.error()}
+          onTerm={directory.setTerm}
+          onCountry={directory.setCountry}
+          onSearch={() => void directory.load(directory.country(), directory.term())}
+        />
+      );
+    }
+    return (
+      <>
+        <button onClick={() => setVisible(!visible())}>Navigate away/back</button>
+        <Show when={visible()}>
+          <Page />
+        </Show>
+        <output aria-label="Directory reads">{reads()}</output>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.type(c.getByRole("searchbox"), "science");
+    await userEvent.click(c.getByRole("button", { name: t("Rechercher") }));
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll(".podcast-directory-card")).toHaveLength(4),
+    );
+    await userEvent.click(c.getByRole("button", { name: "Navigate away/back" }));
+    expect(c.queryByRole("searchbox")).toBeNull();
+    await userEvent.click(c.getByRole("button", { name: "Navigate away/back" }));
+    expect(c.getByRole("searchbox")).toHaveValue("science");
+    expect(canvasElement.querySelectorAll(".podcast-directory-card")).toHaveLength(4);
+    expect(c.getByLabelText("Directory reads")).toHaveTextContent("1");
+    canvasElement.dataset.directoryChecked = "passed";
   },
 };

@@ -4,6 +4,7 @@ import type { createPodcastReader } from "../podcasts/reader";
 import type { PodcastsView } from "../components/PodcastsView";
 import { feed } from "../podcasts/test-fixtures";
 import { PodcastsPage } from "./PodcastsPage";
+import { createPodcastDirectory } from "../podcasts/directory";
 const held = vi.hoisted(() => ({
   library: {} as Record<string, unknown>,
   view: undefined as Parameters<typeof PodcastsView>[0] | undefined,
@@ -47,7 +48,7 @@ vi.mock("../podcasts/reader", async (original) => {
     },
   };
 });
-function mount() {
+function mount(feeds: (typeof feed)[] = [], directory?: ReturnType<typeof createPodcastDirectory>) {
   const [policy, setPolicy] = createSignal(0),
     save = vi.fn(async () => true);
   const session = { account: { role: "user" } };
@@ -56,12 +57,13 @@ function mount() {
     source: () => "server",
     parental: { viewScope: policy, podcastAllowed: () => policy() === 0 },
     podcastSubscriptions: {
-      feeds: () => [],
+      feeds: () => feeds,
       writable: () => true,
       capture: () => ({ current: () => true, save }),
     },
   };
   const root = createRoot((dispose) => {
+    held.library.podcastDirectory = directory ?? createPodcastDirectory(policy, vi.fn());
     PodcastsPage({ query: "" });
     return { dispose };
   });
@@ -98,5 +100,42 @@ it("clears an already visible podcast preview after the same account restricts i
     expect(state.save).not.toHaveBeenCalled();
   } finally {
     state.dispose();
+  }
+});
+
+it("keeps the selected subscription while refreshing another feed's metadata", async () => {
+  held.read = async () => "xml";
+  const first = { ...feed, url: "https://example.org/first.xml" };
+  const state = mount([first, feed]);
+  try {
+    expect(state.view.selected).toBe(first.url);
+    await state.reader.load(feed.url, "refresh");
+    expect(state.save).toHaveBeenCalledOnce();
+    expect(state.view.selected).toBe(first.url);
+  } finally {
+    state.dispose();
+  }
+});
+
+it("restores the discovery tab and completed search after leaving and remounting the page", async () => {
+  const read = vi.fn(async () => ({ country: "fr", term: "science", skipped: 0, items: [] }));
+  const host = createRoot((dispose) => ({
+    dispose,
+    directory: createPodcastDirectory(() => "account", read),
+  }));
+  host.directory.setDiscover(true);
+  await host.directory.load("fr", "science");
+  const first = mount([], host.directory);
+  expect(first.view.discover).toBe(true);
+  first.dispose();
+  const returned = mount([], host.directory);
+  try {
+    expect(returned.view.discover).toBe(true);
+    expect(host.directory.term()).toBe("science");
+    expect(host.directory.data()?.term).toBe("science");
+    expect(read).toHaveBeenCalledOnce();
+  } finally {
+    returned.dispose();
+    host.dispose();
   }
 });
