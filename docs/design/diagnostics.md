@@ -1,6 +1,6 @@
 # Local application diagnostics
 
-The native application automatically starts a local journal when its OS application-log directory is writable. Preferences opens a dedicated **Diagnostic** tab, first in the tab list. It shows the latest 200 sanitized events, polls at most once per second while mounted and supports freezing the display, copying its plain text, exporting the retained journal as `phemios-diagnostic.json` through a native save dialog, and clearing the journal. Pausing or leaving this view does not stop native recording.
+The native application automatically starts a local journal when its OS application-log directory is writable. Preferences opens a dedicated **Diagnostic** tab, immediately before About in the tab list. It shows the latest 200 sanitized events, polls at most once per second while mounted and supports freezing the display, copying its plain text, exporting the retained journal as `phemios-diagnostic.json` through a native save dialog, and clearing the journal. Pausing or leaving this view does not stop native recording.
 
 ## Scope and privacy
 
@@ -21,3 +21,5 @@ The first live read seeds a bounded memory tail through the same retained-file p
 Core tests cover privacy filtering, retained-record sanitization, restart, rotation, incomplete records, queue pressure, exclusive ownership, ordered export/clear and bounded live reads. A loopback HTTP integration reproduces `503 request_limit` while asserting the exported document excludes the fictional login, token, authority and selection. Frontend tests cover polling retirement, unchanged revisions, pause, retry, dialog cancellation, copy and late acknowledgements. Storybook uses production controls/styles for wide/narrow, live, busy and unavailable states.
 
 The native adapters are type-checked and linted separately from the source-only gate. Installing these commands and their startup service requires a subsequent Phémios App build. Source/browser checks do not claim that a running older App has acquired them, that every server/media-provider internal message is captured, or that audio hardware has been qualified.
+
+Native JSON bridge refusals emit a separate `request` event with fixed method/route/stage/code labels, including the catalogue publication probe. Arbitrary error strings, query values, bodies and credentials are excluded. This separates pre-HTTP admission failures from server HTTP errors.

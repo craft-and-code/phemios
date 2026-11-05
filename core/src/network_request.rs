@@ -11,7 +11,7 @@ impl Client {
     ) -> Result<Value, String> {
         self.request_admitted(method, path, query, body, || Ok(()))
     }
-    /// Check admission before/after every HTTP attempt; only GET may retry busy responses.
+    /// Check admission before/after every HTTP attempt; GET and empty idempotent trophy refresh may retry busy responses.
     /// Mutation bodies, bounded diagnostics and the original authority remain unchanged.
     pub fn request_admitted(
         &self,
@@ -51,6 +51,11 @@ impl Client {
         if !allowed(method, path) {
             return Err("Opération native non prise en charge.".into());
         }
+        let retry_refresh = method == "POST"
+            && path == "/api/me/v1/achievements"
+            && body
+                .and_then(Value::as_object)
+                .is_some_and(|v| v.is_empty());
         let started = Instant::now();
         let url = format!("{}{}", self.server, path);
         let response = if method == "GET" {
@@ -114,24 +119,41 @@ impl Client {
             if data.len() > limit {
                 return Err("Requête trop grande.".into());
             }
-            let mut request = if method == "PATCH" {
-                self.agent.patch(&url)
-            } else if method == "PUT" {
-                self.agent.put(&url)
-            } else {
-                self.agent.post(&url)
+            let send = || {
+                let mut request = if method == "PATCH" {
+                    self.agent.patch(&url)
+                } else if method == "PUT" {
+                    self.agent.put(&url)
+                } else {
+                    self.agent.post(&url)
+                };
+                request = request
+                    .header("Authorization", format!("Bearer {}", self.token))
+                    .header("Content-Type", "application/json");
+                for (key, value) in query {
+                    request = request.query(key, value);
+                }
+                let attempt = Instant::now();
+                let response = request.send(data.as_bytes());
+                if retry_refresh {
+                    crate::diagnostics::http(
+                        method,
+                        path,
+                        response.as_ref().ok().map(|r| r.status().as_u16()),
+                        response.as_ref().err().map(|_| "transport_error"),
+                        attempt.elapsed(),
+                    );
+                }
+                response.map_err(|_| "Impossible de joindre Aède.".to_string())
             };
-            request = request
-                .header("Authorization", format!("Bearer {}", self.token))
-                .header("Content-Type", "application/json");
-            for (key, value) in query {
-                request = request.query(key, value);
+            // Empty trophy refresh is monotonic/idempotent. Other mutations are never replayed.
+            if retry_refresh {
+                read_response(send, &current)
+            } else {
+                send()
             }
-            request
-                .send(data.as_bytes())
-                .map_err(|_| "Impossible de joindre Aède.".to_string())
         };
-        if method != "GET" {
+        if method != "GET" && !retry_refresh {
             crate::diagnostics::http(
                 method,
                 path,

@@ -156,6 +156,10 @@ fn record(event: impl FnOnce() -> Value) {
 pub fn http(method: &str, path: &str, status: Option<u16>, code: Option<&str>, elapsed: Duration) {
     record(|| events::http(method, path, status, code, elapsed));
 }
+/// Record a failed native request with a fixed reason, excluding arbitrary exception text.
+pub fn request_failure(method: &str, path: &str, error: &str) {
+    record(|| events::request_failure(method, path, error));
+}
 /// Retain only numeric audio health and fixed transport/status labels.
 pub fn playback(snapshot: &Value) {
     record(|| events::playback(snapshot));

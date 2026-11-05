@@ -251,6 +251,34 @@ pub(crate) async fn aede_request(
     version: u32,
     method: String,
     path: String,
+    query: BTreeMap<String, String>,
+    body: Option<Value>,
+    source: Option<String>,
+    expected_session: Option<String>,
+    state: State<'_, Aede>,
+) -> Result<Value, String> {
+    let method_label = method.clone();
+    let path_label = path.clone();
+    let result = aede_request_inner(
+        version,
+        method,
+        path,
+        query,
+        body,
+        source,
+        expected_session,
+        state,
+    )
+    .await;
+    if let Err(error) = &result {
+        phemios_core::diagnostics::request_failure(&method_label, &path_label, error);
+    }
+    result
+}
+async fn aede_request_inner(
+    version: u32,
+    method: String,
+    path: String,
     mut query: BTreeMap<String, String>,
     mut body: Option<Value>,
     source: Option<String>,

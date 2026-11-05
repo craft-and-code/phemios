@@ -52,7 +52,23 @@ pub(super) fn busy(status: u16) -> BusyServer {
                 header.push(byte[0]);
             }
             let header = String::from_utf8(header).unwrap();
-            assert!(header.starts_with("GET /api/"));
+            assert!(header.starts_with("GET /api/") || header.starts_with("POST /api/"));
+            if header.starts_with("POST ") {
+                let length = header
+                    .lines()
+                    .find_map(|line| {
+                        line.to_ascii_lowercase()
+                            .strip_prefix("content-length: ")
+                            .map(str::to_owned)
+                    })
+                    .unwrap()
+                    .parse::<usize>()
+                    .unwrap();
+                assert!(length <= 1024);
+                let mut body = vec![0; length];
+                stream.read_exact(&mut body).unwrap();
+                assert!(serde_json::from_slice::<Value>(&body).is_ok());
+            }
             assert!(
                 header
                     .to_ascii_lowercase()

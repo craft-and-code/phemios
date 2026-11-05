@@ -992,3 +992,12 @@ fn unavailable_accounts_and_playback_capacity_have_distinct_safe_diagnostics() {
     );
     assert!(session.contains("session"), "{session}");
 }
+
+#[test]
+fn catalogue_publication_probe_is_read_only_and_admitted_by_the_native_bridge() {
+    assert!(allowed("GET", "/api/v1/library"));
+    for method in ["POST", "PUT", "PATCH", "DELETE"] {
+        assert!(!allowed(method, "/api/v1/library"));
+    }
+    assert!(!allowed("GET", "/api/v1/library/private"));
+}

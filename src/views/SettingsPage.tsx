@@ -37,13 +37,12 @@ export function SettingsPage(props: {
     if (props.tab) setTab(props.tab);
   });
   const tabs = [
-    { icon: "diagnostic", id: "diagnostics", label: t("Diagnostic") },
     { icon: "library", id: "libraries", label: t("Bibliothèques") },
     { icon: "users", id: "accounts", label: t("Comptes") },
     { icon: "lock", id: "parental", label: t("Contrôle parental") },
     { icon: "globe", id: "services", label: t("Sources externes") },
     { icon: "terminal", id: "aede", label: "Aède" },
-    { icon: "volume", id: "playback", label: t("Lecture") },
+    { icon: "play", id: "playback", label: t("Lecture") },
     { icon: "excluded-tracks", id: "excluded-tracks", label: t("Titres exclus") },
     { icon: "tags", id: "tags", label: t("Étiquettes") },
     { icon: "language", id: "language", label: t("Langue") },
@@ -52,6 +51,7 @@ export function SettingsPage(props: {
     { icon: "keyboard", id: "shortcuts", label: t("Raccourcis") },
     { icon: "download", id: "backup", label: t("Sauvegarde") },
     { icon: "upload", id: "imports", label: t("Imports") },
+    { icon: "diagnostic", id: "diagnostics", label: t("Diagnostic") },
     { icon: "help", id: "about", label: t("À propos") },
   ].filter(
     (item) =>

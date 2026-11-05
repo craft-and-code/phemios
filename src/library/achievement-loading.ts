@@ -26,6 +26,7 @@ export function createAchievementLoading(
       "GET",
       null,
       key.source,
+      key.session,
     );
     if (!current()) return undefined;
     if (!info.capabilities.includes("private_achievements"))
@@ -36,6 +37,7 @@ export function createAchievementLoading(
       key.session.account.role === "auditor" ? "GET" : "POST",
       key.session.account.role === "auditor" ? null : {},
       key.source,
+      key.session,
     );
     if (!current()) return undefined;
     return parseAchievements(raw);

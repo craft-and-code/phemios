@@ -378,6 +378,7 @@ fn allowed(method: &str, path: &str) -> bool {
                 path,
                 "/api/auth/v1/session"
                     | "/api/v1/status"
+                    | "/api/v1/library"
                     | "/api/v1/roots"
                     | "/api/admin/v1/accounts"
                     | "/api/admin/v1/tasks"

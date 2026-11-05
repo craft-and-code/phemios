@@ -108,3 +108,27 @@ fn audio_worker_outcomes_survive_sanitizing_and_retained_times_fit_the_live_cons
     );
     assert!(clean_entry(&json!({"at": u64::MAX, "event": event})).is_err());
 }
+
+#[test]
+fn native_refusals_keep_route_and_reason_without_error_payloads() {
+    let event = request_failure(
+        "GET",
+        "/api/v1/library",
+        "Opération native non prise en charge.",
+    );
+    assert_eq!(event["route"], "/api/v1/library");
+    assert_eq!(event["code"], "unsupported_operation");
+    assert_eq!(event["stage"], "native_bridge");
+    assert_eq!(
+        clean_entry(&json!({"at":1,"event":event})).unwrap()["event"],
+        event
+    );
+    let private = request_failure(
+        "GET",
+        "/api/me/v1/track/private?token=secret",
+        "private server exception secret",
+    );
+    assert!(!private.to_string().contains("secret"));
+    assert!(!private.to_string().contains("private"));
+    assert_eq!(private["code"], "request_failed");
+}

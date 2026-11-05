@@ -42,6 +42,7 @@ fn route(path: &str) -> String {
             "session",
             "password",
             "status",
+            "library",
             "roots",
             "accounts",
             "tasks",
@@ -151,6 +152,18 @@ pub(super) fn http(
 ) -> Value {
     json!({"category":"http","method":label(method,&["GET","POST","PUT","PATCH","DELETE","HEAD","WS"]),"route":route(path),"status":status.filter(|status|(100..=599).contains(status)),"code":raw_code.map(code),"elapsed_ms":elapsed.as_millis().min(86_400_000) as u64})
 }
+pub(super) fn request_failure(method: &str, path: &str, error: &str) -> Value {
+    let code = match error {
+        "Opération native non prise en charge." => "unsupported_operation",
+        "Session remplacée ou déconnectée. Reconnectez-vous." => "stale_session",
+        "Connectez-vous à Aède." => "not_connected",
+        "Origine de bibliothèque invalide." => "invalid_source",
+        "Session native indisponible." => "native_session_unavailable",
+        "Opération native interrompue." => "native_interrupted",
+        _ => "request_failed",
+    };
+    json!({"category":"request","stage":"native_bridge","method":label(method,&["GET","POST","PUT","PATCH","DELETE","HEAD"]),"route":route(path),"code":code})
+}
 pub(super) fn playback(snapshot: &Value) -> Value {
     json!({"category":"playback","status":label(text(snapshot,"status"),&["idle","connecting","playing","paused","ended","error"]),"policy":label(text(snapshot,"policy"),&["without-effects","dsp","dop","bit-perfect"]),"rate":snapshot["sample_rate"].as_u64().filter(|rate|(8000..=24_576_000).contains(rate)),"underrun_frames":snapshot["underrun_frames"].as_u64(),"history_confirmed":snapshot["history_confirmed"].as_bool(),"has_error":snapshot["error"].as_str().is_some_and(|value|!value.is_empty()),"dsp_processing_active":snapshot["dsp_processing_active"].as_bool(),"normalization":label(text(&snapshot["dsp_settings"],"normalize"),&["off","track","album"])})
 }
@@ -201,6 +214,23 @@ pub(super) fn clean_entry(entry: &Value) -> Result<Value, String> {
             event["code"].as_str(),
             Duration::from_millis(event["elapsed_ms"].as_u64().unwrap_or(0)),
         ),
+        "request" => {
+            let code = label(
+                text(event, "code"),
+                &[
+                    "unsupported_operation",
+                    "stale_session",
+                    "not_connected",
+                    "invalid_source",
+                    "native_session_unavailable",
+                    "native_interrupted",
+                    "request_failed",
+                ],
+            );
+            let mut cleaned = request_failure(text(event, "method"), text(event, "route"), "");
+            cleaned["code"] = code.into();
+            cleaned
+        }
         "frontend" => frontend(
             text(event, "kind"),
             text(event, "file"),

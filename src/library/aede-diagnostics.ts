@@ -29,7 +29,7 @@ function kind(value: unknown): AedeDiagnosticKind {
 }
 // Endpoint labels are presentation only, never an alternative IPC admission policy.
 const endpoints = new Set(
-  "session password status roots accounts tasks source-review network-audio presentation stats doctor analysis album artist track lyrics booklets waveform query labels label missing parental annotation annotations preferences moods m3u m3u-files collections collection search achievements album-listening history background-priority mood-features check analyze generate spectrum scan fetch exports".split(
+  "session password status library roots accounts tasks source-review network-audio presentation stats doctor analysis album artist track lyrics booklets waveform query labels label missing parental annotation annotations preferences moods m3u m3u-files collections collection search achievements album-listening history background-priority mood-features check analyze generate spectrum scan fetch exports".split(
     " ",
   ),
 );
