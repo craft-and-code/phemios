@@ -2,6 +2,7 @@ import { createRoot, createSignal } from "solid-js";
 import { expect, it, vi } from "vitest";
 import { createPodcastReader } from "./reader";
 import { feed } from "./test-fixtures";
+import type { Podcast } from "./feed";
 it("retires a pending refresh when another subscription is selected", async () => {
   const [selected, select] = createSignal(feed.url);
   let finish!: (value: string) => void;
@@ -141,4 +142,255 @@ it("does not let an old account's failure clear the successor's acquisition", as
   expect(saved).toHaveBeenCalledExactlyOnceWith(feed);
   expect(save).toHaveBeenCalledOnce();
   state.dispose();
+});
+
+it.each([false, true])(
+  "previews without persisting or capturing an account (writable: %s)",
+  async (writable) => {
+    const capture = vi.fn(),
+      previewed = vi.fn(),
+      saved = vi.fn();
+    const state = createRoot((dispose) => ({
+      dispose,
+      reader: createPodcastReader({
+        owner: () => "account",
+        selected: () => "",
+        writable: () => writable,
+        capture,
+        resolve: async (value) => value,
+        read: async () => "xml",
+        allowed: () => true,
+        saved,
+        previewed,
+        decode: () => feed,
+      }),
+    }));
+    await state.reader.load(feed.url, "preview");
+    expect(previewed).toHaveBeenCalledExactlyOnceWith(feed);
+    expect(capture).not.toHaveBeenCalled();
+    expect(saved).not.toHaveBeenCalled();
+    expect(state.reader.busy()).toBe("");
+    state.dispose();
+  },
+);
+
+it("subscribes to a reviewed preview only after an explicit action, without reacquiring it", async () => {
+  const read = vi.fn(async () => "xml"),
+    save = vi.fn(async () => true),
+    saved = vi.fn(),
+    previewed = vi.fn();
+  const state = createRoot((dispose) => ({
+    dispose,
+    reader: createPodcastReader({
+      owner: () => "account",
+      selected: () => "",
+      writable: () => true,
+      capture: () => ({ current: () => true, save }),
+      resolve: async (value) => value,
+      read,
+      allowed: () => true,
+      saved,
+      previewed,
+      decode: () => feed,
+    }),
+  }));
+  await state.reader.load(feed.url, "preview");
+  expect(save).not.toHaveBeenCalled();
+  await state.reader.subscribe(previewed.mock.calls[0]![0]);
+  expect(read).toHaveBeenCalledOnce();
+  expect(save).toHaveBeenCalledExactlyOnceWith(feed, expect.any(Function));
+  expect(saved).toHaveBeenCalledExactlyOnceWith(feed);
+  state.dispose();
+});
+
+it.each(["owner", "cancel", "dispose"])("retires a preview on %s", async (reason) => {
+  const [owner, setOwner] = createSignal({});
+  let finish!: (value: string) => void;
+  const previewed = vi.fn();
+  const state = createRoot((dispose) => ({
+    dispose,
+    reader: createPodcastReader({
+      owner,
+      selected: () => "",
+      writable: () => false,
+      capture: vi.fn(),
+      resolve: async (value) => value,
+      read: () =>
+        new Promise((done) => {
+          finish = done;
+        }),
+      allowed: () => true,
+      saved: vi.fn(),
+      previewed,
+      decode: () => feed,
+    }),
+  }));
+  const pending = state.reader.load(feed.url, "preview");
+  if (reason === "owner") setOwner({});
+  else if (reason === "cancel") state.reader.cancel();
+  else state.dispose();
+  finish("xml");
+  await pending;
+  expect(previewed).not.toHaveBeenCalled();
+  expect(state.reader.busy()).toBe("");
+  state.dispose();
+});
+
+it("refuses preview acquisition when its feed is outside the current parental policy", async () => {
+  const read = vi.fn(async () => "xml"),
+    previewed = vi.fn(),
+    save = vi.fn(async () => true);
+  const state = createRoot((dispose) => ({
+    dispose,
+    reader: createPodcastReader({
+      owner: () => "account",
+      selected: () => "",
+      writable: () => true,
+      capture: () => ({ current: () => true, save }),
+      resolve: async (value) => value,
+      read,
+      allowed: () => false,
+      saved: vi.fn(),
+      previewed,
+    }),
+  }));
+  await state.reader.load(feed.url, "preview");
+  expect(read).not.toHaveBeenCalled();
+  expect(previewed).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+  expect(state.reader.error()).not.toBe("");
+  state.dispose();
+});
+
+it("rechecks write permission before subscribing to a reviewed feed", async () => {
+  const save = vi.fn(async () => true);
+  const state = createRoot((dispose) => ({
+    dispose,
+    reader: createPodcastReader({
+      owner: () => "account",
+      selected: () => "",
+      writable: () => false,
+      capture: () => ({ current: () => true, save }),
+      resolve: async (value) => value,
+      read: async () => "xml",
+      allowed: () => true,
+      saved: vi.fn(),
+    }),
+  }));
+  await state.reader.subscribe(feed);
+  expect(save).not.toHaveBeenCalled();
+  expect(state.reader.busy()).toBe("");
+  state.dispose();
+});
+
+it.each([false, true])(
+  "keeps approved directory artwork when the RSS lacks its own cover (RSS cover: %s)",
+  async (hasCover) => {
+    const directoryImage = "https://images.example.org/directory.jpg",
+      rssImage = "https://images.example.org/rss.jpg";
+    const previewed = vi.fn(),
+      save = vi.fn(async (_value: Podcast) => true);
+    const state = createRoot((dispose) => ({
+      dispose,
+      reader: createPodcastReader({
+        owner: () => "account",
+        selected: () => "",
+        writable: () => true,
+        capture: () => ({ current: () => true, save }),
+        resolve: async (value) => value,
+        read: async () => "xml",
+        allowed: () => true,
+        saved: vi.fn(),
+        previewed,
+        decode: () => (hasCover ? { ...feed, image: rssImage } : feed),
+      }),
+    }));
+    try {
+      await state.reader.load(feed.url, "preview", directoryImage);
+      const reviewed = previewed.mock.calls[0]![0];
+      expect(reviewed.image).toBe(hasCover ? rssImage : directoryImage);
+      await state.reader.subscribe(reviewed);
+      expect(save.mock.calls[0]![0].image).toBe(reviewed.image);
+    } finally {
+      state.dispose();
+    }
+  },
+);
+it("does not persist unsafe fallback artwork", async () => {
+  const previewed = vi.fn(),
+    save = vi.fn(async (_value: Podcast) => true);
+  const state = createRoot((dispose) => ({
+    dispose,
+    reader: createPodcastReader({
+      owner: () => "account",
+      selected: () => "",
+      writable: () => true,
+      capture: () => ({ current: () => true, save }),
+      resolve: async (value) => value,
+      read: async () => "xml",
+      allowed: () => true,
+      saved: vi.fn(),
+      previewed,
+      decode: () => feed,
+    }),
+  }));
+  try {
+    await state.reader.load(feed.url, "preview", "http://127.0.0.1/cover.jpg");
+    expect(previewed).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    expect(state.reader.error()).not.toBe("");
+  } finally {
+    state.dispose();
+  }
+});
+
+it("does not erase retained artwork when a refreshed RSS omits the image", async () => {
+  const save = vi.fn(async (_value: Podcast) => true);
+  const state = createRoot((dispose) => ({
+    dispose,
+    reader: createPodcastReader({
+      owner: () => "account",
+      selected: () => feed.url,
+      writable: () => true,
+      capture: () => ({ current: () => true, save }),
+      resolve: async (value) => value,
+      read: async () => "xml",
+      allowed: () => true,
+      saved: vi.fn(),
+      decode: () => feed,
+    }),
+  }));
+  try {
+    await state.reader.load(feed.url, "refresh", "https://images.example.org/retained.jpg");
+    expect(save.mock.calls[0]![0].image).toBe("https://images.example.org/retained.jpg");
+  } finally {
+    state.dispose();
+  }
+});
+
+it("clears a previous feed failure when its preview or selection is dismissed", async () => {
+  const state = createRoot((dispose) => ({
+    dispose,
+    reader: createPodcastReader({
+      owner: () => "account",
+      selected: () => feed.url,
+      writable: () => true,
+      capture: () => ({ current: () => true, save: vi.fn(async () => true) }),
+      resolve: async (value) => value,
+      read: async () => {
+        throw Error("The previous feed is unavailable");
+      },
+      allowed: () => true,
+      saved: vi.fn(),
+    }),
+  }));
+  try {
+    await state.reader.load(feed.url, "preview");
+    expect(state.reader.error()).toContain("previous feed");
+    state.reader.cancel();
+    expect(state.reader.error()).toBe("");
+    expect(state.reader.busy()).toBe("");
+  } finally {
+    state.dispose();
+  }
 });

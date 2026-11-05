@@ -59,6 +59,8 @@ export interface HomeWeather {
   temperature: string;
   description: string;
   kind: "clear" | "clouds" | "rain" | "snow" | "storm" | "fog" | "night";
+  /** Provider-local day/night flag; older supplied scenes may omit it. */
+  day?: boolean;
   detail?: string | undefined;
   forecast?:
     | readonly { label: string; minimum: string; maximum: string; kind: HomeWeather["kind"] }[]

@@ -107,6 +107,32 @@ impl Store {
                     rows.push(payload.clone());
                 }
             }
+            "cover" => {
+                let payload = payload.as_object().ok_or("Pochette podcast invalide.")?;
+                if payload
+                    .keys()
+                    .any(|key| !["url", "image"].contains(&key.as_str()))
+                {
+                    return Err("Pochette podcast invalide.".into());
+                }
+                let url = payload
+                    .get("url")
+                    .and_then(Value::as_str)
+                    .ok_or("Adresse podcast invalide.")?;
+                crate::podcast::feed_address(url)?;
+                let image = payload
+                    .get("image")
+                    .filter(|image| image.is_string())
+                    .ok_or("Pochette podcast invalide.")?;
+                let row = value["feeds"]
+                    .as_array_mut()
+                    .ok_or("Données podcasts illisibles.")?
+                    .iter_mut()
+                    .find(|row| row["url"] == url)
+                    .ok_or("Abonnement podcast introuvable.")?;
+                // No stale webview episode snapshot can overwrite a concurrent feed refresh.
+                row["image"] = image.clone();
+            }
             "remove" => {
                 let url = payload.as_str().ok_or("Adresse podcast invalide.")?;
                 crate::podcast::feed_address(url)?;
@@ -225,6 +251,13 @@ fn validate_marker(value: &Value) -> Result<(), String> {
     Ok(())
 }
 fn validate_feed(value: &Value) -> Result<(), String> {
+    if let Some(image) = value.get("image") {
+        let url = image.as_str().ok_or("Pochette podcast invalide.")?;
+        crate::podcast::feed_address(url)?;
+        if !url.starts_with("https://") {
+            return Err("Pochette podcast invalide.".into());
+        }
+    }
     crate::podcast::feed_address(value["url"].as_str().ok_or("Adresse podcast invalide.")?)?;
     if !text(&value["title"], 512, false) || !text(&value["author"], 512, true) {
         return Err("Abonnements podcasts illisibles.".into());

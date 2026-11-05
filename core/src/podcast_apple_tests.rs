@@ -58,3 +58,62 @@ fn lookup_requires_exact_podcast_identity_and_public_rss() {
         assert!(resolved_feed(data, 123).is_err());
     }
 }
+
+#[path = "podcast_apple_http_test_support.rs"]
+mod http_support;
+#[test]
+fn a_temporary_apple_failure_recovers_once_without_authentication_headers() {
+    let server = http_support::Server::new(vec![503, 200], "{}");
+    assert_eq!(
+        server.client().apple_json(&server.address, 1024).unwrap(),
+        b"{}"
+    );
+    let rows = server.requests.lock().unwrap();
+    assert_eq!(rows.len(), 2);
+    for row in rows.iter() {
+        let row = row.to_ascii_lowercase();
+        assert!(row.contains("accept: application/json"));
+        assert!(!row.contains("authorization:") && !row.contains("cookie:"));
+    }
+}
+#[test]
+fn permanent_apple_refusals_report_the_status_and_are_not_retried() {
+    for status in [401, 403, 404, 429] {
+        let server = http_support::Server::new(vec![status, 200], "{}");
+        let error = server
+            .client()
+            .apple_json(&server.address, 1024)
+            .unwrap_err();
+        assert!(error.contains(&status.to_string()), "{error}");
+        assert_eq!(server.requests.lock().unwrap().len(), 1);
+    }
+}
+#[test]
+fn repeated_apple_failure_remains_bounded_and_reports_the_last_status() {
+    let server = http_support::Server::new(vec![502, 503, 200], "{}");
+    let error = server
+        .client()
+        .apple_json(&server.address, 1024)
+        .unwrap_err();
+    assert!(error.contains("503"), "{error}");
+    assert_eq!(server.requests.lock().unwrap().len(), 2);
+}
+#[test]
+fn apple_json_body_limits_remain_effective_without_retrying_an_oversize_body() {
+    let server = http_support::Server::new(vec![200], "{\"oversized\":true}");
+    assert!(server.client().apple_json(&server.address, 4).is_err());
+    assert_eq!(server.requests.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn apple_failures_identify_timeout_and_tls_without_exposing_error_payloads() {
+    let timeout = ureq::Error::Timeout(ureq::Timeout::Global);
+    assert!(request_error(timeout).contains("trop de temps"));
+    let tls = ureq::Error::Tls("private diagnostic payload");
+    assert!(!retryable(&tls));
+    let message = request_error(tls);
+    assert!(message.contains("sécurisée"));
+    assert!(!message.contains("private diagnostic"));
+    assert!(!retryable(&ureq::Error::HostNotFound));
+    assert!(!retryable(&ureq::Error::BodyExceedsLimit(4)));
+}

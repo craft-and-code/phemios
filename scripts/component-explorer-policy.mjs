@@ -38,7 +38,9 @@ export function assertComponentExplorerImport(source, importer, root) {
   if (!resolved) return;
   const local = path.relative(root, resolved).replaceAll(path.sep, "/");
   if (
-    local.startsWith("src/platform/") ||
+    // Exact pure URL-admission policy: no I/O, state or native capabilities.
+    (local.startsWith("src/platform/") &&
+      !/^src\/platform\/public-media-address(?:\.ts)?$/.test(local)) ||
     /^src\/library\/context(?:\.[cm]?[jt]sx?)?$/.test(local) ||
     /^src\/(?:main|App)(?:\.[cm]?[jt]sx?)?$/.test(local)
   )

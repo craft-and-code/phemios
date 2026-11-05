@@ -90,7 +90,7 @@ export function createAccountPodcasts(
     const held = scope(),
       active = () => current(held);
     async function update(
-      action: "save" | "remove" | "mark",
+      action: "save" | "remove" | "mark" | "cover",
       payload: unknown,
       admit: () => boolean = () => true,
     ) {
@@ -129,6 +129,8 @@ export function createAccountPodcasts(
       current: active,
       save: (feed: Podcast, current?: () => boolean) =>
         update("save", validatedPodcast(feed), current),
+      cover: (url: string, image: string, admit?: () => boolean) =>
+        update("cover", { url: podcastUrl(url), image: podcastUrl(image) }, admit),
       remove: (url: string) => update("remove", podcastUrl(url)),
       mark: (feed: string, id: string) => update("mark", { feed: podcastUrl(feed), id }),
     };

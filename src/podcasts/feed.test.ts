@@ -80,3 +80,10 @@ it("normalizes parseable dates before private persistence while preserving null 
     ).toBe(expected);
   }
 });
+
+it("retains an optional public podcast cover and preserves legacy feeds without one", () => {
+  const image = "https://images.example.org/podcast.jpg";
+  expect(validatedPodcast({ ...feed, image }).image).toBe(image);
+  expect(validatedPodcast(feed).image).toBeUndefined();
+  expect(() => validatedPodcast({ ...feed, image: "file:///private/photo.jpg" })).toThrow();
+});

@@ -172,3 +172,23 @@ pub(crate) async fn podcast_update(
     })
     .await
 }
+
+/// Explicit directory discovery shares the public RSS client, without account credentials.
+#[tauri::command]
+pub(crate) async fn podcast_directory(
+    version: u32,
+    country: String,
+    term: String,
+    refresh: bool,
+    state: State<'_, Podcasts>,
+) -> Result<serde_json::Value, String> {
+    crate::aede::bridge(version)?;
+    let client = state.feeds.clone();
+    crate::aede::blocking(move || {
+        client
+            .try_lock()
+            .map_err(|_| "Une demande podcast est déjà en cours. Réessayez.")?
+            .directory(&country, &term, refresh)
+    })
+    .await
+}

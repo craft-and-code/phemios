@@ -23,6 +23,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
         capabilities: &[
             "native_session_read",
             "diagnostic_export",
+            "podcast_directory",
             "native_sleep_fade",
             "native_window_placement",
             "calendar_subscriptions",

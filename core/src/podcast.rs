@@ -1,6 +1,8 @@
 //! Explicit public RSS/Atom retrieval, isolated from Aède sessions and source-library files.
 #[path = "podcast_apple.rs"]
 mod apple;
+#[path = "podcast_directory.rs"]
+mod directory;
 use std::net::IpAddr;
 use std::time::Duration;
 use ureq::http::Uri;
@@ -77,6 +79,7 @@ impl Resolver for PublicResolver {
 /// One bounded, public-only feed client; reading a subscription cache never invokes it.
 pub struct FeedClient {
     agent: ureq::Agent,
+    directory: directory::Cache,
 }
 impl Default for FeedClient {
     fn default() -> Self {
@@ -87,6 +90,7 @@ impl Default for FeedClient {
             .build();
         Self {
             agent: ureq::Agent::with_parts(config, DefaultConnector::default(), PublicResolver),
+            directory: directory::Cache::default(),
         }
     }
 }

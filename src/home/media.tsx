@@ -1,3 +1,10 @@
+import { Icon } from "../components/Icon";
+import { parsePodcastFeed } from "../podcasts/feed";
+import { createEffect, createSignal, onCleanup, Show } from "solid-js";
+import { StationLogo } from "../components/StationLogo";
+import { radioImage, readPodcastFeed } from "../platform/desktop";
+import { createDiagnosticRead } from "../library/diagnostic-read";
+import { podcastArtworkIndex, podcastArtworkKey } from "./podcast-artwork";
 import { createMemo } from "solid-js";
 import { Artwork } from "../components/Artwork";
 import { artistPresentationImage } from "../library/artist-presentation";
@@ -19,6 +26,14 @@ export function createHomeMedia(
         library.publicSnapshot(library.source())?.tracks?.map((track) => [track.reference, track]),
       ),
   );
+  const podcastScope = createMemo(() => ({
+    owner: library.session(),
+    source: library.source(),
+    feeds: library.podcastSubscriptions.feeds(),
+  }));
+  const podcastImages = createDiagnosticRead(podcastScope, (held) =>
+    podcastArtworkIndex(held.feeds),
+  );
   function artwork(item: HomeMediaItem) {
     const album = albumIndex().get(
       item.kind === "album"
@@ -32,7 +47,72 @@ export function createHomeMedia(
       const image = artistPresentationImage("discography", (kind) => library.image(item.id, kind));
       if (image) return <img src={image} alt="" decoding="async" loading="lazy" />;
     }
+    if (item.kind === "radio") return <StationLogo uuid={item.id} load={radioImage} />;
+    if (item.kind === "podcast") {
+      const image = podcastImages.current()?.get(item.id);
+      if (image)
+        return (
+          <img src={image} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+        );
+      return <PodcastCover id={item.id} />;
+    }
     return undefined;
+  }
+  // Only a displayed historical podcast lacking artwork may reacquire its subscribed RSS.
+  // Audio/episodes and listening records stay unchanged; a replaced login retires the result.
+  function PodcastCover(props: { id: string }) {
+    const [recovered, setRecovered] = createSignal<string>();
+    let alive = true,
+      attempt: { owner: unknown; source: unknown; url: string } | undefined;
+    onCleanup(() => {
+      alive = false;
+    });
+    createEffect(() => {
+      const id = props.id;
+      const held = podcastScope(),
+        actor = library.podcastSubscriptions.capture();
+      const active = () =>
+        alive &&
+        props.id === id &&
+        podcastScope().owner === held.owner &&
+        podcastScope().source === held.source &&
+        actor.current();
+      void (async () => {
+        try {
+          const entries = await Promise.all(
+            held.feeds.map(async (feed) => ({ feed, key: await podcastArtworkKey(feed) })),
+          );
+          if (!active()) return;
+          const feed = entries.find((row) => row.key === id)?.feed;
+          if (
+            !feed ||
+            feed.image ||
+            (attempt &&
+              attempt.owner === held.owner &&
+              attempt.source === held.source &&
+              attempt.url === feed.url)
+          )
+            return;
+          attempt = { owner: held.owner, source: held.source, url: feed.url };
+          const parsed = parsePodcastFeed(await readPodcastFeed(feed.url), feed.url);
+          if (!active() || !parsed.image) return;
+          const latest = library.podcastSubscriptions.feeds().find((row) => row.url === feed.url);
+          if (!latest) return;
+          setRecovered(parsed.image);
+          if (library.podcastSubscriptions.writable() && !latest.image)
+            await actor.cover(feed.url, parsed.image, active);
+        } catch {
+          /* Optional public artwork failure keeps the podcast icon and audio unaffected. */
+        }
+      })();
+    });
+    return (
+      <Show when={recovered()} fallback={<Icon name="podcast" />}>
+        {(url) => (
+          <img src={url()} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+        )}
+      </Show>
+    );
   }
   function open(item: HomeMediaItem) {
     if (!current()) return;

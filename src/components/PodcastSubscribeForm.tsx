@@ -3,6 +3,7 @@ import { ActionButton } from "./ActionButton";
 import { t } from "../i18n";
 /** Controlled RSS acquisition form; account and transport admission stay with its caller. */
 export function PodcastSubscribeForm(props: {
+  mode?: "subscribe" | "preview";
   url: string;
   busy: boolean;
   disabled: boolean;
@@ -31,11 +32,11 @@ export function PodcastSubscribeForm(props: {
       <ActionButton
         type="submit"
         class="primary"
-        icon="plus"
+        icon={props.mode === "preview" ? "search" : "plus"}
         busy={props.busy}
         disabled={props.disabled || !props.url.trim()}
       >
-        {t("S’abonner")}
+        {props.mode === "preview" ? t("Consulter les épisodes") : t("S’abonner")}
       </ActionButton>
     </InlineActionForm>
   );

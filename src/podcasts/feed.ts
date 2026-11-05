@@ -12,6 +12,7 @@ export interface Podcast {
   url: string;
   title: string;
   author: string;
+  image?: string;
   episodes: Episode[];
 }
 /** Public media addresses only: no local files, embedded credentials or private literal hosts. */
@@ -80,10 +81,29 @@ export function parsePodcastFeed(xml: string, url: string): Podcast {
     });
   }
   episodes.sort((a, b) => (b.date ? Date.parse(b.date) : 0) - (a.date ? Date.parse(a.date) : 0));
+  const images = children(channel, "image").flatMap((node) => [
+    node.getAttribute("href"),
+    text(node, "url", 2048),
+  ]);
+  images.push(text(channel, "logo", 2048), text(channel, "icon", 2048));
+  let image: string | undefined;
+  for (const rawImage of images) {
+    if (!rawImage) continue;
+    try {
+      const candidate = podcastUrl(rawImage, url);
+      if (candidate.startsWith("https://")) {
+        image = candidate;
+        break;
+      }
+    } catch {
+      /* An invalid optional image must not hide a later valid image or invalidate audio. */
+    }
+  }
   return {
     url: podcastUrl(url),
     title,
     author: text(channel, "author") || text(channel, "managingEditor"),
+    ...(image ? { image } : {}),
     episodes: episodes.slice(0, 200),
   };
 }
@@ -101,6 +121,9 @@ export function validatedPodcast(value: unknown): Podcast {
     !Array.isArray(row.episodes) ||
     row.episodes.length > 200
   )
+    throw new Error(t("Abonnements podcasts illisibles."));
+  const image = row.image === undefined ? undefined : podcastUrl(row.image);
+  if (image && !image.startsWith("https://"))
     throw new Error(t("Abonnements podcasts illisibles."));
   const url = podcastUrl(row.url),
     episodes = row.episodes.map((e) => {
@@ -128,5 +151,5 @@ export function validatedPodcast(value: unknown): Podcast {
     });
   if (new Set(episodes.map((e) => e.id)).size !== episodes.length)
     throw new Error(t("Abonnements podcasts illisibles."));
-  return { url, title: row.title, author: row.author, episodes };
+  return { url, title: row.title, author: row.author, episodes, ...(image ? { image } : {}) };
 }

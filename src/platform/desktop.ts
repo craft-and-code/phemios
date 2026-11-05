@@ -452,7 +452,7 @@ export function readPodcastState(
 }
 /** Apply only a captured-session private podcast mutation. */
 export function updatePodcastState(
-  action: "save" | "remove" | "mark",
+  action: "save" | "remove" | "mark" | "cover",
   payload: unknown,
   source: SourceId,
   account: import("../library/server").AccountSession,
@@ -689,3 +689,7 @@ export const diagnosticExport = () => nativeCall<boolean>("diagnostic_export");
 export const diagnosticClear = () => nativeCall<void>("diagnostic_clear");
 
 export const diagnosticTail = () => nativeCall<unknown>("diagnostic_tail");
+
+/** Explicit public directory discovery; RSS acquisition remains a separate user action. */
+export const browsePodcastDirectory = (country: string, term: string, refresh = false) =>
+  nativeCall<unknown>("podcast_directory", { country, term, refresh });

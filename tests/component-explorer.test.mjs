@@ -29,7 +29,12 @@ test("component publication is separated from native production output", () => {
 });
 test("the component boundary admits real primitives and pure policies", () => {
   const importer = path.join(root, "docs/components/stories/Tags.stories.tsx");
-  for (const source of ["../../../src/components/TagInput", "solid-js", "storybook/test"])
+  for (const source of [
+    "../../../src/components/TagInput",
+    "../../../src/platform/public-media-address",
+    "solid-js",
+    "storybook/test",
+  ])
     assert.doesNotThrow(() => assertComponentExplorerImport(source, importer, root));
   assert.doesNotThrow(() =>
     assertComponentExplorerImport(
@@ -45,6 +50,8 @@ test("the component boundary refuses transitive native imports and full applicat
     "@tauri-apps/api/core",
     "tauri://localhost",
     "../platform/desktop",
+    "../platform/public-media-address/../desktop",
+    "../platform/public-media-address-extra",
     "../library/context.tsx?raw",
     "../main",
     "../App.tsx",

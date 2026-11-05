@@ -366,3 +366,72 @@ fn foreign_namespace_for_the_same_owner_is_refused_without_rewriting_any_bytes()
         assert_eq!(fs::read(&path).unwrap(), before);
     }
 }
+
+#[test]
+fn optional_artwork_is_retained_and_unsafe_replacement_preserves_the_store() {
+    let (client, _) = support::sessions();
+    let sandbox = Sandbox::new();
+    let store = Store::new(sandbox.0.clone());
+    let mut value = feed();
+    value["image"] = json!("https://example.org/cover.jpg");
+    store
+        .update(Source::Server, &client, "save", &value)
+        .unwrap();
+    let path = store.path(&Store::owner(Source::Server, &client).unwrap());
+    let before = fs::read(&path).unwrap();
+    assert!(String::from_utf8_lossy(&before).contains("cover.jpg"));
+    for image in ["file:///private/cover.jpg", "http://127.0.0.1/cover.jpg"] {
+        value["image"] = json!(image);
+        assert!(
+            store
+                .update(Source::Server, &client, "save", &value)
+                .is_err()
+        );
+        assert_eq!(fs::read(&path).unwrap(), before);
+    }
+}
+
+#[test]
+fn cover_recovery_changes_only_artwork_of_an_existing_current_feed() {
+    let (client, _) = support::sessions();
+    let sandbox = Sandbox::new();
+    let store = Store::new(sandbox.0.clone());
+    let mut value = feed();
+    value["title"] = json!("Newly refreshed title");
+    value["episodes"] = json!([{"id":"new-episode","title":"Fresh episode","url":"https://example.org/new.mp3","date":null,"duration":null,"summary":"Fresh metadata"}]);
+    store
+        .update(Source::Server, &client, "save", &value)
+        .unwrap();
+    store
+        .update(
+            Source::Server,
+            &client,
+            "mark",
+            &json!({"feed":value["url"],"id":"retained-listening"}),
+        )
+        .unwrap();
+    let reply = store
+        .update(
+            Source::Server,
+            &client,
+            "cover",
+            &json!({"url":value["url"],"image":"https://example.org/cover.jpg"}),
+        )
+        .unwrap();
+    assert_eq!(reply["feeds"][0]["title"], value["title"]);
+    assert_eq!(reply["feeds"][0]["episodes"], value["episodes"]);
+    assert_eq!(reply["episodes"][0]["id"], "retained-listening");
+    assert_eq!(reply["feeds"][0]["image"], "https://example.org/cover.jpg");
+    for payload in [
+        json!({"url":value["url"],"image":"file:///private/cover.jpg"}),
+        json!({"url":value["url"],"image":"https://example.org/other.jpg","episodes":[]}),
+        json!({"url":"https://example.org/removed.xml","image":"https://example.org/cover.jpg"}),
+    ] {
+        assert!(
+            store
+                .update(Source::Server, &client, "cover", &payload)
+                .is_err()
+        );
+        assert_eq!(store.read(Source::Server, &client).unwrap(), reply);
+    }
+}

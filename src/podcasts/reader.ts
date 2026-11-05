@@ -1,7 +1,8 @@
 import { createEffect, createSignal, on, onCleanup, type Accessor } from "solid-js";
 import { acquirePodcastFeed } from "./acquisition";
-import { parsePodcastFeed, type Podcast } from "./feed";
-/** One explicit acquisition retains its login, cancellation and current subscription selection. */
+import { parsePodcastFeed, validatedPodcast, type Podcast } from "./feed";
+type ReadAction = "preview" | "subscribe" | "refresh";
+/** Preview and subscription share one guarded acquisition; browsing never writes account state. */
 export function createPodcastReader(options: {
   owner: Accessor<unknown>;
   selected: Accessor<string>;
@@ -14,22 +15,23 @@ export function createPodcastReader(options: {
   read: (url: string) => Promise<string>;
   allowed: (url: string) => boolean;
   saved: (feed: Podcast) => void;
+  previewed?: (feed: Podcast) => void;
   decode?: typeof parsePodcastFeed;
 }) {
-  const [busy, setBusy] = createSignal<"" | "subscribe" | "refresh">(""),
+  const [busy, setBusy] = createSignal<"" | ReadAction>(""),
     [error, setError] = createSignal("");
   let revision = 0,
     alive = true;
   function cancel() {
     revision++;
     setBusy("");
+    setError("");
   }
   createEffect(
     on(
       options.owner,
       () => {
         cancel();
-        setError("");
       },
       { defer: true },
     ),
@@ -47,21 +49,36 @@ export function createPodcastReader(options: {
     alive = false;
     cancel();
   });
-  async function load(value: string, action: "subscribe" | "refresh" = "subscribe") {
-    if (busy() || !options.writable()) return;
-    const actor = options.capture(),
+  async function run(
+    action: ReadAction,
+    acquire: (current: () => boolean) => Promise<Podcast | undefined>,
+  ) {
+    if (busy() || (action !== "preview" && !options.writable())) return;
+    const actor = action === "preview" ? undefined : options.capture(),
       ticket = ++revision,
       owner = options.owner(),
       selected = options.selected();
     const current = () =>
       alive &&
       owner === options.owner() &&
-      actor.current() &&
+      (!actor || actor.current()) &&
       ticket === revision &&
       (action !== "refresh" || selected === options.selected());
     setBusy(action);
     setError("");
     try {
+      const data = await acquire(current);
+      if (!data || !current() || !options.allowed(data.url)) return;
+      if (action === "preview") options.previewed?.(data);
+      else if (actor && (await actor.save(data, current)) && current()) options.saved(data);
+    } catch (failure) {
+      if (current()) setError(String(failure));
+    } finally {
+      if (current()) setBusy("");
+    }
+  }
+  function load(value: string, action: ReadAction = "subscribe", artwork?: string) {
+    return run(action, async (current) => {
       const result = await acquirePodcastFeed(value, {
         resolve: options.resolve,
         read: options.read,
@@ -69,13 +86,12 @@ export function createPodcastReader(options: {
         allowed: options.allowed,
       });
       if (!result) return;
-      const data = (options.decode ?? parsePodcastFeed)(result.xml, result.url);
-      if ((await actor.save(data, current)) && current()) options.saved(data);
-    } catch (failure) {
-      if (current()) setError(String(failure));
-    } finally {
-      if (current()) setBusy("");
-    }
+      const feed = (options.decode ?? parsePodcastFeed)(result.xml, result.url);
+      return feed.image || !artwork ? feed : validatedPodcast({ ...feed, image: artwork });
+    });
   }
-  return { busy, error, cancel, load };
+  function subscribe(feed: Podcast) {
+    return run("subscribe", async () => feed);
+  }
+  return { busy, error, cancel, load, subscribe };
 }
