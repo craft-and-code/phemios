@@ -1,5 +1,6 @@
 import { createRoot, createSignal } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
+import { createLibraryScan } from "./library-scan";
 import { createExcludedFolders } from "./excluded-folders";
 import type { AccountSession } from "./server";
 const owner: AccountSession = {
@@ -12,7 +13,10 @@ afterEach(() => dispose?.());
 const settle = async () => {
   for (let i = 0; i < 16; i++) await Promise.resolve();
 };
-function fixture(order?: Parameters<typeof createExcludedFolders>[0]["order"]) {
+function fixture(
+  order?: Parameters<typeof createExcludedFolders>[0]["order"],
+  batch?: Parameters<typeof createExcludedFolders>[0]["batch"],
+) {
   const [session, setSession] = createSignal<AccountSession | undefined>(owner);
   const excluded = new Set(["/music/excluded"]);
   const page = vi.fn(async (_offset: number, _owner: AccountSession) => ({
@@ -31,7 +35,14 @@ function fixture(order?: Parameters<typeof createExcludedFolders>[0]["order"]) {
   const pick = vi.fn(async () => ["/music/new", "/music/new", "/music/excluded"]);
   const folders = createRoot((end) => {
     dispose = end;
-    return createExcludedFolders({ session, page, change, pick, ...(order ? { order } : {}) });
+    return createExcludedFolders({
+      session,
+      page,
+      change,
+      pick,
+      ...(order ? { order } : {}),
+      ...(batch ? { batch } : {}),
+    });
   });
   return { folders, pick, change, page, setSession };
 }
@@ -251,4 +262,28 @@ it("collapses a batch selection on navigation and selects a retained neighbor af
   await folders.remove();
   expect(folders.read.current()).toEqual(["/music/excluded", "/music/a"]);
   expect(folders.selections()).toEqual(["/music/a"]);
+});
+
+it("submits one shared scan for a batch of exclusions and one for a batch of restored folders", async () => {
+  let close!: () => void;
+  const submit = vi.fn(async () => ({ task_id: 9, status: "queued" as const }));
+  const tasks = { jobs: () => [], track: vi.fn(), restore: async () => {}, cancel: async () => {} };
+  const scan = createRoot((end) => {
+    close = end;
+    return createLibraryScan({ session: () => owner, tasks });
+  });
+  try {
+    const { folders, pick } = fixture(undefined, (work) => scan.change("local", work, submit));
+    await settle();
+    pick.mockResolvedValueOnce(["/music/a", "/music/b", "/music/c"]);
+    await folders.add();
+    expect(submit).toHaveBeenCalledTimes(1);
+    folders.selectMany(["/music/a", "/music/b", "/music/c"]);
+    await folders.remove();
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect(tasks.track).toHaveBeenCalledTimes(2);
+    expect(folders.error()).toBe("");
+  } finally {
+    close();
+  }
 });

@@ -18,7 +18,7 @@ import {
   localRootAction,
   requestAede,
 } from "../platform/desktop";
-import { createLibraryScan } from "../library/library-scan";
+
 /** Registered folders, availability and explicit tasks are kept distinct. */
 export function SettingsLibraries() {
   const prefs = createToolPreferences();
@@ -31,10 +31,7 @@ export function SettingsLibraries() {
     [busy, setBusy] = createSignal(false),
     [action, setAction] = createSignal(""),
     [message, setMessage] = createSignal("");
-  const scan = createLibraryScan({
-    session: (source) => (source === "local" ? library.localSession() : library.serverSession()),
-    tasks: library.tasks,
-  });
+  const scan = library.scans;
   const task = scan.task,
     taskSource = scan.source;
   const [local, { refetch }] = createResource(() => !library.demo, localStatus);
@@ -57,6 +54,43 @@ export function SettingsLibraries() {
       setAction("");
     }
   }
+  async function changeRoots(mutate: Parameters<typeof scan.change>[1]) {
+    if (!library.localSession()) {
+      await library.enableLocal();
+      if (!library.localSession())
+        throw new Error(library.error() || t("Démarrez Aède local pour gérer les dossiers."));
+    }
+    return scan.change("local", mutate, () => scanLocal(false, threads()));
+  }
+  async function addRoots() {
+    return changeRoots(async (changed, current) => {
+      const before = await localStatus();
+      if (!current()) return;
+      await pickLocalRoots();
+      const after = await localStatus();
+      if (
+        before.roots.length !== after.roots.length ||
+        after.roots.some((root) => !before.roots.some((old) => old.path === root.path))
+      )
+        changed();
+    });
+  }
+  async function removeRoot(path: string) {
+    return changeRoots(async (changed, current) => {
+      const catalogue = await requestAede<{ catalog_loaded: boolean }>(
+        "/api/v1/status",
+        {},
+        "GET",
+        null,
+        "local",
+        library.localSession(),
+      );
+      if (!current()) return;
+      await localRootAction(path, "remove");
+      const after = await localStatus();
+      if (after.roots.length || catalogue.catalog_loaded !== false) changed();
+    });
+  }
   async function refreshTask() {
     await perform(scan.refresh);
   }
@@ -77,6 +111,40 @@ export function SettingsLibraries() {
           {t(
             "Ce réglage s’applique à Albums, Compilations et Genres. Leurs réglettes permettent ensuite une taille différente par vue.",
           )}
+        </p>
+        <label>
+          {t("Afficher l’index des albums à partir de")}
+          <input
+            type="number"
+            min="0"
+            max="1000000"
+            step="1"
+            value={prefs.value().albumAlphabetThreshold}
+            onChange={(event) =>
+              prefs.update({ albumAlphabetThreshold: Number(event.currentTarget.value) })
+            }
+          />
+        </label>
+        <p class="muted">
+          {t(
+            "Nombre d’albums dans la bibliothèque. 0 masque l’index. Disponible en liste et en grille.",
+          )}
+        </p>
+        <label>
+          {t("Afficher l’index des artistes à partir de")}
+          <input
+            type="number"
+            min="0"
+            max="1000000"
+            step="1"
+            value={prefs.value().artistAlphabetThreshold}
+            onChange={(event) =>
+              prefs.update({ artistAlphabetThreshold: Number(event.currentTarget.value) })
+            }
+          />
+        </label>
+        <p class="muted">
+          {t("Nombre d’artistes dans la bibliothèque. 0 masque l’index des artistes.")}
         </p>
         <CheckboxRow
           checked={prefs.value().showMissingAlbums}
@@ -135,7 +203,7 @@ export function SettingsLibraries() {
           >
             {t("Désactiver le moteur local")}{" "}
           </button>
-          <button disabled={busy() || library.demo} onClick={() => void perform(pickLocalRoots)}>
+          <button disabled={busy() || library.demo} onClick={() => void perform(addRoots, "roots")}>
             {t("Ajouter des dossiers…")}{" "}
           </button>
         </div>
@@ -153,7 +221,7 @@ export function SettingsLibraries() {
         </Show>
         <p class="muted">
           {t(
-            "Ajouter un dossier ne lance aucun scan. Retirer ou exclure un dossier sera appliqué au catalogue lors de l’analyse suivante ; les fichiers audio et les annotations sont conservés.",
+            "Ajouter, retirer ou exclure des dossiers lance automatiquement un scan après le lot de modifications. Les fichiers audio et les annotations sont conservés.",
           )}{" "}
         </p>
         <ul class="root-list">
@@ -172,7 +240,7 @@ export function SettingsLibraries() {
                   title={t("Retirer le dossier")}
                   aria-label={t("Retirer le dossier")}
                   disabled={busy() || library.demo}
-                  onClick={() => void perform(() => localRootAction(root.path, "remove"))}
+                  onClick={() => void perform(() => removeRoot(root.path))}
                 >
                   <Icon name="minus" />
                 </button>

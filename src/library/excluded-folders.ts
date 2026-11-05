@@ -11,6 +11,7 @@ export function createExcludedFolders(options: {
   page: (offset: number, owner: AccountSession) => Promise<unknown>;
   pick: (current: () => boolean) => Promise<string[]>;
   change: (path: string, action: "exclude" | "include") => Promise<void>;
+  batch?: (work: (changed: () => void) => Promise<void>) => Promise<unknown>;
 }) {
   const scope = createMemo(() => ({ owner: options.session() }));
   const [selected, setSelected] = createSignal<readonly string[]>([]);
@@ -51,7 +52,9 @@ export function createExcludedFolders(options: {
     const admitted = new Set(read.current() ?? []);
     setSelected([...new Set(paths.filter((path) => admitted.has(path)))]);
   };
-  async function run(work: (current: () => boolean) => Promise<void>) {
+  async function run(
+    work: (current: () => boolean, change: typeof options.change) => Promise<void>,
+  ) {
     const held = scope();
     if (disposed || !held.owner || held.owner.account.role !== "admin" || busy() || read.pending())
       return;
@@ -60,7 +63,13 @@ export function createExcludedFolders(options: {
     setBusy(true);
     setError("");
     try {
-      await work(current);
+      const perform = (changed: () => void) =>
+        work(current, async (path, action) => {
+          await options.change(path, action);
+          changed();
+        });
+      if (options.batch) await options.batch(perform);
+      else await perform(() => {});
     } catch (failure) {
       if (current()) setError(String(failure));
     } finally {
@@ -79,12 +88,12 @@ export function createExcludedFolders(options: {
     select: (path: string | undefined) => selectMany(path === undefined ? [] : [path]),
     selectMany,
     add: () =>
-      run(async (current) => {
+      run(async (current, change) => {
         const paths = await options.pick(current);
         if (!current()) return;
         for (const path of new Set(paths)) {
           if (!current()) return;
-          if (!read.current()?.includes(path)) await options.change(path, "exclude");
+          if (!read.current()?.includes(path)) await change(path, "exclude");
         }
       }),
     move: (path: string, before?: string) =>
@@ -95,13 +104,13 @@ export function createExcludedFolders(options: {
           await options.order.save(owner, reorderObjects(paths, path, before), current);
       }),
     remove: (path?: string) =>
-      run(async (current) => {
+      run(async (current, change) => {
         let paths = [...(read.current() ?? [])];
         const targets = path === undefined ? selections() : paths.filter((item) => item === path);
         for (const target of targets) {
           if (!current()) return;
           const next = objectListAfterRemoval(paths, target);
-          await options.change(target, "include");
+          await change(target, "include");
           if (!current()) return;
           paths = paths.filter((item) => item !== target);
           const remaining = selected().filter((item) => paths.includes(item));

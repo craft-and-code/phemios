@@ -138,3 +138,117 @@ for (const mode of ["poll", "restore"] as const) {
     }
   });
 }
+
+it("rescans one committed root batch, skips a cancelled picker and tracks the task", async () => {
+  const { scan, tasks } = projection();
+  tasks.jobs = () => [];
+  const submit = vi.fn(async () => ({ task_id: 8, status: "queued" as const }));
+  await scan.change(
+    "server",
+    async (changed) => {
+      changed();
+      changed();
+    },
+    submit,
+  );
+  expect(submit).toHaveBeenCalledExactlyOnceWith(admin);
+  expect(tasks.track).toHaveBeenCalledExactlyOnceWith(
+    { task_id: 8, status: "queued" },
+    "scan",
+    "server",
+  );
+  submit.mockClear();
+  await scan.change("server", async () => {}, submit);
+  expect(submit).not.toHaveBeenCalled();
+});
+it("rescans committed changes after a partial failure without losing its original error", async () => {
+  const { scan, tasks } = projection();
+  tasks.jobs = () => [];
+  const submit = vi.fn(async () => ({ task_id: 8, status: "queued" as const }));
+  await expect(
+    scan.change(
+      "server",
+      async (changed) => {
+        changed();
+        throw new Error("Second folder refused");
+      },
+      submit,
+    ),
+  ).rejects.toThrow("Second folder refused");
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(tasks.track).toHaveBeenCalledTimes(1);
+});
+it("does not scan for a retired account or modify roots during an existing scan", async () => {
+  const { scan, tasks, setSession } = projection();
+  const edit = vi.fn(async () => {}),
+    submit = vi.fn(async () => ({ task_id: 8, status: "queued" as const }));
+  await expect(scan.change("server", edit, submit)).rejects.toThrow(/scan/i);
+  expect(edit).not.toHaveBeenCalled();
+  tasks.jobs = () => [];
+  await scan.change(
+    "server",
+    async (changed) => {
+      changed();
+      setSession(undefined);
+    },
+    submit,
+  );
+  expect(submit).not.toHaveBeenCalled();
+});
+
+it("keeps a committed root edit alive after its initiating child view is disposed", async () => {
+  const { scan, tasks } = projection();
+  tasks.jobs = () => [];
+  const submit = vi.fn(async () => ({ task_id: 8, status: "queued" as const }));
+  let release!: () => void, close!: () => void;
+  const pending = createRoot((end) => {
+    close = end;
+    return scan.change(
+      "server",
+      async (changed) => {
+        await new Promise<void>((done) => {
+          release = done;
+        });
+        changed();
+      },
+      submit,
+    );
+  });
+  close();
+  release();
+  await pending;
+  expect(submit).toHaveBeenCalledExactlyOnceWith(admin);
+  expect(tasks.track).toHaveBeenCalledTimes(1);
+});
+it("serializes root edits and preserves both mutation and scan failures", async () => {
+  const { scan, tasks } = projection();
+  tasks.jobs = () => [];
+  const submit = vi.fn(async () => ({ task_id: 8, status: "queued" as const }));
+  let release!: () => void;
+  const pending = scan.change(
+    "server",
+    async () => {
+      await new Promise<void>((done) => {
+        release = done;
+      });
+    },
+    submit,
+  );
+  const second = vi.fn(async () => {});
+  await expect(scan.change("server", second, submit)).rejects.toThrow(/cours/i);
+  expect(second).not.toHaveBeenCalled();
+  release();
+  await pending;
+  await expect(
+    scan.change(
+      "server",
+      async (changed) => {
+        changed();
+        throw new Error("Mutation failed");
+      },
+      async () => {
+        throw new Error("Scan refused");
+      },
+    ),
+  ).rejects.toThrow(/Mutation failed.*\n.*Scan refused/);
+});

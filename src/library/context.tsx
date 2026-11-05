@@ -52,6 +52,7 @@ import { browserRadioMedia, createRadioPlayback } from "../radio/playback";
 import { resolveRadio } from "../platform/desktop";
 import { createPlayback } from "./playback";
 import { connectionMonitor } from "./connection";
+import { createLibraryScan } from "./library-scan";
 import { createJobs } from "./jobs";
 import { requestAede } from "../platform/desktop";
 import { createStore } from "solid-js/store";
@@ -94,6 +95,7 @@ interface Library {
   podcastListened: ReturnType<typeof createAccountPodcasts>;
   podcastSubscriptions: ReturnType<typeof createAccountPodcasts>;
   tasks: ReturnType<typeof createJobs>;
+  scans: ReturnType<typeof createLibraryScan>;
   artists: Accessor<readonly Artist[]>;
   albums: Accessor<readonly Album[]>;
   demo: boolean;
@@ -486,6 +488,7 @@ export function LibraryProvider(props: ParentProps) {
       await sync(source);
     },
   });
+  const scans = createLibraryScan({ session: sessionAt, tasks });
   createBackgroundPriority({
     jobs: tasks.jobs,
     sessions: { local: localSession, server: serverSession },
@@ -956,6 +959,7 @@ export function LibraryProvider(props: ParentProps) {
       },
     },
     tasks,
+    scans,
     sleepTimer,
     alarms,
     displayAwake,

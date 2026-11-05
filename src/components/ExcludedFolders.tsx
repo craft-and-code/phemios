@@ -3,7 +3,7 @@ import { useLibrary } from "../library/context";
 import { ObjectList } from "./ObjectList";
 import { createExcludedFolderOrder } from "../library/excluded-folder-order";
 import { createExcludedFolders } from "../library/excluded-folders";
-import { localRootAction, pickLocalExclusions, requestAede } from "../platform/desktop";
+import { localRootAction, pickLocalExclusions, requestAede, scanLocal } from "../platform/desktop";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
 import { Feedback } from "./Feedback";
@@ -25,6 +25,7 @@ export function ExcludedFolders(props: { disabled: boolean }) {
       ),
     pick: pickLocalExclusions,
     change: localRootAction,
+    batch: (work) => library.scans.change("local", work, () => scanLocal(false, 0)),
   });
   const disabled = () =>
     props.disabled ||
@@ -100,7 +101,7 @@ export function ExcludedFolders(props: { disabled: boolean }) {
       </p>
       <p class="muted">
         {t(
-          "Ces dossiers et leurs sous-dossiers ne seront pas parcourus au prochain scan. Les fichiers déjà catalogués seront retirés du catalogue après ce scan, sans supprimer les fichiers audio.",
+          "Un scan est lancé automatiquement après les modifications. Les fichiers des dossiers exclus sont retirés du catalogue, sans supprimer les fichiers audio.",
         )}
       </p>
       <Show when={!library.localSession()}>
