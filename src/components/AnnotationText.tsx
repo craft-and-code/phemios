@@ -9,7 +9,7 @@ export function AnnotationText(props: {
   note: string;
   editing: boolean;
   disabled: boolean;
-  onEdit: () => void;
+  onEdit?: (() => void) | undefined;
   actions?: JSX.Element;
   children: JSX.Element;
 }) {
@@ -17,7 +17,7 @@ export function AnnotationText(props: {
     <>
       <div class="section-heading annotation-text-heading">
         <h3>{t("Étiquettes et notes personnelles")}</h3>
-        <Show when={!props.editing}>
+        <Show when={!props.editing && props.onEdit}>
           <button
             type="button"
             class="icon-button quiet"

@@ -1,7 +1,9 @@
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
+import { CatalogSearch } from "../../../src/components/CatalogSearch";
 import { RelationExplorerView } from "../../../src/components/RelationExplorerView";
+import { RelationAnnotationRow } from "../../../src/components/RelationAnnotationRow";
 import { RelationStart } from "../../../src/components/RelationStart";
 import { relationsLink } from "../../../src/library/relation-browser";
 import { createRelationSearch } from "../../../src/library/relation-search";
@@ -47,9 +49,11 @@ const root: RelationBrowser = {
     },
   ],
 };
-function Example() {
+function Example(props: { trackFocus?: boolean }) {
   const [mode, setMode] = createSignal<"summary" | "map">("summary");
-  const [focus, setFocus] = createSignal(root);
+  const [focus, setFocus] = createSignal<RelationBrowser>(
+    props.trackFocus ? { ...track, items: root.items, truncated: false } : root,
+  );
   return (
     <RelationExplorerView
       entity={focus()}
@@ -93,6 +97,8 @@ export const Explore: Story = {
       "none",
     );
     expect(canvas.getByRole("heading", { name: "Collaborations" })).toBeVisible();
+    const detail = canvas.getByRole("link", { name: "Ouvrir la fiche" });
+    expect(detail.getBoundingClientRect().height).toBeGreaterThanOrEqual(38);
     const evidence = canvas.getByRole("link", { name: "Marée haute · Horizons" });
     expect(evidence).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Carte" }));
@@ -112,7 +118,13 @@ export const Explore: Story = {
     expect(
       canvas.getByRole("link", { name: "Marée haute · Horizons", hidden: true }),
     ).not.toBeVisible();
-    await userEvent.click(canvas.getByText("Relations et sources"));
+    const summary = canvas.getByText("Relations et sources");
+    const titleRange = canvasElement.ownerDocument.createRange();
+    titleRange.selectNodeContents(summary);
+    expect(
+      titleRange.getBoundingClientRect().left - summary.getBoundingClientRect().left,
+    ).toBeGreaterThan(14);
+    await userEvent.click(summary);
     await userEvent.click(canvas.getByRole("link", { name: "Marée haute · Horizons" }));
     expect(canvas.getByRole("heading", { name: "Marée haute" })).toBeVisible();
     await userEvent.click(canvas.getByRole("link", { name: "Les Heures Bleues" }));
@@ -130,6 +142,35 @@ export const Narrow: Story = {
       </div>
     ),
   ],
+};
+
+export const BottomSpace: Story = {
+  render: () => (
+    <main style={{ height: "180px" }}>
+      <section class="page result-page relations-page">
+        <Example trackFocus />
+      </section>
+    </main>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const main = canvasElement.querySelector("main")!;
+    const content = main.querySelector(".relation-explorer")!;
+    const check = () => {
+      expect(main.scrollHeight).toBeGreaterThan(main.clientHeight);
+      const contentBottom = content.getBoundingClientRect().bottom;
+      expect(
+        main.scrollHeight - (contentBottom - main.getBoundingClientRect().top + main.scrollTop),
+      ).toBeCloseTo(36, 0);
+    };
+    expect(canvas.getByRole("heading", { name: "Marée haute" })).toBeVisible();
+    check();
+    await userEvent.click(canvas.getByRole("button", { name: "Carte" }));
+    check();
+    await userEvent.click(canvas.getByText("Relations et sources"));
+    check();
+    canvasElement.dataset.relationBottomChecked = "passed";
+  },
 };
 
 function StartingPointsExample() {
@@ -215,7 +256,9 @@ export const StartingPoints: Story = {
     expect(search).toBeDisabled();
     const buttonBounds = search.getBoundingClientRect();
     const fieldBounds = field.getBoundingClientRect();
-    expect(buttonBounds.height).toBeGreaterThanOrEqual(44);
+    if (matchMedia("(any-pointer: coarse)").matches)
+      expect(buttonBounds.height).toBeGreaterThanOrEqual(44);
+    else expect(buttonBounds.height).toBeLessThanOrEqual(38);
     expect(
       Math.abs(buttonBounds.y + buttonBounds.height / 2 - (fieldBounds.y + fieldBounds.height / 2)),
     ).toBeLessThan(2);
@@ -250,5 +293,198 @@ export const StartingPoints: Story = {
       window.history.replaceState(null, "", url);
     }
     canvasElement.dataset.relationExplorerChecked = "passed";
+  },
+};
+
+export const StartingPointsWide: Story = {
+  render: () => (
+    <>
+      <StartingPointsExample />
+      <CatalogSearch value="" onInput={() => {}} />
+    </>
+  ),
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = canvas.getByRole("searchbox", { name: "Point de départ" });
+    const global = canvas.getByRole("searchbox", { name: "Rechercher dans toutes les sources" });
+    const picker = field.closest(".relation-picker")!.getBoundingClientRect();
+    const fieldFrame = field.closest("form")!.getBoundingClientRect();
+    const globalFrame = global.closest("form")!.getBoundingClientRect();
+    const suggestions = canvas
+      .getByRole("navigation", { name: "Artistes de départ proposés" })
+      .getBoundingClientRect();
+    expect(picker.width).toBeCloseTo(560, 0);
+    expect(fieldFrame.width).toBeCloseTo(picker.width, 0);
+    expect(fieldFrame.height).toBeCloseTo(globalFrame.height, 0);
+    expect(fieldFrame.left).toBeCloseTo(suggestions.left, 0);
+    expect(suggestions.top - fieldFrame.bottom).toBeCloseTo(12, 0);
+    const icon = canvas.getByRole("button", { name: "Rechercher" }).querySelector("svg")!;
+    const iconBox = icon.getBoundingClientRect();
+    const rightInset = fieldFrame.right - (iconBox.left + iconBox.width / 2);
+    expect(Math.abs(rightInset - fieldFrame.height / 2)).toBeLessThan(1);
+    expect(iconBox.top + iconBox.height / 2 - fieldFrame.top).toBeCloseTo(fieldFrame.height / 2, 0);
+    canvasElement.dataset.relationStartWideChecked = "passed";
+  },
+};
+
+export const LoadingBelowResults: Story = {
+  decorators: Narrow.decorators ?? [],
+  render: () => {
+    const [loading, setLoading] = createSignal(false);
+    return (
+      <main>
+        <section class="page result-page relations-page">
+          <RelationStart
+            query="Alex"
+            onInput={() => {}}
+            onSearch={() => setLoading(true)}
+            points={[]}
+            results={[{ href: relationsLink("artist:alex"), label: "Alex Thomas · Artiste" }]}
+            loading={loading()}
+            error=""
+            truncated
+          />
+        </section>
+      </main>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const results = canvas.getByRole("navigation", { name: "Résultats de recherche" });
+    const before = results.getBoundingClientRect();
+    const hint = canvas.getByText("Affinez la recherche pour voir d’autres résultats.");
+    const hintTop = hint.getBoundingClientRect().top;
+    await userEvent.click(canvas.getByRole("button", { name: "Rechercher" }));
+    const loader = await canvas.findByRole("status", { name: "Chargement…" });
+    expect(results.getBoundingClientRect().top).toBeCloseTo(before.top, 0);
+    expect(hint.getBoundingClientRect().top).toBeCloseTo(hintTop, 0);
+    expect(loader.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      hint.getBoundingClientRect().bottom,
+    );
+    canvasElement.dataset.relationLoaderChecked = "passed";
+  },
+};
+
+export const RelationshipAnnotation: Story = {
+  decorators: Narrow.decorators ?? [],
+  render: () => (
+    <RelationAnnotationRow
+      edge={{
+        id: "0123456789abcdef",
+        kind: "credit:producer",
+        provenance: "musicbrainz",
+        from: { reference: "artist:camille", title: "Camille Laurent" },
+        to: { reference: "release:horizons", title: "Horizons" },
+        began: null,
+        ended: null,
+        annotation: { note: "Vérifier le livret.", tags: ["Studio"] },
+      }}
+      vocabulary={["Studio", "Livret", "À vérifier"]}
+      writable
+      save={async (expected, value) => {
+        expect(expected).toEqual({ note: "Vérifier le livret.", tags: ["Studio"] });
+        expect(value).toEqual({ note: "Vérifier le livret.", tags: ["Studio", "Livret"] });
+        return value;
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Modifier les étiquettes et notes" }));
+    expect(canvas.getByText(/Les étiquettes sont enregistrées avec les notes/)).toBeVisible();
+    const quick = canvas.getByRole("group", { name: "Accès rapide aux étiquettes" });
+    expect(within(quick).getByRole("button", { name: "Studio" })).toBeDisabled();
+    expect(within(quick).getByRole("button", { name: "Livret" })).toBeVisible();
+    await userEvent.type(canvas.getByRole("combobox", { name: "Étiquettes" }), "Liv");
+    const suggestions = await canvas.findByRole("listbox", {
+      name: "Étiquettes enregistrées proposées",
+    });
+    expect(within(suggestions).queryByRole("option", { name: "Studio" })).toBeNull();
+    await userEvent.click(within(suggestions).getByRole("option", { name: "Livret" }));
+    const save = canvas.getByRole("button", { name: "Enregistrer" });
+    await waitFor(() => expect(save).toBeEnabled());
+    const saveBox = save.getBoundingClientRect();
+    const cancelBox = canvas.getByRole("button", { name: "Annuler" }).getBoundingClientRect();
+    const noteBox = canvasElement.querySelector(".note-editor")!.getBoundingClientRect();
+    expect(saveBox.top - noteBox.bottom).toBeCloseTo(20, 0);
+    expect(cancelBox.left - saveBox.right).toBeCloseTo(12, 0);
+    expect(cancelBox.top).toBeCloseTo(saveBox.top, 0);
+    await userEvent.click(save);
+    const tags = await canvas.findByRole("group", { name: "Étiquettes enregistrées" });
+    expect(within(tags).getByText("Livret")).toBeVisible();
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    canvasElement.dataset.relationAnnotationsChecked = "passed";
+  },
+};
+
+export const RelationshipAnnotationList: Story = {
+  decorators: Narrow.decorators ?? [],
+  render: () => (
+    <details class="catalogue-relation relation-annotations" open>
+      <summary>Notes et étiquettes des liens</summary>
+      {["Les Heures Bleues", "Horizons"].map((title) => (
+        <RelationAnnotationRow
+          edge={{
+            id: title,
+            kind: "credit:producer",
+            provenance: "musicbrainz",
+            from: { reference: "artist:camille", title: "Camille Laurent" },
+            to: { reference: "recording:maree", title },
+            began: null,
+            ended: null,
+            annotation: null,
+          }}
+          vocabulary={[]}
+          writable
+          save={async (_, value) => value}
+        />
+      ))}
+    </details>
+  ),
+  play: ({ canvasElement }) => {
+    const [first, last] = [...canvasElement.querySelectorAll(".relation-annotation-row")];
+    const summary = canvasElement.querySelector("summary")!.getBoundingClientRect();
+    const panel = last!.parentElement!.getBoundingClientRect();
+    const lastHeading = last!.querySelector("h3")!.parentElement!.getBoundingClientRect();
+    expect(getComputedStyle(first!).borderTopWidth).toBe("0px");
+    expect(getComputedStyle(last!).borderTopWidth).toBe("1px");
+    expect(first!.getBoundingClientRect().top - summary.bottom).toBeCloseTo(8, 0);
+    expect(panel.bottom - lastHeading.bottom).toBeCloseTo(9, 0);
+    canvasElement.dataset.relationAnnotationListChecked = "passed";
+  },
+};
+
+export const SavedRelationships: Story = {
+  decorators: Narrow.decorators ?? [],
+  render: () => (
+    <details class="catalogue-relation relation-annotations">
+      <summary>Mes liens annotés</summary>
+      {[true, false].map((available) => (
+        <RelationAnnotationRow
+          edge={{
+            id: available ? "0123456789abcdef" : "fedcba9876543210",
+            kind: "credit:producer",
+            provenance: "musicbrainz",
+            from: { reference: "artist:camille", title: "Camille Laurent" },
+            to: { reference: "recording:maree", title: "Marée haute" },
+            began: null,
+            ended: null,
+            available,
+            annotation: { note: null, tags: [available ? "Studio" : "Livret"] },
+          }}
+          vocabulary={[]}
+        />
+      ))}
+    </details>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByText("Mes liens annotés"));
+    expect(canvas.getByText("Studio")).toBeVisible();
+    expect(canvas.getByText("Livret")).toBeVisible();
+    expect(canvas.getByText(/Lien indisponible/)).toBeVisible();
+    expect(canvas.getAllByRole("link", { name: "Marée haute" })).toHaveLength(1);
+    expect(canvas.queryByRole("button", { name: "Modifier les étiquettes et notes" })).toBeNull();
+    canvasElement.dataset.savedRelationshipsChecked = "passed";
   },
 };

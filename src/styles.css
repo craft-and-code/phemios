@@ -2161,6 +2161,9 @@ main:has(> .result-page) > * {
   display: flex;
   flex-direction: column;
 }
+.page.relations-page {
+  flex: 1 0 auto;
+}
 .result-page
   > :not(.empty-state):not(.wikipedia-panel):not(.podcast-listing):not(
     .podcast-detail-workspace

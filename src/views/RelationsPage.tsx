@@ -16,6 +16,8 @@ import { Feedback } from "../components/Feedback";
 import { PageLoader } from "../components/PageLoader";
 import { RelationExplorerView } from "../components/RelationExplorerView";
 import { RelationStart } from "../components/RelationStart";
+import { RelationAnnotations } from "../components/RelationAnnotations";
+import { RelationAnnotationIndex } from "../components/RelationAnnotationIndex";
 
 export function RelationsPage(props: {
   reference?: string | undefined;
@@ -57,10 +59,14 @@ export function RelationsPage(props: {
     if (!admission.current()) return undefined;
     if (!status.capabilities?.includes("music_relations_v1"))
       throw Error(t("Mettez à jour puis redémarrez Aède pour explorer les relations."));
-    return parseRelationBrowser(
+    const entity = parseRelationBrowser(
       await requestAede("/api/v1/relations", { ref }, "GET", null, source, owner),
       ref,
     );
+    return {
+      ...entity,
+      annotationsAvailable: status.capabilities.includes("relation_annotations_v1"),
+    };
   });
   createEffect(on(policy, () => setTrail([]), { defer: true }));
   createEffect(() => {
@@ -87,7 +93,7 @@ export function RelationsPage(props: {
       .slice(0, 8),
   );
   return (
-    <section class="page relations-page">
+    <section class="page result-page relations-page">
       <Show when={!props.reference}>
         <RelationStart
           query={search.query()}
@@ -102,6 +108,9 @@ export function RelationsPage(props: {
             label: artist.name,
           }))}
         />
+        <Show when={!search.query().trim()}>
+          <RelationAnnotationIndex />
+        </Show>
       </Show>
       <Show when={props.reference && !scope()}>
         <p class="notice">{t("Connectez Aède pour consulter cette fiche.")}</p>
@@ -115,6 +124,20 @@ export function RelationsPage(props: {
           <RelationExplorerView
             entity={entity()}
             trail={trail()}
+            annotations={
+              <Show
+                when={entity().annotationsAvailable && entity().reference}
+                keyed
+                fallback={
+                  <details class="catalogue-relation relation-annotations">
+                    <summary>{t("Notes et étiquettes des liens")}</summary>
+                    <p>{t("Mettez à jour puis redémarrez Aède pour annoter les liens.")}</p>
+                  </details>
+                }
+              >
+                {(reference) => <RelationAnnotations reference={reference} />}
+              </Show>
+            }
             mode={mode()}
             onMode={setMode}
             onSelect={(reference) => {

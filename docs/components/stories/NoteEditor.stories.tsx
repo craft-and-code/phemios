@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { NoteEditor } from "../../../src/components/NoteEditor";
+import { expect, within } from "storybook/test";
 import { controlledValue } from "../fixtures/controlled";
 const meta = {
   title: "Controls/NoteEditor",
@@ -32,5 +33,17 @@ const meta = {
 } satisfies Meta<typeof NoteEditor>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Editing: Story = {};
+export const Editing: Story = {
+  play: async ({ canvasElement }) => {
+    const note = await within(canvasElement).findByRole("textbox", { name: "Notes personnelles" });
+    const area = canvasElement.querySelector<HTMLElement>(".note-document")!;
+    expect(getComputedStyle(area).resize).toBe("vertical");
+    const start = area.getBoundingClientRect();
+    area.style.height = `${start.height + 80}px`;
+    expect(area.getBoundingClientRect().width).toBe(start.width);
+    expect(note.getBoundingClientRect().height).toBeGreaterThanOrEqual(start.height + 79);
+    area.style.removeProperty("height");
+    canvasElement.dataset.noteResizeChecked = "passed";
+  },
+};
 export const ReadOnly: Story = { args: { disabled: true, viewOnly: true } };

@@ -2,7 +2,7 @@ import { DownloadButton } from "./DownloadButton";
 import { downloadNoteAede } from "../platform/desktop";
 import { Feedback } from "./Feedback";
 import { normalizeName } from "../library/filtering";
-import { suggestionVocabulary } from "../library/tag-preferences";
+import { useAnnotationVocabulary } from "../library/annotation-vocabulary";
 import { referenceSource } from "../library/sources";
 import { StarRating } from "./StarRating";
 import { t } from "../i18n";
@@ -17,13 +17,13 @@ import {
 import { requestAede } from "../platform/desktop";
 import { createAnnotationTagWriter } from "../library/annotation-tag-writes";
 import { TagInput } from "./TagInput";
-import { tagVocabulary } from "../library/tags";
 import { NoteEditor } from "./NoteEditor";
 import { AnnotationText } from "./AnnotationText";
 import { Icon } from "./Icon";
 /** Validated tags, stars and hearts save independently; rich notes retain their explicit draft. */
 export function AnnotationPanel(props: { reference: string; kind: "artist" | "album" | "track" }) {
   const library = useLibrary();
+  const vocabulary = useAnnotationVocabulary();
   const [editing, setEditing] = createSignal(false);
   const [editorUnavailable, setEditorUnavailable] = createSignal(true);
   const [rating, setRating] = createSignal<number | null>(null),
@@ -290,15 +290,9 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
             enteredTags.push(...value);
           }}
           value={tags()}
-          vocabulary={suggestionVocabulary(
-            tagVocabulary(
-              Object.values(library.annotations).filter(
-                (row) => row && referenceSource(row.reference) === referenceSource(props.reference),
-              ),
-            ),
-            library.tagPreferences.entries(),
-            library.sessionFor(props.reference),
+          vocabulary={vocabulary(
             referenceSource(props.reference),
+            library.sessionFor(props.reference),
           )}
           disabled={blocked() || savingNotes()}
           resetKey={`${library.sessionFor(props.reference)?.account.id ?? ""}:${props.reference}`}

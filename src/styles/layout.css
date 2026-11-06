@@ -44,6 +44,11 @@
 .search input:focus-visible {
   outline: 0;
 }
+@media (any-pointer: coarse) {
+  .search {
+    min-block-size: 46px;
+  }
+}
 .demo-badge {
   font-size: 9px;
   color: var(--accent);

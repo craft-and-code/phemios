@@ -18,6 +18,7 @@ export function TagInput(props: {
   vocabulary: readonly string[];
   disabled: boolean;
   resetKey: string;
+  deferredSave?: boolean;
   onChange: (tags: string[]) => void;
   autofocus?: boolean;
   onEntered?: (tags: string[]) => void;
@@ -178,9 +179,13 @@ export function TagInput(props: {
         </div>
       </Show>
       <small>
-        {t(
-          "Validez avec Entrée. Séparez plusieurs étiquettes par des virgules. Les étiquettes validées sont enregistrées automatiquement.",
-        )}{" "}
+        {props.deferredSave
+          ? t(
+              "Validez avec Entrée. Séparez plusieurs étiquettes par des virgules. Les étiquettes sont enregistrées avec les notes.",
+            )
+          : t(
+              "Validez avec Entrée. Séparez plusieurs étiquettes par des virgules. Les étiquettes validées sont enregistrées automatiquement.",
+            )}
       </small>
     </div>
   );

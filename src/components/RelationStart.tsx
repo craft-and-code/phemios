@@ -5,6 +5,7 @@ import { ChoiceChips } from "./ChoiceChips";
 import { EmptyState } from "./EmptyState";
 import { Icon } from "./Icon";
 import { PageLoader } from "./PageLoader";
+import { SearchField } from "./SearchField";
 
 /** Browse suggested artists or open a search match directly in Relations. */
 export function RelationStart(props: {
@@ -21,34 +22,29 @@ export function RelationStart(props: {
   return (
     <>
       <h1>{t("Relations")}</h1>
-      <form
-        class="relation-picker"
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (props.query.trim()) props.onSearch();
-        }}
-      >
+      <div class="relation-picker">
         <label for={field}>{t("Point de départ")}</label>
-        <div class="search">
-          <input
-            id={field}
-            type="search"
-            autocomplete="off"
-            value={props.query}
-            maxLength={512}
-            onInput={(event) => props.onInput(event.currentTarget.value)}
-          />
-          <IconButton
-            class="relation-search-submit"
-            size="row"
-            type="submit"
-            label={t("Rechercher")}
-            icon={<Icon name="search" />}
-            disabled={!props.query.trim()}
-          />
-        </div>
-      </form>
+        <SearchField
+          id={field}
+          value={props.query}
+          maxlength={512}
+          onInput={(event) => props.onInput(event.currentTarget.value)}
+          onSearchSubmit={(event) => {
+            event.preventDefault();
+            if (props.query.trim()) props.onSearch();
+          }}
+          trailing={
+            <IconButton
+              class="relation-search-submit"
+              size="row"
+              type="submit"
+              label={t("Rechercher")}
+              icon={<Icon name="search" />}
+              disabled={!props.query.trim()}
+            />
+          }
+        />
+      </div>
       <Show
         when={props.query.trim()}
         fallback={
@@ -60,9 +56,6 @@ export function RelationStart(props: {
           </Show>
         }
       >
-        <Show when={props.loading}>
-          <PageLoader result />
-        </Show>
         <Show when={props.error}>
           <p class="notice" role="status">
             {props.error}
@@ -76,6 +69,9 @@ export function RelationStart(props: {
         </Show>
         <Show when={props.truncated}>
           <p class="muted">{t("Affinez la recherche pour voir d’autres résultats.")}</p>
+        </Show>
+        <Show when={props.loading}>
+          <PageLoader result />
         </Show>
       </Show>
     </>

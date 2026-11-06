@@ -16,6 +16,9 @@
   justify-content: space-between;
   align-items: flex-start;
 }
+.relation-explorer-header h1 {
+  margin-block: 0 var(--control-gap);
+}
 .relation-trail > * + *::before {
   content: "›";
   margin-inline-end: 0.85rem;
@@ -26,9 +29,9 @@
 .relation-proof {
   overflow-wrap: anywhere;
 }
-.relation-explorer-sources > summary {
-  cursor: pointer;
-  margin-block-end: 0.65rem;
+.relation-explorer-sources[open] > summary,
+.relation-annotations[open] > summary {
+  margin-block-end: var(--control-gap);
 }
 
 .relation-explorer-groups {
@@ -129,4 +132,25 @@
   .relation-map-neighbour {
     grid-area: auto;
   }
+}
+
+.relation-annotations {
+  max-width: none;
+  margin: 0;
+}
+.relation-annotation-row {
+  padding-block-end: 12px;
+}
+.relation-annotation-row + .relation-annotation-row {
+  border-top: 1px solid var(--border);
+  padding-block-start: 12px;
+}
+.relation-annotation-row:last-of-type {
+  padding-block-end: 0;
+}
+.relation-annotation-row .annotation-text-heading {
+  margin-block: var(--control-gap) 0;
+}
+.relation-annotation-row .annotation-text-heading:not(:last-child) {
+  margin-block-end: var(--control-gap);
 }

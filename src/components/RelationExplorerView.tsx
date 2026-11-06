@@ -1,4 +1,4 @@
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, For, Show, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { t } from "../i18n";
 import {
@@ -13,6 +13,7 @@ import {
 } from "../library/relation-browser";
 import "./CatalogueRelations.css";
 import "./RelationExplorerView.css";
+import "../../packages/ui/Button.css";
 
 const mapSlots = [
   [1, 1],
@@ -29,6 +30,7 @@ export function RelationExplorerView(props: {
   mode: "summary" | "map";
   onMode: (mode: "summary" | "map") => void;
   onSelect: (reference: string) => void;
+  annotations?: JSX.Element;
 }) {
   const groups = createMemo(() => groupRelationEdges(props.entity.items));
   const neighbours = createMemo(() => {
@@ -76,8 +78,8 @@ export function RelationExplorerView(props: {
         <div>
           <p class="eyebrow">{relationKind(props.entity.reference)}</p>
           <h1>{props.entity.title}</h1>
-          <a class="metadata-link" href={relationDetailLink(props.entity.reference)}>
-            {t("Ouvrir la fiche")}
+          <a class="phemios-button" href={relationDetailLink(props.entity.reference)}>
+            <span>{t("Ouvrir la fiche")}</span>
           </a>
         </div>
         <div class="choices" role="group" aria-label={t("Présentation des relations")}>
@@ -97,6 +99,7 @@ export function RelationExplorerView(props: {
           </button>
         </div>
       </header>
+      {props.annotations}
       <Show when={props.mode === "map" && neighbours().length}>
         <section
           class="relation-map"
