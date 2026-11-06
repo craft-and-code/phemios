@@ -2,6 +2,8 @@ import { createSignal, onCleanup, Show } from "solid-js";
 import { expect, userEvent, within, waitFor } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { PodcastDirectoryView } from "../../../src/components/PodcastDirectoryView";
+import { PodcastGallery } from "../../../src/components/PodcastGallery";
+import { RadioStationGallery } from "../../../src/components/RadioStationGallery";
 import { createPodcastDirectory } from "../../../src/podcasts/directory";
 import { t } from "../../../src/i18n";
 const artwork = (color: string) =>
@@ -57,6 +59,39 @@ const meta = {
 } satisfies Meta<typeof PodcastDirectoryView>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+export const RadioArtworkParity: Story = {
+  render: () => (
+    <>
+      <PodcastGallery items={items} onSelect={() => {}} />
+      <RadioStationGallery
+        stations={items.map((show) => ({
+          uuid: show.id,
+          name: show.title,
+          country: "France",
+          countryCode: "FR",
+          tags: "Musique",
+          codec: "MP3",
+          bitrate: 128,
+          ...(show.artwork ? { image: show.artwork } : {}),
+        }))}
+        onPlay={() => {}}
+      />
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    const podcasts = canvasElement.querySelectorAll(".podcast-directory-artwork");
+    const radios = canvasElement.querySelectorAll(".radio-cover");
+    expect(podcasts.length).toBe(radios.length);
+    podcasts.forEach((podcast, index) => {
+      const a = podcast.getBoundingClientRect(),
+        b = radios[index]!.getBoundingClientRect();
+      expect(a.width).toBeGreaterThan(0);
+      expect(a.width).toBeCloseTo(b.width, 0);
+      expect(a.height).toBeCloseTo(b.height, 0);
+    });
+    canvasElement.dataset.radioArtworkParity = "passed";
+  },
+};
 export const Covers: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement),

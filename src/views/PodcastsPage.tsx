@@ -30,6 +30,7 @@ export function PodcastsPage(props: { query: string; initialShow?: string | unde
     [directorySelection, setDirectorySelection] = createSignal(""),
     discover = library.podcastDirectory.discover,
     setDiscover = library.podcastDirectory.setDiscover,
+    [chosenTab, setChosenTab] = createSignal(false),
     [focused, setFocused] = createSignal(false),
     [preview, setPreview] = createSignal<Podcast>(),
     [selected, setSelected] = createSignal(subscriptions.feeds()[0]?.url ?? "");
@@ -86,6 +87,10 @@ export function PodcastsPage(props: { query: string; initialShow?: string | unde
       if ((await held.actor.remove(held.url)) && held.actor.current() && removal() === held) {
         setRemoval(undefined);
         setSelected(subscriptions.feeds()[0]?.url ?? "");
+        if (!subscriptions.feeds().length) {
+          setFocused(false);
+          setDiscover(true);
+        }
       }
     },
   };
@@ -95,6 +100,7 @@ export function PodcastsPage(props: { query: string; initialShow?: string | unde
       setFeedDialog(false);
       setDirectorySelection("");
       setPreview(undefined);
+      setChosenTab(false);
       setSelected("");
       setFocused(false);
       unsubscribe.cancel();
@@ -104,6 +110,11 @@ export function PodcastsPage(props: { query: string; initialShow?: string | unde
     const rows = subscriptions.feeds();
     if (!rows.some((row) => row.url === selected())) setSelected(rows[0]?.url ?? "");
   });
+  createEffect(
+    on([owner, () => subscriptions.feeds().length, subscriptions.loading], ([, count, loading]) => {
+      if (!loading && !chosenTab()) setDiscover(!!props.initialShow || count === 0);
+    }),
+  );
   createEffect(
     on(
       () => props.initialShow,
@@ -170,6 +181,7 @@ export function PodcastsPage(props: { query: string; initialShow?: string | unde
     unsubscribe.cancel();
   }
   function changeView(value: boolean) {
+    setChosenTab(true);
     cancelLoad();
     setFocused(false);
     setPreview(undefined);

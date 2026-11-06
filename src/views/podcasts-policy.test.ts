@@ -58,6 +58,7 @@ function mount(feeds: (typeof feed)[] = [], directory?: ReturnType<typeof create
     parental: { viewScope: policy, podcastAllowed: () => policy() === 0 },
     podcastSubscriptions: {
       feeds: () => feeds,
+      loading: () => false,
       writable: () => true,
       capture: () => ({ current: () => true, save }),
     },
@@ -77,6 +78,7 @@ it("retires a podcast acquisition when the same account's parental policy change
     });
   const state = mount();
   try {
+    expect(state.view.discover).toBe(true);
     const loading = state.reader.load(feed.url, "preview");
     expect(state.reader.busy()).toBe("preview");
     state.setPolicy(1);
@@ -108,6 +110,7 @@ it("keeps the selected subscription while refreshing another feed's metadata", a
   const first = { ...feed, url: "https://example.org/first.xml" };
   const state = mount([first, feed]);
   try {
+    expect(state.view.discover).toBe(false);
     expect(state.view.selected).toBe(first.url);
     await state.reader.load(feed.url, "refresh");
     expect(state.save).toHaveBeenCalledOnce();

@@ -151,7 +151,7 @@
 }
 .podcast-directory-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, min(140px, calc((100% - 24px) / 2)));
   gap: 24px;
   padding-bottom: 0;
 }
@@ -323,10 +323,6 @@
   flex-basis: 100%;
 }
 @container (max-width: 430px) {
-  .podcast-directory-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px 16px;
-  }
   .podcast-preview-heading {
     grid-template-columns: 80px minmax(0, 1fr);
     gap: 16px;
