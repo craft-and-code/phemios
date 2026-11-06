@@ -1,5 +1,6 @@
 /** Presentation records; server entities will retain their stable Aède references. */
 export interface Artist {
+  activity?: import("./artist-activity").ArtistActivity;
   reference: string;
   name: string;
   genre: string;

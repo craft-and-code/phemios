@@ -1,3 +1,4 @@
+import { TaggedCardView } from "../components/TaggedCardView";
 import { useViewSession } from "../navigation/ViewSession";
 import { Feedback } from "../components/Feedback";
 import { createDiagnosticRead } from "../library/diagnostic-read";
@@ -157,11 +158,9 @@ export function TagsPage(props: {
                 }
               >
                 {(value) => (
-                  <div class="tagged-playable">
-                    <a
-                      class="album-card"
-                      href={`#/${value().kind}/${encodeURIComponent(target.reference)}`}
-                    >
+                  <TaggedCardView
+                    card={value()}
+                    artwork={
                       <div class="artwork real-art tagged-artwork">
                         <Show
                           when={
@@ -183,24 +182,21 @@ export function TagsPage(props: {
                           {(url) => <img src={url()} alt="" decoding="async" />}
                         </Show>
                       </div>
-                      <strong title={value().label}>{value().label}</strong>
-                      <Show when={value().audioFormat}>
-                        {(format) => (
-                          <small class="album-audio-format" title={format()}>
-                            {format()}
-                          </small>
-                        )}
-                      </Show>
-                    </a>
-                    <CoverPlay
-                      reference={target.reference}
-                      title={value().label}
-                      append={compact()}
-                    />
-                  </div>
+                    }
+                    source={<SourceBadge reference={target.reference} />}
+                    actions={
+                      <CoverPlay
+                        reference={target.reference}
+                        title={value().label}
+                        append={compact()}
+                      />
+                    }
+                  />
                 )}
               </Show>
-              <SourceBadge reference={target.reference} />
+              <Show when={!card(target.reference)}>
+                <SourceBadge reference={target.reference} />
+              </Show>
               <Show when={!cached(target.reference) && !target.reference.startsWith("track:")}>
                 <button
                   class="metadata-link"

@@ -1,8 +1,7 @@
+import { RelationsEntry } from "../components/RelationsEntry";
 import { createBiographyLinker } from "../library/biography-catalog";
 import { BiographyLanguageNotice } from "../components/BiographyLanguageNotice";
-import { useViewSession } from "../navigation/ViewSession";
 import { LabelLogo } from "../components/LabelLogo";
-import { createLabelSelection } from "../library/label-selection";
 import { BiographyMore } from "../components/BiographyMore";
 import type { BiographyNavigation } from "../library/biography-navigation";
 import { ArtistBiography } from "../components/ArtistBiography";
@@ -14,8 +13,6 @@ import {
   hasWebServices,
 } from "../platform/desktop";
 import { Feedback } from "../components/Feedback";
-import { PageLoader } from "../components/PageLoader";
-import { StickyHeader } from "../components/StickyHeader";
 import { BiographyText } from "../components/BiographyText";
 import { createResource, createEffect, on, onCleanup, Show } from "solid-js";
 import { t } from "../i18n";
@@ -23,10 +20,8 @@ import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
 import { parseLabelDetail, type LabelDetail } from "../library/labels";
 import { sourceLink, type AccountSession, type Snapshot } from "../library/server";
-import { SelectionCollection } from "../components/SelectionCollection";
-import { Icon } from "../components/Icon";
-import { labelExpression } from "../library/label-browsing";
 import { referenceSource } from "../library/sources";
+import { LabelAlbumsView } from "../components/LabelAlbumsView";
 import { AlbumGrid } from "../components/AlbumGrid";
 import { SourceBadge } from "../components/SourceBadge";
 interface LabelResult {
@@ -131,26 +126,18 @@ export function LabelPage(props: {
   onCleanup(() => props.onBiographyNavigation(undefined));
   const albums = () =>
     library.albums().filter((album) => detail()?.releases.includes(album.reference));
-  const [reverse, setReverse] = useViewSession().control("labelAlbumsReverse");
-  const { filters } = createLabelSelection(
-    () => ({ reference: props.reference, session: library.sessionFor(props.reference) }),
-    albums,
-    () => !!detail() && (!!albums().length || !detail()?.releases.length),
-  );
   return (
     <Show
       when={biography.reading()}
       fallback={
-        <article class="label-page">
-          <Show when={result.loading}>
-            <PageLoader />
-          </Show>
-          <Show when={current()?.error}>
-            <Feedback error persistent message={current()?.error ?? ""} />
-          </Show>
-          <Show when={detail()}>
-            {(row) => (
-              <>
+        <LabelAlbumsView
+          loading={result.loading}
+          error={current()?.error ?? ""}
+          ready={!!detail()}
+          incomplete={(detail()?.releases.length ?? 0) > albums().length}
+          header={
+            <Show when={detail()}>
+              {(row) => (
                 <header class="artist-hero">
                   <LabelLogo
                     reference={props.reference}
@@ -162,93 +149,65 @@ export function LabelPage(props: {
                     <p class="eyebrow">{t("LABEL")}</p>
                     <div class="detail-title">
                       <h1>{row().name}</h1>
+                      <RelationsEntry reference={props.reference} />
                       <SourceBadge reference={props.reference} />
                     </div>
                   </div>
                 </header>
-                <div class="page">
-                  <section class="biography">
-                    <h2>{t("Biographie")}</h2>
-                    <BiographyLanguageNotice language={row().biography?.lang} />
-                    <p class="label-biography">
-                      <BiographyText
-                        onYear={props.onYear}
-                        linker={linker()}
-                        onGenre={(genre) => props.onGenres([genre])}
-                        reference={props.reference}
-                        text={
-                          row().biography?.text || t("Aucune biographie récupérée pour ce label.")
-                        }
+              )}
+            </Show>
+          }
+          biography={
+            <Show when={detail()}>
+              {(row) => (
+                <section class="biography">
+                  <h2>{t("Biographie")}</h2>
+                  <BiographyLanguageNotice language={row().biography?.lang} />
+                  <p class="label-biography">
+                    <BiographyText
+                      onYear={props.onYear}
+                      linker={linker()}
+                      onGenre={(genre) => props.onGenres([genre])}
+                      reference={props.reference}
+                      text={
+                        row().biography?.text || t("Aucune biographie récupérée pour ce label.")
+                      }
+                    />
+                    <Show when={biography.target()}>
+                      <BiographyMore
+                        busy={biography.busy()}
+                        disabled={!hasWebServices()}
+                        onOpen={() => {
+                          if (hasWebServices()) void biography.open();
+                        }}
                       />
-                      <Show when={biography.target()}>
-                        <BiographyMore
-                          busy={biography.busy()}
-                          disabled={!hasWebServices()}
-                          onOpen={() => {
-                            if (hasWebServices()) void biography.open();
-                          }}
-                        />
-                      </Show>
-                    </p>
-                    <Show when={row().biography}>
-                      {(prose) => (
-                        <small>
-                          <Show when={sourceLink(prose().url)} fallback={prose().url}>
-                            {(url) => (
-                              <a href={url()} target="_blank" rel="noreferrer">
-                                {prose().source === "discogs"
-                                  ? "Data provided by Discogs."
-                                  : t("Source de la biographie")}
-                              </a>
-                            )}
-                          </Show>{" "}
-                          · {prose().source} · {prose().lang} · {prose().licence}
-                        </small>
-                      )}
                     </Show>
-
-                    <Feedback error message={biography.error()} onClose={biography.clearError} />
-                  </section>
-                  <h2>{t("Albums")}</h2>
-                  <StickyHeader>
-                    <div class="label-toolbar">
-                      <button
-                        class="icon-button"
-                        aria-label={t("Inverser le tri")}
-                        title={t("Inverser le tri")}
-                        aria-pressed={reverse()}
-                        onClick={() => setReverse(!reverse())}
-                      >
-                        <Icon name="sort" />
-                      </button>
-                      <SelectionCollection
-                        expression={labelExpression(props.reference, {
-                          ...filters(),
-                          mode: "none",
-                        })}
-                        source={referenceSource(props.reference)}
-                        disabled={!albums().length}
-                      />
-                    </div>
-                  </StickyHeader>
-                  <AlbumGrid
-                    albums={albums()}
-                    reverse={reverse()}
-                    chronological
-                    emptyIcon="label"
-                  />
-                  <Show when={row().releases.length > albums().length}>
-                    <p class="notice">
-                      {t(
-                        "Certains albums de ce label sont absents du cache. Synchronisez la bibliothèque.",
-                      )}
-                    </p>
+                  </p>
+                  <Show when={row().biography}>
+                    {(prose) => (
+                      <small>
+                        <Show when={sourceLink(prose().url)} fallback={prose().url}>
+                          {(url) => (
+                            <a href={url()} target="_blank" rel="noreferrer">
+                              {prose().source === "discogs"
+                                ? "Data provided by Discogs."
+                                : t("Source de la biographie")}
+                            </a>
+                          )}
+                        </Show>{" "}
+                        · {prose().source} · {prose().lang} · {prose().licence}
+                      </small>
+                    )}
                   </Show>
-                </div>
-              </>
-            )}
-          </Show>
-        </article>
+
+                  <Feedback error message={biography.error()} onClose={biography.clearError} />
+                </section>
+              )}
+            </Show>
+          }
+        >
+          <AlbumGrid albums={albums()} chronological emptyIcon="label" />
+        </LabelAlbumsView>
       }
     >
       {(article) => (

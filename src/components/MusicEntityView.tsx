@@ -1,3 +1,4 @@
+import { RelationsEntry } from "./RelationsEntry";
 import { For, Show } from "solid-js";
 import { t } from "../i18n";
 import { musicEntityLink, type MusicEntity, type MusicEntityKind } from "../library/music-entity";
@@ -36,6 +37,7 @@ export function MusicEntityView(props: {
     <article class="page">
       <p class="eyebrow">{t(titles[props.kind])}</p>
       <h1>{props.entity.title}</h1>
+      <RelationsEntry reference={props.entity.reference} />{" "}
       <Show when={props.entity.isrc}>
         <p class="muted">ISRC · {props.entity.isrc}</p>
       </Show>

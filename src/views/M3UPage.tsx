@@ -1,5 +1,9 @@
 import { M3UToolbar } from "../components/M3UToolbar";
-import { PlaylistArtwork } from "../components/PlaylistArtwork";
+import { M3UGallery } from "../components/M3UGallery";
+import { M3UPreview } from "../components/M3UPreview";
+import { QueueAppend } from "../components/QueueAppend";
+import { CoverPlayView } from "../components/CoverPlayView";
+import { sourceLabel } from "../library/sources";
 import { readLibrarySelection } from "../library/selection-read";
 import { useViewSession } from "../navigation/ViewSession";
 import { Pagination } from "../components/Pagination";
@@ -14,14 +18,13 @@ import {
   createEffect,
   on,
   onCleanup,
-  For,
   Show,
   type JSX,
 } from "solid-js";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
-import { createM3UBrowser } from "../library/m3u-browser";
-import { m3uInventoryMessage, type M3UKind } from "../library/m3u-files";
+import { createM3UBrowser, createM3UFilter } from "../library/m3u-browser";
+import { m3uInventoryMessage, type M3UKind, type M3URow } from "../library/m3u-files";
 import { downloadM3U } from "../components/M3UExport";
 import { PageLoader } from "../components/PageLoader";
 import { Feedback } from "../components/Feedback";
@@ -32,11 +35,14 @@ import { t } from "../i18n";
 export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
   const library = useLibrary(),
     [kind, setKind] = useViewSession().control("m3uKind"),
-    [offset, setOffset] = createSignal(0),
-    [query, setQuery] = createSignal(props.query.trim()),
     [message, setMessage] = createSignal(""),
     [failed, setFailed] = createSignal(false),
     [busy, setBusy] = createSignal(false);
+  const ownership = createMemo(() => ({ session: library.session(), source: library.source() }));
+  const { offset, query, draft, setOffset, setQuery, setDraft } = createM3UFilter(
+    ownership,
+    props.query.trim(),
+  );
   let disposed = false;
   onCleanup(() => {
     disposed = true;
@@ -45,10 +51,13 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
     on(
       () => props.query,
       (value) => {
+        const held = ownership();
         const timer = setTimeout(() => {
+          if (held !== ownership()) return;
           batch(() => {
             setOffset(0);
             setQuery(value.trim());
+            setDraft(value.trim());
           });
         }, 250);
         onCleanup(() => clearTimeout(timer));
@@ -62,20 +71,21 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
       ? { session, source: library.source(), kind: kind(), offset: offset(), query: query() }
       : undefined;
   });
-  const reads = createM3UBrowser(scope, (path, query, source) =>
-    requestAede(path, query, "GET", null, source),
+  const reads = createM3UBrowser(scope, (path, query, source, owner) =>
+    requestAede(path, query, "GET", null, source, owner),
   );
   const downloadIdentity = createMemo(() => ({ scope: scope(), file: reads.selected() }));
   createEffect(on(downloadIdentity, () => setMessage(""), { defer: true }));
-  async function download() {
-    const held = scope(),
-      file = reads.detail();
-    if (!held || !file || busy()) return false;
-    const current = reads.captureFile(held, file.id);
+  async function download(row: M3URow) {
+    const held = scope();
+    if (!held || busy()) return false;
+    const current = reads.captureRow(held, row);
     setBusy(true);
     setMessage("");
     setFailed(false);
     try {
+      const file = reads.detail()?.id === row.id ? reads.detail() : await reads.readFile(held, row);
+      if (!file || !current()) return false;
       const path = await downloadM3U(file);
       if (!disposed && current()) {
         setMessage(t("M3U téléchargé : {0}", path));
@@ -92,38 +102,71 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
       if (!disposed) setBusy(false);
     }
   }
-  async function play() {
-    const held = scope(),
-      file = reads.detail();
-    if (!held || !file || reads.detailLoading() || busy()) return;
-    const current = reads.captureFile(held, file.id);
+  function selection(row: M3URow, admitted: () => boolean) {
+    const held = scope();
+    if (!held) return Promise.resolve(undefined);
+    const current = reads.captureRow(held, row);
+    return readLibrarySelection(
+      {
+        key: `${held.source}:${row.id}`,
+        source: held.source,
+        title: row.name,
+        detail: "",
+        playlist: { id: row.id, kind: held.kind },
+      },
+      held.session,
+      library.albums(),
+      library.trackSources().find((value) => value.source === held.source)?.scannedAt,
+      () => !disposed && current() && admitted(),
+    );
+  }
+  async function play(row: M3URow) {
+    const held = scope();
+    if (!held || !reads.captureRow(held, row)() || busy()) return;
+    const current = reads.captureRow(held, row);
     setMessage("");
     setFailed(false);
     try {
-      await library.player.readSelection(
-        (admitted) =>
-          readLibrarySelection(
-            {
-              key: `${held.source}:${file.id}`,
-              source: held.source,
-              title: file.name,
-              detail: "",
-              playlist: { id: file.id, kind: held.kind },
-            },
-            held.session,
-            library.albums(),
-            library.trackSources().find((row) => row.source === held.source)?.scannedAt,
-            () => !disposed && current() && admitted(),
-          ),
-        held.source,
-      );
+      await library.player.readSelection((admitted) => selection(row, admitted), held.source);
     } catch (failure) {
-      if (!disposed && current()) {
+      if (current()) {
         setFailed(true);
-        setMessage(failure instanceof Error ? failure.message : String(failure));
+        setMessage(String(failure));
       }
     }
   }
+  const queueReference = () => `track:@phemios/${scope()?.source}/queue`;
+  const covers = (row: M3URow) =>
+    row.artwork?.albums.map((reference) => library.image(reference, "cover"));
+  const actions = (row: M3URow) => (
+    <>
+      <QueueAppend
+        reference={queueReference()}
+        title={row.name}
+        disabled={busy()}
+        load={(current) => selection(row, current)}
+      />
+      <DownloadButton
+        identity={{ scope: scope(), id: row.id }}
+        label={t("Télécharger le M3U")}
+        disabled={busy()}
+        onClick={() => download(row)}
+      />
+      <CoverPlayView
+        reference={row.id}
+        title={row.name}
+        variant="row"
+        label={t("Lire la liste {0}", row.name)}
+        disabled={
+          busy() ||
+          library.player.busy() ||
+          row.track_count === 0 ||
+          !library.player.canStart(queueReference())
+        }
+        onPlay={() => play(row)}
+      />
+    </>
+  );
   function choose(next: M3UKind) {
     batch(() => {
       setOffset(0);
@@ -131,10 +174,17 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
     });
   }
   return (
-    <section class="page m3u-page">
+    <section class="page result-page m3u-page">
       <StickyHeader visible={!!library.session()}>
         <M3UToolbar
-          navigation={props.navigation}
+          navigation={
+            <Show when={reads.selected()} fallback={props.navigation}>
+              <button type="button" class="text-action m3u-back" onClick={reads.clearSelection}>
+                <Icon name="chevron-left" />
+                {t("Listes de lecture M3U")}
+              </button>
+            </Show>
+          }
           kind={kind()}
           onChoose={choose}
           total={reads.page()?.total}
@@ -172,129 +222,88 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
           )}
         />
       </Show>
-      <Show when={reads.loading()}>
-        <PageLoader />
+      <Show when={!reads.selected()}>
+        <form
+          class="m3u-filter"
+          onSubmit={(event) => {
+            event.preventDefault();
+            batch(() => {
+              setOffset(0);
+              setQuery(draft().trim());
+            });
+          }}
+        >
+          <input
+            type="search"
+            maxlength="120"
+            aria-label={t("Rechercher les listes M3U")}
+            placeholder={t("Rechercher les listes M3U")}
+            value={draft()}
+            onInput={(event) => setDraft(event.currentTarget.value)}
+          />
+          <button type="submit">{t("Rechercher")}</button>
+        </form>
       </Show>
-      <Show
-        when={reads.page()?.items.length}
-        fallback={
-          <Show when={!reads.loading() && !reads.error()}>
-            <EmptyState icon="playlist">
-              {kind() === "files"
-                ? t("Aucun fichier M3U dans cette sélection.")
-                : t("Aucun export M3U enregistré.")}
-            </EmptyState>
-          </Show>
-        }
-      >
-        <div class="m3u-workspace">
-          <ul class="m3u-library" tabIndex={0} aria-label={t("Fichiers de la bibliothèque")}>
-            <For each={reads.page()?.items}>
-              {(row) => (
-                <li>
-                  <button
-                    aria-pressed={reads.selected() === row.id}
-                    onClick={() => reads.select(row.id)}
-                  >
-                    <PlaylistArtwork
-                      covers={row.artwork?.albums.map((reference) =>
-                        library.image(reference, "cover"),
-                      )}
-                    />
-                    <span class="m3u-row-name">
-                      <strong>{row.name}</strong>
-                      <Show when={row.path}>
-                        <small title={row.path}>{row.path}</small>
-                      </Show>
-                    </span>
-                    <Show when={row.track_count !== null}>
-                      <small>{t("{0} pistes", row.track_count)}</small>
-                    </Show>
-                  </button>
-                </li>
-              )}
-            </For>
-          </ul>
-          <section class="m3u-preview" aria-busy={reads.detailLoading()}>
-            <Show when={reads.detailLoading()}>
-              <PageLoader />
-            </Show>
-            <Show when={reads.detailError()}>
-              <div class="error-retry">
-                <Feedback error message={reads.detailError()} />
-                <RefreshButton
-                  identity={library.session()}
-                  busy={reads.detailLoading()}
-                  disabled={reads.pending() && !reads.detailLoading()}
-                  onCancel={reads.cancel}
-                  onRefresh={reads.retryDetail}
+      <Feedback message={message()} error={failed()} onClose={() => setMessage("")} />
+      <div class="m3u-results">
+        <Show
+          when={reads.selected()}
+          fallback={
+            <>
+              <Show when={reads.loading()}>
+                <PageLoader result />
+              </Show>
+              <Show
+                when={reads.page()?.items.length}
+                fallback={
+                  <Show when={library.session() && !reads.loading() && !reads.error()}>
+                    <EmptyState icon="playlist">
+                      {kind() === "files"
+                        ? t("Aucun fichier M3U dans cette sélection.")
+                        : t("Aucun export M3U enregistré.")}
+                    </EmptyState>
+                  </Show>
+                }
+              >
+                <M3UGallery
+                  rows={reads.page()!.items}
+                  source={sourceLabel(library.source())}
+                  covers={covers}
+                  onOpen={(row) => reads.select(row.id)}
+                  actions={actions}
                 />
-              </div>
-            </Show>
-            <Show
-              when={reads.detail()}
-              fallback={
-                <Show when={!reads.selected()}>
-                  <EmptyState icon="playlist">{t("Sélectionnez une liste M3U.")}</EmptyState>
-                </Show>
-              }
-            >
-              {(file) => (
-                <>
-                  <div class="section-heading">
-                    <h2 title={file().name}>{file().name}</h2>
-                    <div class="detail-export-actions">
-                      <DownloadButton
-                        identity={downloadIdentity()}
-                        label={t("Télécharger le M3U")}
-                        disabled={reads.detailLoading()}
-                        busy={busy()}
-                        onClick={download}
-                      />
-                      <button
-                        type="button"
-                        class="icon-button quiet"
-                        aria-label={t("Lire la liste {0}", file().name)}
-                        title={t("Lire la liste {0}", file().name)}
-                        disabled={
-                          reads.detailLoading() ||
-                          busy() ||
-                          library.player.busy() ||
-                          !file().titles.length ||
-                          !library.player.canStart(`track:@phemios/${scope()?.source}/queue`)
-                        }
-                        onClick={() => void play()}
-                      >
-                        <Icon name="play" />
-                      </button>
-                    </div>
-                  </div>
-                  <Show when={file().path}>
-                    <p class="muted m3u-file-path" title={file().path}>
-                      {file().path}
-                    </p>
-                  </Show>
-                  <Show when={message()}>
-                    <Feedback message={message()} error={failed()} onClose={() => setMessage("")} />
-                  </Show>
-                  <p class="muted">{t("{0} pistes", file().titles.length)}</p>
-                  <Show
-                    when={file().titles.length}
-                    fallback={
-                      <EmptyState icon="playlist">{t("Cette liste M3U est vide.")}</EmptyState>
-                    }
-                  >
-                    <ol tabIndex={0} aria-label={file().name}>
-                      <For each={file().titles}>{(title) => <li>{title}</li>}</For>
-                    </ol>
-                  </Show>
-                </>
-              )}
-            </Show>
-          </section>
-        </div>
-      </Show>
-      <Show when={(reads.page()?.total ?? 0) > 50}>
+              </Show>
+            </>
+          }
+        >
+          <Show when={reads.detailLoading()}>
+            <PageLoader result />
+          </Show>
+          <Show when={reads.detailError()}>
+            <div class="error-retry">
+              <Feedback error persistent message={reads.detailError()} />
+              <RefreshButton
+                identity={library.session()}
+                busy={reads.detailLoading()}
+                onRefresh={reads.retryDetail}
+              />
+            </div>
+          </Show>
+          <Show when={reads.detail()}>
+            {(file) => (
+              <M3UPreview
+                name={file().name}
+                path={file().path}
+                titles={file().titles}
+                source={sourceLabel(library.source())}
+                covers={reads.selectedRow() ? covers(reads.selectedRow()!) : undefined}
+                actions={reads.selectedRow() ? actions(reads.selectedRow()!) : null}
+              />
+            )}
+          </Show>
+        </Show>
+      </div>
+      <Show when={!reads.selected() && (reads.page()?.total ?? 0) > 50}>
         <Pagination
           offset={offset()}
           size={50}

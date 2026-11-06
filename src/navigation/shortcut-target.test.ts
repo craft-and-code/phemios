@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { shortcutTargetIsEditing } from "./shortcut-target";
+import { shortcutForTarget, shortcutTargetIsEditing } from "./shortcut-target";
 import { defaultShortcuts, shortcutAction } from "./shortcuts-policy";
 const key = {
   code: "Space",
@@ -38,4 +38,21 @@ it("retains global Space outside controls and modified shortcuts on ordinary but
   expect(
     shortcutAction(search, defaultShortcuts, shortcutTargetIsEditing(search, target("button"))),
   ).toBe("search");
+});
+
+it("lets the configured modified search leave another field while protecting normal typing and dialogs", () => {
+  const search = { ...key, code: "KeyF", metaKey: true };
+  expect(shortcutForTarget(search, defaultShortcuts, target("input"))).toBe("search");
+  expect(shortcutForTarget(search, defaultShortcuts, target("dialog[open]"))).toBeUndefined();
+  expect(
+    shortcutForTarget({ ...search, isComposing: true }, defaultShortcuts, target("input")),
+  ).toBeUndefined();
+
+  const custom = { ...defaultShortcuts, search: "Mod+KeyK" };
+  const rebind = { ...key, code: "KeyK", ctrlKey: true };
+  expect(shortcutForTarget(rebind, custom, target("input"))).toBe("search");
+  expect(shortcutForTarget(search, custom, target("input"))).toBeUndefined();
+  expect(
+    shortcutForTarget({ ...key, code: "KeyK" }, { ...custom, search: "KeyK" }, target("input")),
+  ).toBeUndefined();
 });

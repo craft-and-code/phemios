@@ -25,12 +25,14 @@ export function enrichmentOptions(
   value: Pick<
     ToolPreferences,
     "summaries" | "discography" | "covers" | "fanart" | "lyrics" | "discogs"
-  >,
+  > &
+    Partial<Pick<ToolPreferences, "credits">>,
 ): EnrichmentOptions {
   return {
     musicbrainz: true,
     summaries: value.summaries,
     discography: value.discography,
+    ...(value.credits ? { credits: true } : {}),
     ...(value.summaries ? { lang: locale() } : {}),
     covers: value.covers,
     images: value.covers,

@@ -22,7 +22,7 @@ interface Entry {
 export interface NavigationHost {
   current: () => { hash: string; state: unknown };
   push: (hash: string, state: unknown) => void;
-  replace: (state: unknown) => void;
+  replace: (state: unknown, hash?: string) => void;
   back: () => void;
   top: () => number;
   restore: (top: number) => void;
@@ -80,6 +80,10 @@ export function createNavigation(
     const current = route();
     return current.kind === "section" ? current.collectionMenu : entry().collectionMenu;
   });
+  const retireSearch = (hash: string) => {
+    const route = parseRoute(hash);
+    return route.kind === "section" && route.section === "search" ? "#/search" : hash;
+  };
   const positions = new Map<string, number>();
   let pendingDestination: { hash: string; options: { resetScroll?: boolean } } | undefined;
   let alive = true,
@@ -124,10 +128,10 @@ export function createNavigation(
           epochResetPending = true;
           positions.clear();
           pendingDestination = backPending
-            ? { hash: entry().hash, options: { resetScroll: true } }
+            ? { hash: retireSearch(entry().hash), options: { resetScroll: true } }
             : undefined;
-          const next: Entry = { hash: entry().hash, top: 0 };
-          host.replace(wrapped(next));
+          const next: Entry = { hash: retireSearch(entry().hash), top: 0 };
+          host.replace(wrapped(next), next.hash);
           setEntry(next);
           restore(next);
         },
@@ -142,7 +146,8 @@ export function createNavigation(
     const sameOwner =
       record(record(current.state).phemiosNavigation).positionEpoch === positionEpoch;
     // Historical display names and collection context are private to the initiating owner too.
-    const next = sameOwner ? read(hash, current.state) : { hash, top: 0 };
+    const next = sameOwner ? read(hash, current.state) : { hash: retireSearch(hash), top: 0 };
+    if (next.hash !== hash) host.replace(wrapped(next), next.hash);
     const queued = pendingDestination;
     pendingDestination = undefined;
     backPending = false;
@@ -191,14 +196,21 @@ export function createNavigation(
     return true;
   }
   const backLink = () => {
-    if (!["album", "artist", "track", "label"].includes(route().kind)) return undefined;
+    const current = route();
+    const kind = current.kind;
+    if (kind === "section") {
+      return current.section === "relations" && current.relationReference
+        ? (entry().origin ?? { href: "#/relations", label: t("Relations") })
+        : undefined;
+    }
+    if (kind === "not-found") return undefined;
     return (
       entry().origin ??
       (route().kind === "label"
         ? { href: "#/labels", label: t("Tous les labels") }
-        : route().kind === "track"
+        : ["track", "work", "recording"].includes(kind)
           ? { href: "#/tracks", label: t("Toutes les pistes") }
-          : route().kind === "album"
+          : ["album", "release-group"].includes(kind)
             ? { href: "#/albums", label: t("Tous les albums") }
             : { href: "#/artists", label: t("Tous les artistes") })
     );
@@ -242,7 +254,7 @@ export function browserNavigationHost(): NavigationHost {
   return {
     current: () => ({ hash: window.location.hash, state: window.history.state }),
     push: (hash, state) => window.history.pushState(state, "", hash),
-    replace: (state) => window.history.replaceState(state, ""),
+    replace: (state, hash) => window.history.replaceState(state, "", hash),
     back: () => window.history.back(),
     top: () => navigationViewport(document.getElementById("content"))?.scrollTop ?? 0,
     restore: (top) => {

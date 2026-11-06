@@ -9,10 +9,12 @@ export type ArtistView = "discography" | "editorial";
 export interface ToolPreferences {
   analysisSections: AnalysisSection[];
   artistView: ArtistView;
+  artistPublicationView: "filters" | "sections";
   full: boolean;
   threads: number;
   summaries: boolean;
   discography: boolean;
+  credits: boolean;
   covers: boolean;
   fanart: boolean;
   lyrics: boolean;
@@ -30,10 +32,12 @@ export interface ToolPreferences {
 export const defaultToolPreferences: ToolPreferences = {
   analysisSections: [],
   artistView: "discography",
+  artistPublicationView: "filters",
   full: false,
   threads: 0,
   summaries: true,
   discography: false,
+  credits: false,
   covers: true,
   fanart: false,
   lyrics: false,
@@ -82,6 +86,7 @@ function validate(raw: unknown): ToolPreferences {
       row.full,
       row.summaries,
       row.discography === undefined ? false : row.discography,
+      row.credits === undefined ? false : row.credits,
       row.covers,
       row.fanart,
       row.lyrics,
@@ -93,6 +98,8 @@ function validate(raw: unknown): ToolPreferences {
       artistView === "discography" ||
       artistView === "editorial"
     ) ||
+    (row.artistPublicationView !== undefined &&
+      !["filters", "sections"].includes(row.artistPublicationView)) ||
     !validAnalysisSections(row.analysisSections === undefined ? [] : row.analysisSections) ||
     (row.albumAlphabetThreshold !== undefined &&
       (!Number.isInteger(row.albumAlphabetThreshold) ||
@@ -117,12 +124,14 @@ function validate(raw: unknown): ToolPreferences {
     ...row,
     analysisSections: row.analysisSections === undefined ? [] : row.analysisSections,
     artistView: artistView === "editorial" ? "editorial" : "discography",
+    artistPublicationView: row.artistPublicationView ?? "filters",
     coverSize: row.coverSize === undefined ? 150 : row.coverSize,
     albumAlphabetThreshold: row.albumAlphabetThreshold ?? 1000,
     artistAlphabetThreshold: row.artistAlphabetThreshold ?? 200,
     coverSizes: row.coverSizes === undefined ? {} : row.coverSizes,
     discogs: row.discogs === undefined ? false : row.discogs,
     discography: row.discography === undefined ? false : row.discography,
+    credits: row.credits ?? false,
     showMissingAlbums: row.showMissingAlbums === undefined ? true : row.showMissingAlbums,
   };
 }

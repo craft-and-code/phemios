@@ -257,14 +257,50 @@ export function VisualRuleEditor(props: {
           })()}
         </Match>
         <Match when={props.value.kind === "browse"}>
-          {(() => (
-            <BrowseRuleEditor
-              disabled={props.disabled}
-              views={props.schema.browse_views}
-              value={(props.value as Extract<RuleNode, { kind: "browse" }>).filters}
-              onChange={(filters) => props.onChange({ kind: "browse", filters })}
-            />
-          ))()}
+          {(() => {
+            const browse = () => props.value as Extract<RuleNode, { kind: "browse" }>;
+            const setCriteria = (criteria: RuleNode | null) =>
+              props.onChange({ ...browse(), criteria });
+            return (
+              <>
+                <BrowseRuleEditor
+                  disabled={props.disabled}
+                  views={props.schema.browse_views}
+                  value={browse().filters}
+                  onChange={(filters) => props.onChange({ ...browse(), filters })}
+                />
+                <Show
+                  when={browse().criteria !== undefined}
+                  fallback={
+                    <p class="notice">{t("Mettez à jour Aède pour ajouter des conditions.")}</p>
+                  }
+                >
+                  <Show
+                    when={browse().criteria}
+                    fallback={
+                      <div class="rule-node-actions">
+                        <button type="button" onClick={() => setCriteria(add())}>
+                          {t("Ajouter une condition")}
+                        </button>
+                      </div>
+                    }
+                  >
+                    {(condition) => (
+                      <fieldset class="visual-rule">
+                        <legend>{t("Conditions supplémentaires")}</legend>
+                        {child(condition, setCriteria)}
+                        <div class="rule-node-actions">
+                          <button type="button" onClick={() => setCriteria(null)}>
+                            {t("Retirer les conditions ajoutées")}
+                          </button>
+                        </div>
+                      </fieldset>
+                    )}
+                  </Show>
+                </Show>
+              </>
+            );
+          })()}
         </Match>
         <Match when={props.value.kind === "all"}>
           <p>{t("Toutes les pistes")}</p>
@@ -273,7 +309,7 @@ export function VisualRuleEditor(props: {
           </button>
         </Match>
       </Switch>
-      <Show when={props.value.kind === "term"}>
+      <Show when={props.value.kind === "term" || props.value.kind === "not"}>
         <div class="rule-node-actions">
           <button
             type="button"
@@ -281,9 +317,14 @@ export function VisualRuleEditor(props: {
           >
             {t("Ajouter une condition")}
           </button>
-          <button type="button" onClick={() => props.onChange({ kind: "not", child: props.value })}>
-            {t("Exclure")}
-          </button>
+          <Show when={props.value.kind === "term"}>
+            <button
+              type="button"
+              onClick={() => props.onChange({ kind: "not", child: props.value })}
+            >
+              {t("Exclure")}
+            </button>
+          </Show>
         </div>
       </Show>
     </fieldset>

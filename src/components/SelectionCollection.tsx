@@ -4,23 +4,28 @@ import { composerExpression } from "../library/composers";
 import { referenceSource } from "../library/sources";
 import { Feedback } from "./Feedback";
 import { t } from "../i18n";
-import { onMount, onCleanup, Show } from "solid-js";
+import { createSignal, onMount, onCleanup, Show } from "solid-js";
 import { Icon } from "./Icon";
 import { useLibrary } from "../library/context";
 import { createSelectionCollection } from "../library/selection-collection";
 import type { SourceId } from "../library/sources";
 import type { Filters } from "../library/types";
+type ResultChoice = { id: string; label: string; expression: string };
 /** Freeze the criteria at opening; Aède evaluates their future catalog matches. */
 export function SelectionCollection(props: {
   section?: string;
   filters?: Filters;
   expression?: string;
+  choices?: readonly ResultChoice[];
+  preferredChoice?: string;
   disabled?: boolean;
   reason?: string | undefined;
   source?: SourceId;
 }) {
   const library = useLibrary();
   const source = () => props.source ?? library.source();
+  const [choices, setChoices] = createSignal<readonly ResultChoice[]>([]);
+  const [chosen, setChosen] = createSignal("");
   const {
     draft,
     setDraft,
@@ -56,6 +61,15 @@ export function SelectionCollection(props: {
         aria-label={t("Créer une collection depuis cette sélection")}
         title={props.reason ?? t("Créer une collection depuis ces filtres")}
         onClick={() => {
+          const offered = props.choices ?? [];
+          const selected =
+            offered.find((option) => option.id === props.preferredChoice) ?? offered[0];
+          setChoices(offered);
+          setChosen(selected?.id ?? "");
+          if (selected) {
+            open(selected.expression);
+            return;
+          }
           const criteria = { ...props.filters, view: props.section };
           delete criteria.recentOnly;
           if (!criteria.genres?.length) delete criteria.genres;
@@ -108,6 +122,24 @@ export function SelectionCollection(props: {
                 onClose={() => setDraft(undefined)}
                 onSave={() => void save()}
                 onClearError={() => setError("")}
+                {...(choices().length > 1
+                  ? {
+                      resultScope: {
+                        value: chosen(),
+                        options: choices().map((choice) => ({
+                          value: choice.id,
+                          label: choice.label,
+                        })),
+                        onChange: (id: string) => {
+                          const choice = choices().find((choice) => choice.id === id);
+                          if (!choice) return;
+                          setChosen(id);
+                          setDraft(choice.expression);
+                          setError("");
+                        },
+                      },
+                    }
+                  : {})}
               />
             </dialog>
           );

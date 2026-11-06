@@ -1,3 +1,4 @@
+import type { Route, Section } from "./routes";
 import { createSignal, type Accessor } from "solid-js";
 import { isCollectionMenuId } from "./collection-menu";
 import type { FilterScope } from "./scoped-filters";
@@ -27,4 +28,17 @@ export function createCatalogPresentation(scope: Accessor<FilterScope>) {
       return true;
     },
   };
+}
+
+/** Views owning their own presentation must not inherit another catalogue's compact ancestor. */
+export function catalogShellCompact(
+  kind: Route["kind"],
+  section: Section,
+  compact: boolean,
+): boolean {
+  return (
+    compact &&
+    kind !== "label" &&
+    !["favourites", "rated", "tags", "artists", "labels", "collections"].includes(section)
+  );
 }

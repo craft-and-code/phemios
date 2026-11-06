@@ -7,7 +7,7 @@ import {
   type JSX,
 } from "solid-js";
 import { expect, it, vi } from "vitest";
-import { createM3UBrowser, type M3UScope } from "./m3u-browser";
+import { createM3UBrowser, createM3UFilter, type M3UScope } from "./m3u-browser";
 const id = `m3u-file-${"a".repeat(64)}`;
 const owner = {
   server: "https://music.example",
@@ -68,6 +68,7 @@ it("lists metadata and searches every folder before reading only the explicit se
     "/api/me/v1/m3u-files",
     { offset: "0", limit: "50", q: "artist" },
     "server",
+    owner,
   );
   expect(request).toHaveBeenCalledTimes(2);
   read.select(id);
@@ -338,8 +339,101 @@ it("requests optional artwork only when advertised, in the existing bounded page
       artwork: "true",
     },
     "server",
+    owner,
   );
   expect(read.artworkSupported()).toBe(true);
   expect(request).toHaveBeenCalledTimes(2);
+  dispose();
+});
+
+it("downloads a gallery row without opening a preview and retires a late file after leaving its page", async () => {
+  let finish!: (value: unknown) => void;
+  const request = vi.fn(async (path: string) =>
+    path.endsWith("status")
+      ? status
+      : path.endsWith(id)
+        ? new Promise((resolve) => {
+            finish = resolve;
+          })
+        : page,
+  );
+  const { read, setScope, dispose } = mount(request);
+  await settle();
+  const row = read.page()!.items[0]!;
+  const pending = read.readFile(initial, row);
+  expect(read.selected()).toBe("");
+  expect(request).toHaveBeenLastCalledWith(`/api/me/v1/m3u-files/${id}`, {}, "server", owner);
+  setScope({ ...initial, query: "other" });
+  finish(file);
+  expect(await pending).toBeUndefined();
+  dispose();
+});
+it("returns to the gallery without enumerating or playing another list", async () => {
+  const request = vi.fn(async (path: string) =>
+    path.endsWith("status") ? status : path.endsWith(id) ? file : page,
+  );
+  const { read, dispose } = mount(request);
+  await settle();
+  read.select(id);
+  await settle();
+  expect(read.selectedRow()?.id).toBe(id);
+  const calls = request.mock.calls.length;
+  read.clearSelection();
+  await settle();
+  expect(read.selected()).toBe("");
+  expect(read.detail()).toBeUndefined();
+  expect(read.page()?.total).toBe(1);
+  expect(request).toHaveBeenCalledTimes(calls);
+  const downloaded = await read.readFile(initial, read.page()!.items[0]!);
+  expect(downloaded?.content).toBe(file.content);
+  expect(read.selected()).toBe("");
+  dispose();
+});
+
+it("enumerates only submitted gallery queries and retires private drafts on owner replacement", async () => {
+  let dispose!: () => void;
+  const request = vi.fn<Parameters<typeof createM3UBrowser>[1]>(async (path) =>
+    path.endsWith("status") ? status : { ...page, offset: 0 },
+  );
+  const [session, setSession] = createSignal(owner);
+  const { filter, read } = createRoot((cleanup) => {
+    dispose = cleanup;
+    const filter = createM3UFilter(session);
+    const read = createM3UBrowser(
+      createMemo(() => ({
+        ...initial,
+        session: session(),
+        query: filter.query(),
+        offset: filter.offset(),
+      })),
+      request,
+    );
+    return { filter, read };
+  });
+  await settle();
+  expect(request).toHaveBeenCalledTimes(2);
+  filter.setDraft("private artist");
+  await settle();
+  expect(filter.draft()).toBe("private artist");
+  expect(filter.query()).toBe("");
+  expect(request).toHaveBeenCalledTimes(2);
+  filter.setQuery(filter.draft());
+  await settle();
+  expect(request).toHaveBeenCalledTimes(3);
+  expect(request.mock.calls[2]?.[1]).toMatchObject({ q: "private artist" });
+  const replacement = { ...owner, account: { ...owner.account, id: "other" } };
+  setSession(replacement);
+  expect(filter.query()).toBe("");
+  expect(filter.draft()).toBe("");
+  expect(filter.offset()).toBe(0);
+  await settle();
+  expect(request.mock.calls.at(-1)?.[1]).not.toHaveProperty("q");
+  expect(request.mock.calls.at(-1)?.[3]).toBe(replacement);
+  expect(read.page()?.total).toBe(1);
+  setSession(owner);
+  expect(filter.query()).toBe("");
+  expect(filter.draft()).toBe("");
+  await settle();
+  expect(request.mock.calls.at(-1)?.[1]).not.toHaveProperty("q");
   dispose();
 });

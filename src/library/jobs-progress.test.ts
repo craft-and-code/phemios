@@ -651,3 +651,37 @@ it("does not hide a committed catalogue refresh failure behind a newer successfu
   await committed;
   expect(tasks.error()).toContain("Catalogue refresh failure");
 });
+
+it("submits a credit job only to the owner of the selected edition and keeps its count", async () => {
+  const owner: AccountSession = {
+    server: "https://music.example",
+    account: { id: "admin", username: "admin", role: "admin" },
+  };
+  const reference = "release:example";
+  const progress = { phase: "credits", done: 1, total: 3, analyzed: 1, failed: 0, reused: 0 };
+  request.mockImplementation(async (path) => {
+    if (path === "/api/v1/status") return { capabilities: ["targeted_music_credits"] };
+    if (path === "/api/admin/v1/fetch") return { task_id: 11, status: "queued" };
+    return { task_id: 11, status: "running", reference, progress };
+  });
+  const tasks = createRoot((end) => {
+    dispose = end;
+    return createJobs(() => true, {
+      session: (source) => (source === "server" ? owner : undefined),
+      changed: async () => {},
+    });
+  });
+  await tasks.enrichCredits(reference);
+  expect(request).toHaveBeenCalledWith(
+    "/api/admin/v1/fetch",
+    {},
+    "POST",
+    { reference, credits: true, yes: true },
+    "server",
+    owner,
+  );
+  await vi.advanceTimersByTimeAsync(300);
+  expect(tasks.jobs()[0]).toMatchObject({ task_id: 11, kind: "fetch", reference, progress });
+  await expect(tasks.enrichCredits("track:another")).rejects.toThrow(/déjà en cours/);
+  expect(request.mock.calls.filter((call) => call[2] === "POST")).toHaveLength(1);
+});

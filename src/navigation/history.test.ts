@@ -1,6 +1,7 @@
 import { createRoot } from "solid-js";
 import { it, expect } from "vitest";
 import { createNavigation, type NavigationHost } from "./history";
+import { navigationTestHost } from "./history-test-host";
 it("returns through actual origin pages and restores their scroll positions", () => {
   createRoot((dispose) => {
     const entries = [{ hash: "#/genres", state: {} as unknown }];
@@ -74,6 +75,30 @@ it("uses safe catalog fallbacks for deep links and refuses external navigation",
     const nav = createNavigation(host, () => "Catalog");
     expect(nav.backLink()).toEqual({ href: "#/albums", label: "Tous les albums" });
     expect(nav.navigate("https://example.org")).toBe(false);
+    dispose();
+  });
+});
+
+it("returns from a Relations detail to its actual origin and restores the previous scroll", () => {
+  createRoot((dispose) => {
+    const host = navigationTestHost("#/search?q=alex");
+    const nav = createNavigation(host.host, () => "Recherche");
+    host.setTop(140);
+    nav.navigate("#/relations?ref=artist%3Aalex");
+    expect(nav.backLink()).toEqual({ href: "#/search?q=alex", label: "Recherche" });
+    nav.goBack();
+    expect(nav.route()).toEqual({ kind: "section", section: "search", query: "alex" });
+    expect(host.top()).toBe(140);
+    dispose();
+  });
+});
+it("offers the Relations starting points when a detail was opened directly", () => {
+  createRoot((dispose) => {
+    const host = navigationTestHost("#/relations?ref=artist%3Aalex");
+    const nav = createNavigation(host.host, () => "Relations");
+    expect(nav.backLink()).toEqual({ href: "#/relations", label: "Relations" });
+    nav.goBack();
+    expect(nav.route()).toEqual({ kind: "section", section: "relations" });
     dispose();
   });
 });

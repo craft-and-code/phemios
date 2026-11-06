@@ -1,7 +1,10 @@
+import { isRelationReference } from "../library/relation-browser";
 import type { MusicEntityKind } from "../library/music-entity";
+import { collectionSearchInput, validSearchInput } from "../library/search-input";
 import { isCollectionMenuId, type CollectionMenuId } from "./collection-menu";
 import { t } from "../i18n";
 export type Section =
+  | "search"
   | "home"
   | "cd"
   | "concerts"
@@ -39,6 +42,12 @@ export type Route =
   | {
       kind: "section";
       section: Section;
+      query?: string;
+      searchSource?: "local" | "server";
+      podcastShow?: string;
+      relationReference?: string;
+      targetCollection?: string;
+      targetSource?: "local" | "server";
       tab?: "services" | "playback" | "excluded-tracks";
       collectionMenu?: CollectionMenuId;
     }
@@ -81,6 +90,61 @@ export const sections: readonly { id: Section; label: string; symbol: string }[]
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, "");
   if (!path) return { kind: "section", section: "home" };
+  if (path.startsWith("search?") || path === "search") {
+    const params = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?") + 1) : "");
+    const query = params.get("q") ?? "";
+    const source = params.get("source");
+    if (
+      ![...params.keys()].every((k) => k === "q" || k === "source") ||
+      params.getAll("q").length > 1 ||
+      params.getAll("source").length > 1 ||
+      !validSearchInput(query) ||
+      (source !== null &&
+        (!collectionSearchInput(query) || (source !== "local" && source !== "server")))
+    )
+      return { kind: "not-found" };
+    return {
+      kind: "section",
+      section: "search",
+      query,
+      ...(source ? { searchSource: source } : {}),
+    };
+  }
+  if (path.startsWith("relations?")) {
+    const params = new URLSearchParams(path.slice(10));
+    const reference = params.get("ref");
+    return params.size === 1 && reference && isRelationReference(reference)
+      ? { kind: "section", section: "relations", relationReference: reference }
+      : { kind: "not-found" };
+  }
+  if (path.startsWith("podcasts?")) {
+    const params = new URLSearchParams(path.slice(9));
+    const show = params.get("show");
+    try {
+      const url = new URL(show ?? "");
+      if (
+        params.size === 1 &&
+        url.protocol === "https:" &&
+        url.hostname === "podcasts.apple.com" &&
+        !url.username &&
+        !url.password &&
+        !url.port &&
+        /\/id[1-9]\d*$/.test(url.pathname)
+      )
+        return { kind: "section", section: "podcasts", podcastShow: show! };
+    } catch {}
+    return { kind: "not-found" };
+  }
+  if (path.startsWith("collections?")) {
+    const params = new URLSearchParams(path.slice(12));
+    const id = params.get("id"),
+      source = params.get("source");
+    return params.size === 2 &&
+      /^(collection-[0-9a-f]{64}|collection-legacy-[0-9a-f]{32})$/.test(id ?? "") &&
+      (source === "local" || source === "server")
+      ? { kind: "section", section: "collections", targetCollection: id!, targetSource: source }
+      : { kind: "not-found" };
+  }
   if (path.startsWith("collection/")) {
     const id = `collection:${path.slice("collection/".length)}`;
     return isCollectionMenuId(id)
@@ -147,6 +211,7 @@ export function navigationLabel(
   detailName: (detail: Extract<Route, { reference: string }>) => string | undefined,
 ): string {
   if (route.kind === "section") {
+    if (route.section === "search") return t("Recherche");
     if (route.section === "home") return t("Accueil");
     if (route.section === "playback") return t("Lecture");
     if (route.section === "advanced-search") return t("Recherche avancée");

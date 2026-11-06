@@ -314,16 +314,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Floating feedback never changes the footer transport footprint. */
-.feedback.radio-playback-feedback {
-  position: fixed;
-  bottom: 92px;
-  right: 24px;
-  width: min(560px, calc(100vw - 48px));
-  margin: 0;
-  z-index: 40;
-}
-
 .station-logo {
   display: inline-flex;
   align-items: center;

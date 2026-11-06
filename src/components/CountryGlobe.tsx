@@ -30,7 +30,9 @@ const countryName = (code: string) => (/^[A-Z]{2}$/.test(code) ? names.of(code) 
 /** Locally bundled borders and a keyboard-accessible globe with finite drag inertia. */
 export function CountryGlobe(props: {
   directory?: boolean;
-  focus?: string;
+  /** Fixed source illustration: no selection, focus, rotation or zoom controls. */
+  readonly?: boolean;
+  focus?: string | undefined;
   onReset?: () => string;
   /** Optional local geometry loader; the app defaults to its bundled HTTP asset. */
   loadCountries?: (() => Promise<readonly Country[]>) | undefined;
@@ -43,7 +45,7 @@ export function CountryGlobe(props: {
     return readCountryBorders();
   });
   const [center, setCenter] = createSignal<Point>([8, 22]),
-    [zoom, setZoom] = createSignal(1),
+    [zoom, setZoom] = createSignal(props.readonly ? 2 : 1),
     [hover, setHover] = createSignal<Country | undefined>();
   let canvas: HTMLCanvasElement | undefined;
   let frame = 0;
@@ -167,6 +169,7 @@ export function CountryGlobe(props: {
     return point ? countryAt(point, countries() ?? []) : undefined;
   };
   function move(event: PointerEvent) {
+    if (props.readonly) return;
     if (canvas) canvas.style.cursor = drag ? "grabbing" : pointAt(event) ? "grab" : "default";
     if (drag) {
       if (drag.id !== event.pointerId) return;
@@ -184,6 +187,7 @@ export function CountryGlobe(props: {
     } else setHover(pick(event));
   }
   function finish(event: PointerEvent) {
+    if (props.readonly) return;
     if (!drag || drag.id !== event.pointerId) return;
     const held = drag;
     if (!drag.moved) {
@@ -207,8 +211,8 @@ export function CountryGlobe(props: {
     }
   }
   return (
-    <div class="globe-panel">
-      <Show when={countries()?.length}>
+    <div class="globe-panel" classList={{ "globe-readonly": props.readonly }}>
+      <Show when={!props.readonly && countries()?.length}>
         <label class="radio-globe-country">
           {t("Pays")}
           <ChoiceSelect
@@ -235,12 +239,17 @@ export function CountryGlobe(props: {
           ref={(element) => {
             canvas = element;
           }}
-          tabindex="0"
+          tabindex={props.readonly ? undefined : 0}
           role="img"
-          aria-label={t(
-            "Globe des pays. Glissez pour tourner, molette pour zoomer. Flèches au clavier, plus et moins pour le zoom. Command-clic sur Mac, Control-clic ailleurs pour sélectionner plusieurs pays. Les boutons Pays offrent la sélection au clavier.",
-          )}
+          aria-label={
+            props.readonly
+              ? t("Globe du pays d’origine")
+              : t(
+                  "Globe des pays. Glissez pour tourner, molette pour zoomer. Flèches au clavier, plus et moins pour le zoom. Command-clic sur Mac, Control-clic ailleurs pour sélectionner plusieurs pays. Les boutons Pays offrent la sélection au clavier.",
+                )
+          }
           onPointerDown={(event) => {
+            if (props.readonly) return;
             event.preventDefault();
             if (event.button !== 0 || drag || !pointAt(event)) return;
             motion.stop();
@@ -269,11 +278,13 @@ export function CountryGlobe(props: {
           onPointerCancel={cancelDrag}
           onLostPointerCapture={cancelDrag}
           onWheel={(event) => {
+            if (props.readonly) return;
             if (!pointAt(event)) return;
             event.preventDefault();
             zoomBy(event.deltaY < 0 ? 0.1 : -0.1);
           }}
           onKeyDown={(event) => {
+            if (props.readonly) return;
             const [lon, lat] = center();
             const values: Record<string, Point> = {
               ArrowLeft: [lon - 10, lat],
@@ -294,62 +305,71 @@ export function CountryGlobe(props: {
             }
           }}
         />
-        <div class="globe-zoom">
-          <button
-            class="icon-button"
-            aria-label={t("Réduire le globe")}
-            onClick={() => zoomBy(-0.2)}
-          >
-            <Icon name="minus" />
-          </button>
-          <button
-            class="icon-button"
-            aria-label={t("Agrandir le globe")}
-            onClick={() => zoomBy(0.2)}
-          >
-            <Icon name="plus" />
-          </button>
-          <button
-            class="icon-button"
-            aria-label={t("Réinitialiser le globe")}
-            onClick={() => {
-              motion.stop();
-              drag = undefined;
-              setCenter([8, 22]);
-              setZoom(1);
-              setHover(undefined);
-              if (props.onReset) focusCountry(props.onReset());
-            }}
-          >
-            <Icon name="refresh" />
-          </button>
-        </div>
-      </div>
-      <div class="globe-caption">
-        <p class="eyebrow">{t("EXPLORATION GÉOGRAPHIQUE")}</p>
-        <p class="globe-country" aria-live="polite">
-          {hover() ? displayCountry(hover()!.code, hover()!.name) : t("Explorez les pays")}
-        </p>
-        <details class="globe-help">
-          <summary>
-            <Icon name="chevron-right" />
-            <span>{t("Comment utiliser le globe")}</span>
-          </summary>
-          <p>
-            {t(
-              "Tournez le globe, zoomez et choisissez un pays. Les pays représentés dans la bibliothèque sont illuminés.",
-            )}{" "}
-            {isMac() ? t("⌘ + clic") : t("Ctrl + clic")}{" "}
-            {t("pour ajouter ou retirer un pays de la sélection.")}{" "}
-          </p>
-          <small>{t("L’origine vient des informations d’artiste disponibles dans Aède.")}</small>
-        </details>
-        <Show when={countries.error}>
-          <p role="alert">
-            {t("Impossible de charger les frontières. Utilisez les boutons de pays.")}
-          </p>
+        <Show when={!props.readonly}>
+          <div class="globe-zoom">
+            <button
+              class="icon-button"
+              aria-label={props.readonly ? t("Globe du pays d’origine") : t("Réduire le globe")}
+              onClick={() => zoomBy(-0.2)}
+            >
+              <Icon name="minus" />
+            </button>
+            <button
+              class="icon-button"
+              aria-label={props.readonly ? t("Globe du pays d’origine") : t("Agrandir le globe")}
+              onClick={() => zoomBy(0.2)}
+            >
+              <Icon name="plus" />
+            </button>
+            <button
+              class="icon-button"
+              aria-label={
+                props.readonly ? t("Globe du pays d’origine") : t("Réinitialiser le globe")
+              }
+              onClick={() => {
+                motion.stop();
+                drag = undefined;
+                setCenter([8, 22]);
+                setZoom(1);
+                setHover(undefined);
+                if (props.onReset) focusCountry(props.onReset());
+              }}
+            >
+              <Icon name="refresh" />
+            </button>
+          </div>
         </Show>
       </div>
+      <Show when={!props.readonly}>
+        <div class="globe-caption">
+          <p class="eyebrow">{t("EXPLORATION GÉOGRAPHIQUE")}</p>
+          <p class="globe-country" aria-live="polite">
+            {hover() ? displayCountry(hover()!.code, hover()!.name) : t("Explorez les pays")}
+          </p>
+          <details class="globe-help">
+            <summary>
+              <Icon name="chevron-right" />
+              <span>{t("Comment utiliser le globe")}</span>
+            </summary>
+            <p>
+              {t(
+                "Tournez le globe, zoomez et choisissez un pays. Les pays représentés dans la bibliothèque sont illuminés.",
+              )}{" "}
+              {isMac() ? t("⌘ + clic") : t("Ctrl + clic")}{" "}
+              {t("pour ajouter ou retirer un pays de la sélection.")}{" "}
+            </p>
+            <small>{t("L’origine vient des informations d’artiste disponibles dans Aède.")}</small>
+          </details>
+          <Show when={countries.error}>
+            <p role="alert">
+              {t("Impossible de charger les frontières. Utilisez les boutons de pays.")}
+            </p>
+          </Show>
+        </div>
+      </Show>
+      <Show when={props.readonly && countries.error}>
+        <p role="alert">{t("Impossible de charger le globe. Le pays reste indiqué ci-dessous.")}</p>
+      </Show>
     </div>
   );
 }

@@ -1,0 +1,72 @@
+import { For, Show } from "solid-js";
+import type { Station } from "../radio/directory";
+import { StationLogo } from "./StationLogo";
+import { CoverPlayView } from "./CoverPlayView";
+import { Icon } from "./Icon";
+import { countryName, t } from "../i18n";
+/** Podcast-sized station artwork reuses existing logo transport and exact station actions. */
+export function RadioStationGallery(props: {
+  stations: readonly Station[];
+  selected?: string | undefined;
+  loadLogo?: ((uuid: string) => Promise<ArrayBuffer>) | undefined;
+  onPlay: (station: Station, index: number) => void | Promise<void>;
+  favourite?: ((station: Station) => boolean) | undefined;
+  onFavourite?: ((station: Station) => void) | undefined;
+  writable?: boolean | undefined;
+}) {
+  return (
+    <div class="podcast-directory-grid radio-station-gallery">
+      <For each={props.stations}>
+        {(station, index) => (
+          <article
+            class="radio-cover-card"
+            classList={{ selected: props.selected === station.uuid }}
+          >
+            <div class="radio-cover">
+              <button
+                class="radio-cover-open"
+                aria-label={t("Lire {0}", station.name)}
+                onClick={() => void props.onPlay(station, index())}
+              >
+                <StationLogo uuid={station.uuid} image={station.image} load={props.loadLogo} />
+              </button>
+              <div class="radio-cover-actions">
+                <Show when={props.onFavourite}>
+                  <button
+                    class="icon-button cover-play radio-favourite"
+                    aria-pressed={props.favourite?.(station) ?? false}
+                    aria-label={
+                      props.favourite?.(station)
+                        ? t("Retirer {0} des radios favorites", station.name)
+                        : t("Ajouter {0} aux radios favorites", station.name)
+                    }
+                    disabled={!props.writable}
+                    onClick={() => props.onFavourite?.(station)}
+                  >
+                    <Icon name="heart" />
+                  </button>
+                </Show>
+                <CoverPlayView
+                  reference={station.uuid}
+                  title={station.name}
+                  onPlay={async () => {
+                    await props.onPlay(station, index());
+                  }}
+                />
+              </div>
+            </div>
+            <strong title={station.name}>{station.name}</strong>
+            <small>
+              {countryName(station.countryCode, station.country)} ·{" "}
+              {station.tags || t("Style non renseigné")}
+            </small>
+            <small>
+              {station.codec}
+              {station.bitrate ? ` · ${station.bitrate} kbit/s` : ""}
+            </small>
+          </article>
+        )}
+      </For>
+    </div>
+  );
+}

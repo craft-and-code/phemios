@@ -223,3 +223,67 @@ fn credited_track_selectors_unwrap_both_entities_and_refuse_mixed_sources() {
     );
     assert_eq!(name["artist"], "Literal name");
 }
+
+#[test]
+fn enriched_credit_links_retain_catalogue_ownership_without_rewriting_source_facts() {
+    let mut value = json!({"reference":"track:example", "external_credits":[
+        {"reference":"artist:player", "artist_mbid":"22222222-2222-4222-8222-222222222222", "name":"artist:literal", "role":"instrument", "attributes":[{"name":"keyboard","credited_as":"artist:literal"}], "work":{"mbid":"44444444-4444-4444-8444-444444444444","title":"work:literal"}},
+        {"reference":null,"name":"External player","artist_mbid":"33333333-3333-4333-8333-333333333333"}
+    ]});
+    let original = value.clone();
+    map(&mut value, Source::Local, true).unwrap();
+    assert_eq!(
+        value["external_credits"][0]["reference"],
+        qualify("artist:player", Source::Local)
+    );
+    assert_eq!(
+        value["external_credits"][0]["artist_mbid"],
+        original["external_credits"][0]["artist_mbid"]
+    );
+    assert_eq!(
+        value["external_credits"][0]["attributes"],
+        original["external_credits"][0]["attributes"]
+    );
+    assert_eq!(
+        value["external_credits"][0]["work"],
+        original["external_credits"][0]["work"]
+    );
+    assert_eq!(value["external_credits"][0]["name"], "artist:literal");
+    assert!(value["external_credits"][1]["reference"].is_null());
+    map(&mut value, Source::Local, false).unwrap();
+    assert_eq!(value, original);
+}
+
+#[test]
+fn local_album_keeps_its_release_group_link_on_the_local_engine() {
+    let mut detail = json!({
+        "reference": "release:album",
+        "release_group": "release_group:group",
+        "edition": { "release_group_mbid": "33333333-3333-4333-8333-333333333333" },
+    });
+    map(&mut detail, Source::Local, true).unwrap();
+    assert_eq!(
+        detail["release_group"],
+        qualify("release_group:group", Source::Local)
+    );
+    assert_eq!(
+        detail["edition"]["release_group_mbid"],
+        "33333333-3333-4333-8333-333333333333"
+    );
+}
+
+#[test]
+fn visual_browse_rules_keep_engine_references_for_local_compilation() {
+    let document = json!({"version":1,"root":{"kind":"browse","filters":{
+        "view":"label","label":"label:example","mode":"none","years":[0,9999],
+        "alphabet":[0,26],"includeUnknownYear":true,"query":""
+    }}});
+    let mut request = Some(json!({"document":document.clone()}));
+    let origin = request_origin(&mut Default::default(), &mut request, Source::Local).unwrap();
+    assert_eq!(origin, Source::Local);
+    assert_eq!(request.unwrap()["document"], document);
+
+    let mut projection = json!({"document":document.clone()});
+    map(&mut projection, Source::Local, true).unwrap();
+    assert_eq!(projection["document"], document);
+}

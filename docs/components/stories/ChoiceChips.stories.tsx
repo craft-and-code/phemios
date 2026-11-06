@@ -3,9 +3,11 @@ import { expect, userEvent, within } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { ChoiceChips } from "../../../src/components/ChoiceChips";
 import { selectCountries } from "../../../src/library/selection";
+type SelectionProps = Extract<Parameters<typeof ChoiceChips>[0], { choices: unknown }>;
+const SelectionChips: (props: SelectionProps) => ReturnType<typeof ChoiceChips> = ChoiceChips;
 const meta = {
   title: "Controls/ChoiceChips",
-  component: ChoiceChips,
+  component: SelectionChips,
   args: {
     label: "Genres",
     choices: [
@@ -25,7 +27,7 @@ const meta = {
       />
     );
   },
-} satisfies Meta<typeof ChoiceChips>;
+} satisfies Meta<typeof SelectionChips>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Interactive: Story = {
@@ -44,5 +46,40 @@ export const Interactive: Story = {
     rock.focus();
     await userEvent.keyboard("{Enter}");
     await expect(rock).toHaveAttribute("aria-pressed", "true");
+  },
+};
+
+export const NavigationLinks: Story = {
+  render: (args) => (
+    <>
+      <ChoiceChips {...args} />
+      <ChoiceChips
+        label="Navigation"
+        links={[{ href: "#/relations?ref=artist%3Arock", label: "Rock" }]}
+      />
+    </>
+  ),
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const filter = canvas.getByRole("button", { name: "Rock" });
+    const link = canvas.getByRole("link", { name: "Rock" });
+    const actual = getComputedStyle(link);
+    const expected = getComputedStyle(filter);
+    for (const property of [
+      "background-color",
+      "border-color",
+      "border-radius",
+      "color",
+      "font-size",
+      "padding",
+    ]) {
+      expect(actual.getPropertyValue(property), property).toBe(expected.getPropertyValue(property));
+    }
+    if (matchMedia("(any-pointer: coarse)").matches) {
+      expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    } else {
+      expect(link.getBoundingClientRect().height).toBe(filter.getBoundingClientRect().height);
+    }
+    canvasElement.dataset.choiceLinksChecked = "passed";
   },
 };

@@ -1,5 +1,5 @@
-import { createEffect, on, Show, type JSX } from "solid-js";
-import { t } from "../i18n";
+import { createEffect, createMemo, on, Show, type JSX } from "solid-js";
+import { t, locale } from "../i18n";
 import { ActionButton } from "./ActionButton";
 import { EmptyState } from "./EmptyState";
 import { PodcastGallery, type PodcastGalleryItem } from "./PodcastGallery";
@@ -19,6 +19,13 @@ export function PodcastsView(props: {
   detail?: JSX.Element;
   subscriptionActions?: JSX.Element;
 }) {
+  const feeds = createMemo(() =>
+    [...props.feeds].sort(
+      (a, b) =>
+        a.title.localeCompare(b.title, locale(), { sensitivity: "base", numeric: true }) ||
+        a.url.localeCompare(b.url),
+    ),
+  );
   let listing: HTMLDivElement | undefined, detail: HTMLDivElement | undefined;
   createEffect(
     on(
@@ -28,35 +35,28 @@ export function PodcastsView(props: {
         queueMicrotask(() => {
           const target = focused ? detail : listing;
           if (props.focused !== focused || !target?.isConnected) return;
-          target.scrollIntoView({
-            block: "start",
-            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-              ? "instant"
-              : "smooth",
-          });
           target.querySelector<HTMLElement>("h2, h3")?.focus({ preventScroll: true });
         });
       },
     ),
   );
   return (
-    <section class="page result-page podcasts-page">
-      <header class="podcasts-heading">
-        <h1>{t("Podcasts")}</h1>
+    <section class="page result-page podcasts-page" aria-label={t("Podcasts")}>
+      <div class="podcast-toolbar">
+        <div class="podcast-view-switch" role="group" aria-label={t("Vue Podcasts")}>
+          <button aria-pressed={props.discover} onClick={() => props.onDiscover(true)}>
+            {t("Découvrir")}
+          </button>
+          <button aria-pressed={!props.discover} onClick={() => props.onDiscover(false)}>
+            {t("Mes abonnements")}
+          </button>
+        </div>
         <ActionButton icon="plus" disabled={props.busy} onClick={props.onOpenFeed}>
           {t("Ouvrir un flux")}
         </ActionButton>
-      </header>
-      <div class="podcast-view-switch" role="group" aria-label={t("Vue Podcasts")}>
-        <button aria-pressed={props.discover} onClick={() => props.onDiscover(true)}>
-          {t("Découvrir")}
-        </button>
-        <button aria-pressed={!props.discover} onClick={() => props.onDiscover(false)}>
-          {t("Mes abonnements")}
-        </button>
       </div>
       {props.feedback}
-      <div ref={(element) => (listing = element)} hidden={props.focused}>
+      <div class="podcast-listing" ref={(element) => (listing = element)} hidden={props.focused}>
         <Show
           when={props.discover}
           fallback={
@@ -85,7 +85,7 @@ export function PodcastsView(props: {
                 }
               >
                 <PodcastGallery
-                  items={props.feeds}
+                  items={feeds()}
                   selected={props.selected}
                   disabled={!!props.busy}
                   onSelect={props.onSelect}
@@ -97,14 +97,14 @@ export function PodcastsView(props: {
           {props.discovery}
         </Show>
       </div>
-      <div ref={(element) => (detail = element)} class="podcast-detail-workspace">
-        <Show when={props.focused}>
+      <Show when={props.focused}>
+        <div ref={(element) => (detail = element)} class="podcast-detail-workspace">
           <ActionButton icon="back" onClick={() => props.onBack?.()}>
             {t("Retour aux podcasts")}
           </ActionButton>
-        </Show>
-        {props.detail}
-      </div>
+          {props.detail}
+        </div>
+      </Show>
     </section>
   );
 }

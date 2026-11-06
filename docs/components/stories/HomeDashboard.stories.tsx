@@ -1081,3 +1081,37 @@ export const CloudyNight: Story = {
     canvasElement.dataset.cloudyNightChecked = "passed";
   },
 };
+
+export const ListenLaterLoading: Story = {
+  args: {
+    layout: homeLayout.map((row) => ({ ...row, visible: row.id === "profile" })),
+    data: { ...homeData, listenLater: { status: "loading" } },
+  },
+  play: ({ canvasElement }) => {
+    const panel = canvasElement.querySelector(".home-listen-later")!;
+    const bounds = panel.getBoundingClientRect(),
+      heading = panel.querySelector("h3")!.getBoundingClientRect();
+    const spinner = panel.querySelector(".spinner")!.getBoundingClientRect();
+    const bottom =
+      bounds.bottom -
+      parseFloat(getComputedStyle(panel).paddingBottom) -
+      parseFloat(getComputedStyle(panel).borderBottomWidth);
+    expect(
+      Math.abs(spinner.left + spinner.width / 2 - (bounds.left + bounds.width / 2)),
+    ).toBeLessThan(1);
+    expect(Math.abs(spinner.top + spinner.height / 2 - (heading.bottom + bottom) / 2)).toBeLessThan(
+      1,
+    );
+    canvasElement.dataset.listenLaterLoadingChecked = "passed";
+  },
+};
+export const ListenLaterLoadingNarrow: Story = {
+  ...ListenLaterLoading,
+  decorators: [
+    (Story) => (
+      <div style={{ width: "320px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
+};

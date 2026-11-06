@@ -6,6 +6,7 @@ import type { HomeResource } from "./types";
 export function ResourceView<T>(props: {
   resource: HomeResource<T>;
   children: (value: Accessor<T>) => JSX.Element;
+  compactLoading?: boolean;
 }) {
   return (
     <>
@@ -27,7 +28,9 @@ export function ResourceView<T>(props: {
             >
               <span class="spinner" aria-hidden="true" />
             </Show>
-            <p>
+            <p
+              classList={{ "sr-only": props.compactLoading && props.resource.status === "loading" }}
+            >
               {props.resource.message ||
                 (props.resource.status === "loading"
                   ? t("Chargement de ce widget…")

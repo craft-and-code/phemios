@@ -7,6 +7,7 @@ import { MusicEntityPage } from "./MusicEntityPage";
 const held = vi.hoisted(() => ({
   view: undefined as Parameters<typeof MusicEntityView>[0] | undefined,
   policy: (): string => "",
+  available: (): boolean => true,
   request: vi.fn(),
 }));
 vi.mock("solid-js/web", async (original) => ({
@@ -21,7 +22,7 @@ vi.mock("../library/context", () => {
   return {
     useLibrary: () => ({
       sessionFor: () => session,
-      parental: { viewScope: () => held.policy() },
+      parental: { viewScope: () => held.policy(), available: () => held.available() },
     }),
   };
 });
@@ -37,7 +38,9 @@ vi.mock("../components/MusicEntityView", () => ({
 it("recovers an emptied page and reads fresh participations when visibility changes", async () => {
   const reference = "artist:@phemios/local/member";
   const [policy, setPolicy] = createSignal("before");
+  const [available, setAvailable] = createSignal(true);
   held.policy = policy;
+  held.available = available;
   let total = 51;
   let finish: (() => void) | undefined;
   held.request.mockImplementation(async (path: string, query: Record<string, string>) => {
@@ -89,6 +92,17 @@ it("recovers an emptied page and reads fresh participations when visibility chan
     await Promise.resolve();
     expect(page()?.total).toBe(1);
     expect(page()?.offset).toBe(0);
+
+    const requests = held.request.mock.calls.length;
+    setAvailable(false);
+    setPolicy("unverified");
+    await Promise.resolve();
+    expect(held.request).toHaveBeenCalledTimes(requests);
+
+    total = 2;
+    setAvailable(true);
+    setPolicy("verified");
+    await vi.waitFor(() => expect(page()?.total).toBe(2));
   } finally {
     finish?.();
     dispose();

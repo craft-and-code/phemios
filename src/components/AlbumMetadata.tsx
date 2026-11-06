@@ -1,23 +1,26 @@
 import { createCatalogDetail } from "../library/catalog-detail";
 import { For, Show } from "solid-js";
 import { t, countryName } from "../i18n";
-import { albumLabels } from "../library/album-metadata";
+import { resolveAlbumLabels } from "../library/album-metadata";
 import { useLibrary } from "../library/context";
 import type { Album, Artist } from "../library/types";
 /** Edition genres/labels and the principal artist's country remain separate sourced facts. */
 export function AlbumMetadata(props: {
   album: Album;
   artist: Artist | undefined;
+  detail: unknown;
+  detailLoading: boolean;
+  detailError: string;
   onGenres: (genres: readonly string[]) => void;
   onCountry: (country: string) => void;
 }) {
   const library = useLibrary();
   const owner = () => library.sessionFor(props.album.reference);
   const labels = createCatalogDetail(
-    () => props.album.reference,
+    () => (props.detail === undefined ? false : props.album.reference),
     owner,
     (reference, session, admission) =>
-      albumLabels(reference, { owner: session, current: admission.current }),
+      resolveAlbumLabels(props.detail, reference, { owner: session, current: admission.current }),
   );
   const rows = labels.current;
   return (
@@ -56,14 +59,14 @@ export function AlbumMetadata(props: {
       <div>
         <small>{t("Labels")}</small>
         <Show
-          when={!labels.loading()}
+          when={!props.detailLoading && !labels.loading()}
           fallback={<span class="spinner" aria-label={t("Chargement…")} />}
         >
           <Show
-            when={!owner() || !labels.error()}
+            when={!owner() || !(props.detailError || labels.error())}
             fallback={
               <span role="alert" class="metadata-error">
-                {String(labels.error())}
+                {props.detailError || labels.error()}
               </span>
             }
           >

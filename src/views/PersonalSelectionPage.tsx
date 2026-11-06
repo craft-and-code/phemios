@@ -79,7 +79,7 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
   }
   return (
     <section
-      class="page result-page personal-selection-page"
+      class="page personal-item-page result-page personal-selection-page"
       classList={{ "density-compact": compact(), "rated-page": rated, "favourites-page": !rated }}
     >
       <StickyHeader visible={!!library.session()}>

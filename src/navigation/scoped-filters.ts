@@ -16,7 +16,8 @@ export function createScopedFilters(
   >({});
   const defaults = (scope: FilterScope): Filters => ({
     mode:
-      isCollectionMenuId(scope) || ["countries", "artists", "albums", "composers"].includes(scope)
+      isCollectionMenuId(scope) ||
+      ["countries", "artists", "albums", "composers", "genres"].includes(scope)
         ? "none"
         : "years",
     years: domain(),

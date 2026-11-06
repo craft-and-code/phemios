@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { albumTracks, discGroups, hasMultipleDiscs } from "./album-tracks";
+import { albumTracks, albumTrackDetails, discGroups, hasMultipleDiscs } from "./album-tracks";
 import { requestAede } from "../platform/desktop";
 vi.mock("../platform/desktop", () => ({ requestAede: vi.fn() }));
 const rows = Array.from({ length: 85 }, (_, i) => ({
@@ -127,4 +127,32 @@ it("refuses unsupported artist filtering and cross-source artist identities befo
     albumTracks("release:fictional", undefined, "artist:@phemios/local/guest"),
   ).rejects.toThrow();
   expect(requestAede).not.toHaveBeenCalled();
+});
+
+it("retains one engine storage projection across all album pages and refuses changed or malformed totals", async () => {
+  const storage = {
+    total_bytes: 85000,
+    discs: [
+      { disc: 1, bytes: 22000 },
+      { disc: 2, bytes: 22000 },
+    ],
+  };
+  vi.mocked(requestAede).mockImplementation(async (_path, query) => {
+    const offset = Number(query?.offset);
+    return { items: rows.slice(offset, offset + 50), offset, total: 85, scanned_at: 123, storage };
+  });
+  expect((await albumTrackDetails("release:fictional")).storage).toEqual(storage);
+  vi.mocked(requestAede).mockImplementation(async (_path, query) => {
+    const offset = Number(query?.offset);
+    return {
+      items: rows.slice(offset, offset + 50),
+      offset,
+      total: 85,
+      scanned_at: 123,
+      storage: { ...storage, total_bytes: offset ? 42 : 85000 },
+    };
+  });
+  await expect(albumTrackDetails("release:fictional")).rejects.toThrow(/catalogue/);
+  vi.mocked(requestAede).mockResolvedValue({ storage: { total_bytes: -1, discs: [] } });
+  await expect(albumTrackDetails("release:fictional")).rejects.toThrow();
 });

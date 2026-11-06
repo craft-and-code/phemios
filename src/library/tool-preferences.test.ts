@@ -233,3 +233,34 @@ it("retains a separate artist index threshold while migrating existing account s
   storage.setItem("phemios.tools.v1", JSON.stringify(old));
   expect(readToolPreferences(storage).artistAlphabetThreshold).toBe(200);
 });
+
+it("migrates artist publication filters and retains an explicit section layout", () => {
+  const storage = store();
+  expect(readToolPreferences(storage).artistPublicationView).toBe("filters");
+  saveToolPreferences(storage, { artistPublicationView: "sections" });
+  saveToolPreferences(storage, { threads: 4 });
+  expect(readToolPreferences(storage)).toMatchObject({
+    artistPublicationView: "sections",
+    threads: 4,
+  });
+  expect(() =>
+    saveToolPreferences(storage, { artistPublicationView: "invalid" as never }),
+  ).toThrow();
+  expect(readToolPreferences(storage).artistPublicationView).toBe("sections");
+  const old = JSON.parse(storage.getItem()!);
+  delete old.artistPublicationView;
+  storage.setItem("", JSON.stringify(old));
+  expect(readToolPreferences(storage).artistPublicationView).toBe("filters");
+});
+
+it("keeps Music credits opt-in, including legacy preferences", () => {
+  const storage = store();
+  expect(readToolPreferences(storage).credits).toBe(false);
+  saveToolPreferences(storage, { credits: true });
+  expect(readToolPreferences(storage).credits).toBe(true);
+  const legacy = JSON.parse(storage.getItem()!);
+  delete legacy.credits;
+  storage.setItem("", JSON.stringify(legacy));
+  expect(readToolPreferences(storage).credits).toBe(false);
+  expect(() => saveToolPreferences(storage, { credits: 42 as unknown as boolean })).toThrow();
+});

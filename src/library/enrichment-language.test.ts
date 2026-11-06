@@ -69,3 +69,8 @@ it("requests discographies on the explicitly chosen source only when selected, i
   }
   expect(enrichmentOptions({ ...preferences, discography: false }).discography).toBe(false);
 });
+
+it("requests the credits pass only when explicitly selected", () => {
+  expect(enrichmentOptions({ ...preferences, credits: true }).credits).toBe(true);
+  expect(enrichmentOptions({ ...preferences, credits: false }).credits).toBeUndefined();
+});

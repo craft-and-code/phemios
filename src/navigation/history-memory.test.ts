@@ -144,3 +144,23 @@ it("does not save the previous owner's viewport during navigation before the res
   expect(state.view.top()).toBe(0);
   state.dispose();
 });
+
+it("retires a private global query on owner replacement and when traversing an older search entry", () => {
+  const state = createRoot((dispose) => {
+    const [owner, setOwner] = createSignal("first");
+    const view = navigationTestHost();
+    const nav = createNavigation(view.host, () => "Search", owner);
+    return { dispose, view, nav, setOwner };
+  });
+  state.nav.navigate("#/search?q=private-label");
+  state.setOwner("second");
+  expect(state.view.host.current().hash).toBe("#/search");
+  expect(state.nav.route()).toMatchObject({ section: "search", query: "" });
+  state.nav.navigate("#/search?q=second-private");
+  state.nav.navigate("#/albums");
+  state.setOwner("third");
+  state.view.host.back();
+  expect(state.view.host.current().hash).toBe("#/search");
+  expect(state.nav.route()).toMatchObject({ section: "search", query: "" });
+  state.dispose();
+});

@@ -2,13 +2,26 @@ import { For, Show } from "solid-js";
 import { t } from "../i18n";
 import { additiveCountrySelection, isMac } from "../library/selection";
 import { Icon } from "./Icon";
-/** Compact named selections retain native keyboard buttons and the existing modifier-selection policy. */
-export function ChoiceChips(props: {
+type ChoiceChipsProps = {
   label: string;
-  choices: readonly { id: string | null; label: string }[];
-  selected: readonly (string | null)[];
-  onSelect: (value: string | null | undefined, additive: boolean) => void;
-}) {
+} & (
+  | { links: readonly { href: string; label: string }[] }
+  | {
+      choices: readonly { id: string | null; label: string }[];
+      selected: readonly (string | null)[];
+      onSelect: (value: string | null | undefined, additive: boolean) => void;
+    }
+);
+
+/** Compact navigation links or named selections with the existing modifier-selection policy. */
+export function ChoiceChips(props: ChoiceChipsProps) {
+  if ("links" in props) {
+    return (
+      <nav class="choice-chips" aria-label={props.label}>
+        <For each={props.links}>{(link) => <a href={link.href}>{link.label}</a>}</For>
+      </nav>
+    );
+  }
   return (
     <div class="choice-chips" role="group" aria-label={props.label}>
       <button

@@ -1,3 +1,4 @@
+import { collectionSearchInput } from "./library/search-input";
 import { MusicEntityPage } from "./views/MusicEntityPage";
 import { listenDiagnosticFaults } from "./platform/desktop";
 import { catalogAlbumsForView } from "./library/filtering";
@@ -7,7 +8,11 @@ import { ViewSessionProvider, useViewSession } from "./navigation/ViewSession";
 import { createCollectionMenuChoices } from "./library/collection-menu-choices";
 import { createCollectionAlbums } from "./library/collection-albums";
 import { AlbumCatalog, type AlbumCatalogControls } from "./views/AlbumCatalog";
-import { createCatalogPresentation, supportsCoverFlow } from "./navigation/catalog-presentation";
+import {
+  createCatalogPresentation,
+  supportsCoverFlow,
+  catalogShellCompact,
+} from "./navigation/catalog-presentation";
 import {
   isCollectionMenuId,
   collectionMenuHref,
@@ -15,7 +20,7 @@ import {
   reconcileCollectionMenus,
 } from "./navigation/collection-menu";
 import { controlAudioShortcut, toggleAudioShortcut } from "./navigation/audio-shortcut";
-import { shortcutTargetIsEditing } from "./navigation/shortcut-target";
+import { shortcutForTarget } from "./navigation/shortcut-target";
 import { ConnectionNotice } from "./components/ConnectionNotice";
 import type { BiographyReturn } from "./library/biography-navigation";
 import { CatalogSearch } from "./components/CatalogSearch";
@@ -43,7 +48,7 @@ import { aedeDiagnostics } from "./library/aede-diagnostics";
 import { activateExternalLink } from "./navigation/external-links";
 import { isNative, openExternalLink } from "./platform/desktop";
 import { needsCatalogPrompt } from "./navigation/catalog-prompt";
-import { createShortcuts, shortcutAction } from "./navigation/shortcuts";
+import { createShortcuts } from "./navigation/shortcuts";
 import {
   createMenuPreferences,
   visibleMenu,
@@ -64,6 +69,7 @@ import {
   createSignal,
   For,
   Show,
+  on,
 } from "solid-js";
 import { createNavigation, browserNavigationHost } from "./navigation/history";
 import { browseArtists, selectAlbumYear } from "./library/selection";
@@ -80,7 +86,7 @@ import { useLibrary } from "./library/context";
 import { SettingsPage } from "./views/SettingsPage";
 import { sourceLabel } from "./library/sources";
 import { createScopedFilters } from "./navigation/scoped-filters";
-import { parseRoute, artistCatalog, navigationLabel } from "./navigation/routes";
+import { parseRoute, artistCatalog, navigationLabel, type Route } from "./navigation/routes";
 import { getRuntimeInfo } from "./platform/desktop";
 import { LibraryPage } from "./views/LibraryPage";
 import { ArtistPage } from "./views/ArtistPage";
@@ -107,6 +113,7 @@ function AppContent() {
   const browsing = createToolPreferences();
   const menu = createMenuPreferences();
   const shortcuts = createShortcuts();
+  let globalSearchField: HTMLInputElement | undefined;
   const [recentNow, setRecentNow] = createSignal(Math.floor(Date.now() / 1000));
   const visibleMenus = createMemo(() =>
     visibleMenu(
@@ -172,6 +179,8 @@ function AppContent() {
       ),
     filterOwner,
   );
+  const [globalQuery, setGlobalQuery] = createSignal("");
+  createEffect(on(filterOwner, () => setGlobalQuery(""), { defer: true }));
   const [sidebar, setSidebar] = createSignal(true);
   const scopedFilters = createScopedFilters(
     () => navigation.collectionMenu() ?? navigation.section(),
@@ -221,6 +230,10 @@ function AppContent() {
   const setCompact = (value: boolean) => presentation.select(value ? "list" : "grid");
   const current = navigation.route,
     section = navigation.section;
+  createEffect(() => {
+    const route = current();
+    if (route.kind === "section" && route.section === "search") setGlobalQuery(route.query ?? "");
+  });
   const activePage = (page: "settings" | "playback") =>
     current().kind === "section" && section() === page;
   const catalogSection = () => (navigation.collectionMenu() ? "albums" : section());
@@ -285,10 +298,28 @@ function AppContent() {
       radio: !!library.radio.station(),
     }),
   );
-  const pageRoute = createMemo(() => {
-    library.parental.viewScope();
-    return { ...current() };
-  });
+  const relationsRoute: Route = { kind: "section", section: "relations" };
+  const relationReference = () => {
+    const route = current();
+    return route.kind === "section" && route.section === "relations"
+      ? route.relationReference
+      : undefined;
+  };
+  // Keep the explorer mounted while its focus changes, within the current account scope.
+  const pageRoute = createMemo(
+    () => {
+      const route = current();
+      return {
+        route: route.kind === "section" && route.section === "relations" ? relationsRoute : route,
+        visibility: library.parental.viewScope(),
+      };
+    },
+    undefined,
+    {
+      equals: (before, after) =>
+        before.route === after.route && before.visibility === after.visibility,
+    },
+  );
   const selectedArtist = createMemo(() => {
     const value = current();
     return value.kind === "artist"
@@ -317,15 +348,15 @@ function AppContent() {
     );
     onCleanup(() => window.clearInterval(recentClock));
     function key(event: KeyboardEvent) {
-      const editing = shortcutTargetIsEditing(
+      const action = shortcutForTarget(
         event,
+        shortcuts.value(),
         event.target instanceof Element ? event.target : null,
       );
-      const action = shortcutAction(event, shortcuts.value(), editing);
       if (!action) return;
       event.preventDefault();
       const player = library.player;
-      if (action === "search") document.querySelector<HTMLInputElement>(".search input")?.focus();
+      if (action === "search") globalSearchField?.focus({ preventScroll: true });
       else if (action === "advanced") navigation.navigate("#/advanced-search");
       else if (action === "settings") navigation.navigate("#/settings");
       else if (action === "playback") navigation.navigate("#/playback");
@@ -374,6 +405,7 @@ function AppContent() {
     );
   };
   const backLink = navigation.backLink;
+  const relationsDetail = () => !!relationReference();
   const [biographyReturn, setBiographyReturn] = createSignal<BiographyReturn>();
   const hasFilters = () => catalogRails(current());
   return (
@@ -381,10 +413,7 @@ function AppContent() {
       class="app"
       classList={{
         "sidebar-hidden": !sidebar(),
-        "density-compact":
-          current().kind !== "label" &&
-          compact() &&
-          !["favourites", "rated", "tags", "artists"].includes(section()),
+        "density-compact": catalogShellCompact(current().kind, section(), compact()),
       }}
       onContextMenu={(event) => event.preventDefault()}
       onAuxClick={externalClick}
@@ -431,20 +460,18 @@ function AppContent() {
           <BrandWordmark />
         </a>
         <CatalogSearch
-          section={current().kind === "section" ? section() : undefined}
-          collection={
-            !!(
-              current().kind === "section" &&
-              (current() as { collectionMenu?: string }).collectionMenu
-            )
-          }
-          value={filters().query}
-          onInput={(value) => {
-            setFilters({ ...filters(), query: value });
-            if (section() === "tags") {
-              setSelectedTag([]);
-              setTagOffset(0);
-            }
+          inputRef={(input) => (globalSearchField = input)}
+          value={globalQuery()}
+          onInput={setGlobalQuery}
+          onSearch={(value) => {
+            const route = navigation.route();
+            const source =
+              route.kind === "section" && route.section === "search" && collectionSearchInput(value)
+                ? route.searchSource
+                : undefined;
+            navigation.navigate(
+              `#/search?q=${encodeURIComponent(value)}${source ? `&source=${source}` : ""}`,
+            );
           }}
         />
         <a
@@ -594,7 +621,7 @@ function AppContent() {
           <Show
             when={
               (hasFilters() || backLink() || biographyReturn()) &&
-              (library.artists().length || !!collectionTarget())
+              (library.artists().length || !!collectionTarget() || relationsDetail())
             }
           >
             <div class="catalog-tools">
@@ -615,9 +642,11 @@ function AppContent() {
                         )}
                       >
                         <Icon name="back" />{" "}
-                        {parseRoute(link().href).kind === "section"
-                          ? t(link().label)
-                          : link().label}
+                        {relationsDetail()
+                          ? t("Retour")
+                          : parseRoute(link().href).kind === "section"
+                            ? t(link().label)
+                            : link().label}
                       </a>
                     )}
                   </Show>
@@ -760,7 +789,7 @@ function AppContent() {
           </div>
         </Show>
         <Show when={pageRoute()} keyed>
-          {(route) => (
+          {({ route }) => (
             <ErrorBoundary
               fallback={(error) => (
                 <div class="page" role="alert">
@@ -813,6 +842,21 @@ function AppContent() {
                                 when={section() === "tags"}
                                 fallback={
                                   <WorkspacePage
+                                    onNavigate={(hash) => navigation.navigate(hash)}
+                                    searchQuery={route.kind === "section" ? route.query : undefined}
+                                    searchSource={
+                                      route.kind === "section" ? route.searchSource : undefined
+                                    }
+                                    relationReference={relationReference()}
+                                    podcastShow={
+                                      route.kind === "section" ? route.podcastShow : undefined
+                                    }
+                                    targetCollection={
+                                      route.kind === "section" ? route.targetCollection : undefined
+                                    }
+                                    targetSource={
+                                      route.kind === "section" ? route.targetSource : undefined
+                                    }
                                     onYear={browseAlbumYear}
                                     collectionMenu={collectionTarget()}
                                     collectionRead={collectionRead}
@@ -956,11 +1000,11 @@ function AppContent() {
                 </Show>
                 <Show when={route.kind === "label"}>
                   <LabelPage
-                    onBiographyNavigation={(value) => setBiographyReturn(value)}
                     reference={(route as { reference: string }).reference}
                     onTitle={setLabelTitle}
-                    onYear={browseAlbumYear}
                     onGenres={browseGenres}
+                    onYear={browseAlbumYear}
+                    onBiographyNavigation={(value) => setBiographyReturn(value)}
                   />
                 </Show>
                 <Show when={route.kind === "track"}>

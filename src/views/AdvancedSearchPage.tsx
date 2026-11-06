@@ -230,6 +230,10 @@ export function AdvancedSearchPage() {
                     {field("genre", "Genre")}
                     {field("label", "Label")}
                     {field("work", "Œuvre")}
+                    {field("movement", "Mouvement")}
+                    {field("recording", "Enregistrement")}
+                    {field("releasegroup", "Groupe de parutions")}
+                    {field("with", "Collaboration avec")}
                     {field("composer", "Compositeur")}
                     {field("performer", "Interprète")}
                     {field("instrument", "Instrument")}

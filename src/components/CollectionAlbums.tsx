@@ -1,19 +1,16 @@
+import { AlbumGrid } from "./AlbumGrid";
+import { CoverFlow } from "./CoverFlow";
 import { createMemo } from "solid-js";
 import { filterAlbums } from "../library/filtering";
-import { ResultCount } from "./ResultCount";
-import { PageLoader } from "./PageLoader";
-import { EmptyState } from "./EmptyState";
-import { Feedback } from "./Feedback";
 import { createCollectionAlbums } from "../library/collection-albums";
-import { t } from "../i18n";
-import { Show } from "solid-js";
 import { useLibrary } from "../library/context";
-import { AlbumGrid } from "./AlbumGrid";
-/** Optional collection expansion owns its loader and rejects replaced account/source answers. */
+import { CollectionAlbumsView } from "./CollectionAlbumsView";
+/** Owner-bound data acquisition delegates every presentation to the same content view. */
 export function CollectionAlbums(props: {
   name: string;
   id?: string | undefined;
   compact: boolean;
+  onBack?: (() => void) | undefined;
   query?: string | undefined;
 }) {
   const library = useLibrary();
@@ -42,34 +39,17 @@ export function CollectionAlbums(props: {
       : undefined;
   });
   return (
-    <section class="collection-album-results">
-      <Show when={filtered()}>{(albums) => <ResultCount value={albums().length} />}</Show>
-      <div class="collection-album-content">
-        <Show
-          when={read.loading()}
-          fallback={
-            <>
-              <Feedback error persistent message={read.error()} />
-              <Show when={filtered()}>
-                {(albums) => (
-                  <Show
-                    when={albums().length}
-                    fallback={
-                      <EmptyState icon="library">
-                        {t("Aucun album dans cette sélection.")}
-                      </EmptyState>
-                    }
-                  >
-                    <AlbumGrid albums={albums()} compact={props.compact} />
-                  </Show>
-                )}
-              </Show>
-            </>
-          }
-        >
-          <PageLoader inline />
-        </Show>
-      </div>
-    </section>
+    <CollectionAlbumsView
+      name={props.name}
+      albums={filtered()}
+      loading={read.loading()}
+      error={read.error()}
+      grid={(albums, compact) => <AlbumGrid albums={albums} compact={compact} />}
+      flow={(albums, position, reverse) => (
+        <CoverFlow albums={albums} position={position} reverse={reverse} />
+      )}
+      compact={props.compact}
+      onBack={() => props.onBack?.()}
+    />
   );
 }

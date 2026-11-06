@@ -13,10 +13,13 @@ import { PageLoader } from "../components/PageLoader";
 export function MusicEntityPage(props: { kind: MusicEntityKind; reference: string }) {
   const library = useLibrary();
   const owner = () => library.sessionFor(props.reference);
+  const visible = () => library.parental.available(referenceSource(props.reference));
   const scope = createMemo(() => {
     const session = owner();
     const visibility = library.parental.viewScope();
-    return session ? { ref: props.reference, session, kind: props.kind, visibility } : undefined;
+    return session && visible()
+      ? { ref: props.reference, session, kind: props.kind, visibility }
+      : undefined;
   });
   const [page, setPage] = createSignal<{
     scope: NonNullable<ReturnType<typeof scope>>;
@@ -77,9 +80,17 @@ export function MusicEntityPage(props: { kind: MusicEntityKind; reference: strin
         <p class="notice">{t("Connectez Aède pour consulter cette fiche.")}</p>
       </Show>
       <Show when={read.loading()}>
-        <PageLoader />
+        <PageLoader result />
       </Show>
-      <Feedback error persistent message={read.error()} />
+      <Feedback
+        error
+        persistent
+        message={
+          owner() && !visible()
+            ? t("Le contrôle parental ne peut pas être vérifié. Reconnectez Aède.")
+            : read.error()
+        }
+      />
       <Show when={read.current()}>
         {(entity) => (
           <MusicEntityView

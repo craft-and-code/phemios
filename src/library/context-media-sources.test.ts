@@ -1,3 +1,4 @@
+import { createEffect, createRoot } from "solid-js";
 import { expect, it, vi } from "vitest";
 import { mountLibrary } from "./context-test-fixtures";
 import { requestAede, syncAede } from "../platform/desktop";
@@ -169,3 +170,150 @@ it.each(["local", "server"] as const)(
     }
   },
 );
+
+it.each(["local", "server"] as const)(
+  "keeps the same source's displayed cover during a catalogue refresh and replaces it only when ready (%s)",
+  async (source) => {
+    const desktop = await import("../platform/desktop");
+    const bytes = new Uint8Array([137, 80, 78, 71]).buffer;
+    const art = vi.spyOn(desktop, "artworkAede").mockResolvedValue(bytes);
+    vi.stubGlobal(
+      "Image",
+      class {
+        src = "";
+      },
+    );
+    vi.mocked(syncAede).mockImplementation(async (owner = "server") => snapshot(owner));
+    vi.mocked(requestAede).mockImplementation(
+      async (path, _query, _method, _body, _source, captured) =>
+        path === "/api/auth/v1/session"
+          ? { ...captured?.account, enabled: true }
+          : path === "/api/v1/status"
+            ? { capabilities: [] }
+            : { items: [], total: 0, offset: 0, limit: 200, scanned_at: 1 },
+    );
+    const library = mountLibrary();
+    if (source === "local") await library.enableLocal();
+    else await library.connect("https://fixture.example", "fixture-admin", "fixture");
+    await settle();
+    const reference = `release:@phemios/${source}/fixture`,
+      before = library.image(reference, "cover");
+    expect(before).toBeTruthy();
+    let finish!: (bytes: ArrayBuffer) => void;
+    art.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    let decoded!: () => void;
+    vi.stubGlobal(
+      "Image",
+      class {
+        src = "";
+        decode() {
+          return new Promise<void>((resolve) => {
+            decoded = resolve;
+          });
+        }
+      },
+    );
+    const revoke = vi.spyOn(URL, "revokeObjectURL");
+    try {
+      await library.sync(source);
+      await settle();
+      expect(library.image(reference, "cover")).toBe(before);
+      expect(revoke).not.toHaveBeenCalledWith(before);
+      finish(bytes);
+      await settle();
+      expect(library.image(reference, "cover")).toBe(before);
+      decoded();
+      await settle();
+      expect(library.image(reference, "cover")).toBeTruthy();
+      expect(library.image(reference, "cover")).not.toBe(before);
+      expect(revoke).toHaveBeenCalledWith(before);
+      const refreshed = library.image(reference, "cover");
+      vi.stubGlobal(
+        "Image",
+        class {
+          src = "";
+          async decode() {
+            throw Error("Invalid replacement image");
+          }
+        },
+      );
+      await library.sync(source);
+      await settle();
+      expect(library.image(reference, "cover")).toBe(refreshed);
+      expect(revoke).not.toHaveBeenCalledWith(refreshed);
+      expect(library.imageError(reference, "cover")).toContain("Invalid replacement");
+      art.mockClear();
+      const absent = snapshot(source);
+      absent.albums[0]!.cover = false;
+      vi.mocked(syncAede).mockResolvedValueOnce(absent);
+      await library.sync(source);
+      await settle();
+      expect(library.image(reference, "cover")).toBeUndefined();
+      expect(revoke).toHaveBeenCalledWith(refreshed);
+      expect(art).not.toHaveBeenCalled();
+    } finally {
+      finish?.(bytes);
+      decoded?.();
+    }
+  },
+);
+
+it("keeps startup covers when the managed-local engine restores at a different loopback port", async () => {
+  const desktop = await import("../platform/desktop");
+  vi.spyOn(desktop, "isNative").mockReturnValue(true);
+  const cached = { ...snapshot("local"), server: "https://127.0.0.1:49001" };
+  const owner = {
+    server: "https://127.0.0.1:49002",
+    nativeSession: "restored-local",
+    account: { id: "fixture-admin", username: "fixture-admin", role: "admin" },
+  };
+  vi.spyOn(desktop, "cachedAede").mockImplementation(async (source) =>
+    source === "local" ? cached : null,
+  );
+  vi.mocked(desktop.restoreAedeSession).mockImplementation(async (source) =>
+    source === "local" ? owner : undefined,
+  );
+  vi.mocked(requestAede).mockImplementation(
+    async (path, _query, _method, _body, _source, captured) =>
+      path === "/api/auth/v1/session"
+        ? { ...captured?.account, enabled: true }
+        : { items: [], total: 0, offset: 0, limit: 200, scanned_at: 1 },
+  );
+  vi.spyOn(desktop, "artworkAede").mockResolvedValue(new Uint8Array([137]).buffer);
+  vi.stubGlobal(
+    "Image",
+    class {
+      src = "";
+    },
+  );
+  let finish!: (value: unknown) => void;
+  vi.mocked(syncAede).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const library = mountLibrary();
+  await settle();
+  const reference = cached.albums[0]!.reference;
+  const before = library.image(reference, "cover");
+  expect(before).toBeTruthy();
+  const displayed: (string | undefined)[] = [];
+  const stop = createRoot((dispose) => {
+    createEffect(() => displayed.push(library.image(reference, "cover")));
+    return dispose;
+  });
+  try {
+    finish({ ...cached, server: owner.server, scannedAt: 2 });
+    await settle();
+    expect(library.image(reference, "cover")).toBeTruthy();
+    expect(displayed.every(Boolean)).toBe(true);
+  } finally {
+    stop();
+  }
+});

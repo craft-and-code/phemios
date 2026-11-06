@@ -1,3 +1,8 @@
+import { RelationsEntry } from "../components/RelationsEntry";
+import { musicEntityLink } from "../library/music-entity";
+import { TrackVersionsView } from "../components/CatalogueRelations";
+import { CreditEnrichment } from "../components/CreditEnrichment";
+import { TrackCreditsView } from "../components/TrackCreditsView";
 import { DsdSourceFacts } from "../components/DsdSourceFacts";
 import { Feedback } from "../components/Feedback";
 import { createCatalogDetail } from "../library/catalog-detail";
@@ -93,6 +98,7 @@ export function TrackPage(props: {
                 <p class="eyebrow">{t("PISTE")}</p>
                 <div class="detail-title">
                   <h1>{row().title}</h1>
+                  <RelationsEntry reference={props.reference} />
                   <SourceBadge reference={props.reference} />
                 </div>
                 <Show when={album()} fallback={<p>{t("Sans album")}</p>}>
@@ -160,23 +166,30 @@ export function TrackPage(props: {
                 <p class="track-path">{row().path}</p>
               </Show>
             </section>
-            <Show when={row().credits.length}>
-              <section>
-                <h2>{t("Crédits")}</h2>
-                <ul class="personal-list">
-                  <For each={row().credits}>
-                    {(c) => (
-                      <li>
-                        <a href={`#/artist/${encodeURIComponent(c.reference)}`}>{c.name}</a>
-                        <span>{c.role}</span>
-                        <small>
-                          {t("Source :")} {c.source}
-                        </small>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-              </section>
+            <section>
+              <h2>{t("Crédits")}</h2>
+              <CreditEnrichment
+                reference={props.reference}
+                disabled={row().credit_status === "unidentified"}
+                onSettled={() => void detailRead.refetch()}
+              />
+              <TrackCreditsView
+                credits={row().credits}
+                externalCredits={row().external_credits}
+                creditStatus={row().credit_status}
+              />
+            </section>
+            <Show when={row().recording}>
+              {(ref) => (
+                <p>
+                  <a class="metadata-link" href={musicEntityLink(ref())}>
+                    {t("Ouvrir la fiche Enregistrement")}
+                  </a>
+                </p>
+              )}
+            </Show>
+            <Show when={row().track_versions}>
+              {(versions) => <TrackVersionsView versions={versions()} />}
             </Show>
             <section>
               <h2>{t("Étiquettes du fichier")}</h2>

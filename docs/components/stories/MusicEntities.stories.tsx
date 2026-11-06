@@ -2,8 +2,10 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal } from "solid-js";
 import { expect, userEvent, within } from "storybook/test";
 import { MusicEntityView } from "../../../src/components/MusicEntityView";
+import { CollectionCreateView } from "../../../src/components/CollectionCreateView";
 
 function Example() {
+  const [scope, setScope] = createSignal("all");
   return (
     <>
       <MusicEntityView
@@ -28,6 +30,33 @@ function Example() {
           ],
         }}
       />
+      <div class="page">
+        <div class="collection-dialog" style={{ width: "100%" }}>
+          <CollectionCreateView
+            source="local"
+            name="Suite"
+            freeze={false}
+            busy={false}
+            writable
+            error=""
+            onName={() => {}}
+            onFreeze={() => {}}
+            onClose={() => {}}
+            onSave={() => {}}
+            onClearError={() => {}}
+            resultScope={{
+              value: scope(),
+              onChange: setScope,
+              options: [
+                { value: "all", label: "Tout" },
+                { value: "albums", label: "Albums" },
+                { value: "artists", label: "Artistes" },
+                { value: "tracks", label: "Pistes" },
+              ],
+            }}
+          />
+        </div>
+      </div>
     </>
   );
 }
@@ -36,20 +65,33 @@ const meta = { title: "Catalog/MusicEntities", component: Example } satisfies Me
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const MovementNavigation: Story = {
+export const NavigationAndCollection: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     expect(c.getByRole("link", { name: "I. Prélude" })).toHaveAttribute(
       "href",
       "#/work/work%3Aone",
     );
+    const trigger = c.getByRole("combobox", { name: "Résultats à inclure" });
+    expect(trigger).toHaveTextContent("Tout");
+    trigger.scrollIntoView({ block: "center" });
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    await userEvent.click(trigger);
+    await userEvent.click(
+      within(canvasElement.ownerDocument.body).getByRole("option", { name: "Albums" }),
+    );
+    expect(trigger).toHaveTextContent("Albums");
+    const name = c.getByRole("textbox", { name: "Nom" }).getBoundingClientRect();
+    expect(trigger.getBoundingClientRect().top).toBeGreaterThan(name.bottom);
     const card = canvasElement.querySelector(".catalogue-relation")!;
     expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
     canvasElement.dataset.musicEntitiesChecked = "passed";
   },
 };
 export const Narrow: Story = {
-  ...MovementNavigation,
+  ...NavigationAndCollection,
   decorators: [
     (Story) => (
       <div style={{ width: "320px", "max-width": "100%" }}>
@@ -78,7 +120,7 @@ export const MemberParticipations: Story = {
           reference: "artist:camille",
           artist: "artist:camille",
           title: "Camille Laurent",
-          mbid: null,
+          mbid: "11111111-1111-4111-8111-111111111111",
           groups: [],
           participations: {
             offset: offset(),
@@ -102,6 +144,10 @@ export const MemberParticipations: Story = {
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
+    const source = c.getByRole("link", { name: "MusicBrainz" });
+    expect(source).toBeVisible();
+    const relation = c.getByRole("link", { name: "Explorer dans Relations" });
+    expect(relation.nextSibling?.textContent).toBe(" ");
     expect(c.getByRole("link", { name: "Horizons" })).toHaveAttribute(
       "href",
       "#/album/release%3Acomplete",

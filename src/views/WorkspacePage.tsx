@@ -1,3 +1,4 @@
+import { GlobalSearchPage } from "./GlobalSearchPage";
 import { HomePage } from "./HomePage";
 import { FavouritesPage } from "./FavouritesPage";
 import { webEnabled } from "../web/runtime";
@@ -48,6 +49,13 @@ export function WorkspacePage(props: {
   collectionRead: ReturnType<typeof createCollectionAlbums>;
   albumCatalog: AlbumCatalogControls;
   section: Section;
+  searchQuery?: string | undefined;
+  searchSource?: "local" | "server" | undefined;
+  podcastShow?: string | undefined;
+  relationReference?: string | undefined;
+  targetCollection?: string | undefined;
+  targetSource?: "local" | "server" | undefined;
+  onNavigate?: (hash: string) => void;
   query: string;
   compact: boolean;
   onHomeGenre?: (genre: string) => void;
@@ -66,6 +74,13 @@ export function WorkspacePage(props: {
       }
     >
       <Switch>
+        <Match when={props.section === "search"}>
+          <GlobalSearchPage
+            query={props.searchQuery ?? ""}
+            initialSource={props.searchSource}
+            onNavigate={(hash) => props.onNavigate?.(hash)}
+          />
+        </Match>
         <Match when={props.section === "home"}>
           <HomePage onGenre={props.onHomeGenre} />
         </Match>
@@ -111,7 +126,7 @@ export function WorkspacePage(props: {
               </EmptyState>
             }
           >
-            <PodcastsPage query={props.query} />
+            <PodcastsPage query={props.query} initialShow={props.podcastShow} />
           </Show>
         </Match>
         <Match when={props.section === "cd"}>
@@ -139,7 +154,10 @@ export function WorkspacePage(props: {
           <StatisticsPage onBrowse={props.onStatisticsBrowse} />
         </Match>
         <Match when={props.section === "relations"}>
-          <RelationsPage query={props.query} compact={props.compact} />
+          <RelationsPage
+            reference={props.relationReference}
+            onNavigate={(hash) => props.onNavigate?.(hash)}
+          />
         </Match>
         <Match when={props.section === "analysis"}>
           <AnalysisPage query={props.query} />
@@ -159,6 +177,8 @@ export function WorkspacePage(props: {
           <PersonalPage
             section={props.section}
             query={props.query}
+            initialCollection={props.targetCollection}
+            initialSource={props.targetSource}
             catalogCompact={props.compact}
           />
         </Match>

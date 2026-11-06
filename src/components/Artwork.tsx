@@ -1,7 +1,7 @@
 import { AlbumUnplayed } from "./AlbumUnplayed";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
-import { Show } from "solid-js";
+import { Show, onMount, onCleanup } from "solid-js";
 import type { Album } from "../library/types";
 import { useLibrary } from "../library/context";
 /** Stable squares reuse resident object URLs; scrolling never fetches a cover. */
@@ -10,12 +10,31 @@ export function Artwork(props: {
   compact?: boolean;
   unplayed?: boolean | undefined;
   thumbnail?: boolean;
+  priority?: boolean;
 }) {
   const library = useLibrary();
+  let root: HTMLDivElement | undefined;
+  onMount(() => {
+    if (!props.priority || !root || !props.album.cover) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          library.prioritizeImage(props.album.reference, "cover");
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "100px" },
+    );
+    observer.observe(root);
+    onCleanup(() => observer.disconnect());
+  });
   const index = () =>
     ["blue", "islands", "edges", "dawn", "first", "lines"].indexOf(props.album.reference);
   return (
     <div
+      ref={(value) => {
+        root = value;
+      }}
       class="artwork"
       classList={{ compact: props.compact ?? false, "real-art": !library.demo }}
       data-palette={Math.max(0, index()) % 6}

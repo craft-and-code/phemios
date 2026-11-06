@@ -62,7 +62,7 @@ export const Covers: Story = {
     const canvas = within(canvasElement),
       input = canvas.getByRole("searchbox"),
       search = canvas.getByRole("button", { name: t("Rechercher") }),
-      country = canvas.getByRole("combobox");
+      country = canvas.getByRole("combobox", { name: t("Pays du catalogue podcasts") });
     const a = input.getBoundingClientRect(),
       b = search.getBoundingClientRect();
     if (Math.abs(a.top - b.top) < 2) expect(Math.abs(a.bottom - b.bottom)).toBeLessThan(1);
@@ -105,7 +105,7 @@ export const Unavailable: Story = {
   args: { available: false, data: undefined },
   play: ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getByRole("combobox")).toBeDisabled();
+    expect(canvas.getByRole("combobox", { name: t("Pays du catalogue podcasts") })).toBeDisabled();
     expect(canvas.getByRole("button", { name: t("Rechercher") })).toBeDisabled();
   },
 };
@@ -167,7 +167,7 @@ export const FailedRefreshRetainsCards: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelectorAll(".podcast-directory-card")).toHaveLength(4),
     );
-    await userEvent.click(c.getByRole("button", { name: t("Classement populaire") }));
+    await userEvent.click(c.getByRole("button", { name: t("Actualiser les podcasts") }));
     await waitFor(() =>
       expect(
         c.getByText(

@@ -10,6 +10,27 @@ export function BrowseRuleEditor(props: {
   onChange: (value: Record<string, unknown>) => void;
 }) {
   const patch = (key: string, value: unknown) => props.onChange({ ...props.value, [key]: value });
+  const search = () => props.value.view === "search";
+  const chooseView = (view: string) => {
+    if (view === props.value.view) return;
+    const next: Record<string, unknown> = { ...props.value, view };
+    for (const key of ["result", "reverse", "ratings", "tags", "label", "composers"]) {
+      delete next[key];
+    }
+    if (["search", "tracks", "tags"].includes(view)) {
+      delete next["countries"];
+      delete next["genre"];
+      delete next["genres"];
+    }
+    if (view === "search" || view === "tags") next["mode"] = "none";
+    if (view === "search") next["result"] = "all";
+    if (view === "tracks") next["reverse"] = false;
+    if (view === "rated") next["ratings"] = [1, 5];
+    if (view === "tags") next["tags"] = [];
+    if (view === "composers") next["composers"] = [];
+    if (view === "label") next["label"] = "";
+    props.onChange(next);
+  };
   const interval = (key: string, index: number, value: number) => {
     const before = props.value[key] as number[];
     const next = [...(before ?? [0, key === "years" ? 9999 : 26])];
@@ -29,6 +50,7 @@ export function BrowseRuleEditor(props: {
             label: t(
               (
                 {
+                  search: "Recherche",
                   artists: "Artistes",
                   tracks: "Pistes",
                   albums: "Albums",
@@ -46,71 +68,90 @@ export function BrowseRuleEditor(props: {
             ),
           }))}
           disabled={props.disabled}
-          onChange={(value) => patch("view", value)}
+          onChange={chooseView}
         />
       </label>
-      <label>
-        {t("Réglettes visibles")}
-        <ChoiceSelect
-          label={t("Réglettes visibles")}
-          value={String(props.value.mode ?? "none")}
-          options={[
-            { value: "none", label: t("Aucune") },
-            { value: "years", label: t("Années") },
-            { value: "alphabet", label: t("Alphabet") },
-            { value: "both", label: t("Années et alphabet") },
-          ]}
-          disabled={props.disabled}
-          onChange={(value) => patch("mode", value)}
-        />
-      </label>
-      <For each={["years", "alphabet"]}>
-        {(key) => (
-          <div class="rule-range">
-            <span>{key === "years" ? t("Années") : t("Alphabet")}</span>
-            <For each={[0, 1]}>
-              {(edge) => (
-                <label>
-                  {edge ? t("Maximum") : t("Minimum")}
-                  <Show
-                    when={key === "years"}
-                    fallback={
-                      <ChoiceSelect
-                        label={edge ? t("Lettre maximale") : t("Lettre minimale")}
+      <Show when={search()}>
+        <label>
+          {t("Résultats à inclure")}
+          <ChoiceSelect
+            label={t("Résultats à inclure")}
+            value={String(props.value.result ?? "all")}
+            options={[
+              { value: "all", label: t("Tout") },
+              { value: "albums", label: t("Albums") },
+              { value: "artists", label: t("Artistes") },
+              { value: "tracks", label: t("Pistes") },
+            ]}
+            disabled={props.disabled}
+            onChange={(value) => patch("result", value)}
+          />
+        </label>
+      </Show>
+      <Show when={!search() && props.value.view !== "tags"}>
+        <label>
+          {t("Réglettes visibles")}
+          <ChoiceSelect
+            label={t("Réglettes visibles")}
+            value={String(props.value.mode ?? "none")}
+            options={[
+              { value: "none", label: t("Aucune") },
+              { value: "years", label: t("Années") },
+              { value: "alphabet", label: t("Alphabet") },
+              { value: "both", label: t("Années et alphabet") },
+            ]}
+            disabled={props.disabled}
+            onChange={(value) => patch("mode", value)}
+          />
+        </label>
+        <For each={["years", "alphabet"]}>
+          {(key) => (
+            <div class="rule-range">
+              <span>{key === "years" ? t("Années") : t("Alphabet")}</span>
+              <For each={[0, 1]}>
+                {(edge) => (
+                  <label>
+                    {edge ? t("Maximum") : t("Minimum")}
+                    <Show
+                      when={key === "years"}
+                      fallback={
+                        <ChoiceSelect
+                          label={edge ? t("Lettre maximale") : t("Lettre minimale")}
+                          value={Number(
+                            (props.value[key] as number[] | undefined)?.[edge] ?? (edge ? 26 : 0),
+                          )}
+                          options={[..."#ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((label, value) => ({
+                            value: String(value),
+                            label,
+                          }))}
+                          disabled={props.disabled}
+                          onChange={(value) => interval(key, edge, Number(value))}
+                        />
+                      }
+                    >
+                      <input
+                        type="number"
+                        min="0"
+                        max="9999"
                         value={Number(
-                          (props.value[key] as number[] | undefined)?.[edge] ?? (edge ? 26 : 0),
+                          (props.value[key] as number[] | undefined)?.[edge] ?? (edge ? 9999 : 0),
                         )}
-                        options={[..."#ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((label, value) => ({
-                          value: String(value),
-                          label,
-                        }))}
-                        disabled={props.disabled}
-                        onChange={(value) => interval(key, edge, Number(value))}
+                        onInput={(event) => interval(key, edge, event.currentTarget.valueAsNumber)}
                       />
-                    }
-                  >
-                    <input
-                      type="number"
-                      min="0"
-                      max="9999"
-                      value={Number(
-                        (props.value[key] as number[] | undefined)?.[edge] ?? (edge ? 9999 : 0),
-                      )}
-                      onInput={(event) => interval(key, edge, event.currentTarget.valueAsNumber)}
-                    />
-                  </Show>
-                </label>
-              )}
-            </For>
-          </div>
-        )}
-      </For>
-      <CheckboxRow
-        checked={props.value.includeUnknownYear === true}
-        onChange={(e) => patch("includeUnknownYear", e.currentTarget.checked)}
-      >
-        {t("Inclure les années inconnues")}
-      </CheckboxRow>
+                    </Show>
+                  </label>
+                )}
+              </For>
+            </div>
+          )}
+        </For>
+        <CheckboxRow
+          checked={props.value.includeUnknownYear === true}
+          onChange={(e) => patch("includeUnknownYear", e.currentTarget.checked)}
+        >
+          {t("Inclure les années inconnues")}
+        </CheckboxRow>
+      </Show>
       <label>
         {t("Recherche")}
         <input
@@ -118,7 +159,7 @@ export function BrowseRuleEditor(props: {
           onInput={(e) => patch("query", e.currentTarget.value)}
         />
       </label>
-      <Show when={props.value.reverse !== undefined}>
+      <Show when={props.value.view === "tracks"}>
         <CheckboxRow
           checked={props.value.reverse === true}
           onChange={(e) => patch("reverse", e.currentTarget.checked)}

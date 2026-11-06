@@ -1,0 +1,48 @@
+import { albumReleaseGroup, musicEntityLink } from "../library/music-entity";
+import { createMemo, Show } from "solid-js";
+import { t } from "../i18n";
+import { parseAlbumEdition } from "../library/album-edition";
+import { AlbumEditionCard } from "./AlbumEditionCard";
+import { TrackCreditsView } from "./TrackCreditsView";
+import { Feedback } from "./Feedback";
+
+/** Reuse the Album page's detail response; a malformed edition never hides its label links. */
+export function AlbumEditionDetails(props: { reference: string; detail: unknown }) {
+  const parsed = createMemo(() => {
+    if (props.detail === undefined) return {};
+    try {
+      return {
+        edition: parseAlbumEdition(props.detail, props.reference),
+        group: albumReleaseGroup(props.detail, props.reference),
+      };
+    } catch (failure) {
+      return { error: failure instanceof Error ? failure.message : t("Édition Aède invalide.") };
+    }
+  });
+  return (
+    <>
+      <Feedback error persistent message={parsed().error ?? ""} />
+      <Show when={parsed().group}>
+        {(group) => (
+          <a class="metadata-link" href={musicEntityLink(group(), "release-group")}>
+            {t("Voir les autres éditions de cet album")}
+          </a>
+        )}
+      </Show>
+      <Show when={parsed().edition}>
+        {(edition) => (
+          <>
+            <AlbumEditionCard edition={edition()} />
+            <Show when={edition().external_credits?.length}>
+              <TrackCreditsView
+                edition
+                credits={edition().credits}
+                externalCredits={edition().external_credits}
+              />
+            </Show>
+          </>
+        )}
+      </Show>
+    </>
+  );
+}

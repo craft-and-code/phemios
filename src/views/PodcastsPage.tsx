@@ -22,7 +22,7 @@ import { PodcastEpisodeList } from "../components/PodcastEpisodeList";
 import { Icon } from "../components/Icon";
 import { createPodcastReader } from "../podcasts/reader";
 /** RSS subscriptions stay usable offline; adding/updating is explicit and never starts an episode. */
-export function PodcastsPage(props: { query: string }) {
+export function PodcastsPage(props: { query: string; initialShow?: string | undefined }) {
   const library = useLibrary(),
     subscriptions = library.podcastSubscriptions,
     [url, setUrl] = createSignal(""),
@@ -104,6 +104,17 @@ export function PodcastsPage(props: { query: string }) {
     const rows = subscriptions.feeds();
     if (!rows.some((row) => row.url === selected())) setSelected(rows[0]?.url ?? "");
   });
+  createEffect(
+    on(
+      () => props.initialShow,
+      (show) => {
+        if (show) {
+          setDiscover(true);
+          void load(show, "preview");
+        }
+      },
+    ),
+  );
   const feed = () => subscriptions.feeds().find((f) => f.url === selected());
   const active = () => preview() ?? (discover() ? undefined : feed());
   const cards = createMemo(() =>
@@ -246,11 +257,11 @@ export function PodcastsPage(props: { query: string }) {
             {(current) => (
               <PodcastPreview
                 feed={current()}
-                compact={!preview()}
                 subscribed={subscriptions.feeds().some((row) => row.url === current().url)}
                 canSubscribe={subscriptions.writable() && (!busy() || busy() === "subscribe")}
                 busy={busy() === "subscribe"}
                 onSubscribe={() => void subscribe(current())}
+                onUnsubscribe={() => unsubscribe.ask(current())}
                 actions={
                   <Show when={!preview()}>
                     <RefreshButton
@@ -265,15 +276,6 @@ export function PodcastsPage(props: { query: string }) {
                       onCancel={cancelLoad}
                       onRefresh={() => load(current().url, "refresh", current().image)}
                     />
-                    <button
-                      class="icon-button quiet icon-close"
-                      disabled={!!busy() || !subscriptions.writable()}
-                      aria-label={t("Se désabonner")}
-                      title={t("Se désabonner")}
-                      onClick={() => unsubscribe.ask(current())}
-                    >
-                      <Icon name="close" />
-                    </button>
                   </Show>
                 }
               >

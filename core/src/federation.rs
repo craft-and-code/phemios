@@ -85,6 +85,12 @@ pub fn map(value: &mut Value, source: Source, incoming: bool) -> Result<(), Stri
     fn walk(value: &mut Value, key: &str, source: Source, incoming: bool) -> Result<(), String> {
         match value {
             Value::Object(fields) => {
+                // Aède rule documents retain the original identities of the selected engine.
+                if key == "document"
+                    && fields.get("root").and_then(|root| root["kind"].as_str()) == Some("browse")
+                {
+                    return Ok(());
+                }
                 for (key, value) in fields {
                     walk(value, key, source, incoming)?;
                 }

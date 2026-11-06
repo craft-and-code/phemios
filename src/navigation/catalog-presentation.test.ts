@@ -1,6 +1,10 @@
 import { createRoot, createSignal } from "solid-js";
 import { expect, it } from "vitest";
-import { createCatalogPresentation, supportsCoverFlow } from "./catalog-presentation";
+import {
+  createCatalogPresentation,
+  supportsCoverFlow,
+  catalogShellCompact,
+} from "./catalog-presentation";
 import type { FilterScope } from "./scoped-filters";
 const pin = "collection:11111111-1111-4111-8111-111111111111" as const;
 it("keeps Compilations in a grid initially and retains existing album/collection Cover Flow defaults", () => {
@@ -87,3 +91,12 @@ it("keeps Genres cover sizing active when switching between compact lists and gr
     dispose();
   });
 });
+
+it.each(["labels", "collections"] as const)(
+  "does not inherit the album list density in %s",
+  (section) => {
+    expect(catalogShellCompact("section", section, true)).toBe(false);
+    expect(catalogShellCompact("section", "albums", true)).toBe(true);
+    expect(catalogShellCompact("label", "albums", true)).toBe(false);
+  },
+);

@@ -51,6 +51,13 @@ export const BeforeSubscribing: Story = {
     expect(
       getComputedStyle(canvasElement.querySelector(".podcast-episode-results ul")!).listStyleType,
     ).toBe("none");
+    for (const button of canvasElement.querySelectorAll("button.icon-button")) {
+      const b = button.getBoundingClientRect(),
+        svg = button.querySelector("svg")?.getBoundingClientRect();
+      if (!svg) continue;
+      expect(Math.abs(b.left + b.width / 2 - svg.left - svg.width / 2)).toBeLessThan(0.6);
+      expect(Math.abs(b.top + b.height / 2 - svg.top - svg.height / 2)).toBeLessThan(0.6);
+    }
     expect(c.getByRole("button", { name: t("S’abonner") })).toBeEnabled();
     await userEvent.click(c.getByRole("button", { name: t("Lire {0}", feed.episodes[0]!.title) }));
     expect(c.getByLabelText("Preview playback")).toHaveTextContent(feed.episodes[0]!.id);

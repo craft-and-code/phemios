@@ -15,8 +15,9 @@ export function navigationTestHost(hash = "#/artists", deferred = false, deferre
       entries.splice(++index);
       entries.push({ hash, state });
     },
-    replace: (state) => {
+    replace: (state, hash) => {
       entries[index]!.state = state;
+      if (hash) entries[index]!.hash = hash;
     },
     back: () => {
       const destination = index - 1;

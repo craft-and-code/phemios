@@ -44,6 +44,7 @@ export function PodcastDiscovery(props: {
           setTerm("");
           void directory.load(country(), "", true);
         }}
+        onReload={() => void directory.load(country(), directory.data()?.term ?? "", true)}
         onChoose={props.onChoose}
       />
     </Show>

@@ -29,6 +29,8 @@ fn bridge_requests_cannot_supply_another_url_or_arbitrary_admin_command() {
     assert!(allowed("POST", "/api/admin/v1/tasks/42/cancel"));
     assert!(allowed("PUT", "/api/me/v1/annotation"));
     assert!(allowed("GET", "/api/me/v1/search"));
+    assert!(allowed("GET", "/api/me/v1/global-search"));
+    assert!(!allowed("POST", "/api/me/v1/global-search"));
     assert!(!allowed("POST", "/api/me/v1/search"));
 }
 #[test]
@@ -1005,8 +1007,10 @@ fn catalogue_publication_probe_is_read_only_and_admitted_by_the_native_bridge() 
 #[test]
 fn music_entity_cards_are_admitted_read_only() {
     assert!(allowed("GET", "/api/v1/music"));
+    assert!(allowed("GET", "/api/v1/relations"));
     for method in ["POST", "PUT", "PATCH", "DELETE"] {
         assert!(!allowed(method, "/api/v1/music"));
+        assert!(!allowed(method, "/api/v1/relations"));
     }
     assert!(!allowed("GET", "/api/v1/music/arbitrary"));
 }

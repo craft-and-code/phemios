@@ -382,10 +382,14 @@
   transform: none;
 }
 .home-listen-later .home-resource-state {
+  flex: 1;
   min-height: 0;
   gap: 4px;
-  margin-top: 8px;
+  margin: 0;
   overflow: auto;
+}
+.home-listen-later .home-resource-state p {
+  margin: 0;
 }
 .home-secondary-metric {
   margin-top: 20px;

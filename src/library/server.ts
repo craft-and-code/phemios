@@ -1,3 +1,4 @@
+import { parseArtistActivity } from "./artist-activity";
 import { parseReleaseCategory } from "./release-types";
 import { parseAlbumFormats } from "./album-format";
 import { parseParentalPolicy, type ParentalPolicy } from "./parental-controls";
@@ -123,6 +124,8 @@ export function parseSnapshot(value: unknown): Snapshot {
       },
       relations: relations(row.relations ?? []),
     };
+    const activity = parseArtistActivity(row.activity);
+    if (activity) artist.activity = activity;
     if (code) artist.countryCode = code;
     const origin = object(row.origin ?? {});
     if (typeof origin.area === "string" && origin.area.trim())

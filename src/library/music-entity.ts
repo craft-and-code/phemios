@@ -39,7 +39,8 @@ export interface MusicEntity {
 
 export function musicEntityLink(reference: string, kind?: MusicEntityKind): string {
   const type = reference.slice(0, reference.indexOf(":"));
-  const route = kind ?? (type === "release" ? "album" : type);
+  const route =
+    kind ?? (type === "release" ? "album" : type === "release_group" ? "release-group" : type);
   return `#/${route}/${encodeURIComponent(reference)}`;
 }
 function matchingReference(value: unknown, kind: string, owner: string): value is string {

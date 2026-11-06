@@ -1,0 +1,132 @@
+.relation-explorer {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  container-type: inline-size;
+}
+.relation-trail,
+.relation-explorer-header,
+.relation-proof {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.85rem;
+}
+.relation-explorer-header {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.relation-trail > * + *::before {
+  content: "›";
+  margin-inline-end: 0.85rem;
+  opacity: 0.65;
+}
+.relation-trail,
+.relation-explorer-header,
+.relation-proof {
+  overflow-wrap: anywhere;
+}
+.relation-explorer-sources > summary {
+  cursor: pointer;
+  margin-block-end: 0.65rem;
+}
+
+.relation-explorer-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  align-items: start;
+  gap: 0.75rem;
+}
+.relation-explorer-groups .catalogue-relation {
+  margin: 0;
+}
+.relation-proof {
+  flex-basis: 100%;
+  justify-content: flex-start;
+  font-size: 0.875em;
+}
+.relations-entry {
+  display: inline-block;
+  margin-block: 0.25rem;
+}
+
+.relation-map {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(4.5rem, 1fr));
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.relation-map-short {
+  --focus-row: 1;
+  grid-template-rows: minmax(4.5rem, 1fr);
+}
+
+.relation-map-lines {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+  stroke: var(--muted);
+  opacity: 0.55;
+}
+
+.relation-map-focus,
+.relation-map-neighbour {
+  display: grid;
+  place-content: center;
+  gap: 0.15rem;
+  min-block-size: 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 0.6rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  background: var(--surface);
+}
+
+.relation-map-focus {
+  grid-area: var(--focus-row, 2) / 2;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+.relation-map-neighbour {
+  grid-area: var(--map-row) / var(--map-column);
+}
+
+.relation-map-neighbour:hover,
+.relation-map-neighbour:focus-visible {
+  border-color: var(--accent);
+  background: var(--surface-raised);
+}
+
+.relation-map small {
+  color: var(--muted);
+}
+
+@container (max-width: 34rem) {
+  .relation-map,
+  .relation-map-short {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+
+  .relation-map-lines {
+    display: none;
+  }
+
+  .relation-map-focus {
+    grid-area: 1 / 1 / auto / -1;
+  }
+
+  .relation-map-neighbour {
+    grid-area: auto;
+  }
+}

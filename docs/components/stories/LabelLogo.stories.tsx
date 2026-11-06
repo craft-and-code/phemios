@@ -1,3 +1,4 @@
+import { AlbumCardView } from "../../../src/components/AlbumCardView";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal, Show } from "solid-js";
 import { expect, userEvent, waitFor, within } from "storybook/test";
@@ -125,4 +126,44 @@ export const DecodeFailureAndReplacement: Story = {
     }) as HTMLImageElement;
     await waitFor(() => expect(image.naturalWidth).toBe(320));
   },
+};
+
+export const GalleryWithoutLogo: Story = {
+  args: { url: undefined, large: true },
+  render: (args) => (
+    <section class="page labels-page">
+      <div class="album-grid">
+        <AlbumCardView
+          href="#"
+          title="Studio QA"
+          year=""
+          rating={<small>12 albums</small>}
+          actions={null}
+          artwork={
+            <div class="artwork real-art label-card-artwork">
+              <LabelLogoView {...args} />
+            </div>
+          }
+        />
+      </div>
+    </section>
+  ),
+  play: async ({ canvasElement }) => {
+    const frame = canvasElement.querySelector(".label-card-artwork")!.getBoundingClientRect();
+    const icon = canvasElement.querySelector(".label-logo svg")!.getBoundingClientRect();
+    expect(Math.abs(frame.left + frame.width / 2 - icon.left - icon.width / 2)).toBeLessThan(1);
+    expect(Math.abs(frame.top + frame.height / 2 - icon.top - icon.height / 2)).toBeLessThan(1);
+    expect(Math.abs(frame.width - frame.height)).toBeLessThan(1);
+    canvasElement.dataset.labelGalleryChecked = "passed";
+  },
+};
+export const GalleryWithoutLogoNarrow: Story = {
+  ...GalleryWithoutLogo,
+  decorators: [
+    (Story) => (
+      <div style={{ width: "320px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
 };

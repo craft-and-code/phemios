@@ -15,6 +15,7 @@ export function PodcastPreview(props: {
   onBack?: (() => void) | undefined;
   actions?: JSX.Element;
   onSubscribe: () => void;
+  onUnsubscribe?: (() => void) | undefined;
   children: JSX.Element;
 }) {
   return (
@@ -25,7 +26,23 @@ export function PodcastPreview(props: {
           <div class="podcast-preview-text">
             <h2 tabIndex={-1}>{props.feed.title}</h2>
             <p class="muted">{props.feed.author}</p>
-            <Show when={!props.subscribed} fallback={<span class="muted">{t("Déjà abonné")}</span>}>
+            <Show
+              when={!props.subscribed}
+              fallback={
+                <Show
+                  when={props.onUnsubscribe}
+                  fallback={<span class="muted">{t("Déjà abonné")}</span>}
+                >
+                  <ActionButton
+                    icon="minus"
+                    disabled={!props.canSubscribe || props.busy}
+                    onClick={() => props.onUnsubscribe?.()}
+                  >
+                    {t("Se désabonner")}
+                  </ActionButton>
+                </Show>
+              }
+            >
               <ActionButton
                 icon="plus"
                 busy={props.busy}

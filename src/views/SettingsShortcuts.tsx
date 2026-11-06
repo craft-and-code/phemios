@@ -11,7 +11,7 @@ export function SettingsShortcuts() {
     previous: "Morceau précédent",
     next: "Morceau suivant",
     mute: "Couper / rétablir le son",
-    search: "Rechercher",
+    search: "Recherche",
     advanced: "Recherche avancée",
     playback: "Vue Lecture",
     settings: "Paramètres",
@@ -34,7 +34,7 @@ export function SettingsShortcuts() {
       </div>
       <p class="muted">
         {t(
-          "Cliquez sur un raccourci puis pressez les touches souhaitées. Command sur Mac, Control sur Windows/Linux. Les raccourcis sont suspendus pendant la saisie.",
+          "Cliquez sur un raccourci puis pressez les touches souhaitées. Utilisez Command sur Mac et Control sur Windows/Linux. Avec ce modificateur, le raccourci Recherche fonctionne aussi depuis un champ de saisie.",
         )}
       </p>
       <div class="shortcut-rows">

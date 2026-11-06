@@ -106,3 +106,26 @@ it("opens streaming in the musical sources group", () => {
   expect(parseRoute("#/streaming")).toEqual({ kind: "section", section: "streaming" });
   expect(sections.find((row) => row.id === "streaming")?.symbol).toBe("streaming");
 });
+
+it("keeps global search literals separate from the origin route and admits only bounded result destinations", () => {
+  expect(parseRoute("#/search?q=Morning%20%26%20evening")).toEqual({
+    kind: "section",
+    section: "search",
+    query: "Morning & evening",
+  });
+  expect(parseRoute("#/search?q=a&q=b")).toEqual({ kind: "not-found" });
+  expect(parseRoute("#/search?q=" + "x".repeat(121))).toEqual({ kind: "not-found" });
+  expect(
+    parseRoute(
+      "#/podcasts?show=" + encodeURIComponent("https://podcasts.apple.com/fr/podcast/show/id123"),
+    ),
+  ).toMatchObject({ kind: "section", section: "podcasts" });
+  expect(
+    parseRoute("#/podcasts?show=" + encodeURIComponent("https://example.org/private")),
+  ).toEqual({ kind: "not-found" });
+  expect(parseRoute("#/collections?source=local&id=collection-" + "a".repeat(64))).toMatchObject({
+    kind: "section",
+    section: "collections",
+    targetSource: "local",
+  });
+});

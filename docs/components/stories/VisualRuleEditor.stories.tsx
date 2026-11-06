@@ -17,10 +17,11 @@ const schema: RuleProjection = {
     },
   },
   fields: [
+    { name: "title", operators: ["contains", "is"] },
     { name: "genre", operators: ["contains", "is"] },
     { name: "album.rating", operators: ["eq", "lt", "gte", "between"] },
   ],
-  browse_views: ["albums", "tracks"],
+  browse_views: ["albums", "tracks", "rated", "tags", "composers", "label", "search"],
 };
 const meta = {
   title: "Collections/VisualRules",
@@ -63,6 +64,7 @@ export const NavigationFilters: Story = {
   args: {
     value: {
       kind: "browse",
+      criteria: null,
       filters: {
         view: "albums",
         mode: "both",
@@ -83,5 +85,71 @@ export const NavigationFilters: Story = {
     await userEvent.click(c.getByRole("checkbox", { name: "Inclure les années inconnues" }));
     await expect(c.getByRole("status")).toHaveTextContent('"countries":[null,"FR"]');
     await expect(c.getByRole("status")).toHaveTextContent('"genres":["Jazz, blues"]');
+    await userEvent.click(c.getByRole("button", { name: "Ajouter une condition" }));
+    await userEvent.type(c.getByRole("textbox", { name: "Valeur" }), "Concert");
+    await expect(c.getByRole("status")).toHaveTextContent('"criteria":{"kind":"term"');
+    await expect(c.getByRole("status")).toHaveTextContent('"value":"Concert"');
+    await expect(c.getByRole("status")).toHaveTextContent('"years":[1990,2020]');
+    await expect(c.getByRole("status")).toHaveTextContent('"includeUnknownYear":false');
+    await userEvent.click(c.getByRole("button", { name: "Retirer les conditions ajoutées" }));
+    await expect(c.queryByRole("textbox", { name: "Valeur" })).not.toBeInTheDocument();
+    await expect(c.getByRole("status")).toHaveTextContent('"query":"live"');
+    canvasElement.dataset.browseCriteriaChecked = "passed";
+  },
+};
+
+export const ChangeNavigationView: Story = {
+  args: {
+    value: {
+      kind: "browse",
+      criteria: { kind: "term", field: "title", operator: "contains", value: "Concert" },
+      filters: {
+        view: "rated",
+        ratings: [3, 5],
+        mode: "both",
+        years: [1990, 2020],
+        alphabet: [0, 26],
+        includeUnknownYear: true,
+        query: "live",
+        countries: ["FR"],
+        genres: ["Jazz"],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const choose = async (name: string) => {
+      await userEvent.click(c.getByRole("combobox", { name: "Vue" }));
+      await userEvent.click(within(canvasElement.ownerDocument.body).getByRole("option", { name }));
+    };
+    const filters = () => JSON.parse(c.getByRole("status").textContent ?? "{}").filters;
+    await choose("Pistes");
+    expect(filters()).toEqual({
+      view: "tracks",
+      reverse: false,
+      mode: "both",
+      years: [1990, 2020],
+      alphabet: [0, 26],
+      includeUnknownYear: true,
+      query: "live",
+    });
+    await choose("Étiquettes");
+    expect(filters()).toMatchObject({ view: "tags", tags: [], mode: "none" });
+    expect(c.queryByRole("combobox", { name: "Réglettes visibles" })).toBeNull();
+    expect(c.getByRole("group", { name: "Étiquettes" })).toBeVisible();
+    await choose("Compositeurs");
+    expect(filters()).toMatchObject({ view: "composers", composers: [] });
+    expect(filters()).not.toHaveProperty("tags");
+    await choose("Notes");
+    expect(filters()).toMatchObject({ view: "rated", ratings: [1, 5] });
+    expect(filters()).not.toHaveProperty("composers");
+    await choose("Label");
+    expect(c.getByRole("textbox", { name: "Label" })).toBeVisible();
+    expect(filters()).not.toHaveProperty("ratings");
+    await choose("Recherche");
+    expect(filters()).toMatchObject({ view: "search", result: "all", mode: "none" });
+    expect(filters()).not.toHaveProperty("label");
+    expect(c.getByRole("textbox", { name: "Valeur" })).toHaveValue("Concert");
+    canvasElement.dataset.navigationViewChecked = "passed";
   },
 };

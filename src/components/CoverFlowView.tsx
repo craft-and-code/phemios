@@ -1,0 +1,260 @@
+import { releaseCategoryDetail } from "../library/release-types";
+import { albumDiscLabel } from "../library/album-format";
+import { ScrubRange } from "./ScrubRange";
+import { createCoverMotion, coverWindow } from "../visualizer/cover-motion";
+import { coverLetterStops, type CoverPosition } from "../visualizer/cover-position";
+import { createCoverScrub } from "../visualizer/cover-scrub";
+import { createCoverCatalog } from "../visualizer/cover-catalog";
+import { focusCoverOnMount } from "../visualizer/cover-focus";
+import { createCoverKeyboard } from "../visualizer/cover-keyboard";
+import {
+  createMemo,
+  createSignal,
+  createEffect,
+  on,
+  onCleanup,
+  For,
+  Show,
+  type JSX,
+} from "solid-js";
+import { t } from "../i18n";
+import type { Album } from "../library/types";
+import { coverOpacity, coverDragTarget } from "../visualizer/cover-flow-policy";
+import { EmptyState } from "./EmptyState";
+/** A bounded perspective window follows an interruptible fractional viewport, independent of catalog size. */
+export interface CoverFlowViewProps {
+  albums: readonly Album[];
+  position: CoverPosition;
+  reverse: boolean;
+  alphabetTitle?: ((album: Album) => string) | undefined;
+  caption?: ((album: Album) => string) | undefined;
+  artwork: (album: Album) => JSX.Element;
+  source: (album: Album) => JSX.Element;
+  actions: (album: Album) => JSX.Element;
+}
+export function CoverFlowView(props: CoverFlowViewProps) {
+  const [selected, setSelected] = createSignal(""),
+    [visualIndex, setVisualIndex] = createSignal(0);
+  const motion = createCoverMotion(setVisualIndex);
+  const catalog = createCoverCatalog(
+    () => props.albums,
+    () => props.reverse,
+    selected,
+  );
+  const { index, positions } = catalog;
+  const album = () => props.albums[index()];
+  const alphabetName = (row: Album) => props.alphabetTitle?.(row) ?? row.title;
+  const letterStops = createMemo(() => coverLetterStops(props.albums, alphabetName));
+  const alphabet = createMemo(() => {
+    const first = new Map<string, number>();
+    for (const stop of letterStops())
+      if (!first.has(stop.letter)) first.set(stop.letter, stop.index);
+    return "#ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+      .split("")
+      .map((letter) => ({ letter, index: first.get(letter) }));
+  });
+  const currentLetter = () =>
+    album() ? coverLetterStops([album()!], alphabetName)[0]?.letter : undefined;
+  const window = createMemo(() =>
+    coverWindow(visualIndex(), props.albums.length).map((at) => props.albums[at]!),
+  );
+  createEffect(
+    on(catalog.order, () => {
+      scrub.cancel();
+      setSelected(props.position.restore(props.albums, props.reverse));
+      motion.reset(index());
+    }),
+  );
+  const [dragging, setDragging] = createSignal(false);
+  let drag: { id: number; x: number; start: number } | undefined,
+    dragged = false;
+  const choose = (value: number) => {
+    const target = Math.max(0, Math.min(props.albums.length - 1, value));
+    const next = props.albums[target];
+    if (next) {
+      if (target === index()) return;
+      setSelected(next.reference);
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) motion.reset(target);
+      else motion.move(target);
+      props.position.select(next.reference);
+    }
+  };
+  const scrub = createCoverScrub(choose);
+  const keyboard = createCoverKeyboard({
+    index,
+    total: () => props.albums.length,
+    cancel: scrub.cancel,
+    choose,
+  });
+  const finishScrub = () => {
+    scrub.finish();
+  };
+  onCleanup(() => {
+    scrub.dispose();
+    motion.dispose();
+  });
+  let movement = 0;
+  return (
+    <Show
+      when={album()}
+      fallback={<EmptyState icon="disc">{t("Aucun album dans cette sélection.")}</EmptyState>}
+    >
+      <div
+        ref={focusCoverOnMount}
+        class="cover-flow"
+        role="region"
+        aria-label={t("Cover Flow")}
+        tabindex="0"
+        onKeyDown={keyboard}
+        onWheel={(event) => {
+          event.preventDefault();
+          movement += Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+          if (Math.abs(movement) > 35) {
+            choose(index() + Math.sign(movement));
+            movement = 0;
+          }
+        }}
+      >
+        <div
+          class="cover-flow-stage"
+          classList={{ "flow-dragging": dragging() }}
+          onPointerDown={(event) => {
+            if (event.button !== 0 || (event.target as Element).closest("button")) return;
+            event.currentTarget.closest<HTMLElement>(".cover-flow")?.focus();
+            drag = { id: event.pointerId, x: event.clientX, start: index() };
+            dragged = false;
+          }}
+          onPointerMove={(event) => {
+            if (!drag || drag.id !== event.pointerId) return;
+            const dx = event.clientX - drag.x;
+            const target = coverDragTarget(drag.start, dx, props.albums.length);
+            if (target !== undefined) {
+              event.currentTarget.setPointerCapture(event.pointerId);
+              dragged = true;
+              setDragging(true);
+              choose(target);
+            }
+          }}
+          onPointerUp={(event) => {
+            if (drag?.id === event.pointerId) {
+              drag = undefined;
+              setDragging(false);
+            }
+          }}
+          onPointerCancel={() => {
+            drag = undefined;
+            setDragging(false);
+            dragged = false;
+          }}
+          onClick={(event) => {
+            if (dragged) {
+              event.preventDefault();
+              event.stopPropagation();
+              dragged = false;
+            }
+          }}
+          onDragStart={(event) => event.preventDefault()}
+        >
+          <For each={window()}>
+            {(row) => {
+              const at = () => positions().get(row.reference) ?? 0;
+              const distance = () => at() - visualIndex();
+              return (
+                <article
+                  class="cover-flow-card"
+                  classList={{ central: at() === index() }}
+                  style={{
+                    "--offset": distance(),
+                    "--depth": Math.abs(distance()),
+                    "z-index": 10 - Math.round(Math.abs(distance())),
+                    opacity: coverOpacity(distance()),
+                  }}
+                >
+                  <a
+                    href={`#/album/${encodeURIComponent(row.reference)}`}
+                    tabindex={at() === index() ? 0 : -1}
+                    aria-label={row.title}
+                    onClick={(event) => {
+                      if (dragged) {
+                        event.preventDefault();
+                        return;
+                      }
+                      if (at() !== index()) {
+                        event.preventDefault();
+                        choose(at());
+                      }
+                    }}
+                  >
+                    {props.artwork(row)}
+                  </a>
+                  <Show when={at() === index()}>{props.actions(row)}</Show>
+                </article>
+              );
+            }}
+          </For>
+        </div>
+        <div class="cover-flow-controls">
+          <div class="cover-flow-caption" aria-live="polite">
+            <div class="cover-flow-title">
+              <a href={`#/album/${encodeURIComponent(album()!.reference)}`}>{album()!.title}</a>
+              <Show when={!props.caption}>{props.source(album()!)}</Show>
+            </div>
+            <Show when={props.caption?.(album()!)}>
+              {(text) => (
+                <small class="cover-flow-detail" title={text()}>
+                  <span class="cover-flow-detail-text">{text()}</span>
+                  {props.source(album()!)}
+                </small>
+              )}
+            </Show>
+            <small>
+              {[
+                album()!.year ?? t("Année inconnue"),
+                albumDiscLabel(album()!.discCount),
+                releaseCategoryDetail(album()!.releaseCategory),
+                `${index() + 1}/${props.albums.length}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </small>
+          </div>
+        </div>
+        <div class="cover-flow-alphabet" role="group" aria-label={t("Parcourir les pochettes")}>
+          <For each={alphabet()}>
+            {(stop) => (
+              <button
+                type="button"
+                classList={{ current: stop.letter === currentLetter() }}
+                aria-label={
+                  stop.index === undefined
+                    ? t("{0} · Aucun album", stop.letter)
+                    : `${stop.letter} · ${alphabetName(props.albums[stop.index]!)}`
+                }
+                disabled={stop.index === undefined}
+                aria-pressed={stop.letter === currentLetter()}
+                onClick={() => {
+                  scrub.cancel();
+                  if (stop.index !== undefined) choose(stop.index);
+                }}
+              >
+                {stop.letter}
+              </button>
+            )}
+          </For>
+        </div>
+        <ScrubRange
+          min="0"
+          max={Math.max(0, props.albums.length - 1)}
+          step="1"
+          value={index()}
+          aria-label={t("Parcourir les pochettes")}
+          onPointerUp={finishScrub}
+          onPointerCancel={finishScrub}
+          onLostPointerCapture={finishScrub}
+          onChange={finishScrub}
+          onInput={(event) => scrub.move(Number(event.currentTarget.value))}
+        />
+      </div>
+    </Show>
+  );
+}

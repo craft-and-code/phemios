@@ -1,3 +1,5 @@
+import { nextArtworkIndex } from "./artwork-priority";
+import { createGlobalSearchCache } from "./global-search";
 /* @refresh reload */
 // A replaced context must reload its consumers instead of mixing provider identities.
 import { createAlarmPlayback } from "./alarm-playback";
@@ -107,6 +109,13 @@ interface Library {
   source: Accessor<SourceId>;
   origins: Accessor<readonly SourceId[]>;
   advancedSearch: ReturnType<typeof createRetainedSearch>;
+  globalSearch: ReturnType<typeof createGlobalSearchCache<import("./global-search").GlobalReply>>;
+  globalRadioSearch: ReturnType<
+    typeof createGlobalSearchCache<ReturnType<typeof import("../radio/directory").parseStations>>
+  >;
+  globalPodcastSearch: ReturnType<
+    typeof createGlobalSearchCache<import("../podcasts/directory").PodcastDirectory>
+  >;
   trackSources: Accessor<readonly import("./combined-tracks").TrackSource[]>;
   chooseSource: (source: SourceId) => void;
   sessionFor: (reference: string) => AccountSession | undefined;
@@ -133,6 +142,7 @@ interface Library {
   image: (reference: string, kind: string) => string | undefined;
   imageError: (reference: string, kind: string) => string | undefined;
   warmImage: (reference: string, kind: string) => Promise<void>;
+  prioritizeImage: (reference: string, kind: string) => void;
   mediaProgress: Accessor<readonly [number, number]>;
   mediaErrors: Accessor<number>;
   updateAnnotation: (reference: string, value: Annotation | null) => void;
@@ -272,6 +282,19 @@ export function LibraryProvider(props: ParentProps) {
         ]),
       ),
   );
+  const globalSearch = createGlobalSearchCache(advancedSearch.scope);
+  if (typeof window !== "undefined") {
+    window.addEventListener("phemios-collections-changed", globalSearch.invalidate);
+    onCleanup(() =>
+      window.removeEventListener("phemios-collections-changed", globalSearch.invalidate),
+    );
+  }
+  const globalRadioSearch = createGlobalSearchCache<
+    ReturnType<typeof import("../radio/directory").parseStations>
+  >(advancedSearch.scope);
+  const globalPodcastSearch = createGlobalSearchCache<
+    import("../podcasts/directory").PodcastDirectory
+  >(advancedSearch.scope);
   const tagPreferences = createTagPreferences();
   const source = createMemo(() =>
     effectiveSource(
@@ -565,9 +588,17 @@ export function LibraryProvider(props: ParentProps) {
   const key = (ref: string, kind: string) => `${kind}:${ref}`;
   const mediaEpochs: Record<SourceId, number> = { local: 0, server: 0 };
   let warming = 0;
+  const priorityImages = new Set<string>();
+  const refreshingImages = new Set<string>();
+  function prioritizeImage(reference: string, kind: string) {
+    const id = key(reference, kind);
+    if ((images[id] && !refreshingImages.has(id)) || pending.has(id)) return;
+    if (priorityImages.size >= 128) priorityImages.delete(priorityImages.values().next().value!);
+    priorityImages.add(id);
+  }
   async function warmImage(reference: string, kind: string) {
     const id = key(reference, kind);
-    if (images[id]) return;
+    if (images[id] && !refreshingImages.has(id)) return;
     if (webEnabled() && webMode() === "demo") {
       const url = demoArtwork(reference);
       if (url) setImages(id, url);
@@ -580,6 +611,7 @@ export function LibraryProvider(props: ParentProps) {
     const epoch = generation;
     const current = () => epoch === generation && sourceEpoch === mediaEpochs[source];
     const work = (async () => {
+      let unpublished: string | undefined;
       try {
         const bytes = await artworkAede(reference, kind);
         if (!current()) return;
@@ -587,38 +619,57 @@ export function LibraryProvider(props: ParentProps) {
         const url = URL.createObjectURL(
           new Blob([data.buffer], { type: data[0] === 0x89 ? "image/png" : "image/jpeg" }),
         );
+        unpublished = url;
         const image = new Image();
         image.src = url;
+        await image.decode?.();
+        if (!current()) return;
+        const previous = images[id];
         resident.set(id, image);
         setImages(id, url);
         setImageErrors(id, "");
+        refreshingImages.delete(id);
+        unpublished = undefined;
+        if (previous && previous !== url) URL.revokeObjectURL(previous);
       } catch (failure) {
         if (current())
           setImageErrors(id, failure instanceof Error ? failure.message : t("Image indisponible."));
       } finally {
-        if (current()) pending.delete(id);
+        if (unpublished) URL.revokeObjectURL(unpublished);
+        if (current()) {
+          refreshingImages.delete(id);
+          pending.delete(id);
+        }
       }
     })();
     pending.set(id, work);
     await work;
   }
-  function clearMedia(source?: SourceId) {
+  function clearMedia(source?: SourceId, retain?: ReadonlySet<string>) {
     warming++;
     setMediaProgress([0, 0]);
     if (source) {
       mediaEpochs[source]++;
       const belongs = (id: string) => referenceSource(id.slice(id.indexOf(":") + 1)) === source;
+      for (const id of priorityImages) if (belongs(id)) priorityImages.delete(id);
+      for (const id of refreshingImages) if (belongs(id)) refreshingImages.delete(id);
       for (const [id, url] of Object.entries(images)) {
         if (!belongs(id)) continue;
+        if (url && retain?.has(id)) {
+          refreshingImages.add(id);
+          continue;
+        }
         if (url) URL.revokeObjectURL(url);
         setImages(id, undefined);
       }
       for (const id of Object.keys(imageErrors)) if (belongs(id)) setImageErrors(id, undefined);
-      for (const id of resident.keys()) if (belongs(id)) resident.delete(id);
+      for (const id of resident.keys()) if (belongs(id) && !retain?.has(id)) resident.delete(id);
       for (const id of pending.keys()) if (belongs(id)) pending.delete(id);
       return;
     }
     generation++;
+    priorityImages.clear();
+    refreshingImages.clear();
     for (const url of Object.values(images)) {
       if (url) URL.revokeObjectURL(url);
     }
@@ -658,7 +709,12 @@ export function LibraryProvider(props: ParentProps) {
     await Promise.all(
       Array.from({ length: 1 }, async () => {
         while (cursor < queue.length && current()) {
+          const next = nextArtworkIndex(queue, cursor, priorityImages, (row) =>
+            key(row.ref, row.kind),
+          );
+          [queue[cursor], queue[next]] = [queue[next]!, queue[cursor]!];
           const row = queue[cursor++];
+          if (row) priorityImages.delete(key(row.ref, row.kind));
           if (!row) return;
           await warmImage(row.ref, row.kind);
           if (current()) setMediaProgress([++done, total]);
@@ -745,7 +801,27 @@ export function LibraryProvider(props: ParentProps) {
       const value = parseSnapshot(raw);
       if (!parental.catalogVisible(owner, value))
         throw Error(t("Catalogue supervisé à actualiser. Synchronisez la bibliothèque."));
-      clearMedia(owner);
+      const previous = admittedSnapshot(owner);
+      const sameScope =
+        // The managed-local authority survives its ephemeral loopback port.
+        (owner === "local" || previous?.server === value.server) &&
+        previous?.accountId === value.accountId &&
+        !!previous?.parentalEnabled === !!value.parentalEnabled &&
+        (!value.parentalEnabled || previous?.parentalRevision === value.parentalRevision);
+      const retained = sameScope
+        ? new Set([
+            ...value.albums.filter((row) => row.cover).map((row) => key(row.reference, "cover")),
+            ...value.artists.flatMap((row) =>
+              ["logo", "portrait", "banner", "background"]
+                .filter((kind) => row.media?.[kind as keyof NonNullable<typeof row.media>])
+                .map((kind) => key(row.reference, kind)),
+            ),
+            ...(value.labels ?? [])
+              .filter((row) => row.logo)
+              .map((row) => key(row.reference, "logo")),
+          ])
+        : undefined;
+      clearMedia(owner, retained);
       if (owner === "local") setLocalSnapshot(value);
       else setServerSnapshot(value);
       // Public artwork must not wait for private annotations or strand the other source on logout.
@@ -990,6 +1066,9 @@ export function LibraryProvider(props: ParentProps) {
     source,
     origins,
     advancedSearch,
+    globalSearch,
+    globalRadioSearch,
+    globalPodcastSearch,
     trackSources,
     chooseSource,
     sessionFor,
@@ -1011,6 +1090,7 @@ export function LibraryProvider(props: ParentProps) {
       admittedSnapshot(referenceSource(ref)) ? images[key(ref, kind)] : undefined,
     imageError: (ref, kind) => imageErrors[key(ref, kind)],
     warmImage,
+    prioritizeImage,
     mediaProgress,
     mediaErrors: () => Object.values(imageErrors).filter(Boolean).length,
     annotations,
@@ -1020,7 +1100,9 @@ export function LibraryProvider(props: ParentProps) {
       if (!sessionFor(ref) || !parental.available(referenceSource(ref))) return;
       const checked = value === null ? null : parseAnnotation(value, ref);
       annotationsLoader.updated(ref, checked);
+      const changed = JSON.stringify(annotations[ref] ?? null) !== JSON.stringify(checked);
       setAnnotations(ref, checked ?? undefined);
+      if (changed) globalSearch.invalidate();
     },
   };
   return <Context.Provider value={value}>{props.children}</Context.Provider>;

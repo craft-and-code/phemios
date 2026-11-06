@@ -1,3 +1,4 @@
+import { parseAlbumStorage, type AlbumStorage } from "./album-storage";
 import { t } from "../i18n";
 import { requestAede } from "../platform/desktop";
 import type { Track, AccountSession } from "./server";
@@ -25,15 +26,15 @@ const ordinal = (value: unknown) =>
   value === null ||
   (Number.isSafeInteger(value) && Number(value) >= 0 && Number(value) <= 0xffffffff);
 /** Fetch lightweight album-order pages; analyses are loaded only when explicitly expanded. */
-export async function albumTracks(
+export async function albumTrackDetails(
   reference: string,
   admission?: { owner: AccountSession; current: () => boolean },
   artist?: string,
-): Promise<AlbumTrack[]> {
+): Promise<{ tracks: AlbumTrack[]; storage: AlbumStorage | undefined }> {
   if (artist) {
     if (!/^artist:.+/.test(artist) || referenceSource(artist) !== referenceSource(reference))
       throw new Error(t("Crédit Aède invalide."));
-    if (admission && !admission.current()) return [];
+    if (admission && !admission.current()) return { tracks: [], storage: undefined };
     const status = await requestAede<{ capabilities?: string[] }>(
       "/api/v1/status",
       {},
@@ -42,15 +43,17 @@ export async function albumTracks(
       referenceSource(reference),
       admission?.owner,
     );
-    if (admission && !admission.current()) return [];
+    if (admission && !admission.current()) return { tracks: [], storage: undefined };
     if (!status.capabilities?.includes("artist_track_pages"))
       throw new Error(t("Mettez à jour puis redémarrez Aède pour afficher les titres concernés."));
   }
   const tracks: AlbumTrack[] = [],
     seen = new Set<string>();
+  let storage: AlbumStorage | undefined;
+  let storageStamp: string | undefined;
   let total: number | undefined, stamp: number | undefined;
   do {
-    if (admission && !admission.current()) return [];
+    if (admission && !admission.current()) return { tracks: [], storage: undefined };
     const page = object(
       await requestAede(
         "/api/v1/presentation/tracks",
@@ -66,7 +69,13 @@ export async function albumTracks(
         admission?.owner,
       ),
     );
-    if (admission && !admission.current()) return [];
+    if (admission && !admission.current()) return { tracks: [], storage: undefined };
+    const nextStorage = parseAlbumStorage(page.storage),
+      nextStamp = JSON.stringify(nextStorage) ?? "";
+    if (storageStamp !== undefined && storageStamp !== nextStamp)
+      throw Error(t("Le catalogue a changé ; resynchronisez la bibliothèque."));
+    storage = nextStorage;
+    storageStamp = nextStamp;
     if (
       !Number.isSafeInteger(page.total) ||
       Number(page.total) < 0 ||
@@ -131,7 +140,7 @@ export async function albumTracks(
       });
     }
   } while (tracks.length < total);
-  return tracks;
+  return { tracks, storage };
 }
 /** Preserve server queue order and absolute play indices, including identical titles on different CDs. */
 export function discGroups(tracks: readonly AlbumTrack[]) {
@@ -149,4 +158,13 @@ export function discGroups(tracks: readonly AlbumTrack[]) {
     group.tracks.push({ track, index, number: track.track_no ?? group.tracks.length + 1 });
   });
   return groups;
+}
+
+/** Existing callers need only ordered tracks; album detail also consumes the same read's storage projection. */
+export async function albumTracks(
+  reference: string,
+  admission?: { owner: AccountSession; current: () => boolean },
+  artist?: string,
+): Promise<AlbumTrack[]> {
+  return (await albumTrackDetails(reference, admission, artist)).tracks;
 }

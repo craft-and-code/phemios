@@ -22,20 +22,34 @@ export function albumLabelReferences(raw: unknown, reference: string): string[] 
     throw new Error(t("Label Aède invalide."));
   return row.labels as string[];
 }
-/** Existing catalogue detail reads resolve display names; no external enrichment or raw-tag guesses. */
-export async function albumLabels(
-  reference: string,
-  admission?: { owner: AccountSession; current: () => boolean },
-) {
-  if (admission && !admission.current()) return [];
-  const raw = await requestAede(
+type AlbumAdmission = { owner: AccountSession; current: () => boolean };
+
+export function readAlbumDetail(reference: string, owner?: AccountSession) {
+  return requestAede(
     "/api/v1/album",
     { ref: reference },
     "GET",
     null,
     referenceSource(reference),
-    admission?.owner,
+    owner,
   );
+}
+
+/** Existing catalogue detail reads resolve display names; no external enrichment or raw-tag guesses. */
+export async function albumLabels(reference: string, admission?: AlbumAdmission) {
+  if (admission && !admission.current()) return [];
+  return resolveAlbumLabels(
+    await readAlbumDetail(reference, admission?.owner),
+    reference,
+    admission,
+  );
+}
+
+export async function resolveAlbumLabels(
+  raw: unknown,
+  reference: string,
+  admission?: AlbumAdmission,
+) {
   if (admission && !admission.current()) return [];
   const result: { reference: string; name: string }[] = [];
   for (const ref of albumLabelReferences(raw, reference)) {

@@ -1,3 +1,4 @@
+import { EnrichmentOptionsView } from "../components/EnrichmentOptionsView";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { TaskRecoveryButton, type TaskRecovery } from "../components/TaskRecoveryButton";
 import { enrichmentOptions } from "../library/enrichment";
@@ -26,15 +27,13 @@ export function SettingsServices() {
   const prefs = createToolPreferences();
   const summaries = () => prefs.value().summaries,
     discography = () => prefs.value().discography,
+    credits = () => prefs.value().credits,
     covers = () => prefs.value().covers,
     fanartPass = () => prefs.value().fanart,
     lyrics = () => prefs.value().lyrics,
     discogs = () => prefs.value().discogs,
     excluded = () => prefs.value().excluded;
-  const setSummaries = (summaries: boolean) => prefs.update({ summaries }),
-    setCovers = (covers: boolean) => prefs.update({ covers }),
-    setFanartPass = (fanart: boolean) => prefs.update({ fanart }),
-    setLyrics = (lyrics: boolean) => prefs.update({ lyrics });
+  const setFanartPass = (fanart: boolean) => prefs.update({ fanart });
   const setExcluded = (update: (held: ("local" | "server")[]) => ("local" | "server")[]) =>
     prefs.update({ excluded: update(excluded()) });
   const library = useLibrary(),
@@ -103,7 +102,7 @@ export function SettingsServices() {
     }
   }
   return (
-    <div class="settings-card">
+    <div class="settings-card settings-services">
       <h2>{t("Sources externes")}</h2>
       <p>
         {t(
@@ -205,50 +204,17 @@ export function SettingsServices() {
           </For>
         </div>
       </Show>
-      <div class="settings-actions">
-        <CheckboxRow
-          checked={summaries()}
-          onChange={(e) => setSummaries(e.currentTarget.checked)}
-          labelProps={{ class: "check" }}
-        >
-          {t("Biographies")}
-        </CheckboxRow>
-        <CheckboxRow
-          checked={discography()}
-          onChange={(event) => prefs.update({ discography: event.currentTarget.checked })}
-          labelProps={{ class: "check" }}
-        >
-          {t("Discographies · albums manquants")}
-        </CheckboxRow>
-        <CheckboxRow
-          checked={covers()}
-          onChange={(e) => setCovers(e.currentTarget.checked)}
-          labelProps={{ class: "check" }}
-        >
-          {t("Pochettes")}
-        </CheckboxRow>
-        <CheckboxRow
-          checked={fanartPass()}
-          onChange={(e) => setFanartPass(e.currentTarget.checked)}
-          labelProps={{ class: "check" }}
-        >
-          {t("Fanart.tv · logos, bannières et arrière-plans")}
-        </CheckboxRow>
-        <CheckboxRow
-          checked={lyrics()}
-          onChange={(e) => setLyrics(e.currentTarget.checked)}
-          labelProps={{ class: "check" }}
-        >
-          {t("Paroles")}
-        </CheckboxRow>
-        <CheckboxRow
-          checked={discogs()}
-          onChange={(e) => prefs.update({ discogs: e.currentTarget.checked })}
-          labelProps={{ class: "check" }}
-        >
-          {t("Discogs · biographies des labels")}
-        </CheckboxRow>
-      </div>
+      <EnrichmentOptionsView
+        values={prefs.value()}
+        onChange={(key, checked) => prefs.update({ [key]: checked })}
+      />
+      <Show when={enrichmentActive()}>
+        <p class="notice">
+          {t(
+            "La lecture avec profil DSP peut être indisponible pendant l’enrichissement. Si elle est bloquée, attendez la fin de la tâche.",
+          )}
+        </p>
+      </Show>
       <div class="enrichment-actions">
         <ActionButton
           icon="sparkles"
@@ -258,7 +224,15 @@ export function SettingsServices() {
             launching() ||
             enrichmentActive() ||
             !targets().some((s) => !excluded().includes(s)) ||
-            ![summaries(), discography(), covers(), fanartPass(), lyrics(), discogs()].some(Boolean)
+            ![
+              summaries(),
+              discography(),
+              credits(),
+              covers(),
+              fanartPass(),
+              lyrics(),
+              discogs(),
+            ].some(Boolean)
           }
           onClick={async () => {
             if (busy() || launching() || enrichmentActive()) return;
@@ -339,6 +313,10 @@ export function SettingsServices() {
                 <div class="page-heading">
                   <strong>
                     {t("Tâche #{0}", job.task_id)} · {sourceLabel(job.source ?? "server")}
+                    <Show when={job.progress?.phase === "credits" && job.progress.total > 0}>
+                      {" · "}
+                      {t("{0} / {1} recherches traitées", job.progress!.done, job.progress!.total)}
+                    </Show>
                   </strong>
                   <Show when={job.tracking_error}>
                     <TaskRecoveryButton

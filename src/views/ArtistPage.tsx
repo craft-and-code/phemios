@@ -1,7 +1,11 @@
+import { RelationsEntry } from "../components/RelationsEntry";
 import { ArtistRelationsView } from "../components/CatalogueRelations";
 import { parseArtistRelations } from "../library/catalogue-relations";
 import { createCatalogDetail } from "../library/catalog-detail";
 import { referenceSource } from "../library/sources";
+import { ArtistHero } from "../components/ArtistHero";
+import { ArtistOverview } from "../components/ArtistOverview";
+import { PublicationSections } from "../components/PublicationSections";
 import { ArtistContributionTracks } from "../components/ArtistContributionTracks";
 import { ArtistContributions } from "../components/ArtistContributions";
 import { ReleaseTypeFilter } from "../components/ReleaseTypeFilter";
@@ -32,7 +36,7 @@ import { createToolPreferences } from "../library/tool-preferences";
 import { BiographyText } from "../components/BiographyText";
 import { MissingAlbumsStatus } from "../components/MissingAlbumsStatus";
 import { SourceBadge } from "../components/SourceBadge";
-import { t, countryName } from "../i18n";
+import { t } from "../i18n";
 import { AnnotationPanel } from "../components/AnnotationPanel";
 import { createMemo, createEffect, createSignal, on, onCleanup, For, Show } from "solid-js";
 import { PlayingBars } from "../components/PlayingBars";
@@ -89,6 +93,7 @@ export function ArtistPage(props: {
   ]);
   const linker = createBiographyLinker(() => props.artist.reference);
   const preferences = createToolPreferences();
+  const grouped = () => preferences.value().artistPublicationView === "sections";
   const [releaseCategory, setReleaseCategory] = createSignal<ReleaseCategory>();
   const catalogue = createMemo(() =>
     artistDiscography(
@@ -96,7 +101,7 @@ export function ArtistPage(props: {
       library.albums(),
       library.missing.rows(),
       preferences.value().showMissingAlbums,
-      releaseCategory(),
+      grouped() ? undefined : releaseCategory(),
     ),
   );
   const albums = () => catalogue().featured;
@@ -122,21 +127,12 @@ export function ArtistPage(props: {
       when={biography.reading()}
       fallback={
         <article class="artist-page">
-          <header
-            class="artist-hero"
-            classList={{ "has-banner": !!banner() }}
-            style={
-              banner()
-                ? {
-                    "--artist-banner": `linear-gradient(90deg,#101917aa,#11191735),url("${banner()}")`,
-                  }
-                : {}
-            }
-          >
+          <ArtistHero banner={banner()}>
             <div>
               <p class="eyebrow">{t("ARTISTE")}</p>
               <div class="detail-title">
                 <h1>{props.artist.name}</h1>
+                <RelationsEntry reference={props.artist.reference} />
                 <SourceBadge reference={props.artist.reference} />
               </div>
               <p>
@@ -153,17 +149,9 @@ export function ArtistPage(props: {
                     </>
                   )}
                 </For>
-                {props.artist.genre ? " · " : ""}
-                <Show when={props.artist.country} fallback={t("Origine inconnue")}>
-                  {(country) => (
-                    <button class="metadata-link" onClick={() => props.onCountry(country())}>
-                      {countryName(props.artist.countryCode, country())}
-                    </button>
-                  )}
-                </Show>
               </p>
             </div>
-          </header>
+          </ArtistHero>
           <div class="artist-body">
             <Show when={background()}>
               {(url) => (
@@ -177,53 +165,60 @@ export function ArtistPage(props: {
               )}
             </Show>
             <div class="page artist-content">
-              <section class="biography">
-                <h2>{t("Biographie")}</h2>
-                <BiographyLanguageNotice language={props.artist.biographyCredit?.lang} />
-                <p>
-                  <BiographyText
-                    onYear={props.onYear}
-                    linker={linker()}
-                    onGenre={(genre) => props.onGenres([genre])}
-                    reference={props.artist.reference}
-                    text={
-                      props.artist.biography || t("Aucune biographie récupérée pour cet artiste.")
-                    }
-                  />
-                  <Show when={biography.target()}>
-                    <BiographyMore
-                      busy={biography.busy()}
-                      disabled={!hasWebServices()}
-                      onOpen={() => {
-                        if (hasWebServices()) void biography.open();
-                      }}
+              <ArtistOverview
+                activity={props.artist.activity}
+                country={props.artist.country}
+                countryCode={props.artist.countryCode}
+                onCountry={props.onCountry}
+              >
+                <section class="biography">
+                  <h2>{t("Biographie")}</h2>
+                  <BiographyLanguageNotice language={props.artist.biographyCredit?.lang} />
+                  <p>
+                    <BiographyText
+                      onYear={props.onYear}
+                      linker={linker()}
+                      onGenre={(genre) => props.onGenres([genre])}
+                      reference={props.artist.reference}
+                      text={
+                        props.artist.biography || t("Aucune biographie récupérée pour cet artiste.")
+                      }
                     />
+                    <Show when={biography.target()}>
+                      <BiographyMore
+                        busy={biography.busy()}
+                        disabled={!hasWebServices()}
+                        onOpen={() => {
+                          if (hasWebServices()) void biography.open();
+                        }}
+                      />
+                    </Show>
+                  </p>
+                  <Show when={props.artist.biographyCredit}>
+                    {(credit) => (
+                      <small>
+                        <Show when={sourceLink(credit().url)} fallback={credit().url}>
+                          {(url) => (
+                            <a href={url()} target="_blank" rel="noreferrer">
+                              {t("Source de la biographie")}{" "}
+                            </a>
+                          )}
+                        </Show>{" "}
+                        · {credit().lang} · {credit().licence}
+                      </small>
+                    )}
                   </Show>
-                </p>
-                <Show when={props.artist.biographyCredit}>
-                  {(credit) => (
-                    <small>
-                      <Show when={sourceLink(credit().url)} fallback={credit().url}>
-                        {(url) => (
-                          <a href={url()} target="_blank" rel="noreferrer">
-                            {t("Source de la biographie")}{" "}
-                          </a>
-                        )}
-                      </Show>{" "}
-                      · {credit().lang} · {credit().licence}
-                    </small>
-                  )}
-                </Show>
 
-                <Feedback error message={biography.error()} onClose={biography.clearError} />
-                <Show when={library.demo}>
-                  <small>{t("Texte fictif pour l’aperçu.")}</small>
+                  <Feedback error message={biography.error()} onClose={biography.clearError} />
+                  <Show when={library.demo}>
+                    <small>{t("Texte fictif pour l’aperçu.")}</small>
+                  </Show>
+                </section>
+                <Feedback error message={relations.error()} />
+                <Show when={relations.current()}>
+                  {(data) => <ArtistRelationsView relations={data()} />}
                 </Show>
-              </section>
-              <Feedback error message={relations.error()} />
-              <Show when={relations.current()}>
-                {(data) => <ArtistRelationsView relations={data()} />}
-              </Show>
+              </ArtistOverview>
               <Show
                 when={
                   library.player.current()?.album?.artist === props.artist.reference &&
@@ -246,18 +241,28 @@ export function ArtistPage(props: {
                     <AlbumCount value={catalogue().selected.length} /> {t("dans la sélection")}
                   </span>
                 </div>
-                <ReleaseTypeFilter
-                  albums={albums()}
-                  value={releaseCategory()}
-                  onChange={setReleaseCategory}
-                />
+                <Show when={!grouped()}>
+                  <ReleaseTypeFilter
+                    albums={albums()}
+                    value={releaseCategory()}
+                    onChange={setReleaseCategory}
+                  />
+                </Show>
                 <Show when={catalogue().editions.length || catalogue().missing.length}>
-                  <AlbumGrid
-                    compact={props.compact}
+                  <PublicationSections
+                    grouped={grouped()}
                     albums={catalogue().editions}
                     missing={catalogue().missing}
-                    chronological
-                  />
+                  >
+                    {(rows, missing) => (
+                      <AlbumGrid
+                        compact={props.compact}
+                        albums={rows}
+                        missing={missing}
+                        chronological
+                      />
+                    )}
+                  </PublicationSections>
                 </Show>
                 <Show when={catalogue().showMissing}>
                   <MissingAlbumsStatus artist={props.artist.reference} />
@@ -284,22 +289,28 @@ export function ArtistPage(props: {
                 filters={
                   catalogue().credited &&
                   albums().length > 0 && (
-                    <ReleaseTypeFilter
-                      albums={albums()}
-                      value={releaseCategory()}
-                      onChange={setReleaseCategory}
-                    />
+                    <Show when={!grouped()}>
+                      <ReleaseTypeFilter
+                        albums={albums()}
+                        value={releaseCategory()}
+                        onChange={setReleaseCategory}
+                      />
+                    </Show>
                   )
                 }
               >
                 {(rows, heading, details) => (
-                  <AlbumGrid
-                    compact={props.compact}
-                    albums={rows}
-                    heading={heading}
-                    details={details}
-                    chronological
-                  />
+                  <PublicationSections grouped={grouped() && !!heading} albums={rows}>
+                    {(editions) => (
+                      <AlbumGrid
+                        compact={props.compact}
+                        albums={editions}
+                        heading={heading}
+                        details={details}
+                        chronological
+                      />
+                    )}
+                  </PublicationSections>
                 )}
               </ArtistContributions>
               <Show when={props.artist.relations?.length}>

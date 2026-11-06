@@ -157,3 +157,17 @@ it("keeps each pinned collection independent from Albums and the collection mana
     dispose();
   });
 });
+
+it("starts Genres with both rails hidden and retains a deliberate year selection", () => {
+  createRoot((dispose) => {
+    const [section, setSection] = createSignal<Section>("genres");
+    const filters = createScopedFilters(section, () => [1980, 2025]);
+    expect(filters.value().mode).toBe("none");
+    filters.set({ ...filters.value(), mode: "years", years: [2000, 2010] });
+    setSection("albums");
+    setSection("genres");
+    expect(filters.value().mode).toBe("years");
+    expect(filters.value().years).toEqual([2000, 2010]);
+    dispose();
+  });
+});

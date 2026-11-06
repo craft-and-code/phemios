@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, waitFor, within } from "storybook/test";
-import { For } from "solid-js";
+import { expect, waitFor } from "storybook/test";
+import { M3UGallery } from "../../../src/components/M3UGallery";
 import { PlaylistArtwork } from "../../../src/components/PlaylistArtwork";
 const covers = ["#2c755f", "#875e94", "#b18a48", "#4b6e9a"].map(
   (fill, index) =>
@@ -24,21 +24,18 @@ type Story = StoryObj<typeof meta>;
 function gallery(width: string) {
   return (
     <div class="component-frame" style={{ width, "max-width": "100%", padding: "16px" }}>
-      <ul class="m3u-library">
-        <For each={examples}>
-          {(row) => (
-            <li>
-              <button aria-pressed="false">
-                <PlaylistArtwork covers={row.covers} />
-                <span class="m3u-row-name">
-                  <strong>{row.name}</strong>
-                  <small>/music/library/selection.m3u8</small>
-                </span>
-              </button>
-            </li>
-          )}
-        </For>
-      </ul>
+      <M3UGallery
+        rows={examples.map((row, n) => ({
+          id: String(n),
+          name: row.name,
+          path: "/music/library/selection.m3u8",
+          track_count: null,
+        }))}
+        source="Bibliothèque locale"
+        covers={(row) => examples[Number(row.id)]!.covers}
+        actions={() => null}
+        onOpen={() => {}}
+      />
     </div>
   );
 }
@@ -50,14 +47,14 @@ async function check(canvasElement: HTMLElement) {
       ),
     ).toBe(true);
   });
-  const buttons = within(canvasElement).getAllByRole("button");
+  const buttons = [...canvasElement.querySelectorAll(".m3u-picture-button")];
   const roots = [...canvasElement.querySelectorAll(".playlist-artwork")];
   expect(roots).toHaveLength(6);
   roots.forEach((root, index) => {
     const rect = root.getBoundingClientRect(),
       button = buttons[index]!.getBoundingClientRect();
-    expect(rect.width).toBe(48);
-    expect(rect.height).toBe(48);
+    expect(rect.width).toBeGreaterThan(150);
+    expect(Math.abs(rect.height - rect.width)).toBeLessThan(1);
     expect(rect.left).toBeGreaterThanOrEqual(button.left);
     expect(rect.right).toBeLessThanOrEqual(button.right);
     expect(Math.abs((rect.top + rect.bottom - button.top - button.bottom) / 2)).toBeLessThan(1);
@@ -73,19 +70,31 @@ async function check(canvasElement: HTMLElement) {
     [...roots[index]!.querySelectorAll(".playlist-artwork-tile")].map((el) =>
       el.getBoundingClientRect(),
     );
-  expect(tiles(0)[0]!.width).toBe(48);
-  expect(tiles(1).map((r) => [r.width, r.height])).toEqual([
-    [24, 48],
-    [24, 48],
-  ]);
-  expect(tiles(2).map((r) => [r.width, r.height])).toEqual([
-    [24, 48],
-    [24, 24],
-    [24, 24],
-  ]);
-  expect(tiles(3).map((r) => [r.width, r.height])).toEqual(
-    Array.from({ length: 4 }, () => [24, 24]),
-  );
+  const size = roots[0]!.getBoundingClientRect().width;
+  expect(Math.abs(tiles(0)[0]!.width - size)).toBeLessThan(1);
+  for (const [index, proportions] of [
+    [
+      1,
+      [
+        [0.5, 1],
+        [0.5, 1],
+      ],
+    ],
+    [
+      2,
+      [
+        [0.5, 1],
+        [0.5, 0.5],
+        [0.5, 0.5],
+      ],
+    ],
+    [3, Array.from({ length: 4 }, () => [0.5, 0.5])],
+  ] as const) {
+    tiles(index).forEach((tile, n) => {
+      expect(Math.abs(tile.width - size * proportions[n]![0]!)).toBeLessThan(1);
+      expect(Math.abs(tile.height - size * proportions[n]![1]!)).toBeLessThan(1);
+    });
+  }
   expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   canvasElement.dataset.playlistArtworkChecked = "passed";
 }

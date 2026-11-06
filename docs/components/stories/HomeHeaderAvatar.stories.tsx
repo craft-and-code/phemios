@@ -20,7 +20,7 @@ const meta = {
           <a class="wordmark" href="#/home">
             <BrandWordmark />
           </a>
-          <CatalogSearch section="home" value="" onInput={() => {}} />
+          <CatalogSearch value="" onInput={() => {}} />
           <a class="server-button settings-button" href="#/settings" aria-label="Paramètres">
             <Icon name="gear" />
           </a>

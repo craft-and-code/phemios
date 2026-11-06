@@ -1,4 +1,5 @@
-import { Show } from "solid-js";
+import { Icon } from "./Icon";
+import { Show, createMemo, createSignal } from "solid-js";
 import type { PodcastDirectory, PodcastShow } from "../podcasts/directory";
 import { ActionButton } from "./ActionButton";
 import { ChoiceSelect } from "./ChoiceSelect";
@@ -20,8 +21,18 @@ export function PodcastDirectoryView(props: {
   onTerm: (term: string) => void;
   onSearch: () => void;
   onRefresh: () => void;
+  onReload?: (() => void) | undefined;
   onChoose: (show: PodcastShow) => void;
 }) {
+  const [order, setOrder] = createSignal("provider");
+  const items = createMemo(() => {
+    const rows = [...(props.data?.items ?? [])];
+    return order() === "reverse"
+      ? rows.reverse()
+      : order() === "alphabet"
+        ? rows.sort((a, b) => a.title.localeCompare(b.title))
+        : rows;
+  });
   return (
     <section class="podcast-discovery" aria-label={t("Découvrir des podcasts")}>
       <form
@@ -62,14 +73,16 @@ export function PodcastDirectoryView(props: {
         >
           {t("Rechercher")}
         </ActionButton>
-        <ActionButton
-          type="button"
-          icon="refresh"
-          disabled={!props.available || props.busy || props.subscribing}
-          onClick={props.onRefresh}
-        >
-          {t("Classement populaire")}
-        </ActionButton>
+        <Show when={props.data?.term}>
+          <ActionButton
+            type="button"
+            icon="back"
+            disabled={!props.available || props.busy || props.subscribing}
+            onClick={props.onRefresh}
+          >
+            {t("Retour au classement")}
+          </ActionButton>
+        </Show>
       </form>
       <p class="muted">
         {t(
@@ -108,7 +121,18 @@ export function PodcastDirectoryView(props: {
               <h2 tabIndex={-1}>
                 {data().term ? t("Résultats de recherche") : t("Podcasts populaires")}
               </h2>
-              <span class="muted">{t("{0} résultat(s)", data().items.length)}</span>
+              <div class="podcast-preview-actions">
+                <span class="muted">{t("{0} résultat(s)", data().items.length)}</span>
+                <button
+                  class="icon-button"
+                  aria-label={t("Actualiser les podcasts")}
+                  title={t("Actualiser les podcasts")}
+                  disabled={props.busy || props.subscribing || !props.available}
+                  onClick={() => (props.onReload ? props.onReload() : props.onRefresh())}
+                >
+                  <Icon name="refresh" />
+                </button>
+              </div>
             </div>
             <Show when={data().skipped}>
               <p class="notice">
@@ -118,8 +142,31 @@ export function PodcastDirectoryView(props: {
             <Show when={!data().items.length}>
               <p>{t("Aucun podcast trouvé.")}</p>
             </Show>
+            <label class="podcast-directory-order">
+              {t("Tri des podcasts")}
+              <ChoiceSelect
+                label={t("Tri des podcasts")}
+                value={order()}
+                onChange={setOrder}
+                options={[
+                  {
+                    value: "provider",
+                    label: data().term ? t("Ordre du fournisseur") : t("Classement Apple"),
+                  },
+                  { value: "reverse", label: t("Ordre inverse des résultats") },
+                  { value: "alphabet", label: t("Ordre alphabétique") },
+                ]}
+              />
+            </label>
+            <Show when={!data().term && order() === "reverse"}>
+              <p class="muted">
+                {t(
+                  "L’ordre inverse concerne uniquement le classement reçu, pas les podcasts les moins populaires du catalogue.",
+                )}
+              </p>
+            </Show>
             <PodcastGallery
-              items={data().items}
+              items={items()}
               selected={props.selected}
               disabled={!props.available || props.busy || props.subscribing}
               sourceLinks

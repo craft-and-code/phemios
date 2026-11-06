@@ -38,9 +38,9 @@ export function SettingsPage(props: {
   });
   const tabs = [
     { icon: "library", id: "libraries", label: t("Bibliothèques") },
+    { icon: "globe", id: "services", label: t("Sources externes") },
     { icon: "users", id: "accounts", label: t("Comptes") },
     { icon: "lock", id: "parental", label: t("Contrôle parental") },
-    { icon: "globe", id: "services", label: t("Sources externes") },
     { icon: "terminal", id: "aede", label: "Aède" },
     { icon: "play", id: "playback", label: t("Lecture") },
     { icon: "excluded-tracks", id: "excluded-tracks", label: t("Titres exclus") },

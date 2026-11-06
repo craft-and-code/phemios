@@ -14,12 +14,21 @@ export interface Job {
   status: "queued" | "running" | "completed" | "failed" | "cancelled";
   kind?: string;
   release?: string;
+  reference?: string;
   task_kind?: string;
   result?: { exit_code: number; stdout: string; stderr: string; output_truncated: boolean };
   partial_result?: Job["result"];
   error?: { message: string };
   tracking_error?: string;
   progress?: FeatureProgress;
+}
+function validJobReference(value: unknown, source: SourceId): boolean {
+  return (
+    value === undefined ||
+    (typeof value === "string" &&
+      /^(track|release):.+$/.test(value) &&
+      referenceSource(value) === source)
+  );
 }
 /** Activity is sourced from confirmed tasks, not a timer pretending to measure progress. */
 export function activeReleaseJob(jobs: readonly Job[], release: string): Job | undefined {
@@ -105,6 +114,7 @@ export function createJobs(
         if (!current()) continue;
         if (
           !validFeatureProgress(result.progress) ||
+          !validJobReference(result.reference, source) ||
           result.task_id !== job.task_id ||
           !["queued", "running", "completed", "failed", "cancelled"].includes(result.status)
         )
@@ -112,7 +122,7 @@ export function createJobs(
         setJobs((rows) =>
           rows.map((row) => {
             if (row.task_id !== result.task_id || row.source !== job.source) return row;
-            tracked = { ...row, ...result };
+            tracked = { ...row, ...result, source };
             if (!result.partial_result) delete tracked.partial_result;
             return tracked;
           }),
@@ -138,7 +148,7 @@ export function createJobs(
     else timer = undefined;
   }
   function track(
-    result: { task_id: number; status?: Job["status"] },
+    result: { task_id: number; status?: Job["status"]; reference?: string },
     kind: string,
     source: SourceId,
     release?: string,
@@ -154,6 +164,7 @@ export function createJobs(
         kind,
         source,
         ...(release ? { release } : {}),
+        ...(result.reference ? { reference: result.reference } : {}),
       },
     ]);
     if (timer === undefined) timer = window.setTimeout(() => void poll(), 300);
@@ -197,6 +208,7 @@ export function createJobs(
           (row) =>
             !row ||
             !validFeatureProgress(row.progress) ||
+            !validJobReference(row.reference, source) ||
             !Number.isSafeInteger(row.task_id) ||
             row.task_id <= 0 ||
             !["queued", "running", "completed", "failed", "cancelled"].includes(row.status),
@@ -377,6 +389,43 @@ export function createJobs(
       setEnrichmentPending(false);
     }
   }
+  async function enrichCredits(reference: string) {
+    const source = referenceSource(reference),
+      context = capture(source),
+      owner = context.owner;
+    if (owner?.account.role !== "admin") throw new Error(t("Droits administrateur nécessaires."));
+    if (
+      enrichmentPending() ||
+      hasActiveEnrichment(jobs().filter((row) => (row.source ?? "server") === source))
+    )
+      throw new Error(t("Un enrichissement est déjà en cours sur cette bibliothèque."));
+    setEnrichmentPending(true);
+    try {
+      const info = await requestAede<{ capabilities?: string[] }>(
+        "/api/v1/status",
+        {},
+        "GET",
+        null,
+        source,
+        owner,
+      );
+      if (!context.current()) throw new Error(t("Session invalide."));
+      if (!info.capabilities?.includes("targeted_music_credits"))
+        throw new Error(t("Mettez à jour puis redémarrez Aède pour enrichir cette sélection."));
+      const result = await requestAede<{ task_id: number; status: "queued" }>(
+        "/api/admin/v1/fetch",
+        {},
+        "POST",
+        { reference, credits: true, yes: true },
+        source,
+        owner,
+      );
+      if (!context.current()) throw new Error(t("Session invalide."));
+      track({ ...result, reference }, "fetch", source);
+    } finally {
+      setEnrichmentPending(false);
+    }
+  }
   async function cancel(id: number, source: SourceId = "server") {
     const context = capture(source);
     if (!context.current()) throw new Error(t("Session invalide."));
@@ -420,6 +469,7 @@ export function createJobs(
     track,
     restore,
     enrich,
+    enrichCredits,
     enrichmentPending,
     features,
     generate: generations.start,

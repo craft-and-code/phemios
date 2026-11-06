@@ -8,7 +8,7 @@ export type RuleNode =
   | { kind: "and" | "or"; children: RuleNode[] }
   | { kind: "not"; child: RuleNode }
   | { kind: "term"; field: string; operator: string; value?: string; low?: string; high?: string }
-  | { kind: "browse"; filters: Record<string, unknown> };
+  | { kind: "browse"; filters: Record<string, unknown>; criteria?: RuleNode | null };
 export interface RuleDocument {
   version: 1;
   root: RuleNode;
@@ -54,7 +54,13 @@ function node(value: unknown, depth = 0, count = { remaining: 256 }): value is R
         [n.value, n.low, n.high].every((v) => v === undefined || typeof v === "string")
       );
     case "browse":
-      return !!n.filters && typeof n.filters === "object" && !Array.isArray(n.filters);
+      return (
+        depth === 0 &&
+        !!n.filters &&
+        typeof n.filters === "object" &&
+        !Array.isArray(n.filters) &&
+        (n.criteria == null || node(n.criteria, depth + 1, count))
+      );
     default:
       return false;
   }

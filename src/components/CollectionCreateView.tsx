@@ -1,3 +1,4 @@
+import { ChoiceSelect } from "./ChoiceSelect";
 import { Show } from "solid-js";
 import { t } from "../i18n";
 import { CollectionFreezeToggle } from "./CollectionFreezeToggle";
@@ -16,6 +17,11 @@ export function CollectionCreateView(props: {
   onClose: () => void;
   onSave: () => void;
   onClearError: () => void;
+  resultScope?: {
+    value: string;
+    options: readonly { value: string; label: string }[];
+    onChange: (value: string) => void;
+  };
 }) {
   return (
     <form
@@ -51,6 +57,20 @@ export function CollectionCreateView(props: {
           onInput={(event) => props.onName(event.currentTarget.value)}
         />
       </label>
+      <Show when={props.resultScope}>
+        {(scope) => (
+          <label>
+            {t("Résultats à inclure")}
+            <ChoiceSelect
+              label={t("Résultats à inclure")}
+              value={scope().value}
+              options={scope().options}
+              onChange={scope().onChange}
+              disabled={props.busy}
+            />
+          </label>
+        )}
+      </Show>
       <CollectionFreezeToggle
         checked={props.freeze}
         disabled={props.busy}

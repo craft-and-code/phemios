@@ -41,6 +41,11 @@ export const Paged: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     expect(canvas.getAllByRole("listitem")).toHaveLength(25);
+    const controls = canvas.getByRole("navigation", { name: t("Pagination") });
+    const host = canvasElement.querySelector(".podcast-episode-results")!;
+    expect(
+      host.getBoundingClientRect().bottom - controls.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(20);
     const first = canvasElement.querySelector(".podcast-episode-actions")!;
     const buttons = first.querySelectorAll("button");
     expect(
@@ -54,5 +59,6 @@ export const Paged: Story = {
     await userEvent.click(canvas.getByRole("button", { name: t("Suivant") }));
     expect(canvas.getAllByRole("listitem")).toHaveLength(13);
     expect(canvas.getByRole("button", { name: t("Suivant") })).toBeDisabled();
+    canvasElement.dataset.podcastEpisodesChecked = "passed";
   },
 };

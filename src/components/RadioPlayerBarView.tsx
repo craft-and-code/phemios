@@ -45,7 +45,7 @@ export function RadioPlayerBarView(props: {
       </div>
       <Feedback
         error
-        class="radio-playback-feedback"
+        class="playback-feedback"
         message={props.error}
         durationMs={5000}
         pauseOnInteraction={false}

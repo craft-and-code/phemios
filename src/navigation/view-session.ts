@@ -8,6 +8,9 @@ import type { FilterScope } from "./scoped-filters";
 
 /** Presentation values only: no account data, selected entities, drafts or pending operations. */
 export interface ViewControls {
+  searchKind: "all" | import("../library/global-search").SearchKind;
+  searchSource: "all" | "local" | "server";
+  searchExternal: boolean;
   catalogReverse: Partial<Record<FilterScope, boolean>>;
   labelsSort: "name" | "albums";
   labelsDescending: boolean;
@@ -17,6 +20,7 @@ export interface ViewControls {
   favouritesCompact: boolean;
   favouritesFlow: boolean;
   collectionsReverse: boolean;
+  collectionsCompact: boolean;
   ratedKind: PersonalKind;
   ratedReverse: boolean;
   ratedCompact: boolean;
@@ -29,7 +33,7 @@ export interface ViewControls {
   encyclopediaMode: "reference" | "search" | "saved";
   encyclopediaLanguage: Language;
   encyclopediaCategory: string;
-  relationsMode: "artist" | "album";
+  relationsMode: "summary" | "map";
   m3uKind: M3UKind;
   playbackQueue: boolean;
   ordinaryLyrics: boolean;
@@ -39,6 +43,9 @@ export interface ViewControls {
 /** One App owns this memory; leaving a page retains choices, closing the App discards them. */
 export function createViewSession() {
   const [values, setValues] = createSignal<ViewControls>({
+    searchKind: "all",
+    searchSource: "all",
+    searchExternal: false,
     catalogReverse: {},
     labelsSort: "name",
     labelsDescending: false,
@@ -48,6 +55,7 @@ export function createViewSession() {
     favouritesCompact: false,
     favouritesFlow: false,
     collectionsReverse: false,
+    collectionsCompact: false,
     ratedKind: "all",
     ratedReverse: false,
     ratedCompact: false,
@@ -60,7 +68,7 @@ export function createViewSession() {
     encyclopediaMode: "reference",
     encyclopediaLanguage: locale(),
     encyclopediaCategory: "",
-    relationsMode: "artist",
+    relationsMode: "summary",
     m3uKind: "files",
     playbackQueue: false,
     ordinaryLyrics: true,

@@ -1,3 +1,7 @@
+import { RelationsEntry } from "../components/RelationsEntry";
+import { AlbumEditionDetails } from "../components/AlbumEditionDetails";
+import { AlbumFormatBadges } from "../components/AlbumFormatBadges";
+import { AlbumStorage } from "../components/AlbumStorage";
 import { AlbumDiscFilter } from "../components/AlbumDiscFilter";
 import { readPlaybackReference } from "../library/album-visibility";
 import { ListenLaterButton } from "../components/ListenLaterButton";
@@ -27,7 +31,8 @@ import { Artwork } from "../components/Artwork";
 import { JobControls } from "../components/JobControls";
 import { M3UExport } from "../components/M3UExport";
 import { useLibrary } from "../library/context";
-import { albumTracks, discGroups } from "../library/album-tracks";
+import { readAlbumDetail } from "../library/album-metadata";
+import { albumTrackDetails, discGroups } from "../library/album-tracks";
 import type { Album } from "../library/types";
 /** Read/edit current-account annotations; save failure never discards the draft. */
 export function AlbumPage(props: {
@@ -40,17 +45,23 @@ export function AlbumPage(props: {
   const [enlarged, setEnlarged] = createSignal(false);
   const [m3uStatus, setM3uStatus] = createSignal({ message: "", failed: false });
   const artist = () => library.artists().find((item) => item.reference === props.album.artist);
+  const albumRead = createCatalogDetail(
+    () => props.album.reference,
+    () => library.sessionFor(props.album.reference),
+    readAlbumDetail,
+  );
   const trackRead = createCatalogDetail(
     () => props.album.reference,
     () => library.sessionFor(props.album.reference),
-    (reference, owner, admission) => albumTracks(reference, { owner, current: admission.current }),
+    (reference, owner, admission) =>
+      albumTrackDetails(reference, { owner, current: admission.current }),
   );
   const visibilityRead = createCatalogDetail(
     () => props.album.reference,
     () => library.sessionFor(props.album.reference),
     (reference, owner) => supportsAlbumVisibility(reference, owner),
   );
-  const tracks = trackRead.current;
+  const tracks = () => trackRead.current()?.tracks;
   const [lyricFeedbackHost, setLyricFeedbackHost] = createSignal<HTMLElement>();
   const lyrics = library.albumLyrics;
   createEffect(() => {
@@ -136,9 +147,10 @@ export function AlbumPage(props: {
           </div>
           <div class="detail-title">
             <h1>{props.album.title}</h1>
+            <RelationsEntry reference={props.album.reference} />
             <SourceBadge reference={props.album.reference} />
           </div>
-          <p>
+          <p class="album-edition-line">
             <Show when={artist()} fallback={t("Artistes divers")}>
               {(row) => (
                 <a
@@ -159,10 +171,14 @@ export function AlbumPage(props: {
                 {props.album.year}
               </button>
             </Show>
+            <AlbumFormatBadges formats={props.album.audioFormats} />
           </p>
           <AlbumMetadata
             album={props.album}
             artist={artist()}
+            detail={albumRead.current()}
+            detailLoading={albumRead.loading()}
+            detailError={albumRead.error()}
             onGenres={props.onGenres}
             onCountry={props.onCountry}
           />
@@ -180,6 +196,7 @@ export function AlbumPage(props: {
       </div>
       <AnnotationPanel reference={props.album.reference} kind="album" />
       <AlbumDspSettings reference={props.album.reference} />
+      <AlbumEditionDetails reference={props.album.reference} detail={albumRead.current()} />
       <section>
         <div class="section-heading">
           <div class="album-track-summary">
@@ -194,6 +211,9 @@ export function AlbumPage(props: {
                 }
                 tracks={visibleDiscs().flatMap((disc) => disc.tracks.map((row) => row.track))}
               />
+            </Show>
+            <Show when={!trackRead.loading() && !trackRead.error() && tracks()?.length}>
+              <AlbumStorage storage={trackRead.current()?.storage} disc={selectedDisc()} />
             </Show>
           </div>
           <div class="detail-export-actions">

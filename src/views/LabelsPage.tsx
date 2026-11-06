@@ -1,3 +1,4 @@
+import { AlbumCardView } from "../components/AlbumCardView";
 import { useViewSession } from "../navigation/ViewSession";
 import { LabelLogo } from "../components/LabelLogo";
 import { Feedback } from "../components/Feedback";
@@ -153,7 +154,7 @@ export function LabelsPage(props: { query: string }) {
       <Show when={pages.loading}>
         <PageLoader />
       </Show>
-      <div class="label-grid">
+      <div class="album-grid">
         <For each={current()}>
           {(page) => (
             <>
@@ -166,26 +167,25 @@ export function LabelsPage(props: { query: string }) {
               </Show>
               <For each={page.items}>
                 {(label) => (
-                  <div class="label-row">
-                    <a class="label-link" href={`#/label/${encodeURIComponent(label.reference)}`}>
-                      <LabelLogo
-                        reference={label.reference}
-                        name={label.name}
-                        available={label.logo}
-                      />
-                      <strong title={label.name}>{label.name}</strong>
-                      <small>
-                        <AlbumCount value={label.releaseCount} />
-                      </small>
-                      <SourceBadge reference={label.reference} />
-                    </a>
-                    <CoverPlay
-                      reference={label.reference}
-                      title={label.name}
-                      class="label-play"
-                      append
-                    />
-                  </div>
+                  <AlbumCardView
+                    reference={label.reference}
+                    href={`#/label/${encodeURIComponent(label.reference)}`}
+                    title={label.name}
+                    year=""
+                    rating={<AlbumCount value={label.releaseCount} />}
+                    source={<SourceBadge reference={label.reference} />}
+                    artwork={
+                      <div class="artwork real-art label-card-artwork">
+                        <LabelLogo
+                          reference={label.reference}
+                          name={label.name}
+                          available={label.logo}
+                          large
+                        />
+                      </div>
+                    }
+                    actions={<CoverPlay reference={label.reference} title={label.name} append />}
+                  />
                 )}
               </For>
             </>

@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   collectionSummary,
+  readCollectionSummary,
   createManualCollection,
   editCollectionContent,
   collectionMembers,
@@ -197,4 +198,29 @@ it("refuses rule edits on unsupported engines and does not acknowledge retired r
   expect(
     await editCollectionDefinition(manual, "Renamed", undefined, "local", owner, () => current),
   ).toBeUndefined();
+});
+
+// Exact lookup must not depend on the first fifty rows of the Collections manager.
+it("resolves an exact collection and retires responses before validating or opening them", async () => {
+  vi.mocked(requestAede).mockResolvedValueOnce(manual);
+  expect(await readCollectionSummary(manual.id, "server", owner, () => true)).toEqual(manual);
+  expect(requestAede).toHaveBeenCalledWith(
+    "/api/me/v1/collection",
+    { id: manual.id },
+    "GET",
+    null,
+    "server",
+    owner,
+  );
+  vi.mocked(requestAede).mockResolvedValueOnce({ ...manual, id: `collection-${"c".repeat(64)}` });
+  await expect(readCollectionSummary(manual.id, "server", owner, () => true)).rejects.toThrow();
+  let current = true;
+  vi.mocked(requestAede).mockImplementationOnce(async () => {
+    current = false;
+    return null;
+  });
+  expect(await readCollectionSummary(manual.id, "server", owner, () => current)).toBeUndefined();
+  vi.mocked(requestAede).mockClear();
+  expect(await readCollectionSummary(manual.id, "server", owner, () => false)).toBeUndefined();
+  expect(requestAede).not.toHaveBeenCalled();
 });

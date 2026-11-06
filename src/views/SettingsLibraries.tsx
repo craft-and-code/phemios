@@ -1,3 +1,4 @@
+import { ArtistPublicationChoice } from "../components/ArtistPublicationChoice";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { ExcludedFolders } from "../components/ExcludedFolders";
 import { Icon } from "../components/Icon";
@@ -101,6 +102,10 @@ export function SettingsLibraries() {
       </Show>
       <div class="settings-card">
         <h2>{t("Affichage de la bibliothèque")}</h2>
+        <ArtistPublicationChoice
+          value={prefs.value().artistPublicationView}
+          onChange={(artistPublicationView) => prefs.update({ artistPublicationView })}
+        />
         <p>{t("Taille générale des pochettes")}</p>
         <CoverSize
           value={prefs.value().coverSize}

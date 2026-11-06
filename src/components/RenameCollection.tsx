@@ -12,6 +12,7 @@ export function RenameCollection(props: {
   name: string;
   children?: JSX.Element;
   mode?: JSX.Element;
+  actions?: JSX.Element;
   onEdit?: (() => void) | undefined;
   onRenamed: (name: string) => void;
 }) {
@@ -89,35 +90,40 @@ export function RenameCollection(props: {
         </form>
       </Show>
       {props.children}
-      <Show when={!editing()}>
-        <button
-          class="icon-button quiet"
-          aria-label={
-            props.onEdit
-              ? t("Modifier la collection {0}", props.name)
-              : t("Renommer {0}", props.name)
-          }
-          title={
-            props.onEdit ? t("Modifier la collection {0}", props.name) : t("Renommer la collection")
-          }
-          disabled={!writable()}
-          onClick={() => {
-            if (props.onEdit) {
-              props.onEdit();
-              return;
+      <div class="collection-name-actions">
+        <Show when={!editing()}>
+          <button
+            class="icon-button quiet collection-edit"
+            aria-label={
+              props.onEdit
+                ? t("Modifier la collection {0}", props.name)
+                : t("Renommer {0}", props.name)
             }
-            setName(props.name);
-            setError("");
-            setEditing(true);
-            queueMicrotask(() => {
-              input?.focus();
-              input?.select();
-            });
-          }}
-        >
-          <Icon name="edit" />
-        </button>
-      </Show>
+            title={
+              props.onEdit
+                ? t("Modifier la collection {0}", props.name)
+                : t("Renommer la collection")
+            }
+            disabled={!writable()}
+            onClick={() => {
+              if (props.onEdit) {
+                props.onEdit();
+                return;
+              }
+              setName(props.name);
+              setError("");
+              setEditing(true);
+              queueMicrotask(() => {
+                input?.focus();
+                input?.select();
+              });
+            }}
+          >
+            <Icon name="edit" />
+          </button>
+        </Show>
+        {props.actions}
+      </div>
       <Show when={error()}>
         <Feedback error message={error()} onClose={() => setError("")} />
       </Show>

@@ -175,11 +175,15 @@ function Scenario(props: {
                       }
                     : feed()
                 }
-                compact={!preview()}
                 subscribed={feeds().some((r) => r.url === feed().url)}
                 canSubscribe={!props.readOnly}
                 busy={reader.busy() === "subscribe"}
                 onSubscribe={() => void reader.subscribe(feed())}
+                onUnsubscribe={() => {
+                  setFeeds((rows) => rows.filter((row) => row.url !== feed().url));
+                  select(feeds()[0]?.url ?? "");
+                  setFocused(false);
+                }}
                 actions={
                   <Show when={!preview()}>
                     <RefreshButton
@@ -189,16 +193,6 @@ function Scenario(props: {
                       onCancel={reader.cancel}
                       onRefresh={() => reader.load(feed().url, "refresh", feed().image)}
                     />
-                    <button
-                      class="icon-button quiet icon-close"
-                      aria-label={t("Se désabonner")}
-                      onClick={() => {
-                        setFeeds((rows) => rows.filter((row) => row.url !== feed().url));
-                        select(feeds()[0]?.url ?? "");
-                      }}
-                    >
-                      <Icon name="close" />
-                    </button>
                   </Show>
                 }
               >
@@ -273,9 +267,17 @@ export const Exploration: Story = {
       const box = art.getBoundingClientRect();
       expect(Math.abs(box.width - box.height)).toBeLessThan(1);
     }
+    const subscribeBox = within(preview)
+      .getByRole("button", { name: t("S’abonner") })
+      .getBoundingClientRect();
     await userEvent.click(within(preview).getByRole("button", { name: t("S’abonner") }));
     await waitFor(() => expect(c.getByLabelText("Saves")).toHaveTextContent("1"));
-    expect(canvasElement.querySelector(".podcast-preview-heading")).toBeNull();
+    const unsubscribe = c.getByRole("button", { name: t("Se désabonner") });
+    const unsubscribeBox = unsubscribe.getBoundingClientRect();
+    expect(Math.abs(unsubscribeBox.left - subscribeBox.left)).toBeLessThan(1);
+    expect(Math.abs(unsubscribeBox.top - subscribeBox.top)).toBeLessThan(1);
+    expect(unsubscribe.closest(".podcast-preview-text")).not.toBeNull();
+    expect(canvasElement.querySelector(".podcast-preview-heading")).not.toBeNull();
     expect(c.getByLabelText("Reads")).toHaveTextContent("1");
     expect(c.getByLabelText("Saves")).toHaveTextContent("1");
     await userEvent.click(c.getByRole("button", { name: t("Retour aux podcasts") }));
@@ -312,8 +314,28 @@ export const DirectoryPaging: Story = {
     const c = within(canvasElement);
     await userEvent.click(c.getByRole("button", { name: t("Découvrir") }));
     const directory = c.getByRole("region", { name: t("Découvrir des podcasts") });
-    await userEvent.click(within(directory).getByRole("button", { name: t("Suivant") }));
-    expect(directory.querySelectorAll(".podcast-directory-card")).toHaveLength(2);
+    expect(directory.querySelectorAll(".podcast-directory-card")).toHaveLength(14);
+    expect(within(directory).queryByRole("button", { name: t("Suivant") })).toBeNull();
+    expect(
+      within(directory).getByRole("combobox", { name: t("Pays du catalogue podcasts") }),
+    ).toHaveTextContent("France");
+    expect(c.getByLabelText("Reads")).toHaveTextContent("0");
+    expect(within(directory).queryByRole("button", { name: t("Classement populaire") })).toBeNull();
+    await userEvent.click(within(directory).getByRole("combobox", { name: t("Tri des podcasts") }));
+    await userEvent.click(
+      within(document.body).getByRole("option", { name: t("Ordre inverse des résultats") }),
+    );
+    expect(directory.querySelector(".podcast-directory-choice")).toHaveAttribute(
+      "aria-label",
+      t("Consulter {0}", shows[13]!.title),
+    );
+    expect(
+      within(directory).getByText(
+        t(
+          "L’ordre inverse concerne uniquement le classement reçu, pas les podcasts les moins populaires du catalogue.",
+        ),
+      ),
+    ).toBeVisible();
     await userEvent.type(within(directory).getByRole("searchbox"), shows[0]!.title);
     await userEvent.click(within(directory).getByRole("button", { name: t("Rechercher") }));
     expect(directory.querySelectorAll(".podcast-directory-card")).toHaveLength(4);
@@ -361,10 +383,9 @@ export const MetadataRefreshKeepsPage: Story = {
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    await userEvent.click(c.getByRole("button", { name: t("Suivant") }));
-    expect(canvasElement.querySelectorAll(".podcast-directory-card")).toHaveLength(2);
+    expect(canvasElement.querySelectorAll(".podcast-directory-card")).toHaveLength(14);
     await userEvent.click(c.getByRole("button", { name: "Refresh metadata" }));
-    expect(canvasElement.querySelectorAll(".podcast-directory-card")).toHaveLength(2);
+    expect(canvasElement.querySelectorAll(".podcast-directory-card")).toHaveLength(14);
     expect(c.getByText(shows[12]!.title, { exact: true })).toBeVisible();
     canvasElement.dataset.podcastsChecked = "passed";
   },
@@ -396,16 +417,20 @@ export const Subscriptions: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     const gallery = c.getByRole("region", { name: t("Abonnements podcasts") });
+    expect(
+      [...gallery.querySelectorAll(".podcast-directory-choice strong")].map((el) => el.textContent),
+    ).toEqual([shows[1]!.title, shows[0]!.title]);
     expect(gallery.querySelectorAll("img")).toHaveLength(2);
     for (const image of gallery.querySelectorAll("img")) {
       await waitFor(() => expect(image.complete && image.naturalWidth > 0).toBe(true));
       const box = image.getBoundingClientRect();
       expect(Math.abs(box.width - box.height)).toBeLessThan(1);
     }
-    const detail = c.getByRole("region", { name: t("Aperçu du podcast") });
-    expect(detail.querySelector(".podcast-preview-heading")).toBeNull();
-    expect(detail.querySelector("img")).toBeNull();
+    expect(c.queryByRole("region", { name: t("Aperçu du podcast") })).toBeNull();
     await userEvent.click(c.getByRole("button", { name: t("Consulter {0}", shows[1]!.title) }));
+    const detail = c.getByRole("region", { name: t("Aperçu du podcast") });
+    expect(detail.querySelector(".podcast-preview-heading")).not.toBeNull();
+    expect(detail.querySelector("img")).not.toBeNull();
     expect(c.queryByRole("region", { name: t("Abonnements podcasts") })).toBeNull();
     expect(c.getByRole("region", { name: t("Aperçu du podcast") })).toBeVisible();
     expect(c.getByLabelText("Reads")).toHaveTextContent("0");
@@ -453,23 +478,31 @@ export const MissingSubscriptionArtwork: Story = {
 export const ReviewEpisodes: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
+    const pane = canvasElement.querySelector<HTMLElement>("[data-podcast-scroll]")!;
+    expect(c.queryByRole("heading", { name: t("Podcasts"), level: 1 })).toBeNull();
+    const initialScroll = pane.scrollTop;
     await userEvent.click(c.getByRole("button", { name: t("Découvrir") }));
     await userEvent.click(c.getByRole("button", { name: t("Consulter {0}", shows[0]!.title) }));
     await waitFor(() => expect(c.getByRole("button", { name: t("S’abonner") })).toBeVisible());
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    expect(pane.scrollTop).toBe(initialScroll);
     expect(c.queryByRole("region", { name: t("Découvrir des podcasts") })).toBeNull();
-    const pane = canvasElement.querySelector("[data-podcast-scroll]")!;
     await waitFor(() => {
       const view = pane.getBoundingClientRect();
-      for (const button of [
-        c.getByRole("button", { name: t("S’abonner") }),
-        c.getByRole("button", { name: t("Lire {0}", "Dans le studio") }),
-      ]) {
+      // The new episode pane starts at its own origin; the outer view never scrolls.
+      expect(canvasElement.querySelector(".podcast-detail-workspace")!.scrollTop).toBe(0);
+      for (const button of [c.getByRole("button", { name: t("S’abonner") })]) {
         const rect = button.getBoundingClientRect();
         expect(rect.top).toBeGreaterThanOrEqual(view.top);
         expect(rect.bottom).toBeLessThanOrEqual(view.bottom);
       }
     });
     expect(c.getByLabelText("Saves")).toHaveTextContent("0");
+    await userEvent.click(c.getByRole("button", { name: t("Lire {0}", "Dans le studio") }));
+    expect(c.getByLabelText("Plays")).toHaveTextContent("1");
+    expect(pane.scrollTop).toBe(initialScroll);
     await userEvent.click(c.getByRole("button", { name: t("Retour aux podcasts") }));
     expect(c.getByRole("region", { name: t("Découvrir des podcasts") })).toBeVisible();
     canvasElement.dataset.podcastsChecked = "passed";

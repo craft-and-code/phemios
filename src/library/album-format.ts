@@ -36,23 +36,29 @@ export function parseAlbumFormats(raw: unknown): AlbumAudioFormat[] {
     };
   });
 }
+function formatName(row: AlbumAudioFormat): string {
+  const container = row.container.toUpperCase(),
+    codec = row.codec.toUpperCase();
+  return container
+    ? container +
+        (codec && codec !== container && !["PCM", "DSD", "UNKNOWN"].includes(codec)
+          ? ` (${codec})`
+          : "")
+    : codec || t("Format inconnu");
+}
 /** Only present known source precision; these clocks are unrelated to the current playback output. */
 export function albumFormatLabel(formats: readonly AlbumAudioFormat[] | undefined): string {
   return (formats ?? [])
     .map((row) => {
-      const container = row.container.toUpperCase(),
-        codec = row.codec.toUpperCase();
-      const format = container
-        ? container +
-          (codec && codec !== container && !["PCM", "DSD", "UNKNOWN"].includes(codec)
-            ? ` (${codec})`
-            : "")
-        : codec || t("Format inconnu");
+      const format = formatName(row);
       const rate =
         row.sample_rate === null
           ? ""
           : `${(row.sample_rate / 1000).toLocaleString(locale(), { maximumFractionDigits: 3 })} kHz`;
-      const depth = row.bit_depth === null ? "" : t("{0} bits", row.bit_depth);
+      const depth =
+        row.bit_depth === null
+          ? ""
+          : t(row.bit_depth === 1 ? "{0} bit" : "{0} bits", row.bit_depth);
       return [format, [rate, depth].filter(Boolean).join(" / ")].filter(Boolean).join(" · ");
     })
     .join(" ; ");
@@ -61,4 +67,59 @@ export function albumFormatLabel(formats: readonly AlbumAudioFormat[] | undefine
 /** A missing legacy count never invents a single-disc fact. */
 export function albumDiscLabel(count: number | undefined): string {
   return count !== undefined && count > 1 ? t("{0} CD", count) : "";
+}
+
+/** Header characteristics only; FlacCompagnon's content-analysis verdict remains separate. */
+export function albumFormatBadges(formats: readonly AlbumAudioFormat[] | undefined) {
+  const lossy = new Set(["aac", "mp1", "mp2", "mp3", "opus", "vorbis", "wma"]);
+  const pcm = new Set(["flac", "alac", "pcm", "wav", "aiff", "aif", "ape", "wavpack", "wv"]);
+  const badges = new Map<
+    string,
+    {
+      format: string;
+      quality: string | undefined;
+      tone: "quality" | "clean" | "muted";
+      details: Set<string>;
+    }
+  >();
+  for (const row of formats ?? []) {
+    const codec = row.codec.toLowerCase(),
+      container = row.container.toLowerCase();
+    const format = formatName(row);
+    let quality: string | undefined,
+      tone: "quality" | "clean" | "muted" = "muted";
+    if (["dsd", "dst"].includes(codec) || ["dsf", "dff", "dsdiff", "sacd"].includes(container)) {
+      const multiple = [64, 128, 256, 512, 1024].find(
+        (n) => row.sample_rate === 44100 * n || row.sample_rate === 48000 * n,
+      );
+      quality = multiple ? `DSD${multiple}` : "DSD";
+      tone = "quality";
+    } else if (lossy.has(codec)) quality = t("Avec perte");
+    else if (
+      pcm.has(codec) ||
+      codec.startsWith("pcm_") ||
+      ((!codec || codec === "unknown") && pcm.has(container))
+    ) {
+      if (row.sample_rate === 44100 && row.bit_depth === 16) {
+        quality = t("Qualité CD");
+        tone = "clean";
+      } else if (
+        row.sample_rate !== null &&
+        row.bit_depth !== null &&
+        (row.sample_rate > 48000 || row.bit_depth > 16)
+      ) {
+        quality = "Hi-Res";
+        tone = "quality";
+      } else if (row.sample_rate !== null && row.bit_depth !== null) quality = "PCM";
+    }
+    const key = JSON.stringify([format, quality]);
+    const detail = albumFormatLabel([row]);
+    const previous = badges.get(key);
+    if (previous) previous.details.add(detail);
+    else badges.set(key, { format, quality, tone, details: new Set([detail]) });
+  }
+  return [...badges.values()].map(({ details, ...badge }) => ({
+    ...badge,
+    detail: [...details].join(" ; "),
+  }));
 }

@@ -456,3 +456,154 @@ main:has(> .artist-featured-library) > :not(.library-page) {
 .artist-presentation-albums button {
   pointer-events: auto;
 }
+
+.artist-activity::before {
+  content: " · ";
+  white-space: pre;
+}
+.artist-activity small {
+  margin-inline-start: 8px;
+  font-size: 12px;
+}
+.artist-activity-active {
+  color: var(--accent);
+}
+
+/* The complete artist workspace has one readable right edge on large displays. */
+.page.artist-content {
+  max-width: 1180px;
+  margin-inline: 0;
+  container-type: inline-size;
+  container-name: artist-details;
+}
+.artist-introduction {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 32px;
+  align-items: start;
+  margin-block-end: 28px;
+}
+.artist-introduction-main {
+  min-width: 0;
+}
+.artist-introduction .catalogue-relation {
+  max-width: none;
+}
+.artist-introduction .catalogue-relation,
+.artist-introduction .artist-facts-card {
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.artist-introduction .biography {
+  min-width: 0;
+  max-width: none;
+}
+.artist-facts-card {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+}
+.artist-facts-card header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.artist-introduction .biography h2,
+.artist-introduction .artist-facts-card h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.artist-facts-card .artist-activity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+.artist-facts-card .artist-activity::before {
+  content: none;
+}
+.artist-facts-card .artist-activity > span {
+  font-size: 16px;
+  font-weight: 600;
+}
+.artist-facts-card .artist-activity small {
+  margin: 0;
+}
+.artist-facts-card .globe-panel {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  margin-block: 12px;
+}
+.artist-facts-card .globe-display canvas {
+  display: block;
+  width: 100%;
+  height: 180px;
+  pointer-events: none;
+}
+.artist-facts-card dl {
+  margin: 16px 0;
+  display: grid;
+  gap: 12px;
+}
+.artist-facts-card dl > div {
+  display: grid;
+  grid-template-columns: 85px minmax(0, 1fr);
+  gap: 12px;
+}
+.artist-facts-card dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.artist-facts-card dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.artist-facts-card dd a {
+  color: var(--accent);
+}
+.artist-facts-card > small {
+  display: block;
+  font-size: 11px;
+}
+.publication-section {
+  margin-block: 24px;
+}
+.publication-section h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 16px;
+}
+@container artist-details (max-width:780px) {
+  .artist-introduction {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .artist-facts-card {
+    max-width: 100%;
+  }
+  .artist-facts-card .globe-panel {
+    float: right;
+    width: min(45%, 240px);
+    margin: 0 0 12px 20px;
+  }
+  .artist-facts-card::after {
+    content: "";
+    display: table;
+    clear: both;
+  }
+}
+@container artist-details (max-width:400px) {
+  .artist-facts-card .globe-panel {
+    float: none;
+    width: 100%;
+    margin: 12px 0;
+  }
+  .artist-facts-card dl > div {
+    grid-template-columns: 75px minmax(0, 1fr);
+  }
+}

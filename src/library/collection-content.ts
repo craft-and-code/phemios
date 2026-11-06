@@ -46,6 +46,21 @@ export function collectionSummary(value: unknown): CollectionSummary {
     throw new Error(t("Collection Aède invalide."));
   return row as unknown as CollectionSummary;
 }
+/** Resolve an exact collection independently of whichever list page is currently visible. */
+export async function readCollectionSummary(
+  id: string,
+  source: SourceId,
+  owner: AccountSession,
+  current: () => boolean,
+): Promise<CollectionSummary | undefined> {
+  if (!current()) return;
+  if (!validCollectionId(id)) throw Error(t("Collection Aède invalide."));
+  const raw = await requestAede("/api/me/v1/collection", { id }, "GET", null, source, owner);
+  if (!current()) return;
+  const row = collectionSummary(raw);
+  if (row.id !== id) throw Error(t("Collection Aède invalide."));
+  return row;
+}
 export async function requireManualCollections(
   source: SourceId,
   owner: AccountSession,

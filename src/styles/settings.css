@@ -851,3 +851,7 @@
 .settings-equalizer-band select {
   width: 100%;
 }
+
+.settings-services .settings-actions > .check {
+  margin-block: 0;
+}

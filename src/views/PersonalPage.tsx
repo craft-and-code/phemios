@@ -1,10 +1,14 @@
+import { CollectionCardView } from "../components/CollectionCardView";
+import { Artwork } from "../components/Artwork";
+import { CatalogActions } from "../components/CatalogActions";
 import { HistoryTrackRow } from "../components/HistoryTrackRow";
 import { useViewSession } from "../navigation/ViewSession";
 import { QueueAppend } from "../components/QueueAppend";
 import { CollectionEditor } from "../components/CollectionEditor";
 import { CollectionFreezeToggle } from "../components/CollectionFreezeToggle";
 import { CollectionMode } from "../components/CollectionMode";
-import { createManualCollection } from "../library/collection-content";
+import { createDiagnosticRead } from "../library/diagnostic-read";
+import { createManualCollection, readCollectionSummary } from "../library/collection-content";
 import { readCollectionPlayback } from "../library/collection-playback";
 import { Pagination } from "../components/Pagination";
 import { ActivityGlyph } from "../components/ActivityGlyph";
@@ -23,7 +27,7 @@ import { DeleteCollection } from "../components/DeleteCollection";
 import { EmptyState } from "../components/EmptyState";
 import { locale } from "../i18n";
 import { t } from "../i18n";
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, createEffect, on, For, Show } from "solid-js";
 import { HistoryReset } from "../components/HistoryReset";
 import { CollectionAlbums } from "../components/CollectionAlbums";
 import { useLibrary } from "../library/context";
@@ -36,6 +40,9 @@ import { createPersonalActions } from "../library/personal-actions";
 import { createSavedCollection } from "../library/collection-save";
 import { sectionIcon, type Section } from "../navigation/routes";
 interface Collection {
+  release_refs?: string[];
+  album_count?: number;
+  track_count?: number;
   kind?: "smart" | "manual";
   revision?: string;
   member_count?: number;
@@ -52,11 +59,18 @@ interface Playlist {
   duplicates?: number;
 }
 /** Existing owner-scoped services, with explicit save and download actions. */
-export function PersonalPage(props: { section: Section; query: string; catalogCompact: boolean }) {
+export function PersonalPage(props: {
+  section: Section;
+  query: string;
+  catalogCompact: boolean;
+  initialCollection?: string | undefined;
+  initialSource?: "local" | "server" | undefined;
+}) {
   const library = useLibrary(),
     [editingCollection, setEditingCollection] = createSignal(false),
     [name, setName] = createSignal(""),
     [collectionsReverse, setCollectionsReverse] = useViewSession().control("collectionsReverse"),
+    [collectionsCompact, setCollectionsCompact] = useViewSession().control("collectionsCompact"),
     [expression, setExpression] = createSignal(""),
     [collectionKind, setCollectionKind] = createSignal("smart"),
     [freezeAtCreation, setFreezeAtCreation] = createSignal(false),
@@ -87,6 +101,14 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
       setPlayingCollection("");
     },
   );
+  createEffect(
+    on(
+      () => [props.initialSource, props.section] as const,
+      ([source, section]) => {
+        if (source && section === "collections") library.chooseSource(source);
+      },
+    ),
+  );
   const reads = createPersonalReads(
     () => props.section,
     library.session,
@@ -94,6 +116,25 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
     (path, query, owner) => requestAede(path, query, "GET", null, library.source(), owner),
   );
   const page = () => reads.page()?.data;
+  const target = createDiagnosticRead(
+    () => {
+      const owner = library.session(),
+        source = library.source();
+      return props.section === "collections" &&
+        props.initialCollection &&
+        owner &&
+        (!props.initialSource || props.initialSource === source)
+        ? { id: props.initialCollection, source, owner }
+        : false;
+    },
+    (scope, admission) =>
+      readCollectionSummary(scope.id, scope.source, scope.owner, admission.current),
+  );
+  createEffect(
+    on(target.current, (row) => {
+      if (row) setOpenedCollection(row.name);
+    }),
+  );
   const history = reads.history;
   const listening = () =>
     currentHistoryListen({
@@ -200,18 +241,15 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
       classList={{ "history-page": props.section === "history" }}
     >
       <Show when={props.section === "collections"}>
-        <StickyHeader visible={!!library.session()}>
+        <StickyHeader visible={!!library.session() && !openedCollection()}>
           <div class="personal-selection-actions">
-            <button
-              type="button"
-              class="icon-button"
-              title={t("Inverser l’ordre alphabétique")}
-              aria-label={t("Inverser l’ordre alphabétique")}
-              aria-pressed={collectionsReverse()}
-              onClick={() => setCollectionsReverse(!collectionsReverse())}
-            >
-              <Icon name="sort" />
-            </button>
+            <CatalogActions
+              reverse={collectionsReverse()}
+              compact={collectionsCompact()}
+              onReverse={() => setCollectionsReverse(!collectionsReverse())}
+              onCompact={() => setCollectionsCompact(true)}
+              onGrid={() => setCollectionsCompact(false)}
+            />
             <button
               class="icon-button collection-create"
               title={t("Créer une collection")}
@@ -306,7 +344,11 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
             </div>
           </form>
         </Show>
-        <Show when={collections().some((row) => !row.kind || !row.revision)}>
+        <Show
+          when={collections().some(
+            (row) => !row.kind || !row.revision || row.release_refs === undefined,
+          )}
+        >
           <Feedback
             persistent
             message={t(
@@ -314,113 +356,155 @@ export function PersonalPage(props: { section: Section; query: string; catalogCo
             )}
           />
         </Show>
-        <ul class="personal-list">
-          <For each={collections()}>
-            {(row) => (
-              <li class="collection-row">
-                <button
-                  type="button"
-                  class="icon-button quiet"
-                  aria-label={
-                    openedCollection() === row.name ? t("Masquer les albums") : t("Voir les albums")
-                  }
-                  title={
-                    openedCollection() === row.name ? t("Masquer les albums") : t("Voir les albums")
-                  }
-                  aria-pressed={openedCollection() === row.name}
-                  onClick={() =>
-                    setOpenedCollection(openedCollection() === row.name ? "" : row.name)
-                  }
-                >
-                  <Icon name={openedCollection() === row.name ? "eye" : "eye-off"} />
-                </button>
-                <RenameCollection
-                  id={row.id}
+        <Show when={!openedCollection()}>
+          <div
+            class="collection-cards"
+            classList={{ "collection-cards-list": collectionsCompact() }}
+          >
+            <For each={collections()}>
+              {(row) => (
+                <CollectionCardView
                   name={row.name}
-                  onEdit={
-                    row.kind && row.revision ? () => setEditedCollection(row.id ?? "") : undefined
+                  covers={
+                    Array.isArray(row.release_refs)
+                      ? row.release_refs
+                          .filter((ref) => typeof ref === "string" && ref.startsWith("release:"))
+                          .slice(0, 4)
+                      : []
                   }
-                  mode={
-                    <CollectionMode
-                      row={row}
-                      editing={!!row.id && editedCollection() === row.id}
-                      onChanged={() => void refetch()}
-                    />
-                  }
-                  onRenamed={(name) => {
-                    if (openedCollection() === row.name) setOpenedCollection(name);
-                    void refetch();
+                  onOpen={() => {
+                    setEditingCollection(false);
+                    setOpenedCollection(row.name);
                   }}
-                >
-                  <span class="collection-duration" title={t("Durée totale")}>
-                    {collectionDuration(row.duration_ms)}
-                  </span>
-                </RenameCollection>
-                <DeleteCollection
-                  id={row.id}
-                  name={row.name}
-                  onDeleted={() => {
-                    if (openedCollection() === row.name) setOpenedCollection("");
-                    void refetch();
-                  }}
-                />
-                <QueueAppend
-                  reference={`track:@phemios/${library.source()}/queue`}
-                  title={row.name}
-                  disabled={
-                    !!playingCollection() || (row.kind === "manual" && row.member_count === 0)
-                  }
-                  load={(current) => {
-                    const session = library.session(),
-                      source = library.source(),
-                      admitted = actions.capture();
-                    if (!session) throw new Error(t("Lecture indisponible."));
-                    return readCollectionPlayback(
-                      row.name,
-                      source,
-                      session,
-                      library.albums(),
-                      library.trackSources().find((entry) => entry.source === source)?.scannedAt,
-                      () => admitted() && current(),
+                  renderCover={(reference) => {
+                    const album = library.albums().find((a) => a.reference === reference);
+                    return (
+                      <Show when={album} fallback={<Icon name="disc" />}>
+                        {(album) => <Artwork album={album()} thumbnail />}
+                      </Show>
                     );
                   }}
-                />
-                <button
-                  type="button"
-                  class="icon-button quiet"
-                  aria-label={t("Lire {0}", row.name)}
-                  title={t("Lire {0}", row.name)}
-                  aria-busy={playingCollection() === row.name || undefined}
-                  disabled={
-                    (row.kind === "manual" && row.member_count === 0) ||
-                    !library.player.canStart(`track:@phemios/${library.source()}/queue`) ||
-                    library.player.busy() ||
-                    !!playingCollection()
+                  title={
+                    <RenameCollection
+                      id={row.id}
+                      name={row.name}
+                      onEdit={
+                        row.kind && row.revision
+                          ? () => setEditedCollection(row.id ?? "")
+                          : undefined
+                      }
+                      actions={
+                        <>
+                          <DeleteCollection
+                            id={row.id}
+                            name={row.name}
+                            onDeleted={() => {
+                              if (openedCollection() === row.name) setOpenedCollection("");
+                              void refetch();
+                            }}
+                          />
+                          <QueueAppend
+                            reference={`track:@phemios/${library.source()}/queue`}
+                            title={row.name}
+                            disabled={
+                              !!playingCollection() ||
+                              (row.kind === "manual" && row.member_count === 0)
+                            }
+                            load={(current) => {
+                              const session = library.session(),
+                                source = library.source(),
+                                admitted = actions.capture();
+                              if (!session) throw new Error(t("Lecture indisponible."));
+                              return readCollectionPlayback(
+                                row.name,
+                                source,
+                                session,
+                                library.albums(),
+                                library.trackSources().find((entry) => entry.source === source)
+                                  ?.scannedAt,
+                                () => admitted() && current(),
+                              );
+                            }}
+                          />
+                          <button
+                            type="button"
+                            class="icon-button quiet"
+                            aria-label={t("Lire {0}", row.name)}
+                            title={t("Lire {0}", row.name)}
+                            aria-busy={playingCollection() === row.name || undefined}
+                            disabled={
+                              (row.kind === "manual" && row.member_count === 0) ||
+                              !library.player.canStart(
+                                `track:@phemios/${library.source()}/queue`,
+                              ) ||
+                              library.player.busy() ||
+                              !!playingCollection()
+                            }
+                            onClick={() => void playCollection(row.name)}
+                          >
+                            <Show
+                              when={playingCollection() === row.name}
+                              fallback={<Icon name="play" />}
+                            >
+                              <ActivityGlyph />
+                            </Show>
+                          </button>
+                        </>
+                      }
+                      mode={
+                        <CollectionMode
+                          row={row}
+                          editing={false}
+                          onChanged={() => void refetch()}
+                        />
+                      }
+                      onRenamed={(name) => {
+                        if (openedCollection() === row.name) setOpenedCollection(name);
+                        void refetch();
+                      }}
+                    >
+                      <span class="collection-duration" title={t("Durée totale")}>
+                        {typeof row.album_count === "number" &&
+                        Number.isSafeInteger(row.album_count) &&
+                        row.album_count >= 0
+                          ? `${row.album_count} ${t(row.album_count === 1 ? "album" : "albums")} · `
+                          : ""}
+                        {typeof row.track_count === "number" &&
+                        Number.isSafeInteger(row.track_count) &&
+                        row.track_count >= 0
+                          ? `${row.track_count} ${t(row.track_count === 1 ? "piste" : "pistes")} · `
+                          : ""}
+                        {collectionDuration(row.duration_ms)}
+                      </span>
+                    </RenameCollection>
                   }
-                  onClick={() => void playCollection(row.name)}
-                >
-                  <Show when={playingCollection() === row.name} fallback={<Icon name="play" />}>
-                    <ActivityGlyph />
-                  </Show>
-                </button>
-                <Show when={editedCollection() === row.id && row.id}>
-                  <CollectionEditor
-                    id={row.id!}
-                    onClose={(updated) => {
-                      if (updated && openedCollection() === row.name)
-                        setOpenedCollection(updated.name);
-                      setEditedCollection("");
-                      void refetch();
-                    }}
-                  />
-                </Show>
-              </li>
-            )}
-          </For>
-        </ul>
+                ></CollectionCardView>
+              )}
+            </For>
+          </div>
+        </Show>
       </Show>
+      <Show when={editedCollection()}>
+        {(id) => (
+          <CollectionEditor
+            modal
+            id={id()}
+            onClose={(updated) => {
+              const previous = collections().find((row) => row.id === id())?.name;
+              if (updated && openedCollection() === previous) setOpenedCollection(updated.name);
+              setEditedCollection("");
+              void refetch();
+            }}
+          />
+        )}
+      </Show>
+      <Feedback error persistent message={target.error()} />
       <Show when={props.section === "collections" && openedCollection()}>
-        <CollectionAlbums name={openedCollection()} compact={props.catalogCompact} />
+        <CollectionAlbums
+          name={openedCollection()}
+          compact={props.catalogCompact}
+          onBack={() => setOpenedCollection("")}
+        />
       </Show>
       <Show when={props.section === "analysis" || props.section === "playlists"}>
         <label class="album-selection">

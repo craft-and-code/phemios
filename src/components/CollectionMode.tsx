@@ -20,11 +20,13 @@ export function CollectionMode(props: {
   };
   editing: boolean;
   onChanged: () => void;
+  onBusy?: ((busy: boolean) => void) | undefined;
 }) {
   const library = useLibrary();
   const [updated, setUpdated] = createSignal<CollectionSummary>(),
     [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal("");
+  createEffect(() => props.onBusy?.(busy()));
   let alive = true;
   onCleanup(() => {
     alive = false;

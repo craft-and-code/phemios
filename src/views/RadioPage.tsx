@@ -1,6 +1,6 @@
 import { loadRadioLogo } from "../radio/logo-provider";
 import { RadioStationDisplay } from "../components/RadioStationDisplay";
-import { StationLogo } from "../components/StationLogo";
+import { RadioStationGallery } from "../components/RadioStationGallery";
 import { webEnabled } from "../web/runtime";
 import { createRadioDialTransport } from "../radio/dial-transport";
 import { RadioWave } from "../components/RadioWave";
@@ -24,7 +24,7 @@ import { RadioFavourites } from "../components/RadioFavourites";
 import { createAccountRadioFavourites, radioFavouriteOwner } from "../radio/account-favourites";
 import { readRadioFavourites } from "../radio/favourites";
 import { locale } from "../i18n";
-import { t, countryName } from "../i18n";
+import { t } from "../i18n";
 import { createSignal, createEffect, For, Show, onMount, onCleanup } from "solid-js";
 import { Icon } from "../components/Icon";
 import { useLibrary } from "../library/context";
@@ -356,46 +356,15 @@ export function RadioPage(props: { query: string }) {
               )}{" "}
             </p>
           </div>
-          <ul class="radio-stations">
-            <For each={stations()}>
-              {(station, i) => (
-                <li classList={{ selected: selected() === i() }}>
-                  <button
-                    class="radio-station"
-                    aria-pressed={selected() === i()}
-                    onClick={() => tuner.choose(i())}
-                  >
-                    <StationLogo uuid={station.uuid} image={station.image} load={loadRadioLogo} />
-                    <span>
-                      <strong>{station.name}</strong>
-                      <small>
-                        {countryName(station.countryCode, station.country)} ·{" "}
-                        {station.tags || t("Style non renseigné")}
-                      </small>
-                    </span>
-                    <small>
-                      {station.codec}
-                      {station.bitrate ? ` · ${station.bitrate}k` : ""}
-                    </small>
-                  </button>
-                  <button
-                    type="button"
-                    class="icon-button quiet radio-favourite"
-                    aria-label={
-                      favourites.has(station.uuid)
-                        ? t("Retirer {0} des radios favorites", station.name)
-                        : t("Ajouter {0} aux radios favorites", station.name)
-                    }
-                    aria-pressed={favourites.has(station.uuid)}
-                    disabled={!writable()}
-                    onClick={() => void favourites.toggle(station)}
-                  >
-                    <Icon name="heart" />
-                  </button>
-                </li>
-              )}
-            </For>
-          </ul>
+          <RadioStationGallery
+            stations={stations()}
+            selected={chosen()?.uuid}
+            loadLogo={loadRadioLogo}
+            onPlay={(_station, index) => tuner.choose(index)}
+            favourite={(station) => favourites.has(station.uuid)}
+            onFavourite={(station) => void favourites.toggle(station)}
+            writable={writable()}
+          />
           <div class="page-heading">
             <button
               disabled={busy() || offset() === 0}

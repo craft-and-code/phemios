@@ -261,3 +261,35 @@ it("retains an explicit publication category without guessing legacy album types
       parseSnapshot({ ...snapshot, albums: [{ ...album, release_category }] }),
     ).toThrow();
 });
+
+it("retains an explicit inactive artist separately from an unknown or legacy activity", () => {
+  const activity = {
+    began: "1987",
+    ended: "2018-06",
+    homepage: "https://example.org/",
+    active: false,
+    kind: "Group",
+    source: "musicbrainz",
+    source_id: "11111111-1111-4111-8111-111111111111",
+    fetched_at: 123,
+  };
+  const snapshot = parseSnapshot({
+    artists: [
+      { ...artist, activity },
+      { ...artist, reference: "artist:unknown", activity: { ...activity, active: null } },
+      { ...artist, reference: "artist:legacy" },
+    ],
+    albums: [],
+    server: "https://example.org",
+    accountId: "fictional",
+    scannedAt: 1,
+  });
+  expect(snapshot.artists[0]?.activity).toMatchObject({
+    active: false,
+    began: "1987",
+    ended: "2018-06",
+    homepage: "https://example.org/",
+  });
+  expect(snapshot.artists[1]?.activity?.active).toBeNull();
+  expect(snapshot.artists[2]?.activity).toBeUndefined();
+});

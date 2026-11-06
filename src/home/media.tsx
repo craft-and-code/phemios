@@ -1,3 +1,4 @@
+import { onMount } from "solid-js";
 import { Icon } from "../components/Icon";
 import { parsePodcastFeed } from "../podcasts/feed";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
@@ -34,6 +35,23 @@ export function createHomeMedia(
   const podcastImages = createDiagnosticRead(podcastScope, (held) =>
     podcastArtworkIndex(held.feeds),
   );
+  function HomeArtistArtwork(props: { id: string }) {
+    onMount(() => {
+      if (!current()) return;
+      const artist = library.artists().find((row) => row.reference === props.id);
+      const kind = artistPresentationImage("discography", (kind) =>
+        artist?.media?.[kind] ? kind : undefined,
+      );
+      if (kind) library.prioritizeImage(props.id, kind);
+    });
+    const image = () =>
+      artistPresentationImage("discography", (kind) => library.image(props.id, kind));
+    return (
+      <Show when={image()} fallback={<Icon name="users" />}>
+        {(url) => <img src={url()} alt="" decoding="async" loading="eager" fetchpriority="high" />}
+      </Show>
+    );
+  }
   function artwork(item: HomeMediaItem) {
     const album = albumIndex().get(
       item.kind === "album"
@@ -42,11 +60,8 @@ export function createHomeMedia(
           ? (trackIndex().get(item.id)?.release ?? "")
           : "",
     );
-    if (album) return <Artwork album={album} thumbnail />;
-    if (item.kind === "artist") {
-      const image = artistPresentationImage("discography", (kind) => library.image(item.id, kind));
-      if (image) return <img src={image} alt="" decoding="async" loading="lazy" />;
-    }
+    if (album) return <Artwork album={album} thumbnail priority />;
+    if (item.kind === "artist") return <HomeArtistArtwork id={item.id} />;
     if (item.kind === "radio") return <StationLogo uuid={item.id} load={radioImage} />;
     if (item.kind === "podcast") {
       const image = podcastImages.current()?.get(item.id);

@@ -74,7 +74,10 @@ export function ProfileWidget(props: { host: HomeDashboardProps }) {
           <Icon name="listen-later" />
           {t("À écouter plus tard")}
         </h3>
-        <ResourceView resource={props.host.data.listenLater ?? { status: "ready", value: [] }}>
+        <ResourceView
+          compactLoading
+          resource={props.host.data.listenLater ?? { status: "ready", value: [] }}
+        >
           {(items) => (
             <Show
               when={items().length}

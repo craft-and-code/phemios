@@ -1,14 +1,14 @@
-import { createEffect, createMemo, createSignal, on, For, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
-import { Pagination } from "./Pagination";
+import { podcastArtworkUrl } from "../podcasts/artwork";
 export interface PodcastGalleryItem {
   url: string;
   title: string;
   author: string;
   artwork?: string | null | undefined;
 }
-/** Both retained subscriptions and directory results share finite, selectable cover pages. */
+/** Both retained subscriptions and directory results share one lazy-image gallery without moving pagination controls. */
 export function PodcastGallery(props: {
   items: readonly PodcastGalleryItem[];
   selected?: string | undefined;
@@ -16,15 +16,10 @@ export function PodcastGallery(props: {
   sourceLinks?: boolean;
   onSelect: (url: string) => void;
 }) {
-  const size = 12,
-    [offset, setOffset] = createSignal(0);
-  const identity = createMemo(() => JSON.stringify(props.items.map((row) => row.url)));
-  createEffect(on(identity, () => setOffset(0), { defer: true }));
-  const rows = () => props.items.slice(offset(), offset() + size);
   return (
     <div class="podcast-gallery">
       <div class="podcast-directory-grid">
-        <For each={rows()}>
+        <For each={props.items}>
           {(row) => (
             <article class="podcast-directory-card">
               <button
@@ -54,16 +49,6 @@ export function PodcastGallery(props: {
           )}
         </For>
       </div>
-      <Show when={props.items.length > size}>
-        <Pagination
-          offset={offset()}
-          size={size}
-          total={props.items.length}
-          count={rows().length}
-          busy={!!props.disabled}
-          onOffset={setOffset}
-        />
-      </Show>
     </div>
   );
 }
@@ -75,13 +60,15 @@ export function PodcastArtwork(props: { image?: string | null | undefined }) {
       <Show when={props.image} keyed>
         {(image) => (
           <img
-            src={image}
+            src={podcastArtworkUrl(image)}
             alt=""
             loading="lazy"
             decoding="async"
             referrerpolicy="no-referrer"
             onError={(event) => {
-              event.currentTarget.hidden = true;
+              const element = event.currentTarget;
+              if (element.getAttribute("src") !== image) element.src = image;
+              else element.hidden = true;
             }}
           />
         )}

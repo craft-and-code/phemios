@@ -6,38 +6,21 @@ import { CatalogSearch } from "../../../src/components/CatalogSearch";
 const meta = {
   title: "Controls/CatalogSearch",
   component: CatalogSearch,
-  args: { value: "", onInput: () => {}, section: "albums" },
+  args: { value: "", onInput: () => {} },
   render: () => {
     const [scope, setScope] = createSignal<Section>("albums"),
-      [values, setValues] = createSignal<Partial<Record<Section, string>>>({});
+      [value, setValue] = createSignal(""),
+      [submitted, setSubmitted] = createSignal("");
     return (
       <>
-        <CatalogSearch
-          section={scope()}
-          value={values()[scope()] ?? ""}
-          onInput={(value) => setValues({ ...values(), [scope()]: value })}
-        />
+        <CatalogSearch value={value()} onInput={setValue} onSearch={setSubmitted} />
         <div class="component-controls">
-          <For
-            each={
-              [
-                "albums",
-                "tags",
-                "favourites",
-                "moods",
-                "playlists",
-                "relations",
-                "encyclopedia",
-                "analysis",
-                "playback",
-                "radio",
-                "players",
-              ] as const
-            }
-          >
+          <For each={["albums", "tags", "radio", "playback"] as const}>
             {(name) => <button onClick={() => setScope(name)}>{name}</button>}
           </For>
         </div>
+        <output aria-label="Origin">{scope()}</output>
+        <output aria-label="Submitted">{submitted()}</output>
       </>
     );
   },
@@ -46,34 +29,21 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const ContextAndRetainedQueries: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.type(
-      canvas.getByRole("searchbox", { name: "Rechercher dans tous les champs du catalogue" }),
-      "Morning",
-    );
-    await userEvent.click(canvas.getByRole("button", { name: "tags" }));
-    const tags = canvas.getByRole("searchbox", { name: "Rechercher une étiquette" });
-    expect(tags).toHaveValue("");
-    await userEvent.type(tags, "music");
-    await userEvent.click(canvas.getByRole("button", { name: "favourites" }));
-    expect(canvas.getByRole("searchbox", { name: "Rechercher dans les favoris" })).toHaveAttribute(
-      "placeholder",
-      "Rechercher dans les favoris",
-    );
-    await userEvent.click(canvas.getByRole("button", { name: "albums" }));
-    expect(
-      canvas.getByRole("searchbox", { name: "Rechercher dans tous les champs du catalogue" }),
-    ).toHaveValue("Morning");
-    await userEvent.click(canvas.getByRole("button", { name: "tags" }));
-    expect(canvas.getByRole("searchbox", { name: "Rechercher une étiquette" })).toHaveValue(
-      "music",
-    );
-    await userEvent.click(canvas.getByRole("button", { name: "radio" }));
-    expect(canvas.getByRole("searchbox")).toBeDisabled();
-    expect(canvas.getByRole("searchbox")).toHaveValue("");
-    expect(canvas.getByRole("link", { name: "Recherche avancée" })).toHaveAttribute(
+    const c = within(canvasElement);
+    const input = c.getByRole("searchbox", { name: "Rechercher dans toutes les sources" });
+    await userEvent.type(input, "Morning");
+    await userEvent.click(c.getByRole("button", { name: "radio" }));
+    expect(input).toBeEnabled();
+    expect(input).toHaveValue("Morning");
+    expect(c.getByLabelText("Submitted")).toHaveTextContent("");
+    expect(c.queryByRole("button", { name: "Lancer la recherche" })).toBeNull();
+    await userEvent.click(input);
+    await userEvent.keyboard("{Enter}");
+    expect(c.getByLabelText("Submitted")).toHaveTextContent("Morning");
+    expect(c.getByRole("link", { name: "Recherche avancée" })).toHaveAttribute(
       "href",
       "#/advanced-search",
     );
+    canvasElement.dataset.globalHeaderChecked = "passed";
   },
 };

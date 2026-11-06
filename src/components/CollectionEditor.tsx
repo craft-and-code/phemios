@@ -1,9 +1,11 @@
-import { createSignal, onCleanup, Show } from "solid-js";
+import { collectionSearchHash, validSearchInput } from "../library/search-input";
+import { CollectionMode } from "./CollectionMode";
+import { CollectionEditorDialog } from "./CollectionEditorDialog";
+import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
-import { requestAede } from "../platform/desktop";
 import {
-  collectionSummary,
+  readCollectionSummary,
   editCollectionDefinition,
   type CollectionSummary,
 } from "../library/collection-content";
@@ -15,6 +17,7 @@ import { t } from "../i18n";
 /** Capture and reread the selected immutable collection before exposing its inline editor. */
 export function CollectionEditor(props: {
   id: string;
+  modal?: boolean;
   onClose: (updated?: CollectionSummary) => void;
 }) {
   const library = useLibrary(),
@@ -27,22 +30,10 @@ export function CollectionEditor(props: {
   });
   const read = createDiagnosticRead(
     () => (current() && owner ? { id: props.id, owner } : false),
-    async (scope) => {
-      const row = collectionSummary(
-        await requestAede(
-          "/api/me/v1/collection",
-          { id: scope.id },
-          "GET",
-          null,
-          source,
-          scope.owner,
-        ),
-      );
-      if (row.id !== scope.id) throw new Error(t("Collection Aède invalide."));
-      return row;
-    },
+    (scope, admission) => readCollectionSummary(scope.id, source, scope.owner, admission.current),
   );
-  return (
+  const [modalBusy, setModalBusy] = createSignal(false);
+  const content = (
     <Show
       when={read.current()}
       keyed
@@ -63,7 +54,9 @@ export function CollectionEditor(props: {
           [name, setName] = createSignal(initial.name),
           [expression, setExpression] = createSignal(initial.expression),
           [busy, setBusy] = createSignal(false),
+          [modeBusy, setModeBusy] = createSignal(false),
           [error, setError] = createSignal("");
+        createEffect(() => setModalBusy(busy() || modeBusy()));
         const writable = () => current() && !!owner && owner.account.role !== "auditor";
         async function save() {
           if (!writable() || !owner || busy()) return;
@@ -111,15 +104,39 @@ export function CollectionEditor(props: {
         }
         return (
           <CollectionEditView
+            mode={
+              <>
+                <CollectionMode
+                  row={row()}
+                  onBusy={setModeBusy}
+                  editing={!busy() && name() === row().name && expression() === row().expression}
+                  onChanged={() => void read.refetch()}
+                />
+                <Show when={name() !== row().name || expression() !== row().expression}>
+                  <small>{t("Enregistrez les modifications avant de changer le mode.")}</small>
+                </Show>
+              </>
+            }
             name={name()}
             expression={expression()}
             kind={row().kind}
-            busy={busy() || !writable()}
+            busy={busy() || modeBusy() || !writable()}
             error={error()}
             onName={setName}
             onExpression={setExpression}
             onSave={() => void save()}
             onAdvanced={() => void advanced()}
+            onTestSearch={() => {
+              if (!current() || !expression().trim()) return;
+              const href = collectionSearchHash(expression(), source);
+              const query = new URLSearchParams(href.slice(href.indexOf("?") + 1)).get("q");
+              if (!query || !validSearchInput(query)) {
+                setError(t("Cette recherche dépasse la longueur autorisée."));
+                return;
+              }
+              props.onClose(row());
+              window.location.hash = href;
+            }}
             onClose={() => props.onClose(row())}
           >
             <Show when={row().kind === "manual" && owner}>
@@ -140,6 +157,13 @@ export function CollectionEditor(props: {
           </CollectionEditView>
         );
       }}
+    </Show>
+  );
+  return (
+    <Show when={props.modal} fallback={content}>
+      <CollectionEditorDialog busy={modalBusy()} onClose={() => props.onClose()}>
+        {content}
+      </CollectionEditorDialog>
     </Show>
   );
 }
