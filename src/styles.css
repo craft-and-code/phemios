@@ -1,4 +1,5 @@
 @import "../packages/ui/tokens.css";
+@import "../site/external-links.css";
 @import "./styles/object-list.css";
 @import "./styles/source-review.css";
 @import "./styles/transfers.css";
@@ -1126,6 +1127,9 @@ main:has(> .playback-page) > :not(.playback-page) {
 }
 .action-button > span:not(.spinner) {
   line-height: 1.2;
+}
+a.phemios-button::after {
+  margin-inline-start: 0;
 }
 .advanced-search-fields .settings-field-grid > div > .choices {
   margin: 0;

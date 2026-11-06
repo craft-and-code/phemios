@@ -1,0 +1,11 @@
+a:where([href^="https://" i], [href^="http://" i]):not(:has(svg, img, picture))::after {
+  content: "";
+  display: inline-block;
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  margin-inline-start: 0.45em;
+  vertical-align: -0.125em;
+  background: currentColor;
+  mask: url("assets/external-link.svg") center / contain no-repeat;
+}

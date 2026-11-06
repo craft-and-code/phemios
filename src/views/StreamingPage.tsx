@@ -1,7 +1,6 @@
 import { For, Show, createSignal, createUniqueId, onCleanup, onMount } from "solid-js";
 import { Portal } from "solid-js/web";
 import { ActionButton } from "../components/ActionButton";
-import { Icon } from "../components/Icon";
 import { t } from "../i18n";
 import qobuzLogo from "../assets/streaming/qobuz.png";
 import tidalLogo from "../assets/streaming/tidal.png";
@@ -98,7 +97,7 @@ function StreamingDialog(props: { service: Service; onClose: () => void }) {
           )}
         </p>
         <a href={props.service.documentation} target="_blank" rel="noopener noreferrer">
-          {t("Informations officielles de {0}", props.service.name)} <Icon name="external" />
+          {t("Informations officielles de {0}", props.service.name)}
         </a>
         <div class="confirmation-actions">
           <ActionButton onClick={props.onClose}>{t("Fermer")}</ActionButton>
