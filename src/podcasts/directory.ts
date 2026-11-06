@@ -23,7 +23,7 @@ export function parsePodcastDirectory(value: unknown): PodcastDirectory {
     typeof data.term !== "string" ||
     data.term.length > 120 ||
     !Array.isArray(data.items) ||
-    data.items.length > 50 ||
+    data.items.length > 200 ||
     !Number.isSafeInteger(data.skipped) ||
     data.skipped < 0
   )

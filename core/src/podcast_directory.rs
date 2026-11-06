@@ -23,7 +23,7 @@ fn address(country: &str, term: &str) -> Result<(String, String, String), String
     }
     let address = if term.is_empty() {
         format!(
-            "https://rss.marketingtools.apple.com/api/v2/{country}/podcasts/top/50/podcasts.json"
+            "https://rss.marketingtools.apple.com/api/v2/{country}/podcasts/top/100/podcasts.json"
         )
     } else {
         let mut url = Url::parse("https://itunes.apple.com/search")
@@ -31,7 +31,7 @@ fn address(country: &str, term: &str) -> Result<(String, String, String), String
         url.query_pairs_mut().extend_pairs([
             ("media", "podcast"),
             ("entity", "podcast"),
-            ("limit", "50"),
+            ("limit", "200"),
             ("country", country.as_str()),
             ("term", term),
         ]);
@@ -94,7 +94,7 @@ fn parse(bytes: &[u8], country: &str, term: &str) -> Result<Value, String> {
     let mut skipped = 0;
     for row in rows {
         if let Some(item) = show(row, chart)
-            && items.len() < 50
+            && items.len() < if chart { 100 } else { 200 }
             && seen.insert(item["id"].as_str().unwrap_or("").to_owned())
         {
             items.push(item);
