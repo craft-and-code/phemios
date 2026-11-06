@@ -12,6 +12,8 @@ const meta = {
       discography: true,
       credits: false,
       covers: true,
+      portraits: false,
+      identify: false,
       fanart: false,
       lyrics: true,
       discogs: false,

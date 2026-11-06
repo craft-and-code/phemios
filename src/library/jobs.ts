@@ -1,7 +1,12 @@
 import type { EnrichmentOptions } from "./enrichment";
 import { createGenerations } from "./generation-jobs";
 import { validFeatureProgress, type FeatureProgress } from "./mood-features";
-import { startEnrichment, startSourceEnrichment, hasActiveEnrichment } from "./enrichment";
+import {
+  startEnrichment,
+  startSourceEnrichment,
+  hasActiveEnrichment,
+  isEnrichmentJob,
+} from "./enrichment";
 import type { AccountSession } from "./server";
 import { createJobRefresh } from "./job-refresh";
 import { t } from "../i18n";
@@ -132,7 +137,7 @@ export function createJobs(
         if (
           current() &&
           ["completed", "failed", "cancelled"].includes(result.status) &&
-          (job.kind === "scan" || job.kind === "fetch" || job.kind?.startsWith("generate"))
+          (job.kind === "scan" || isEnrichmentJob(job) || job.kind?.startsWith("generate"))
         )
           // Catalogue refresh has its own lifetime; it cannot stall another task's verdicts.
           void refresh.request(source, context.current).catch(failed);
@@ -222,9 +227,10 @@ export function createJobs(
         );
         return (
           previous === known.get(row.task_id) &&
-          (previous?.kind === "scan" ||
-            previous?.kind === "fetch" ||
-            previous?.kind?.startsWith("generate")) &&
+          previous &&
+          (previous.kind === "scan" ||
+            isEnrichmentJob(previous) ||
+            previous.kind?.startsWith("generate")) &&
           ["queued", "running"].includes(previous.status) &&
           ["completed", "failed", "cancelled"].includes(row.status)
         );
@@ -382,7 +388,12 @@ export function createJobs(
       return results.map((result) => {
         if (!current(result.source))
           return { source: result.source, error: t("Session invalide.") };
-        if ("task" in result) track({ task_id: result.task }, "fetch", result.source);
+        if ("task" in result)
+          track(
+            { task_id: result.task },
+            input.fingerprint === true ? "fingerprint" : "fetch",
+            result.source,
+          );
         return result;
       });
     } finally {

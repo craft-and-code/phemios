@@ -26,13 +26,15 @@ export function enrichmentOptions(
     ToolPreferences,
     "summaries" | "discography" | "covers" | "fanart" | "lyrics" | "discogs"
   > &
-    Partial<Pick<ToolPreferences, "credits">>,
+    Partial<Pick<ToolPreferences, "credits" | "portraits" | "identify">>,
 ): EnrichmentOptions {
   return {
     musicbrainz: true,
     summaries: value.summaries,
     discography: value.discography,
     ...(value.credits ? { credits: true } : {}),
+    ...(value.portraits ? { portraits: true } : {}),
+    ...(value.identify ? { identify: true } : {}),
     ...(value.summaries ? { lang: locale() } : {}),
     covers: value.covers,
     images: value.covers,
@@ -50,7 +52,8 @@ export async function startSourceEnrichment(
   options: EnrichmentOptions,
   isCurrent: () => boolean,
 ): Promise<{ task_id: number }> {
-  if (options.discogs || options.musicbrainz || options.artist) {
+  const fingerprint = options.fingerprint === true;
+  if (fingerprint || options.discogs || options.musicbrainz || options.artist) {
     const status = await requestAede<{ capabilities?: unknown }>(
       "/api/v1/status",
       {},
@@ -58,6 +61,13 @@ export async function startSourceEnrichment(
       undefined,
       source,
     );
+    if (
+      fingerprint &&
+      (!Array.isArray(status?.capabilities) || !status.capabilities.includes("fingerprint_job"))
+    )
+      throw new Error(
+        t("Mettez à jour puis redémarrez Aède pour calculer les empreintes Chromaprint."),
+      );
     if (
       !status ||
       !Array.isArray(status.capabilities) ||
@@ -83,23 +93,27 @@ export async function startSourceEnrichment(
   }
   if (!isCurrent()) throw new Error(t("Session invalide."));
   const result = await requestAede<{ task_id: number }>(
-    "/api/admin/v1/fetch",
+    fingerprint ? "/api/admin/v1/fingerprint" : "/api/admin/v1/fetch",
     {},
     "POST",
-    options,
+    fingerprint ? {} : options,
     source,
   );
   if (!isCurrent()) throw new Error(t("Session invalide."));
   return result;
 }
 
+export function isEnrichmentJob(job: Job | undefined): boolean {
+  return job?.kind === "fetch" || job?.kind === "fingerprint";
+}
+
 /** Unknown tracking outcomes remain active until Aède confirms completion or the session changes. */
 export function hasActiveEnrichment(jobs: readonly Job[]): boolean {
-  return jobs.some((job) => job.kind === "fetch" && ["queued", "running"].includes(job.status));
+  return jobs.some((job) => isEnrichmentJob(job) && ["queued", "running"].includes(job.status));
 }
 /** Keep active work visible and limit completed diagnostics without deleting Aède task records. */
 export function visibleEnrichmentJobs(jobs: readonly Job[]): Job[] {
-  const rows = jobs.filter((job) => job.kind === "fetch").reverse();
+  const rows = jobs.filter(isEnrichmentJob).reverse();
   return [
     ...rows.filter((job) => ["queued", "running"].includes(job.status)),
     ...rows.filter((job) => !["queued", "running"].includes(job.status)).slice(0, 3),

@@ -1,4 +1,5 @@
 import { createPersonalActions } from "./personal-actions";
+import { isEnrichmentJob } from "./enrichment";
 import { createSignal } from "solid-js";
 import type { Job } from "./jobs";
 import type { AccountSession } from "./server";
@@ -62,7 +63,7 @@ export function createServiceCancellation(options: {
     async stopEnrichment(jobs: readonly Job[]) {
       await Promise.all(
         jobs
-          .filter((job) => job.kind === "fetch" && ["queued", "running"].includes(job.status))
+          .filter((job) => isEnrichmentJob(job) && ["queued", "running"].includes(job.status))
           .map((job) => cancel(job.task_id, job.source ?? "server")),
       );
     },

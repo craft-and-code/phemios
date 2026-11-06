@@ -1,7 +1,6 @@
 import { EnrichmentOptionsView } from "../components/EnrichmentOptionsView";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { TaskRecoveryButton, type TaskRecovery } from "../components/TaskRecoveryButton";
-import { enrichmentOptions } from "../library/enrichment";
 import { SettingsSourceReview } from "./SettingsSourceReview";
 import { errorMessage, isAedeConnectionError } from "../library/aede-availability";
 import { completeServiceKeySave } from "../library/service-key-save";
@@ -17,8 +16,10 @@ import { useLibrary } from "../library/context";
 import { sourceLabel } from "../library/sources";
 import {
   completeEnrichmentLaunch,
+  enrichmentOptions,
   hasActiveEnrichment,
   visibleEnrichmentJobs,
+  type EnrichmentOptions,
 } from "../library/enrichment";
 import { ActionButton } from "../components/ActionButton";
 import { Icon } from "../components/Icon";
@@ -57,10 +58,46 @@ export function SettingsServices() {
       return session?.account.role === "admin";
     }),
   );
+  const selectedTargets = () => targets().filter((source) => !excluded().includes(source));
+  const cannotLaunch = () =>
+    busy() || launching() || enrichmentActive() || !selectedTargets().length;
   let alive = true;
   onCleanup(() => {
     alive = false;
   });
+  async function launch(options: EnrichmentOptions) {
+    if (cannotLaunch()) return;
+    setMessage("");
+    setFailure(false);
+    const profile = interfaceProfileIdentity(),
+      local = library.localSession(),
+      server = library.serverSession(),
+      sources = selectedTargets();
+    await completeEnrichmentLaunch({
+      current: () =>
+        alive &&
+        profile === interfaceProfileIdentity() &&
+        local === library.localSession() &&
+        server === library.serverSession(),
+      launch: () => library.tasks.enrich(sources, options),
+      confirm: (results) => {
+        setFailure(results.some((result) => "error" in result));
+        setMessage(
+          results
+            .map((result) =>
+              "error" in result
+                ? `${sourceLabel(result.source)} · ${result.error}`
+                : t("Tâche #{0} lancée sur {1}.", result.task, sourceLabel(result.source)),
+            )
+            .join("\n"),
+        );
+      },
+      failure: (error) => {
+        setFailure(true);
+        setMessage(String(error));
+      },
+    });
+  }
   async function save(remove?: "fanart" | "acoustid") {
     if (busy()) return;
     const held = interfaceProfileIdentity(),
@@ -220,57 +257,20 @@ export function SettingsServices() {
           icon="sparkles"
           busy={launching() || enrichmentActive()}
           disabled={
-            busy() ||
-            launching() ||
-            enrichmentActive() ||
-            !targets().some((s) => !excluded().includes(s)) ||
+            cannotLaunch() ||
             ![
               summaries(),
               discography(),
               credits(),
+              prefs.value().portraits,
+              prefs.value().identify,
               covers(),
               fanartPass(),
               lyrics(),
               discogs(),
             ].some(Boolean)
           }
-          onClick={async () => {
-            if (busy() || launching() || enrichmentActive()) return;
-            setMessage("");
-            setFailure(false);
-            const options = enrichmentOptions(prefs.value());
-            const profile = interfaceProfileIdentity(),
-              local = library.localSession(),
-              server = library.serverSession();
-            await completeEnrichmentLaunch({
-              current: () =>
-                alive &&
-                profile === interfaceProfileIdentity() &&
-                local === library.localSession() &&
-                server === library.serverSession(),
-              launch: () =>
-                library.tasks.enrich(
-                  targets().filter((s) => !excluded().includes(s)),
-                  options,
-                ),
-              confirm: (results) => {
-                setFailure(results.some((result) => "error" in result));
-                setMessage(
-                  results
-                    .map((result) =>
-                      "error" in result
-                        ? `${sourceLabel(result.source)} · ${result.error}`
-                        : t("Tâche #{0} lancée sur {1}.", result.task, sourceLabel(result.source)),
-                    )
-                    .join("\n"),
-                );
-              },
-              failure: (error) => {
-                setFailure(true);
-                setMessage(String(error));
-              },
-            });
-          }}
+          onClick={() => void launch(enrichmentOptions(prefs.value()))}
         >
           {t("Lancer l’enrichissement")}
         </ActionButton>
@@ -280,7 +280,7 @@ export function SettingsServices() {
           disabled={!enrichmentActive() || cancellation.pending()}
           onClick={() => void cancellation.stopEnrichment(library.tasks.jobs())}
         >
-          {t("Arrêter l’enrichissement")}
+          {t("Arrêter les tâches en cours")}
         </ActionButton>
       </div>
       <p class="muted">
@@ -293,6 +293,19 @@ export function SettingsServices() {
           "Une biographie nécessite une identité validée et un lien Wikidata fourni par MusicBrainz. Sans identifiant dans les fichiers, validez les correspondances proposées ci-dessus. Trouver un nom dans l’Encyclopédie ne suffit pas ; Picard est une possibilité, pas une obligation.",
         )}
       </p>
+      <h3>Chromaprint</h3>
+      <p class="muted">
+        {t(
+          "Aède calcule les empreintes manquantes sur la machine qui héberge chaque bibliothèque sélectionnée. Aucun envoi vers AcoustID.",
+        )}
+      </p>
+      <ActionButton
+        icon="sparkles"
+        disabled={cannotLaunch()}
+        onClick={() => void launch({ fingerprint: true })}
+      >
+        {t("Calculer les empreintes Chromaprint")}
+      </ActionButton>
       <Show
         when={
           !targets().length ||
@@ -313,6 +326,7 @@ export function SettingsServices() {
                 <div class="page-heading">
                   <strong>
                     {t("Tâche #{0}", job.task_id)} · {sourceLabel(job.source ?? "server")}
+                    <Show when={job.kind === "fingerprint"}>{" · "}Chromaprint</Show>
                     <Show when={job.progress?.phase === "credits" && job.progress.total > 0}>
                       {" · "}
                       {t("{0} / {1} recherches traitées", job.progress!.done, job.progress!.total)}
@@ -347,7 +361,11 @@ export function SettingsServices() {
                     <span
                       class="spinner"
                       role="status"
-                      aria-label={t("Enrichissement en cours…")}
+                      aria-label={
+                        job.kind === "fingerprint"
+                          ? t("Calcul des empreintes en cours…")
+                          : t("Enrichissement en cours…")
+                      }
                     />
                     <button
                       class="icon-button quiet"
@@ -360,6 +378,53 @@ export function SettingsServices() {
                     </button>
                   </Show>
                 </div>
+                <Show
+                  when={job.progress && job.progress.total > 0}
+                  fallback={
+                    <Show when={!job.tracking_error && ["queued", "running"].includes(job.status)}>
+                      <progress
+                        aria-label={
+                          job.kind === "fingerprint"
+                            ? t("Progression du calcul des empreintes")
+                            : t("Progression de l’enrichissement")
+                        }
+                      />
+                    </Show>
+                  }
+                >
+                  <progress
+                    value={job.progress!.done}
+                    max={job.progress!.total}
+                    aria-label={
+                      job.kind === "fingerprint"
+                        ? t("Progression du calcul des empreintes")
+                        : t("Progression de l’enrichissement")
+                    }
+                  />
+                  <Show when={job.progress!.phase === "enrichment"}>
+                    <small>
+                      {t("{0} / {1} étapes traitées", job.progress!.done, job.progress!.total)}
+                    </small>
+                  </Show>
+                  <Show when={job.progress!.phase === "portraits"}>
+                    <small>
+                      {t(
+                        "{0} / {1} portraits de contributeurs traités",
+                        job.progress!.done,
+                        job.progress!.total,
+                      )}
+                    </small>
+                  </Show>
+                  <Show when={job.progress!.phase === "fingerprint"}>
+                    <small>
+                      {t("{0} / {1} fichiers traités", job.progress!.done, job.progress!.total)}
+                      <Show when={job.progress!.failed > 0}>
+                        {" · "}
+                        {t("{0} en échec", job.progress!.failed)}
+                      </Show>
+                    </small>
+                  </Show>
+                </Show>
                 <p>
                   {(job.tracking_error
                     ? isAedeConnectionError(job.tracking_error)
@@ -368,11 +433,24 @@ export function SettingsServices() {
                     : undefined) ??
                     {
                       queued: t("En attente"),
-                      running: t("Enrichissement en cours…"),
-                      completed: t("Enrichissement terminé."),
-                      failed: t(
-                        "Enrichissement partiel ou en échec ; les données enregistrées sont conservées.",
-                      ),
+                      running:
+                        job.kind === "fingerprint"
+                          ? t("Calcul des empreintes en cours…")
+                          : t("Enrichissement en cours…"),
+                      completed:
+                        job.kind === "fingerprint"
+                          ? job.progress?.total === 0
+                            ? t("Aucune empreinte à calculer.")
+                            : t("Calcul des empreintes terminé.")
+                          : t("Enrichissement terminé."),
+                      failed:
+                        job.kind === "fingerprint"
+                          ? t(
+                              "Calcul des empreintes partiel ou en échec. Les empreintes enregistrées sont conservées.",
+                            )
+                          : t(
+                              "Enrichissement partiel ou en échec ; les données enregistrées sont conservées.",
+                            ),
                       cancelled: t("Tâche annulée ; les données enregistrées sont conservées."),
                     }[job.status]}
                 </p>

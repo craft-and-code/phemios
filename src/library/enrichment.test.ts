@@ -85,6 +85,27 @@ it("refuses an old server instead of silently skipping initial identification", 
   expect(requestAede).toHaveBeenCalledTimes(1);
 });
 
+it("starts a local-only fingerprint job on the selected source after checking support", async () => {
+  vi.mocked(requestAede).mockReset();
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({ capabilities: ["fetch_musicbrainz_first"] })
+    .mockResolvedValueOnce({ capabilities: ["fingerprint_job"] })
+    .mockResolvedValueOnce({ task_id: 23 });
+  const options = { fingerprint: true };
+  await expect(startSourceEnrichment("local", options, () => true)).rejects.toThrow(/Chromaprint/);
+  expect(requestAede).toHaveBeenCalledTimes(1);
+  await expect(startSourceEnrichment("server", options, () => true)).resolves.toEqual({
+    task_id: 23,
+  });
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/admin/v1/fingerprint",
+    {},
+    "POST",
+    {},
+    "server",
+  );
+});
+
 it("keeps every running enrichment plus only the three latest finished jobs", () => {
   const jobs = [
     { task_id: 1, kind: "fetch", status: "running" as const },
@@ -92,7 +113,7 @@ it("keeps every running enrichment plus only the three latest finished jobs", ()
     { task_id: 3, kind: "fetch", status: "failed" as const },
     { task_id: 4, kind: "fetch", status: "cancelled" as const },
     { task_id: 5, kind: "fetch", status: "completed" as const },
-    { task_id: 6, kind: "fetch", status: "queued" as const, tracking_error: "Offline" },
+    { task_id: 6, kind: "fingerprint", status: "queued" as const, tracking_error: "Offline" },
     { task_id: 7, kind: "analyze", status: "running" as const },
   ];
   expect(visibleEnrichmentJobs(jobs).map((job) => job.task_id)).toEqual([6, 1, 5, 4, 3]);

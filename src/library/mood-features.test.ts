@@ -13,3 +13,17 @@ it("refuses invented progress and preserves legacy task replies", () => {
   ])
     expect(validFeatureProgress(invalid)).toBe(false);
 });
+
+it("keeps large portrait progress without accepting invalid counters", () => {
+  const row = {
+    phase: "portraits",
+    total: 20_000,
+    done: 19_999,
+    analyzed: 19_997,
+    reused: 0,
+    failed: 2,
+  };
+  expect(validFeatureProgress(row)).toBe(true);
+  expect(validFeatureProgress({ ...row, total: 19_998 })).toBe(false);
+  expect(validFeatureProgress({ ...row, analyzed: 19_998 })).toBe(false);
+});

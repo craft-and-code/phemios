@@ -6,6 +6,8 @@ const choices = [
   { key: "discography", label: "Discographies · albums manquants" },
   { key: "credits", label: "Crédits musicaux · instruments, auteurs et production" },
   { key: "covers", label: "Pochettes" },
+  { key: "portraits", label: "Portraits des artistes et des contributeurs" },
+  { key: "identify", label: "AcoustID · rechercher les empreintes Chromaprint déjà calculées" },
   { key: "fanart", label: "Fanart.tv · logos, bannières et arrière-plans" },
   { key: "lyrics", label: "Paroles" },
   { key: "discogs", label: "Discogs · biographies des labels" },

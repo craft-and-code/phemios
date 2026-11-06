@@ -14,6 +14,10 @@ In **Tags**, use **Sort tags A to Z** for natural alphanumeric order: Tag 2 prec
 
 To remove a suggestion, select its row and choose **Remove the selected tag from the vocabulary**. Existing annotations stay intact; explicitly entering and saving that tag restores it. Suggestion order and exclusions stay on this device, partitioned by account and library.
 
+## Chromaprint fingerprints
+
+In **Preferences → External sources**, select the libraries and choose **Compute Chromaprint fingerprints** with an Aède administrator account. Progress shows processed files and failures for each library. Aède keeps existing fingerprints and requires `fpcalc` or FFmpeg with Chromaprint support on its host machine. The calculation sends no data to AcoustID.
+
 ## Tracks excluded from albums
 
 The **Excluded tracks** tab lists unchecked album tracks in the selected library for the connected account. Check a track to include it again in its album playback and bulk additions. Links open its track or album page; results are paged by 50. **Refresh** reloads the account’s omissions.
