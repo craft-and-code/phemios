@@ -4,6 +4,7 @@ import { t } from "../i18n";
 import type { PlayableSelection } from "../library/playback-selection";
 import { fileSize } from "../library/detail-format";
 import {
+  transferError,
   transferPhases,
   transferProgress,
   type TransferOptions,
@@ -88,7 +89,7 @@ export function TransferPanel(props: {
             )}
       </p>
       <Show when={props.error}>
-        <Feedback error message={props.error} persistent />
+        <Feedback error message={transferError(props.error)} persistent />
       </Show>
       <Show when={!props.status.running}>
         <div class="transfer-actions">
@@ -166,7 +167,7 @@ export function TransferPanel(props: {
             <p class="transfer-current">{props.status.current}</p>
           </Show>
           <Show when={props.status.error}>
-            <Feedback error persistent message={props.status.error!} />
+            <Feedback error persistent message={transferError(props.status.error!)} />
           </Show>
         </section>
       </Show>

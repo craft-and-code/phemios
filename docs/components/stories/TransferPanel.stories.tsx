@@ -177,3 +177,22 @@ export const Mp3Output: Story = {
     ).toBeVisible();
   },
 };
+
+export const UnsupportedPublication: Story = {
+  args: {
+    status: {
+      phase: "failed",
+      running: false,
+      error:
+        "/Volumes/Example: cannot safely publish a new output (filesystem hard links required; --replace explicitly allows rename publication): Operation not supported (os error 45)",
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    expect(c.getByText(/La destination refuse/)).toBeVisible();
+    expect(
+      c.getByRole("checkbox", { name: t("Autoriser le remplacement des fichiers existants") }),
+    ).not.toBeChecked();
+    canvasElement.dataset.transferErrorChecked = "passed";
+  },
+};

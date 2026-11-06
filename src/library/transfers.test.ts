@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { addTransferSelection, transferProgress } from "./transfers";
+import { addTransferSelection, transferProgress, transferError } from "./transfers";
 import type { PlayableSelection } from "./playback-selection";
 const track = (reference: string): PlayableSelection => ({
   reference,
@@ -35,4 +35,16 @@ it("does not mistake a downloaded original for a completed destination transfer"
     }),
   ).toBe(0.25);
   expect(transferProgress({ phase: "complete", running: false, done: 4, total: 4 })).toBe(1);
+});
+
+it("explains protected-publication failures without enabling replacement or losing the native diagnostic", () => {
+  const original =
+    "/Volumes/Example: cannot safely publish a new output (filesystem hard links required; --replace explicitly allows rename publication): Operation not supported (os error 45)";
+  const message = transferError(original);
+  expect(message).toContain("Autoriser le remplacement des fichiers existants");
+  expect(message).toContain("peut écraser");
+  expect(message).toContain(original);
+});
+it("preserves unknown transfer failures verbatim", () => {
+  expect(transferError("Example: permission denied")).toBe("Example: permission denied");
 });

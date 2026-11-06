@@ -50,3 +50,10 @@ export const transferPhases: Readonly<Record<string, string>> = {
   failed: "Le transfert a échoué.",
   canceled: "Transfert arrêté.",
 };
+
+/** Keep native diagnostic detail while presenting known publication refusals in the UI language. */
+export function transferError(message: string): string {
+  if (!message.includes("cannot safely publish a new output (filesystem hard links required;"))
+    return message;
+  return `${t("La destination refuse la publication protégée des nouveaux fichiers. Choisissez un autre volume, ou cochez « Autoriser le remplacement des fichiers existants » pour utiliser le mode compatible. Cette option peut écraser les fichiers du même nom.")}\n\n${t("Diagnostic technique : {0}", message)}`;
+}
