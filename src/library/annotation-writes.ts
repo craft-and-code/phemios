@@ -4,6 +4,23 @@ export type AnnotationPatch = {
   album_dsp?: string | null;
   expected_album_dsp?: string | null;
 } & Partial<Pick<Annotation, "rating" | "loved" | "album_hidden" | "note" | "tags">>;
+/** A text save only patches fields that differ from the last confirmed detail. */
+export function annotationDraftPatch(
+  draft: { note?: string; tags: readonly string[] },
+  confirmed: { note: string; tags: readonly string[] },
+): AnnotationPatch {
+  const patch: AnnotationPatch = {};
+  if (draft.note !== undefined) {
+    const note = draft.note.trim() ? draft.note : null;
+    if (note !== (confirmed.note.trim() ? confirmed.note : null)) patch.note = note;
+  }
+  if (
+    draft.tags.length !== confirmed.tags.length ||
+    draft.tags.some((tag, index) => tag !== confirmed.tags[index])
+  )
+    patch.tags = [...draft.tags];
+  return patch;
+}
 /** Serialize explicit field patches; validate exact targets only while the captured session is active. */
 export function annotationWriter(options: {
   reference: string;

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { annotationWriter } from "./annotation-writes";
+import { annotationWriter, annotationDraftPatch } from "./annotation-writes";
 import type { Annotation } from "./server";
 const saved: Annotation = {
   reference: "artist:sample",
@@ -151,4 +151,25 @@ it("discards an invalid late write response before parsing when the captured own
   response.resolve({ reference: "artist:other", annotation: null });
   await expect(write).resolves.toBeUndefined();
   expect(publish).not.toHaveBeenCalled();
+});
+
+it("saves only edited text fields and sends whitespace-only notes as a removal", async () => {
+  const request = vi.fn().mockResolvedValue({
+    reference: saved.reference,
+    annotation: { ...saved, note: null, tags: ["changed elsewhere"] },
+  });
+  const writer = annotationWriter({
+    reference: saved.reference,
+    active: () => true,
+    request,
+    publish: vi.fn(),
+    pending: vi.fn(),
+  });
+  const confirmed = { note: saved.note!, tags: saved.tags };
+  await writer.write(annotationDraftPatch({ note: "  \n ", tags: saved.tags }, confirmed));
+  expect(request).toHaveBeenCalledExactlyOnceWith({ note: null });
+  expect(annotationDraftPatch({ note: saved.note!, tags: ["new"] }, confirmed)).toEqual({
+    tags: ["new"],
+  });
+  expect(annotationDraftPatch(confirmed, confirmed)).toEqual({});
 });
