@@ -410,6 +410,10 @@ fn album_profile_failures_are_distinct_from_checkpoint_failures_and_do_not_echo_
     for (code, expected) in [
         ("album_profile_busy", "Profils DSP occupés"),
         (
+            "enrichment_playback_busy",
+            "Attendez sa fin avant de relancer la lecture",
+        ),
+        (
             "album_profile_unavailable",
             "Impossible de lire les profils DSP",
         ),

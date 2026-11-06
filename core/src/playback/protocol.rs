@@ -276,6 +276,9 @@ pub(super) fn failure(value: &Value) -> String {
         Some("decode_failed") => Some(
             "Aède ne peut pas décoder le fichier audio avec ce mode de lecture. Vérifiez son format et son intégrité.",
         ),
+        Some("enrichment_playback_busy") => Some(
+            "Un enrichissement est en cours sur cette bibliothèque. Attendez sa fin avant de relancer la lecture.",
+        ),
         Some("album_profile_busy") => {
             Some("Profils DSP occupés. Patientez un instant puis réessayez.")
         }

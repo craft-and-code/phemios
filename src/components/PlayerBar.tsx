@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { PlaybackNormalizationSelect } from "./PlaybackNormalizationSelect";
 import { isNative } from "../platform/desktop";
 import { PlaybackModeSelect } from "./PlaybackModeSelect";
@@ -123,13 +124,9 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
           <Show when={playbackTransport(state())}>
             {(transport) => <small>{transport()}</small>}
           </Show>
-          <Show when={issue()}>
-            <small class="playback-error" role="alert" title={issue()}>
-              {issue()}
-            </small>
-          </Show>
         </span>
       </div>
+      <Feedback error persistent class="playback-feedback" message={issue()} />
       <PlayerTransport
         controls={
           <>

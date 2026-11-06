@@ -118,6 +118,7 @@ fn code(value: &str) -> &str {
             "accounts_unavailable",
             "user_unavailable",
             "album_profile_busy",
+            "enrichment_playback_busy",
             "album_profile_unavailable",
             "waveform_busy",
             "unauthorized",

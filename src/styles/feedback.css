@@ -36,3 +36,13 @@
 .settings-page #settings-panel > .feedback {
   margin-inline: 24px;
 }
+
+/* Floating feedback never changes the footer transport footprint. */
+.feedback.playback-feedback {
+  position: fixed;
+  bottom: calc(var(--player-bar-height, 88px) + 4px);
+  right: 24px;
+  width: min(560px, calc(100vw - 48px));
+  margin: 0;
+  z-index: 40;
+}
