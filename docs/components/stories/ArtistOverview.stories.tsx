@@ -36,7 +36,7 @@ const external = {
   artist_mbid: "33333333-3333-4333-8333-333333333333",
   contributor: { reference: "artist:@phemios/local/mbid:33333333-3333-4333-8333-333333333333" },
 };
-function Scene(props: { group?: boolean }) {
+function Scene(props: { group?: boolean; noImages?: boolean }) {
   return (
     <div class="artist-body">
       <div
@@ -52,6 +52,11 @@ function Scene(props: { group?: boolean }) {
           country="France"
           countryCode="FR"
           loadCountries={loadCountries}
+          actions={{
+            reference: "artist:@phemios/local/horizons",
+            showImages: () => {},
+            imagesAvailable: !props.noImages,
+          }}
         >
           <section class="biography">
             <h2>{t("Biographie")}</h2>
@@ -117,6 +122,20 @@ const check: Story["play"] = async ({ canvasElement }) => {
     expect(canvas.getByRole("img", { name: t("Globe du pays d’origine") })).toBeVisible(),
   );
   expect(canvas.queryByRole("combobox", { name: t("Pays") })).toBeNull();
+  const flag = canvasElement.querySelector(".artist-country-flag")!;
+  const country = canvas.getByText("France", { exact: true });
+  const countryBox = country.getBoundingClientRect(),
+    badge = flag.getBoundingClientRect();
+  expect(flag).toHaveTextContent("🇫🇷");
+  expect(getComputedStyle(flag).fontSize).toBe("20px");
+  expect(badge.left).toBeGreaterThan(countryBox.right);
+  const flagRise = (countryBox.top + countryBox.bottom - badge.top - badge.bottom) / 2;
+  expect(flagRise).toBeCloseTo(1, 0);
+  const countryRow = country.closest("dl > div")!;
+  expect(countryRow.getBoundingClientRect().height).toBeCloseTo(
+    countryRow.nextElementSibling!.getBoundingClientRect().height,
+    0,
+  );
   expect(canvas.queryByRole("button", { name: t("Agrandir le globe") })).toBeNull();
   expect(canvas.getByRole("img", { name: t("Globe du pays d’origine") })).not.toHaveAttribute(
     "tabindex",
@@ -144,6 +163,33 @@ const check: Story["play"] = async ({ canvasElement }) => {
     "#/participations/artist%3A%40phemios%2Flocal%2Fmbid%3A33333333-3333-4333-8333-333333333333",
   );
   expect(canvas.getByRole("link", { name: "Horizons en studio" })).toBeVisible();
+  const images = canvas.getByRole("button", { name: t("Voir les images du dossier") }),
+    relations = canvas.getByRole("link", { name: t("Explorer dans Relations") }),
+    imagesBox = images.getBoundingClientRect(),
+    relationsBox = relations.getBoundingClientRect();
+  expect(imagesBox.top).toBeGreaterThan(
+    contributions.parentElement!.getBoundingClientRect().bottom,
+  );
+  expect(relations).toHaveAttribute(
+    "href",
+    "#/relations?ref=artist%3A%40phemios%2Flocal%2Fhorizons",
+  );
+  const relationsIcon = relations.querySelector("svg")!.getBoundingClientRect(),
+    imagesIcon = images.querySelector("svg")!.getBoundingClientRect(),
+    relationsLabel = canvas.getByText(t("Explorer dans Relations")).getBoundingClientRect();
+  expect(relationsIcon.right).toBeLessThan(relationsLabel.left);
+  expect(relationsIcon.width).toBeCloseTo(imagesIcon.width, 0);
+  expect(
+    Math.abs(
+      (relationsIcon.top + relationsIcon.bottom - relationsBox.top - relationsBox.bottom) / 2,
+    ),
+  ).toBeLessThan(1);
+  if (Math.abs(relationsBox.top - imagesBox.top) < 1) {
+    expect(relationsBox.left).toBeGreaterThan(imagesBox.right);
+    expect(relationsBox.height).toBeCloseTo(imagesBox.height, 0);
+  } else {
+    expect(relationsBox.top).toBeGreaterThan(imagesBox.bottom);
+  }
   for (const summary of [members, contributions]) {
     const panel = summary.parentElement!;
     const box = panel.getBoundingClientRect();
@@ -171,6 +217,17 @@ export const Person: Story = {
   },
 };
 export const Group: Story = { args: { group: true }, play: check };
+export const NoFolderImages: Story = {
+  args: { noImages: true },
+  play: ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole("button", {
+      name: t("Voir les images du dossier"),
+    });
+    expect(trigger).toBeDisabled();
+    expect(trigger).toHaveAttribute("title", t("Aucune image disponible pour cet artiste."));
+    canvasElement.dataset.folderImagesChecked = "passed";
+  },
+};
 export const Wide: Story = {
   ...Group,
   decorators: [

@@ -37,12 +37,17 @@ export const LongTitle: Story = {
     const canvas = within(canvasElement),
       trigger = canvas.getByRole("button", { name: "Agrandir la pochette" });
     await userEvent.click(trigger);
-    const dialog = canvas.getByRole("dialog"),
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = page.getByRole("dialog"),
       heading = within(dialog).getByRole("heading"),
       cover = within(dialog).getByRole("img");
     expect(heading).toHaveFocus();
     const frame = dialog.getBoundingClientRect(),
       artwork = cover.getBoundingClientRect();
+    expect(frame.width).toBeCloseTo(canvasElement.ownerDocument.documentElement.clientWidth, 0);
+    expect(frame.top).toBe(0);
+    expect(getComputedStyle(dialog).backdropFilter).toBe("blur(14px)");
+    expect(getComputedStyle(cover).objectFit).toBe("contain");
     expect(Math.abs(frame.left + frame.width / 2 - artwork.left - artwork.width / 2)).toBeLessThan(
       1,
     );
@@ -50,7 +55,7 @@ export const LongTitle: Story = {
     const close = within(dialog).getByRole("button", { name: "Fermer la pochette" });
     expect(close.getBoundingClientRect().width).toBe(28);
     await userEvent.click(close);
-    expect(canvas.queryByRole("dialog")).toBeNull();
+    expect(page.queryByRole("dialog")).toBeNull();
     expect(trigger).toHaveFocus();
   },
 };
@@ -60,12 +65,13 @@ export const MissingCover: Story = {
     const canvas = within(canvasElement),
       trigger = canvas.getByRole("button", { name: "Agrandir la pochette" });
     await userEvent.click(trigger);
-    const dialog = canvas.getByRole("dialog"),
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = page.getByRole("dialog"),
       frame = dialog.getBoundingClientRect(),
       cover = within(dialog).getByRole("img").getBoundingClientRect();
     expect(Math.abs(frame.left + frame.width / 2 - cover.left - cover.width / 2)).toBeLessThan(1);
     await fireEvent(dialog, new Event("cancel", { cancelable: true }));
-    expect(canvas.queryByRole("dialog")).toBeNull();
+    expect(page.queryByRole("dialog")).toBeNull();
     expect(trigger).toHaveFocus();
   },
 };

@@ -1,6 +1,29 @@
 import { expect, it } from "vitest";
 import { parseRoute } from "../navigation/routes";
-import { albumReleaseGroup, musicEntityLink, parseMusicEntity } from "./music-entity";
+import {
+  albumReleaseGroup,
+  musicEntityLink,
+  parseMusicEntity,
+  parsePortraitAttribution,
+} from "./music-entity";
+
+it("keeps Commons licensing on the exact portrait file page", () => {
+  const source = "https://commons.wikimedia.org/wiki/File:Portrait.jpg";
+  const portrait = {
+    title: "Portrait.jpg",
+    author: "Photographer",
+    source,
+    license: "Public domain",
+    license_url: `${source}#Licensing`,
+  };
+  expect(parsePortraitAttribution(portrait)).toEqual(portrait);
+  expect(() =>
+    parsePortraitAttribution({
+      ...portrait,
+      license_url: "https://commons.wikimedia.org/wiki/File:Unrelated.jpg#Licensing",
+    }),
+  ).toThrow();
+});
 
 it("preserves local movement and contributor links while rejecting cross-library rows", () => {
   const reference = "work:@phemios/local/parent";

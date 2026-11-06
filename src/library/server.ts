@@ -103,6 +103,7 @@ export function parseSnapshot(value: unknown): Snapshot {
     const media = object(row.media ?? {});
     const credit = row.biography_credit ? object(row.biography_credit) : undefined;
     const artist: Artist = {
+      ...(typeof row.sort_name === "string" ? { sortName: row.sort_name } : {}),
       reference: string(row.reference),
       name: string(row.name),
       genre: string(row.genre),

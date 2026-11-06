@@ -5,16 +5,20 @@ import { getOwner, onCleanup } from "solid-js";
 import { createSignal } from "solid-js";
 import { t } from "../i18n";
 export const pageSizes = [25, 50, 100, 200] as const;
+export const artistSlideshowSeconds = [1, 2, 3.5, 5, 8, 10, 15, 30] as const;
 export type ArtistView = "discography" | "editorial";
 export interface ToolPreferences {
   analysisSections: AnalysisSection[];
   artistView: ArtistView;
   artistPublicationView: "filters" | "sections";
+  artistSlideshowSeconds: number;
   full: boolean;
   threads: number;
   summaries: boolean;
   discography: boolean;
   credits: boolean;
+  portraits: boolean;
+  identify: boolean;
   covers: boolean;
   fanart: boolean;
   lyrics: boolean;
@@ -33,11 +37,14 @@ export const defaultToolPreferences: ToolPreferences = {
   analysisSections: [],
   artistView: "discography",
   artistPublicationView: "filters",
+  artistSlideshowSeconds: 3.5,
   full: false,
   threads: 0,
   summaries: true,
   discography: false,
   credits: false,
+  portraits: false,
+  identify: false,
   covers: true,
   fanart: false,
   lyrics: false,
@@ -87,6 +94,8 @@ function validate(raw: unknown): ToolPreferences {
       row.summaries,
       row.discography === undefined ? false : row.discography,
       row.credits === undefined ? false : row.credits,
+      row.portraits ?? false,
+      row.identify ?? false,
       row.covers,
       row.fanart,
       row.lyrics,
@@ -100,6 +109,8 @@ function validate(raw: unknown): ToolPreferences {
     ) ||
     (row.artistPublicationView !== undefined &&
       !["filters", "sections"].includes(row.artistPublicationView)) ||
+    (row.artistSlideshowSeconds !== undefined &&
+      !artistSlideshowSeconds.some((seconds) => seconds === row.artistSlideshowSeconds)) ||
     !validAnalysisSections(row.analysisSections === undefined ? [] : row.analysisSections) ||
     (row.albumAlphabetThreshold !== undefined &&
       (!Number.isInteger(row.albumAlphabetThreshold) ||
@@ -125,6 +136,8 @@ function validate(raw: unknown): ToolPreferences {
     analysisSections: row.analysisSections === undefined ? [] : row.analysisSections,
     artistView: artistView === "editorial" ? "editorial" : "discography",
     artistPublicationView: row.artistPublicationView ?? "filters",
+    artistSlideshowSeconds:
+      row.artistSlideshowSeconds ?? defaultToolPreferences.artistSlideshowSeconds,
     coverSize: row.coverSize === undefined ? 150 : row.coverSize,
     albumAlphabetThreshold: row.albumAlphabetThreshold ?? 1000,
     artistAlphabetThreshold: row.artistAlphabetThreshold ?? 200,
@@ -132,6 +145,8 @@ function validate(raw: unknown): ToolPreferences {
     discogs: row.discogs === undefined ? false : row.discogs,
     discography: row.discography === undefined ? false : row.discography,
     credits: row.credits ?? false,
+    portraits: row.portraits ?? false,
+    identify: row.identify ?? false,
     showMissingAlbums: row.showMissingAlbums === undefined ? true : row.showMissingAlbums,
   };
 }

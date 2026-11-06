@@ -1,3 +1,4 @@
+import { createMemo } from "solid-js";
 import { ChoiceChips } from "./ChoiceChips";
 import { t } from "../i18n";
 import {
@@ -12,17 +13,23 @@ export function ReleaseTypeFilter(props: {
   value: ReleaseCategory | undefined;
   onChange: (value: ReleaseCategory | undefined) => void;
 }) {
-  const count = (category: ReleaseCategory) =>
-    props.albums.filter((album) => (album.releaseCategory ?? "unknown") === category).length;
+  const counts = createMemo(() => {
+    const totals = new Map<ReleaseCategory, number>();
+    for (const album of props.albums) {
+      const category = album.releaseCategory ?? "unknown";
+      totals.set(category, (totals.get(category) ?? 0) + 1);
+    }
+    return totals;
+  });
   return (
     <ChoiceChips
       label={t("Types de publication")}
-      choices={releaseCategories
-        .filter((category) => ["album", "ep", "single"].includes(category) || count(category) > 0)
-        .map((category) => ({
-          id: category,
-          label: `${releaseCategoryLabel(category)} (${count(category)})`,
-        }))}
+      choices={releaseCategories.flatMap((category) => {
+        const count = counts().get(category);
+        return count
+          ? [{ id: category, label: `${releaseCategoryLabel(category)} (${count})` }]
+          : [];
+      })}
       selected={props.value ? [props.value] : []}
       onSelect={(value) =>
         props.onChange(value && value !== props.value ? (value as ReleaseCategory) : undefined)

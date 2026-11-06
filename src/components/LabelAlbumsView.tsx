@@ -2,6 +2,7 @@ import { Show, type JSX } from "solid-js";
 import { PageLoader } from "./PageLoader";
 import { Feedback } from "./Feedback";
 import { t } from "../i18n";
+import { RelationsEntry } from "./RelationsEntry";
 /** Preserve label identity and attributed biography above albums, without an action toolbar. */
 export function LabelAlbumsView(props: {
   loading: boolean;
@@ -10,6 +11,8 @@ export function LabelAlbumsView(props: {
   incomplete: boolean;
   header?: JSX.Element;
   biography?: JSX.Element;
+  reference?: string;
+  technical?: JSX.Element;
   children: JSX.Element;
 }) {
   return (
@@ -22,6 +25,13 @@ export function LabelAlbumsView(props: {
         {props.header}
         <div class="page">
           {props.biography}
+          <Show when={props.reference}>
+            {(reference) => (
+              <div class="label-overview-actions">
+                <RelationsEntry reference={reference()} buttonStyle />
+              </div>
+            )}
+          </Show>
           <h2>{t("Albums")}</h2>
           {props.children}
           <Show when={props.incomplete}>
@@ -31,6 +41,7 @@ export function LabelAlbumsView(props: {
               )}
             </p>
           </Show>
+          {props.technical}
         </div>
       </Show>
     </article>

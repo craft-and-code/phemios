@@ -23,7 +23,13 @@ const check: Story["play"] = async ({ canvasElement }) => {
   await waitFor(() => expect(image.naturalWidth).toBeGreaterThan(0));
   const box = image.getBoundingClientRect(),
     hero = image.parentElement!.getBoundingClientRect();
-  const fit = getComputedStyle(image).objectFit;
+  const imageStyle = getComputedStyle(image);
+  const fit = imageStyle.objectFit;
+  const tint = getComputedStyle(image.parentElement!).backgroundColor.match(/\d+/g)?.map(Number);
+  expect(tint).toHaveLength(3);
+  for (const [i, channel] of [50, 70, 76].entries()) {
+    expect(Math.abs((tint?.[i] ?? 0) - channel)).toBeLessThan(8);
+  }
   const scale =
     fit === "cover"
       ? Math.max(box.width / image.naturalWidth, box.height / image.naturalHeight)
@@ -32,9 +38,10 @@ const check: Story["play"] = async ({ canvasElement }) => {
   expect(image.naturalHeight * scale).toBeLessThanOrEqual(hero.height + 1);
   expect(box.left).toBeGreaterThanOrEqual(hero.left);
   const renderedWidth = image.naturalWidth * scale;
-  const horizontalPosition = Number.parseFloat(getComputedStyle(image).objectPosition) / 100;
-  const paintedRight = box.left + (box.width - renderedWidth) * horizontalPosition + renderedWidth;
-  expect(Math.abs(paintedRight - hero.right)).toBeLessThan(1);
+  // The mask starts at the image itself, even when the banner leaves space on its left.
+  expect(Math.abs(renderedWidth - box.width)).toBeLessThan(1);
+  expect(Math.abs(box.right - hero.right)).toBeLessThan(1);
+  expect(imageStyle.maskImage).toContain("linear-gradient(to right");
   expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
   canvasElement.dataset.artistBannerChecked = "passed";
 };
@@ -50,6 +57,20 @@ export const Narrow: Story = {
   ],
 };
 export const WithoutBanner: Story = { args: { banner: undefined } };
+
+export const LightBanner: Story = {
+  args: {
+    banner: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="185"><rect width="1000" height="185" fill="#f1e8cf"/></svg>')}`,
+  },
+  play: async ({ canvasElement }) => {
+    const hero = canvasElement.querySelector(".artist-hero")!;
+    await waitFor(() => expect(getComputedStyle(hero).backgroundColor).toBe("rgb(241, 232, 207)"));
+    const label = hero.querySelector(".eyebrow")!;
+    expect(getComputedStyle(label).color).toBe("rgb(216, 243, 106)");
+    expect(getComputedStyle(label).backgroundColor).toBe("rgb(26, 28, 29)");
+    canvasElement.dataset.artistBannerChecked = "passed";
+  },
+};
 
 export const Wide: Story = {
   ...FullBanner,

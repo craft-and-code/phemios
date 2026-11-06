@@ -32,7 +32,7 @@
 }
 
 .credit-poster {
-  max-width: 60rem;
+  max-width: var(--detail-panel-width);
   margin-block: 12px;
   padding: 12px 14px;
   border: 1px solid var(--border);
@@ -63,6 +63,9 @@
   align-items: baseline;
   gap: 2px 8px;
   padding: 4px 0;
+}
+.credit-poster .track-credit-list > li:last-child {
+  border-bottom: 0;
 }
 .credit-poster .track-credit-role {
   color: var(--accent);
@@ -102,7 +105,7 @@
   accent-color: var(--accent);
 }
 .album-edition-card {
-  max-width: 60rem;
+  max-width: var(--detail-panel-width);
   margin-block: 12px;
   padding: 12px 14px;
   border: 1px solid var(--border);
@@ -114,7 +117,7 @@
 }
 .album-edition-card dl {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 102px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
   gap: 6px 12px;
   margin: 0 0 8px;
 }
@@ -129,4 +132,18 @@
 .album-edition-card dd small {
   display: block;
   color: var(--muted);
+}
+.album-edition-card dd :is(a, button.metadata-link) {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.album-edition-card dd a,
+.album-edition-links a {
+  display: inline-flex;
+  align-items: center;
+}
+.album-edition-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--control-gap) calc(2 * var(--control-gap));
 }

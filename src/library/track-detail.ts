@@ -98,6 +98,7 @@ export interface CreditDetails {
   credit_status?: CreditStatus;
 }
 export interface TrackDetail extends Track, CreditDetails {
+  acoustic_identity?: AcousticIdentity;
   release: string | null;
   recording?: string | null;
   disc_no: number | null;
@@ -153,6 +154,7 @@ export function parseTrackDetail(value: unknown, reference: string): TrackDetail
   if (p.dsd !== undefined && p.dsd !== null) parseDsdCapabilities(p.dsd);
   validateCreditDetails(r, reference);
   parseTrackVersions(r.track_versions, reference);
+  if (r.acoustic_identity !== undefined) parseAcousticIdentity(r.acoustic_identity);
   return r as unknown as TrackDetail;
 }
 
@@ -221,3 +223,4 @@ export function validateCreditDetails(r: Record<string, unknown>, owner?: string
   if (r.credit_status !== undefined && !creditStatuses.some((status) => status === r.credit_status))
     throw new Error(t("Crédit Aède invalide."));
 }
+import { parseAcousticIdentity, type AcousticIdentity } from "./catalogue-evidence";

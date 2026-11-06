@@ -10,6 +10,7 @@ type ChoiceChipsProps = {
       choices: readonly { id: string | null; label: string }[];
       selected: readonly (string | null)[];
       onSelect: (value: string | null | undefined, additive: boolean) => void;
+      showSingleChoice?: boolean;
     }
 );
 
@@ -23,28 +24,40 @@ export function ChoiceChips(props: ChoiceChipsProps) {
     );
   }
   return (
-    <div class="choice-chips" role="group" aria-label={props.label}>
-      <button
-        aria-pressed={!props.selected.length}
-        onClick={() => props.onSelect(undefined, false)}
-      >
-        {t("Tous")}
-      </button>
-      <For each={props.choices}>
-        {(choice) => (
-          <button
-            aria-pressed={props.selected.includes(choice.id)}
-            onClick={(event) => props.onSelect(choice.id, additiveCountrySelection(event, isMac()))}
-          >
-            <Show when={props.selected.includes(choice.id)}>
-              <span class="choice-chip-marker" aria-hidden="true">
-                <Icon name="check" />
-              </span>
-            </Show>
-            {choice.label}
-          </button>
-        )}
-      </For>
-    </div>
+    <Show
+      when={
+        props.choices.length > 1 ||
+        (props.showSingleChoice && props.choices.length === 1) ||
+        props.selected.some((value) => !props.choices.some(({ id }) => id === value))
+      }
+    >
+      <div class="choice-chips" role="group" aria-label={props.label}>
+        <button
+          type="button"
+          aria-pressed={!props.selected.length}
+          onClick={() => props.onSelect(undefined, false)}
+        >
+          {t("Tous")}
+        </button>
+        <For each={props.choices}>
+          {(choice) => (
+            <button
+              type="button"
+              aria-pressed={props.selected.includes(choice.id)}
+              onClick={(event) =>
+                props.onSelect(choice.id, additiveCountrySelection(event, isMac()))
+              }
+            >
+              <Show when={props.selected.includes(choice.id)}>
+                <span class="choice-chip-marker" aria-hidden="true">
+                  <Icon name="check" />
+                </span>
+              </Show>
+              {choice.label}
+            </button>
+          )}
+        </For>
+      </div>
+    </Show>
   );
 }

@@ -1,6 +1,11 @@
 import { previewFormat } from "../components/folder-browser/preview-format";
 import { readFolderContent } from "./folder-content";
-import type { FolderProvider, DirectoryRef, FolderPage } from "../components/folder-browser/model";
+import type {
+  FolderProvider,
+  DirectoryRef,
+  FolderEntry,
+  FolderPage,
+} from "../components/folder-browser/model";
 import { admitPage } from "../components/folder-browser/model";
 import { t } from "../i18n";
 export type FolderRead = (
@@ -9,6 +14,39 @@ export type FolderRead = (
   method?: string,
   body?: unknown,
 ) => Promise<unknown>;
+
+/** Admit the mixed-directory inventory without replacing Aède's opaque content selectors. */
+export function parseArtistFolderImages(value: unknown, reference: string) {
+  const list = value as { reference?: unknown; entries?: unknown; partial?: unknown };
+  const invalid = () => Error(t("Liste des images de l’artiste invalide."));
+  if (
+    list?.reference !== reference ||
+    !Array.isArray(list.entries) ||
+    list.entries.length > 200 ||
+    typeof list.partial !== "boolean"
+  )
+    throw invalid();
+  const seen = new Set<string>();
+  const entries = (list.entries as FolderEntry[]).map((entry) => {
+    if (
+      !entry ||
+      typeof entry.id !== "string" ||
+      entry.id.length > 8192 ||
+      !/^folder-[a-f0-9]{32}\.(?:[a-f0-9]{2})+$/.test(entry.id) ||
+      entry.rootId !== entry.id.split(".", 1)[0] ||
+      typeof entry.parentId !== "string" ||
+      seen.has(entry.id) ||
+      entry.kind !== "image" ||
+      typeof entry.name !== "string" ||
+      previewFormat(entry.name) !== "image"
+    )
+      throw invalid();
+    seen.add(entry.id);
+    return entry;
+  });
+  return { entries, partial: list.partial };
+}
+
 /** Explicit capability admission; an older running engine is never mistaken for an empty library. */
 export async function readFolderRoots(
   read: FolderRead,

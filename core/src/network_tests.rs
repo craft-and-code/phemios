@@ -43,6 +43,19 @@ fn server_errors_do_not_echo_secrets_or_untrusted_response_text() {
     assert_eq!(decode(b"").unwrap(), Value::Null);
 }
 #[test]
+fn contributor_portrait_provider_refusals_do_not_look_like_engine_faults() {
+    let detail = json!({"error":{"code":"contributor_portrait_download","message":"private URL"}});
+    let message = errors::request_failure(
+        502,
+        "POST",
+        "/api/admin/v1/contributor-portrait",
+        false,
+        Some(&detail),
+    );
+    assert!(message.contains("Wikimedia Commons"));
+    assert!(!message.contains("private URL"));
+}
+#[test]
 fn transient_artwork_admission_is_retried_before_declaring_a_cover_missing() {
     use std::io::{Read, Write};
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -472,6 +485,9 @@ fn new_preferences_lyrics_moods_and_waveform_paths_keep_narrow_method_boundaries
     assert!(allowed("PUT", "/api/me/v1/moods"));
     assert!(allowed("POST", "/api/admin/v1/lyrics"));
     assert!(!allowed("POST", "/api/me/v1/lyrics"));
+    assert!(allowed("POST", "/api/admin/v1/fingerprint"));
+    assert!(!allowed("GET", "/api/admin/v1/fingerprint"));
+    assert!(!allowed("POST", "/api/admin/v1/fingerprint/extra"));
 }
 
 #[test]

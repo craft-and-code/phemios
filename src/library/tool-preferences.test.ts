@@ -253,6 +253,19 @@ it("migrates artist publication filters and retains an explicit section layout",
   expect(readToolPreferences(storage).artistPublicationView).toBe("filters");
 });
 
+it("keeps the old slideshow duration for legacy accounts and persists an explicit duration", () => {
+  const storage = store();
+  saveToolPreferences(storage, { artistPublicationView: "sections" });
+  const legacy = JSON.parse(storage.getItem()!);
+  delete legacy.artistSlideshowSeconds;
+  storage.setItem("", JSON.stringify(legacy));
+  expect(readToolPreferences(storage).artistSlideshowSeconds).toBe(3.5);
+  saveToolPreferences(storage, { artistSlideshowSeconds: 8 });
+  saveToolPreferences(storage, { threads: 4 });
+  expect(() => saveToolPreferences(storage, { artistSlideshowSeconds: 0 })).toThrow();
+  expect(readToolPreferences(storage)).toMatchObject({ artistSlideshowSeconds: 8, threads: 4 });
+});
+
 it("keeps Music credits opt-in, including legacy preferences", () => {
   const storage = store();
   expect(readToolPreferences(storage).credits).toBe(false);

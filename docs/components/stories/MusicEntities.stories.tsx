@@ -3,6 +3,85 @@ import { createSignal } from "solid-js";
 import { expect, userEvent, within } from "storybook/test";
 import { MusicEntityView } from "../../../src/components/MusicEntityView";
 import { CollectionCreateView } from "../../../src/components/CollectionCreateView";
+import { ContributorPortraitView } from "../../../src/components/ContributorPortraitView";
+import { AlbumEditionCard } from "../../../src/components/AlbumEditionCard";
+import type { PortraitAttribution } from "../../../src/library/music-entity";
+
+export const Portrait: StoryObj = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const title = canvas.getByRole("heading", { name: "Camille Martin" });
+    expect(canvas.queryByRole("button", { name: "Télécharger le portrait" })).toBeNull();
+    expect(canvas.queryByRole("link", { name: "Rechercher sur Wikidata" })).toBeNull();
+    const summary = canvas.getByText("Importer un portrait", { selector: "summary" });
+    await userEvent.click(summary);
+    const download = canvas.getByRole("button", { name: "Télécharger le portrait" });
+    const search = canvas.getByRole("link", { name: "Rechercher sur Wikidata" });
+    expect(download.closest("details")).toBe(summary.parentElement);
+    expect(search.closest("details")).toBe(summary.parentElement);
+    expect(summary.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      title.getBoundingClientRect().bottom,
+    );
+    expect(download.getBoundingClientRect().top).toBeGreaterThan(
+      summary.getBoundingClientRect().bottom,
+    );
+    expect(search.getBoundingClientRect().height).toBeGreaterThanOrEqual(36);
+    const arrow = getComputedStyle(search, "::after");
+    expect(arrow.maskImage).not.toBe("none");
+    expect(arrow.width).toBe(arrow.height);
+    expect(arrow.marginInlineStart).toBe("0px");
+    const gap = parseFloat(getComputedStyle(search).columnGap);
+    expect(gap).toBeGreaterThanOrEqual(6);
+    expect(gap).toBeLessThanOrEqual(8);
+    const button = search.getBoundingClientRect();
+    const label = search.querySelector("span")!.getBoundingClientRect();
+    expect(label.top + label.height / 2).toBeCloseTo(button.top + button.height / 2, 0);
+    const arrowMask = arrow.maskImage;
+    await userEvent.type(
+      canvas.getByRole("textbox", { name: "Lien du fichier Wikimedia Commons" }),
+      "https://commons.wikimedia.org/wiki/File:Portrait.jpg",
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Importer" }));
+    const portrait = await canvas.findByRole("img", { name: "Camille Martin" });
+    expect(portrait).toBeVisible();
+    expect(summary).not.toBeInTheDocument();
+    expect(portrait.closest("figure")).toBe(title.nextElementSibling);
+    expect(portrait.closest("details")).toBeNull();
+    const source = canvas.getByRole("link", { name: "Portrait.jpg" });
+    expect(getComputedStyle(source, "::after").maskImage).toBe(arrowMask);
+    canvasElement.dataset.portraitChecked = "passed";
+  },
+  render: () => {
+    const [credit, setCredit] = createSignal<PortraitAttribution | null>(null);
+    return (
+      <MusicEntityView
+        kind="participations"
+        entity={{ reference: "artist:example", title: "Camille Martin", mbid: null, groups: [] }}
+        portrait={
+          <ContributorPortraitView
+            name="Camille Martin"
+            attribution={credit()}
+            image={
+              credit()
+                ? "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='208' height='216'%3E%3Crect width='208' height='216' fill='%23394743'/%3E%3Ccircle cx='104' cy='80' r='38' fill='%23b8c8bd'/%3E%3Ccircle cx='104' cy='204' r='76' fill='%23b8c8bd'/%3E%3C/svg%3E"
+                : undefined
+            }
+            onImport={async () => {
+              setCredit({
+                title: "Portrait.jpg",
+                author: "Photographe",
+                source: "https://commons.wikimedia.org/wiki/File:Portrait.jpg",
+                license: "CC BY-SA 4.0",
+                license_url: "https://creativecommons.org/licenses/by-sa/4.0/",
+              });
+            }}
+            onDownload={async () => {}}
+          />
+        }
+      />
+    );
+  },
+};
 
 function Example() {
   const [scope, setScope] = createSignal("all");
@@ -62,6 +141,63 @@ function Example() {
 }
 
 const meta = { title: "Catalog/MusicEntities", component: Example } satisfies Meta<typeof Example>;
+
+export const EditionLinks: StoryObj<{ width: number }> = {
+  args: { width: 600 },
+  render: (args) => {
+    const [year, setYear] = createSignal<number>();
+    return (
+      <article style={{ width: `${args.width}px`, "max-width": "100%" }}>
+        <AlbumEditionCard
+          title="Horizons"
+          artist="Camille Martin"
+          onYear={setYear}
+          edition={{
+            date: "1995-02",
+            first_release: { date: "1987", source: "musicbrainz" },
+            media: "CD",
+            catalog_number: null,
+            barcode: "0 72438 29616 2",
+            release_mbid: "12345678-1234-1234-1234-123456789abc",
+            release_group_mbid: "12345678-1234-1234-1234-123456789def",
+            credits: [],
+          }}
+        />
+        <output aria-label="Année demandée">{year()}</output>
+      </article>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const [date, year] of [
+      ["1987", "1987"],
+      ["1995-02", "1995"],
+    ] as const) {
+      const button = canvas.getByRole("button", { name: date });
+      await userEvent.click(button);
+      expect(canvas.getByLabelText("Année demandée")).toHaveTextContent(year);
+      expect(getComputedStyle(button, "::after").content).toBe("none");
+    }
+    expect(canvas.getByRole("link", { name: "0 72438 29616 2" })).toHaveAttribute(
+      "href",
+      "https://www.discogs.com/search/?type=release&barcode=072438296162&q=Horizons",
+    );
+    const offers = canvas.getByRole("link", { name: "Voir les CD en vente sur Discogs" });
+    expect(new URL(offers.getAttribute("href")!).searchParams.get("q")).toBe(
+      "Horizons Camille Martin",
+    );
+    expect(getComputedStyle(offers, "::after").maskImage).not.toBe("none");
+    const edition = canvas.getByRole("link", { name: "Voir cette édition sur MusicBrainz" });
+    const first = offers.getBoundingClientRect();
+    const second = edition.getBoundingClientRect();
+    if (second.top < first.bottom) {
+      expect(second.left - first.right).toBeGreaterThanOrEqual(16);
+    } else {
+      expect(second.top - first.bottom).toBeGreaterThanOrEqual(8);
+    }
+    canvasElement.dataset.editionLinksChecked = "passed";
+  },
+};
 export default meta;
 type Story = StoryObj<typeof meta>;
 

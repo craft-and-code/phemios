@@ -27,7 +27,11 @@ const meta = {
         <h1>Discographie</h1>
         <ReleaseTypeFilter {...args} value={category()} onChange={setCategory} />
         <div class="album-grid" style={{ "--album-cover-min": "180px" }}>
-          <For each={albums.filter((album) => !category() || album.releaseCategory === category())}>
+          <For
+            each={args.albums.filter(
+              (album) => !category() || album.releaseCategory === category(),
+            )}
+          >
             {(album) => (
               <AlbumCardView
                 href="#fixture"
@@ -64,5 +68,15 @@ export const OwnedPublications: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Tous" }));
     expect(canvasElement.querySelectorAll(".album-card")).toHaveLength(5);
     canvasElement.dataset.releaseTypesChecked = "passed";
+  },
+};
+
+export const OnePublicationType: Story = {
+  args: { albums: [albums[1]!] },
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.queryByRole("group", { name: "Types de publication" })).toBeNull();
+    expect(canvas.getByRole("link", { name: /^Interlude$/ })).toBeVisible();
+    canvasElement.dataset.singleReleaseTypeChecked = "passed";
   },
 };

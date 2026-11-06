@@ -8,6 +8,8 @@ Browser previews and component stories use fictional catalogues. They establish 
 
 Use the existing component and production styles, including the actual host layout. Inspect inherited margins, control sizes and contextual overrides before adding offsets. A component with block margins can look misaligned inside a correctly centred flex row; fix the spacing at the appropriate ownership boundary.
 
+Hide optional informational sections and fields when their data is absent. Keep explicit results and messages that explain an available action or a blocking error. Put technical evidence after the main content on detail pages.
+
 For a reported regression, add a focused Storybook check of the observable contract: rendered centres/edges, containment, clickable bounds or state transitions. Reproduce the failure before the fix when feasible. Check the affected normal and narrow layouts, with relevant selected/unselected, hover/focus, disabled/pending and long-label states. Preserve the shared control conventions; do not widen the task into a redesign.
 
 Visually inspect the accepted browser state and retain a screenshot. Passing types, lint or a static Storybook build is not execution of its interaction scenarios. Report browser, source and native acceptance separately, and respect any request not to rebuild Apps. The optional local `$phemios-ui-review` skill follows this repository contract; the rules remain available to other agents here without that skill.

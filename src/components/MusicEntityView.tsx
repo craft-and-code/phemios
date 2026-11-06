@@ -1,5 +1,5 @@
 import { RelationsEntry } from "./RelationsEntry";
-import { For, Show } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { musicEntityLink, type MusicEntity, type MusicEntityKind } from "../library/music-entity";
 import { creditSourceLink, trackCreditDescription } from "../library/track-detail";
@@ -26,6 +26,7 @@ const headings = {
 export function MusicEntityView(props: {
   kind: MusicEntityKind;
   entity: MusicEntity;
+  portrait?: JSX.Element;
   onOffset?: (offset: number) => void;
 }) {
   const source = () =>
@@ -37,6 +38,7 @@ export function MusicEntityView(props: {
     <article class="page">
       <p class="eyebrow">{t(titles[props.kind])}</p>
       <h1>{props.entity.title}</h1>
+      {props.portrait}
       <RelationsEntry reference={props.entity.reference} />{" "}
       <Show when={props.entity.isrc}>
         <p class="muted">ISRC · {props.entity.isrc}</p>

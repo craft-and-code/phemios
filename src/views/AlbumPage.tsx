@@ -1,5 +1,6 @@
 import { RelationsEntry } from "../components/RelationsEntry";
 import { AlbumEditionDetails } from "../components/AlbumEditionDetails";
+import { AlbumCreditCoverage } from "../components/AlbumCreditCoverage";
 import { AlbumFormatBadges } from "../components/AlbumFormatBadges";
 import { AlbumStorage } from "../components/AlbumStorage";
 import { AlbumDiscFilter } from "../components/AlbumDiscFilter";
@@ -27,6 +28,7 @@ import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js"
 import { TrackResults } from "../components/TrackResults";
 import { AnalysisDownload } from "../components/AnalysisDownload";
 import { CoverPreview } from "../components/CoverPreview";
+import { CatalogueProvenance } from "../components/CatalogueEvidence";
 import { Artwork } from "../components/Artwork";
 import { JobControls } from "../components/JobControls";
 import { M3UExport } from "../components/M3UExport";
@@ -62,7 +64,6 @@ export function AlbumPage(props: {
     (reference, owner) => supportsAlbumVisibility(reference, owner),
   );
   const tracks = () => trackRead.current()?.tracks;
-  const [lyricFeedbackHost, setLyricFeedbackHost] = createSignal<HTMLElement>();
   const lyrics = library.albumLyrics;
   createEffect(() => {
     const rows = tracks();
@@ -78,7 +79,11 @@ export function AlbumPage(props: {
     cancel: (id, source) => library.tasks.cancel(id, source),
   });
   const discs = createMemo(() => discGroups(tracks() ?? []));
-  const [selectedDisc, setSelectedDisc] = createSignal<number | null | undefined>();
+  const [discSelection, setSelectedDisc] = createSignal<number | null | undefined>();
+  const selectedDisc = () =>
+    discs().length > 1 && discs().some(({ disc }) => disc === discSelection())
+      ? discSelection()
+      : undefined;
   createEffect(
     on([() => props.album.reference, () => library.sessionFor(props.album.reference)], () =>
       setSelectedDisc(undefined),
@@ -147,8 +152,8 @@ export function AlbumPage(props: {
           </div>
           <div class="detail-title">
             <h1>{props.album.title}</h1>
-            <RelationsEntry reference={props.album.reference} />
             <SourceBadge reference={props.album.reference} />
+            <RelationsEntry reference={props.album.reference} />
           </div>
           <p class="album-edition-line">
             <Show when={artist()} fallback={t("Artistes divers")}>
@@ -195,9 +200,14 @@ export function AlbumPage(props: {
         </div>
       </div>
       <AnnotationPanel reference={props.album.reference} kind="album" />
-      <AlbumDspSettings reference={props.album.reference} />
-      <AlbumEditionDetails reference={props.album.reference} detail={albumRead.current()} />
-      <section>
+      <AlbumEditionDetails
+        reference={props.album.reference}
+        detail={albumRead.current()}
+        title={props.album.title}
+        artist={artist()?.name ?? ""}
+        onYear={props.onYear}
+      />
+      <section class="album-tracks">
         <div class="section-heading">
           <div class="album-track-summary">
             <h2>{t("Pistes")}</h2>
@@ -244,7 +254,6 @@ export function AlbumPage(props: {
               <QueueLyrics
                 controller={lyrics.controller}
                 tracks={tracks() ?? []}
-                feedbackHost={lyricFeedbackHost}
                 label={t("Télécharger les paroles de l’album")}
               />
             </Show>
@@ -266,7 +275,6 @@ export function AlbumPage(props: {
         </Show>
         <Feedback error persistent message={integrity.error()} />
         <Feedback error persistent message={visibilityRead.error()} />
-        <div ref={setLyricFeedbackHost} class="album-lyrics-feedback" />
         <Feedback
           message={m3uStatus().message}
           error={m3uStatus().failed}
@@ -323,6 +331,7 @@ export function AlbumPage(props: {
           )}
         </For>
       </section>
+      <AlbumDspSettings reference={props.album.reference} />
       <section class="album-analysis-jobs">
         <div class="section-heading">
           <h2>{t("Analyse de l’album")}</h2>
@@ -347,6 +356,8 @@ export function AlbumPage(props: {
           }
         />
       </section>
+      <AlbumCreditCoverage reference={props.album.reference} detail={albumRead.current()} />
+      <CatalogueProvenance reference={props.album.reference} />
     </article>
   );
 }

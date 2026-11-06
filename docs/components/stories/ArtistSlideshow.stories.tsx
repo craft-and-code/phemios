@@ -1,0 +1,98 @@
+import { createSignal, Show } from "solid-js";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { expect, userEvent, waitFor, within } from "storybook/test";
+import landscape from "../../../public/demo/landscape.svg";
+import { ArtistSlideshow } from "../../../src/components/ArtistSlideshow";
+
+function Example(props: { durationMs?: number }) {
+  const [open, setOpen] = createSignal(false);
+  const slides = [
+    { id: "cover", title: "Pochette", url: landscape },
+    {
+      id: "disc",
+      title: "Photo du CD",
+      load: async () => ({ kind: "image" as const, url: landscape }),
+    },
+    { id: "booklet", title: "Livret scanné", url: landscape },
+  ];
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Diaporama
+      </button>
+      <Show when={open()}>
+        <ArtistSlideshow
+          title="Horizons"
+          slides={slides}
+          durationMs={props.durationMs ?? 3500}
+          onClose={() => setOpen(false)}
+        />
+      </Show>
+    </>
+  );
+}
+
+const meta = { title: "Catalog/ArtistSlideshow", component: Example } satisfies Meta<
+  typeof Example
+>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Navigate: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Diaporama" }));
+    const body = within(canvasElement.ownerDocument.body),
+      dialog = body.getByRole("dialog");
+    const gallery = within(dialog);
+    const heading = gallery.getByRole("heading"),
+      close = gallery.getByRole("button", { name: "Fermer" }),
+      closeRect = close.getBoundingClientRect(),
+      closeStyle = getComputedStyle(close);
+    expect(heading).toHaveFocus();
+    expect(closeStyle.borderTopWidth).toBe("0px");
+    expect(closeStyle.boxShadow).toBe("none");
+    expect(closeRect.width).toBeLessThan(36);
+    expect(closeRect.height).toBeCloseTo(closeRect.width, 0);
+    await userEvent.tab();
+    expect(close).toHaveFocus();
+    expect(gallery.getByRole("img", { name: "Pochette" })).toBeVisible();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(await gallery.findByRole("img", { name: "Photo du CD" })).toBeVisible();
+    await userEvent.click(gallery.getByRole("button", { name: "Livret scanné" }));
+    expect(gallery.getByRole("img", { name: "Livret scanné" })).toBeVisible();
+    expect(dialog.getBoundingClientRect().width).toBeCloseTo(
+      canvasElement.ownerDocument.documentElement.clientWidth,
+      0,
+    );
+    const stage = dialog.querySelector(".artist-slide-stage")!;
+    const view = canvasElement.ownerDocument.defaultView!;
+    expect(stage.getBoundingClientRect().height).toBeGreaterThan(
+      Math.min(view.innerHeight * 0.6, view.innerHeight - 190),
+    );
+    expect(getComputedStyle(dialog).backdropFilter).toBe("blur(14px)");
+    await userEvent.keyboard("{Escape}");
+    expect(body.queryByRole("dialog")).toBeNull();
+    canvasElement.dataset.slideshowChecked = "passed";
+  },
+};
+
+export const Panel: Story = {};
+
+export const AutomaticAdvance: Story = {
+  args: { durationMs: 1000 },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Diaporama" }));
+    const gallery = within(within(canvasElement.ownerDocument.body).getByRole("dialog"));
+    const cover = gallery.getByRole<HTMLImageElement>("img", { name: "Pochette" });
+    await waitFor(() => expect(cover.naturalWidth).toBeGreaterThan(0));
+    await userEvent.click(gallery.getByRole("button", { name: "Lancer le diaporama" }));
+    expect(cover).toBeVisible();
+    await waitFor(() => expect(gallery.getByRole("img", { name: "Photo du CD" })).toBeVisible(), {
+      timeout: 2500,
+    });
+    await userEvent.click(gallery.getByRole("button", { name: "Mettre le diaporama en pause" }));
+    expect(gallery.getByRole("button", { name: "Lancer le diaporama" })).toBeVisible();
+    canvasElement.dataset.slideshowTimingChecked = "passed";
+  },
+};

@@ -200,7 +200,7 @@ function AppContent() {
     navigation.navigate("#/genres", { resetScroll: true });
   }
   function browseAlbumYear(year: number) {
-    scopedFilters.select("albums", selectAlbumYear(filters(), year));
+    scopedFilters.select("albums", selectAlbumYear(filters(), year), year);
     navigation.navigate("#/albums", { resetScroll: true });
   }
 
@@ -600,7 +600,7 @@ function AppContent() {
               }
               value={filters()}
               setValue={setFilters}
-              yearDomain={yearDomain()}
+              yearDomain={scopedFilters.yearDomain()}
               hasUnknownYear={browseAlbums().some((album) => album.year === null)}
               histogram={distributions(
                 current().kind === "section" && artistCatalog(catalogSection())

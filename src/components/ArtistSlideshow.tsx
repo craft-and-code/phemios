@@ -1,0 +1,284 @@
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  type JSX,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+} from "solid-js";
+import { Portal } from "solid-js/web";
+import { t } from "../i18n";
+import { Icon } from "./Icon";
+import { PageLoader } from "./PageLoader";
+import type { FolderContent } from "./folder-browser/model";
+import "./ArtistSlideshow.css";
+
+export interface ArtistSlide {
+  id: string;
+  title: string;
+  url?: string;
+  load?: (signal: AbortSignal) => Promise<FolderContent>;
+}
+
+/** Decode the selected frame first and retain only a small thumbnail window. */
+export function ArtistSlideshow(props: {
+  title: string;
+  slides: readonly ArtistSlide[];
+  durationMs: number;
+  loading?: boolean;
+  message?: string;
+  cover?: boolean;
+  fallback?: JSX.Element;
+  onClose: () => void;
+}) {
+  let dialog: HTMLDialogElement | undefined;
+  let heading: HTMLHeadingElement | undefined;
+  let touch: { x: number; y: number } | undefined;
+  const [selection, select] = createSignal<string>(),
+    [playing, setPlaying] = createSignal(false);
+  const index = createMemo(() =>
+    Math.max(
+      0,
+      props.slides.findIndex((slide) => slide.id === selection()),
+    ),
+  );
+  const [loaded, setLoaded] = createSignal(new Map<string, FolderContent>());
+  const [failure, setFailure] = createSignal<{ id: string; url: string | undefined }>();
+  const [decoded, setDecoded] = createSignal<{ id: string; url: string }>();
+  const active = () => props.slides[index()];
+  const activeId = createMemo(() => active()?.id);
+  const multiple = createMemo(() => props.slides.length > 1);
+  const url = (slide: ArtistSlide | undefined) =>
+    slide?.url ?? (slide && loaded().get(slide.id)?.url);
+  const currentUrl = createMemo(() => url(active()));
+  const label = () => t(props.cover ? "Pochette de {0}" : "Diaporama : {0}", props.title);
+  const failed = createMemo(() => {
+    const frame = failure();
+    return !!frame && frame.id === activeId() && frame.url === currentUrl();
+  });
+  const windowSlides = createMemo(() => {
+    const start = Math.max(0, Math.min(index() - 2, props.slides.length - 5));
+    return props.slides.slice(start, start + 5);
+  });
+  function move(step: number) {
+    const size = props.slides.length;
+    if (size) select(props.slides[(index() + step + size) % size]?.id);
+  }
+  createEffect(
+    on(activeId, () => {
+      setFailure(undefined);
+      setDecoded(undefined);
+    }),
+  );
+  createEffect(
+    on([active, windowSlides], ([selected, nearby]) => {
+      const abort = new AbortController();
+      const keep = new Set(nearby.map((slide) => slide.id));
+      const retained = new Map(loaded());
+      for (const [id, frame] of retained) {
+        if (keep.has(id)) continue;
+        frame.dispose?.();
+        retained.delete(id);
+      }
+      setLoaded(retained);
+      onCleanup(() => abort.abort());
+      if (!selected) return;
+      if (selection() === undefined) select(selected.id);
+      void (async () => {
+        for (const slide of [selected, ...nearby.filter((slide) => slide.id !== selected.id)]) {
+          if (!slide.load || loaded().has(slide.id) || abort.signal.aborted) continue;
+          try {
+            const frame = await slide.load(abort.signal);
+            if (abort.signal.aborted || !frame.url) {
+              frame.dispose?.();
+              if (!abort.signal.aborted && slide.id === selected.id)
+                setFailure({ id: selected.id, url: undefined });
+              continue;
+            }
+            setLoaded((previous) => new Map(previous).set(slide.id, frame));
+          } catch {
+            if (!abort.signal.aborted && slide.id === selected.id)
+              setFailure({ id: selected.id, url: undefined });
+          }
+        }
+      })();
+    }),
+  );
+  createEffect(() => {
+    if (!playing() || !multiple()) return;
+    const id = activeId();
+    const image = decoded();
+    if (!id || (!failed() && (image?.id !== id || image.url !== currentUrl()))) return;
+    const timer = setTimeout(() => move(1), props.durationMs);
+    onCleanup(() => clearTimeout(timer));
+  });
+  onMount(() => {
+    dialog?.showModal();
+    heading?.focus({ preventScroll: true });
+  });
+  onCleanup(() => {
+    dialog?.close();
+    for (const frame of loaded().values()) frame.dispose?.();
+  });
+  return (
+    <Portal>
+      <dialog
+        ref={(element) => {
+          dialog = element;
+        }}
+        class="artist-slideshow"
+        aria-label={label()}
+        onCancel={(event) => {
+          event.preventDefault();
+          props.onClose();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            props.onClose();
+            return;
+          }
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          move(event.key === "ArrowLeft" ? -1 : 1);
+        }}
+      >
+        <header>
+          <h2
+            ref={(element) => {
+              heading = element;
+            }}
+            tabindex="-1"
+          >
+            {props.cover ? props.title : label()}
+          </h2>
+          <button
+            class="icon-button quiet icon-close"
+            type="button"
+            aria-label={t(props.cover ? "Fermer la pochette" : "Fermer")}
+            onClick={props.onClose}
+          >
+            <Icon name="close" />
+          </button>
+        </header>
+        <Show when={props.message}>
+          <p class="notice">{props.message}</p>
+        </Show>
+        <div
+          class="artist-slide-stage"
+          onPointerDown={(event) => {
+            if (event.pointerType === "touch") touch = { x: event.clientX, y: event.clientY };
+          }}
+          onPointerCancel={() => {
+            touch = undefined;
+          }}
+          onPointerUp={(event) => {
+            const start = touch;
+            touch = undefined;
+            if (!start || event.pointerType !== "touch") return;
+            const dx = event.clientX - start.x,
+              dy = event.clientY - start.y;
+            if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy)) move(dx < 0 ? 1 : -1);
+          }}
+        >
+          <Show
+            when={active()}
+            keyed
+            fallback={
+              props.loading ? (
+                <PageLoader inline />
+              ) : (
+                (props.fallback ?? <p>{t("Aucune image disponible pour cet artiste.")}</p>)
+              )
+            }
+          >
+            {(slide) => (
+              <Show
+                when={!failed()}
+                fallback={<p>{t("Cette image ne peut pas être affichée.")}</p>}
+              >
+                <Show when={url(slide)} fallback={<PageLoader inline />} keyed>
+                  {(source) => (
+                    <img
+                      src={source}
+                      alt={slide.title}
+                      onLoad={() => {
+                        if (activeId() === slide.id && currentUrl() === source)
+                          setDecoded({ id: slide.id, url: source });
+                      }}
+                      onError={() => {
+                        if (activeId() === slide.id && currentUrl() === source)
+                          setFailure({ id: slide.id, url: source });
+                      }}
+                    />
+                  )}
+                </Show>
+              </Show>
+            )}
+          </Show>
+        </div>
+        <Show when={!props.cover && active()}>
+          {(slide) => (
+            <footer>
+              <div class="artist-slide-controls">
+                <button
+                  class="icon-button"
+                  type="button"
+                  aria-label={t("Image précédente")}
+                  disabled={props.slides.length < 2}
+                  onClick={() => move(-1)}
+                >
+                  <Icon name="back" />
+                </button>
+                <button
+                  class="icon-button"
+                  type="button"
+                  aria-label={
+                    playing() ? t("Mettre le diaporama en pause") : t("Lancer le diaporama")
+                  }
+                  disabled={props.slides.length < 2}
+                  onClick={() => setPlaying(!playing())}
+                >
+                  <Icon name={playing() ? "pause" : "play"} />
+                </button>
+                <button
+                  class="icon-button"
+                  type="button"
+                  aria-label={t("Image suivante")}
+                  disabled={props.slides.length < 2}
+                  onClick={() => move(1)}
+                >
+                  <Icon name="forward" />
+                </button>
+                <span>
+                  {index() + 1}/{props.slides.length} · {slide().title}
+                </span>
+              </div>
+              <div class="artist-slide-thumbnails">
+                <For each={windowSlides()}>
+                  {(item) => (
+                    <button
+                      type="button"
+                      aria-label={item.title}
+                      title={item.title}
+                      aria-pressed={item.id === slide().id}
+                      onClick={() => select(item.id)}
+                    >
+                      <Show when={url(item)} fallback={<Icon name="image" />}>
+                        {(source) => <img src={source()} alt="" />}
+                      </Show>
+                    </button>
+                  )}
+                </For>
+              </div>
+            </footer>
+          )}
+        </Show>
+      </dialog>
+    </Portal>
+  );
+}

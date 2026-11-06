@@ -199,8 +199,12 @@ export async function clearServerCache(current: () => boolean = () => true) {
 }
 export const cachedAede = (source: SourceId = "server") =>
   nativeCall<unknown | null>("aede_cache", { source });
-export const artworkAede = (reference: string, kind: string) =>
-  nativeCall<ArrayBuffer>("aede_artwork", { reference, kind });
+export const artworkAede = (reference: string, kind: string, expectedSession?: string) =>
+  nativeCall<ArrayBuffer>("aede_artwork", {
+    reference,
+    kind,
+    ...(expectedSession ? { expectedSession } : {}),
+  });
 export function requestAede<T>(
   path: string,
   query: Record<string, string> = {},

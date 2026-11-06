@@ -8,6 +8,7 @@ import { requestAede } from "../platform/desktop";
 import { MusicEntityView } from "../components/MusicEntityView";
 import { Feedback } from "../components/Feedback";
 import { PageLoader } from "../components/PageLoader";
+import { ContributorPortrait } from "./ContributorPortrait";
 
 /** Read from the engine that owns the reference and keep stale replies out of navigation. */
 export function MusicEntityPage(props: { kind: MusicEntityKind; reference: string }) {
@@ -96,6 +97,17 @@ export function MusicEntityPage(props: { kind: MusicEntityKind; reference: strin
           <MusicEntityView
             kind={props.kind}
             entity={entity()}
+            portrait={
+              <Show when={entity().portrait}>
+                {(portrait) => (
+                  <ContributorPortrait
+                    reference={entity().reference}
+                    name={entity().title}
+                    portrait={portrait()}
+                  />
+                )}
+              </Show>
+            }
             onOffset={(offset) => {
               const current = scope();
               if (current) setPage({ scope: current, offset });

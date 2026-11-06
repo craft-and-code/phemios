@@ -483,8 +483,21 @@ main:has(> .artist-featured-library) > :not(.library-page) {
   align-items: start;
   margin-block-end: 28px;
 }
+.artist-introduction:not(:has(> .artist-facts-card)) {
+  grid-template-columns: minmax(0, 1fr);
+}
 .artist-introduction-main {
   min-width: 0;
+}
+.artist-overview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--control-gap);
+  margin-block-start: 16px;
+}
+.artist-overview-actions a {
+  text-decoration: none;
 }
 .artist-introduction .catalogue-relation {
   max-width: none;
@@ -532,12 +545,26 @@ main:has(> .artist-featured-library) > :not(.library-page) {
 .artist-facts-card .artist-activity small {
   margin: 0;
 }
+.artist-facts-map {
+  margin-block: 12px;
+}
+.artist-facts-country {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.artist-country-flag {
+  flex: none;
+  font-size: 20px;
+  line-height: 0.75;
+  margin-block-end: 2px;
+}
 .artist-facts-card .globe-panel {
   display: block;
   padding: 0;
   border: 0;
   background: none;
-  margin-block: 12px;
+  margin: 0;
 }
 .artist-facts-card .globe-display canvas {
   display: block;
@@ -586,7 +613,7 @@ main:has(> .artist-featured-library) > :not(.library-page) {
   .artist-facts-card {
     max-width: 100%;
   }
-  .artist-facts-card .globe-panel {
+  .artist-facts-map {
     float: right;
     width: min(45%, 240px);
     margin: 0 0 12px 20px;
@@ -598,7 +625,7 @@ main:has(> .artist-featured-library) > :not(.library-page) {
   }
 }
 @container artist-details (max-width:400px) {
-  .artist-facts-card .globe-panel {
+  .artist-facts-map {
     float: none;
     width: 100%;
     margin: 12px 0;

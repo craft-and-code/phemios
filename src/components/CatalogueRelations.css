@@ -1,5 +1,5 @@
 .catalogue-relation {
-  max-width: 60rem;
+  max-width: var(--detail-panel-width);
   margin-block: 8px;
   padding: 8px 12px;
   border: 1px solid var(--border);
@@ -11,8 +11,31 @@ details.catalogue-relation:not([open]) > :not(summary) {
   display: none;
 }
 .catalogue-relation summary {
-  cursor: pointer;
   font-weight: 600;
+}
+:is(.catalogue-relation, .relation-explorer-sources, .album-dsp-settings) > summary {
+  position: relative;
+  display: block;
+  padding-inline-start: calc(0.55em + var(--control-gap));
+  list-style: none;
+  cursor: pointer;
+}
+:is(.catalogue-relation, .relation-explorer-sources, .album-dsp-settings)
+  > summary::-webkit-details-marker {
+  display: none;
+}
+:is(.catalogue-relation, .relation-explorer-sources, .album-dsp-settings) > summary::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: calc((1lh - 0.6em) / 2);
+  inline-size: 0.55em;
+  block-size: 0.6em;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+:is(.catalogue-relation, .relation-explorer-sources, .album-dsp-settings)[open] > summary::before {
+  rotate: 90deg;
 }
 .catalogue-relation ul {
   margin: 6px 0 0;
@@ -32,6 +55,68 @@ details.catalogue-relation:not([open]) > :not(summary) {
 .catalogue-relation small {
   color: var(--muted);
 }
+.catalogue-evidence {
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+}
+.catalogue-evidence textarea {
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+.catalogue-evidence ol {
+  padding-inline-start: 1.5em;
+}
 .catalogue-relation a:hover {
   text-decoration: underline;
+}
+
+.artist-names-editor,
+.artist-names-editor label {
+  display: grid;
+  gap: var(--control-gap);
+}
+.artist-names-editor {
+  inline-size: min(100%, 32rem);
+  margin-block-start: var(--control-gap);
+}
+.artist-names-editor textarea {
+  resize: vertical;
+}
+figure.contributor-portrait {
+  margin: var(--control-gap) 0 calc(2 * var(--control-gap));
+}
+.contributor-portrait-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+  margin-block: var(--control-gap);
+}
+.contributor-portrait-actions .action-button {
+  column-gap: 0.45em;
+}
+.contributor-portrait-actions a:hover {
+  text-decoration: none;
+}
+.contributor-portrait img {
+  display: block;
+  max-inline-size: min(100%, 13rem);
+  max-block-size: 15rem;
+  border-radius: 8px;
+}
+.contributor-portrait figcaption {
+  margin-block-start: var(--control-gap);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.contributor-portrait form,
+.contributor-portrait form label {
+  display: grid;
+  gap: var(--control-gap);
+}
+.contributor-portrait form {
+  justify-items: start;
+  margin-block-start: var(--control-gap);
+}
+.contributor-portrait form label {
+  inline-size: min(100%, 32rem);
 }

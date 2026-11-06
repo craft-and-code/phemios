@@ -375,6 +375,7 @@ pub(crate) async fn aede_artwork(
     version: u32,
     reference: String,
     kind: String,
+    expected_session: Option<String>,
     state: State<'_, Aede>,
 ) -> Result<tauri::ipc::Response, String> {
     bridge(version)?;
@@ -389,6 +390,34 @@ pub(crate) async fn aede_artwork(
         .lock()
         .map_err(|_| "Session native indisponible.".to_string())?
         .clone();
+    // Contributors can be present in the scoped credits but absent from the
+    // artist snapshot. Only Aède's live projection may authorize this image.
+    if kind == "contributor-portrait" {
+        let client = session.ok_or("Connectez-vous à Aède pour afficher ce portrait.")?;
+        let expected_session =
+            expected_session.ok_or("Session remplacée ou déconnectée. Reconnectez-vous.")?;
+        return blocking(move || {
+            let admitted = || {
+                crate::sessions::scoped_dispatch(
+                    &sessions,
+                    &generation,
+                    Some(&expected_session),
+                    &client,
+                    || Ok(()),
+                )
+            };
+            admitted()?;
+            let bytes = client.artwork_admitted(&reference, &kind, admitted)?;
+            crate::sessions::scoped_dispatch(
+                &sessions,
+                &generation,
+                Some(&expected_session),
+                &client,
+                || Ok(tauri::ipc::Response::new(bytes)),
+            )
+        })
+        .await;
+    }
     let snapshot = state
         .snapshot
         .lock()

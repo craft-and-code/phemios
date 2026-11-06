@@ -71,6 +71,23 @@ pub(super) fn request_failure(
     if status == 500 && code == Some("user_unavailable") {
         return "Les données personnelles ne peuvent pas être lues par Aède. Vérifiez la compatibilité de sa version.".into();
     }
+    if method == "POST" && path == "/api/admin/v1/contributor-portrait" {
+        let message = match (status, code) {
+            (502, Some("contributor_portrait_lookup")) => {
+                Some("Impossible de rechercher le portrait sur MusicBrainz ou Wikidata.")
+            }
+            (502, Some("contributor_portrait_download")) => Some(
+                "Wikimedia Commons n’a pas fourni d’image JPEG ou PNG avec une attribution vérifiable, ou le téléchargement a échoué.",
+            ),
+            (500, Some("contributor_portrait_storage")) => {
+                Some("Aède n’a pas pu enregistrer le portrait. Consultez son journal.")
+            }
+            _ => None,
+        };
+        if let Some(message) = message {
+            return message.into();
+        }
+    }
     if method == "GET" && (path == "/api/me/v1/m3u-files" || super::library_playlist_path(path)) {
         let message = match (status, code) {
             (404, Some("m3u_file_not_found")) => {

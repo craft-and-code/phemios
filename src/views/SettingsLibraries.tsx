@@ -1,4 +1,5 @@
 import { ArtistPublicationChoice } from "../components/ArtistPublicationChoice";
+import { ChoiceSelect } from "../components/ChoiceSelect";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { ExcludedFolders } from "../components/ExcludedFolders";
 import { Icon } from "../components/Icon";
@@ -7,8 +8,8 @@ import { ServerCacheSettings } from "../components/ServerCacheSettings";
 import { CoverSize } from "../components/CoverSize";
 import { ServerRoots } from "../components/ServerRoots";
 import { Feedback } from "../components/Feedback";
-import { createToolPreferences } from "../library/tool-preferences";
-import { t } from "../i18n";
+import { artistSlideshowSeconds, createToolPreferences } from "../library/tool-preferences";
+import { locale, t } from "../i18n";
 import { createResource, createSignal, For, Show } from "solid-js";
 import { useLibrary } from "../library/context";
 import { ConnectionPanel } from "../components/ConnectionPanel";
@@ -106,6 +107,18 @@ export function SettingsLibraries() {
           value={prefs.value().artistPublicationView}
           onChange={(artistPublicationView) => prefs.update({ artistPublicationView })}
         />
+        <label>
+          {t("Durée d’affichage des images du diaporama")}
+          <ChoiceSelect
+            label={t("Durée d’affichage des images du diaporama")}
+            value={String(prefs.value().artistSlideshowSeconds)}
+            onChange={(value) => prefs.update({ artistSlideshowSeconds: Number(value) })}
+            options={artistSlideshowSeconds.map((seconds) => ({
+              value: String(seconds),
+              label: t("{0} s", seconds.toLocaleString(locale())),
+            }))}
+          />
+        </label>
         <p>{t("Taille générale des pochettes")}</p>
         <CoverSize
           value={prefs.value().coverSize}

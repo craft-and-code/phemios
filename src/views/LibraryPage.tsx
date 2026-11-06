@@ -94,7 +94,9 @@ export function LibraryPage(props: LibraryPageProps) {
     normalizeName(a).localeCompare(normalizeName(b), locale()) * (props.reverse ? -1 : 1);
   const artists = createMemo(() => {
     const matched = filterArtists(principals(), library.albums(), props.filters);
-    return [...matched].sort((a, b) => compare(a.name, b.name));
+    return [...matched].sort(
+      (a, b) => compare(a.sortName || a.name, b.sortName || b.name) || compare(a.name, b.name),
+    );
   });
   const composerNames = createMemo(() =>
     props.section === "composers"
@@ -123,7 +125,7 @@ export function LibraryPage(props: LibraryPageProps) {
   const alphabetTitle = (album: Album) => albumAlphabetTitle(props.section, album, composerNames());
   const jump = (letter: string) => {
     if (props.section === "artists") {
-      const artist = artists().find((row) => albumInitial(row.name) === letter);
+      const artist = artists().find((row) => albumInitial(row.sortName || row.name) === letter);
       const node = Array.from(
         results?.querySelectorAll<HTMLElement>("[data-artist-reference]") ?? [],
       ).find((node) => node.dataset.artistReference === artist?.reference);
@@ -167,7 +169,7 @@ export function LibraryPage(props: LibraryPageProps) {
             available={[
               ...new Set(
                 props.section === "artists"
-                  ? artists().map((row) => albumInitial(row.name))
+                  ? artists().map((row) => albumInitial(row.sortName || row.name))
                   : albums().map((row) => albumInitial(alphabetTitle(row))),
               ),
             ]}
@@ -213,6 +215,9 @@ export function LibraryPage(props: LibraryPageProps) {
               label={t("Genres")}
               selected={genres()}
               onSelect={(value) => setGenre(value ?? undefined)}
+              showSingleChoice={principals().some(
+                (artist) => !artist.genre && !artist.genres?.some(Boolean),
+              )}
               choices={[...new Set(principals().flatMap((item) => item.genres ?? [item.genre]))]
                 .filter(Boolean)
                 .map((value) => ({ id: value, label: value }))}

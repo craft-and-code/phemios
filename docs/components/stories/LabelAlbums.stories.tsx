@@ -10,6 +10,8 @@ const meta = {
   render: (args) => (
     <LabelAlbumsView
       {...args}
+      reference="label:horizons"
+      technical={<p>Informations techniques</p>}
       header={
         <header class="artist-hero">
           <div>
@@ -64,10 +66,20 @@ export const BiographyAndAlbums: Story = {
     expect(c.queryByRole("button", { name: "Inverser le tri" })).toBeNull();
     const biography = canvasElement.querySelector(".biography")!.getBoundingClientRect();
     const heading = c.getByRole("heading", { name: "Albums" }).getBoundingClientRect();
-    expect(heading.top).toBeGreaterThan(biography.bottom);
+    const relations = c.getByRole("link", { name: "Explorer dans Relations" });
+    expect(relations.getBoundingClientRect().height).toBeGreaterThanOrEqual(36);
+    expect(relations.querySelector("svg")!.getBoundingClientRect().right).toBeLessThan(
+      relations.querySelector("span")!.getBoundingClientRect().left,
+    );
+    expect(relations.closest(".artist-hero")).toBeNull();
+    expect(relations.getBoundingClientRect().top).toBeGreaterThan(biography.bottom);
+    expect(heading.top).toBeGreaterThan(relations.getBoundingClientRect().bottom);
     const grid = canvasElement.querySelector(".album-grid")!;
     expect(grid.previousElementSibling).toBe(c.getByRole("heading", { name: "Albums" }));
     expect(grid.getBoundingClientRect().top).toBeGreaterThanOrEqual(heading.bottom);
+    expect(
+      c.getByText("Informations techniques").getBoundingClientRect().top,
+    ).toBeGreaterThanOrEqual(grid.getBoundingClientRect().bottom);
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
     canvasElement.dataset.labelAlbumsChecked = "passed";
   },

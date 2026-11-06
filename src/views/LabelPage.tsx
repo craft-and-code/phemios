@@ -1,4 +1,4 @@
-import { RelationsEntry } from "../components/RelationsEntry";
+import { CatalogueProvenance } from "../components/CatalogueEvidence";
 import { createBiographyLinker } from "../library/biography-catalog";
 import { BiographyLanguageNotice } from "../components/BiographyLanguageNotice";
 import { LabelLogo } from "../components/LabelLogo";
@@ -134,6 +134,8 @@ export function LabelPage(props: {
           loading={result.loading}
           error={current()?.error ?? ""}
           ready={!!detail()}
+          reference={props.reference}
+          technical={<CatalogueProvenance reference={props.reference} />}
           incomplete={(detail()?.releases.length ?? 0) > albums().length}
           header={
             <Show when={detail()}>
@@ -149,7 +151,6 @@ export function LabelPage(props: {
                     <p class="eyebrow">{t("LABEL")}</p>
                     <div class="detail-title">
                       <h1>{row().name}</h1>
-                      <RelationsEntry reference={props.reference} />
                       <SourceBadge reference={props.reference} />
                     </div>
                   </div>
@@ -158,7 +159,13 @@ export function LabelPage(props: {
             </Show>
           }
           biography={
-            <Show when={detail()}>
+            <Show
+              when={
+                detail()?.biography?.text.trim() || biography.target() || biography.error()
+                  ? detail()
+                  : undefined
+              }
+            >
               {(row) => (
                 <section class="biography">
                   <h2>{t("Biographie")}</h2>
@@ -169,9 +176,7 @@ export function LabelPage(props: {
                       linker={linker()}
                       onGenre={(genre) => props.onGenres([genre])}
                       reference={props.reference}
-                      text={
-                        row().biography?.text || t("Aucune biographie récupérée pour ce label.")
-                      }
+                      text={row().biography?.text ?? ""}
                     />
                     <Show when={biography.target()}>
                       <BiographyMore

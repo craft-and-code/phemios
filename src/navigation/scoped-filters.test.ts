@@ -95,6 +95,24 @@ it("starts Albums without rails and keeps an explicit year selection visible", (
   });
 });
 
+it("keeps a clicked edition year outside the catalogue domain until the filter is edited", () => {
+  createRoot((dispose) => {
+    const filters = createScopedFilters(
+      () => "albums",
+      () => [2000, 2026],
+    );
+    filters.select("albums", { mode: "years", years: [1971, 1971] }, 1971);
+    expect(filters.value().years).toEqual([1971, 1971]);
+    expect(filters.yearDomain()).toEqual([1971, 2026]);
+    filters.set({ ...filters.value(), query: "live" });
+    expect(filters.value().years).toEqual([1971, 1971]);
+    filters.set({ ...filters.value(), years: [2000, 2018] });
+    expect(filters.value().years).toEqual([2000, 2018]);
+    expect(filters.yearDomain()).toEqual([2000, 2026]);
+    dispose();
+  });
+});
+
 it("does not reveal a previous login's searches in either visible or retained views", () => {
   createRoot((dispose) => {
     const [section, setSection] = createSignal<Section>("tags");

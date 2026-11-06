@@ -122,7 +122,7 @@ export function belongsToArtist(album: Album, artist: Artist): boolean {
   );
 }
 
-/** Artist year matching uses its releases; alphabet matching uses its own name. */
+/** Artist year matching uses its releases; alphabet matching follows the catalogue sort name. */
 export function filterArtists(
   artists: readonly Artist[],
   albums: readonly Album[],
@@ -130,7 +130,11 @@ export function filterArtists(
 ) {
   const index = catalogIndex(artists, albums);
   return artists.filter((artist) => {
-    if (!matchesFacets(artist, filters) || !matchesAlphabet(artist.name, filters)) return false;
+    if (
+      !matchesFacets(artist, filters) ||
+      !matchesAlphabet(artist.sortName || artist.name, filters)
+    )
+      return false;
     const releases = index.albumsByArtist.get(artist.reference) ?? [];
     return releases.length
       ? releases.some(

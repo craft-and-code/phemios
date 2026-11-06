@@ -206,12 +206,18 @@ impl Client {
         if reference.len() > 16 * 1024
             || !matches!(
                 kind,
-                "cover" | "banner" | "background" | "portrait" | "logo" | "spectrum"
+                "cover"
+                    | "banner"
+                    | "background"
+                    | "portrait"
+                    | "logo"
+                    | "spectrum"
+                    | "contributor-portrait"
             )
         {
             return Err("Image non prise en charge.".into());
         }
-        let size = if matches!(kind, "cover" | "portrait" | "logo") {
+        let size = if matches!(kind, "cover" | "portrait" | "logo" | "contributor-portrait") {
             "512"
         } else {
             "1920"
@@ -395,6 +401,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/v1/analysis/report"
                     | "/api/v1/music"
                     | "/api/v1/relations"
+                    | "/api/v1/provenance"
                     | "/api/v1/album"
                     | "/api/v1/artist"
                     | "/api/v1/track"
@@ -407,6 +414,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/me/v1/missing"
                     | "/api/me/v1/parental"
                     | "/api/me/v1/annotation"
+                    | "/api/me/v1/relation-annotations"
                     | "/api/me/v1/annotations"
                     | "/api/me/v1/preferences"
                     | "/api/me/v1/moods"
@@ -414,6 +422,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/me/v1/m3u-files"
                     | "/api/me/v1/folders"
                     | "/api/me/v1/folders/content"
+                    | "/api/me/v1/folders/artist-images"
                     | "/api/me/v1/collections"
                     | "/api/me/v1/collection"
                     | "/api/me/v1/collection/albums"
@@ -437,6 +446,8 @@ fn allowed(method: &str, path: &str) -> bool {
                 || matches!(
                     path,
                     "/api/me/v1/annotation"
+                        | "/api/admin/v1/artist-display"
+                        | "/api/me/v1/relation-annotations"
                         | "/api/me/v1/moods"
                         | "/api/me/v1/collection"
                         | "/api/auth/v1/password"
@@ -470,6 +481,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/admin/v1/network-audio/play"
                     | "/api/admin/v1/network-audio/stop"
                     | "/api/admin/v1/mood-features"
+                    | "/api/admin/v1/contributor-portrait"
                     | "/api/admin/v1/check"
                     | "/api/admin/v1/analyze"
                     | "/api/admin/v1/generate"
@@ -478,6 +490,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/me/v1/folders/playback"
                     | "/api/admin/v1/scan"
                     | "/api/admin/v1/fetch"
+                    | "/api/admin/v1/fingerprint"
                     | "/api/admin/v1/lyrics"
                     | "/api/me/v1/exports/plan"
                     | "/api/admin/v1/accounts"

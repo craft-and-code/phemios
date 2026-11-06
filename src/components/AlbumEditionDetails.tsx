@@ -7,7 +7,13 @@ import { TrackCreditsView } from "./TrackCreditsView";
 import { Feedback } from "./Feedback";
 
 /** Reuse the Album page's detail response; a malformed edition never hides its label links. */
-export function AlbumEditionDetails(props: { reference: string; detail: unknown }) {
+export function AlbumEditionDetails(props: {
+  reference: string;
+  detail: unknown;
+  title: string;
+  artist: string;
+  onYear: (year: number) => void;
+}) {
   const parsed = createMemo(() => {
     if (props.detail === undefined) return {};
     try {
@@ -32,7 +38,12 @@ export function AlbumEditionDetails(props: { reference: string; detail: unknown 
       <Show when={parsed().edition}>
         {(edition) => (
           <>
-            <AlbumEditionCard edition={edition()} />
+            <AlbumEditionCard
+              edition={edition()}
+              title={props.title}
+              artist={props.artist}
+              onYear={props.onYear}
+            />
             <Show when={edition().external_credits?.length}>
               <TrackCreditsView
                 edition

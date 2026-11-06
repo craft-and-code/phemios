@@ -1,6 +1,37 @@
 import { expect, it, vi } from "vitest";
-import { readFolderRoots, libraryFolderProvider } from "./folders";
+import { readFolderRoots, libraryFolderProvider, parseArtistFolderImages } from "./folders";
 const root = { id: "folder-" + "a".repeat(32), rootId: "folder-" + "a".repeat(32), name: "Music" };
+
+it("opens nested artist images with the exact child selector returned by Aède", async () => {
+  const parentId = root.id + ".416c62756d";
+  const id = parentId + "2f636f7665722e6a7067";
+  const entry = { rootId: root.id, parentId, id, name: "cover.jpg", kind: "image", size: 1 };
+  const reference = "artist:@phemios/local/horizons";
+  const payload = { reference, entries: [entry], partial: false };
+  const inventory = parseArtistFolderImages(payload, reference);
+  const read = vi.fn().mockResolvedValue({
+    id,
+    name: entry.name,
+    revision: "a".repeat(32),
+    offset: 0,
+    size: 1,
+    bytes: [0],
+    nextOffset: null,
+  });
+  const preview = await libraryFolderProvider(read, () => true).preview!(
+    inventory.entries[0]!,
+    new AbortController().signal,
+  );
+  expect(read).toHaveBeenCalledWith("/api/me/v1/folders/content", { id, offset: "0" });
+  expect(preview.kind).toBe("image");
+  preview.dispose?.();
+  for (const entries of [
+    [{ ...entry, id: root.id }],
+    [entry, entry],
+    [{ ...entry, name: "x.svg" }],
+  ])
+    expect(() => parseArtistFolderImages({ ...payload, entries }, reference)).toThrow("invalide");
+});
 it("refuses older engines rather than pretending that no library folders exist", async () => {
   const read = vi.fn().mockResolvedValue({ capabilities: [] });
   await expect(readFolderRoots(read, () => true)).rejects.toThrow("Aède");

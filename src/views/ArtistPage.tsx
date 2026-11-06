@@ -1,9 +1,10 @@
-import { RelationsEntry } from "../components/RelationsEntry";
 import { ArtistRelationsView } from "../components/CatalogueRelations";
 import { parseArtistRelations } from "../library/catalogue-relations";
 import { createCatalogDetail } from "../library/catalog-detail";
 import { referenceSource } from "../library/sources";
 import { ArtistHero } from "../components/ArtistHero";
+import { createArtistGallery } from "./ArtistGallery";
+import { ArtistSlideshow } from "../components/ArtistSlideshow";
 import { ArtistOverview } from "../components/ArtistOverview";
 import { PublicationSections } from "../components/PublicationSections";
 import { ArtistContributionTracks } from "../components/ArtistContributionTracks";
@@ -38,6 +39,10 @@ import { MissingAlbumsStatus } from "../components/MissingAlbumsStatus";
 import { SourceBadge } from "../components/SourceBadge";
 import { t } from "../i18n";
 import { AnnotationPanel } from "../components/AnnotationPanel";
+import { ArtistDisplayNames } from "../components/ArtistDisplayNames";
+import { ArtistMetadataSection } from "../components/ArtistMetadataSection";
+import { CatalogueProvenance } from "../components/CatalogueEvidence";
+import { ContributorPortrait } from "./ContributorPortrait";
 import { createMemo, createEffect, createSignal, on, onCleanup, For, Show } from "solid-js";
 import { PlayingBars } from "../components/PlayingBars";
 import { AlbumGrid } from "../components/AlbumGrid";
@@ -63,6 +68,16 @@ export function ArtistPage(props: {
         ref,
       ),
   );
+  const editableNames = () =>
+    relations.current()?.displayEditable === true &&
+    library.sessionFor(props.artist.reference)?.account.role === "admin" &&
+    !library.demo;
+  const displayNames = () => {
+    const value = relations.current()?.display;
+    return value && (editableNames() || value.sort_name || value.aliases.length)
+      ? value
+      : undefined;
+  };
   const biography = createBiographyReading(
     () => props.artist,
     readEncyclopediaTitle,
@@ -95,6 +110,46 @@ export function ArtistPage(props: {
   const preferences = createToolPreferences();
   const grouped = () => preferences.value().artistPublicationView === "sections";
   const [releaseCategory, setReleaseCategory] = createSignal<ReleaseCategory>();
+  const [gallery, setGallery] = createSignal(false);
+  const banner = () =>
+    library.demo && props.artist.artwork
+      ? bundledAsset("demo/landscape.svg")
+      : library.image(props.artist.reference, "banner");
+  const background = () =>
+    library.demo && props.artist.artwork
+      ? bundledAsset("demo/landscape.svg")
+      : library.image(props.artist.reference, "background");
+  const galleryImages = createMemo(() => {
+    const ref = props.artist.reference;
+    const images = [
+      { id: "banner", title: t("Bannière"), url: banner() },
+      { id: "background", title: t("Arrière-plan"), url: background() },
+      { id: "portrait", title: t("Portrait"), url: library.image(ref, "portrait") },
+      ...library
+        .albums()
+        .filter((album) => album.artist === ref)
+        .slice(0, 200)
+        .map((album) => ({
+          id: album.reference,
+          title: album.title,
+          url: library.image(album.reference, "cover"),
+        })),
+    ];
+    const seen = new Set<string>();
+    return images.flatMap(({ id, title, url }) => {
+      if (!url || seen.has(url)) return [];
+      seen.add(url);
+      return [{ id, title, url }];
+    });
+  });
+  const folderGallery = createArtistGallery({
+    get reference() {
+      return props.artist.reference;
+    },
+    get resident() {
+      return galleryImages();
+    },
+  });
   const catalogue = createMemo(() =>
     artistDiscography(
       props.artist,
@@ -105,23 +160,22 @@ export function ArtistPage(props: {
     ),
   );
   const albums = () => catalogue().featured;
+  createEffect(() => {
+    if (!grouped() && releaseCategory() && albums().length && !catalogue().selected.length)
+      setReleaseCategory(undefined);
+  });
   createEffect(
     on(
       () => props.artist.reference,
-      () => setReleaseCategory(undefined),
+      () => {
+        setReleaseCategory(undefined);
+        setGallery(false);
+      },
     ),
   );
 
   const participations = () =>
     catalogue().credited ? catalogue().selected : catalogue().participations;
-  const banner = () =>
-    library.demo && props.artist.artwork
-      ? bundledAsset("demo/landscape.svg")
-      : library.image(props.artist.reference, "banner");
-  const background = () =>
-    library.demo && props.artist.artwork
-      ? bundledAsset("demo/landscape.svg")
-      : library.image(props.artist.reference, "background");
   return (
     <Show
       when={biography.reading()}
@@ -132,7 +186,6 @@ export function ArtistPage(props: {
               <p class="eyebrow">{t("ARTISTE")}</p>
               <div class="detail-title">
                 <h1>{props.artist.name}</h1>
-                <RelationsEntry reference={props.artist.reference} />
                 <SourceBadge reference={props.artist.reference} />
               </div>
               <p>
@@ -152,6 +205,16 @@ export function ArtistPage(props: {
               </p>
             </div>
           </ArtistHero>
+          <Show when={gallery()}>
+            <ArtistSlideshow
+              title={props.artist.name}
+              slides={folderGallery.slides()}
+              loading={folderGallery.loading()}
+              message={folderGallery.message()}
+              durationMs={preferences.value().artistSlideshowSeconds * 1000}
+              onClose={() => setGallery(false)}
+            />
+          </Show>
           <div class="artist-body">
             <Show when={background()}>
               {(url) => (
@@ -170,50 +233,58 @@ export function ArtistPage(props: {
                 country={props.artist.country}
                 countryCode={props.artist.countryCode}
                 onCountry={props.onCountry}
+                actions={{
+                  reference: props.artist.reference,
+                  showImages: () => setGallery(true),
+                  imagesAvailable: folderGallery.canOpen(),
+                  imagesLoading: folderGallery.loading(),
+                }}
               >
-                <section class="biography">
-                  <h2>{t("Biographie")}</h2>
-                  <BiographyLanguageNotice language={props.artist.biographyCredit?.lang} />
-                  <p>
-                    <BiographyText
-                      onYear={props.onYear}
-                      linker={linker()}
-                      onGenre={(genre) => props.onGenres([genre])}
-                      reference={props.artist.reference}
-                      text={
-                        props.artist.biography || t("Aucune biographie récupérée pour cet artiste.")
-                      }
-                    />
-                    <Show when={biography.target()}>
-                      <BiographyMore
-                        busy={biography.busy()}
-                        disabled={!hasWebServices()}
-                        onOpen={() => {
-                          if (hasWebServices()) void biography.open();
-                        }}
+                <Show
+                  when={props.artist.biography?.trim() || biography.target() || biography.error()}
+                >
+                  <section class="biography">
+                    <h2>{t("Biographie")}</h2>
+                    <BiographyLanguageNotice language={props.artist.biographyCredit?.lang} />
+                    <p>
+                      <BiographyText
+                        onYear={props.onYear}
+                        linker={linker()}
+                        onGenre={(genre) => props.onGenres([genre])}
+                        reference={props.artist.reference}
+                        text={props.artist.biography ?? ""}
                       />
+                      <Show when={biography.target()}>
+                        <BiographyMore
+                          busy={biography.busy()}
+                          disabled={!hasWebServices()}
+                          onOpen={() => {
+                            if (hasWebServices()) void biography.open();
+                          }}
+                        />
+                      </Show>
+                    </p>
+                    <Show when={props.artist.biographyCredit}>
+                      {(credit) => (
+                        <small>
+                          <Show when={sourceLink(credit().url)} fallback={credit().url}>
+                            {(url) => (
+                              <a href={url()} target="_blank" rel="noreferrer">
+                                {t("Source de la biographie")}{" "}
+                              </a>
+                            )}
+                          </Show>{" "}
+                          · {credit().lang} · {credit().licence}
+                        </small>
+                      )}
                     </Show>
-                  </p>
-                  <Show when={props.artist.biographyCredit}>
-                    {(credit) => (
-                      <small>
-                        <Show when={sourceLink(credit().url)} fallback={credit().url}>
-                          {(url) => (
-                            <a href={url()} target="_blank" rel="noreferrer">
-                              {t("Source de la biographie")}{" "}
-                            </a>
-                          )}
-                        </Show>{" "}
-                        · {credit().lang} · {credit().licence}
-                      </small>
-                    )}
-                  </Show>
 
-                  <Feedback error message={biography.error()} onClose={biography.clearError} />
-                  <Show when={library.demo}>
-                    <small>{t("Texte fictif pour l’aperçu.")}</small>
-                  </Show>
-                </section>
+                    <Feedback error message={biography.error()} onClose={biography.clearError} />
+                    <Show when={library.demo}>
+                      <small>{t("Texte fictif pour l’aperçu.")}</small>
+                    </Show>
+                  </section>
+                </Show>
                 <Feedback error message={relations.error()} />
                 <Show when={relations.current()}>
                   {(data) => <ArtistRelationsView relations={data()} />}
@@ -328,7 +399,38 @@ export function ArtistPage(props: {
                   </For>
                 </section>
               </Show>
+              <Show when={relations.current()?.portrait}>
+                {(portrait) => (
+                  <ContributorPortrait
+                    reference={props.artist.reference}
+                    name={props.artist.name}
+                    portrait={portrait()}
+                    readOnly
+                  />
+                )}
+              </Show>
               <AnnotationPanel reference={props.artist.reference} kind="artist" />
+              <CatalogueProvenance
+                reference={props.artist.reference}
+                wrap={(hasProvenance, panel) => (
+                  <ArtistMetadataSection
+                    hasNames={!!displayNames()}
+                    hasProvenance={hasProvenance()}
+                  >
+                    <Show when={displayNames()}>
+                      {(display) => (
+                        <ArtistDisplayNames
+                          reference={props.artist.reference}
+                          value={display()}
+                          editable={editableNames()}
+                          onSaved={() => void relations.refetch()}
+                        />
+                      )}
+                    </Show>
+                    {panel}
+                  </ArtistMetadataSection>
+                )}
+              />
             </div>
           </div>
         </article>

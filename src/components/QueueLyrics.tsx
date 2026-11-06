@@ -9,7 +9,7 @@ import { Icon } from "./Icon";
 import { Feedback } from "./Feedback";
 /** This drawer displays the shared download operation without owning its lifetime. */
 export function QueueLyrics(props: {
-  feedbackHost: () => HTMLElement | undefined;
+  feedbackHost?: () => HTMLElement | undefined;
   controller?: ReturnType<typeof createQueueLyrics>;
   tracks?: readonly { reference: string }[];
   label?: string;
@@ -78,7 +78,7 @@ export function QueueLyrics(props: {
           <ActivityGlyph cancellable />
         </Show>
       </button>
-      <Show when={props.feedbackHost()}>
+      <Show when={props.feedbackHost?.()}>
         {(host) => (
           <Portal mount={host()}>
             <Feedback

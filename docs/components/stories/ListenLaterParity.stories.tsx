@@ -4,6 +4,7 @@ import { expect, userEvent } from "storybook/test";
 import { AlbumCardView } from "../../../src/components/AlbumCardView";
 import { CoverPlayView } from "../../../src/components/CoverPlayView";
 import { ListenLaterButtonView } from "../../../src/components/ListenLaterButtonView";
+import { RelationsEntry } from "../../../src/components/RelationsEntry";
 const meta = {
   title: "Controls/ListenLaterParity",
   component: ListenLaterButtonView,
@@ -68,7 +69,7 @@ export const MirroredControls: Story = {
 };
 export const AlbumHeading: Story = {
   render: (args) => (
-    <article class="page album-page">
+    <article class="page album-page" style={{ "--detail-panel-width": "720px" }}>
       <For
         each={[
           "I",
@@ -87,22 +88,57 @@ export const AlbumHeading: Story = {
               </div>
               <div class="detail-title">
                 <h1>{title}</h1>
+                <span class="source-badge">Local</span>
+                <RelationsEntry reference="release:fixture" />
               </div>
               <p>Artiste de démonstration · 2026</p>
             </div>
           </div>
         )}
       </For>
+      <section class="album-tracks">
+        <div class="section-heading">
+          <h2>Pistes · Durée totale 4:34:10</h2>
+          <div class="detail-export-actions">
+            <button>Exporter</button>
+          </div>
+        </div>
+        <ol class="track-list">
+          <li>Première piste</li>
+        </ol>
+      </section>
+      <section class="album-analysis-jobs">
+        <div class="section-heading">
+          <h2>Analyse de l’album</h2>
+          <div class="detail-export-actions">
+            <button>Télécharger</button>
+          </div>
+        </div>
+        <div class="job-controls">Résultats</div>
+      </section>
     </article>
   ),
   play: async ({ canvasElement }) => {
     await document.fonts.ready;
+    const tracks = canvasElement
+      .querySelector(".album-tracks .track-list")!
+      .getBoundingClientRect();
+    const analysis = canvasElement
+      .querySelector(".album-analysis-jobs .job-controls")!
+      .getBoundingClientRect();
+    expect(tracks.width).toBeLessThanOrEqual(721);
+    expect(tracks.right).toBeCloseTo(analysis.right, 0);
+    for (const actions of canvasElement.querySelectorAll(".detail-export-actions"))
+      expect(actions.getBoundingClientRect().right).toBeCloseTo(tracks.right, 0);
     for (const hero of canvasElement.querySelectorAll(".album-hero")) {
       const frame = hero.getBoundingClientRect(),
         text = hero.querySelector(".detail-hero-text")!.getBoundingClientRect();
       const caption = hero.querySelector(".eyebrow")!.getBoundingClientRect(),
         button = hero.querySelector(".cover-listen-later")!.getBoundingClientRect();
       const action = hero.querySelector<HTMLElement>(".cover-listen-later")!;
+      const relations = hero.querySelector(".relations-entry")!.getBoundingClientRect();
+      expect(frame.right).toBeCloseTo(tracks.right, 0);
+      expect(relations.right).toBeCloseTo(tracks.right, 0);
       expect(button.width).toBeGreaterThanOrEqual(40);
       expect(action.querySelector("svg")!.getBoundingClientRect().width).toBeGreaterThanOrEqual(22);
       await userEvent.hover(action);
@@ -129,4 +165,14 @@ export const AlbumHeading: Story = {
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
     canvasElement.dataset.listenLaterChecked = "passed";
   },
+};
+export const AlbumHeadingNarrow: Story = {
+  ...AlbumHeading,
+  decorators: [
+    (Story) => (
+      <div style={{ width: "390px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
 };

@@ -1,6 +1,20 @@
 import { t } from "../i18n";
 import { record } from "./track-page";
 import { validateCreditDetails, type CreditDetails } from "./track-detail";
+import { systemRadioCountry } from "../radio/location";
+
+/** The seller's shipping country is independent of the edition's market. */
+export function discogsCdOffers(title: string, artist: string, languages: readonly string[]) {
+  const query = new URLSearchParams({
+    q: [title, artist].filter(Boolean).join(" "),
+    format: "CD",
+  });
+  const region = systemRadioCountry(languages);
+  const country =
+    region && new Intl.DisplayNames("en", { type: "region", fallback: "none" }).of(region);
+  if (country) query.set("ships_from", country);
+  return `https://www.discogs.com/sell/list?${query}`;
+}
 
 export interface AlbumEdition extends CreditDetails {
   date: string | null;

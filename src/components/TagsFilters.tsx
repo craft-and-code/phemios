@@ -15,7 +15,12 @@ export function TagsFilters(props: {
   return (
     <div class="selection-filter-row tags-filter-row">
       <div class="tags-filter-choices">
-        <Show when={props.vocabulary.length}>
+        <Show
+          when={
+            props.vocabulary.length > 1 ||
+            props.selected.some((value) => !props.vocabulary.some(({ key }) => key === value))
+          }
+        >
           <div class="tag-choices" aria-label={t("Choisir une étiquette")}>
             <button aria-pressed={!props.selected.length} onClick={() => props.onSelect([])}>
               {t("Toutes les étiquettes")}

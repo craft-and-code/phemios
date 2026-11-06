@@ -2,6 +2,7 @@ import { RelationsEntry } from "../components/RelationsEntry";
 import { musicEntityLink } from "../library/music-entity";
 import { TrackVersionsView } from "../components/CatalogueRelations";
 import { CreditEnrichment } from "../components/CreditEnrichment";
+import { CatalogueProvenance, TrackIdentification } from "../components/CatalogueEvidence";
 import { TrackCreditsView } from "../components/TrackCreditsView";
 import { DsdSourceFacts } from "../components/DsdSourceFacts";
 import { Feedback } from "../components/Feedback";
@@ -128,6 +129,42 @@ export function TrackPage(props: {
             </div>
             <AnnotationPanel reference={props.reference} kind="track" />
             <section>
+              <h2>{t("Crédits")}</h2>
+              <CreditEnrichment
+                reference={props.reference}
+                disabled={row().credit_status === "unidentified"}
+                onSettled={() => void detailRead.refetch()}
+              />
+              <TrackCreditsView
+                credits={row().credits}
+                externalCredits={row().external_credits}
+                creditStatus={row().credit_status}
+              />
+            </section>
+            <Show when={row().recording}>
+              {(ref) => (
+                <p>
+                  <a class="metadata-link" href={musicEntityLink(ref())}>
+                    {t("Ouvrir la fiche Enregistrement")}
+                  </a>
+                </p>
+              )}
+            </Show>
+            <Show when={row().track_versions}>
+              {(versions) => <TrackVersionsView versions={versions()} />}
+            </Show>
+            <section>
+              <h2>{t("Lecture et résultats enregistrés")}</h2>
+              <ol class="track-list">
+                <TrackResults
+                  track={row()}
+                  expanded
+                  number={row().track_no ?? 1}
+                  onPlay={() => void library.player.startReference(props.reference)}
+                />
+              </ol>
+            </section>
+            <section class="track-file-details">
               <h2>{t("Fichier et format")}</h2>
               <dl class="track-facts">
                 <div>
@@ -166,69 +203,47 @@ export function TrackPage(props: {
                 <p class="track-path">{row().path}</p>
               </Show>
             </section>
-            <section>
-              <h2>{t("Crédits")}</h2>
-              <CreditEnrichment
-                reference={props.reference}
-                disabled={row().credit_status === "unidentified"}
-                onSettled={() => void detailRead.refetch()}
-              />
-              <TrackCreditsView
-                credits={row().credits}
-                externalCredits={row().external_credits}
-                creditStatus={row().credit_status}
-              />
-            </section>
-            <Show when={row().recording}>
-              {(ref) => (
-                <p>
-                  <a class="metadata-link" href={musicEntityLink(ref())}>
-                    {t("Ouvrir la fiche Enregistrement")}
-                  </a>
-                </p>
+            <Show
+              when={Object.values(row().tags).some((values) =>
+                values.some((value) => value.trim()),
               )}
+            >
+              <section class="track-file-details">
+                <h2>{t("Étiquettes du fichier")}</h2>
+                <dl class="file-tags">
+                  <For
+                    each={Object.entries(row().tags).filter(([, values]) =>
+                      values.some((value) => value.trim()),
+                    )}
+                  >
+                    {([key, values]) => (
+                      <div>
+                        <dt>{key}</dt>
+                        <dd>
+                          <For each={values.filter((value) => value.trim())}>
+                            {(value, index) => (
+                              <>
+                                <Show when={index()}> · </Show>
+                                <TrackMetadataValue
+                                  field={key}
+                                  value={value}
+                                  detail={row()}
+                                  onBrowse={props.onBrowse}
+                                />
+                              </>
+                            )}
+                          </For>
+                        </dd>
+                      </div>
+                    )}
+                  </For>
+                </dl>
+              </section>
             </Show>
-            <Show when={row().track_versions}>
-              {(versions) => <TrackVersionsView versions={versions()} />}
+            <Show when={row().acoustic_identity}>
+              {(identity) => <TrackIdentification identity={identity()} />}
             </Show>
-            <section>
-              <h2>{t("Étiquettes du fichier")}</h2>
-              <dl class="file-tags">
-                <For each={Object.entries(row().tags)}>
-                  {([key, values]) => (
-                    <div>
-                      <dt>{key}</dt>
-                      <dd>
-                        <For each={values}>
-                          {(value, index) => (
-                            <>
-                              <Show when={index()}> · </Show>
-                              <TrackMetadataValue
-                                field={key}
-                                value={value}
-                                detail={row()}
-                                onBrowse={props.onBrowse}
-                              />
-                            </>
-                          )}
-                        </For>
-                      </dd>
-                    </div>
-                  )}
-                </For>
-              </dl>
-            </section>
-            <section>
-              <h2>{t("Lecture et résultats enregistrés")}</h2>
-              <ol class="track-list">
-                <TrackResults
-                  track={row()}
-                  expanded
-                  number={row().track_no ?? 1}
-                  onPlay={() => void library.player.startReference(props.reference)}
-                />
-              </ol>
-            </section>
+            <CatalogueProvenance reference={props.reference} />
           </>
         )}
       </Show>

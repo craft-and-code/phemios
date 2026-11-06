@@ -11,6 +11,50 @@ export interface ParticipationPage {
   total: number;
   items: { kind: "album" | "track"; reference: string; title: string; detail: string }[];
 }
+export interface PortraitAttribution {
+  title: string;
+  author: string;
+  source: string;
+  license: string;
+  license_url: string;
+}
+export interface ContributorPortrait {
+  mbid: string;
+  importable: boolean;
+  automatic?: boolean;
+  attribution: PortraitAttribution | null;
+}
+export function parseContributorPortrait(value: unknown): ContributorPortrait {
+  const portrait = record(value);
+  if (
+    typeof portrait.mbid !== "string" ||
+    !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(portrait.mbid) ||
+    typeof portrait.importable !== "boolean"
+  )
+    throw new Error(t("Attribution du portrait invalide."));
+  return {
+    mbid: portrait.mbid,
+    importable: portrait.importable,
+    automatic: portrait.automatic === true,
+    attribution:
+      portrait.attribution === null ? null : parsePortraitAttribution(portrait.attribution),
+  };
+}
+export function parsePortraitAttribution(raw: unknown): PortraitAttribution {
+  const row = record(raw);
+  if (
+    typeof row.title !== "string" ||
+    typeof row.author !== "string" ||
+    typeof row.license !== "string" ||
+    typeof row.source !== "string" ||
+    !row.source.startsWith("https://commons.wikimedia.org/wiki/File:") ||
+    typeof row.license_url !== "string" ||
+    (!row.license_url.startsWith("https://creativecommons.org/") &&
+      row.license_url !== `${row.source}#Licensing`)
+  )
+    throw new Error(t("Attribution du portrait invalide."));
+  return row as unknown as PortraitAttribution;
+}
 const groupKinds = ["tracks", "recordings", "works", "parents", "movements", "editions"] as const;
 type GroupKind = (typeof groupKinds)[number];
 const referenceKinds: Record<GroupKind, string> = {
@@ -29,6 +73,7 @@ export interface MusicEntity {
   artist?: string;
   participations?: ParticipationPage;
   roles?: string[];
+  portrait?: ContributorPortrait;
   external_credits?: ExternalTrackCredit[];
   groups: {
     kind: GroupKind;
@@ -127,5 +172,9 @@ export function parseMusicEntity(raw: unknown, expected: string, offset?: number
   }
   if (value.external_credits !== undefined)
     validateCreditDetails({ credits: [], external_credits: value.external_credits }, expected);
+  if (value.portrait !== undefined) {
+    if (!expected.startsWith("artist:")) throw invalid();
+    parseContributorPortrait(value.portrait);
+  }
   return value as unknown as MusicEntity;
 }

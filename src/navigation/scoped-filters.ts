@@ -12,7 +12,12 @@ export function createScopedFilters(
   identity: Accessor<unknown> = () => undefined,
 ) {
   const [saved, setSaved] = createSignal<
-    Partial<Record<FilterScope, { value: Filters; domain: Interval; identity: unknown }>>
+    Partial<
+      Record<
+        FilterScope,
+        { value: Filters; domain: Interval; identity: unknown; exactYear?: number | undefined }
+      >
+    >
   >({});
   const defaults = (scope: FilterScope): Filters => ({
     mode:
@@ -28,6 +33,7 @@ export function createScopedFilters(
   function read(scope: FilterScope): Filters {
     const held = saved()[scope];
     if (!held || held.identity !== identity()) return defaults(scope);
+    if (held.exactYear !== undefined) return held.value;
     const bounds = domain(),
       old = held.domain;
     const years: Interval =
@@ -41,18 +47,37 @@ export function createScopedFilters(
   }
   return {
     value: () => read(section()),
+    yearDomain: (): Interval => {
+      const bounds = domain();
+      const held = saved()[section()];
+      const year = held?.identity === identity() ? held?.exactYear : undefined;
+      if (year === undefined) return bounds;
+      if (bounds[0] === 0 && bounds[1] === 0) return [year, year];
+      return [Math.min(bounds[0], year), Math.max(bounds[1], year)];
+    },
     set: (value: Filters) =>
       setSaved((held) => ({
         ...held,
-        [section()]: { value, domain: domain(), identity: identity() },
+        [section()]: {
+          value,
+          domain: domain(),
+          identity: identity(),
+          exactYear:
+            value.years[0] === value.years[1] &&
+            held[section()]?.identity === identity() &&
+            held[section()]?.exactYear === value.years[0]
+              ? value.years[0]
+              : undefined,
+        },
       })),
-    select: (scope: FilterScope, patch: Partial<Filters>) =>
+    select: (scope: FilterScope, patch: Partial<Filters>, exactYear?: number) =>
       setSaved((held) => ({
         ...held,
         [scope]: {
           value: { ...defaults(scope), ...patch },
           domain: domain(),
           identity: identity(),
+          exactYear,
         },
       })),
   };

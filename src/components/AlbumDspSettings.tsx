@@ -12,6 +12,7 @@ import { createEqualizerLabels } from "./equalizer-labels";
 import { presetLabels } from "./preset-labels";
 import { Feedback } from "./Feedback";
 import { t } from "../i18n";
+import "./CatalogueRelations.css";
 /** Owner-scoped album binding. The canonical editor and preset library supply every DSP operation. */
 export function AlbumDspSettings(props: { reference: string }) {
   const library = useLibrary();

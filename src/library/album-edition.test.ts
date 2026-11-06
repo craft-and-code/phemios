@@ -1,5 +1,15 @@
 import { expect, it } from "vitest";
-import { parseAlbumEdition } from "./album-edition";
+import { discogsCdOffers, parseAlbumEdition } from "./album-edition";
+
+it("prefills CD offers by title and uses the system country only when explicit", () => {
+  const offers = (language: string) =>
+    new URL(discogsCdOffers("A + B", "Camille", [language])).searchParams;
+  expect(offers("fr-FR").get("q")).toBe("A + B Camille");
+  expect(offers("fr-FR").get("format")).toBe("CD");
+  expect(offers("fr-FR").get("ships_from")).toBe("France");
+  expect(offers("en-US").get("ships_from")).toBe("United States");
+  expect(offers("fr").get("ships_from")).toBeNull();
+});
 
 const reference = "release:example";
 const edition = {

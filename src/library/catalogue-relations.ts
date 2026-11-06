@@ -33,6 +33,9 @@ export interface TrackVersions {
   same_work: Page<MusicLink>;
 }
 export interface ArtistRelations {
+  display?: ArtistDisplay;
+  displayEditable?: boolean;
+  portrait?: ContributorPortrait;
   memberships?: Page<Membership>;
   credit_contributions?: { tracks: Page<MusicLink>; editions: Page<MusicLink> };
 }
@@ -104,6 +107,9 @@ export function parseArtistRelations(value: unknown, owner: string): ArtistRelat
   const r = record(value);
   if (r.reference !== owner) throw invalid();
   const result: ArtistRelations = {};
+  if (r.sort_name !== undefined || r.aliases !== undefined) result.display = parseArtistDisplay(r);
+  if (r.artist_display_editable === true) result.displayEditable = true;
+  if (r.portrait !== undefined) result.portrait = parseContributorPortrait(r.portrait);
   if (r.memberships !== undefined)
     result.memberships = page<Membership>(r.memberships, (value) => {
       const row = record(value);
@@ -132,3 +138,5 @@ export function parseArtistRelations(value: unknown, owner: string): ArtistRelat
   }
   return result;
 }
+import { parseArtistDisplay, type ArtistDisplay } from "./catalogue-evidence";
+import { parseContributorPortrait, type ContributorPortrait } from "./music-entity";
