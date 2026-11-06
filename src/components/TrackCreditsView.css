@@ -1,0 +1,132 @@
+.track-credits-view {
+  max-width: 42rem;
+}
+.track-credit-list {
+  padding: 0;
+  list-style: none;
+}
+.track-credit-list > li {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 4px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.track-credit-list > li > small {
+  grid-column: 1;
+}
+.track-credit-list :is(a, strong, span, small) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.track-credit-list small,
+.track-credit-role {
+  color: var(--muted);
+}
+
+.track-credit-list small a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.credit-poster {
+  max-width: 60rem;
+  margin-block: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.credit-poster > .eyebrow {
+  margin: 0 0 8px;
+}
+.credit-billings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  align-items: start;
+  gap: 8px 18px;
+}
+.credit-billing h3 {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+.credit-poster .track-credit-list {
+  margin: 0;
+}
+.credit-poster .track-credit-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 4px 0;
+}
+.credit-poster .track-credit-role {
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+.credit-poster .track-credit-work {
+  flex-basis: 100%;
+}
+.credit-local {
+  margin-block-start: 8px;
+}
+.credit-local[open] > summary {
+  margin-block-end: 6px;
+}
+.credit-local:not([open]) > :not(summary) {
+  display: none;
+}
+.credit-local summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.credit-job {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-block: 12px;
+}
+.credit-job-progress {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+}
+.credit-job-progress progress {
+  width: min(100%, 240px);
+  accent-color: var(--accent);
+}
+.album-edition-card {
+  max-width: 60rem;
+  margin-block: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.album-edition-card h2 {
+  margin: 0 0 8px;
+}
+.album-edition-card dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 102px), 1fr));
+  gap: 6px 12px;
+  margin: 0 0 8px;
+}
+.album-edition-card dt {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.album-edition-card dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.album-edition-card dd small {
+  display: block;
+  color: var(--muted);
+}

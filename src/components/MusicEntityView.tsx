@@ -1,0 +1,147 @@
+import { For, Show } from "solid-js";
+import { t } from "../i18n";
+import { musicEntityLink, type MusicEntity, type MusicEntityKind } from "../library/music-entity";
+import { creditSourceLink, trackCreditDescription } from "../library/track-detail";
+import { Pagination } from "./Pagination";
+import { TrackCreditsView } from "./TrackCreditsView";
+import "./CatalogueRelations.css";
+
+const titles = {
+  work: "Œuvre",
+  recording: "Enregistrement",
+  "release-group": "Éditions de l’album",
+  contributor: "Contributeur",
+  participations: "Participations",
+} as const;
+const headings = {
+  tracks: "Pistes dans la bibliothèque",
+  recordings: "Enregistrements dans la bibliothèque",
+  works: "Œuvres",
+  parents: "Œuvres dont cette pièce fait partie",
+  movements: "Mouvements dans la bibliothèque",
+  editions: "Éditions dans la bibliothèque",
+} as const;
+
+export function MusicEntityView(props: {
+  kind: MusicEntityKind;
+  entity: MusicEntity;
+  onOffset?: (offset: number) => void;
+}) {
+  const source = () =>
+    creditSourceLink(
+      props.kind === "contributor" || props.kind === "participations" ? "artist" : props.kind,
+      props.entity.mbid ?? "",
+    );
+  return (
+    <article class="page">
+      <p class="eyebrow">{t(titles[props.kind])}</p>
+      <h1>{props.entity.title}</h1>
+      <Show when={props.entity.isrc}>
+        <p class="muted">ISRC · {props.entity.isrc}</p>
+      </Show>
+      <Show when={props.entity.roles?.length}>
+        <p>{props.entity.roles?.map((role) => trackCreditDescription({ role })).join(" · ")}</p>
+      </Show>
+      <Show when={source()}>
+        {(url) => (
+          <small>
+            {t("Source :")}{" "}
+            <a href={url()} target="_blank" rel="noreferrer">
+              MusicBrainz
+            </a>
+          </small>
+        )}
+      </Show>
+      <Show
+        when={
+          props.kind === "contributor" && !props.entity.groups.some((group) => group.items.length)
+        }
+      >
+        <p class="muted">{t("Aucune contribution connue dans cette bibliothèque.")}</p>
+      </Show>
+      <Show when={props.entity.participations}>
+        {(page) => (
+          <>
+            <Show when={props.entity.artist}>
+              {(artist) => (
+                <p>
+                  <a class="metadata-link" href={musicEntityLink(artist())}>
+                    {t("Voir la fiche de l’artiste")}
+                  </a>
+                </p>
+              )}
+            </Show>
+            <Show when={!page().total}>
+              <p class="muted">{t("Aucune contribution connue dans cette bibliothèque.")}</p>
+            </Show>
+            <For each={["album", "track"] as const}>
+              {(kind) => {
+                const items = () => page().items.filter((item) => item.kind === kind);
+                return (
+                  <Show when={items().length}>
+                    <section class="catalogue-relation">
+                      <h2>
+                        {t(kind === "album" ? "Albums entièrement crédités" : "Pistes créditées")}
+                      </h2>
+                      <ul>
+                        <For each={items()}>
+                          {(item) => (
+                            <li>
+                              <a href={musicEntityLink(item.reference)}>
+                                {item.title || item.reference}
+                              </a>
+                              <Show when={item.detail}>
+                                <small>{item.detail}</small>
+                              </Show>
+                            </li>
+                          )}
+                        </For>
+                      </ul>
+                    </section>
+                  </Show>
+                );
+              }}
+            </For>
+            <Show when={page().offset > 0 || page().total > page().limit}>
+              <Pagination
+                offset={page().offset}
+                size={page().limit}
+                total={page().total}
+                count={page().items.length}
+                onOffset={(offset) => props.onOffset?.(offset)}
+              />
+            </Show>
+          </>
+        )}
+      </Show>
+      <For each={props.entity.groups.filter((group) => group.items.length)}>
+        {(group) => (
+          <details class="catalogue-relation" open>
+            <summary>
+              {t(headings[group.kind])} <small>({group.total})</small>
+            </summary>
+            <ul>
+              <For each={group.items}>
+                {(item) => (
+                  <li>
+                    <a href={musicEntityLink(item.reference)}>{item.title || item.reference}</a>
+                    <Show when={item.detail}>
+                      <small>{item.detail}</small>
+                    </Show>
+                  </li>
+                )}
+              </For>
+            </ul>
+            <Show when={group.total > group.items.length}>
+              <small>{t("{0} sur {1} affichés", group.items.length, group.total)}</small>
+            </Show>
+          </details>
+        )}
+      </For>
+      <Show when={props.entity.external_credits?.length}>
+        <h2>{t("Crédits")}</h2>
+        <TrackCreditsView credits={[]} externalCredits={props.entity.external_credits} />
+      </Show>
+    </article>
+  );
+}

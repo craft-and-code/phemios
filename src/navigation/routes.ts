@@ -1,3 +1,4 @@
+import type { MusicEntityKind } from "../library/music-entity";
 import { isCollectionMenuId, type CollectionMenuId } from "./collection-menu";
 import { t } from "../i18n";
 export type Section =
@@ -42,6 +43,7 @@ export type Route =
       collectionMenu?: CollectionMenuId;
     }
   | { kind: "artist" | "album" | "track" | "label"; reference: string }
+  | { kind: MusicEntityKind; reference: string }
   | { kind: "not-found" };
 
 export const sections: readonly { id: Section; label: string; symbol: string }[] = [
@@ -99,11 +101,14 @@ export function parseRoute(hash: string): Route {
   if (path === "settings") return { kind: "section", section: "settings" };
   const section = sections.find((candidate) => candidate.id === path);
   if (section) return { kind: "section", section: section.id };
-  const match = /^(artist|album|track|label)\/([^/]+)$/.exec(path);
+  const match =
+    /^(artist|album|track|label|work|recording|release-group|contributor|participations)\/([^/]+)$/.exec(
+      path,
+    );
   if (match?.[1] && match[2]) {
     try {
       return {
-        kind: match[1] as "artist" | "album" | "track" | "label",
+        kind: match[1] as Extract<Route, { reference: string }>["kind"],
         reference: decodeURIComponent(match[2]),
       };
     } catch {
@@ -156,6 +161,11 @@ export function navigationLabel(
       album: t("Album"),
       track: t("Piste"),
       label: t("Label"),
+      work: t("Œuvre"),
+      recording: t("Enregistrement"),
+      "release-group": t("Éditions de l’album"),
+      contributor: t("Contributeur"),
+      participations: t("Participations"),
     }[route.kind]
   );
 }

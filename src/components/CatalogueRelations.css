@@ -1,0 +1,37 @@
+.catalogue-relation {
+  max-width: 60rem;
+  margin-block: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+details.catalogue-relation:not([open]) > :not(summary) {
+  display: none;
+}
+.catalogue-relation summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.catalogue-relation ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.catalogue-relation li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 10px;
+  padding: 5px 0;
+}
+.catalogue-relation li + li {
+  border-top: 1px solid var(--border);
+}
+.catalogue-relation small {
+  color: var(--muted);
+}
+.catalogue-relation a:hover {
+  text-decoration: underline;
+}

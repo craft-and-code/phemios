@@ -1,3 +1,4 @@
+import { MusicEntityPage } from "./views/MusicEntityPage";
 import { listenDiagnosticFaults } from "./platform/desktop";
 import { catalogAlbumsForView } from "./library/filtering";
 import { webEnabled, webUnavailable } from "./web/runtime";
@@ -980,6 +981,19 @@ function AppContent() {
                       navigation.navigate(`#/${target.section}`, { resetScroll: true });
                     }}
                   />
+                </Show>
+                <Show
+                  when={
+                    route.kind === "work" ||
+                    route.kind === "recording" ||
+                    route.kind === "release-group" ||
+                    route.kind === "contributor" ||
+                    route.kind === "participations"
+                      ? route
+                      : undefined
+                  }
+                >
+                  {(item) => <MusicEntityPage kind={item().kind} reference={item().reference} />}
                 </Show>
                 <Show when={route.kind === "not-found"}>
                   <div class="empty">

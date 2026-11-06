@@ -68,6 +68,7 @@ fn identity_key(key: &str) -> bool {
             | "track"
             | "artist"
             | "recording"
+            | "release_group"
             | "work"
             | "label"
             | "labels"

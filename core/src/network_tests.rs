@@ -1001,3 +1001,12 @@ fn catalogue_publication_probe_is_read_only_and_admitted_by_the_native_bridge() 
     }
     assert!(!allowed("GET", "/api/v1/library/private"));
 }
+
+#[test]
+fn music_entity_cards_are_admitted_read_only() {
+    assert!(allowed("GET", "/api/v1/music"));
+    for method in ["POST", "PUT", "PATCH", "DELETE"] {
+        assert!(!allowed(method, "/api/v1/music"));
+    }
+    assert!(!allowed("GET", "/api/v1/music/arbitrary"));
+}

@@ -1,0 +1,97 @@
+import { createMemo, createSignal, Show } from "solid-js";
+import { t } from "../i18n";
+import { createDiagnosticRead } from "../library/diagnostic-read";
+import { useLibrary } from "../library/context";
+import { parseMusicEntity, type MusicEntityKind } from "../library/music-entity";
+import { referenceSource } from "../library/sources";
+import { requestAede } from "../platform/desktop";
+import { MusicEntityView } from "../components/MusicEntityView";
+import { Feedback } from "../components/Feedback";
+import { PageLoader } from "../components/PageLoader";
+
+/** Read from the engine that owns the reference and keep stale replies out of navigation. */
+export function MusicEntityPage(props: { kind: MusicEntityKind; reference: string }) {
+  const library = useLibrary();
+  const owner = () => library.sessionFor(props.reference);
+  const scope = createMemo(() => {
+    const session = owner();
+    const visibility = library.parental.viewScope();
+    return session ? { ref: props.reference, session, kind: props.kind, visibility } : undefined;
+  });
+  const [page, setPage] = createSignal<{
+    scope: NonNullable<ReturnType<typeof scope>>;
+    offset: number;
+  }>();
+  const read = createDiagnosticRead(
+    () => {
+      const current = scope();
+      if (!current) return false;
+      const held = page();
+      const offset =
+        current.kind === "participations" ? (held?.scope === current ? held.offset : 0) : undefined;
+      return { scope: current, offset };
+    },
+    async ({ scope: current, offset }, admission) => {
+      const { ref, session } = current;
+      const source = referenceSource(ref);
+      if (offset !== undefined) {
+        const status = await requestAede<{ capabilities?: string[] }>(
+          "/api/v1/status",
+          {},
+          "GET",
+          null,
+          source,
+          session,
+        );
+        if (!admission.current()) throw new Error(t("Chargement annulé."));
+        if (!status.capabilities?.includes("member_participations"))
+          throw new Error(
+            t("Mettez à jour puis redémarrez Aède pour afficher les titres concernés."),
+          );
+      }
+      const raw = await requestAede(
+        "/api/v1/music",
+        { ref, ...(offset === undefined ? {} : { offset: String(offset) }) },
+        "GET",
+        null,
+        source,
+        session,
+      );
+      if (!admission.current()) return undefined;
+      const entity = parseMusicEntity(raw, ref, offset);
+      // Grouping can remove the last page after a scan or a credit update.
+      if (
+        entity.participations &&
+        entity.participations.offset > 0 &&
+        entity.participations.offset >= entity.participations.total
+      ) {
+        setPage({ scope: current, offset: 0 });
+        return undefined;
+      }
+      return entity;
+    },
+  );
+  return (
+    <>
+      <Show when={!owner()}>
+        <p class="notice">{t("Connectez Aède pour consulter cette fiche.")}</p>
+      </Show>
+      <Show when={read.loading()}>
+        <PageLoader />
+      </Show>
+      <Feedback error persistent message={read.error()} />
+      <Show when={read.current()}>
+        {(entity) => (
+          <MusicEntityView
+            kind={props.kind}
+            entity={entity()}
+            onOffset={(offset) => {
+              const current = scope();
+              if (current) setPage({ scope: current, offset });
+            }}
+          />
+        )}
+      </Show>
+    </>
+  );
+}

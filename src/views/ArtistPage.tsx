@@ -1,3 +1,7 @@
+import { ArtistRelationsView } from "../components/CatalogueRelations";
+import { parseArtistRelations } from "../library/catalogue-relations";
+import { createCatalogDetail } from "../library/catalog-detail";
+import { referenceSource } from "../library/sources";
 import { ArtistContributionTracks } from "../components/ArtistContributionTracks";
 import { ArtistContributions } from "../components/ArtistContributions";
 import { ReleaseTypeFilter } from "../components/ReleaseTypeFilter";
@@ -19,6 +23,7 @@ import {
   readEncyclopediaTitle,
   readCachedBiography,
   hasWebServices,
+  requestAede,
 } from "../platform/desktop";
 import { Feedback } from "../components/Feedback";
 import { AlbumCount } from "../components/AlbumCount";
@@ -45,6 +50,15 @@ export function ArtistPage(props: {
   onCountry: (country: string) => void;
 }) {
   const library = useLibrary();
+  const relations = createCatalogDetail(
+    () => props.artist.reference,
+    () => library.sessionFor(props.artist.reference),
+    async (ref, owner) =>
+      parseArtistRelations(
+        await requestAede("/api/v1/artist", { ref }, "GET", null, referenceSource(ref), owner),
+        ref,
+      ),
+  );
   const biography = createBiographyReading(
     () => props.artist,
     readEncyclopediaTitle,
@@ -206,6 +220,10 @@ export function ArtistPage(props: {
                   <small>{t("Texte fictif pour l’aperçu.")}</small>
                 </Show>
               </section>
+              <Feedback error message={relations.error()} />
+              <Show when={relations.current()}>
+                {(data) => <ArtistRelationsView relations={data()} />}
+              </Show>
               <Show
                 when={
                   library.player.current()?.album?.artist === props.artist.reference &&
