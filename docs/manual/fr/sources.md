@@ -35,3 +35,5 @@ Si des noms manquent sur un CD physique, Phémios tente automatiquement de les c
 ## Préparer une sortie concert
 
 Concerts recherche les dates disponibles pour les artistes via JamBase. Renseignez votre clé dans Paramètres → Sources externes. Le plafond local limite les appels gratuits ; l’absence de résultat n’établit pas qu’un artiste ne se produit jamais. Les conditions et limites du fournisseur s’appliquent.
+
+Dans Podcasts, Découvrir et Mes abonnements affichent toutes les vignettes reçues, sans flèches de pages pour la galerie. Une sélection montre pochette, titre, auteur et épisodes ; l’abonnement reste une action distincte. Découvrir propose jusqu’à 100 podcasts du classement Apple ou 200 résultats de recherche après mise à jour native. Inverser le classement montre le bas de ce classement reçu, pas les podcasts les moins populaires du monde. Les épisodes gardent leur pagination propre.

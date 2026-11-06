@@ -22,7 +22,7 @@ In Countries, rotate or zoom the globe. Command on Mac, or Control on Windows/Li
 
 General search covers the catalogue; Your music views provide context-specific searching. The magnifier opens Advanced search: combine titles, artists, years, formats, sample rates, bit depths, ratings, tags and favourites. Turn results into a [collection](your-music.md). Missing metadata remains unknown rather than zero.
 
-Opening an album year clears unrelated recent-addition, composer, country, genre and text criteria. Labels initialize their own year range when you open another label. Rail counts follow the current catalogue view, including compilations and albums with no identified artist.
+Opening an album year clears unrelated recent-addition, composer, country, genre and text criteria. A label detail presents its albums directly in chronological order. Rail counts follow the current catalogue view, including compilations and albums with no identified artist.
 
 ## Manual collections
 
@@ -51,3 +51,15 @@ Album track checkboxes also control newly generated album and artist M3Us. An ad
 In album information, next to its Play button, **Digital Booklet · PDF** indicates an available booklet. Click the label to open the document in your system’s default PDF reader. When several booklets exist, each label displays its document name.
 
 Aède recognizes PDF filenames containing “Digital Booklet”, case-insensitively, in the album folder and its track folders. Spaces, hyphens and underscores between the two words are accepted. Detection requires no new scan. Opening uses the desktop App and an Aède engine supporting booklets.
+
+## Global search and collection layouts
+
+Submit the application header with Enter to search artists, albums, tracks, collections and M3U files across the connected Local and Server libraries. Results keep their source; choose a type to see more. Internet radio/podcast scope is optional and visibly enabled when either type is selected. Back preserves the origin view filters. Advanced search remains a separate action.
+
+Collections supports cover mosaics and shelves through its Grid/List icons, with the same editing and playback actions. Open a mosaic to browse that collection. Downloaded missing-album covers remain in Aède’s persistent cache after restart; compact Étiquettes covers are enlarged.
+
+An opened collection has its own Back/name toolbar and List/Grid/Cover Flow/reverse controls, independent of the collection manager presentation. The pencil opens a contained editing dialog; save pending definition edits before freezing or restoring its rule.
+
+Album details display known source format/rate/depth. Size beside duration selects all source files or the selected disc; shared images count once and older engines may leave the size unknown. Genres starts with both histogram rails hidden. Notes, Favourites, Étiquettes and Labels share compact artwork dimensions.
+
+Album details show format and declared-characteristic badges beside the year: CD quality (lossless 44.1 kHz/16-bit), Hi-Res, DSD, PCM or Lossy as supported by known facts. Hover for exact rate/precision. Mixed editions keep distinct format tuples; these badges do not replace a FlacCompagnon content analysis. Labels uses a grid. Missing Cover Flow letters remain visible but disabled.

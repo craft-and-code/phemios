@@ -4,7 +4,7 @@
 
 La roue crantée ouvre les paramètres. Langue sélectionne français ou anglais. Apparence ajuste les couleurs et la taille générale des pochettes ; un thème peut être exporté, importé ou réinitialisé. Navigation masque, renomme et réordonne les menus et leurs séparateurs. Les noms personnalisés ne sont pas traduits automatiquement.
 
-Raccourcis permet de configurer les combinaisons. Les champs de saisie et dialogues gardent leur comportement d’édition. Les réglages sont conservés soit dès l’action, soit avec le bouton d’enregistrement proposé. Une erreur de sauvegarde reste visible : elle n’est pas une confirmation.
+Dans **Raccourcis**, **Recherche** place le curseur dans le champ principal avec **⌘ + F** sur Mac ou **Ctrl + F** sur Windows et Linux. Ce raccourci est personnalisable. Avec Command ou Control, il fonctionne aussi depuis un autre champ de saisie, hors des dialogues. Les réglages sont conservés soit dès l’action, soit avec le bouton d’enregistrement proposé. Une erreur de sauvegarde reste visible : elle n’est pas une confirmation.
 
 Dans Lecture, Garder l’écran actif pendant la lecture demande temporairement au système de maintenir l’écran. La pause et l’arrêt libèrent la demande. Les politiques et capacités du système peuvent limiter ce comportement ; aucun réglage permanent de verrouillage n’est modifié.
 

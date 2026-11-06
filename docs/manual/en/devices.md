@@ -21,3 +21,5 @@ Disks and conventional storage players use file copying. MTP needs a recognized 
 If a device is reported incompatible, check its model and the displayed guidance before continuing. Phémios does not format drives or replace firmware. Wait for copy/verification confirmation, then use Eject where available. Disconnecting during writing can leave incomplete files.
 
 Changing accounts clears the previous account’s detailed transfer progress. Destination actions remain unavailable while native status still reports a running transfer.
+
+If a NAS refuses protected publication of new files, use a dedicated destination folder and explicitly select **Allow replacing existing files**, then recreate the preview. This mode may overwrite files with the same name; it is never enabled automatically. The message retains the technical diagnostic to distinguish this case from access denial.

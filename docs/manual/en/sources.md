@@ -37,3 +37,5 @@ When a physical CD has missing names, Phémios automatically tries MusicBrainz a
 ## Find a concert
 
 Concerts requests available dates for artists through JamBase. Enter your key in Settings → External sources. The local cap limits free requests; an empty result does not prove that an artist never performs. Provider terms and limits apply.
+
+Podcasts displays all received discovery/subscription cards without gallery pagination. Selecting a show displays its cover, title, author and episodes; Subscribe remains separate. Updated native discovery admits up to 100 Apple chart shows or 200 search results. Reversing the chart shows its received lower ranks, not the globally least-popular podcasts. Episodes retain their own pagination.

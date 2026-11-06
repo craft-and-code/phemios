@@ -50,3 +50,7 @@ Missing albums are discography suggestions, not playable files. Their display is
 In **Contributions**, open **Credited tracks** below an album to show placements with an explicit credit for that artist. Each title opens its track page; album playback is unchanged. Album-only credits never imply a track credit. This feature requires the updated engine and client.
 
 The artist **Concerts** section groups editions classified as Live by Aède using publication-type tags or trusted retained metadata. It contains live recordings, independently of concert event dates. An album paying tribute to a group does not create a performance credit for that group.
+
+A group’s page displays **Active**, **Inactive** or **Activity unknown**, using MusicBrainz information already retained by Aède. Its latest album date does not imply this status. The tooltip includes the retrieval date when known. After updating the engine, synchronize the library to populate older client data.
+
+The Artist page places status, country, type, known dates and website in a card beside the biography, or below it in narrow windows. Its fixed globe indicates the country without selection controls. A person's dates mean Born and Died; a group's dates mean Formed and Disbanded. These are existing MusicBrainz facts retained by Aède: update the engine and reload the catalogue if they are missing. Preferences → Libraries offers publication type chips or separate sections. This choice downloads no discography.

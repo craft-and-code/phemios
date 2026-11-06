@@ -21,3 +21,5 @@ Les disques et lecteurs à stockage classique utilisent la copie de fichiers. MT
 Si un appareil est signalé incompatible, vérifiez son modèle et les indications affichées avant de poursuivre. Phémios ne formate pas de lecteur et ne remplace pas son firmware. Attendez la confirmation de fin de copie/vérification, puis utilisez l’éjection quand elle est disponible. Un débranchement pendant l’écriture peut laisser des fichiers incomplets.
 
 Changer de compte efface les détails de progression du transfert du compte précédent. Les actions sur le périphérique restent indisponibles tant que le suivi natif indique un transfert en cours.
+
+Si un NAS refuse la publication protégée des nouveaux fichiers, utilisez un dossier de destination dédié et cochez explicitement **Autoriser le remplacement des fichiers existants**, puis recréez l’aperçu. Ce mode peut écraser les fichiers du même nom ; il n’est jamais activé automatiquement. Le message conserve le diagnostic technique pour distinguer ce cas d’un refus d’accès.

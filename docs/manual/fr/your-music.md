@@ -38,13 +38,13 @@ Collections permet de consulter les albums, renommer, lancer la lecture ou suppr
 
 ## Construire une liste de lecture
 
-Listes de lecture affiche la même file que le volet de la vue Lecture. Elle démarre vide au lancement. Le plus cherche des pistes, albums, artistes, M3U ou collections. Un plus associé à un Play ajoute à la suite ; Play lance une sélection.
+Listes de lecture affiche la même file que le volet de la vue Lecture. La file sauvegardée peut être restaurée en pause au lancement. Le plus cherche des pistes, albums, artistes, M3U ou collections. Un plus associé à un Play ajoute à la suite ; Play lance une sélection.
 
-Glissez les poignées pour réorganiser les occurrences. Les tris numérique, alphabétique et inverse permettent d’essayer un autre ordre. La croix rouge retire une occurrence ; vider la liste arrête la lecture. Parcourir les fichiers M3U ouvre les listes présentes dans les dossiers et les exports accessibles à votre compte. Les chemins d’un M3U doivent pouvoir être résolus par sa source.
+Glissez les poignées pour réorganiser les occurrences. Les tris numérique, alphabétique et inverse permettent d’essayer un autre ordre. La croix rouge retire une occurrence ; vider la liste arrête la lecture. Parcourir les fichiers M3U ouvre les listes présentes dans les dossiers et les exports accessibles à votre compte. Les chemins d’un M3U doivent pouvoir être résolus par sa source. La galerie affiche la pochette de l’album ou une mosaïque. Cliquez sur une pochette pour consulter les titres sans lancer la lecture, puis utilisez Retour pour retrouver la galerie. Les boutons Ajouter, Télécharger et Play sont séparés. Le champ de recherche de cette vue filtre les listes de la source sélectionnée après validation.
 
 Un changement de compte réinitialise l’ambiance sélectionnée et son brouillon de modification. Les anciennes pages personnelles restent masquées pendant le chargement du nouveau compte. Un échec de chargement des ambiances affiche son erreur dans cette vue, sans obliger à quitter l’application.
 
-La pop-in de création propose aussi Figer les résultats dès la création. Dans Collections, le badge de mode est près du nom. Le crayon ouvre directement sous la collection le formulaire nom/règle ou le sélecteur de pistes manuel. Voir [collections manuelles](browse.md#collections-manuelles).
+La pop-in de création propose aussi Figer les résultats dès la création. Dans Collections, le badge de mode est près du nom. Le crayon ouvre une fenêtre de modification avec le formulaire nom/règle ou le sélecteur de pistes manuel. Voir [collections manuelles](browse.md#collections-manuelles).
 
 ## À écouter plus tard et détails de l’accueil
 

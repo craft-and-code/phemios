@@ -20,9 +20,9 @@ Dans Pays, tournez ou zoomez le globe. Commande sur Mac, ou Contrôle sur Window
 
 ## Chercher autrement
 
-La recherche générale couvre le catalogue ; les vues Votre musique disposent d’un contexte de recherche adapté. La loupe ouvre la recherche avancée : titres, artistes, années, formats, fréquence, profondeur de bits, notes, tags et favoris peuvent se combiner. Le résultat peut devenir une [collection](your-music.md). Les champs non renseignés restent inconnus, pas égaux à zéro.
+Le champ en haut de l’App lance une recherche transverse après Entrée : artistes, albums, pistes, collections et M3U. La vue de résultats distingue Local et Serveur et permet de choisir un type. Cochez **Inclure les radios et podcasts sur Internet** pour ces fournisseurs ; sélectionner leur type active cette option. Revenir en arrière conserve les filtres de la vue précédente. Le bouton de recherche avancée reste séparé. La loupe ouvre la recherche avancée : titres, artistes, années, formats, fréquence, profondeur de bits, notes, tags et favoris peuvent se combiner. Le résultat peut devenir une [collection](your-music.md). Les champs non renseignés restent inconnus, pas égaux à zéro.
 
-Un clic sur l’année d’un album retire les autres critères : ajouts récents, compositeurs, pays, genres et recherche. Chaque nouveau label initialise sa propre période. Les barres des réglettes comptent les albums de la vue courante, y compris les compilations et les albums sans artiste identifié.
+Un clic sur l’année d’un album retire les autres critères : ajouts récents, compositeurs, pays, genres et recherche. La fiche d’un label présente directement ses albums, par ordre chronologique. Les barres des réglettes comptent les albums de la vue courante, y compris les compilations et les albums sans artiste identifié.
 
 ## Collections manuelles
 
@@ -51,3 +51,15 @@ Les cases des pistes d’album contrôlent aussi les nouveaux M3U Album et Artis
 Dans les informations d’un album, près de son bouton Lecture, **Digital Booklet · PDF** indique qu’un livret est disponible. Cliquez sur ce libellé pour ouvrir le fichier dans le lecteur PDF par défaut de votre système. S’il existe plusieurs livrets, chaque libellé porte le nom du document.
 
 Aède reconnaît les fichiers PDF dont le nom contient « Digital Booklet », sans tenir compte de la casse, dans le dossier de l’album et ceux de ses pistes. Les espaces, tirets et traits de soulignement sont acceptés entre les deux mots. La détection ne nécessite pas de nouveau scan. L’ouverture utilise l’App desktop et un moteur Aède proposant les livrets.
+
+Dans Collections, les icônes Grille et Liste alternent entre mosaïques de pochettes et étagères, avec les mêmes commandes et données. Cliquez sur une mosaïque pour ouvrir la collection. Les pochettes déjà téléchargées des albums manquants restent dans le cache Aède après redémarrage. Les pochettes des listes Étiquettes sont agrandies.
+
+Dans une collection ouverte, le header contient Retour, son nom et ses propres commandes Liste/Grille/Cover Flow et tri inverse. Elles agissent sur son contenu ; la présentation des collections reste indépendante. Le crayon ouvre une fenêtre d’édition dimensionnée pour les règles et l’ajout de pistes. Le gel et la restauration de règle restent disponibles dans cette fenêtre après enregistrement des modifications en cours.
+
+La fiche Album affiche le format, la fréquence et la précision connus. Près de la durée, Poids indique les fichiers audio de tout l’album ou du CD sélectionné. Les fichiers image partagés ne sont comptés qu’une fois ; un ancien moteur peut laisser cette taille inconnue. Genres démarre sans réglette visible. Les listes Notes, Favoris, Étiquettes et les albums d’une collection partagent leurs dimensions de pochettes. Labels reste en grille.
+
+Dans la fiche Album, les badges près de l’année indiquent le format et les caractéristiques déclarées : Qualité CD (44,1 kHz / 16 bits sans perte), Hi-Res, DSD, PCM ou Avec perte selon les données disponibles. Survolez-les pour la fréquence et la précision exactes. Les formats d’un album mixte restent distincts ; ces badges ne remplacent pas une analyse de contenu FlacCompagnon. Labels s’affiche en grille. Les lettres absentes de Cover Flow restent visibles mais désactivées.
+
+Collez le JSON d’une collection intelligente dans le champ de recherche global et appuyez sur Entrée. Les accolades et le préfixe `browse-v1:` sont facultatifs pour un extrait copié. Pour une expression Aède classique, utilisez le préfixe `aede:` (par exemple `aede:genre:jazz`). Depuis l’éditeur d’une collection, **Tester dans la recherche** réutilise sa règle dans sa bibliothèque d’origine.
+
+Depuis les résultats d’une recherche texte, **Créer une collection depuis la recherche** propose **Tout**, **Albums**, **Artistes** ou **Pistes**. Albums inclut les albums trouvés en entier, Artistes inclut les albums principaux des artistes trouvés, et Pistes retient les titres correspondants. Tout réunit ces sélections dans la bibliothèque indiquée. Vous pouvez enregistrer une règle évolutive ou figer les pistes actuelles.

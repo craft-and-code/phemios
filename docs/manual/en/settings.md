@@ -4,7 +4,7 @@
 
 The gear opens Settings. Language selects French or English. Appearance adjusts colours and general cover size; export, import or reset a theme. Navigation hides, renames and reorders menus and separators. Custom names are not automatically translated.
 
-Shortcuts configures key combinations. Editing fields and dialogs keep their normal behaviour. Settings are retained immediately or through the displayed Save action. A save error remains visible; it is not confirmation.
+In **Shortcuts**, **Search** focuses the main search field with **⌘ + F** on Mac or **Ctrl + F** on Windows and Linux. You can customize the binding. With Command or Control it also works from another input field outside a dialog. Settings are retained immediately or through the displayed Save action. A save error remains visible; it is not confirmation.
 
 In Playback, Keep the screen active during playback makes a temporary system request. Pause and stop release it. Operating-system capabilities and policies can limit the behaviour; permanent lock settings are not changed.
 
