@@ -9,7 +9,6 @@ export const homeWidgets: readonly { id: HomeWidgetId; title: string; icon: stri
   { id: "completedAlbums", title: "Albums écoutés en entier", icon: "check" },
   { id: "listeningTime", title: "Temps d’écoute cumulé", icon: "volume" },
   { id: "personalSummary", title: "Ma collection", icon: "library" },
-  { id: "achievements", title: "Trophées", icon: "trophy" },
   { id: "weeklyListening", title: "Mes sept derniers jours", icon: "stats" },
   { id: "topArtists", title: "Artistes les plus écoutés", icon: "users" },
   { id: "topAlbums", title: "Albums les plus écoutés", icon: "disc" },
@@ -17,4 +16,5 @@ export const homeWidgets: readonly { id: HomeWidgetId; title: string; icon: stri
   { id: "genres", title: "Mes genres musicaux", icon: "genres" },
   { id: "radios", title: "Mes radios", icon: "radio" },
   { id: "podcasts", title: "Mes podcasts", icon: "podcast" },
+  { id: "achievements", title: "Trophées", icon: "trophy" },
 ];

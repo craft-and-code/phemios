@@ -100,13 +100,14 @@ it("moves the shipped top-first default to first-row identity and penultimate-ro
     layout: ids.map((id) => ({ id, visible: id !== "weather" })),
   });
   expect(next.layout.slice(0, 3).map((row) => row.id)).toEqual(["profile", "clock", "weather"]);
-  expect(next.layout.slice(-6).map((row) => row.id)).toEqual([
+  expect(next.layout.slice(-7).map((row) => row.id)).toEqual([
     "topArtists",
     "topAlbums",
     "topTracks",
     "genres",
     "radios",
     "podcasts",
+    "achievements",
   ]);
   expect(next.layout.find((row) => row.id === "weather")?.visible).toBe(false);
 });
@@ -120,7 +121,12 @@ it("moves genres ahead of radios in the previous default while preserving visibi
   genres.visible = false;
   previous.layout = [...previous.layout.filter((row) => row.id !== "genres"), genres];
   const next = parseHomeSettings(previous);
-  expect(next.layout.slice(-3).map((row) => row.id)).toEqual(["genres", "radios", "podcasts"]);
+  expect(next.layout.slice(-4).map((row) => row.id)).toEqual([
+    "genres",
+    "radios",
+    "podcasts",
+    "achievements",
+  ]);
   expect(next.layout.find((row) => row.id === "genres")?.visible).toBe(false);
 });
 
@@ -162,6 +168,17 @@ it("adds Home trophies to the preceding default while retaining hidden widgets a
     previous.layout,
   );
   expect(parseHomeSettings(previous).layout.at(-1)).toEqual({ id: "achievements", visible: true });
+});
+
+it("moves trophies to the end of the saved default and retains its visibility", () => {
+  const previous = defaultHomeSettings();
+  const trophies = previous.layout.pop()!;
+  expect(trophies.id).toBe("achievements");
+  previous.layout.splice(previous.layout.findIndex((row) => row.id === "personalSummary") + 1, 0, {
+    ...trophies,
+    visible: false,
+  });
+  expect(parseHomeSettings(previous).layout.at(-1)).toEqual({ ...trophies, visible: false });
 });
 
 it.each(["beforeTops", "last"])(
