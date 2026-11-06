@@ -5,8 +5,8 @@ const meta = {
   title: "Media/QueueTrackLeading",
   component: QueueTrackLeading,
   args: {
-    number: 4,
-    albumTotal: 12,
+    position: 4,
+    total: 12,
     available: false,
     busy: false,
     disabled: false,

@@ -42,9 +42,11 @@ function Demo(props: { count: number; covers?: boolean; download?: boolean }) {
         <h2>Liste de lecture</h2>
         <ol>
           <For each={rows()}>
-            {(row) => (
+            {(row, index) => (
               <QueueTrackRow
                 row={row}
+                position={index() + 1}
+                total={rows().length}
                 cover={
                   props.covers ? (
                     alternateArtwork() ? (
@@ -158,6 +160,11 @@ export const ReorderAndPreview: Story = {
         row.getAttribute("data-queue-index"),
       ),
     ).toEqual(["1", "2", "0"]);
+    expect(
+      Array.from(canvasElement.querySelectorAll(".queue-track-number"), (row) =>
+        row.textContent?.trim(),
+      ),
+    ).toEqual(["1/3", "2/3", "3/3"]);
     const grip = canvas.getByRole("button", { name: "Déplacer Northern Lights" });
     grip.focus();
     await userEvent.keyboard("{ArrowUp}");
@@ -167,6 +174,16 @@ export const ReorderAndPreview: Story = {
       ),
     ).toEqual(["1", "0", "2"]);
     expect(canvas.getByLabelText("Starts")).toHaveTextContent("0");
+    const numbers = () =>
+      Array.from(canvasElement.querySelectorAll(".queue-track-number"), (row) =>
+        row.textContent?.trim(),
+      );
+    expect(numbers()).toEqual(["1/3", "2/3", "3/3"]);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Retirer Northern Lights de la liste de lecture" }),
+    );
+    expect(numbers()).toEqual(["1/2", "2/2"]);
+    canvasElement.dataset.queueNumberingChecked = "passed";
   },
 };
 export const Single: Story = { args: { count: 1 } };

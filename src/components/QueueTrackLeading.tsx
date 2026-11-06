@@ -5,8 +5,8 @@ import { ActivityGlyph } from "./ActivityGlyph";
 import { Icon } from "./Icon";
 /** Align the number with the title and optional lyric acquisition underneath it. */
 export function QueueTrackLeading(props: {
-  number: number;
-  albumTotal: number;
+  position: number;
+  total: number;
   available: boolean;
   synced?: boolean | undefined;
   busy: boolean;
@@ -18,7 +18,7 @@ export function QueueTrackLeading(props: {
   return (
     <div class="queue-track-leading">
       <small class="queue-track-number">
-        {props.number}/{props.albumTotal}
+        {props.position}/{props.total}
       </small>
       <Show
         when={props.available}

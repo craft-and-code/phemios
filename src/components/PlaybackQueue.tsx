@@ -41,6 +41,9 @@ export function PlaybackQueue(props: {
       ),
   );
   const connected = () => !!library.localSession() || !!library.serverSession() || player.isCd();
+  const positions = createMemo(
+    () => new Map(player.queue().map((row, index) => [row.index, index + 1])),
+  );
   const matched = createMemo(() => queueSearch(player.queue(), props.query ?? ""));
   const duration = createMemo(() => {
     const known = new Map(durations());
@@ -183,6 +186,8 @@ export function PlaybackQueue(props: {
           {(row) => (
             <QueueTrackRow
               row={row}
+              position={positions().get(row.index)!}
+              total={player.queue().length}
               cover={
                 props.standalone ? (
                   <Show

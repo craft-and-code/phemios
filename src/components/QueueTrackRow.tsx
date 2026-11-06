@@ -9,6 +9,8 @@ import { QueueTrackLeading } from "./QueueTrackLeading";
 /** Queue occurrence presentation keeps remove, lyric acquisition and transport independent. */
 export function QueueTrackRow(props: {
   row: PlayableSelection & { index: number };
+  position: number;
+  total: number;
   /** Resident decorative artwork is supplied by the standalone editor only. */
   cover?: JSX.Element;
   status?: "playing" | "paused" | "connecting" | undefined;
@@ -73,11 +75,7 @@ export function QueueTrackRow(props: {
       >
         <Icon name="grip" />
       </button>
-      <QueueTrackLeading
-        number={props.row.number}
-        albumTotal={props.row.albumTotal}
-        {...props.words}
-      />
+      <QueueTrackLeading position={props.position} total={props.total} {...props.words} />
       <QueueRemoveButton
         title={props.row.title}
         disabled={props.removeDisabled}

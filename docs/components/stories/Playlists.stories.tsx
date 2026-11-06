@@ -33,6 +33,8 @@ function Demo(props: { count: number; connected?: boolean; query?: string }) {
       <For each={matched()}>
         {(index) => (
           <QueueTrackRow
+            position={order().indexOf(index) + 1}
+            total={order().length}
             row={{
               index,
               reference: `track:${index}`,
@@ -241,5 +243,16 @@ export const SearchDoesNotClearQueue: Story = {
     expect(canvas.getByText("0 / 3 pistes · 3:00")).toBeVisible();
     expect(canvas.getByRole("button", { name: "Vider la liste" })).toBeEnabled();
     expect(canvas.getByLabelText("Starts")).toHaveTextContent("0");
+  },
+};
+
+export const FilteredPositions: Story = {
+  args: { count: 3, query: "Track 2" },
+  play: ({ canvasElement }) => {
+    const numbers = Array.from(canvasElement.querySelectorAll(".queue-track-number"), (row) =>
+      row.textContent?.trim(),
+    );
+    expect(numbers).toEqual(["2/3"]);
+    canvasElement.dataset.queueNumberingChecked = "passed";
   },
 };
