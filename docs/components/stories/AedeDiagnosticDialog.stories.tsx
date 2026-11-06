@@ -39,13 +39,20 @@ export const FromErrorMessage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: t("Voir le diagnostic") }));
-    const dialog = canvas.getByRole("dialog", { name: t("Diagnostic Aède") });
+    const body = within(canvasElement.ownerDocument.body);
+    const dialog = body.getByRole("dialog", { name: t("Diagnostic Aède") });
     expect(dialog).toBeVisible();
     expect(dialog).toHaveTextContent("GET /api/me/v1/preferences");
     expect(dialog).toHaveTextContent(t("Données personnelles illisibles"));
     expect(dialog).not.toHaveTextContent("SECRET");
     expect(dialog).not.toHaveTextContent("/private/library");
-    await userEvent.click(within(dialog).getByRole("button", { name: t("Fermer le diagnostic") }));
-    expect(canvas.queryByRole("dialog")).not.toBeInTheDocument();
+    const close = within(dialog).getByRole("button", { name: t("Fermer le diagnostic") });
+    expect(close).toHaveFocus();
+    expect(getComputedStyle(within(dialog).getByRole("heading")).userSelect).toBe("none");
+    await userEvent.click(within(dialog).getByRole("table"));
+    expect(dialog).toBeVisible();
+    await userEvent.click(close);
+    expect(body.queryByRole("dialog")).not.toBeInTheDocument();
+    canvasElement.dataset.diagnosticChecked = "passed";
   },
 };

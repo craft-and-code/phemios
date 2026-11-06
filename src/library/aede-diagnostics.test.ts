@@ -34,12 +34,22 @@ it("retires replaced owners and late failures while preserving the other connect
   expect(log.rows()).toHaveLength(2);
   log.open();
   log.owner("server", "second");
-  expect(log.opened()).toBe(false);
+  expect(log.opened()).toBe(true);
   log.failure("server", "first", "GET", "/api/me/v1/history", failure);
   expect(log.rows().map((row) => row.source)).toEqual(["local"]);
   log.owner("local");
   log.failure("local", undefined, "GET", "/api/me/v1/history", failure);
   expect(log.rows()).toEqual([]);
+});
+it("identifies portrait and fingerprint jobs without retaining their inputs", () => {
+  const log = createAedeDiagnostics();
+  log.owner("local", "current");
+  for (const operation of ["contributor-portrait", "fingerprint"])
+    log.failure("local", "current", "POST", `/api/admin/v1/${operation}`, failure);
+  expect(log.rows().map((row) => row.route)).toEqual([
+    "/api/admin/v1/fingerprint",
+    "/api/admin/v1/contributor-portrait",
+  ]);
 });
 it("redacts account/task/file identifiers, queries, unknown routes and foreign error text", () => {
   const log = createAedeDiagnostics();

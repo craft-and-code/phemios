@@ -1,4 +1,4 @@
-import { batch, createSignal } from "solid-js";
+import { createSignal } from "solid-js";
 import { errorMessage, isAedeConnectionError } from "./aede-availability";
 import type { SourceId } from "./sources";
 
@@ -29,7 +29,7 @@ function kind(value: unknown): AedeDiagnosticKind {
 }
 // Endpoint labels are presentation only, never an alternative IPC admission policy.
 const endpoints = new Set(
-  "session password status library roots accounts tasks source-review network-audio presentation stats doctor analysis album artist track lyrics booklets waveform query labels label missing parental annotation annotations preferences moods m3u m3u-files collections collection search achievements album-listening history background-priority mood-features check analyze generate spectrum scan fetch exports".split(
+  "session password status library roots accounts tasks source-review network-audio presentation stats doctor analysis album artist track lyrics booklets waveform query labels label missing parental annotation annotations preferences moods m3u m3u-files collections collection search achievements album-listening history background-priority mood-features check analyze generate spectrum scan fetch exports contributor-portrait fingerprint".split(
     " ",
   ),
 );
@@ -52,10 +52,7 @@ export function createAedeDiagnostics(now: () => number = Date.now) {
       if (owners[source] === ticket) return;
       if (ticket) owners[source] = ticket;
       else delete owners[source];
-      batch(() => {
-        setOpened(false);
-        setRows((held) => held.filter((row) => row.source !== source));
-      });
+      setRows((held) => held.filter((row) => row.source !== source));
     },
     failure(
       source: SourceId,
