@@ -80,23 +80,12 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-.playback-effect-list,
-.playback-credits {
+.playback-effect-list {
   padding: 0;
   list-style: none;
 }
 .playback-effect-list li {
   padding: 6px 0;
-}
-.playback-credits li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 9px;
-}
-.playback-credits span {
-  color: var(--muted);
 }
 .channel-meters {
   display: grid;
@@ -177,17 +166,6 @@
 .playback-stage > .playback-cover-host {
   padding-top: 64px;
   padding-inline-start: 56px;
-}
-.playback-credits {
-  max-width: 42rem;
-}
-.playback-credits li {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-.playback-credits :is(a, span) {
-  overflow-wrap: anywhere;
 }
 .channel-meter-warning {
   min-height: 2.6em;

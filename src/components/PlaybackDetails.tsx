@@ -138,6 +138,8 @@ export function PlaybackDetails(props: { onYear: (year: number) => void }) {
       artwork={player.current()?.album ? <Artwork album={player.current()!.album!} /> : undefined}
       facts={facts()}
       credits={detail.current()?.credits ?? []}
+      externalCredits={detail.current()?.external_credits}
+      creditStatus={detail.current()?.credit_status}
       levels={player.state().levels}
       mono={detail.current()?.properties.channels === 1}
       playing={player.state().status === "playing"}

@@ -51,7 +51,12 @@ const meta = {
       { label: "Mode de lecture", value: "DSP" },
     ],
     credits: [
-      { reference: "artist:fictional", name: "Interprète de démonstration", role: "Piano" },
+      {
+        reference: "artist:fictional",
+        name: "Interprète de démonstration",
+        role: "Piano",
+        source: "tags",
+      },
     ],
     levels: [0.25, 0.7, 0.12, 0.45],
     mono: false,
@@ -255,7 +260,9 @@ export const WideCredits: Story = {
     const frequency = canvasElement
       .querySelector(".playback-signal-facts > div:nth-child(2) dd")!
       .getBoundingClientRect();
-    const role = canvasElement.querySelector(".playback-credits li span")!.getBoundingClientRect();
+    const role = canvasElement
+      .querySelector(".track-credit-list li .track-credit-role")!
+      .getBoundingClientRect();
     expect(Math.abs(frequency.left - role.left)).toBeLessThan(1);
     expect(info.width).toBeLessThanOrEqual(672);
     canvasElement.dataset.creditsChecked = "passed";

@@ -1,3 +1,5 @@
+import { TrackCreditsView } from "./TrackCreditsView";
+import type { TrackCredit, ExternalTrackCredit, CreditStatus } from "../library/track-detail";
 import {
   createSignal,
   createEffect,
@@ -21,7 +23,9 @@ export function PlaybackCoverDetails(props: {
   album: string;
   artwork: JSX.Element;
   facts: readonly { label: string; value: JSX.Element }[];
-  credits: readonly { reference: string; name: string; role: string }[];
+  credits: readonly TrackCredit[];
+  externalCredits?: readonly ExternalTrackCredit[] | undefined;
+  creditStatus?: CreditStatus | undefined;
   levels: readonly number[];
   mono: boolean;
   metersAvailable: boolean;
@@ -177,20 +181,14 @@ export function PlaybackCoverDetails(props: {
               <Index each={props.effects}>{(effect) => <li>{effect()}</li>}</Index>
             </ul>
           </Show>
-          <Show when={props.credits.length}>
+          <Show when={props.credits.length || props.externalCredits !== undefined}>
             <h3>{t("Crédits")}</h3>
-            <ul class="playback-credits">
-              <Index each={props.credits}>
-                {(credit) => (
-                  <li>
-                    <a href={`#/artist/${encodeURIComponent(credit().reference)}`}>
-                      {credit().name}
-                    </a>
-                    <span>{credit().role}</span>
-                  </li>
-                )}
-              </Index>
-            </ul>
+            <TrackCreditsView
+              compact
+              credits={props.credits}
+              externalCredits={props.externalCredits}
+              creditStatus={props.creditStatus}
+            />
           </Show>
         </section>
       </div>
