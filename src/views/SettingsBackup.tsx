@@ -46,6 +46,13 @@ export function SettingsBackup() {
     <section class="settings-card">
       <h2>{t("Sauvegarde des préférences")}</h2>
       <p>
+        <a href="#/settings/aede">
+          {t(
+            "Sauvegarde complète du moteur : Préférences → Aède → Administration de la bibliothèque",
+          )}
+        </a>
+      </p>
+      <p>
         {t(
           "Conservez vos menus, raccourcis, couleurs, langue et options de lecture, ainsi que les abonnements podcasts, épisodes écoutés et articles enregistrés du compte connecté. Cette sauvegarde contient des données personnelles. Les identifiants Aède et les clés API configurées sont exclus.",
         )}

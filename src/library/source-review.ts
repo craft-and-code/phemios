@@ -9,6 +9,7 @@ export interface SourceReviewItem {
   reference: string;
   name: string;
   kind: "artist" | "release" | "track" | "label";
+  provider?: "musicbrainz" | "acoustid";
   source_id: string | null;
   url: string | null;
   score: number | null;
@@ -41,6 +42,8 @@ function integer(value: unknown): number {
 /** Only canonical MusicBrainz entity links can leave the review; arbitrary service URLs stay inert. */
 export function parseSourceReview(value: unknown): SourceReviewItem {
   const row = object(value);
+  if (row.provider !== undefined && row.provider !== "musicbrainz" && row.provider !== "acoustid")
+    throw invalid();
   const kind = text(row.kind) as SourceReviewItem["kind"];
   if (!["artist", "release", "track", "label"].includes(kind)) throw invalid();
   const id = text(row.id),
@@ -78,6 +81,7 @@ export function parseSourceReview(value: unknown): SourceReviewItem {
     reference,
     kind,
     name: text(row.name),
+    ...(row.provider === undefined ? {} : { provider: row.provider as "musicbrainz" | "acoustid" }),
     source_id,
     url,
     score,
@@ -111,7 +115,7 @@ export async function decideSourceReview(
   row: SourceReviewItem,
   decision: ReviewDecision,
 ): Promise<SourceReviewItem> {
-  return parseSourceReview(
+  const saved = parseSourceReview(
     await requestAede(
       "/api/admin/v1/source-review",
       {},
@@ -121,6 +125,17 @@ export async function decideSourceReview(
       owner,
     ),
   );
+  if (
+    saved.id !== row.id ||
+    saved.reference !== row.reference ||
+    saved.kind !== row.kind ||
+    saved.source_id !== row.source_id ||
+    (saved.provider ?? "musicbrainz") !== (row.provider ?? "musicbrainz") ||
+    saved.decision !==
+      (decision === "accept" ? "accepted" : decision === "reject" ? "rejected" : null)
+  )
+    throw invalid();
+  return saved;
 }
 
 /** Keep review navigation reachable when decisions shrink the pending queue. */

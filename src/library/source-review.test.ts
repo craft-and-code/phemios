@@ -192,3 +192,28 @@ it("does not launch a biography after a rejected write or a refused identity", a
   ).rejects.toThrow(/Validez/);
   expect(launch).not.toHaveBeenCalled();
 });
+
+it("retains the AcoustID provider while using its exact MusicBrainz recording target", () => {
+  const candidate = {
+    ...row,
+    provider: "acoustid",
+    kind: "track",
+    reference: "track:fixture",
+    url: row.url.replace("/artist/", "/recording/"),
+  };
+  expect(parseSourceReview(candidate).provider).toBe("acoustid");
+  expect(() => parseSourceReview({ ...candidate, provider: "other" })).toThrow();
+});
+
+it("refuses a decision reply for another claim or a different decision", async () => {
+  for (const reply of [
+    { ...accepted, id: "3333333333333333" },
+    { ...accepted, reference: "artist:another" },
+    { ...accepted, source_id: "33333333-3333-4333-8333-333333333333", url: null },
+    { ...accepted, decision: "rejected" },
+    { ...accepted, provider: "acoustid" },
+  ]) {
+    vi.mocked(requestAede).mockResolvedValueOnce(reply);
+    await expect(decideSourceReview("server", owner, row, "accept")).rejects.toThrow();
+  }
+});

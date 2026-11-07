@@ -11,6 +11,8 @@ const detailLabels: Record<string, string> = {
   ended: "Fin",
   disambiguation: "Précision",
   date: "Date",
+  title: "Titre",
+  album: "Album",
 };
 /** Local names, external evidence and explicit human decisions remain visibly distinct. */
 export function SourceReviewCard(props: {
@@ -42,7 +44,9 @@ export function SourceReviewCard(props: {
       </div>
       <div class="source-review-evidence">
         <span>
-          {t("Proposition MusicBrainz")}
+          {props.row.provider === "acoustid"
+            ? t("Proposition AcoustID")
+            : t("Proposition MusicBrainz")}
           {props.row.score !== null ? ` · ${props.row.score}/100` : ""}
         </span>
         <Show

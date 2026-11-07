@@ -1,3 +1,4 @@
+import { LibraryTools } from "./LibraryTools";
 import { createGenerationActions } from "../library/generation-actions";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { createDiagnosticRead } from "../library/diagnostic-read";
@@ -90,6 +91,7 @@ export function SettingsAede() {
       <Show when={account() && account()?.account.role !== "admin"}>
         <p class="notice">{t("Droits administrateur nécessaires.")}</p>
       </Show>
+      <LibraryTools source={source()} owner={account()} />
       <LibraryGenerations
         enabled={account()?.account.role === "admin" && !!capabilities.current()}
         lyricsSupported={!!capabilities.current()?.includes("fetch_track_lyrics")}

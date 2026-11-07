@@ -1,3 +1,4 @@
+import { CreditEditor } from "./CreditEditor";
 import { RelationsEntry } from "../components/RelationsEntry";
 import { AlbumEditionDetails } from "../components/AlbumEditionDetails";
 import { AlbumFormatBadges } from "../components/AlbumFormatBadges";
@@ -393,6 +394,10 @@ export function AlbumPage(props: {
           onClose={() => reportStatus("", false)}
         />
       </section>
+      <CreditEditor
+        reference={props.album.reference}
+        onSaved={() => albumRead.refetchAfterWrite()}
+      />
       <CatalogueProvenance reference={props.album.reference} />
     </article>
   );

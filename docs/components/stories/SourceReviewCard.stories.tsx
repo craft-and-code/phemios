@@ -61,3 +61,21 @@ export const Pending: Story = {};
 export const Accepted: Story = { args: { row: { ...row, decision: "accepted" } } };
 export const Rejected: Story = { args: { row: { ...row, decision: "rejected" } } };
 export const Busy: Story = { args: { busy: true, disabled: true } };
+
+export const AcoustID: Story = {
+  args: {
+    biographyAvailable: false,
+    row: {
+      ...row,
+      provider: "acoustid",
+      kind: "track",
+      name: "Fictional recording",
+      reference: "track:example",
+      url: row.url!.replace("/artist/", "/recording/"),
+      details: [
+        ["title", "Fictional track"],
+        ["album", "Fictional edition"],
+      ],
+    },
+  },
+};

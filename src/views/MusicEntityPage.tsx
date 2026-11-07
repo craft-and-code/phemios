@@ -1,3 +1,4 @@
+import { CreditEditor } from "./CreditEditor";
 import { createMemo, createSignal, Show } from "solid-js";
 import { t } from "../i18n";
 import { createDiagnosticRead } from "../library/diagnostic-read";
@@ -163,6 +164,15 @@ export function MusicEntityPage(props: {
             }}
           />
         )}
+      </Show>
+      <Show when={read.current() && ["recording", "work"].includes(props.kind)}>
+        <CreditEditor
+          reference={props.reference}
+          onSaved={() => {
+            void read.refetchAfterWrite();
+            void credits.refetchAfterWrite();
+          }}
+        />
       </Show>
     </>
   );
