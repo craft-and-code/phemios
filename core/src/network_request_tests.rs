@@ -212,3 +212,82 @@ fn mutations_other_than_empty_trophy_refresh_are_not_replayed() {
         assert_eq!(fixture.worker.join().unwrap().len(), 1);
     }
 }
+
+#[test]
+fn large_analysis_and_resumable_check_payloads_keep_endpoint_specific_limits() {
+    use std::io::{Read, Write};
+    let report = json!({"files": [{"path": "album/track.flac", "events": "x".repeat(64 * 1024)}]})
+        .to_string();
+    let skips: Vec<_> = (0..200)
+        .map(|i| format!("/library/{}/{i}.flac", "album".repeat(20)))
+        .collect();
+    for (path, body) in [
+        ("/api/admin/v1/analysis/import", json!({"report": report})),
+        (
+            "/api/admin/v1/check",
+            json!({"release":"release:example", "skip_files":skips}),
+        ),
+    ] {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let client = crate::network::test_support::client(format!(
+            "http://{}",
+            listener.local_addr().unwrap()
+        ));
+        assert!(body.to_string().len() > 16 * 1024);
+        assert_eq!(
+            client
+                .request("POST", "/api/admin/v1/fetch", &[], Some(&body))
+                .unwrap_err(),
+            "Requête trop grande."
+        );
+        let expected = body.clone();
+        listener.set_nonblocking(true).unwrap();
+        let worker = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(3);
+            let (mut stream, _) = loop {
+                match listener.accept() {
+                    Ok(value) => break value,
+                    Err(error)
+                        if error.kind() == std::io::ErrorKind::WouldBlock
+                            && Instant::now() < deadline =>
+                    {
+                        std::thread::sleep(Duration::from_millis(2))
+                    }
+                    Err(error) => panic!("missing upload: {error}"),
+                }
+            };
+            stream.set_nonblocking(false).unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            let mut header = Vec::new();
+            while !header.ends_with(b"\r\n\r\n") {
+                let mut byte = [0];
+                stream.read_exact(&mut byte).unwrap();
+                header.push(byte[0]);
+                assert!(header.len() < 8192);
+            }
+            let header = String::from_utf8(header).unwrap();
+            assert!(header.starts_with(&format!("POST {path} ")));
+            let length = header
+                .lines()
+                .find_map(|line| {
+                    line.to_ascii_lowercase()
+                        .strip_prefix("content-length: ")
+                        .map(str::to_owned)
+                })
+                .unwrap()
+                .parse::<usize>()
+                .unwrap();
+            assert_eq!(length, expected.to_string().len());
+            let mut bytes = vec![0; length];
+            stream.read_exact(&mut bytes).unwrap();
+            assert_eq!(serde_json::from_slice::<Value>(&bytes).unwrap(), expected);
+            write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: 13\r\nConnection: close\r\n\r\n{{\"matched\":1}}").unwrap();
+        });
+        let result = client.request("POST", path, &[], Some(&body));
+        let received = worker.join();
+        assert_eq!(result.unwrap(), json!({"matched":1}));
+        received.unwrap();
+    }
+}

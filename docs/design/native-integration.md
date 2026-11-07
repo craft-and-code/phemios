@@ -4,7 +4,7 @@
 
 Aède owns catalog references, account authorization, annotations, query grammar, playlist ordering, media jobs and file/path rules. Phémios has a framework-independent HTTP/cache client and narrow versioned Tauri commands; all frontend IPC lives in `src/platform/desktop.ts`. Authentication returns public account metadata only. The password is discarded; the bearer token is process-only. Explicit local loopback HTTP or remote HTTPS is accepted, never redirects, URL credentials or arbitrary request authorities.
 
-The client bounds request JSON (16 KiB), each JSON response (16 MiB), total cached public catalog (100 MiB), artwork (32 MiB) and request time (30 seconds). Complete presentation pagination validates totals/offsets/progress and requires one scan epoch. Snapshot DTO validation preserves unknown origin/year, compilations without a principal artist, contributor references and biography attribution. Missing projected services are errors, never fabricated demo data.
+The client bounds ordinary request JSON (16 KiB), each JSON response (16 MiB), total cached public catalog (100 MiB), artwork (32 MiB) and request time (30 seconds). Endpoint-specific request envelopes admit 512 KiB for collection PATCH, 64 KiB for resumable album checks, and 32 MiB + 1024 bytes for the JSON-escaped analysis-import envelope; Aède still enforces the report itself at 16 MiB. Mutating requests are never replayed by this size exception. Complete presentation pagination validates totals/offsets/progress and requires one scan epoch. Snapshot DTO validation preserves unknown origin/year, compilations without a principal artist, contributor references and biography attribution. Missing projected services are errors, never fabricated demo data.
 
 ## Native session recovery
 
