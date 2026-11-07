@@ -3460,6 +3460,7 @@
   "Actif": "Active",
   "Inactif": "Inactive",
   "Activité inconnue": "Activity unknown",
+  "selon": "according to",
   "selon MusicBrainz": "according to MusicBrainz",
   "Information MusicBrainz récupérée le {0}": "MusicBrainz information retrieved on {0}",
   "Le statut d’activité n’est pas renseigné dans les données disponibles.": "Activity status is not provided in the available data.",

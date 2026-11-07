@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, within } from "storybook/test";
 import { ArtistActivityView } from "../../../src/components/ArtistActivityView";
+import { ArtistFactsCard } from "../../../src/components/ArtistFactsCard";
 import { t } from "../../../src/i18n";
 const meta = {
   title: "Catalog/ArtistActivity",
@@ -31,7 +32,7 @@ type Story = StoryObj<typeof meta>;
 export const Active: Story = {
   play: async ({ canvasElement }) => {
     expect(within(canvasElement).getByText(t("Actif"), { exact: true })).toBeVisible();
-    expect(within(canvasElement).getByText(t("selon MusicBrainz"))).toBeVisible();
+    expect(within(canvasElement).getByRole("link", { name: "MusicBrainz" })).toBeVisible();
     canvasElement.dataset.artistActivityChecked = "passed";
   },
 };
@@ -53,7 +54,15 @@ export const Unknown: Story = {
 export const Person: Story = {
   args: { activity: { ...meta.args.activity, kind: "Person", active: false } },
   play: async ({ canvasElement }) => {
-    expect(within(canvasElement).getByText(t("Décédé"), { exact: true })).toBeVisible();
+    const canvas = within(canvasElement);
+    expect(canvas.getByText(t("Décédé"), { exact: true })).toBeVisible();
+    const source = canvas.getByRole("link", { name: "MusicBrainz" });
+    expect(source).toHaveAttribute(
+      "href",
+      "https://musicbrainz.org/artist/11111111-1111-4111-8111-111111111111",
+    );
+    expect(source).toHaveAttribute("target", "_blank");
+    expect(source).toHaveAttribute("rel", "noreferrer");
     canvasElement.dataset.artistActivityChecked = "passed";
   },
 };
@@ -66,4 +75,26 @@ export const Narrow: Story = {
       </div>
     ),
   ],
+};
+
+export const MissingSource: Story = {
+  args: { activity: { ...meta.args.activity, sourceId: null } },
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getByText(t("selon MusicBrainz"))).toBeVisible();
+    expect(canvas.queryByRole("link")).toBeNull();
+    canvasElement.dataset.artistActivityChecked = "passed";
+  },
+};
+export const InvalidSource: Story = {
+  ...MissingSource,
+  args: { activity: { ...meta.args.activity, sourceId: "https://example.invalid/artist" } },
+};
+export const PersonCard: Story = {
+  ...Person,
+  render: (args) => <ArtistFactsCard activity={args.activity} country={null} />,
+};
+export const PersonCardNarrow: Story = {
+  ...PersonCard,
+  decorators: Narrow.decorators ?? [],
 };
