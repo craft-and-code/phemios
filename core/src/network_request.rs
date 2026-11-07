@@ -113,6 +113,9 @@ impl Client {
             let data = body.map(Value::to_string).unwrap_or_default();
             // Match the admitted endpoint envelopes; ordinary mutations retain their small cap.
             let limit = match (method, path) {
+                ("POST", "/api/admin/v1/library-tools/documents") => {
+                    2 * crate::library_documents::MAX_DOCUMENT + 1024
+                }
                 ("POST", "/api/admin/v1/analysis/import") => 2 * 16 * 1024 * 1024 + 1024,
                 ("POST", "/api/admin/v1/check") => 64 * 1024,
                 ("PATCH", "/api/me/v1/collection") => 512 * 1024,
@@ -197,7 +200,12 @@ impl Client {
                 detail.as_ref(),
             ));
         }
-        let result = decode(&bytes(response, JSON_LIMIT)?);
+        let response_limit = if path == "/api/admin/v1/library-tools/documents" {
+            (2 * crate::library_documents::MAX_DOCUMENT + 1024) as u64
+        } else {
+            JSON_LIMIT
+        };
+        let result = decode(&bytes(response, response_limit)?);
         current()?;
         result
     }

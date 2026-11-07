@@ -697,3 +697,29 @@ export const diagnosticTail = () => nativeCall<unknown>("diagnostic_tail");
 /** Explicit public directory discovery; RSS acquisition remains a separate user action. */
 export const browsePodcastDirectory = (country: string, term: string, refresh = false) =>
   nativeCall<unknown>("podcast_directory", { country, term, refresh });
+
+/** Complete Aède documents remain native; only a bounded preview and opaque consent ticket reach the UI. */
+export const exportLibraryDocument = (
+  source: SourceId,
+  owner: import("../library/server").AccountSession,
+  kind: string,
+) => nativeCall<boolean>("library_document_export", { source, session: owner.nativeSession, kind });
+export const previewLibraryDocument = (
+  source: SourceId,
+  owner: import("../library/server").AccountSession,
+  kind: string,
+) =>
+  nativeCall<unknown>("library_document_preview", { source, session: owner.nativeSession, kind });
+export const applyLibraryDocument = (
+  source: SourceId,
+  owner: import("../library/server").AccountSession,
+  ticket: number,
+) =>
+  nativeCall<unknown>("library_document_apply", { source, session: owner.nativeSession, ticket });
+
+/** Retire only this immutable native preview; no document bytes cross the bridge. */
+export const cancelLibraryDocument = (
+  source: SourceId,
+  owner: import("../library/server").AccountSession,
+  ticket: number,
+) => nativeCall<void>("library_document_cancel", { source, session: owner.nativeSession, ticket });

@@ -9,6 +9,16 @@ pub(super) fn request_failure(
     detail: Option<&Value>,
 ) -> String {
     let code = detail.and_then(|v| v["error"]["code"].as_str());
+    if path.starts_with("/api/admin/v1/library-tools/") {
+        match code {
+            Some("library_tools_changed") => return "Les données ont changé. Actualisez puis vérifiez de nouveau l’aperçu avant de confirmer.".into(),
+            Some("library_restore_busy") => return "Arrêtez la lecture et les tâches Aède en cours avant de restaurer la bibliothèque.".into(),
+            Some("library_tools_unavailable") => return "Aède ne peut pas lire ou enregistrer ces données. Consultez le diagnostic ; les données existantes doivent être préservées.".into(),
+            Some("library_tools_refused") => return "Opération refusée par Aède. Vérifiez le format du document, les identités et les champs renseignés.".into(),
+            _ => {},
+        }
+    }
+
     if matches!(status, 429 | 503) {
         let message = match code {
             Some("accounts_unavailable") => Some(

@@ -286,6 +286,9 @@ async fn aede_request_inner(
     state: State<'_, Aede>,
 ) -> Result<Value, String> {
     bridge(version)?;
+    if path == "/api/admin/v1/library-tools/documents" {
+        return Err("Utilisez le transfert natif de documents Aède.".into());
+    }
     let origin = phemios_core::federation::request_origin(
         &mut query,
         &mut body,

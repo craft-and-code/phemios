@@ -20,6 +20,7 @@ mod encyclopedia;
 mod exports;
 mod hqplayer;
 mod hqplayer_state;
+mod library_documents;
 mod library_folders;
 mod local;
 mod local_lifecycle;
@@ -46,6 +47,7 @@ use tauri::Manager;
 pub fn run() -> Result<(), tauri::Error> {
     let app = tauri::Builder::default()
         .manage(playback_close::Close::default())
+        .manage(library_documents::Documents::default())
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
                 && window
@@ -158,6 +160,10 @@ pub fn run() -> Result<(), tauri::Error> {
             hqplayer::hqplayer_connect,
             hqplayer::hqplayer_disconnect,
             notes::note_export,
+            library_documents::library_document_export,
+            library_documents::library_document_preview,
+            library_documents::library_document_apply,
+            library_documents::library_document_cancel,
             personal_backup::personal_backup_read,
             personal_backup::personal_backup_restore,
             exports::statistics_export,

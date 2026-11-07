@@ -66,6 +66,7 @@ mod private_documents;
 #[path = "podcast_store_test_support.rs"]
 mod private_store_test_support;
 
+pub mod library_documents;
 /// Explicit portable backups of account-private podcast and article documents.
 pub mod personal_backup;
 
