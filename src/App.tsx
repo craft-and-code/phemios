@@ -1,3 +1,4 @@
+import { suppressContentSelection } from "./navigation/content-selection";
 import { collectionSearchInput } from "./library/search-input";
 import { MusicEntityPage } from "./views/MusicEntityPage";
 import { listenDiagnosticFaults } from "./platform/desktop";
@@ -566,7 +567,10 @@ function AppContent() {
           </div>
         </aside>
       </Show>
-      <main id="content">
+      <main
+        id="content"
+        classList={{ "static-content": suppressContentSelection(navigation.route()) }}
+      >
         <ParentalNotice />
         <Feedback message={externalError()} error onClose={() => setExternalError("")} />
         <Feedback message={browsing.error()} error />

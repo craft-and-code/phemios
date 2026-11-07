@@ -837,3 +837,23 @@ legend {
     animation: none;
   }
 }
+
+/* The route owns one static-text policy, including top-layer dialogs; editing remains native. */
+:is(main.static-content, body:has(main.static-content) dialog:not(.aede-diagnostic-dialog)),
+:is(main.static-content, body:has(main.static-content) dialog:not(.aede-diagnostic-dialog)) * {
+  user-select: none;
+  -webkit-user-select: none;
+}
+:is(main.static-content, body:has(main.static-content) dialog:not(.aede-diagnostic-dialog))
+  :is(input, textarea, [contenteditable="true"]),
+:is(main.static-content, body:has(main.static-content) dialog:not(.aede-diagnostic-dialog))
+  [contenteditable="true"]
+  * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.topbar :is(input, textarea, [contenteditable="true"]) {
+  user-select: text;
+  -webkit-user-select: text;
+}
