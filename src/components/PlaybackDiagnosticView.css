@@ -1,0 +1,108 @@
+.playback-diagnostic {
+  inline-size: 100%;
+  max-inline-size: var(--detail-panel-width);
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.playback-diagnostic :is(h2, p, dl) {
+  margin: 0;
+}
+.playback-diagnostic-toolbar,
+.playback-diagnostic-section > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.playback-diagnostic-toolbar {
+  flex-wrap: wrap;
+}
+.playback-diagnostic-toolbar > p {
+  flex: 1 1 320px;
+  min-inline-size: 0;
+}
+.playback-diagnostic-toolbar > button {
+  margin-inline-start: auto;
+}
+.playback-diagnostic-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 12px;
+}
+.playback-diagnostic-steps > a {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.playback-diagnostic-steps a:hover {
+  border-color: var(--accent);
+}
+.playback-diagnostic-section {
+  scroll-margin-block-start: 100px;
+}
+.playback-diagnostic-section > header {
+  flex-wrap: wrap;
+}
+.playback-diagnostic .playback-diagnostic-section dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+}
+.playback-diagnostic .playback-diagnostic-section dl > div {
+  min-inline-size: 0;
+  display: grid;
+  gap: 4px;
+}
+.playback-diagnostic .playback-diagnostic-section dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.playback-diagnostic .playback-diagnostic-section dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.playback-diagnostic-state {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.playback-diagnostic-state[data-tone="ok"] {
+  color: var(--accent);
+}
+.playback-diagnostic-state[data-tone="warning"] {
+  color: #e9cc8c;
+}
+.playback-diagnostic-advice {
+  border-inline-start: 2px solid var(--accent);
+  padding-inline-start: 12px;
+}
+@media (max-width: 640px) {
+  .playback-diagnostic .playback-diagnostic-section dl {
+    grid-template-columns: 1fr;
+  }
+}
+
+.connection-probe {
+  display: grid;
+  gap: 12px;
+  border-block-start: 1px solid var(--border);
+  margin-block-start: 12px;
+  padding-block-start: 16px;
+}
+.connection-probe-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.connection-probe-heading h3 {
+  margin: 0;
+}
+.connection-probe progress {
+  inline-size: 100%;
+  accent-color: var(--accent);
+}

@@ -1628,6 +1628,8 @@ export function createPlayback(
     playQueueOccurrence,
     togglePlayback,
     canTogglePlayback,
+    /** Monotonic actor-poll generation; temporary pauses cannot resume after another transport operation. */
+    transportRevision: () => generation,
     seek: progress.seek,
     previewSeek: progress.preview,
     clearSeekPreview: progress.clearPreview,

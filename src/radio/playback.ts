@@ -201,7 +201,7 @@ export function createRadioPlayback(
     pause,
     resume: () => {
       const selected = station();
-      if (selected) void start(selected);
+      if (selected) return start(selected);
     },
     changeVolume,
     mute: () => changeVolume(volume() === 0 ? (unmutedVolume?.() ?? audible) : 0),

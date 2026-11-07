@@ -88,6 +88,17 @@ export function DoctorOverview() {
           {t("Voir le rapport")}
         </a>
       </section>
+      <section class="doctor-overview-card">
+        <h2>{t("Lecture et connexions")}</h2>
+        <p>
+          {t(
+            "Vérifiez la connexion à Aède, le parcours audio, les tampons et les derniers refus techniques.",
+          )}
+        </p>
+        <a href="#/doctor/playback" aria-label={t("Voir le rapport de lecture et connexions")}>
+          {t("Voir le rapport")}
+        </a>
+      </section>
     </div>
   );
 }

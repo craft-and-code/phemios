@@ -46,11 +46,11 @@ export type Route =
       query?: string;
       searchSource?: "local" | "server";
       podcastShow?: string;
-      doctorReport?: "health" | "credits";
+      doctorReport?: "health" | "credits" | "playback";
       relationReference?: string;
       targetCollection?: string;
       targetSource?: "local" | "server";
-      tab?: "services" | "playback" | "excluded-tracks";
+      tab?: "services" | "playback" | "excluded-tracks" | "diagnostics";
       collectionMenu?: CollectionMenuId;
     }
   | { kind: "artist" | "album" | "track" | "label"; reference: string }
@@ -156,16 +156,19 @@ export function parseRoute(hash: string): Route {
   if (path === "achievements") return { kind: "section", section: "home" };
   if (path === "home") return { kind: "section", section: "home" };
   if (path === "recent") return { kind: "section", section: "albums" };
-  if (path === "doctor/health" || path === "doctor/credits")
+  if (path === "doctor/health" || path === "doctor/credits" || path === "doctor/playback")
     return {
       kind: "section",
       section: "doctor",
-      doctorReport: path === "doctor/health" ? "health" : "credits",
+      doctorReport:
+        path === "doctor/health" ? "health" : path === "doctor/credits" ? "credits" : "playback",
     };
   if (path === "playback") return { kind: "section", section: "playback" };
   if (path === "advanced-search") return { kind: "section", section: "advanced-search" };
   if (path === "settings/services")
     return { kind: "section", section: "settings", tab: "services" };
+  if (path === "settings/diagnostics")
+    return { kind: "section", section: "settings", tab: "diagnostics" };
   if (path === "settings/playback")
     return { kind: "section", section: "settings", tab: "playback" };
   if (path === "settings/excluded-tracks")

@@ -19,6 +19,11 @@ it("links directly to credit coverage without changing the library diagnostic ro
     section: "doctor",
     doctorReport: "health",
   });
+  expect(parseRoute("#/doctor/playback")).toEqual({
+    kind: "section",
+    section: "doctor",
+    doctorReport: "playback",
+  });
   expect(parseRoute("#/doctor/credits")).toEqual({
     kind: "section",
     section: "doctor",
@@ -158,4 +163,12 @@ it("preserves the recording's exact opening track without admitting another sour
   expect(parseRoute(`${recording}?track=track%3Afirst&track=track%3Asecond`).kind).toBe(
     "not-found",
   );
+});
+
+it("opens the existing diagnostic journal from the playback report", () => {
+  expect(parseRoute("#/settings/diagnostics")).toEqual({
+    kind: "section",
+    section: "settings",
+    tab: "diagnostics",
+  });
 });

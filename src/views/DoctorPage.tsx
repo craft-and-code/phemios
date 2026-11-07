@@ -1,3 +1,4 @@
+import { PlaybackDiagnostic } from "./PlaybackDiagnostic";
 import { DoctorOverview } from "./DoctorOverview";
 import { Icon } from "../components/Icon";
 import { CreditAudit } from "./CreditAudit";
@@ -16,7 +17,7 @@ import { requestAede } from "../platform/desktop";
 import { issueLabels, parseDoctor, severityLabels } from "../library/doctor";
 import { numberLabel } from "../library/statistics";
 /** Read the existing Aède Doctor contract with severity filters and bounded pagination. */
-export function DoctorPage(props: { report: "health" | "credits" | undefined }) {
+export function DoctorPage(props: { report: "health" | "credits" | "playback" | undefined }) {
   const library = useLibrary(),
     [severity, setSeverity] = useViewSession().control("doctorSeverity"),
     [offset, setOffset] = createSignal(0);
@@ -57,10 +58,19 @@ export function DoctorPage(props: { report: "health" | "credits" | undefined }) 
               {t("Retour au diagnostic")}
             </a>
             <h1>
-              {t(reportName() === "health" ? "État de la bibliothèque" : "Couverture des crédits")}
+              {t(
+                reportName() === "health"
+                  ? "État de la bibliothèque"
+                  : reportName() === "credits"
+                    ? "Couverture des crédits"
+                    : "Lecture et connexions",
+              )}
             </h1>
           </header>
         )}
+      </Show>
+      <Show when={props.report === "playback"}>
+        <PlaybackDiagnostic />
       </Show>
       <Show when={props.report === "credits"}>
         <AccountNotice />
