@@ -52,7 +52,7 @@ export function WorkspacePage(props: {
   searchQuery?: string | undefined;
   searchSource?: "local" | "server" | undefined;
   podcastShow?: string | undefined;
-  creditAudit?: boolean;
+  doctorReport?: "health" | "credits" | undefined;
   relationReference?: string | undefined;
   targetCollection?: string | undefined;
   targetSource?: "local" | "server" | undefined;
@@ -149,7 +149,7 @@ export function WorkspacePage(props: {
           </Switch>
         </Match>
         <Match when={props.section === "doctor"}>
-          <DoctorPage creditAudit={props.creditAudit === true} />
+          <DoctorPage report={props.doctorReport} />
         </Match>
         <Match when={props.section === "statistics"}>
           <StatisticsPage onBrowse={props.onStatisticsBrowse} />

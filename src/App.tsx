@@ -848,8 +848,8 @@ function AppContent() {
                                       route.kind === "section" ? route.searchSource : undefined
                                     }
                                     relationReference={relationReference()}
-                                    creditAudit={
-                                      route.kind === "section" && route.creditAudit === true
+                                    doctorReport={
+                                      route.kind === "section" ? route.doctorReport : undefined
                                     }
                                     podcastShow={
                                       route.kind === "section" ? route.podcastShow : undefined

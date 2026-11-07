@@ -46,7 +46,7 @@ export type Route =
       query?: string;
       searchSource?: "local" | "server";
       podcastShow?: string;
-      creditAudit?: true;
+      doctorReport?: "health" | "credits";
       relationReference?: string;
       targetCollection?: string;
       targetSource?: "local" | "server";
@@ -156,7 +156,12 @@ export function parseRoute(hash: string): Route {
   if (path === "achievements") return { kind: "section", section: "home" };
   if (path === "home") return { kind: "section", section: "home" };
   if (path === "recent") return { kind: "section", section: "albums" };
-  if (path === "doctor/credits") return { kind: "section", section: "doctor", creditAudit: true };
+  if (path === "doctor/health" || path === "doctor/credits")
+    return {
+      kind: "section",
+      section: "doctor",
+      doctorReport: path === "doctor/health" ? "health" : "credits",
+    };
   if (path === "playback") return { kind: "section", section: "playback" };
   if (path === "advanced-search") return { kind: "section", section: "advanced-search" };
   if (path === "settings/services")

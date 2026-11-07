@@ -8,34 +8,16 @@ import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { musicEntityLink } from "../library/music-entity";
-import { referenceSource } from "../library/sources";
-import { requestAede } from "../platform/desktop";
-
-const labels = {
-  credited: "Avec crédits",
-  waiting: "Recherche à faire",
-  unidentified: "Identifiant manquant",
-  empty: "Recherche sans résultat",
-  untrusted: "Source à vérifier",
-} as const;
-const statuses = Object.keys(labels) as (keyof typeof labels)[];
-type Counts = Record<keyof typeof labels | "total", number>;
-type Audit = {
-  recordings: Counts;
-  editions: Counts;
-  total: number;
-  items: {
-    reference: string;
-    title: string;
-    artist: string | null;
-    recordings: Counts;
-    edition_status: keyof typeof labels;
-  }[];
-};
+import {
+  creditAuditLabels as labels,
+  creditAuditStatuses as statuses,
+  readCreditAudit,
+  type CreditStatus,
+} from "../library/credit-audit";
 
 export function CreditAudit() {
   const library = useLibrary();
-  const [status, filter] = createSignal(""),
+  const [status, filter] = createSignal<CreditStatus | "">(""),
     [offset, setOffset] = createSignal(0);
   const [active, setActive] = createSignal("");
   const read = createDiagnosticRead(
@@ -52,58 +34,8 @@ export function CreditAudit() {
           }
         : false;
     },
-    async ({ owner, source, status, offset }, admission) => {
-      const info = await requestAede<{ capabilities?: string[] }>(
-        "/api/v1/status",
-        {},
-        "GET",
-        null,
-        source,
-        owner,
-      );
-      if (!admission.current()) return undefined;
-      if (!info.capabilities?.includes("credit_audit_v1"))
-        throw new Error(t("Mettez à jour puis redémarrez Aède pour afficher l’audit des crédits."));
-      const result = await requestAede<Audit>(
-        "/api/v1/credit-audit",
-        {
-          offset: String(offset),
-          limit: "50",
-          ...(status ? { status } : {}),
-        },
-        "GET",
-        null,
-        source,
-        owner,
-      );
-      const count = (value: number) => Number.isSafeInteger(value) && value >= 0;
-      const counts = (values: Counts) =>
-        values &&
-        [values.total, ...statuses.map((key) => values[key])].every(count) &&
-        statuses.reduce((sum, key) => sum + values[key], 0) === values.total;
-      if (
-        !result ||
-        !counts(result.recordings) ||
-        !counts(result.editions) ||
-        !count(result.total) ||
-        !Array.isArray(result.items) ||
-        result.items.length !== Math.min(50, Math.max(0, result.total - offset)) ||
-        result.items.some(
-          (row) =>
-            !row ||
-            typeof row.reference !== "string" ||
-            !row.reference.startsWith("release:") ||
-            referenceSource(row.reference) !== source ||
-            typeof row.title !== "string" ||
-            !(row.artist === null || typeof row.artist === "string") ||
-            !statuses.includes(row.edition_status) ||
-            !counts(row.recordings),
-        )
-      ) {
-        throw new Error(t("Réponse Aède invalide."));
-      }
-      return result;
-    },
+    ({ owner, source, status, offset }, admission) =>
+      readCreditAudit(owner, source, admission.current, { status, offset }),
   );
   function move(value: number) {
     setOffset(value);

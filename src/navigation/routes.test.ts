@@ -14,10 +14,15 @@ it("opens stable references and refuses unknown or malformed URLs", () => {
 
 it("links directly to credit coverage without changing the library diagnostic route", () => {
   expect(parseRoute("#/doctor")).toEqual({ kind: "section", section: "doctor" });
+  expect(parseRoute("#/doctor/health")).toEqual({
+    kind: "section",
+    section: "doctor",
+    doctorReport: "health",
+  });
   expect(parseRoute("#/doctor/credits")).toEqual({
     kind: "section",
     section: "doctor",
-    creditAudit: true,
+    doctorReport: "credits",
   });
 });
 

@@ -247,9 +247,7 @@ export function SettingsServices() {
       />
       <Show when={enrichmentActive()}>
         <p class="notice">
-          {t(
-            "La lecture avec profil DSP peut être indisponible pendant l’enrichissement. Si elle est bloquée, attendez la fin de la tâche.",
-          )}
+          {t("Les tâches d’enrichissement continuent en arrière-plan pendant la lecture.")}
         </p>
       </Show>
       <div class="enrichment-actions">

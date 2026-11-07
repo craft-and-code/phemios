@@ -176,9 +176,7 @@
   margin: 24px 0;
 }
 .choices [aria-pressed="true"],
-.choices [aria-pressed="true"]:hover:not(:disabled),
-.doctor-views [aria-current="page"],
-.doctor-views [aria-current="page"]:hover {
+.choices [aria-pressed="true"]:hover:not(:disabled) {
   background: var(--accent);
   color: #161913;
   border-color: var(--accent);

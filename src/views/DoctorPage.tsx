@@ -1,3 +1,5 @@
+import { DoctorOverview } from "./DoctorOverview";
+import { Icon } from "../components/Icon";
 import { CreditAudit } from "./CreditAudit";
 import { useViewSession } from "../navigation/ViewSession";
 import { Feedback } from "../components/Feedback";
@@ -14,16 +16,15 @@ import { requestAede } from "../platform/desktop";
 import { issueLabels, parseDoctor, severityLabels } from "../library/doctor";
 import { numberLabel } from "../library/statistics";
 /** Read the existing Aède Doctor contract with severity filters and bounded pagination. */
-export function DoctorPage(props: { creditAudit: boolean }) {
+export function DoctorPage(props: { report: "health" | "credits" | undefined }) {
   const library = useLibrary(),
     [severity, setSeverity] = useViewSession().control("doctorSeverity"),
     [offset, setOffset] = createSignal(0);
-  const audit = () => props.creditAudit;
   const report = createDiagnosticRead(
     () =>
-      library.session() && !audit()
+      props.report === "health" && library.session()
         ? {
-            session: library.session(),
+            session: library.session()!,
             source: library.source(),
             severity: severity(),
             offset: offset(),
@@ -41,31 +42,33 @@ export function DoctorPage(props: { creditAudit: boolean }) {
           "GET",
           null,
           key.source,
+          key.session,
         ),
         key.offset,
       ),
   );
   return (
-    <section class="page result-page doctor-page" classList={{ "credit-audit-page": audit() }}>
-      <nav class="choices doctor-views" aria-label={t("Diagnostic")}>
-        <a class="phemios-button" href="#/doctor" aria-current={!audit() ? "page" : undefined}>
-          {t("État de la bibliothèque")}
-        </a>
-        <a
-          class="phemios-button"
-          href="#/doctor/credits"
-          aria-current={audit() ? "page" : undefined}
-        >
-          {t("Couverture des crédits")}
-        </a>
-      </nav>
-      <Show when={audit()}>
+    <section class="page result-page doctor-page">
+      <Show when={props.report} fallback={<DoctorOverview />}>
+        {(reportName) => (
+          <header class="doctor-report-heading">
+            <a class="back" href="#/doctor">
+              <Icon name="back" />
+              {t("Retour au diagnostic")}
+            </a>
+            <h1>
+              {t(reportName() === "health" ? "État de la bibliothèque" : "Couverture des crédits")}
+            </h1>
+          </header>
+        )}
+      </Show>
+      <Show when={props.report === "credits"}>
         <AccountNotice />
         <Show when={library.session()} keyed>
           {(_owner) => <CreditAudit />}
         </Show>
       </Show>
-      <Show when={!audit()}>
+      <Show when={props.report === "health"}>
         <StickyHeader visible={!!library.session()}>
           <div class="doctor-toolbar">
             <div class="choices" aria-label={t("Sévérité des diagnostics")}>
