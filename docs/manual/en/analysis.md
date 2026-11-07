@@ -29,3 +29,9 @@ A single animated chevron expands or collapses all additional information: right
 Imported JSON can be read without an account or server. Its check marks describe FlacCompagnon's stored result; Phémios neither reruns analysis nor verifies the current audio files. A dash indicates no usable verdict, for example an absent or unverified reference signature.
 
 On an Album page, the shield starts a fresh integrity test through Aède. Engines supporting progressive results expose each completed track while the check continues. Stopping retains already completed results in the mounted page; leaving it clears them. Update and restart Aède to enable the new capability.
+
+## Saved results in a track page
+
+Format and resolution badges are followed by current FlacCompagnon authenticity findings: Clean, Upscaled, Upsampled or Transcoded. Several findings may coexist. A stale, failed or unqualified report supplies no badge. Clean means no indication was retained by the performed checks, not certified recording provenance.
+
+Album and Track analysis sections also offer **Import a JSON report**, which stores the selected supported report through Aède after confirmation. This is separate from the account-free temporary JSON reader in Analyses. An eligible administrator can start a missing analysis from the same page. These actions require an engine advertising the corresponding capability.

@@ -109,3 +109,5 @@ The shared evidence panel separates decoded source structure/CRC/original PCM MD
 Crossfeed is intended for headphone listening and remains off by default. Plugging in headphones does not enable it. Load the current profile, open the crossfeed section, choose Light/Reference/Strong or custom controls, apply and reopen playback.
 
 In **Cover and details**, the edition year opens albums from that year and labels open their catalogue page. Artwork and meters fit the available stage after leaving fullscreen. Rotation follows the pointer immediately; the subtle audio zoom remains smoothed.
+
+In a Track detail page, unmodified Left/Right opens the previous/next track in its album without changing playback. These keys do not take over text fields, focused controls or dialogs; the first/last track does not wrap.

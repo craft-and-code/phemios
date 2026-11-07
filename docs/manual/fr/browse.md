@@ -63,3 +63,9 @@ Dans la fiche Album, les badges près de l’année indiquent le format et les c
 Collez le JSON d’une collection intelligente dans le champ de recherche global et appuyez sur Entrée. Les accolades et le préfixe `browse-v1:` sont facultatifs pour un extrait copié. Pour une expression Aède classique, utilisez le préfixe `aede:` (par exemple `aede:genre:jazz`). Depuis l’éditeur d’une collection, **Tester dans la recherche** réutilise sa règle dans sa bibliothèque d’origine.
 
 Depuis les résultats d’une recherche texte, **Créer une collection depuis la recherche** propose **Tout**, **Albums**, **Artistes** ou **Pistes**. Albums inclut les albums trouvés en entier, Artistes inclut les albums principaux des artistes trouvés, et Pistes retient les titres correspondants. Tout réunit ces sélections dans la bibliothèque indiquée. Vous pouvez enregistrer une règle évolutive ou figer les pistes actuelles.
+
+## Fichiers Markdown
+
+Dossiers affiche les fichiers `.md` et `.markdown` en texte. Agrandissez l’aperçu pour choisir **Texte brut** ou **Mise en forme**. Le lecteur est en lecture seule et utilise CommonMark : titres, emphase, listes, citations et blocs de code. Le HTML et les liens restent inertes ; les images Markdown ne sont pas téléchargées. La limite existante de 2 Mio pour le texte reste applicable. Le téléchargement conserve les octets du fichier original.
+
+Tous les aperçus agrandis partagent les marges latérales et remplissent la vue Dossiers. La fermeture retrouve la sélection et la position de défilement du dossier. Les modes Markdown utilisent les icônes code et livre, avec infobulles.

@@ -27,3 +27,7 @@ Diagnostic exposes library checks provided by the engine. Statistics describes y
 For commands, accounts, formats or server errors, read [Aède](https://craft-and-code.github.io/aede/docs/en/index.html). For audio measures, read [FlacCompagnon](https://craft-and-code.github.io/FlacCompagnon/). Explore controls without changing your library in [Storybook](../../components/index.html). [Rustdoc](../../rust/phemios_core/index.html) and [TypeScript contracts](../../typescript/index.html) are for developers.
 
 Articles with multiple sections include a contents list. A floating up arrow returns to the beginning of the article, including saved biographies.
+
+## Library diagnostic reports
+
+**Diagnostic** opens an overview with **Library health** and **Credit coverage**. Follow **View report** to open either report, then use its return link to reach the overview. Each report retains its own filters/paging; no top-level buttons switch the content in place. Credit coverage distinguishes missing identity, work to perform, completed empty answers, credited results and sources requiring review. Updating and restarting an older engine may be necessary.

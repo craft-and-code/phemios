@@ -109,3 +109,5 @@ Le panneau partagé distingue structure/CRC/MD5 du PCM original, SHA-256 du f32l
 Le crossfeed est destiné à l’écoute au casque et reste désactivé par défaut. Brancher un casque ne l’active pas. Chargez le profil courant, ouvrez la section crossfeed, choisissez Léger/Référence/Fort ou des réglages personnels, appliquez puis relancez la lecture.
 
 Dans **Pochette et détails**, l’année ouvre les albums de cette année et les labels ouvrent leur fiche. La pochette et les niveaux s’adaptent à l’espace disponible après le retour du plein écran. La rotation suit directement la souris ; le léger zoom sonore reste lissé.
+
+Dans la fiche Piste, les flèches gauche/droite sans modificateur ouvrent la piste précédente/suivante de l’album sans modifier la lecture. Elles ne prennent pas la main sur les champs, contrôles ayant le focus ou boîtes de dialogue ; aucune boucle n’est faite entre la première et la dernière piste.

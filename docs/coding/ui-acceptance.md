@@ -10,6 +10,8 @@ Use the existing component and production styles, including the actual host layo
 
 Hide optional informational sections and fields when their data is absent. Keep explicit results and messages that explain an available action or a blocking error. Put technical evidence after the main content on detail pages.
 
+When an action already shows progress inside its own button, refreshing confirmed content in the same view should leave that content in place without adding a second loader. Reserve the content loader for the first read.
+
 For a reported regression, add a focused Storybook check of the observable contract: rendered centres/edges, containment, clickable bounds or state transitions. Reproduce the failure before the fix when feasible. Check the affected normal and narrow layouts, with relevant selected/unselected, hover/focus, disabled/pending and long-label states. Preserve the shared control conventions; do not widen the task into a redesign.
 
 Visually inspect the accepted browser state and retain a screenshot. Passing types, lint or a static Storybook build is not execution of its interaction scenarios. Report browser, source and native acceptance separately, and respect any request not to rebuild Apps. The optional local `$phemios-ui-review` skill follows this repository contract; the rules remain available to other agents here without that skill.
@@ -42,3 +44,7 @@ Native Windows/Linux and minimum-toolchain execution, optical drive permissions,
 ## Procedures
 
 Use [frontend documentation](frontend-documentation.md) for strict types, tests, Storybook and full-gate commands; [current state](current-state.md) records the latest qualified checkpoints. Keep new observations only when they change a durable limit, acceptance result or reproduction procedure.
+
+Format, quality and retained analysis badges occupy a dedicated row beneath detail titles, including long wrapped titles and narrow pages. Expanded folder content preserves the explorer's bounds and mounted inert navigation, with identical lateral content padding across formats; closing returns the same selected row, scroll offset and available focus target. Icon-only preview modes retain accessible names/tooltips and selected state.
+
+Search fields share browser-completion/correction policy, including standalone filters. Keep application-owned results and tag choices. Catalogue header actions must use catalogue sizing rather than compact row controls. Footer waveform acceptance compares both actual timestamp-to-waveform gaps and its unchanged bounds across unknown/known/remaining duration states. Static catalogue text is nonselectable across nested views/dialogs; inputs and rich-text editors remain selectable. Full-view raw text and Markdown must fill equal reader geometry under the actual global `pre` styles.

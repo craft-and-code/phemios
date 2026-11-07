@@ -31,3 +31,9 @@ Paramètres → Aède propose les générations à l’échelle de la bibliothè
 Une analyse JSON importée peut être consultée sans compte ni serveur. Ses coches indiquent le résultat enregistré par FlacCompagnon ; Phémios ne relance aucun calcul et ne vérifie pas à nouveau les fichiers audio. Un trait signale qu’aucun verdict exploitable n’est fourni, par exemple une signature absente ou non vérifiée.
 
 Dans une page Album, le bouclier demande au moteur Aède un nouveau test d’intégrité. Avec un moteur prenant en charge les résultats progressifs, les coches et erreurs apparaissent piste après piste pendant le test. Arrêter conserve à l’écran les résultats déjà terminés ; quitter la page les efface. Une mise à jour et un redémarrage du moteur Aède sont nécessaires pour activer cette nouvelle capacité.
+
+## Résultats enregistrés dans la fiche Piste
+
+Les badges de format et de résolution sont suivis des indices d’authenticité FlacCompagnon actuels : Clean, Upscaled, Upsampled ou Transcoded. Plusieurs indices peuvent coexister. Un rapport périmé, en erreur ou sans fraîcheur confirmée ne fournit aucun badge. Clean signifie qu’aucun indice n’a été retenu par les contrôles réalisés, sans certifier l’origine de l’enregistrement.
+
+Les sections Analyse des fiches Album et Piste proposent aussi **Importer un rapport JSON**, qui enregistre le rapport pris en charge dans Aède après confirmation. Cela reste distinct de la lecture temporaire sans compte dans Analyses. Un administrateur peut lancer une analyse manquante depuis la même fiche. Ces actions nécessitent un moteur annonçant la capacité correspondante.

@@ -27,3 +27,7 @@ Diagnostic expose les contrôles de bibliothèque fournis par le moteur. Statist
 Pour les commandes, comptes, formats ou erreurs serveur, consultez [Aède](https://craft-and-code.github.io/aede/docs/fr/index.html). Pour lire les mesures audio, consultez [FlacCompagnon](https://craft-and-code.github.io/FlacCompagnon/). Pour examiner l’interface sans modifier votre bibliothèque, ouvrez [Storybook](../../components/index.html). La [Rustdoc](../../rust/phemios_core/index.html) et les [contrats TypeScript](../../typescript/index.html) s’adressent aux développeurs.
 
 Les articles comportant plusieurs sections disposent d’un sommaire. Une flèche flottante permet de remonter au début du texte, y compris pour les biographies enregistrées.
+
+## Rapports de diagnostic de la bibliothèque
+
+**Diagnostic** ouvre un aperçu avec **État de la bibliothèque** et **Couverture des crédits**. Le lien **Voir le rapport** ouvre le rapport choisi ; son lien Retour mène à l’aperçu. Chaque rapport conserve ses propres filtres et sa pagination. La couverture distingue les identifiants manquants, recherches à faire, réponses vides, résultats avec crédits et sources à vérifier. Un ancien moteur peut nécessiter une mise à jour et un redémarrage.

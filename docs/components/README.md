@@ -184,3 +184,15 @@ The collection-content regression checks the shared 112 px row-cover convention 
 `Media/QueueTrackRow/ReorderAndPreview` checks numbering after drag, keyboard movement and removal; `Media/Playlists/FilteredPositions` retains the full queue position with a filtered result. `Media/PlaybackFeedback/Enrichment` checks full, dismissible text above the unchanged transport. `Catalog/TrackCredits` distinguishes waiting from a completed empty lookup, and External Sources exposes the opt-in music credits pass.
 
 Les scénarios `Catalog/AlbumEdition` et `Catalog/TrackCredits` utilisent les composants de production pour la carte Édition, le compteur de recherches, l’annulation et le repli des crédits locaux. Les variantes étroites vérifient que les noms et rôles restent dans leur cadre.
+
+`Catalog/TrackPosition` mounts the production album and track navigation row. It checks glyph alignment with the current track number, a transparent border at both disabled bounds, exact neighboring track links and containment with a long album title on a narrow host.
+
+FolderBrowser's Markdown and retained-position stories exercise the real CommonMark notes reader, inert media, raw/formatted switching, header geometry, equal content insets, full-height JSON/LOG/M3U/Markdown/image previews and return to the same selected/scrolled directory. NoteEditor's InertMedia story protects the shared image/link schema replacement. These use fictional data only.
+
+Shell/StartupSignal renders the exact pre-bundle HTML/CSS. Loading checks the finite-size repeating phrase, while ReducedMotion exercises the unchanged reduced-motion rule body without changing system preferences. Bootstrap lifecycle tests and controlled delayed-success/failure browser fixtures verify that the presentation is retired by real startup completion, independently from source/widget loading.
+
+`Controls/SearchInput/NativeCompletionDisabled` verifies that caller props cannot re-enable native completion or text correction. `Library/GlobalSearchArtwork/Missing` measures fallback centring under the actual search/card styles. `Media/PlayerTransport/StableDurationWidth` checks unchanged waveform bounds across missing, total and remaining duration, plus equal 6 px visible timestamp gaps. `Library/FolderBrowser/TextFramesFillTheSameSpace` compares the rendered Markdown and raw JSON frames against their remaining body height. The former raw-text cap fails this regression.
+
+`Catalog/MusicEntities/EditionLinks` and `EditionLinksNarrow` assert Discogs at the left content edge and MusicBrainz at the right content edge, aligned with the barcode's external-link glyph above, including after wrapping onto another line. The former left-aligned source link fails this check.
+
+`Collections/VisualRules/MusicalSearchRule` and `MusicalAllRule` preserve the engine-projected result scope while editing search text; legacy All remains selectable without inventing a newer engine capability. `Catalog/AlbumEdition/NoBarcode` retains the album/artist Discogs sale link and the exact MusicBrainz edition link without inventing a barcode lookup.

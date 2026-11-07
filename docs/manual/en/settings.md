@@ -78,7 +78,7 @@ The Albums alphabet index appears in list/grid at 1000 albums by default. Change
 
 Bass, Treble and Preamp show their value while dragging and update ongoing DSP playback through a short transition. Double-click resets to zero. The EQ curve uses Aède’s calculated response: move points or Q handles, and double-click the curve (or use Add band) to add a parametric point. Rotary controls present the same bands as dials. EQ drafts still require Apply to playback. Normalization, protection and output changes retain their reopening lifecycle.
 
-In Playback, the disc icon opens Cover and details: large artwork, source format, output, credits and DSP profile. RMS/peak levels describe the first channel pair before local volume; unsupported routes explicitly show that no measurement is available. Device motion requires explicit activation and system permission.
+In Playback, the disc icon opens Cover and details: large artwork, source format, output and credits. RMS/peak levels describe the first channel pair before local volume; unsupported routes explicitly show that no measurement is available. Device motion requires explicit activation and system permission.
 
 Each parametric band offers removal; Reset equalizer restores six neutral bands without changing other DSP stages. Existing customized profiles keep their explicit band count, and edits remain drafts until applied.
 
@@ -89,3 +89,5 @@ After restarting, the restored track shows its waveform and saved cursor in the 
 The alphabet threshold also applies to Boxsets, Compilations and Composers, using the complete library’s album count. Composer letters follow credited composer names. Playback artwork also changes size slightly with measured audio level; pause and reduced-motion preferences stop this effect.
 
 The index follows reverse sorting (Z–A). Settings → Libraries has independent album and artist thresholds, defaulting to 1000 and 200. Zero hides the corresponding index. Artist posters keep their existing inner scrolling viewport.
+
+The per-album profile panel and the playback profile summary are temporarily hidden pending centralized DSP profile management. Saved album bindings remain active in Aède; global DSP controls remain in Playback preferences.

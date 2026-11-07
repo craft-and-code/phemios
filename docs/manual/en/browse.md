@@ -63,3 +63,9 @@ An opened collection has its own Back/name toolbar and List/Grid/Cover Flow/reve
 Album details display known source format/rate/depth. Size beside duration selects all source files or the selected disc; shared images count once and older engines may leave the size unknown. Genres starts with both histogram rails hidden. Notes, Favourites, Étiquettes and Labels share compact artwork dimensions.
 
 Album details show format and declared-characteristic badges beside the year: CD quality (lossless 44.1 kHz/16-bit), Hi-Res, DSD, PCM or Lossy as supported by known facts. Hover for exact rate/precision. Mixed editions keep distinct format tuples; these badges do not replace a FlacCompagnon content analysis. Labels uses a grid. Missing Cover Flow letters remain visible but disabled.
+
+## Markdown files
+
+Dossiers previews `.md` and `.markdown` files as text. Expand the preview to switch between **Plain text** and **Formatted**. The viewer is read-only and uses CommonMark (headings, emphasis, lists, quotes and fenced code). HTML and links remain inert, and Markdown images are not fetched. Text preview has the existing 2 MiB limit. Download keeps the original bytes.
+
+All expanded previews share lateral margins and fill the folder view. Closing returns to the same directory selection and scroll position. Markdown display modes use the code and book icons, with tooltips.

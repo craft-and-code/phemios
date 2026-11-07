@@ -78,7 +78,7 @@ L’index alphabétique de la vue Albums apparaît en liste/grille à partir de 
 
 Les tirettes Graves, Aigus et Préamplification affichent leur valeur pendant le déplacement et modifient la lecture DSP en cours par une courte transition. Un double-clic remet la valeur à zéro. La courbe EQ utilise la réponse calculée dans Aède : déplacez les points ou les poignées de Q, et double-cliquez sur la courbe (ou utilisez Ajouter une bande) pour ajouter un point paramétrique. Potentiomètres propose les mêmes bandes sous forme de cadrans. Le brouillon EQ doit toujours être appliqué à la lecture. Les changements de normalisation, de protection et de sortie suivent leur cycle de réouverture.
 
-Dans Lecture, l’icône disque bascule vers Pochette et détails : grande pochette, format source, sortie, crédits et profil DSP. Les niveaux RMS/crêtes sont ceux de la première paire de canaux avant le volume local ; les modes qui ne fournissent pas de mesure l’indiquent. Les mouvements de l’appareil demandent une activation et l’accord du système.
+Dans Lecture, l’icône disque bascule vers Pochette et détails : grande pochette, format source, sortie et crédits. Les niveaux RMS/crêtes sont ceux de la première paire de canaux avant le volume local ; les modes qui ne fournissent pas de mesure l’indiquent. La pochette suit la souris ; l’orientation de l’appareil est automatique quand elle est disponible et autorisée, avec une demande au cours d’une interaction si le système l’exige. Le réglage de réduction des animations la désactive.
 
 L’égaliseur commence avec six bandes neutres. La croix de chaque bande permet de la supprimer ; Réinitialiser l’égalisation remet six bandes neutres sans changer le reste du DSP. Les anciens profils personnalisés gardent leur nombre de bandes. Les changements restent dans le brouillon jusqu’à leur application.
 
@@ -89,3 +89,5 @@ Au redémarrage, la piste restaurée affiche sa forme d’onde et sa position sa
 Le seuil de l’index alphabétique s’applique aussi aux vues Coffrets, Compilations et Compositeurs, selon le nombre total d’albums de la bibliothèque. Dans Compositeurs, les lettres suivent les noms des compositeurs. La pochette de Lecture peut aussi varier légèrement de taille selon le niveau sonore mesuré ; la pause et le réglage de réduction des animations arrêtent cet effet.
 
 L’index suit le tri inverse (Z–A). Dans Préférences → Bibliothèques, les albums et les artistes ont des seuils indépendants, de 1000 et 200 par défaut. La valeur 0 masque l’index concerné. L’index des artistes utilise le défilement des cartes sans déplacer la page entière.
+
+Le panneau de profil par album et le résumé de profil dans Lecture sont masqués en attendant une gestion DSP centralisée. Les associations d’album enregistrées restent actives dans Aède ; les réglages DSP globaux restent dans les préférences Lecture.
