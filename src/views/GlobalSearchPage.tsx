@@ -1,3 +1,4 @@
+import { GlobalSearchArtwork } from "../components/GlobalSearchArtwork";
 import { SelectionCollection } from "../components/SelectionCollection";
 import { collectionSearchInput } from "../library/search-input";
 import { SearchPlaylistRow } from "../components/SearchPlaylistRow";
@@ -209,56 +210,78 @@ export function GlobalSearchPage(props: {
     <section class="page result-page global-search-page">
       <div class="section-heading">
         <h1>{t("Recherche")}</h1>
-        <button
-          class="icon-button"
-          aria-label={t("Actualiser les résultats")}
-          title={t("Actualiser les résultats")}
-          disabled={read.loading()}
-          onClick={() => {
-            library.globalSearch.clear();
-            library.globalRadioSearch.clear();
-            library.globalPodcastSearch.clear();
-            void read.refetch();
-            void lists.refetch();
-            void radios.refetch();
-            void podcasts.refetch();
-          }}
-        >
-          <Icon name="refresh" />
-        </button>
+        <div class="catalog-actions">
+          <Show when={query() && music()}>
+            <For each={results()?.sources.filter((row) => row.collectionExpressions)}>
+              {(row) => (
+                <SelectionCollection
+                  source={row.source}
+                  choices={collectionResultKinds.flatMap((id) => {
+                    const expression = row.collectionExpressions?.[id];
+                    return expression
+                      ? [{ id, expression, label: id === "all" ? t("Tout") : t(labels[id]) }]
+                      : [];
+                  })}
+                  preferredChoice={kind()}
+                  disabled={read.loading()}
+                  reason={`${t("Créer une collection depuis la recherche")} · ${sourceLabel(row.source)}`}
+                />
+              )}
+            </For>
+          </Show>
+          <button
+            class="icon-button"
+            aria-label={t("Actualiser les résultats")}
+            title={t("Actualiser les résultats")}
+            disabled={read.loading()}
+            onClick={() => {
+              library.globalSearch.clear();
+              library.globalRadioSearch.clear();
+              library.globalPodcastSearch.clear();
+              void read.refetch();
+              void lists.refetch();
+              void radios.refetch();
+              void podcasts.refetch();
+            }}
+          >
+            <Icon name="refresh" />
+          </button>
+        </div>
       </div>
-      <p class="global-search-term">
-        {rule()
-          ? t("Résultats de la règle de collection")
-          : query()
-            ? t("Résultats pour « {0} »", query())
-            : t("Saisissez une recherche dans le champ en haut de l’App.")}
-      </p>
-      <Show when={!rule()}>
-        <ChoiceChips
-          label={t("Type de résultat")}
-          choices={searchKinds.map((id) => ({ id, label: t(labels[id]) }))}
-          selected={kind() === "all" ? [] : [kind()]}
-          onSelect={chooseKind}
-        />
-      </Show>
-      <Show when={kind() !== "radio" && kind() !== "podcasts" && !props.initialSource}>
-        <ChoiceChips
-          label={t("Bibliothèques Aède")}
-          choices={owners().map((row) => ({ id: row.source, label: sourceLabel(row.source) }))}
-          selected={source() === "all" ? [] : [source()]}
-          onSelect={(value) => setSource((value as SourceId) || "all")}
-        />
-      </Show>
-      <Show when={!rule()}>
-        <CheckboxRow
-          checked={external()}
-          onChange={(event) => setExternal(event.currentTarget.checked)}
-          disabled={!hasWebServices()}
-        >
-          {t("Inclure les radios et podcasts sur Internet")}
-        </CheckboxRow>
-      </Show>
+      <div class="global-search-controls">
+        <p class="global-search-term">
+          {rule()
+            ? t("Résultats de la règle de collection")
+            : query()
+              ? t("Résultats pour « {0} »", query())
+              : t("Saisissez une recherche dans le champ en haut de l’App.")}
+        </p>
+        <Show when={!rule()}>
+          <ChoiceChips
+            label={t("Type de résultat")}
+            choices={searchKinds.map((id) => ({ id, label: t(labels[id]) }))}
+            selected={kind() === "all" ? [] : [kind()]}
+            onSelect={chooseKind}
+          />
+        </Show>
+        <Show when={kind() !== "radio" && kind() !== "podcasts" && !props.initialSource}>
+          <ChoiceChips
+            label={t("Bibliothèques Aède")}
+            choices={owners().map((row) => ({ id: row.source, label: sourceLabel(row.source) }))}
+            selected={source() === "all" ? [] : [source()]}
+            onSelect={(value) => setSource((value as SourceId) || "all")}
+          />
+        </Show>
+        <Show when={!rule()}>
+          <CheckboxRow
+            checked={external()}
+            onChange={(event) => setExternal(event.currentTarget.checked)}
+            disabled={!hasWebServices()}
+          >
+            {t("Inclure les radios et podcasts sur Internet")}
+          </CheckboxRow>
+        </Show>
+      </div>
       <Show when={!runtime.loading && !supported()}>
         <p class="notice">
           {t("Mettez à jour puis redémarrez Phémios pour utiliser la recherche globale.")}
@@ -278,37 +301,6 @@ export function GlobalSearchPage(props: {
           </p>
         )}
       </Show>
-      <Show when={query() && music()}>
-        <For
-          each={
-            isMusicSearchKind(kind())
-              ? []
-              : results()?.sources.filter((row) => row.collectionExpressions)
-          }
-        >
-          {(row) => {
-            const choices = () =>
-              collectionResultKinds.flatMap((id) => {
-                const expression = row.collectionExpressions?.[id];
-                return expression
-                  ? [{ id, expression, label: id === "all" ? t("Tout") : t(labels[id]) }]
-                  : [];
-              });
-            return (
-              <div class="global-search-collection-action">
-                <span>
-                  {t("Créer une collection depuis la recherche")} · {sourceLabel(row.source)}
-                </span>
-                <SelectionCollection
-                  source={row.source}
-                  choices={choices()}
-                  preferredChoice={kind()}
-                />
-              </div>
-            );
-          }}
-        </For>
-      </Show>
       <Show when={query() && music() && results()}>
         <GlobalSearchResults
           reply={results()}
@@ -317,29 +309,15 @@ export function GlobalSearchPage(props: {
           onKind={chooseKind}
           onPage={changePage}
           artwork={(category, item) => (
-            <div class="artwork real-art">
-              <Show
-                when={
-                  (category === "artists"
-                    ? library.image(item.reference ?? "", "portrait")
-                    : undefined) ??
-                  (item.release ? library.image(item.release, "cover") : undefined)
-                }
-                fallback={
-                  <Icon
-                    name={
-                      category === "artists"
-                        ? "users"
-                        : category === "collections"
-                          ? "library"
-                          : "disc"
-                    }
-                  />
-                }
-              >
-                {(image) => <img src={image()} alt="" decoding="async" />}
-              </Show>
-            </div>
+            <GlobalSearchArtwork
+              kind={category}
+              title={item.title}
+              image={
+                (category === "artists"
+                  ? library.image(item.reference ?? "", "portrait")
+                  : undefined) ?? (item.release ? library.image(item.release, "cover") : undefined)
+              }
+            />
           )}
           actions={(category, item) => (
             <Show when={item.reference && !isMusicSearchKind(category)}>
@@ -399,7 +377,7 @@ export function GlobalSearchPage(props: {
             when={
               kind() === "m3u" &&
               !lists.loading() &&
-              (!!lists.current()?.items.length || providerOffset("m3u") > 0)
+              (!!lists.current()?.more || providerOffset("m3u") > 0)
             }
           >
             <div class="page-controls">

@@ -260,3 +260,40 @@ it("requests the added music groups only from the engine that advertises them", 
     )?.[1].music,
   ).toBeUndefined();
 });
+
+it("retains the engine's musical collection rule without interpreting it in the client", async () => {
+  const expression = 'browse-v1:{"view":"search","result":"works","query":"needle"}';
+  const reply = await searchEngines(
+    {
+      query: "needle",
+      kind: "works",
+      offset: 0,
+      limit: 8,
+      owners: [{ source: "local", session: owner }],
+    },
+    async (path) =>
+      path.endsWith("status")
+        ? { capabilities: ["global_search_v1", "music_search_v1"] }
+        : {
+            ...page(),
+            kind: "works",
+            groups: {
+              works: {
+                ...page().groups.artists,
+                items: [
+                  {
+                    reference: "work:@phemios/local/needle",
+                    title: "Needle",
+                    detail: "",
+                    release: null,
+                  },
+                ],
+              },
+            },
+            collection_expressions: { tracks: expression },
+          },
+    () => true,
+  );
+  expect(reply.errors).toEqual([]);
+  expect(reply.sources[0]?.collectionExpressions).toEqual({ tracks: expression });
+});

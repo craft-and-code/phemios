@@ -236,7 +236,7 @@
 .biography p {
   color: #c0c5c1;
 }
-.page:is(.album-page, .track-page, .credit-audit-page) {
+.page:is(.album-page, .track-page, .doctor-page, .global-search-page) {
   max-inline-size: calc(var(--detail-panel-width) + 2 * var(--page-inline-padding));
 }
 .album-hero {
@@ -2901,10 +2901,58 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   margin-top: 16px;
 }
 
-.global-search-collection-action {
-  display: flex;
-  align-items: center;
+.global-search-artwork {
+  display: grid;
+  place-items: center;
+  place-content: center;
+}
+.global-search-artwork > svg {
+  display: block;
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+}
+.global-search-controls {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.page.global-search-page .global-search-controls > * {
+  margin: 0;
+}
+.global-search-group > :is(h2, .section-heading) {
+  margin-top: 0;
+}
+
+.global-search-page {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.global-search-page :is(input, textarea, [contenteditable="true"]) {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.page.global-search-page {
+  gap: 0;
+}
+.global-search-page > .section-heading {
   flex-wrap: wrap;
-  gap: 8px;
-  margin-block: 8px;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+.global-search-page > .section-heading > .catalog-actions {
+  margin-inline-start: auto;
+}
+.global-search-page .global-search-group {
+  margin-top: 0;
+}
+.global-search-page .global-search-group > :is(h2, .section-heading) {
+  margin-bottom: 16px;
+}
+.global-search-page .global-search-source {
+  margin-block: 0;
+}
+.global-search-page .global-search-source + .global-search-source {
+  margin-top: 24px;
 }

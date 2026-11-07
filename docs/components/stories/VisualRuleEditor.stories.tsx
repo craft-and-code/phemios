@@ -80,7 +80,7 @@ export const NavigationFilters: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await expect(c.getByRole("checkbox", { name: "Inclure les années inconnues" })).toBeChecked();
-    await expect(c.getByRole("textbox", { name: "Recherche" })).toHaveValue("live");
+    await expect(c.getByRole("searchbox", { name: "Recherche" })).toHaveValue("live");
     await expect(c.getByDisplayValue("Jazz, blues")).toBeVisible();
     await userEvent.click(c.getByRole("checkbox", { name: "Inclure les années inconnues" }));
     await expect(c.getByRole("status")).toHaveTextContent('"countries":[null,"FR"]');
@@ -151,5 +151,64 @@ export const ChangeNavigationView: Story = {
     expect(filters()).not.toHaveProperty("label");
     expect(c.getByRole("textbox", { name: "Valeur" })).toHaveValue("Concert");
     canvasElement.dataset.navigationViewChecked = "passed";
+  },
+};
+
+export const MusicalSearchRule: Story = {
+  args: {
+    value: {
+      kind: "browse",
+      filters: {
+        view: "search",
+        result: "works",
+        mode: "none",
+        years: [0, 9999],
+        alphabet: [0, 26],
+        includeUnknownYear: true,
+        query: "Suite",
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    expect(c.getByRole("combobox", { name: "Résultats à inclure" })).toHaveTextContent("Œuvres");
+    const field = c.getByRole("searchbox", { name: "Recherche" });
+    await userEvent.clear(field);
+    await userEvent.type(field, "Symphony");
+    expect(c.getByRole("status")).toHaveTextContent('"result":"works"');
+    expect(c.getByRole("status")).toHaveTextContent('"query":"Symphony"');
+    await userEvent.click(c.getByRole("combobox", { name: "Résultats à inclure" }));
+    await userEvent.click(
+      within(canvasElement.ownerDocument.body).getByRole("option", { name: /^Tout$/ }),
+    );
+    expect(c.getByRole("status")).toHaveTextContent('"result":"all"');
+    expect(c.getByRole("combobox", { name: "Résultats à inclure" })).toHaveTextContent("Tout");
+    canvasElement.dataset.musicalRuleChecked = "passed";
+  },
+};
+
+export const MusicalAllRule: Story = {
+  args: {
+    value: {
+      kind: "browse",
+      filters: {
+        view: "search",
+        result: "music",
+        mode: "none",
+        years: [0, 9999],
+        alphabet: [0, 26],
+        includeUnknownYear: true,
+        query: "Suite",
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    expect(c.getByRole("combobox", { name: "Résultats à inclure" })).toHaveTextContent("Tout");
+    const field = c.getByRole("searchbox", { name: "Recherche" });
+    await userEvent.clear(field);
+    await userEvent.type(field, "Suite complète");
+    expect(c.getByRole("status")).toHaveTextContent('"result":"music"');
+    canvasElement.dataset.musicalRuleChecked = "passed";
   },
 };

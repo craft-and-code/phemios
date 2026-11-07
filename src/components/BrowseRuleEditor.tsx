@@ -1,3 +1,4 @@
+import { SearchInput } from "./SearchField";
 import { For, Index, Show } from "solid-js";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
@@ -78,10 +79,22 @@ export function BrowseRuleEditor(props: {
             label={t("Résultats à inclure")}
             value={String(props.value.result ?? "all")}
             options={[
-              { value: "all", label: t("Tout") },
+              {
+                value: props.value.result === "music" ? "music" : "all",
+                label: t("Tout"),
+              },
               { value: "albums", label: t("Albums") },
               { value: "artists", label: t("Artistes") },
               { value: "tracks", label: t("Pistes") },
+              ...(
+                [
+                  ["works", "Œuvres"],
+                  ["recordings", "Enregistrements"],
+                  ["release_groups", "Groupes d’éditions"],
+                ] as const
+              )
+                .filter(([value]) => value === props.value.result)
+                .map(([value, label]) => ({ value, label: t(label) })),
             ]}
             disabled={props.disabled}
             onChange={(value) => patch("result", value)}
@@ -154,7 +167,7 @@ export function BrowseRuleEditor(props: {
       </Show>
       <label>
         {t("Recherche")}
-        <input
+        <SearchInput
           value={String(props.value.query ?? "")}
           onInput={(e) => patch("query", e.currentTarget.value)}
         />
