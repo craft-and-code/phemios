@@ -94,8 +94,19 @@ export const Credits: Story = {
     for (const row of creditRows) {
       expect(getComputedStyle(row).borderBottomWidth).toBe(row.nextElementSibling ? "1px" : "0px");
     }
+    const sections = [...canvasElement.querySelectorAll(".credit-billing")];
+    for (const section of sections) {
+      const title = section.querySelector("h3")!.getBoundingClientRect();
+      const list = section.querySelector("ul")!.getBoundingClientRect();
+      expect(list.top - title.bottom).toBeGreaterThanOrEqual(4);
+      expect(list.top - title.bottom).toBeLessThanOrEqual(5);
+      expect(Math.abs(title.left - list.left)).toBeLessThan(1);
+    }
     const poster = canvasElement.querySelector(".credit-poster")!.getBoundingClientRect();
-    expect(poster.height).toBeLessThanOrEqual(poster.width >= 560 ? 270 : 510);
+    const columns = new Set(
+      sections.map((section) => Math.round(section.getBoundingClientRect().left)),
+    ).size;
+    expect(poster.height).toBeLessThanOrEqual(columns > 1 ? 290 : 530);
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
     canvasElement.dataset.editionChecked = "passed";
   },
@@ -114,6 +125,17 @@ export const Narrow: Story = {
   decorators: [
     (Story) => (
       <div style={{ width: "320px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
+};
+
+export const ColumnBoundary: Story = {
+  ...Credits,
+  decorators: [
+    (Story) => (
+      <div style={{ width: "640px", "max-width": "100%" }}>
         <Story />
       </div>
     ),
