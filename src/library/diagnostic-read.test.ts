@@ -256,3 +256,23 @@ it("recovers a failed current diagnostic read but does not restart an explicitly
     aedeAvailability.owner("server");
   }
 });
+
+it("refreshes after a confirmed write even if the previous read is still pending", async () => {
+  const beforeWrite = deferred();
+  const request = vi.fn().mockReturnValueOnce(beforeWrite.promise).mockResolvedValueOnce(9);
+  let dispose!: () => void;
+  const read = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createDiagnosticRead(() => ({ source: "local" }), request);
+  });
+  try {
+    await settle();
+    await read.refetchAfterWrite();
+    expect(read.current()).toBe(9);
+    beforeWrite.resolve(7);
+    await settle();
+    expect(read.current()).toBe(9);
+  } finally {
+    dispose();
+  }
+});

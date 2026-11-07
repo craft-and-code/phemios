@@ -3648,5 +3648,20 @@
   "Aucun lien connu pour cette fiche dans cette bibliothèque.": "No known relationships for this item in this library.",
   "Aperçu des relations. Ouvrez la fiche pour consulter les listes complètes disponibles.": "Relationship preview. Open the details page for any complete lists.",
   "Mettez à jour puis redémarrez Aède pour explorer les relations.": "Update and restart Aède to explore relationships.",
-  "Point de départ": "Starting point"
+  "Point de départ": "Starting point",
+  "Accès Subsonic": "Subsonic access",
+  "Mettez à jour puis redémarrez Aède pour gérer les clés Subsonic.": "Update and restart Aède to manage Subsonic keys.",
+  "Créez une clé par application pour accéder à cette bibliothèque depuis un client Subsonic.": "Create a key for each Subsonic application that needs access to this library.",
+  "Copier l’adresse": "Copy address",
+  "Créez un compte Aède pour le client Subsonic.": "Create an Aède account for the Subsonic client.",
+  "Compte Subsonic": "Subsonic account",
+  "Sélectionnez un compte Subsonic.": "Select a Subsonic account.",
+  "Chargement des clés…": "Loading keys…",
+  "Confirmer la révocation": "Confirm revocation",
+  "Nom de l’application": "Application name",
+  "Créer une clé": "Create key",
+  "Copiez cette clé maintenant. Elle ne sera plus affichée.": "Copy this key now. It will not be displayed again.",
+  "Clé Subsonic": "Subsonic key",
+  "Copier la clé": "Copy key",
+  "Révoquer": "Revoke"
 }

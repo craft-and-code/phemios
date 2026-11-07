@@ -108,17 +108,6 @@
   margin-top: 5px;
   color: var(--muted);
 }
-.account-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  padding-block: 14px;
-  border-bottom: 1px solid var(--border);
-}
-.account-row strong {
-  flex: 1;
-}
 .color-settings {
   display: flex;
   flex-wrap: wrap;
@@ -549,9 +538,78 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.settings-accounts,
+.subsonic-body,
+.subsonic-issued {
+  display: grid;
+  gap: 12px;
+}
+.settings-accounts :is(h2, h3, p, .choices, label) {
+  margin-block: 0;
+}
+.settings-accounts :is(.account-form, .subsonic-access),
+.account-rows:not(:empty) {
+  border-top: 1px solid var(--border);
+  padding-block-start: 16px;
+}
+.settings-accounts .account-form {
+  max-width: none;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.account-form > :is(h3, button) {
+  grid-column: 1 / -1;
+}
+.account-form > button {
+  justify-self: start;
+}
+.account-rows:empty {
+  display: none;
+}
 .account-row {
   display: grid;
   grid-template-columns: minmax(100px, 1fr) minmax(160px, 220px) auto auto;
+  align-items: center;
+  gap: 12px;
+}
+.account-row + .account-row {
+  border-top: 1px solid var(--border);
+  margin-block-start: 12px;
+  padding-block-start: 12px;
+}
+.account-row strong,
+.subsonic-actions :is(p, span) {
+  overflow-wrap: anywhere;
+}
+.subsonic-body {
+  margin-block-start: 12px;
+}
+.settings-accounts .subsonic-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: none;
+}
+.settings-accounts form.subsonic-actions {
+  align-items: end;
+}
+.subsonic-actions > :is(label, input, p) {
+  min-width: 0;
+}
+.subsonic-actions > input {
+  flex: 1 1 220px;
+}
+.subsonic-keys {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.subsonic-keys li {
+  justify-content: space-between;
 }
 .account-row details {
   grid-column: 1 / -1;
@@ -621,8 +679,12 @@
   }
 }
 @media (max-width: 550px) {
+  .account-row,
   .account-row details form {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .account-row > button {
+    justify-self: start;
   }
 }
 

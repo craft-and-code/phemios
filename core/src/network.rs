@@ -440,6 +440,7 @@ fn allowed(method: &str, path: &str) -> bool {
                 || m3u_playback_path(path)
                 || account_path(path, false)
                 || parental_account_path(path)
+                || subsonic_account_path(path, false)
         }
         "PUT" => {
             parental_account_path(path)
@@ -462,6 +463,7 @@ fn allowed(method: &str, path: &str) -> bool {
         }
         "DELETE" => {
             account_path(path, true)
+                || subsonic_account_path(path, true)
                 || matches!(
                     path,
                     "/api/auth/v1/session" | "/api/me/v1/collection" | "/api/me/v1/history"
@@ -495,10 +497,24 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/me/v1/exports/plan"
                     | "/api/admin/v1/accounts"
             ) || task_path(path, true)
+                || subsonic_account_path(path, false)
         }
         _ => false,
     }
 }
+fn subsonic_account_path(path: &str, revoke: bool) -> bool {
+    if revoke {
+        let Some((account, key)) = path.rsplit_once('/') else {
+            return false;
+        };
+        return key.len() == 64
+            && key.bytes().all(|byte| byte.is_ascii_hexdigit())
+            && subsonic_account_path(account, false);
+    }
+    path.strip_suffix("/subsonic")
+        .is_some_and(|account| account_path(account, false))
+}
+
 fn task_path(path: &str, cancel: bool) -> bool {
     let Some(id) = path.strip_prefix("/api/admin/v1/tasks/") else {
         return false;

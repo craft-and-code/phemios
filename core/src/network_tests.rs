@@ -1030,3 +1030,15 @@ fn music_entity_cards_are_admitted_read_only() {
     }
     assert!(!allowed("GET", "/api/v1/music/arbitrary"));
 }
+
+#[test]
+fn subsonic_routes_only_admit_their_explicit_methods() {
+    let path = "/api/admin/v1/accounts/listener/subsonic";
+    let key = format!("{path}/{}", "a".repeat(64));
+    assert!(allowed("GET", path));
+    assert!(allowed("POST", path));
+    assert!(allowed("DELETE", &key));
+    assert!(!allowed("DELETE", path));
+    assert!(!allowed("POST", &key));
+    assert!(!allowed("DELETE", &format!("{path}/short")));
+}

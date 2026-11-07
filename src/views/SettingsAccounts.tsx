@@ -2,6 +2,7 @@ import { changePasswordForSession } from "../library/account-password";
 import { createAccountDrafts } from "../library/account-drafts";
 import { sourceLabel } from "../library/sources";
 import { RoleHelp } from "../components/RoleHelp";
+import { SubsonicAccess } from "./SubsonicAccess";
 import { Feedback } from "../components/Feedback";
 import { ChoiceSelect } from "../components/ChoiceSelect";
 import { t } from "../i18n";
@@ -58,7 +59,7 @@ export function SettingsAccounts() {
     );
   }
   return (
-    <div class="settings-card">
+    <div class="settings-card settings-accounts">
       <h2>{t("Comptes Aède")}</h2>
       <Show when={library.origins().length > 1}>
         <div class="choices" aria-label={t("Bibliothèque à administrer")}>
@@ -99,82 +100,85 @@ export function SettingsAccounts() {
         <Show when={accounts.error()}>
           <Feedback error persistent message={String(accounts.error())} />
         </Show>
-        <For each={accounts.values()}>
-          {(account) => (
-            <div class="account-row">
-              <strong>
-                {account.username}
-                <Show when={locked(account)}> · {t("Verrouillé")}</Show>
-              </strong>
-              <div class="account-role">
-                <RoleHelp />
-                <ChoiceSelect
-                  label={t("Rôle")}
-                  value={account.role}
-                  disabled={busy() || locked(account) || managed(account)}
-                  onChange={(value) => void patch(account, { role: value })}
-                  options={[
-                    { value: "admin", label: t("Administrateur") },
-                    { value: "user", label: t("Utilisateur") },
-                    { value: "auditor", label: t("Auditeur") },
-                  ]}
-                />
-              </div>
+        <div class="account-rows">
+          <For each={accounts.values()}>
+            {(account) => (
+              <div class="account-row">
+                <strong>
+                  {account.username}
+                  <Show when={locked(account)}> · {t("Verrouillé")}</Show>
+                </strong>
+                <div class="account-role">
+                  <RoleHelp />
+                  <ChoiceSelect
+                    label={t("Rôle")}
+                    value={account.role}
+                    disabled={busy() || locked(account) || managed(account)}
+                    onChange={(value) => void patch(account, { role: value })}
+                    options={[
+                      { value: "admin", label: t("Administrateur") },
+                      { value: "user", label: t("Utilisateur") },
+                      { value: "auditor", label: t("Auditeur") },
+                    ]}
+                  />
+                </div>
 
-              <button
-                disabled={busy() || locked(account) || managed(account)}
-                onClick={() => void patch(account, { enabled: !account.enabled })}
-              >
-                {account.enabled ? t("Désactiver") : t("Activer")}
-              </button>
-              <button
-                disabled={busy() || locked(account) || managed(account)}
-                onClick={() =>
-                  void perform(() =>
-                    requestAede(
-                      `/api/admin/v1/accounts/${encodeURIComponent(account.username)}/sessions`,
-                      {},
-                      "DELETE",
-                      null,
-                      library.source(),
-                    ),
-                  )
-                }
-              >
-                {t("Révoquer les sessions")}{" "}
-              </button>
-              <Show when={!managed(account) && !locked(account)}>
-                <details>
-                  <summary>{t("Modifier ce compte")}</summary>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const form = new FormData(e.currentTarget);
-                      const newName = String(form.get("username") ?? "");
-                      const secret = String(form.get("password") ?? "");
-                      e.currentTarget.reset();
-                      void patch(account, {
-                        ...(newName ? { username: newName } : {}),
-                        ...(secret ? { password: secret } : {}),
-                      });
-                    }}
-                  >
-                    <label>
-                      {t("Nom d’utilisateur")}{" "}
-                      <input name="username" placeholder={account.username} />
-                    </label>
-                    <label>
-                      {t("Nouveau mot de passe")}{" "}
-                      <input name="password" type="password" autocomplete="new-password" />
-                    </label>
-                    <button disabled={busy()}>{t("Enregistrer")}</button>
-                  </form>
-                </details>
-              </Show>
-            </div>
-          )}
-        </For>
+                <button
+                  disabled={busy() || locked(account) || managed(account)}
+                  onClick={() => void patch(account, { enabled: !account.enabled })}
+                >
+                  {account.enabled ? t("Désactiver") : t("Activer")}
+                </button>
+                <button
+                  disabled={busy() || locked(account) || managed(account)}
+                  onClick={() =>
+                    void perform(() =>
+                      requestAede(
+                        `/api/admin/v1/accounts/${encodeURIComponent(account.username)}/sessions`,
+                        {},
+                        "DELETE",
+                        null,
+                        library.source(),
+                      ),
+                    )
+                  }
+                >
+                  {t("Révoquer les sessions")}{" "}
+                </button>
+                <Show when={!managed(account) && !locked(account)}>
+                  <details>
+                    <summary>{t("Modifier ce compte")}</summary>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const form = new FormData(e.currentTarget);
+                        const newName = String(form.get("username") ?? "");
+                        const secret = String(form.get("password") ?? "");
+                        e.currentTarget.reset();
+                        void patch(account, {
+                          ...(newName ? { username: newName } : {}),
+                          ...(secret ? { password: secret } : {}),
+                        });
+                      }}
+                    >
+                      <label>
+                        {t("Nom d’utilisateur")}{" "}
+                        <input name="username" placeholder={account.username} />
+                      </label>
+                      <label>
+                        {t("Nouveau mot de passe")}{" "}
+                        <input name="password" type="password" autocomplete="new-password" />
+                      </label>
+                      <button disabled={busy()}>{t("Enregistrer")}</button>
+                    </form>
+                  </details>
+                </Show>
+              </div>
+            )}
+          </For>
+        </div>
         <form
+          class="account-form"
           onSubmit={(e) => {
             e.preventDefault();
             const secret = password();
@@ -229,6 +233,7 @@ export function SettingsAccounts() {
       </Show>
       <Show when={library.serverSession() && library.source() === "server"}>
         <form
+          class="account-form"
           onSubmit={(e) => {
             e.preventDefault();
             const body = { current_password: currentPassword(), new_password: newPassword() };
@@ -267,6 +272,16 @@ export function SettingsAccounts() {
           </label>
           <button disabled={busy()}>{t("Modifier et se déconnecter")}</button>
         </form>
+      </Show>
+      <Show when={administrative() && library.session()} keyed>
+        {(owner) => (
+          <SubsonicAccess
+            owner={owner}
+            source={library.source()}
+            accounts={accounts.values().filter((account) => !managed(account) && !locked(account))}
+            current={() => library.session() === owner}
+          />
+        )}
       </Show>
       <Feedback error message={error()} onClose={() => setError("")} />
     </div>

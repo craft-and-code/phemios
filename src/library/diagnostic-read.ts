@@ -58,5 +58,9 @@ export function createDiagnosticRead<Scope extends object, Value>(
       setActive(undefined);
     },
     refetch: retry,
+    refetchAfterWrite() {
+      // An admitted read can describe the pre-write state. Retire its ticket.
+      if (!disposed && heldScope()) return refetch(false);
+    },
   };
 }
