@@ -57,7 +57,7 @@ export function MusicEntityView(props: {
       {props.portrait}
       <RelationsEntry reference={props.entity.reference} />{" "}
       <Show when={props.entity.isrc}>
-        <p class="muted">
+        <p class="muted music-entity-isrc">
           ISRC ·{" "}
           <Show when={isrcSearch()} fallback={props.entity.isrc}>
             {(href) => (

@@ -409,3 +409,39 @@ export const RecordingCreditsNarrow: Story = {
   ...RecordingCredits,
   decorators: Narrow.decorators ?? [],
 };
+
+export const RecordingIdentity: Story = {
+  render: () => (
+    <MusicEntityView
+      kind="recording"
+      entity={{
+        reference: "recording:example",
+        title: "Enregistrement",
+        mbid: "11111111-1111-4111-8111-111111111111",
+        isrc: "FRABC2600001",
+        groups: [],
+      }}
+    />
+  ),
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const isrc = canvas.getByRole("link", { name: "FRABC2600001" });
+    const source = canvas.getByRole("link", { name: "MusicBrainz" }).closest("small")!;
+    const gap =
+      source.getBoundingClientRect().top - isrc.closest("p")!.getBoundingClientRect().bottom;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(8);
+    canvasElement.dataset.recordingIdentityChecked = "passed";
+  },
+};
+
+export const RecordingIdentityNarrow: Story = {
+  ...RecordingIdentity,
+  decorators: [
+    (Story) => (
+      <div style={{ width: "320px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
+};

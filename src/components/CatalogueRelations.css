@@ -120,3 +120,7 @@ figure.contributor-portrait {
 .contributor-portrait form label {
   inline-size: min(100%, 32rem);
 }
+
+.music-entity-isrc {
+  margin-block-end: 4px;
+}
