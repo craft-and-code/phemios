@@ -31,7 +31,6 @@ export function PlaybackCoverDetails(props: {
   metersAvailable: boolean;
   playing: boolean;
   clipping?: boolean;
-  effects: readonly string[];
   loading?: boolean;
   error?: string;
 }) {
@@ -175,12 +174,6 @@ export function PlaybackCoverDetails(props: {
               )}
             </Index>
           </dl>
-          <Show when={props.effects.length}>
-            <h3>{t("Traitements et profil DSP")}</h3>
-            <ul class="playback-effect-list">
-              <Index each={props.effects}>{(effect) => <li>{effect()}</li>}</Index>
-            </ul>
-          </Show>
           <Show when={props.credits.length || props.externalCredits !== undefined}>
             <h3>{t("Crédits")}</h3>
             <TrackCreditsView

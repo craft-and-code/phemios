@@ -6,7 +6,6 @@ import { AlbumDiscFilter } from "../components/AlbumDiscFilter";
 import { readPlaybackReference } from "../library/album-visibility";
 import { ListenLaterButton } from "../components/ListenLaterButton";
 import { referenceSource } from "../library/sources";
-import { AlbumDspSettings } from "../components/AlbumDspSettings";
 import { supportsAlbumVisibility } from "../library/album-visibility";
 import { AlbumTrackVisibility } from "../components/AlbumTrackVisibility";
 import { createCatalogDetail } from "../library/catalog-detail";
@@ -65,6 +64,7 @@ export function AlbumPage(props: {
     (reference, owner) => supportsAlbumVisibility(reference, owner),
   );
   const tracks = () => trackRead.current()?.tracks;
+  const loadingTracks = () => trackRead.loading() && !tracks();
   const analysisScope = createMemo(() => ({
     reference: props.album.reference,
     owner: library.sessionFor(props.album.reference),
@@ -164,8 +164,11 @@ export function AlbumPage(props: {
           </div>
           <div class="detail-title">
             <h1>{props.album.title}</h1>
-            <SourceBadge reference={props.album.reference} />
             <RelationsEntry reference={props.album.reference} />
+          </div>
+          <div class="detail-badges">
+            <SourceBadge reference={props.album.reference} />
+            <AlbumFormatBadges formats={props.album.audioFormats} />
           </div>
           <p class="album-edition-line">
             <Show when={artist()} fallback={t("Artistes divers")}>
@@ -188,7 +191,6 @@ export function AlbumPage(props: {
                 {props.album.year}
               </button>
             </Show>
-            <AlbumFormatBadges formats={props.album.audioFormats} />
           </p>
           <AlbumMetadata
             album={props.album}
@@ -224,9 +226,9 @@ export function AlbumPage(props: {
           <div class="album-track-summary">
             <h2>{t("Pistes")}</h2>
             <TrackDurationTotal
-              tracks={trackRead.loading() || trackRead.error() ? undefined : tracks()}
+              tracks={loadingTracks() || trackRead.error() ? undefined : tracks()}
             />
-            <Show when={selectedDisc() !== undefined && !trackRead.loading() && !trackRead.error()}>
+            <Show when={selectedDisc() !== undefined && !loadingTracks() && !trackRead.error()}>
               <TrackDurationTotal
                 label={
                   selectedDisc() === null ? t("Disque non renseigné") : t("CD {0}", selectedDisc())
@@ -234,7 +236,7 @@ export function AlbumPage(props: {
                 tracks={visibleDiscs().flatMap((disc) => disc.tracks.map((row) => row.track))}
               />
             </Show>
-            <Show when={!trackRead.loading() && !trackRead.error() && tracks()?.length}>
+            <Show when={!loadingTracks() && !trackRead.error() && tracks()?.length}>
               <AlbumStorage storage={trackRead.current()?.storage} disc={selectedDisc()} />
             </Show>
           </div>
@@ -242,7 +244,7 @@ export function AlbumPage(props: {
             <AlbumIntegrity
               busy={integrity.busy()}
               cancellable={integrity.canCancel()}
-              enabled={integrity.enabled() && !trackRead.loading() && !trackRead.error()}
+              enabled={integrity.enabled() && !loadingTracks() && !trackRead.error()}
               onStart={() => void integrity.start()}
               onCancel={() => void integrity.cancel()}
             />
@@ -276,7 +278,7 @@ export function AlbumPage(props: {
             />
           </div>
         </div>
-        <Show when={discs().length > 1 && !trackRead.loading() && !trackRead.error()}>
+        <Show when={discs().length > 1 && !loadingTracks() && !trackRead.error()}>
           <AlbumDiscFilter
             discs={discs()}
             value={selectedDisc()}
@@ -295,13 +297,13 @@ export function AlbumPage(props: {
         <Show when={trackRead.error()}>
           <Feedback error persistent message={String(trackRead.error())} />
         </Show>
-        <Show when={trackRead.loading()}>
+        <Show when={loadingTracks()}>
           <PageLoader inline label={t("Chargement des pistes…")} />
         </Show>
         <Show when={!library.sessionFor(props.album.reference)}>
           <p class="muted">{t("Connectez Aède pour consulter les pistes.")}</p>
         </Show>
-        <Show when={tracks() && !trackRead.loading() && !tracks()?.length}>
+        <Show when={tracks() && !loadingTracks() && !tracks()?.length}>
           <p class="muted">{t("Aucune piste dans cet album.")}</p>
         </Show>
         <For each={visibleDiscs()}>
@@ -343,7 +345,6 @@ export function AlbumPage(props: {
           )}
         </For>
       </section>
-      <AlbumDspSettings reference={props.album.reference} />
       <section class="album-analysis-jobs">
         <div class="section-heading">
           <h2>{t("Analyse de l’album")}</h2>

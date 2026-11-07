@@ -62,11 +62,6 @@ const meta = {
     mono: false,
     metersAvailable: true,
     playing: true,
-    effects: [
-      "Profil EQ · 6 bandes",
-      "Crossfeed casque · 30 %",
-      "Limiteur true peak · réduction 0.0 dB",
-    ],
   },
   parameters: {
     docs: {
@@ -100,7 +95,6 @@ export const Mono: Story = { ...Stereo, args: { mono: true, levels: [0.3, 0.75, 
 export const OriginalOutput: Story = {
   args: {
     metersAvailable: false,
-    effects: [],
     facts: [{ label: "Mode de lecture", value: "PCM entier" }],
   },
 };
@@ -215,7 +209,6 @@ export const ContinuousTelemetry: Story = {
         reference={(tick(), args.reference)}
         clipping={tick() % 2 === 0}
         facts={(tick(), args.facts.map((row) => ({ ...row })))}
-        effects={(tick(), args.effects.slice())}
       />
     );
   },

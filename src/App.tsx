@@ -1013,6 +1013,7 @@ function AppContent() {
                 <Show when={route.kind === "track"}>
                   <TrackPage
                     reference={(route as { reference: string }).reference}
+                    onNavigate={(hash) => navigation.navigate(hash)}
                     onBrowse={(target) => {
                       scopedFilters.select(target.section, {
                         mode: target.year === undefined ? "none" : "years",

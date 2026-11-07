@@ -1,9 +1,12 @@
-import { For } from "solid-js";
+import { For, type JSX } from "solid-js";
 import { StatusBadge } from "../../packages/ui/StatusBadge";
 import { albumFormatBadges, type AlbumAudioFormat } from "../library/album-format";
 import { t } from "../i18n";
 /** Group identical labels; the tooltip retains the underlying file characteristics. */
-export function AlbumFormatBadges(props: { formats: readonly AlbumAudioFormat[] | undefined }) {
+export function AlbumFormatBadges(props: {
+  formats: readonly AlbumAudioFormat[] | undefined;
+  children?: JSX.Element;
+}) {
   return (
     <span class="album-format-badges">
       <For each={albumFormatBadges(props.formats)}>
@@ -24,6 +27,7 @@ export function AlbumFormatBadges(props: { formats: readonly AlbumAudioFormat[] 
           </span>
         )}
       </For>
+      {props.children}
     </span>
   );
 }

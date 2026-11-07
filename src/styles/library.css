@@ -270,11 +270,29 @@
   flex: 1 1 230px;
   min-inline-size: 0;
 }
+.track-position,
+.track-position-index,
 .track-navigation {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--control-gap);
+}
+.track-position {
+  flex-wrap: wrap;
+  row-gap: var(--compact-control-gap);
+  color: var(--muted);
+  margin-block-end: 12px;
+}
+.track-position-album,
+.track-position-number {
+  overflow-wrap: anywhere;
+}
+.track-navigation {
+  flex-shrink: 0;
+  gap: var(--compact-control-gap);
+}
+.track-navigation > button:disabled {
+  border-color: transparent;
 }
 .track-detail-links {
   display: flex;
@@ -2869,8 +2887,12 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   flex-wrap: wrap;
   gap: 6px;
 }
-.album-format-badges {
-  margin-inline-start: 4px;
+.detail-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 8px;
 }
 .album-format-pair > .phemios-status {
   white-space: nowrap;

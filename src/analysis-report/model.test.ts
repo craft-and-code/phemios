@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { analysisModel, parseAnalysisDocument, ANALYSIS_IMPORT_FILES } from "./model";
+import {
+  analysisModel,
+  parseAnalysisDocument,
+  retainedAuthenticity,
+  ANALYSIS_IMPORT_FILES,
+} from "./model";
 const file = () => ({
   file_name: "track.flac",
   format: "FLAC",
@@ -130,4 +135,36 @@ it("does not project out-of-track events into invented timeline positions", () =
       },
     }),
   ).toThrow();
+});
+
+it("admits authenticity badges only from current successful reports with detection coverage", () => {
+  const retained = { source: "flaccompagnon", stale: false, source_data: file() };
+  expect(retainedAuthenticity(retained).map((badge) => badge.label)).toEqual([
+    "Upscaled",
+    "Upsampled",
+    "Transcoded",
+  ]);
+  for (const value of [
+    { ...retained, stale: true },
+    { ...retained, stale: undefined },
+    { ...retained, source: "unknown" },
+    { ...retained, source_data: { ...file(), error: "Decode stopped" } },
+    { ...retained, summary: "Clean", source_data: { ...file(), analyses_run: ["fingerprints"] } },
+  ]) {
+    expect(retainedAuthenticity(value)).toEqual([]);
+  }
+  expect(
+    retainedAuthenticity({
+      ...retained,
+      source_data: { ...file(), analyses_run: ["authenticity"], detections: { summary: "Clean" } },
+    }).map((badge) => badge.label),
+  ).toEqual(["Clean"]);
+  expect(
+    retainedAuthenticity({
+      source: "flaccompagnon",
+      stale: false,
+      transcoding: "suspected",
+      upsampling: true,
+    }).map((badge) => badge.label),
+  ).toEqual(["Upsampled", "Transcoded"]);
 });

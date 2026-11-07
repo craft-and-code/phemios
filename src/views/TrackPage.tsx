@@ -1,4 +1,7 @@
-import { Icon } from "../components/Icon";
+import { AlbumFormatBadges } from "../components/AlbumFormatBadges";
+import { TrackAuthenticityBadges } from "../components/TrackAuthenticityBadges";
+import { shortcutTargetIsEditing } from "../navigation/shortcut-target";
+import { TrackPosition } from "../components/TrackPosition";
 import { TrackAnalysisActions } from "../components/TrackAnalysisActions";
 import { RelationsEntry } from "../components/RelationsEntry";
 import { musicEntityLink } from "../library/music-entity";
@@ -17,7 +20,7 @@ import type { MetadataBrowse } from "../library/track-metadata-links";
 import { SourceBadge } from "../components/SourceBadge";
 import { locale } from "../i18n";
 import { t } from "../i18n";
-import { For, Show } from "solid-js";
+import { createMemo, For, onCleanup, onMount, Show } from "solid-js";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
 import { parseTrackDetail } from "../library/track-detail";
@@ -30,6 +33,7 @@ import { albumTracks, hasMultipleDiscs } from "../library/album-tracks";
 export function TrackPage(props: {
   reference: string;
   onBrowse: (target: MetadataBrowse) => void;
+  onNavigate: (hash: string) => void;
 }) {
   const library = useLibrary();
   const detailRead = createCatalogDetail(
@@ -49,8 +53,34 @@ export function TrackPage(props: {
     (reference, owner, admission) => albumTracks(reference, { owner, current: admission.current }),
   );
   const siblings = siblingRead.current;
-  const position = () =>
-    siblings()?.findIndex((track) => track.reference === props.reference) ?? -1;
+  const position = createMemo(
+    () => siblings()?.findIndex((track) => track.reference === props.reference) ?? -1,
+  );
+  const neighbor = (step: -1 | 1) =>
+    position() >= 0 ? siblings()?.[position() + step] : undefined;
+  onMount(() => {
+    function move(event: KeyboardEvent) {
+      if (
+        (event.key !== "ArrowLeft" && event.key !== "ArrowRight") ||
+        event.defaultPrevented ||
+        event.repeat ||
+        event.isComposing ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.shiftKey ||
+        shortcutTargetIsEditing(event, event.target instanceof Element ? event.target : null) ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      const target = neighbor(event.key === "ArrowLeft" ? -1 : 1);
+      if (!target) return;
+      event.preventDefault();
+      props.onNavigate(musicEntityLink(target.reference));
+    }
+    window.addEventListener("keydown", move);
+    onCleanup(() => window.removeEventListener("keydown", move));
+  });
   const format = (v: number | null, unit: string) =>
     v === null ? t("Non renseigné") : `${v.toLocaleString(locale())} ${unit}`;
   return (
@@ -104,17 +134,22 @@ export function TrackPage(props: {
                   <p class="eyebrow">{t("PISTE")}</p>
                   <div class="detail-title">
                     <h1>{row().title}</h1>
+                  </div>
+                  <div class="detail-badges">
                     <SourceBadge reference={props.reference} />
+                    <AlbumFormatBadges formats={[row().properties]}>
+                      <TrackAuthenticityBadges analyses={row().analyses} />
+                    </AlbumFormatBadges>
                   </div>
                   <Show when={album()} fallback={<p>{t("Sans album")}</p>}>
                     {(a) => (
-                      <p>
-                        <a href={`#/album/${encodeURIComponent(a().reference)}`}>{a().title}</a>{" "}
-                        <Show when={hasMultipleDiscs(siblings() ?? [])}>
-                          {t("· CD")} {row().disc_no ?? "?"}{" "}
-                        </Show>
-                        {t("· Piste")} {row().track_no ?? "?"}
-                      </p>
+                      <TrackPosition
+                        album={a()}
+                        track={row().track_no}
+                        disc={hasMultipleDiscs(siblings() ?? []) ? row().disc_no : undefined}
+                        previous={neighbor(-1)}
+                        next={neighbor(1)}
+                      />
                     )}
                   </Show>
                   <Show when={siblingRead.error()}>
@@ -122,50 +157,13 @@ export function TrackPage(props: {
                       {t("Pistes indisponibles :")} {String(siblingRead.error())}
                     </small>
                   </Show>
-                  <div class="track-navigation">
-                    <CoverPlay
-                      detail
-                      append="badge"
-                      reference={props.reference}
-                      title={row().title}
-                      label={t("Lire uniquement ce titre")}
-                    />
-                    <Show when={position() >= 0 && (siblings()?.length ?? 0) > 1}>
-                      <For
-                        each={[
-                          { step: -1, icon: "previous", label: "Piste précédente" },
-                          { step: 1, icon: "next", label: "Piste suivante" },
-                        ]}
-                      >
-                        {(direction) => (
-                          <Show
-                            when={siblings()?.[position() + direction.step]}
-                            fallback={
-                              <button
-                                type="button"
-                                class="icon-button quiet"
-                                aria-label={t(direction.label)}
-                                disabled
-                              >
-                                <Icon name={direction.icon} />
-                              </button>
-                            }
-                          >
-                            {(track) => (
-                              <a
-                                class="icon-button quiet"
-                                href={musicEntityLink(track().reference)}
-                                aria-label={t(direction.label)}
-                                title={track().title}
-                              >
-                                <Icon name={direction.icon} />
-                              </a>
-                            )}
-                          </Show>
-                        )}
-                      </For>
-                    </Show>
-                  </div>
+                  <CoverPlay
+                    detail
+                    append="badge"
+                    reference={props.reference}
+                    title={row().title}
+                    label={t("Lire uniquement ce titre")}
+                  />
                 </div>
                 <div class="track-detail-links">
                   <RelationsEntry reference={props.reference} />
@@ -222,23 +220,6 @@ export function TrackPage(props: {
                 <p class="track-path">{row().path}</p>
               </Show>
             </section>
-            <section>
-              <h2>{t("Lecture et résultats enregistrés")}</h2>
-              <ol class="track-list">
-                <TrackResults
-                  track={row()}
-                  expanded
-                  missingAnalysis={() => (
-                    <TrackAnalysisActions
-                      reference={props.reference}
-                      onSaved={() => void detailRead.refetchAfterWrite()}
-                    />
-                  )}
-                  number={row().track_no ?? 1}
-                  onPlay={() => void library.player.startReference(props.reference)}
-                />
-              </ol>
-            </section>
             <Show
               when={Object.values(row().tags).some((values) =>
                 values.some((value) => value.trim()),
@@ -276,6 +257,23 @@ export function TrackPage(props: {
                 </dl>
               </section>
             </Show>
+            <section>
+              <h2>{t("Lecture et résultats enregistrés")}</h2>
+              <ol class="track-list">
+                <TrackResults
+                  track={row()}
+                  expanded
+                  missingAnalysis={() => (
+                    <TrackAnalysisActions
+                      reference={props.reference}
+                      onSaved={() => void detailRead.refetchAfterWrite()}
+                    />
+                  )}
+                  number={row().track_no ?? 1}
+                  onPlay={() => void library.player.startReference(props.reference)}
+                />
+              </ol>
+            </section>
             <Show
               when={!row().recording && (row().credits.length || row().external_credits?.length)}
             >

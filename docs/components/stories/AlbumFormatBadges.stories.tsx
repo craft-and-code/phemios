@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect } from "storybook/test";
 import { For } from "solid-js";
 import { AlbumFormatBadges } from "../../../src/components/AlbumFormatBadges";
+import { TrackAuthenticityBadges } from "../../../src/components/TrackAuthenticityBadges";
 const variants = [
   { container: "flac", codec: "flac", sample_rate: 44100, bit_depth: 16 },
   { container: "flac", codec: "flac", sample_rate: 96000, bit_depth: 24 },
@@ -17,16 +18,24 @@ const meta = {
     <section class="album-page">
       <For each={variants}>
         {(format) => (
-          <p class="album-edition-line">
-            <a href="#">Artiste</a> · <button class="metadata-link">2026</button>
-            <AlbumFormatBadges formats={[format]} />
-          </p>
+          <div class="format-example">
+            <div class="detail-title">
+              <h1>Un album de démonstration</h1>
+            </div>
+            <div class="detail-badges">
+              <AlbumFormatBadges formats={[format]} />
+            </div>
+          </div>
         )}
       </For>
-      <p class="album-edition-line">
-        <a href="#">Artiste</a> · <button class="metadata-link">2026</button>
-        <AlbumFormatBadges formats={args.formats} />
-      </p>
+      <div class="format-example">
+        <div class="detail-title">
+          <h1>Une édition à plusieurs formats</h1>
+        </div>
+        <div class="detail-badges">
+          <AlbumFormatBadges formats={args.formats} />
+        </div>
+      </div>
     </section>
   ),
 } satisfies Meta<typeof AlbumFormatBadges>;
@@ -35,18 +44,18 @@ type Story = StoryObj<typeof meta>;
 export const SourceFormats: Story = {
   args: { formats: [variants[1]!, { ...variants[1]!, sample_rate: 192000 }] },
   play: async ({ canvasElement }) => {
-    const rows = [...canvasElement.querySelectorAll(".album-edition-line")];
+    const rows = [...canvasElement.querySelectorAll(".format-example")];
     expect(rows[0]).toHaveTextContent("FLACQualité CD");
     expect(rows[1]).toHaveTextContent("Hi-Res");
     expect(rows[2]).toHaveTextContent("DSD64");
     expect(rows[3]).toHaveTextContent("Avec perte");
     for (const row of rows.slice(0, variants.length)) {
-      const year = row.querySelector("button")!.getBoundingClientRect();
+      const title = row.querySelector("h1")!.getBoundingClientRect();
       for (const badge of row.querySelectorAll(".phemios-status")) {
         const box = badge.getBoundingClientRect();
-        expect(Math.abs(box.top + box.height / 2 - year.top - year.height / 2)).toBeLessThan(1);
+        expect(box.top).toBeGreaterThanOrEqual(title.bottom);
         expect(parseFloat(getComputedStyle(badge).fontSize)).toBeLessThan(
-          parseFloat(getComputedStyle(row.querySelector("button")!).fontSize),
+          parseFloat(getComputedStyle(row.querySelector("h1")!).fontSize),
         );
       }
     }
@@ -62,7 +71,7 @@ export const SourceFormats: Story = {
     canvasElement.dataset.albumFormatChecked = "passed";
   },
 };
-export const Narrow: Story = {
+export const Narrow = {
   ...SourceFormats,
   decorators: [
     (Story) => (
@@ -71,4 +80,60 @@ export const Narrow: Story = {
       </div>
     ),
   ],
+} satisfies Story;
+
+export const TrackAnalysisNarrow: Story = {
+  decorators: Narrow.decorators,
+  render: () => (
+    <div class="track-page">
+      <For each={[false, true]}>
+        {(stale) => (
+          <div class="format-example">
+            <div class="detail-title">
+              <h1>Une longue piste de démonstration</h1>
+            </div>
+            <div class="detail-badges">
+              <AlbumFormatBadges formats={[variants[1]!]}>
+                <TrackAuthenticityBadges
+                  analyses={[
+                    {
+                      source: "flaccompagnon",
+                      stale,
+                      source_data: {
+                        analyses_run: ["authenticity"],
+                        detections: {
+                          summary: "Flagged",
+                          upscaling: true,
+                          upsampling: true,
+                          transcoding: true,
+                        },
+                      },
+                    },
+                  ]}
+                />
+              </AlbumFormatBadges>
+            </div>
+          </div>
+        )}
+      </For>
+    </div>
+  ),
+  play: ({ canvasElement }) => {
+    const rows = [...canvasElement.querySelectorAll(".format-example")];
+    expect(
+      rows.map((row) =>
+        [...row.querySelectorAll(".phemios-status")].map((badge) => badge.textContent),
+      ),
+    ).toEqual([
+      ["FLAC", "Hi-Res", "Upscaled", "Upsampled", "Transcoded"],
+      ["FLAC", "Hi-Res"],
+    ]);
+    for (const row of rows) {
+      expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
+      const title = row.querySelector("h1")!.getBoundingClientRect();
+      for (const badge of row.querySelectorAll(".phemios-status"))
+        expect(badge.getBoundingClientRect().top).toBeGreaterThanOrEqual(title.bottom);
+    }
+    canvasElement.dataset.trackAnalysisBadgesChecked = "passed";
+  },
 };

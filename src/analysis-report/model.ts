@@ -24,6 +24,67 @@ function flag(value: unknown) {
   if (typeof value !== "boolean") throw new Error("Données FlacCompagnon invalides.");
   return value;
 }
+function detectionReading(row: AnalysisRecord, data: AnalysisRecord, detection: AnalysisRecord) {
+  const legacy = data.analyses_run == null ? row : {};
+  const definitions = [
+    {
+      key: "upscaling",
+      label: "Upscaled",
+      name: "Profondeur artificiellement augmentée",
+      tone: "upscaled",
+    },
+    { key: "upsampling", label: "Upsampled", name: "Suréchantillonnage", tone: "upsampled" },
+    {
+      key: "transcoding",
+      label: "Transcoded",
+      name: "Transcodage avec pertes",
+      tone: "transcoded",
+    },
+  ] as const;
+  const checks = definitions.map((check) => {
+    const reported = detection[check.key];
+    const value = reported ?? legacy[check.key];
+    if (check.key === "transcoding" && typeof value === "string") {
+      if (value === "detected" || value === "suspected") return { ...check, value: true };
+      if (value === "none") return { ...check, value: false };
+      if (reported == null) return { ...check, value: undefined };
+    }
+    return { ...check, value: flag(value) };
+  });
+  const labels: string[] = checks
+    .filter((check) => check.value === true)
+    .map((check) => check.label);
+  const summary = text(detection.summary ?? legacy.summary);
+  if (!labels.length)
+    labels.push(
+      summary === "Clean" ? "Clean" : summary === "Flagged" ? "Indices détectés" : "Non analysé",
+    );
+  return { checks, labels };
+}
+
+/** Show authenticity findings only when Aède confirms the report describes the current file. */
+export function retainedAuthenticity(value: unknown) {
+  try {
+    const row = record(value);
+    if (row.source !== "flaccompagnon" || row.stale !== false) return [];
+    const data = selectedMeasurements(row.source_data == null ? row : record(row.source_data));
+    if (data.error || row.error) return [];
+    const { checks, labels } = detectionReading(row, data, optionalRecord(data.detections));
+    return labels.includes("Clean")
+      ? [
+          {
+            label: "Clean",
+            tone: "clean",
+            name: "Aucun indice dans les contrôles réalisés. Ce résultat ne certifie pas l’origine de l’enregistrement.",
+          } as const,
+        ]
+      : checks.filter((check) => check.value === true);
+  } catch {
+    // A malformed optional result must not hide the track metadata.
+    return [];
+  }
+}
+
 /** A report describes its analyzed bytes; absent freshness never certifies the current audio file. */
 export function analysisModel(value: unknown) {
   const row = record(value);
@@ -75,17 +136,7 @@ export function analysisModel(value: unknown) {
   });
   const dc = measured(optionalRecord(data.dc_offset).max_abs);
   const lattice = measured(data.lattice_score, 0, 1);
-  const checks = [
-    { key: "upscaling", label: "Upscaled", name: "Profondeur artificiellement augmentée" },
-    { key: "upsampling", label: "Upsampled", name: "Suréchantillonnage" },
-    { key: "transcoding", label: "Transcoded", name: "Transcodage avec pertes" },
-  ].map((check) => ({ ...check, value: flag(detection[check.key]) }));
-  const labels = checks.filter((check) => check.value === true).map((check) => check.label);
-  const summary = text(detection.summary ?? (data.analyses_run == null ? row.summary : undefined));
-  if (!labels.length)
-    labels.push(
-      summary === "Clean" ? "Clean" : summary === "Flagged" ? "Indices détectés" : "Non analysé",
-    );
+  const { checks, labels } = detectionReading(row, data, detection);
   return {
     ...graph,
     data,

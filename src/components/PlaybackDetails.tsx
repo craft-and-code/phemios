@@ -3,7 +3,6 @@ import { PlaybackCoverDetails } from "./PlaybackCoverDetails";
 import { Artwork } from "./Artwork";
 import { useLibrary } from "../library/context";
 import { createCatalogDetail } from "../library/catalog-detail";
-import { createDiagnosticRead } from "../library/diagnostic-read";
 import { requestAede } from "../platform/desktop";
 import { referenceSource } from "../library/sources";
 import { parseTrackDetail } from "../library/track-detail";
@@ -33,20 +32,6 @@ export function PlaybackDetails(props: { onYear: (year: number) => void }) {
     labelReference,
     () => library.sessionFor(labelReference() ?? ""),
     (ref, owner, admission) => albumLabels(ref, { owner, current: admission.current }),
-  );
-  const scope = createMemo(() =>
-    player.policy() === "dsp"
-      ? {
-          reference: reference(),
-          owner: library.sessionFor(reference()),
-          settings: player.dsp(),
-          revision: player.profileRevision(),
-        }
-      : false,
-  );
-  const profile = createDiagnosticRead(
-    scope,
-    async () => JSON.parse(await player.readProfile()) as Record<string, unknown>,
   );
   const shown = (value: number | null | undefined, unit: string) =>
     value == null ? t("Inconnu") : `${value} ${unit}`;
@@ -103,32 +88,6 @@ export function PlaybackDetails(props: { onYear: (year: number) => void }) {
               : t("Sans DSP"),
     },
   ];
-  const effects = () => {
-    if (player.policy() !== "dsp") return [];
-    const p = profile.current(),
-      feedback = player.state().dsp_feedback,
-      items: string[] = [];
-    if (feedback?.source_gain_db != null)
-      items.push(`${t("Gain source actif")} : ${feedback.source_gain_db.toFixed(1)} dB`);
-    if (feedback?.limiter)
-      items.push(
-        `${t("Limiteur true peak")} · ${t("Réduction")} ${feedback.limiter.reduction_db.toFixed(1)} dB`,
-      );
-    if (p) {
-      const eq = p.equalizer as { enabled?: boolean; band_count?: number } | undefined;
-      if (eq?.enabled) items.push(`${t("Profil EQ")} · ${eq.band_count ?? "?"} ${t("bandes")}`);
-      if (typeof p.crossfeed === "number" && p.crossfeed > 0)
-        items.push(`${t("Crossfeed casque")} · ${Math.round(p.crossfeed * 100)} %`);
-      if (p.impulse) items.push(t("Convolution du profil"));
-      items.push(
-        `${t("Réglages du profil")} : ${t("Graves")} ${player.dsp().bass} dB · ${t("Aigus")} ${player.dsp().treble} dB · ${t("Préamplification")} ${player.dsp().preamp} dB`,
-      );
-      items.push(
-        `${t("Normalisation")} : ${player.dsp().normalize === "album" ? t("Album") : player.dsp().normalize === "track" ? t("Piste") : t("Désactivée")}`,
-      );
-    }
-    return items;
-  };
   return (
     <PlaybackCoverDetails
       reference={reference()}
@@ -147,9 +106,8 @@ export function PlaybackDetails(props: { onYear: (year: number) => void }) {
         !["dop", "bit-perfect"].includes(player.policy()) && player.state().device !== "@hqplayer"
       }
       clipping={(player.state().protection?.input_peak_dbtp ?? -Infinity) > 0}
-      effects={effects()}
       loading={detail.pending()}
-      error={detail.error() || labels.error() || profile.error()}
+      error={detail.error() || labels.error()}
     />
   );
 }
