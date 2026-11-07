@@ -1,3 +1,4 @@
+import { DurationToggle } from "../../../src/components/DurationToggle";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { PlayerTransport } from "../../../src/components/PlayerTransport";
 import { expect, within, userEvent } from "storybook/test";
@@ -169,5 +170,62 @@ export const FooterClearance: Story = {
       const rect = canvasElement.querySelector(selector)!.getBoundingClientRect();
       expect(Math.abs(centre(rect) - centre(footer))).toBeLessThanOrEqual(1);
     }
+  },
+};
+
+export const StableDurationWidth: Story = {
+  render: () => {
+    const [duration, setDuration] = createSignal<number | null>(null);
+    const [remaining, setRemaining] = createSignal(false);
+    return (
+      <>
+        <button onClick={() => setDuration(duration() === null ? 240000 : null)}>
+          Changer la durée connue
+        </button>
+        <footer class="player-bar">
+          <div />
+          <PlayerTransport
+            controls={<PlayButton label="Lecture fictive" state="play" />}
+            timeline={
+              <div class="playback-progress">
+                <small>0:10</small>
+                <div class="waveform-seek" />
+                <DurationToggle
+                  duration={duration()}
+                  position={10000}
+                  remaining={remaining()}
+                  onToggle={() => setRemaining(!remaining())}
+                />
+              </div>
+            }
+          />
+          <div />
+        </footer>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const waveform = canvasElement.querySelector(".waveform-seek")!;
+    const initial = waveform.getBoundingClientRect();
+    await userEvent.click(c.getByRole("button", { name: "Changer la durée connue" }));
+    const known = waveform.getBoundingClientRect();
+    expect(known.x).toBe(initial.x);
+    expect(known.width).toBe(initial.width);
+    await userEvent.click(c.getByRole("button", { name: "Afficher le temps restant" }));
+    const remaining = waveform.getBoundingClientRect();
+    expect(remaining.x).toBe(initial.x);
+    expect(remaining.width).toBe(initial.width);
+    const textBounds = (element: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect();
+    };
+    const left = textBounds(canvasElement.querySelector(".playback-progress > small")!);
+    const right = textBounds(canvasElement.querySelector(".time-toggle")!);
+    expect(Math.abs(remaining.left - left.right - (right.left - remaining.right))).toBeLessThan(1);
+    expect(remaining.left - left.right).toBeGreaterThanOrEqual(5);
+    expect(right.left - remaining.right).toBeLessThanOrEqual(7);
+    canvasElement.dataset.durationWidthChecked = "passed";
   },
 };

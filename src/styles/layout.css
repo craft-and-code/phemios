@@ -307,9 +307,26 @@ legend {
   padding: 5px;
 }
 .playback-progress {
-  display: flex;
+  display: grid;
+  grid-template-columns: 8ch minmax(0, 1fr) 8ch;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.playback-progress > :is(:first-child, :last-child) {
+  min-width: 0;
+  white-space: nowrap;
+}
+.playback-progress > :first-child {
+  text-align: end;
+}
+.playback-progress > :last-child {
+  text-align: start;
+  justify-self: stretch;
+}
+.playback-progress > .time-toggle {
+  padding-inline: 0;
 }
 /* Keep the reserved timeline row when there is no active audio source. */
 .playback-progress-inactive {
@@ -551,7 +568,7 @@ legend {
 /* Equal outer columns and fixed rows keep every transport on the same footer axes. */
 .player-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(300px, 39vw, 620px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(330px, 43vw, 680px) minmax(0, 1fr);
   height: var(--player-bar-height, 88px);
   padding-block: 10px;
 }
