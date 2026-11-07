@@ -200,3 +200,5 @@ Shell/StartupSignal renders the exact pre-bundle HTML/CSS. Loading checks the fi
 `Collections/VisualRules/MusicalSearchRule` and `MusicalAllRule` preserve the engine-projected result scope while editing search text; legacy All remains selectable without inventing a newer engine capability. `Catalog/AlbumEdition/NoBarcode` retains the album/artist Discogs sale link and the exact MusicBrainz edition link without inventing a barcode lookup.
 
 `Settings/LibraryTools` exercises administrator document previews, action spacing, narrow-host containment and reversible credit exclusions with the production controls. `Catalog/SourceReviewCard/AcoustID` retains the source distinction and existing decision actions. All fixtures are fictional and in memory; native file dialogs and restoration are tested separately.
+
+The EAC album disclosure has fictional checked, narrow, cancellable-progress and no-log stories; no source audio or real extraction is used by the browser scenarios. See [evidence contract](../design/eac.md).

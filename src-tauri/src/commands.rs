@@ -24,6 +24,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "native_session_read",
             "diagnostic_export",
             "library_tools_v1",
+            "eac_verification_v1",
             "podcast_directory",
             "global_search_v1",
             "native_sleep_fade",

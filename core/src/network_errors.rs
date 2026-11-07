@@ -9,6 +9,12 @@ pub(super) fn request_failure(
     detail: Option<&Value>,
 ) -> String {
     let code = detail.and_then(|v| v["error"]["code"].as_str());
+    if matches!(path, "/api/v1/analysis/eac" | "/api/admin/v1/analysis/eac")
+        && code == Some("eac_unavailable")
+    {
+        return "Les journaux EAC ou leurs fichiers ne sont plus accessibles. Actualisez l’album."
+            .into();
+    }
     if path.starts_with("/api/admin/v1/library-tools/") {
         match code {
             Some("library_tools_changed") => return "Les données ont changé. Actualisez puis vérifiez de nouveau l’aperçu avant de confirmer.".into(),

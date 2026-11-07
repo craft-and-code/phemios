@@ -1,3 +1,4 @@
+import { AlbumEac } from "./AlbumEac";
 import { CreditEditor } from "./CreditEditor";
 import { RelationsEntry } from "../components/RelationsEntry";
 import { AlbumEditionDetails } from "../components/AlbumEditionDetails";
@@ -394,6 +395,7 @@ export function AlbumPage(props: {
           onClose={() => reportStatus("", false)}
         />
       </section>
+      <AlbumEac reference={props.album.reference} />
       <CreditEditor
         reference={props.album.reference}
         onSaved={() => albumRead.refetchAfterWrite()}

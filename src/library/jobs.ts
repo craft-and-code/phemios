@@ -296,7 +296,7 @@ export function createJobs(
     });
   }
   async function start(
-    kind: "analyze" | "spectrum" | "lyrics" | "check",
+    kind: "analyze" | "spectrum" | "lyrics" | "check" | "eac",
     release: string,
     force: boolean,
     skipFiles: readonly string[] = [],
@@ -353,14 +353,16 @@ export function createJobs(
         throw new Error(t("Mettez à jour puis redémarrez Aède pour analyser cette piste."));
     }
     const result = await requestAede<{ task_id: number; status: "queued" }>(
-      `/api/admin/v1/${kind}`,
+      kind === "eac" ? "/api/admin/v1/analysis/eac" : `/api/admin/v1/${kind}`,
       {},
       "POST",
-      kind === "lyrics"
-        ? { track: release }
-        : exact
-          ? { track: release, force, threads: 2 }
-          : { release, force, threads: 2 },
+      kind === "eac"
+        ? { ref: release }
+        : kind === "lyrics"
+          ? { track: release }
+          : exact
+            ? { track: release, force, threads: 2 }
+            : { release, force, threads: 2 },
       source,
       identity,
     );

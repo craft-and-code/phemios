@@ -1,0 +1,72 @@
+.eac-report {
+  width: 100%;
+  max-width: var(--detail-panel-width);
+  margin-block: 24px;
+  min-width: 0;
+}
+.eac-report > p {
+  margin-block: 16px;
+}
+.eac-actions,
+.eac-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block: 16px;
+}
+.eac-progress progress {
+  flex: 1;
+  min-width: 100px;
+}
+.eac-evidence {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+}
+.eac-evidence dd {
+  margin: 4px 0 0;
+}
+.eac-table-wrap {
+  overflow-x: auto;
+  margin-block: 16px;
+}
+.eac-report table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.eac-report :is(th, td) {
+  text-align: left;
+  vertical-align: top;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.eac-report tbody tr:last-child td {
+  border-bottom: 0;
+}
+.eac-report small,
+.eac-report code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.eac-report pre {
+  max-height: 320px;
+  overflow: auto;
+  padding: 16px;
+  user-select: text;
+}
+.eac-log-line {
+  margin-block: 8px;
+  overflow-wrap: anywhere;
+}
+.eac-journal {
+  margin-block: 24px;
+}
+.eac-journal:last-of-type {
+  margin-bottom: 16px;
+}
+@media (max-width: 640px) {
+  .eac-evidence {
+    grid-template-columns: 1fr;
+  }
+}

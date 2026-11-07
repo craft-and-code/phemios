@@ -314,3 +314,30 @@ it("refuses resume against an older engine without silently restarting", async (
   );
   expect(request.mock.calls.every((call) => call[2] === "GET")).toBe(true);
 });
+
+it("uses the shared EAC job and keeps its numeric progress and album on completion", async () => {
+  request.mockResolvedValueOnce({ task_id: 1, status: "queued" }).mockResolvedValueOnce({
+    task_id: 1,
+    status: "completed",
+    task_kind: "eac_verify",
+    progress: { phase: "eac", done: 20000, total: 20000, analyzed: 20000, reused: 0, failed: 0 },
+  });
+  const tasks = controller();
+  await tasks.start("eac", "release:one", false);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(request).toHaveBeenNthCalledWith(
+    1,
+    "/api/admin/v1/analysis/eac",
+    {},
+    "POST",
+    { ref: "release:one" },
+    "server",
+    undefined,
+  );
+  expect(tasks.jobs()[0]).toMatchObject({
+    release: "release:one",
+    kind: "eac",
+    status: "completed",
+    progress: { phase: "eac", done: 20000 },
+  });
+});

@@ -61,7 +61,15 @@ export function JobControls(props: {
           <div class="job-report-import">{props.reportImport}</div>
         </Show>
       </div>
-      <Show when={busy() || (active() && active()?.kind !== "check")}>
+      <Show
+        when={
+          busy() ||
+          (active() &&
+            active()?.kind !== "check" &&
+            active()?.kind !== "eac" &&
+            active()?.task_kind !== "eac_verify")
+        }
+      >
         <p class="job-activity" role="status">
           <span class="spinner" aria-hidden="true" />
           {busy()
@@ -92,7 +100,13 @@ export function JobControls(props: {
         <For
           each={library.tasks
             .jobs()
-            .filter((job) => job.release === props.release && job.kind !== "check")}
+            .filter(
+              (job) =>
+                job.release === props.release &&
+                job.kind !== "check" &&
+                job.kind !== "eac" &&
+                job.task_kind !== "eac_verify",
+            )}
         >
           {(job) => (
             <div class="job-result">

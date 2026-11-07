@@ -1045,3 +1045,17 @@ fn credit_audit_and_subsonic_routes_only_admit_their_explicit_methods() {
     assert!(!allowed("POST", &key));
     assert!(!allowed("DELETE", &format!("{path}/short")));
 }
+
+#[test]
+fn eac_routes_only_admit_scoped_reads_and_explicit_checks() {
+    assert!(allowed("GET", "/api/v1/analysis/eac"));
+    assert!(allowed("POST", "/api/admin/v1/analysis/eac"));
+    assert!(!allowed("POST", "/api/v1/analysis/eac"));
+    assert!(!allowed("GET", "/api/admin/v1/analysis/eac"));
+    assert!(!allowed("GET", "/api/v1/analysis/eac/../../private"));
+    let detail =
+        serde_json::json!({"error":{"code":"eac_unavailable","message":"untrusted secret"}});
+    let message = errors::request_failure(409, "GET", "/api/v1/analysis/eac", false, Some(&detail));
+    assert!(message.contains("journaux EAC"), "{message}");
+    assert!(!message.contains("occupées") && !message.contains("untrusted"));
+}
