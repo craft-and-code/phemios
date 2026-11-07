@@ -192,6 +192,11 @@ export const EditionLinks: StoryObj<{ width: number }> = {
     const edition = canvas.getByRole("link", { name: "Voir cette édition sur MusicBrainz" });
     const first = offers.getBoundingClientRect();
     const second = edition.getBoundingClientRect();
+    const links = offers.parentElement!.getBoundingClientRect();
+    expect(Math.abs(first.left - links.left)).toBeLessThan(1);
+    expect(Math.abs(second.right - links.right)).toBeLessThan(1);
+    const barcode = canvas.getByRole("link", { name: "0 72438 29616 2" }).getBoundingClientRect();
+    expect(Math.abs(second.right - barcode.right)).toBeLessThan(1);
     if (second.top < first.bottom) {
       expect(second.left - first.right).toBeGreaterThanOrEqual(16);
     } else {
@@ -199,6 +204,10 @@ export const EditionLinks: StoryObj<{ width: number }> = {
     }
     canvasElement.dataset.editionLinksChecked = "passed";
   },
+};
+export const EditionLinksNarrow: StoryObj<{ width: number }> = {
+  ...EditionLinks,
+  args: { width: 320 },
 };
 export default meta;
 type Story = StoryObj<typeof meta>;

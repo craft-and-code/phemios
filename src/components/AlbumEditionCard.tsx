@@ -23,6 +23,10 @@ export function AlbumEditionCard(props: {
       ? `https://www.discogs.com/search/?${new URLSearchParams({ type: "release", barcode, q: props.title })}`
       : undefined;
   };
+  const offers = () =>
+    props.title.trim()
+      ? discogsCdOffers(props.title, props.artist, navigator.languages)
+      : undefined;
   const fields = () =>
     [
       {
@@ -42,6 +46,7 @@ export function AlbumEditionCard(props: {
       { label: t("Support de l’édition"), value: props.edition.media },
       { label: t("Numéro de catalogue"), value: props.edition.catalog_number },
       {
+        id: "barcode",
         label: t("Code-barres"),
         value: props.edition.barcode,
         href: discogs(),
@@ -55,7 +60,7 @@ export function AlbumEditionCard(props: {
         <dl>
           <For each={fields()}>
             {(field) => (
-              <div>
+              <div classList={{ "album-edition-barcode": field.id === "barcode" }}>
                 <dt>{field.label}</dt>
                 <dd>
                   <Show when={field.year}>
@@ -92,21 +97,21 @@ export function AlbumEditionCard(props: {
             )}
           </For>
         </dl>
-        <Show when={discogs() || release()}>
+        <Show when={offers() || release()}>
           <div class="album-edition-links">
-            <Show when={discogs()}>
-              <a
-                class="metadata-link"
-                href={discogsCdOffers(props.title, props.artist, navigator.languages)}
-                target="_blank"
-                rel="noreferrer"
-              >
+            <Show when={offers()}>
+              <a class="metadata-link" href={offers()} target="_blank" rel="noreferrer">
                 {t("Voir les CD en vente sur Discogs")}
               </a>
             </Show>
             <Show when={release()}>
               {(url) => (
-                <a class="metadata-link" href={url()} target="_blank" rel="noreferrer">
+                <a
+                  class="metadata-link album-edition-source"
+                  href={url()}
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   {t("Voir cette édition sur MusicBrainz")}
                 </a>
               )}

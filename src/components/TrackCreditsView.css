@@ -148,3 +148,12 @@
   flex-wrap: wrap;
   gap: var(--control-gap) calc(2 * var(--control-gap));
 }
+
+.album-edition-links > .album-edition-source {
+  margin-inline-start: auto;
+}
+
+.album-edition-card dl > .album-edition-barcode {
+  grid-column: -2 / -1;
+  justify-self: end;
+}

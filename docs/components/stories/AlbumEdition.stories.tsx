@@ -43,7 +43,7 @@ const edition: AlbumEdition = {
     person("photography", "Noa Vidal"),
   ],
 };
-function Example(props: { localOnly?: boolean; singleCredit?: boolean }) {
+function Example(props: { localOnly?: boolean; singleCredit?: boolean; noBarcode?: boolean }) {
   const reference = "release:story-album";
   const detail = () => ({
     reference,
@@ -51,7 +51,9 @@ function Example(props: { localOnly?: boolean; singleCredit?: boolean }) {
       ? { ...edition, external_credits: [], credit_status: "waiting" }
       : props.singleCredit
         ? { ...edition, external_credits: edition.external_credits?.slice(0, 1) ?? [] }
-        : edition,
+        : props.noBarcode
+          ? { ...edition, barcode: null }
+          : edition,
   });
   return (
     <main class="page">
@@ -129,6 +131,20 @@ export const NoEnrichedCredits: Story = {
     expect(canvas.queryByText("Crédits de l’édition à récupérer.")).toBeNull();
     expect(canvas.getByText("1981-07")).toBeVisible();
     expect(canvasElement.querySelector(".credit-poster")).toBeNull();
+    canvasElement.dataset.editionChecked = "passed";
+  },
+};
+
+export const NoBarcode: Story = {
+  args: { noBarcode: true },
+  play: ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const offers = c.getByRole("link", { name: "Voir les CD en vente sur Discogs" });
+    expect(new URL(offers.getAttribute("href")!).searchParams.get("q")).toBe(
+      "Horizons Camille Laurent",
+    );
+    expect(c.getByRole("link", { name: "Voir cette édition sur MusicBrainz" })).toBeVisible();
+    expect(c.queryByText("Code-barres")).toBeNull();
     canvasElement.dataset.editionChecked = "passed";
   },
 };
