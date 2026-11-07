@@ -17,6 +17,7 @@ const commands: readonly { name: NoteCommand; label: string; icon: string }[] = 
 /** The editor is loaded only on detail pages and destroyed on navigation. */
 export function NoteEditor(props: {
   value: string;
+  label?: string;
   disabled: boolean;
   viewOnly?: boolean;
   onChange: (value: string) => void;
@@ -33,8 +34,13 @@ export function NoteEditor(props: {
     try {
       const { mountNoteEditor } = await import("../editor/milkdown");
       if (disposed || !host) return;
-      const created = await mountNoteEditor(host, props.value, props.disabled, props.onChange, () =>
-        setRevision((value) => value + 1),
+      const created = await mountNoteEditor(
+        host,
+        props.value,
+        props.disabled,
+        props.onChange,
+        () => setRevision((value) => value + 1),
+        props.label,
       );
       if (disposed) {
         await created.destroy();

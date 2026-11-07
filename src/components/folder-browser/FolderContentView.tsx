@@ -1,3 +1,4 @@
+import { NoteEditor } from "../NoteEditor";
 import { previewFormat } from "./preview-format";
 import { t } from "../../i18n";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
@@ -22,7 +23,9 @@ export function FolderContentView(props: {
 }) {
   const [content, setContent] = createSignal<FolderContent>(),
     [error, setError] = createSignal(""),
-    [loading, setLoading] = createSignal(false);
+    [loading, setLoading] = createSignal(false),
+    [formatted, setFormatted] = createSignal(true);
+  const markdown = () => /\.(md|markdown)$/i.test(props.entry.name);
   createEffect(() => {
     const entry = props.entry,
       provider = props.provider;
@@ -30,6 +33,7 @@ export function FolderContentView(props: {
     const controller = new AbortController();
     let held: FolderContent | undefined;
     setContent(undefined);
+    setFormatted(true);
     setError("");
     setLoading(true);
     void (async () => {
@@ -75,6 +79,22 @@ export function FolderContentView(props: {
       <Show when={props.full}>
         <header class="folder-content-header">
           <strong>{props.entry.name}</strong>
+          <Show when={markdown()}>
+            <div class="folder-markdown-modes" role="group" aria-label={t("Affichage Markdown")}>
+              <IconButton
+                icon={<Icon name="code" />}
+                label={t("Texte brut")}
+                aria-pressed={!formatted()}
+                onClick={() => setFormatted(false)}
+              />
+              <IconButton
+                icon={<Icon name="book" />}
+                label={t("Mise en forme")}
+                aria-pressed={formatted()}
+                onClick={() => setFormatted(true)}
+              />
+            </div>
+          </Show>
           <IconButton
             label={t("Fermer le fichier")}
             icon={<Icon name="close" />}
@@ -90,13 +110,33 @@ export function FolderContentView(props: {
       </Show>
       <Show when={content()}>
         {(value) => (
-          <Show when={value().kind === "image"} fallback={<pre tabindex="0">{value().text}</pre>}>
-            <img
-              src={value().url}
-              alt={props.entry.name}
-              onError={() => setError(t("Image illisible."))}
-            />
-          </Show>
+          <div class="folder-content-body">
+            <Show
+              when={value().kind === "image"}
+              fallback={
+                <Show
+                  when={props.full && markdown() && formatted()}
+                  fallback={<pre tabindex="0">{value().text}</pre>}
+                >
+                  <NoteEditor
+                    value={value().text ?? ""}
+                    label={t("Contenu Markdown")}
+                    disabled
+                    viewOnly
+                    onChange={() => {}}
+                    onRead={() => {}}
+                    onUnavailable={() => {}}
+                  />
+                </Show>
+              }
+            >
+              <img
+                src={value().url}
+                alt={props.entry.name}
+                onError={() => setError(t("Image illisible."))}
+              />
+            </Show>
+          </div>
         )}
       </Show>
     </section>

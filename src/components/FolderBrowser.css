@@ -1,4 +1,5 @@
 .folder-browser {
+  position: relative;
   container-type: inline-size;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -426,11 +427,18 @@
   min-width: 0;
   min-height: 0;
 }
+.folder-content-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px;
+}
 .folder-content-view pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   margin: 0;
-  padding: 12px;
+  padding: 0;
   font-size: 0.8rem;
 }
 .folder-content-view img {
@@ -441,6 +449,8 @@
   margin: auto;
 }
 .folder-content-view.is-full {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -455,8 +465,8 @@
 .folder-content-header {
   position: sticky;
   top: 0;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
   padding: 12px;
@@ -551,4 +561,38 @@
 .folder-browser-denied {
   justify-content: flex-start;
   gap: 8px;
+}
+
+.folder-content-header > .phemios-icon-button {
+  grid-column: 3;
+  grid-row: 1;
+}
+.folder-markdown-modes {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.folder-markdown-modes [aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--surface-raised);
+}
+.folder-content-view .note-editor {
+  border: 0;
+  flex: 1;
+  overflow: visible;
+}
+.folder-content-view .note-document .ProseMirror {
+  padding: 0;
+  max-height: none;
+  overflow-wrap: anywhere;
+}
+.folder-content-view .note-document pre {
+  background: var(--surface-raised);
+}
+
+/* Expanded literal text shares the Markdown frame instead of the global code-block cap. */
+.folder-content-view.is-full .folder-content-body > pre {
+  flex: 1;
+  max-height: none;
+  overflow: visible;
 }

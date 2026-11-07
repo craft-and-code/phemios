@@ -309,7 +309,7 @@ export const ContentAndDownloads: Story = {
       expect(canvasElement.querySelector("pre")?.textContent).toContain("true_peak_db"),
     );
     await userEvent.click(c.getByRole("button", { name: "Agrandir le fichier" }));
-    expect(canvasElement.querySelector(".folder-browser-rows")).toBeNull();
+    expect(canvasElement.querySelector(".folder-browser-rows")).not.toBeVisible();
     await waitFor(() =>
       expect(canvasElement.querySelector("pre")?.textContent).toContain("true_peak_db"),
     );
@@ -409,5 +409,115 @@ export const DeniedFolder: Story = {
       expect(c.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
     }
     canvasElement.dataset.denialChecked = "passed";
+  },
+};
+
+export const MarkdownReading: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole("option", { name: /Aurora/ }));
+    await userEvent.click(await c.findByRole("option", { name: /Notes.md/ }));
+    await expect(c.getByLabelText("Aperçu de la sélection")).toHaveTextContent(
+      "# Notes de session",
+    );
+    await userEvent.click(c.getByRole("button", { name: "Agrandir l’aperçu" }));
+    const view = await c.findByRole("region", { name: "Contenu de Notes.md" });
+    await within(view).findByRole("heading", { name: "Notes de session" });
+    await expect(
+      view.querySelector("script, img[src], a[href], [contenteditable=true]"),
+    ).toBeNull();
+    await expect(c.queryByRole("searchbox")).not.toBeInTheDocument();
+    await userEvent.click(c.getByRole("button", { name: "Texte brut" }));
+    await expect(view.querySelector("pre")).toHaveTextContent("# Notes de session");
+    await expect(
+      within(view).queryByRole("heading", { name: "Notes de session" }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(c.getByRole("button", { name: "Mise en forme" }));
+    await within(view).findByRole("heading", { name: "Notes de session" });
+    const bounds = view.getBoundingClientRect();
+    const document = view.querySelector(".ProseMirror")!.getBoundingClientRect();
+    await expect(document.left - bounds.left).toBeGreaterThanOrEqual(15);
+    await expect(bounds.right - document.right).toBeGreaterThanOrEqual(15);
+    const modes = within(view).getByRole("group", { name: "Affichage Markdown" });
+    for (const button of modes.querySelectorAll("button")) {
+      await expect(button.textContent).toBe("");
+      await expect(button.querySelector("svg")).not.toBeNull();
+    }
+    const header = view.querySelector("header")!;
+    const title = header.querySelector("strong")!.getBoundingClientRect();
+    const close = within(header)
+      .getByRole("button", { name: "Fermer le fichier" })
+      .getBoundingClientRect();
+    await expect(
+      Math.abs((title.top + title.bottom) / 2 - (close.top + close.bottom) / 2),
+    ).toBeLessThan(2);
+    const controls = header.getBoundingClientRect();
+    await expect(controls.width).toBeLessThanOrEqual(view.getBoundingClientRect().width + 1);
+    await userEvent.click(c.getByRole("button", { name: "Fermer le fichier" }));
+    await c.findByRole("option", { name: /Notes.md/ });
+    canvasElement.dataset.markdownChecked = "passed";
+  },
+};
+export const MarkdownReadingNarrow: Story = {
+  ...MarkdownReading,
+  args: { narrow: true },
+};
+
+export const PreviewKeepsScrollAndHeight: Story = {
+  ...FullView,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole("option", { name: /Aurora/ }));
+    for (const name of ["analysis.json", "analysis.log", "album.m3u8", "Notes.md", "folder.jpg"]) {
+      const option = await c.findByRole("option", {
+        name: new RegExp(name.replaceAll(".", "\\.")),
+      });
+      await userEvent.click(option);
+      const list = canvasElement.querySelector<HTMLElement>(".folder-browser-list")!;
+      list.scrollTop = 80;
+      const scroll = list.scrollTop;
+      expect(scroll).toBeGreaterThan(0);
+      const bounds = canvasElement.querySelector(".folder-browser")!.getBoundingClientRect();
+      await userEvent.click(c.getByRole("button", { name: "Agrandir le fichier" }));
+      const view = await c.findByRole("region", { name: `Contenu de ${name}` });
+      const full = view.getBoundingClientRect();
+      expect(Math.abs(full.bottom - bounds.bottom)).toBeLessThan(2);
+      expect(Math.abs(full.top - bounds.top)).toBeLessThan(2);
+      expect(canvasElement.querySelector(".folder-browser-list")).toBe(list);
+      expect(list).not.toBeVisible();
+      await userEvent.click(within(view).getByRole("button", { name: "Fermer le fichier" }));
+      expect(list).toBeVisible();
+      expect(list.scrollTop).toBe(scroll);
+      expect(option).toHaveAttribute("aria-selected", "true");
+    }
+    canvasElement.dataset.previewPositionChecked = "passed";
+  },
+};
+
+export const TextFramesFillTheSameSpace: Story = {
+  ...FullView,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole("option", { name: /Aurora/ }));
+    const heights: number[] = [];
+    for (const name of ["analysis.json", "Notes.md"]) {
+      await userEvent.click(
+        await c.findByRole("option", { name: new RegExp(name.replaceAll(".", "\\.")) }),
+      );
+      await userEvent.click(c.getByRole("button", { name: "Agrandir le fichier" }));
+      const view = await c.findByRole("region", { name: `Contenu de ${name}` });
+      await waitFor(() => expect(view.querySelector(".folder-content-body")).not.toBeNull());
+      if (name.endsWith(".md"))
+        await within(view).findByRole("heading", { name: "Notes de session" });
+      const body = view.querySelector(".folder-content-body")!.getBoundingClientRect();
+      const document = view
+        .querySelector(".folder-content-body > pre, .folder-content-body > .note-editor")!
+        .getBoundingClientRect();
+      expect(Math.abs(document.height - (body.height - 32))).toBeLessThan(2);
+      heights.push(document.height);
+      await userEvent.click(within(view).getByRole("button", { name: "Fermer le fichier" }));
+    }
+    expect(Math.abs(heights[0]! - heights[1]!)).toBeLessThan(2);
+    canvasElement.dataset.textFramesChecked = "passed";
   },
 };

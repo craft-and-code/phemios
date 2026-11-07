@@ -23,9 +23,9 @@ import { listener, listenerCtx } from "@milkdown/kit/plugin/listener";
 import { history, undoCommand, redoCommand } from "@milkdown/kit/plugin/history";
 import { callCommand, replaceAll } from "@milkdown/kit/utils";
 import { markdownDraft } from "./draft";
-const documentAttributes = (readOnly: boolean): Record<string, string> => ({
+const documentAttributes = (readOnly: boolean, label: string): Record<string, string> => ({
   role: readOnly ? "document" : "textbox",
-  "aria-label": t("Notes personnelles"),
+  "aria-label": label,
   ...(readOnly ? {} : { "aria-multiline": "true" }),
 });
 export type NoteCommand =
@@ -33,6 +33,7 @@ export type NoteCommand =
 /** Markdown images and links retain their data without fetching or navigating on display. */
 const inertImage = imageSchema.extendSchema((previous) => (ctx) => ({
   ...previous(ctx),
+  attrs: { ...previous(ctx).attrs, title: { default: null, validate: "string|null" } },
   toDOM: (node) => [
     "span",
     { class: "note-media" },
@@ -50,6 +51,7 @@ export async function mountNoteEditor(
   disabled: boolean,
   publish: (value: string) => void,
   changed: () => void,
+  label = t("Notes personnelles"),
 ) {
   const draft = markdownDraft(initial, publish);
   const editor = Editor.make()
@@ -59,7 +61,7 @@ export async function mountNoteEditor(
       ctx.update(editorViewOptionsCtx, (previous) => ({
         ...previous,
         editable: () => !disabled,
-        attributes: documentAttributes(disabled),
+        attributes: documentAttributes(disabled, label),
       }));
       ctx.get(listenerCtx).markdownUpdated((_ctx, value) => {
         draft.changed(value);
@@ -68,11 +70,13 @@ export async function mountNoteEditor(
       ctx.get(listenerCtx).selectionUpdated(() => changed());
     })
     .use(
-      commonmark.filter(
-        (plugin) =>
-          !imageSchema.some((item) => item === plugin) &&
-          !linkSchema.some((item) => item === plugin),
-      ),
+      commonmark
+        .flat()
+        .filter(
+          (plugin) =>
+            !imageSchema.some((item) => item === plugin) &&
+            !linkSchema.some((item) => item === plugin),
+        ),
     )
     .use(inertImage)
     .use(inertLink)
@@ -121,7 +125,7 @@ export async function mountNoteEditor(
       editor.action((ctx) =>
         ctx
           .get(editorViewCtx)
-          .setProps({ editable: () => !readOnly, attributes: documentAttributes(readOnly) }),
+          .setProps({ editable: () => !readOnly, attributes: documentAttributes(readOnly, label) }),
       );
       if (draft.differs(value))
         draft.replace(value, () => {

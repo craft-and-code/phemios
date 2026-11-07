@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { NoteEditor } from "../../../src/components/NoteEditor";
-import { expect, within } from "storybook/test";
+import { expect, within, waitFor } from "storybook/test";
 import { controlledValue } from "../fixtures/controlled";
 const meta = {
   title: "Controls/NoteEditor",
@@ -47,3 +47,20 @@ export const Editing: Story = {
   },
 };
 export const ReadOnly: Story = { args: { disabled: true, viewOnly: true } };
+
+export const InertMedia: Story = {
+  args: {
+    disabled: true,
+    viewOnly: true,
+    value:
+      'A [link](https://example.invalid).\n\n![Portrait](https://example.invalid/image.jpg)\n\n<script>throw new Error("must not execute")</script>',
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector(".ProseMirror")).not.toBeNull());
+    expect(canvasElement.querySelector("img[src], a[href], script")).toBeNull();
+    expect(canvasElement.querySelector(".note-media")).toHaveTextContent("Portrait");
+    expect(canvasElement.querySelector("[contenteditable=true]")).toBeNull();
+    expect(within(canvasElement).queryByRole("alert")).not.toBeInTheDocument();
+    canvasElement.dataset.inertMediaChecked = "passed";
+  },
+};

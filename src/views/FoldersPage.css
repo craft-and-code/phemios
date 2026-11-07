@@ -27,12 +27,21 @@ main:has(> .folders-page) > :not(.folders-page) {
   border: 0;
   border-radius: 0;
 }
-.folders-page > .folder-browser > .folder-browser-workspace {
+.folder-browser-navigation-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.folders-page > .folder-browser > .folder-browser-navigation-view > .folder-browser-workspace {
   flex: 1;
   min-height: 0;
   height: auto;
 }
-.folders-page > .folder-browser > :not(.folder-browser-workspace) {
+.folders-page
+  > .folder-browser
+  > .folder-browser-navigation-view
+  > :not(.folder-browser-workspace) {
   flex-shrink: 0;
 }
 .folders-page > .notice,

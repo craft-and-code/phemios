@@ -29,7 +29,10 @@ const artists = [
   entry("link", "Lien vers un autre volume", "link"),
   entry("hidden", ".index", "file", "music", "music", { hidden: true, size: 420 }),
 ];
+export const demoMarkdown =
+  '# Notes de session\n\nUn texte **en gras** et *en italique*.\n\n- Premier morceau\n- Deuxième morceau\n\n> Une citation de démonstration.\n\n```json\n{"album": "Sessions"}\n```\n\n[Un lien inerte](https://example.invalid)\n\n![Image distante](https://example.invalid/image.jpg)\n\n<script>window.markdownExecuted = true</script>';
 const album = [
+  entry("markdown", "Notes.md", "file", "aurora", "music"),
   entry("01", "01 — Horizons.flac", "audio", "aurora", "music", {
     size: 43110240,
     details: {
@@ -69,11 +72,13 @@ export function demoProvider(delay = 40, longNames = false): FolderProvider {
       }
       return {
         kind: "text",
-        text: entry.name.endsWith(".json")
-          ? JSON.stringify({ album: "Sessions", status: "analysed", true_peak_db: -1.3 }, null, 2)
-          : /\.m3u8?$/i.test(entry.name)
-            ? "#EXTM3U\n#EXTINF:180,First Light\n01 First Light.flac\n"
-            : "Analysis complete.\nNo source audio was modified.\n",
+        text: /\.(md|markdown)$/i.test(entry.name)
+          ? demoMarkdown
+          : entry.name.endsWith(".json")
+            ? JSON.stringify({ album: "Sessions", status: "analysed", true_peak_db: -1.3 }, null, 2)
+            : /\.m3u8?$/i.test(entry.name)
+              ? "#EXTM3U\n#EXTINF:180,First Light\n01 First Light.flac\n"
+              : "Analysis complete.\nNo source audio was modified.\n",
       };
     },
     async list(rootId, id, cursor, signal): Promise<FolderPage> {

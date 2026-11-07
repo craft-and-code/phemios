@@ -200,3 +200,33 @@ it("previews M3U/M3U8 as inert text without opening their references", async () 
     });
   }
 });
+
+it("admits Markdown text through the same bounded content reader", async () => {
+  const text = "# Notes\n\n**Gras** <script>inert</script>";
+  for (const name of ["notes.md", "NOTES.MARKDOWN"]) {
+    const bytes = [...new TextEncoder().encode(text)];
+    const entry = {
+      id: "markdown",
+      rootId: root.id,
+      parentId: root.id,
+      name,
+      kind: "file" as const,
+    };
+    const read = vi.fn().mockResolvedValue({
+      id: entry.id,
+      name,
+      size: bytes.length,
+      offset: 0,
+      revision: "a".repeat(32),
+      bytes,
+      nextOffset: null,
+    });
+    expect(
+      await libraryFolderProvider(read, () => true).preview!(entry, new AbortController().signal),
+    ).toEqual({ kind: "text", text });
+    expect(read).toHaveBeenCalledExactlyOnceWith("/api/me/v1/folders/content", {
+      id: entry.id,
+      offset: "0",
+    });
+  }
+});

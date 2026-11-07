@@ -1,3 +1,4 @@
+import CodeXml from "lucide-solid/icons/code-xml";
 import AlarmClock from "lucide-solid/icons/alarm-clock";
 import UserRound from "lucide-solid/icons/user-round";
 import Moon from "lucide-solid/icons/moon";
@@ -134,6 +135,7 @@ const symbols = new Map<string, LucideIcon>(
     crossfade: Combine,
     "chevron-right": ChevronRight,
     book: BookOpen,
+    code: CodeXml,
     language: Languages,
     location: LocateFixed,
     alarm: AlarmClock,

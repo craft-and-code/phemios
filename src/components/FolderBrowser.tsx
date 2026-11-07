@@ -57,9 +57,18 @@ export function FolderBrowser(props: {
     [favorites, setFavorites] = createSignal<DirectoryRef[]>([]);
   const [full, setFull] = createSignal<FolderEntry>();
   let surface!: HTMLElement;
+  let returnFocus: HTMLElement | undefined;
+  const expandFile = (entry: FolderEntry | undefined) => {
+    if (!entry) return;
+    returnFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    setFull(entry);
+  };
   const closeFile = () => {
     setFull(undefined);
-    queueMicrotask(() => surface?.focus());
+    queueMicrotask(() =>
+      (returnFocus?.isConnected ? returnFocus : surface)?.focus({ preventScroll: true }),
+    );
   };
   let anchor: string | undefined;
   const visible = createMemo(() =>
@@ -116,7 +125,7 @@ export function FolderBrowser(props: {
       return;
     }
     if (entry.readable === false || entry.kind === "link") return;
-    if (canPreview(entry) && props.provider.preview) setFull(entry);
+    if (canPreview(entry) && props.provider.preview) expandFile(entry);
     else if (entry.kind === "audio") action("play", [entry]);
   }
   const canUse = () =>
@@ -145,165 +154,165 @@ export function FolderBrowser(props: {
       class="folder-browser"
       aria-label="Explorateur des dossiers de la bibliothèque"
     >
-      <Show
-        when={full()}
-        fallback={
-          <>
-            <FolderToolbar
-              state={state}
-              query={query()}
-              setQuery={setQuery}
-              multiple={multiple()}
-              setMultiple={setMultiple}
-              grid={grid()}
-              setGrid={setGrid}
-              preview={preview()}
-              setPreview={setPreview}
+      <div
+        class="folder-browser-navigation-view"
+        inert={!!full()}
+        style={{ visibility: full() ? "hidden" : undefined }}
+      >
+        <FolderToolbar
+          state={state}
+          query={query()}
+          setQuery={setQuery}
+          multiple={multiple()}
+          setMultiple={setMultiple}
+          grid={grid()}
+          setGrid={setGrid}
+          preview={preview()}
+          setPreview={setPreview}
+        />
+        <div class="folder-browser-workspace">
+          <FolderSidebar roots={props.roots} favorites={favorites()} state={state} />
+          <div class="folder-browser-main">
+            <FolderBreadcrumbs state={state} />
+            <FolderFilters
+              sort={sort()}
+              setSort={setSort}
+              reverse={reverse()}
+              setReverse={setReverse}
+              hidden={hidden()}
+              setHidden={setHidden}
+              audio={audio()}
+              setAudio={setAudio}
             />
-            <div class="folder-browser-workspace">
-              <FolderSidebar roots={props.roots} favorites={favorites()} state={state} />
-              <div class="folder-browser-main">
-                <FolderBreadcrumbs state={state} />
-                <FolderFilters
-                  sort={sort()}
-                  setSort={setSort}
-                  reverse={reverse()}
-                  setReverse={setReverse}
-                  hidden={hidden()}
-                  setHidden={setHidden}
-                  audio={audio()}
-                  setAudio={setAudio}
-                />
-                <FolderActions
-                  play={playable() && supports("play")}
-                  append={
-                    canUse() &&
-                    selection().every((e) => e.kind === "audio" || e.kind === "directory") &&
-                    supports("append")
-                  }
-                  view={
-                    !state.busy() &&
-                    selection().length === 1 &&
-                    !!props.provider.preview &&
-                    canPreview(selection()[0]!)
-                  }
-                  reveal={canUse() && supports("reveal") && selection().length === 1}
-                  favorited={favorites().some(
-                    (item) =>
-                      item.id === (selection()[0] ?? state.page()?.location)?.id &&
-                      item.rootId === (selection()[0] ?? state.page()?.location)?.rootId,
-                  )}
-                  favorite={
-                    !!state.page() &&
-                    !state.busy() &&
-                    selection().length <= 1 &&
-                    (!selection()[0] || selection()[0]?.kind === "directory")
-                  }
-                  copy={
-                    !!state.page() && !state.busy() && !!props.onAction && supports("copy-location")
-                  }
-                  onPlay={() => action("play")}
-                  onAppend={() => action("append")}
-                  onView={() => setFull(selection()[0])}
-                  onReveal={() => action("reveal")}
-                  onFavorite={favorite}
-                  onCopy={() => action("copy-location", [])}
-                />
-                <div class="folder-browser-list">
-                  <Show when={state.denied()}>
-                    {(entry) => (
-                      <div role="alert" class="folder-browser-error folder-browser-denied">
-                        <Icon name="lock" />
-                        {t(
-                          "Accès refusé au dossier « {0} ». Vérifiez ses droits d’accès, puis actualisez.",
-                          entry().name,
-                        )}
-                      </div>
+            <FolderActions
+              play={playable() && supports("play")}
+              append={
+                canUse() &&
+                selection().every((e) => e.kind === "audio" || e.kind === "directory") &&
+                supports("append")
+              }
+              view={
+                !state.busy() &&
+                selection().length === 1 &&
+                !!props.provider.preview &&
+                canPreview(selection()[0]!)
+              }
+              reveal={canUse() && supports("reveal") && selection().length === 1}
+              favorited={favorites().some(
+                (item) =>
+                  item.id === (selection()[0] ?? state.page()?.location)?.id &&
+                  item.rootId === (selection()[0] ?? state.page()?.location)?.rootId,
+              )}
+              favorite={
+                !!state.page() &&
+                !state.busy() &&
+                selection().length <= 1 &&
+                (!selection()[0] || selection()[0]?.kind === "directory")
+              }
+              copy={
+                !!state.page() && !state.busy() && !!props.onAction && supports("copy-location")
+              }
+              onPlay={() => action("play")}
+              onAppend={() => action("append")}
+              onView={() => expandFile(selection()[0])}
+              onReveal={() => action("reveal")}
+              onFavorite={favorite}
+              onCopy={() => action("copy-location", [])}
+            />
+            <div class="folder-browser-list">
+              <Show when={state.denied()}>
+                {(entry) => (
+                  <div role="alert" class="folder-browser-error folder-browser-denied">
+                    <Icon name="lock" />
+                    {t(
+                      "Accès refusé au dossier « {0} ». Vérifiez ses droits d’accès, puis actualisez.",
+                      entry().name,
                     )}
-                  </Show>
-                  <Show when={state.error()}>
-                    <div role="alert" class="folder-browser-error">
-                      {state.error()} <Button onClick={state.retry}>Réessayer</Button>
-                    </div>
-                  </Show>
-                  <Show when={state.busy()}>
-                    <div role="status" class="folder-browser-loading">
-                      Chargement… <Button onClick={state.cancel}>Annuler</Button>
-                    </div>
-                  </Show>
-                  <Show
-                    when={visible().length}
-                    fallback={
-                      <div class="folder-browser-empty">
-                        <Icon name="folder" />
-                        <p>
-                          {state.busy()
-                            ? "Lecture du dossier…"
-                            : state.page()?.entries.length
-                              ? "Aucun élément ne correspond au filtre."
-                              : state.page()
-                                ? "Ce dossier est vide."
-                                : "Choisissez une bibliothèque."}
-                        </p>
-                      </div>
-                    }
-                  >
-                    <FolderRows
-                      entries={visible()}
-                      selected={selected()}
-                      grid={grid()}
-                      busy={state.busy()}
-                      multiple={multiple()}
-                      choose={choose}
-                      open={open}
-                      all={() => setSelected(visible().map((e) => e.id))}
-                      up={state.up}
-                      canPlay={(e) =>
-                        !state.busy() &&
-                        !!props.onAction &&
-                        supports("play") &&
-                        e.kind === "audio" &&
-                        e.readable !== false
-                      }
-                      canDownload={(e) =>
-                        !state.busy() &&
-                        !!props.onAction &&
-                        supports("download") &&
-                        e.kind !== "directory" &&
-                        e.kind !== "link" &&
-                        e.readable !== false
-                      }
-                      play={(e) => action("play", [e])}
-                      download={(e) => action("download", [e])}
-                    />
-                  </Show>
-                  <Show when={state.page()?.nextCursor}>
-                    <Button disabled={state.busy()} onClick={state.more}>
-                      Charger la suite
-                    </Button>
-                  </Show>
+                  </div>
+                )}
+              </Show>
+              <Show when={state.error()}>
+                <div role="alert" class="folder-browser-error">
+                  {state.error()} <Button onClick={state.retry}>Réessayer</Button>
                 </div>
-              </div>
-              <Show when={preview()}>
-                <FolderPreview
-                  entries={selection()}
-                  provider={props.provider}
-                  scope={props.scope}
-                  onExpand={(entry) => {
-                    if (!state.busy()) setFull(entry);
-                  }}
+              </Show>
+              <Show when={state.busy()}>
+                <div role="status" class="folder-browser-loading">
+                  Chargement… <Button onClick={state.cancel}>Annuler</Button>
+                </div>
+              </Show>
+              <Show
+                when={visible().length}
+                fallback={
+                  <div class="folder-browser-empty">
+                    <Icon name="folder" />
+                    <p>
+                      {state.busy()
+                        ? "Lecture du dossier…"
+                        : state.page()?.entries.length
+                          ? "Aucun élément ne correspond au filtre."
+                          : state.page()
+                            ? "Ce dossier est vide."
+                            : "Choisissez une bibliothèque."}
+                    </p>
+                  </div>
+                }
+              >
+                <FolderRows
+                  entries={visible()}
+                  selected={selected()}
+                  grid={grid()}
+                  busy={state.busy()}
+                  multiple={multiple()}
+                  choose={choose}
+                  open={open}
+                  all={() => setSelected(visible().map((e) => e.id))}
+                  up={state.up}
+                  canPlay={(e) =>
+                    !state.busy() &&
+                    !!props.onAction &&
+                    supports("play") &&
+                    e.kind === "audio" &&
+                    e.readable !== false
+                  }
+                  canDownload={(e) =>
+                    !state.busy() &&
+                    !!props.onAction &&
+                    supports("download") &&
+                    e.kind !== "directory" &&
+                    e.kind !== "link" &&
+                    e.readable !== false
+                  }
+                  play={(e) => action("play", [e])}
+                  download={(e) => action("download", [e])}
                 />
               </Show>
+              <Show when={state.page()?.nextCursor}>
+                <Button disabled={state.busy()} onClick={state.more}>
+                  Charger la suite
+                </Button>
+              </Show>
             </div>
-            <FolderFooter
-              visible={visible().length}
-              loaded={state.page()?.entries.length ?? 0}
-              selected={selection().length}
-              more={!!state.page()?.nextCursor}
+          </div>
+          <Show when={preview()}>
+            <FolderPreview
+              entries={selection()}
+              provider={props.provider}
+              scope={props.scope}
+              onExpand={(entry) => {
+                if (!state.busy()) expandFile(entry);
+              }}
             />
-          </>
-        }
-      >
+          </Show>
+        </div>
+        <FolderFooter
+          visible={visible().length}
+          loaded={state.page()?.entries.length ?? 0}
+          selected={selection().length}
+          more={!!state.page()?.nextCursor}
+        />
+      </div>
+      <Show when={full()}>
         {(entry) => (
           <FolderContentView
             entry={entry()}
