@@ -14,3 +14,153 @@
   padding: 10px 16px;
   cursor: pointer;
 }
+
+/* Present before the application bundle; no timer or script drives the loading signal. */
+.startup-signal {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 24px;
+  background: var(--background, #111213);
+  color: var(--text, #f1f0eb);
+  font-family: var(--font-ui, system-ui, sans-serif);
+  text-align: center;
+}
+.startup-signal-content {
+  min-width: 0;
+  max-width: 100%;
+}
+.startup-signal-wave {
+  height: 42px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 22px;
+  color: var(--accent, #d8f36a);
+}
+.startup-signal-wave span {
+  display: block;
+  width: 3px;
+  height: 40px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleY(0.125);
+  animation: startup-signal-pulse 2200ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.startup-signal-wave span:nth-child(1) {
+  --signal-peak: 0.3;
+  animation-duration: 2200ms;
+  animation-delay: -300ms;
+}
+.startup-signal-wave span:nth-child(2) {
+  --signal-peak: 0.763;
+  animation-duration: 2420ms;
+  animation-delay: -453ms;
+}
+.startup-signal-wave span:nth-child(3) {
+  --signal-peak: 0.927;
+  animation-duration: 2640ms;
+  animation-delay: -606ms;
+}
+.startup-signal-wave span:nth-child(4) {
+  --signal-peak: 0.358;
+  animation-duration: 2860ms;
+  animation-delay: -759ms;
+}
+.startup-signal-wave span:nth-child(5) {
+  --signal-peak: 0.562;
+  animation-duration: 2200ms;
+  animation-delay: -912ms;
+}
+.startup-signal-wave span:nth-child(6) {
+  --signal-peak: 0.999;
+  animation-duration: 2420ms;
+  animation-delay: -1065ms;
+}
+.startup-signal-wave span:nth-child(7) {
+  --signal-peak: 0.512;
+  animation-duration: 2640ms;
+  animation-delay: -1218ms;
+}
+.startup-signal-wave span:nth-child(8) {
+  --signal-peak: 0.39;
+  animation-duration: 2860ms;
+  animation-delay: -1371ms;
+}
+.startup-signal-wave span:nth-child(9) {
+  --signal-peak: 0.956;
+  animation-duration: 2200ms;
+  animation-delay: -1524ms;
+}
+.startup-signal-wave span:nth-child(10) {
+  --signal-peak: 0.712;
+  animation-duration: 2420ms;
+  animation-delay: -1677ms;
+}
+.startup-signal-wave span:nth-child(11) {
+  --signal-peak: 0.304;
+  animation-duration: 2640ms;
+  animation-delay: -1830ms;
+}
+.startup-signal-wave span:nth-child(12) {
+  --signal-peak: 0.812;
+  animation-duration: 2860ms;
+  animation-delay: -1983ms;
+}
+.startup-signal-wave span:nth-child(13) {
+  --signal-peak: 0.892;
+  animation-duration: 2200ms;
+  animation-delay: -2136ms;
+}
+
+.startup-signal h1 {
+  margin: 0;
+  font-size: clamp(36px, 7vw, 44px);
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  animation: startup-signal-reveal 900ms ease-out;
+}
+.startup-signal p {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted, #a4a6a7);
+  animation: startup-signal-reveal 900ms ease-out;
+}
+/* Matched endpoints and offset cycles keep the loop moving without a shared rest. */
+@keyframes startup-signal-pulse {
+  0%,
+  100% {
+    transform: scaleY(calc(var(--signal-peak) * 0.35 + 0.15));
+  }
+  25% {
+    transform: scaleY(var(--signal-peak));
+  }
+  50% {
+    transform: scaleY(calc(var(--signal-peak) * 0.18 + 0.15));
+  }
+  75% {
+    transform: scaleY(calc(var(--signal-peak) * 0.7 + 0.15));
+  }
+}
+@keyframes startup-signal-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .startup-signal-wave span,
+  .startup-signal h1,
+  .startup-signal p {
+    animation: none;
+  }
+}

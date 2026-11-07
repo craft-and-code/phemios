@@ -2,6 +2,9 @@ export {};
 
 /** Load the application after installing a dependency-free failure screen. */
 let failed = false;
+function stopSignal() {
+  document.getElementById("startup-signal")?.remove();
+}
 function fail(error: unknown) {
   console.error("Phémios startup failed", error);
   if (failed) return;
@@ -9,6 +12,7 @@ function fail(error: unknown) {
     .then(({ recordDiagnostic }) => recordDiagnostic("frontend_error"))
     .catch(() => {});
   failed = true;
+  stopSignal();
   const detail =
     error instanceof Error
       ? `${error.name}: ${error.message}\n${error.stack ?? ""}`
@@ -37,6 +41,7 @@ function onRejection(event: PromiseRejectionEvent) {
 window.addEventListener("error", onError);
 window.addEventListener("unhandledrejection", onRejection);
 void import("./main").catch(fail).finally(() => {
+  stopSignal();
   window.removeEventListener("error", onError);
   window.removeEventListener("unhandledrejection", onRejection);
 });

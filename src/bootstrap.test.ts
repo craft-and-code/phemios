@@ -13,10 +13,17 @@ function environment() {
       this.children.push(...children);
     },
   };
+  let removed = false;
+  const signal = {
+    remove: vi.fn(() => {
+      removed = true;
+    }),
+  };
   const listeners = new Map<string, unknown>();
   const reload = vi.fn();
   vi.stubGlobal("document", {
-    getElementById: () => root,
+    getElementById: (id: string) =>
+      id === "root" ? root : id === "startup-signal" && !removed ? signal : null,
     querySelector: () => null,
     createElement: (tag: string) => ({
       tag,
@@ -32,7 +39,7 @@ function environment() {
   });
   vi.stubGlobal("location", { reload });
   vi.spyOn(console, "error").mockImplementation(() => {});
-  return { root, listeners, reload };
+  return { root, listeners, reload, signal };
 }
 
 afterEach(() => {
@@ -43,13 +50,14 @@ afterEach(() => {
 });
 
 it("replaces a failed module import with an error and a working reload action", async () => {
-  const { root, listeners, reload } = environment();
+  const { root, listeners, reload, signal } = environment();
   vi.doMock("./main", () => {
     throw new Error("Import failed: <img src=x onerror=alert(1)>");
   });
   await import("./bootstrap");
   await vi.waitFor(() => expect(root.children).toHaveLength(4));
   expect(root.className).toBe("startup-failure");
+  expect(signal.remove).toHaveBeenCalledOnce();
   expect(root.children[2]?.textContent).toContain("Error:");
   root.children[3]?.onclick?.();
   expect(reload).toHaveBeenCalledOnce();
@@ -57,13 +65,14 @@ it("replaces a failed module import with an error and a working reload action", 
 });
 
 it("leaves a successful application intact and retires startup-only listeners", async () => {
-  const { root, listeners } = environment();
+  const { root, listeners, signal } = environment();
   root.children.push({ tag: "main", textContent: "Mounted application" });
   vi.doMock("./main", () => ({}));
   await import("./bootstrap");
   await vi.waitFor(() => expect(listeners.size).toBe(0));
   expect(root.children).toEqual([{ tag: "main", textContent: "Mounted application" }]);
   expect(root.className).toBe("");
+  expect(signal.remove).toHaveBeenCalledOnce();
 });
 
 it("renders early global errors as plain text and keeps the first failure", async () => {
@@ -79,4 +88,22 @@ it("renders early global errors as plain text and keeps the first failure", asyn
   expect(root.children[2]?.textContent).toContain("<img src=x onerror=alert(1)>");
   expect(root.children[2]?.textContent).not.toContain("Later failure");
   await vi.waitFor(() => expect(listeners.size).toBe(0));
+});
+
+it("retains the signal only while the application module is actually pending", async () => {
+  const { signal, listeners } = environment();
+  let finish: ((value: object) => void) | undefined;
+  vi.doMock(
+    "./main",
+    () =>
+      new Promise<object>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  await import("./bootstrap");
+  await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+  expect(signal.remove).not.toHaveBeenCalled();
+  finish!({});
+  await vi.waitFor(() => expect(signal.remove).toHaveBeenCalledOnce());
+  expect(listeners.size).toBe(0);
 });
