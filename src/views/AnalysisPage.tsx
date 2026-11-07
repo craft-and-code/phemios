@@ -1,6 +1,7 @@
 import { useViewSession } from "../navigation/ViewSession";
 import { createToolPreferences } from "../library/tool-preferences";
 import { AnalysisImport } from "../components/AnalysisImport";
+import { SaveAnalysisImport } from "../components/SaveAnalysisImport";
 import { AnalysisDocument } from "../analysis-report/AnalysisDocument";
 import { locale } from "../i18n";
 import { Pagination } from "../components/Pagination";
@@ -121,6 +122,16 @@ export function AnalysisPage(props: { query: string }) {
               }}
               onError={(message) => setNotice({ message, failure: true })}
             />
+            <Show when={!imported() && library.session()} keyed>
+              {(owner) => (
+                <SaveAnalysisImport
+                  owner={owner}
+                  source={library.source()}
+                  current={() => library.session() === owner}
+                  onSaved={() => void read.refetchAfterWrite()}
+                />
+              )}
+            </Show>
             <Show when={!imported()}>
               <RefreshButton
                 identity={library.session()}

@@ -3,11 +3,16 @@ import { ActionButton } from "./ActionButton";
 import { parseAnalysisDocument, ANALYSIS_IMPORT_BYTES } from "../analysis-report/model";
 import { t } from "../i18n";
 /** Native-independent admission surface, shared by the App and real browser import scenarios. */
-export function AnalysisImportView(props: {
-  select?: (() => Promise<string | null>) | undefined;
-  onImport: (files: unknown[]) => void;
-  onError: (message: string) => void;
-}) {
+export function AnalysisImportView(
+  props: {
+    select?: (() => Promise<string | null>) | undefined;
+    label?: string;
+    onError: (message: string) => void;
+  } & (
+    | { onImport: (files: unknown[], document: string) => void | Promise<void> }
+    | { onDocument: (document: string) => void | Promise<void> }
+  ),
+) {
   const [busy, setBusy] = createSignal(false);
   let input!: HTMLInputElement,
     disposed = false;
@@ -20,8 +25,11 @@ export function AnalysisImportView(props: {
     try {
       const document = await read();
       if (disposed || document === null) return;
-      const files = parseAnalysisDocument(document);
-      props.onImport(files);
+      if ("onDocument" in props) {
+        await props.onDocument(document);
+      } else {
+        await props.onImport(parseAnalysisDocument(document), document);
+      }
     } catch (error) {
       if (!disposed) props.onError(t(error instanceof Error ? error.message : String(error)));
     } finally {
@@ -38,7 +46,7 @@ export function AnalysisImportView(props: {
           else input.click();
         }}
       >
-        {t("Importer une analyse")}
+        {props.label ?? t("Importer une analyse")}
       </ActionButton>
       <input
         ref={(element) => {

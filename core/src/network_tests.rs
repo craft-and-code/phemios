@@ -1032,9 +1032,12 @@ fn music_entity_cards_are_admitted_read_only() {
 }
 
 #[test]
-fn subsonic_routes_only_admit_their_explicit_methods() {
+fn credit_audit_and_subsonic_routes_only_admit_their_explicit_methods() {
     let path = "/api/admin/v1/accounts/listener/subsonic";
     let key = format!("{path}/{}", "a".repeat(64));
+    assert!(allowed("GET", "/api/v1/credit-audit"));
+    assert!(!allowed("POST", "/api/v1/credit-audit"));
+    assert!(allowed("POST", "/api/admin/v1/analysis/import"));
     assert!(allowed("GET", path));
     assert!(allowed("POST", path));
     assert!(allowed("DELETE", &key));

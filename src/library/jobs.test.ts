@@ -41,11 +41,15 @@ it("retains release and task kind while polling server completion", async () => 
     status: "completed",
     result: { exit_code: 0 },
   });
-  expect(request).toHaveBeenNthCalledWith(1, "/api/admin/v1/analyze", {}, "POST", {
-    release: "release:one",
-    force: false,
-    threads: 2,
-  });
+  expect(request).toHaveBeenNthCalledWith(
+    1,
+    "/api/admin/v1/analyze",
+    {},
+    "POST",
+    { release: "release:one", force: false, threads: 2 },
+    "server",
+    undefined,
+  );
   expect(vi.getTimerCount()).toBe(0);
 });
 it("limits explicitly started active tasks and does not silently start a fifth", async () => {

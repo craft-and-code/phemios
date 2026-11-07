@@ -2,11 +2,12 @@ import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { Feedback } from "./Feedback";
 import { activeReleaseJob } from "../library/jobs";
 import { t } from "../i18n";
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show, type JSX } from "solid-js";
 import { useLibrary } from "../library/context";
 /** Explicit launch, force option and cancellable server status. */
 export function JobControls(props: {
   release: string;
+  reportImport?: JSX.Element;
   coverage?: { tracks: number; current: number; spectra: number } | undefined;
 }) {
   const library = useLibrary(),
@@ -56,6 +57,9 @@ export function JobControls(props: {
         >
           {t("Générer les spectres")}{" "}
         </button>
+        <Show when={props.reportImport}>
+          <div class="job-report-import">{props.reportImport}</div>
+        </Show>
       </div>
       <Show when={busy() || (active() && active()?.kind !== "check")}>
         <p class="job-activity" role="status">

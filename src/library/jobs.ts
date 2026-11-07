@@ -336,14 +336,37 @@ export function createJobs(
       track(result, kind, source, release);
       return result.task_id;
     }
+    const exact = kind === "analyze" && release.startsWith("track:");
+    if (exact) {
+      if (identity?.account.role !== "admin")
+        throw new Error(t("Droits administrateur nécessaires."));
+      const status = await requestAede<{ capabilities?: string[] }>(
+        "/api/v1/status",
+        {},
+        "GET",
+        null,
+        source,
+        identity,
+      );
+      if (!context.current()) throw new Error(t("Session invalide."));
+      if (!status.capabilities?.includes("track_analysis_v1"))
+        throw new Error(t("Mettez à jour puis redémarrez Aède pour analyser cette piste."));
+    }
     const result = await requestAede<{ task_id: number; status: "queued" }>(
       `/api/admin/v1/${kind}`,
       {},
       "POST",
-      kind === "lyrics" ? { track: release } : { release, force, threads: 2 },
+      kind === "lyrics"
+        ? { track: release }
+        : exact
+          ? { track: release, force, threads: 2 }
+          : { release, force, threads: 2 },
+      source,
+      identity,
     );
     if (!context.current()) throw new Error(t("Session invalide."));
-    track(result, kind, source, release);
+    if (exact) track({ ...result, reference: release }, kind, source);
+    else track(result, kind, source, release);
     return result.task_id;
   }
   /** Extract shared audio facts explicitly; retain work across navigation and refuse duplicate submissions. */

@@ -35,11 +35,14 @@ export function TrackResults(props: {
   expanded?: boolean;
   origin?: boolean;
   integrity?: IntegrityResult | undefined;
+  missingAnalysis?: () => JSX.Element;
 }) {
   const library = useLibrary(),
     id = createUniqueId(),
     [analysis, setAnalysis] = createSignal(
-      !!props.expanded && (props.track.analysis_available ?? props.track.analyses.length > 0),
+      !!props.expanded &&
+        ((props.track.analysis_available ?? props.track.analyses.length > 0) ||
+          !!props.missingAnalysis),
     ),
     [spectrum, setSpectrum] = createSignal(!!props.expanded && props.track.spectrum_available);
   const [downloadStatus, setDownloadStatus] = createSignal(""),
@@ -66,7 +69,10 @@ export function TrackResults(props: {
   };
   const duration = () => props.track.duration_ms;
   const detailRead = createCatalogDetail(
-    () => (analysis() && !props.track.analyses.length ? props.track.reference : false),
+    () =>
+      analysis() && !props.missingAnalysis && !props.track.analyses.length
+        ? props.track.reference
+        : false,
     () => library.sessionFor(props.track.reference),
     async (reference, owner) => {
       const row = await requestAede<Track>(
@@ -193,6 +199,9 @@ export function TrackResults(props: {
           </Show>
           <Show when={!detailRead.loading() && !detailRead.error() && !values().length}>
             <p class="muted">{t("Aucune analyse conservée pour ce titre.")}</p>
+          </Show>
+          <Show when={!detailRead.loading() && !detailRead.error() && !values().length}>
+            {props.missingAnalysis?.()}
           </Show>
           <For each={values()}>
             {(value) => (

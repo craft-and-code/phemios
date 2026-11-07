@@ -487,6 +487,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/admin/v1/contributor-portrait"
                     | "/api/admin/v1/check"
                     | "/api/admin/v1/analyze"
+                    | "/api/admin/v1/analysis/import"
                     | "/api/admin/v1/generate"
                     | "/api/admin/v1/spectrum"
                     | "/api/me/v1/m3u"

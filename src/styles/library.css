@@ -236,7 +236,7 @@
 .biography p {
   color: #c0c5c1;
 }
-.page:is(.album-page, .credit-audit-page) {
+.page:is(.album-page, .track-page, .credit-audit-page) {
   max-inline-size: calc(var(--detail-panel-width) + 2 * var(--page-inline-padding));
 }
 .album-hero {
@@ -259,6 +259,31 @@
 }
 .album-hero .relations-entry {
   margin-inline-start: auto;
+}
+.track-hero-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--control-gap) 24px;
+}
+.track-hero-summary {
+  flex: 1 1 230px;
+  min-inline-size: 0;
+}
+.track-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--control-gap);
+}
+.track-detail-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--control-gap);
+  margin-inline-start: auto;
+  max-inline-size: 100%;
+  text-align: end;
 }
 .album-hero p:not(.eyebrow) {
   color: var(--muted);
@@ -834,11 +859,38 @@ pre {
 .track-analysis .analysis-charts {
   margin-top: 12px;
 }
+.album-tracks {
+  margin-block-start: 28px;
+}
 .album-analysis-jobs {
+  display: grid;
+  gap: 12px;
   margin-top: 28px;
 }
+.album-analysis-jobs > .section-heading {
+  margin: 0;
+  gap: 12px;
+}
+.album-analysis-jobs .detail-export-actions {
+  flex-wrap: wrap;
+}
+.album-analysis-jobs .analysis-download {
+  display: flex;
+  align-items: center;
+}
 .album-analysis-jobs .job-controls {
-  margin-bottom: 0;
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.album-analysis-jobs .job-controls :is(.job-actions, .job-force, .job-activity) {
+  margin: 0;
+}
+.album-analysis-jobs .job-report-import {
+  margin-inline-start: auto;
+}
+.album-analysis-jobs .job-controls > [aria-live]:empty {
+  display: none;
 }
 :is(.album-tracks, .album-analysis-jobs) > .section-heading {
   flex-wrap: wrap;

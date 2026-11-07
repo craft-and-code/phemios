@@ -26,12 +26,14 @@ import { AnnotationPanel } from "../components/AnnotationPanel";
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
 import { TrackResults } from "../components/TrackResults";
 import { AnalysisDownload } from "../components/AnalysisDownload";
+import { SaveAnalysisImport } from "../components/SaveAnalysisImport";
 import { CoverPreview } from "../components/CoverPreview";
 import { CatalogueProvenance } from "../components/CatalogueEvidence";
 import { Artwork } from "../components/Artwork";
 import { JobControls } from "../components/JobControls";
 import { M3UExport } from "../components/M3UExport";
 import { useLibrary } from "../library/context";
+import { isNative } from "../platform/desktop";
 import { readAlbumDetail } from "../library/album-metadata";
 import { albumTrackDetails, discGroups } from "../library/album-tracks";
 import type { Album } from "../library/types";
@@ -63,6 +65,17 @@ export function AlbumPage(props: {
     (reference, owner) => supportsAlbumVisibility(reference, owner),
   );
   const tracks = () => trackRead.current()?.tracks;
+  const analysisScope = createMemo(() => ({
+    reference: props.album.reference,
+    owner: library.sessionFor(props.album.reference),
+  }));
+  const [analysisStatus, setAnalysisStatus] = createSignal({
+    scope: analysisScope(),
+    message: "",
+    failed: false,
+  });
+  const reportStatus = (message: string, failed: boolean) =>
+    setAnalysisStatus({ scope: analysisScope(), message, failed });
   const lyrics = library.albumLyrics;
   createEffect(() => {
     const rows = tracks();
@@ -339,11 +352,30 @@ export function AlbumPage(props: {
               reference={props.album.reference}
               album
               available={!!tracks()?.length && tracks()!.every((track) => track.analysis_available)}
+              onStatus={reportStatus}
             />
           </div>
         </div>
         <JobControls
           release={props.album.reference}
+          reportImport={
+            <Show
+              when={
+                isNative() && analysisScope().owner?.account.role === "admin" && analysisScope()
+              }
+              keyed
+            >
+              {(scope) => (
+                <SaveAnalysisImport
+                  source={referenceSource(scope.reference)}
+                  owner={scope.owner!}
+                  current={() => analysisScope() === scope}
+                  onStatus={reportStatus}
+                  onSaved={() => void trackRead.refetchAfterWrite()}
+                />
+              )}
+            </Show>
+          }
           coverage={
             tracks()
               ? {
@@ -353,6 +385,11 @@ export function AlbumPage(props: {
                 }
               : undefined
           }
+        />
+        <Feedback
+          message={analysisStatus().scope === analysisScope() ? analysisStatus().message : ""}
+          error={analysisStatus().failed}
+          onClose={() => reportStatus("", false)}
         />
       </section>
       <CatalogueProvenance reference={props.album.reference} />

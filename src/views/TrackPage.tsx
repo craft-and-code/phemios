@@ -1,3 +1,5 @@
+import { Icon } from "../components/Icon";
+import { TrackAnalysisActions } from "../components/TrackAnalysisActions";
 import { RelationsEntry } from "../components/RelationsEntry";
 import { musicEntityLink } from "../library/music-entity";
 import { TrackVersionsView } from "../components/CatalogueRelations";
@@ -47,6 +49,8 @@ export function TrackPage(props: {
     (reference, owner, admission) => albumTracks(reference, { owner, current: admission.current }),
   );
   const siblings = siblingRead.current;
+  const position = () =>
+    siblings()?.findIndex((track) => track.reference === props.reference) ?? -1;
   const format = (v: number | null, unit: string) =>
     v === null ? t("Non renseigné") : `${v.toLocaleString(locale())} ${unit}`;
   return (
@@ -54,13 +58,13 @@ export function TrackPage(props: {
       <Show when={!library.sessionFor(props.reference)}>
         <p class="notice">{t("Connectez Aède pour consulter ce titre.")}</p>
       </Show>
-      <Show when={detailRead.loading()}>
+      <Show when={detailRead.loading() && !detail()}>
         <PageLoader label={t("Chargement du titre…")} />
       </Show>
       <Show when={detailRead.error()}>
         <Feedback error persistent message={String(detailRead.error())} />
       </Show>
-      <Show when={!detailRead.loading() && !detailRead.error() && detail()}>
+      <Show when={!detailRead.error() && detail()}>
         {(row) => (
           <>
             <div class="album-hero">
@@ -95,75 +99,90 @@ export function TrackPage(props: {
                   </div>
                 )}
               </Show>
-              <div class="detail-hero-text">
-                <p class="eyebrow">{t("PISTE")}</p>
-                <div class="detail-title">
-                  <h1>{row().title}</h1>
-                  <RelationsEntry reference={props.reference} />
-                  <SourceBadge reference={props.reference} />
+              <div class="detail-hero-text track-hero-text">
+                <div class="track-hero-summary">
+                  <p class="eyebrow">{t("PISTE")}</p>
+                  <div class="detail-title">
+                    <h1>{row().title}</h1>
+                    <SourceBadge reference={props.reference} />
+                  </div>
+                  <Show when={album()} fallback={<p>{t("Sans album")}</p>}>
+                    {(a) => (
+                      <p>
+                        <a href={`#/album/${encodeURIComponent(a().reference)}`}>{a().title}</a>{" "}
+                        <Show when={hasMultipleDiscs(siblings() ?? [])}>
+                          {t("· CD")} {row().disc_no ?? "?"}{" "}
+                        </Show>
+                        {t("· Piste")} {row().track_no ?? "?"}
+                      </p>
+                    )}
+                  </Show>
+                  <Show when={siblingRead.error()}>
+                    <small role="alert">
+                      {t("Pistes indisponibles :")} {String(siblingRead.error())}
+                    </small>
+                  </Show>
+                  <div class="track-navigation">
+                    <CoverPlay
+                      detail
+                      append="badge"
+                      reference={props.reference}
+                      title={row().title}
+                      label={t("Lire uniquement ce titre")}
+                    />
+                    <Show when={position() >= 0 && (siblings()?.length ?? 0) > 1}>
+                      <For
+                        each={[
+                          { step: -1, icon: "previous", label: "Piste précédente" },
+                          { step: 1, icon: "next", label: "Piste suivante" },
+                        ]}
+                      >
+                        {(direction) => (
+                          <Show
+                            when={siblings()?.[position() + direction.step]}
+                            fallback={
+                              <button
+                                type="button"
+                                class="icon-button quiet"
+                                aria-label={t(direction.label)}
+                                disabled
+                              >
+                                <Icon name={direction.icon} />
+                              </button>
+                            }
+                          >
+                            {(track) => (
+                              <a
+                                class="icon-button quiet"
+                                href={musicEntityLink(track().reference)}
+                                aria-label={t(direction.label)}
+                                title={track().title}
+                              >
+                                <Icon name={direction.icon} />
+                              </a>
+                            )}
+                          </Show>
+                        )}
+                      </For>
+                    </Show>
+                  </div>
                 </div>
-                <Show when={album()} fallback={<p>{t("Sans album")}</p>}>
-                  {(a) => (
-                    <p>
-                      <a href={`#/album/${encodeURIComponent(a().reference)}`}>{a().title}</a>{" "}
-                      <Show when={hasMultipleDiscs(siblings() ?? [])}>
-                        {t("· CD")} {row().disc_no ?? "?"}{" "}
-                      </Show>
-                      {t("· Piste")} {row().track_no ?? "?"}
-                    </p>
-                  )}
-                </Show>
-                <Show when={siblingRead.error()}>
-                  <small role="alert">
-                    {t("Pistes indisponibles :")} {String(siblingRead.error())}
-                  </small>
-                </Show>
-                <CoverPlay
-                  detail
-                  append="badge"
-                  reference={props.reference}
-                  title={row().title}
-                  label={t("Lire uniquement ce titre")}
-                />
+                <div class="track-detail-links">
+                  <RelationsEntry reference={props.reference} />
+                  <Show when={row().recording}>
+                    {(ref) => (
+                      <a
+                        class="metadata-link"
+                        href={`${musicEntityLink(ref())}?${new URLSearchParams({ track: props.reference })}`}
+                      >
+                        {t("Ouvrir la fiche Enregistrement")}
+                      </a>
+                    )}
+                  </Show>
+                </div>
               </div>
             </div>
             <AnnotationPanel reference={props.reference} kind="track" />
-            <section>
-              <h2>{t("Crédits")}</h2>
-              <CreditEnrichment
-                reference={props.reference}
-                disabled={row().credit_status === "unidentified"}
-                onSettled={() => void detailRead.refetch()}
-              />
-              <TrackCreditsView
-                credits={row().credits}
-                externalCredits={row().external_credits}
-                creditStatus={row().credit_status}
-              />
-            </section>
-            <Show when={row().recording}>
-              {(ref) => (
-                <p>
-                  <a class="metadata-link" href={musicEntityLink(ref())}>
-                    {t("Ouvrir la fiche Enregistrement")}
-                  </a>
-                </p>
-              )}
-            </Show>
-            <Show when={row().track_versions}>
-              {(versions) => <TrackVersionsView versions={versions()} />}
-            </Show>
-            <section>
-              <h2>{t("Lecture et résultats enregistrés")}</h2>
-              <ol class="track-list">
-                <TrackResults
-                  track={row()}
-                  expanded
-                  number={row().track_no ?? 1}
-                  onPlay={() => void library.player.startReference(props.reference)}
-                />
-              </ol>
-            </section>
             <section class="track-file-details">
               <h2>{t("Fichier et format")}</h2>
               <dl class="track-facts">
@@ -203,6 +222,23 @@ export function TrackPage(props: {
                 <p class="track-path">{row().path}</p>
               </Show>
             </section>
+            <section>
+              <h2>{t("Lecture et résultats enregistrés")}</h2>
+              <ol class="track-list">
+                <TrackResults
+                  track={row()}
+                  expanded
+                  missingAnalysis={() => (
+                    <TrackAnalysisActions
+                      reference={props.reference}
+                      onSaved={() => void detailRead.refetchAfterWrite()}
+                    />
+                  )}
+                  number={row().track_no ?? 1}
+                  onPlay={() => void library.player.startReference(props.reference)}
+                />
+              </ol>
+            </section>
             <Show
               when={Object.values(row().tags).some((values) =>
                 values.some((value) => value.trim()),
@@ -239,6 +275,26 @@ export function TrackPage(props: {
                   </For>
                 </dl>
               </section>
+            </Show>
+            <Show
+              when={!row().recording && (row().credits.length || row().external_credits?.length)}
+            >
+              <section>
+                <h2>{t("Crédits")}</h2>
+                <CreditEnrichment
+                  reference={props.reference}
+                  disabled={row().credit_status === "unidentified"}
+                  onSettled={() => void detailRead.refetch()}
+                />
+                <TrackCreditsView
+                  credits={row().credits}
+                  externalCredits={row().external_credits}
+                  creditStatus={row().credit_status}
+                />
+              </section>
+            </Show>
+            <Show when={row().track_versions}>
+              {(versions) => <TrackVersionsView versions={versions()} />}
             </Show>
             <Show when={row().acoustic_identity}>
               {(identity) => <TrackIdentification identity={identity()} />}

@@ -1,4 +1,4 @@
-//! Explicit read-only JSON admission. Imported audio paths are never followed or sent to Aède.
+//! Read the selected JSON document without opening any media paths it contains.
 use crate::aede::{blocking, bridge};
 use std::io::Read;
 use std::path::Path;
