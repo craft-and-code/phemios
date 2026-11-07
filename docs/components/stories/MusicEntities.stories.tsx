@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal } from "solid-js";
 import { expect, userEvent, within } from "storybook/test";
 import { MusicEntityView } from "../../../src/components/MusicEntityView";
+import { CreditJobProgress } from "../../../src/components/CreditJobProgress";
+import type { Job } from "../../../src/library/jobs";
 import { CollectionCreateView } from "../../../src/components/CollectionCreateView";
 import { ContributorPortraitView } from "../../../src/components/ContributorPortraitView";
 import { AlbumEditionCard } from "../../../src/components/AlbumEditionCard";
@@ -307,5 +309,94 @@ export const MemberParticipations: Story = {
 };
 export const MemberParticipationsNarrow: Story = {
   ...MemberParticipations,
+  decorators: Narrow.decorators ?? [],
+};
+
+export const RecordingCredits: Story = {
+  render: () => {
+    const [job, setJob] = createSignal<Job>();
+    const track = "track:session";
+    return (
+      <MusicEntityView
+        kind="recording"
+        entity={{
+          reference: "recording:session",
+          title: "Session",
+          mbid: null,
+          isrc: "GB-ABC-23-12345",
+          groups: [],
+        }}
+        recordingCredits={{
+          reference: track,
+          title: "Première édition",
+          credits: [{ reference: "artist:camille", name: "Camille", role: "main", source: "tags" }],
+          external_credits: [
+            {
+              reference: null,
+              artist_mbid: "22222222-2222-4222-8222-222222222222",
+              name: "Morgan",
+              role: "composer",
+              source: "musicbrainz",
+              fetched_at: 1700000000,
+              role_id: null,
+              relation_id: null,
+              work: { mbid: "33333333-3333-4333-8333-333333333333", title: "Suite" },
+            },
+          ],
+        }}
+        creditAction={
+          <CreditJobProgress
+            job={job()}
+            onStart={() =>
+              setJob({
+                task_id: 1,
+                reference: track,
+                status: "running",
+                progress: {
+                  phase: "credits",
+                  done: 1,
+                  total: 2,
+                  analyzed: 1,
+                  reused: 0,
+                  failed: 0,
+                },
+              })
+            }
+            onCancel={() => setJob({ task_id: 1, reference: track, status: "cancelled" })}
+          />
+        }
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const action = c.getByRole("button", { name: "Récupérer les crédits" });
+    const isrc = c.getByRole("link", { name: "GB-ABC-23-12345" });
+    expect(new URL(isrc.getAttribute("href")!).searchParams.get("query")).toBe("isrc:GBABC2312345");
+    expect(isrc).toHaveAttribute("target", "_blank");
+    expect(action.closest("section")?.querySelector("h2")).toHaveTextContent("Crédits");
+    expect(c.getByRole("link", { name: "Première édition" })).toHaveAttribute(
+      "href",
+      "#/track/track%3Asession",
+    );
+    expect(c.getByText("Œuvre : Suite")).toBeVisible();
+    await userEvent.click(c.getByText("Vérifier les crédits locaux"));
+    expect(c.getByRole("link", { name: "Camille" })).toBeVisible();
+    await userEvent.click(action);
+    expect(c.getByRole("progressbar", { name: "Progression des crédits" })).toHaveAttribute(
+      "value",
+      "1",
+    );
+    await userEvent.click(c.getByRole("button", { name: "Annuler la recherche" }));
+    expect(
+      c.getByText("Recherche annulée. Les résultats enregistrés sont conservés."),
+    ).toBeVisible();
+    expect(c.getByText("Œuvre : Suite")).toBeVisible();
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    canvasElement.dataset.recordingCreditsChecked = "passed";
+  },
+};
+export const RecordingCreditsNarrow: Story = {
+  ...RecordingCredits,
   decorators: Narrow.decorators ?? [],
 };

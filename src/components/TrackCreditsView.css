@@ -71,7 +71,7 @@
   color: var(--accent);
   font-size: 0.8rem;
 }
-.credit-poster .track-credit-work {
+.credit-poster .track-credit-list > li > small {
   flex-basis: 100%;
 }
 .credit-local {
@@ -96,7 +96,8 @@
 }
 .credit-job-progress {
   display: grid;
-  gap: 4px;
+  gap: 1px;
+  line-height: 1.2;
   min-width: 0;
   color: var(--muted);
 }

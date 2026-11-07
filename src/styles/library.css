@@ -176,7 +176,9 @@
   margin: 24px 0;
 }
 .choices [aria-pressed="true"],
-.choices [aria-pressed="true"]:hover:not(:disabled) {
+.choices [aria-pressed="true"]:hover:not(:disabled),
+.doctor-views [aria-current="page"],
+.doctor-views [aria-current="page"]:hover {
   background: var(--accent);
   color: #161913;
   border-color: var(--accent);
@@ -234,7 +236,7 @@
 .biography p {
   color: #c0c5c1;
 }
-.page.album-page {
+.page:is(.album-page, .credit-audit-page) {
   max-inline-size: calc(var(--detail-panel-width) + 2 * var(--page-inline-padding));
 }
 .album-hero {

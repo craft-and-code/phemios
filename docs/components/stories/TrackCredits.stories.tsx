@@ -70,7 +70,15 @@ export const Enriched: Story = {
         "https://musicbrainz.org/artist/33333333-3333-4333-8333-333333333333",
       ]),
     );
-    for (const link of sources) expect(link).toHaveAttribute("target", "_blank");
+    for (const link of sources) {
+      expect(link).toHaveAttribute("target", "_blank");
+      const source = link.closest("small")!;
+      const row = source.closest("li")!;
+      const preceding = [...row.children].filter((child) => child !== source);
+      expect(source.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        Math.max(...preceding.map((child) => child.getBoundingClientRect().bottom)) - 1,
+      );
+    }
     expect(c.getByText(/Une composition aux horizons lointains/)).toBeVisible();
     expect(c.queryByRole("link", { name: "Une composition aux horizons lointains" })).toBeNull();
     expect(c.getByRole("heading", { name: "Interprétation" })).toBeVisible();

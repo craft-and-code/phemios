@@ -36,16 +36,6 @@ function CreditRow(props: { credit: TrackCredit | ExternalTrackCredit }) {
         </Show>
       </strong>
       <span class="track-credit-role">{trackCreditDescription(props.credit)}</span>
-      <small>
-        {t("Source :")}{" "}
-        <Show when={sourceUrl()} fallback={source()}>
-          {(url) => (
-            <a href={url()} target="_blank" rel="noreferrer">
-              {source()}
-            </a>
-          )}
-        </Show>
-      </small>
       <Show when={work()}>
         {(composition) => (
           <small class="track-credit-work">
@@ -61,6 +51,16 @@ function CreditRow(props: { credit: TrackCredit | ExternalTrackCredit }) {
           </small>
         )}
       </Show>
+      <small>
+        {t("Source :")}{" "}
+        <Show when={sourceUrl()} fallback={source()}>
+          {(url) => (
+            <a href={url()} target="_blank" rel="noreferrer">
+              {source()}
+            </a>
+          )}
+        </Show>
+      </small>
     </li>
   );
 }

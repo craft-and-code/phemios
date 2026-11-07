@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, userEvent, within } from "storybook/test";
-import { AlbumCreditCoverage } from "../../../src/components/AlbumCreditCoverage";
+import { expect, within } from "storybook/test";
 import { AlbumEditionDetails } from "../../../src/components/AlbumEditionDetails";
 import type { AlbumEdition } from "../../../src/library/album-edition";
 import type { ExternalTrackCredit } from "../../../src/library/track-detail";
@@ -44,31 +43,15 @@ const edition: AlbumEdition = {
     person("photography", "Noa Vidal"),
   ],
 };
-function Example(props: { localOnly?: boolean; coverage?: boolean; singleCredit?: boolean }) {
+function Example(props: { localOnly?: boolean; singleCredit?: boolean }) {
   const reference = "release:story-album";
   const detail = () => ({
     reference,
     edition: props.localOnly
       ? { ...edition, external_credits: [], credit_status: "waiting" }
-      : props.coverage
-        ? {
-            ...edition,
-            credit_coverage: {
-              recordings: {
-                total: 8,
-                credited: 3,
-                empty: 2,
-                waiting: 1,
-                untrusted: 1,
-                unidentified: 1,
-              },
-              edition_status: "waiting",
-              manual_edition_credits: 2,
-            },
-          }
-        : props.singleCredit
-          ? { ...edition, external_credits: edition.external_credits?.slice(0, 1) ?? [] }
-          : edition,
+      : props.singleCredit
+        ? { ...edition, external_credits: edition.external_credits?.slice(0, 1) ?? [] }
+        : edition,
   });
   return (
     <main class="page">
@@ -79,7 +62,6 @@ function Example(props: { localOnly?: boolean; coverage?: boolean; singleCredit?
         onYear={() => {}}
         detail={detail()}
       />
-      <AlbumCreditCoverage reference={reference} detail={detail()} />
     </main>
   );
 }
@@ -148,24 +130,5 @@ export const NoEnrichedCredits: Story = {
     expect(canvas.getByText("1981-07")).toBeVisible();
     expect(canvasElement.querySelector(".credit-poster")).toBeNull();
     canvasElement.dataset.editionChecked = "passed";
-  },
-};
-
-export const CreditCoverage: Story = {
-  args: { coverage: true },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const summary = canvas.getByText("Couverture des crédits · 3 sur 8 avec crédits");
-    const titleRange = canvasElement.ownerDocument.createRange();
-    titleRange.selectNodeContents(summary);
-    expect(
-      titleRange.getBoundingClientRect().left - summary.getBoundingClientRect().left,
-    ).toBeGreaterThan(14);
-    await userEvent.click(summary);
-    expect(canvas.getByText("Enregistrements distincts")).toBeVisible();
-    expect(canvas.getByText("Recherche terminée sans crédit · 2")).toBeVisible();
-    expect(canvas.getByText("Édition · Recherche à faire")).toBeVisible();
-    expect(canvas.getByText("Crédits d’édition ajoutés manuellement : 2")).toBeVisible();
-    canvasElement.dataset.creditCoverageChecked = "passed";
   },
 };

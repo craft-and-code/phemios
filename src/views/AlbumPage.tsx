@@ -1,6 +1,5 @@
 import { RelationsEntry } from "../components/RelationsEntry";
 import { AlbumEditionDetails } from "../components/AlbumEditionDetails";
-import { AlbumCreditCoverage } from "../components/AlbumCreditCoverage";
 import { AlbumFormatBadges } from "../components/AlbumFormatBadges";
 import { AlbumStorage } from "../components/AlbumStorage";
 import { AlbumDiscFilter } from "../components/AlbumDiscFilter";
@@ -356,7 +355,6 @@ export function AlbumPage(props: {
           }
         />
       </section>
-      <AlbumCreditCoverage reference={props.album.reference} detail={albumRead.current()} />
       <CatalogueProvenance reference={props.album.reference} />
     </article>
   );

@@ -108,3 +108,84 @@ it("recovers an emptied page and reads fresh participations when visibility chan
     dispose();
   }
 });
+
+it("loads the opening track's credits and refuses tracks from another recording", async () => {
+  const reference = "recording:@phemios/local/session";
+  const first = "track:@phemios/local/first",
+    second = "track:@phemios/local/second";
+  const [track, setTrack] = createSignal(second);
+  held.policy = () => "";
+  held.available = () => true;
+  held.request.mockImplementation(async (path: string, query: Record<string, string>) => {
+    if (path === "/api/v1/music")
+      return {
+        reference,
+        title: "Session",
+        mbid: null,
+        groups: [
+          {
+            kind: "tracks",
+            total: 2,
+            items: [first, second].map((reference) => ({
+              reference,
+              title: "Session",
+              detail: "Album",
+            })),
+          },
+        ],
+      };
+    return {
+      reference: query.ref,
+      title: "Session",
+      release: null,
+      recording: query.ref === second ? reference : "recording:@phemios/local/other",
+      duration_ms: null,
+      disc_no: null,
+      track_no: null,
+      size: 0,
+      spectrum_available: false,
+      analyses: [],
+      tags: {},
+      properties: {
+        codec: "flac",
+        container: "FLAC",
+        sample_rate: null,
+        bit_depth: null,
+        channels: null,
+        bitrate_kbps: null,
+        lossless: true,
+      },
+      credits: [
+        {
+          name: "Camille",
+          reference: "artist:@phemios/local/camille",
+          role: "main",
+          source: "tags",
+        },
+      ],
+      external_credits: [],
+      credit_status: "waiting",
+    };
+  });
+  const dispose = createRoot((dispose) => {
+    MusicEntityPage({
+      kind: "recording",
+      reference,
+      get trackReference() {
+        return track();
+      },
+    });
+    return dispose;
+  });
+  try {
+    await vi.waitFor(() => expect(held.view?.recordingCredits?.credits[0]?.name).toBe("Camille"));
+    expect(held.view?.recordingCredits?.reference).toBe(second);
+    setTrack(first);
+    await vi.waitFor(() => {
+      expect(held.view?.recordingCredits).toBeUndefined();
+      expect(held.view?.recordingCreditError).toBeTruthy();
+    });
+  } finally {
+    dispose();
+  }
+});

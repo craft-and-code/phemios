@@ -1,4 +1,5 @@
-import { createResource } from "solid-js";
+import { createResource, Show } from "solid-js";
+import { webEnabled, webUnavailable } from "../web/runtime";
 import { DiagnosticControls } from "../components/DiagnosticControls";
 import { createDiagnosticExport } from "../library/diagnostic-export";
 import { createDiagnosticStream } from "../library/diagnostic-stream";
@@ -37,6 +38,19 @@ export function SettingsDiagnostics() {
   );
   return (
     <div class="settings-credits">
+      <Show when={!webEnabled() || !webUnavailable.has("doctor")}>
+        <section class="settings-card diagnostics-library">
+          <h2>{t("Diagnostic de la bibliothèque")}</h2>
+          <p class="muted">
+            {t(
+              "Vérifiez les crédits d’enregistrement et d’édition dans la bibliothèque sélectionnée.",
+            )}
+          </p>
+          <a class="phemios-button" href="#/doctor/credits">
+            {t("Couverture des crédits")}
+          </a>
+        </section>
+      </Show>
       <DiagnosticControls
         available={journal()?.available === true}
         incomplete={

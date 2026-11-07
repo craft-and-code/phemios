@@ -1,5 +1,6 @@
 import { isRelationReference } from "../library/relation-browser";
 import type { MusicEntityKind } from "../library/music-entity";
+import { referenceSource } from "../library/sources";
 import { collectionSearchInput, validSearchInput } from "../library/search-input";
 import { isCollectionMenuId, type CollectionMenuId } from "./collection-menu";
 import { t } from "../i18n";
@@ -45,6 +46,7 @@ export type Route =
       query?: string;
       searchSource?: "local" | "server";
       podcastShow?: string;
+      creditAudit?: true;
       relationReference?: string;
       targetCollection?: string;
       targetSource?: "local" | "server";
@@ -52,7 +54,7 @@ export type Route =
       collectionMenu?: CollectionMenuId;
     }
   | { kind: "artist" | "album" | "track" | "label"; reference: string }
-  | { kind: MusicEntityKind; reference: string }
+  | { kind: MusicEntityKind; reference: string; trackReference?: string }
   | { kind: "not-found" };
 
 export const sections: readonly { id: Section; label: string; symbol: string }[] = [
@@ -154,6 +156,7 @@ export function parseRoute(hash: string): Route {
   if (path === "achievements") return { kind: "section", section: "home" };
   if (path === "home") return { kind: "section", section: "home" };
   if (path === "recent") return { kind: "section", section: "albums" };
+  if (path === "doctor/credits") return { kind: "section", section: "doctor", creditAudit: true };
   if (path === "playback") return { kind: "section", section: "playback" };
   if (path === "advanced-search") return { kind: "section", section: "advanced-search" };
   if (path === "settings/services")
@@ -166,15 +169,24 @@ export function parseRoute(hash: string): Route {
   const section = sections.find((candidate) => candidate.id === path);
   if (section) return { kind: "section", section: section.id };
   const match =
-    /^(artist|album|track|label|work|recording|release-group|contributor|participations)\/([^/]+)$/.exec(
+    /^(artist|album|track|label|work|recording|release-group|contributor|participations)\/([^/?]+)(?:\?(.+))?$/.exec(
       path,
     );
   if (match?.[1] && match[2]) {
     try {
-      return {
-        kind: match[1] as Extract<Route, { reference: string }>["kind"],
-        reference: decodeURIComponent(match[2]),
-      };
+      const reference = decodeURIComponent(match[2]);
+      if (match[3] !== undefined) {
+        const params = new URLSearchParams(match[3]);
+        const trackReference = params.get("track");
+        return match[1] === "recording" &&
+          params.size === 1 &&
+          trackReference?.startsWith("track:") &&
+          isRelationReference(trackReference) &&
+          referenceSource(reference) === referenceSource(trackReference)
+          ? { kind: "recording", reference, trackReference }
+          : { kind: "not-found" };
+      }
+      return { kind: match[1] as Extract<Route, { reference: string }>["kind"], reference };
     } catch {
       return { kind: "not-found" };
     }

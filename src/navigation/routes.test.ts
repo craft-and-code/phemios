@@ -12,6 +12,15 @@ it("opens stable references and refuses unknown or malformed URLs", () => {
   expect(parseRoute("")).toEqual({ kind: "section", section: "home" });
 });
 
+it("links directly to credit coverage without changing the library diagnostic route", () => {
+  expect(parseRoute("#/doctor")).toEqual({ kind: "section", section: "doctor" });
+  expect(parseRoute("#/doctor/credits")).toEqual({
+    kind: "section",
+    section: "doctor",
+    creditAudit: true,
+  });
+});
+
 it("reserves an empty advanced-search workspace outside sidebar menus", () => {
   expect(parseRoute("#/advanced-search")).toEqual({ kind: "section", section: "advanced-search" });
 });
@@ -128,4 +137,20 @@ it("keeps global search literals separate from the origin route and admits only 
     section: "collections",
     targetSource: "local",
   });
+});
+
+it("preserves the recording's exact opening track without admitting another source", () => {
+  const recording = "#/recording/recording%3A%40phemios%2Flocal%2Fone";
+  const track = "track:@phemios/local/file?mix=live";
+  expect(parseRoute(`${recording}?${new URLSearchParams({ track })}`)).toEqual({
+    kind: "recording",
+    reference: "recording:@phemios/local/one",
+    trackReference: track,
+  });
+  expect(parseRoute(`${recording}?track=track%3A%40phemios%2Fserver%2Fother`).kind).toBe(
+    "not-found",
+  );
+  expect(parseRoute(`${recording}?track=track%3Afirst&track=track%3Asecond`).kind).toBe(
+    "not-found",
+  );
 });

@@ -2,7 +2,13 @@ import { RelationsEntry } from "./RelationsEntry";
 import { For, Show, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { musicEntityLink, type MusicEntity, type MusicEntityKind } from "../library/music-entity";
-import { creditSourceLink, trackCreditDescription } from "../library/track-detail";
+import {
+  creditSourceLink,
+  trackCreditDescription,
+  type CreditDetails,
+} from "../library/track-detail";
+import { Feedback } from "./Feedback";
+import { PageLoader } from "./PageLoader";
 import { Pagination } from "./Pagination";
 import { TrackCreditsView } from "./TrackCreditsView";
 import "./CatalogueRelations.css";
@@ -27,6 +33,10 @@ export function MusicEntityView(props: {
   kind: MusicEntityKind;
   entity: MusicEntity;
   portrait?: JSX.Element;
+  recordingCredits?: (CreditDetails & { reference: string; title: string }) | undefined;
+  recordingCreditsLoading?: boolean | undefined;
+  recordingCreditError?: string | undefined;
+  creditAction?: JSX.Element;
   onOffset?: (offset: number) => void;
 }) {
   const source = () =>
@@ -34,6 +44,12 @@ export function MusicEntityView(props: {
       props.kind === "contributor" || props.kind === "participations" ? "artist" : props.kind,
       props.entity.mbid ?? "",
     );
+  const isrcSearch = () => {
+    const code = props.entity.isrc?.replace(/[\s-]/g, "").toUpperCase() ?? "";
+    return /^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$/.test(code)
+      ? `https://musicbrainz.org/search?${new URLSearchParams({ query: `isrc:${code}`, type: "recording", method: "advanced" })}`
+      : undefined;
+  };
   return (
     <article class="page">
       <p class="eyebrow">{t(titles[props.kind])}</p>
@@ -41,7 +57,22 @@ export function MusicEntityView(props: {
       {props.portrait}
       <RelationsEntry reference={props.entity.reference} />{" "}
       <Show when={props.entity.isrc}>
-        <p class="muted">ISRC · {props.entity.isrc}</p>
+        <p class="muted">
+          ISRC ·{" "}
+          <Show when={isrcSearch()} fallback={props.entity.isrc}>
+            {(href) => (
+              <a
+                class="metadata-link"
+                href={href()}
+                target="_blank"
+                rel="noreferrer"
+                title={t("Chercher cet ISRC sur MusicBrainz")}
+              >
+                {props.entity.isrc}
+              </a>
+            )}
+          </Show>
+        </p>
       </Show>
       <Show when={props.entity.roles?.length}>
         <p>{props.entity.roles?.map((role) => trackCreditDescription({ role })).join(" · ")}</p>
@@ -142,9 +173,48 @@ export function MusicEntityView(props: {
           </details>
         )}
       </For>
-      <Show when={props.entity.external_credits?.length}>
-        <h2>{t("Crédits")}</h2>
-        <TrackCreditsView credits={[]} externalCredits={props.entity.external_credits} />
+      <Show
+        when={
+          props.recordingCredits ||
+          props.recordingCreditsLoading ||
+          props.recordingCreditError ||
+          props.entity.external_credits?.length
+        }
+      >
+        <section>
+          <h2>{t("Crédits")}</h2>
+          {props.creditAction}
+          <Show when={props.recordingCreditsLoading && !props.recordingCredits}>
+            <PageLoader label={t("Chargement des crédits…")} />
+          </Show>
+          <Feedback error persistent message={props.recordingCreditError ?? ""} />
+          <Show
+            when={props.recordingCredits}
+            fallback={
+              <Show when={props.entity.external_credits?.length}>
+                <TrackCreditsView credits={[]} externalCredits={props.entity.external_credits} />
+              </Show>
+            }
+          >
+            {(track) => (
+              <>
+                <Show when={track().credits.length}>
+                  <p class="muted">
+                    {t("Crédits locaux de la piste :")}{" "}
+                    <a class="metadata-link" href={musicEntityLink(track().reference)}>
+                      {track().title}
+                    </a>
+                  </p>
+                </Show>
+                <TrackCreditsView
+                  credits={track().credits}
+                  externalCredits={track().external_credits ?? props.entity.external_credits}
+                  creditStatus={track().credit_status}
+                />
+              </>
+            )}
+          </Show>
+        </section>
       </Show>
     </article>
   );

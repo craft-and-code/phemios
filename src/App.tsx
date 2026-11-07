@@ -848,6 +848,9 @@ function AppContent() {
                                       route.kind === "section" ? route.searchSource : undefined
                                     }
                                     relationReference={relationReference()}
+                                    creditAudit={
+                                      route.kind === "section" && route.creditAudit === true
+                                    }
                                     podcastShow={
                                       route.kind === "section" ? route.podcastShow : undefined
                                     }
@@ -1037,7 +1040,13 @@ function AppContent() {
                       : undefined
                   }
                 >
-                  {(item) => <MusicEntityPage kind={item().kind} reference={item().reference} />}
+                  {(item) => (
+                    <MusicEntityPage
+                      kind={item().kind}
+                      reference={item().reference}
+                      trackReference={item().trackReference}
+                    />
+                  )}
                 </Show>
                 <Show when={route.kind === "not-found"}>
                   <div class="empty">

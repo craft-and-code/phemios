@@ -9,9 +9,15 @@ import { MusicEntityView } from "../components/MusicEntityView";
 import { Feedback } from "../components/Feedback";
 import { PageLoader } from "../components/PageLoader";
 import { ContributorPortrait } from "./ContributorPortrait";
+import { parseTrackDetail } from "../library/track-detail";
+import { CreditEnrichment } from "../components/CreditEnrichment";
 
 /** Read from the engine that owns the reference and keep stale replies out of navigation. */
-export function MusicEntityPage(props: { kind: MusicEntityKind; reference: string }) {
+export function MusicEntityPage(props: {
+  kind: MusicEntityKind;
+  reference: string;
+  trackReference?: string | undefined;
+}) {
   const library = useLibrary();
   const owner = () => library.sessionFor(props.reference);
   const visible = () => library.parental.available(referenceSource(props.reference));
@@ -75,6 +81,35 @@ export function MusicEntityPage(props: { kind: MusicEntityKind; reference: strin
       return entity;
     },
   );
+  const credits = createDiagnosticRead(
+    () => {
+      const current = scope();
+      const entity = read.current();
+      if (current?.kind !== "recording" || !entity) return false;
+      const track =
+        props.trackReference ??
+        entity.groups.find((group) => group.kind === "tracks")?.items[0]?.reference;
+      return track && referenceSource(track) === referenceSource(current.ref)
+        ? { current, track }
+        : false;
+    },
+    async ({ current, track }) => {
+      const detail = parseTrackDetail(
+        await requestAede(
+          "/api/v1/track",
+          { ref: track },
+          "GET",
+          null,
+          referenceSource(track),
+          current.session,
+        ),
+        track,
+      );
+      if (detail.recording !== current.ref)
+        throw new Error(t("Cette piste n’appartient plus à cet enregistrement."));
+      return detail;
+    },
+  );
   return (
     <>
       <Show when={!owner()}>
@@ -97,6 +132,20 @@ export function MusicEntityPage(props: { kind: MusicEntityKind; reference: strin
           <MusicEntityView
             kind={props.kind}
             entity={entity()}
+            recordingCredits={credits.current()}
+            recordingCreditsLoading={credits.loading()}
+            recordingCreditError={credits.error()}
+            creditAction={
+              <Show when={credits.current()?.reference} keyed>
+                {(reference) => (
+                  <CreditEnrichment
+                    reference={reference}
+                    disabled={credits.current()?.credit_status === "unidentified"}
+                    onSettled={() => void credits.refetch()}
+                  />
+                )}
+              </Show>
+            }
             portrait={
               <Show when={entity().portrait}>
                 {(portrait) => (

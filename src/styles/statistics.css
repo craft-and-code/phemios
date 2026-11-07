@@ -182,3 +182,51 @@
 .doctor-issues details ul {
   padding-left: 20px;
 }
+
+.credit-audit-summary,
+.credit-audit-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+.credit-audit-tile {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.credit-audit-tile strong {
+  color: var(--accent);
+  font-size: 20px;
+}
+.credit-audit-tile span {
+  color: var(--muted);
+}
+.credit-audit-results {
+  display: grid;
+  gap: 12px;
+  margin-block: 16px;
+}
+.credit-audit-results > li {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+}
+.credit-audit-results > li > button {
+  justify-self: start;
+}
+.credit-audit-row > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.credit-audit-row :is(h2, p) {
+  margin: 0;
+}
