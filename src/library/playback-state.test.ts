@@ -146,3 +146,21 @@ it("validates optional native sleep telemetry without fabricating support on old
   for (const change of [{ sleep_token: -1 }, { sleep_token: "3" }, { sleep_fading: "true" }])
     expect(() => parsePlayback({ ...state, ...change })).toThrow();
 });
+
+it("retains observed policy and underruns without inventing them for a legacy engine", () => {
+  expect(parsePlayback({ ...state, policy: "dsp", underrun_frames: 123 })).toMatchObject({
+    policy: "dsp",
+    underrun_frames: 123,
+  });
+  expect(parsePlayback(state).policy).toBeUndefined();
+  expect(parsePlayback({ ...state, device: "@hqplayer", policy: "hqplayer" }).policy).toBe(
+    "hqplayer",
+  );
+  for (const patch of [
+    { policy: ["dsp"] },
+    { policy: "invalid" },
+    { underrun_frames: -1 },
+    { underrun_frames: "0" },
+  ])
+    expect(() => parsePlayback({ ...state, ...patch })).toThrow();
+});
