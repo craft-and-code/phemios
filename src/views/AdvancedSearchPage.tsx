@@ -1,3 +1,4 @@
+import { SearchInput } from "../components/SearchField";
 import { VisualRuleEditor } from "../components/VisualRuleEditor";
 import { projectRule } from "../library/query-editor";
 import { saveCollectionSearch } from "../library/collection-search";
@@ -135,7 +136,10 @@ export function AdvancedSearchPage() {
   const field = (id: string, label: string) => (
     <label>
       {t(label)}
-      <input value={criteria().text[id] ?? ""} onInput={(e) => text(id, e.currentTarget.value)} />
+      <SearchInput
+        value={criteria().text[id] ?? ""}
+        onInput={(e) => text(id, e.currentTarget.value)}
+      />
     </label>
   );
   const range = (id: string, label: string) => (

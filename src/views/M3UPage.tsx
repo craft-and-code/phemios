@@ -1,3 +1,4 @@
+import { SearchInput } from "../components/SearchField";
 import { M3UToolbar } from "../components/M3UToolbar";
 import { M3UGallery } from "../components/M3UGallery";
 import { M3UPreview } from "../components/M3UPreview";
@@ -233,8 +234,7 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
             });
           }}
         >
-          <input
-            type="search"
+          <SearchInput
             maxlength="120"
             aria-label={t("Rechercher les listes M3U")}
             placeholder={t("Rechercher les listes M3U")}

@@ -1,3 +1,4 @@
+import { SearchInput } from "../components/SearchField";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { createSignal, createEffect, For, Show, onCleanup } from "solid-js";
 import { useLibrary } from "../library/context";
@@ -137,7 +138,7 @@ function SourceReviewLibrary(props: { source: SourceId }) {
           else setQuery(draft().trim());
         }}
       >
-        <input
+        <SearchInput
           aria-label={t("Rechercher une correspondance")}
           placeholder={t("Artiste, album…")}
           maxlength={1024}

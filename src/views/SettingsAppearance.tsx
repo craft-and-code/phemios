@@ -1,3 +1,4 @@
+import { SearchInput } from "../components/SearchField";
 import { bundledAsset } from "../bundled-assets";
 import { BrandWordmark } from "../components/BrandWordmark";
 import { interfacePreferences, interfaceProfileIdentity } from "../library/account-preferences";
@@ -84,7 +85,7 @@ export function SettingsAppearance() {
           </aside>
           <div class="theme-preview-content">
             <small>{t("Votre bibliothèque, vos couleurs.")}</small>
-            <input
+            <SearchInput
               readonly
               aria-label={t("Aperçu du champ de recherche")}
               value={t("Rechercher dans la bibliothèque")}

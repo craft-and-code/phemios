@@ -1,3 +1,4 @@
+import { SearchInput } from "../SearchField";
 import { Button } from "../../../packages/ui/Button";
 import { IconButton } from "../../../packages/ui/IconButton";
 import { createRefreshIndicator } from "./refresh";
@@ -54,8 +55,7 @@ export function FolderToolbar(props: {
       </div>
       <label class="folder-browser-search">
         <Icon name="search" />
-        <input
-          type="search"
+        <SearchInput
           placeholder="Filtrer les éléments chargés"
           aria-label="Filtrer les éléments chargés"
           value={props.query}

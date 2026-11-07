@@ -1,3 +1,4 @@
+import { SearchInput } from "./SearchField";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { t } from "../i18n";
 import { normalizeName } from "../library/filtering";
@@ -68,8 +69,7 @@ export function ParentalArtistPicker(props: {
           <small class="muted">{t("Aucun groupe masqué.")}</small>
         </Show>
       </div>
-      <input
-        type="search"
+      <SearchInput
         aria-label={t("Rechercher un groupe à masquer")}
         placeholder={t("Rechercher un groupe…")}
         value={query()}

@@ -15,3 +15,5 @@ export { createDspFeedback, type DspEvent } from "./use-dsp-feedback";
 
 export { ChoiceSelect, type ChoiceSelectProps } from "./ChoiceSelect";
 export { CheckboxRow, type CheckboxRowProps } from "./CheckboxRow";
+
+export { SearchInput } from "./SearchInput";

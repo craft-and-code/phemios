@@ -1,3 +1,4 @@
+import { SearchInput } from "../components/SearchField";
 import { InlineActionForm } from "../components/InlineActionForm";
 import { AccountNotice } from "../components/AccountNotice";
 import { useLibrary } from "../library/context";
@@ -106,7 +107,7 @@ export function WikipediaPanel(props: {
               >
                 <label>
                   {t("Recherche Wikipédia")}
-                  <input
+                  <SearchInput
                     value={term()}
                     maxlength={200}
                     placeholder={t("Artiste, genre, histoire ou technique audio…")}

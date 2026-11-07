@@ -1,3 +1,4 @@
+import { SearchInput } from "./SearchField";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { For } from "solid-js";
 import { t } from "../i18n";
@@ -39,8 +40,7 @@ export function RadioSearch(props: {
           {(field) => (
             <label>
               {t(field.label)}
-              <input
-                type={field.key === "name" ? "search" : "text"}
+              <SearchInput
                 enterkeyhint="search"
                 maxlength="256"
                 placeholder={t(field.placeholder)}

@@ -1,3 +1,4 @@
+import { SearchInput } from "../SearchField";
 import {
   createEffect,
   createSignal,
@@ -140,17 +141,17 @@ function WeatherDialogBody(props: HomeWeatherDialogViewProps) {
       >
         <label for={`${id}-city`}>{t("Ville ou code postal")}</label>
         <div class="home-weather-search">
-          <input
+          <SearchInput
             ref={(element) => {
               field = element;
             }}
             id={`${id}-city`}
-            type="search"
+
             value={query()}
             minlength="3"
             maxlength="120"
             required
-            autocomplete="off"
+
             placeholder={t("Au moins trois caractères")}
             disabled={props.busy}
             onInput={(event) => {

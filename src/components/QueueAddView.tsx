@@ -1,3 +1,4 @@
+import { SearchInput } from "./SearchField";
 import { Pagination } from "./Pagination";
 import { LibraryPickerRow } from "./LibraryPickerRow";
 import { For, Show, onMount, onCleanup, createEffect, createSignal, createMemo } from "solid-js";
@@ -83,11 +84,11 @@ export function QueueAddView(props: {
           </button>
         </Show>
       </div>
-      <input
+      <SearchInput
         ref={(element) => {
           input = element;
         }}
-        type="search"
+
         maxlength="512"
         aria-label={t("Rechercher dans la bibliothèque")}
         placeholder={t("Rechercher dans la bibliothèque…")}

@@ -1,3 +1,4 @@
+import { SearchInput } from "./SearchInput";
 import { CheckboxRow } from "./CheckboxRow";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { createSignal, Show } from "solid-js";
@@ -28,7 +29,7 @@ export function AutoEqCatalogue(props: {
       <div class="autoeq-catalogue-actions">
         <label>
           {props.label("Headphone / model")}
-          <input
+          <SearchInput
             value={model.query()}
             maxLength={props.view.autoeq_catalogue?.max_query_bytes}
             disabled={disabled()}

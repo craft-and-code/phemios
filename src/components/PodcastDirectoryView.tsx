@@ -1,3 +1,4 @@
+import { SearchInput } from "./SearchField";
 import { Icon } from "./Icon";
 import { Show, createMemo, createSignal } from "solid-js";
 import type { PodcastDirectory, PodcastShow } from "../podcasts/directory";
@@ -57,8 +58,7 @@ export function PodcastDirectoryView(props: {
         </label>
         <label class="podcast-directory-term">
           {t("Rechercher un podcast")}
-          <input
-            type="search"
+          <SearchInput
             maxlength="120"
             value={props.term}
             placeholder={t("Nom ou auteur…")}
