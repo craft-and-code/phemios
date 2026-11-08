@@ -464,13 +464,13 @@ export function createJobs(
       setEnrichmentPending(false);
     }
   }
-  const integrityPending = new Set<SourceId>();
+  const integrityPending = new Map<SourceId, ReturnType<typeof capture>>();
   async function startIntegrity(source: SourceId, mode: IntegrityMode, audio: boolean) {
     const context = capture(source),
       owner = context.owner;
-    if (!owner || owner.account.role !== "admin" || integrityPending.has(source))
+    if (!owner || owner.account.role !== "admin" || integrityPending.get(source)?.current())
       throw Error(t("Un contrôle est déjà en cours ou le compte ne le permet pas."));
-    integrityPending.add(source);
+    integrityPending.set(source, context);
     try {
       await requireLibraryTools(source, owner, "library_integrity_v1");
       if (!context.current()) throw Error(t("Session invalide."));
@@ -485,7 +485,7 @@ export function createJobs(
       if (!context.current()) return;
       track(accepted, "integrity_check", source);
     } finally {
-      integrityPending.delete(source);
+      if (integrityPending.get(source) === context) integrityPending.delete(source);
     }
   }
   async function cancel(id: number, source: SourceId = "server") {
