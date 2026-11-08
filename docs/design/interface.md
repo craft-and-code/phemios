@@ -205,3 +205,9 @@ All search inputs reuse the shared `packages/ui/SearchInput`: browser history co
 Search terms, type/source chips and the Internet checkbox share 16 px vertical gaps, followed by 24 px before the first result group. The result body uses the same maximum width as Album and Track. Catalogue, personal music, external source and relationship views suppress selection of static text, including their dialogs; editable fields retain normal selection. Readers and diagnostic tools retain their own selection policy.
 
 Footer timelines reserve equal fixed-width timestamp slots with a 6 px visible gap on each side of the waveform. Unknown duration and total/remaining toggles cannot move or resize it. The responsive centre column is moderately wider, while narrow footer layouts keep their existing bounds.
+
+## Musical group pagination and label annotations
+
+Musical entity cards independently page tracks, recordings, works, parents, ordered movements and editions in groups of 100 when Aède advertises `music_group_pages_v1`. Each request carries the captured engine/login and prior group revision. Visible rows remain during loading. Changed groups retain an explicit error with a first-page reload action; legacy engines retain a bounded preview and upgrade message. Changing the entity retires pending requests. Participation pages keep their original separate contract.
+
+Label pages reuse the existing private annotation panel (rating, favourite, tags and note) with the exact label reference and source owner; they do not create a second store. Other musical entity kinds are not given annotation editors in this delivery. See [data recovery](personal-data-recovery.md), [spectrogram preferences](spectrogram-preferences.md) and [album DSP](album-dsp.md).
