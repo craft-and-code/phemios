@@ -21,7 +21,10 @@ import { NoteEditor } from "./NoteEditor";
 import { AnnotationText } from "./AnnotationText";
 import { Icon } from "./Icon";
 /** Validated tags, stars and hearts save independently; rich notes retain their explicit draft. */
-export function AnnotationPanel(props: { reference: string; kind: "artist" | "album" | "track" }) {
+export function AnnotationPanel(props: {
+  reference: string;
+  kind: "artist" | "album" | "track" | "label";
+}) {
   const library = useLibrary();
   const vocabulary = useAnnotationVocabulary();
   const [editing, setEditing] = createSignal(false);
@@ -127,11 +130,13 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
         setMessage(
           t(
             "Étoiles et favori de {0} enregistrés dans Aède.",
-            props.kind === "artist"
-              ? t("cet artiste")
-              : props.kind === "track"
-                ? t("ce titre")
-                : t("cet album"),
+            props.kind === "label"
+              ? t("ce label")
+              : props.kind === "artist"
+                ? t("cet artiste")
+                : props.kind === "track"
+                  ? t("ce titre")
+                  : t("cet album"),
           ),
         );
     } catch (error) {
@@ -223,11 +228,13 @@ export function AnnotationPanel(props: { reference: string; kind: "artist" | "al
     <section class="annotation-panel">
       <h2>
         {t("Annotations de")}{" "}
-        {props.kind === "artist"
-          ? t("l’artiste")
-          : props.kind === "track"
-            ? t("la piste")
-            : t("l’album")}
+        {props.kind === "label"
+          ? t("ce label")
+          : props.kind === "artist"
+            ? t("l’artiste")
+            : props.kind === "track"
+              ? t("la piste")
+              : t("l’album")}
       </h2>
       <Show when={!library.sessionFor(props.reference)}>
         <p class="notice">{t("Connectez-vous pour enregistrer vos annotations.")}</p>

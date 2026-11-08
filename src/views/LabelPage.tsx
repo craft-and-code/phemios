@@ -1,3 +1,4 @@
+import { AnnotationPanel } from "../components/AnnotationPanel";
 import { CatalogueProvenance } from "../components/CatalogueEvidence";
 import { createBiographyLinker } from "../library/biography-catalog";
 import { BiographyLanguageNotice } from "../components/BiographyLanguageNotice";
@@ -211,6 +212,7 @@ export function LabelPage(props: {
             </Show>
           }
         >
+          <AnnotationPanel reference={props.reference} kind="label" />
           <AlbumGrid albums={albums()} chronological emptyIcon="label" />
         </LabelAlbumsView>
       }
