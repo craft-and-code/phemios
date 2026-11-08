@@ -101,3 +101,27 @@ it("keeps member participations on the same library and requested page", () => {
     ),
   ).toThrow();
 });
+
+it("accepts complete revision-bound later groups and refuses partial or cross-source pages", () => {
+  const reference = "work:@phemios/local/main";
+  const page = {
+    kind: "movements",
+    offset: 100,
+    limit: 100,
+    revision: "0123456789abcdef",
+    total: 101,
+    items: [{ reference: "work:@phemios/local/end", title: "Finale", detail: "" }],
+  };
+  const card = { reference, title: "Suite", mbid: null, groups: [page] };
+  expect(parseMusicEntity(card, reference).groups[0]?.offset).toBe(100);
+  for (const change of [
+    { offset: undefined },
+    { limit: 50 },
+    { revision: "bad" },
+    { items: [] },
+    { items: [{ ...page.items[0], reference: "work:@phemios/server/end" }] },
+  ])
+    expect(() =>
+      parseMusicEntity({ ...card, groups: [{ ...page, ...change }] }, reference),
+    ).toThrow();
+});

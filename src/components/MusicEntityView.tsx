@@ -1,7 +1,14 @@
+import { MusicGroupPage } from "./MusicGroupPage";
 import { RelationsEntry } from "./RelationsEntry";
 import { For, Show, type JSX } from "solid-js";
 import { t } from "../i18n";
-import { musicEntityLink, type MusicEntity, type MusicEntityKind } from "../library/music-entity";
+import {
+  musicEntityLink,
+  type MusicEntity,
+  type MusicEntityKind,
+  type MusicGroup,
+  type GroupKind,
+} from "../library/music-entity";
 import {
   creditSourceLink,
   trackCreditDescription,
@@ -30,6 +37,7 @@ const headings = {
 } as const;
 
 export function MusicEntityView(props: {
+  readGroup?: (kind: GroupKind, offset: number, revision?: string) => Promise<MusicGroup>;
   kind: MusicEntityKind;
   entity: MusicEntity;
   portrait?: JSX.Element;
@@ -152,26 +160,7 @@ export function MusicEntityView(props: {
       </Show>
       <For each={props.entity.groups.filter((group) => group.items.length)}>
         {(group) => (
-          <details class="catalogue-relation" open>
-            <summary>
-              {t(headings[group.kind])} <small>({group.total})</small>
-            </summary>
-            <ul>
-              <For each={group.items}>
-                {(item) => (
-                  <li>
-                    <a href={musicEntityLink(item.reference)}>{item.title || item.reference}</a>
-                    <Show when={item.detail}>
-                      <small>{item.detail}</small>
-                    </Show>
-                  </li>
-                )}
-              </For>
-            </ul>
-            <Show when={group.total > group.items.length}>
-              <small>{t("{0} sur {1} affichés", group.items.length, group.total)}</small>
-            </Show>
-          </details>
+          <MusicGroupPage group={group} title={t(headings[group.kind])} read={props.readGroup} />
         )}
       </For>
       <Show

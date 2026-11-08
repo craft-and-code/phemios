@@ -9,6 +9,10 @@ pub(super) fn request_failure(
     detail: Option<&Value>,
 ) -> String {
     let code = detail.and_then(|v| v["error"]["code"].as_str());
+    match code {
+        Some("music_group_changed") => return "La liste musicale a changé. Rechargez sa première page.".into(),
+        _ => {},
+    }
     if matches!(path, "/api/v1/analysis/eac" | "/api/admin/v1/analysis/eac")
         && code == Some("eac_unavailable")
     {

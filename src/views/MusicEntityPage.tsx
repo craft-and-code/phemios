@@ -3,7 +3,7 @@ import { createMemo, createSignal, Show } from "solid-js";
 import { t } from "../i18n";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { useLibrary } from "../library/context";
-import { parseMusicEntity, type MusicEntityKind } from "../library/music-entity";
+import { parseMusicEntity, type MusicEntityKind, type GroupKind } from "../library/music-entity";
 import { referenceSource } from "../library/sources";
 import { requestAede } from "../platform/desktop";
 import { MusicEntityView } from "../components/MusicEntityView";
@@ -133,6 +133,34 @@ export function MusicEntityPage(props: {
           <MusicEntityView
             kind={props.kind}
             entity={entity()}
+            readGroup={async (kind: GroupKind, offset: number, revision?: string) => {
+              const held = scope();
+              if (!held) throw new Error(t("Session invalide."));
+              const raw = await requestAede(
+                "/api/v1/music",
+                {
+                  ref: held.ref,
+                  group: kind,
+                  offset: String(offset),
+                  ...(revision ? { revision } : {}),
+                },
+                "GET",
+                null,
+                referenceSource(held.ref),
+                held.session,
+              );
+              if (scope() !== held) throw new Error(t("Chargement annulé."));
+              const reply = parseMusicEntity(raw, held.ref);
+              const page = reply.groups.find((row) => row.kind === kind);
+              if (
+                !page ||
+                page.offset !== offset ||
+                !page.revision ||
+                (revision && page.revision !== revision)
+              )
+                throw new Error(t("Page musicale Aède invalide."));
+              return page;
+            }}
             recordingCredits={credits.current()}
             recordingCreditsLoading={credits.loading()}
             recordingCreditError={credits.error()}

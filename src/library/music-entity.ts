@@ -56,7 +56,7 @@ export function parsePortraitAttribution(raw: unknown): PortraitAttribution {
   return row as unknown as PortraitAttribution;
 }
 const groupKinds = ["tracks", "recordings", "works", "parents", "movements", "editions"] as const;
-type GroupKind = (typeof groupKinds)[number];
+export type GroupKind = (typeof groupKinds)[number];
 const referenceKinds: Record<GroupKind, string> = {
   tracks: "track",
   recordings: "recording",
@@ -65,6 +65,14 @@ const referenceKinds: Record<GroupKind, string> = {
   movements: "work",
   editions: "release",
 };
+export interface MusicGroup {
+  kind: GroupKind;
+  total: number;
+  offset?: number;
+  limit?: number;
+  revision?: string;
+  items: { reference: string; title: string; detail: string }[];
+}
 export interface MusicEntity {
   reference: string;
   title: string;
@@ -75,11 +83,7 @@ export interface MusicEntity {
   roles?: string[];
   portrait?: ContributorPortrait;
   external_credits?: ExternalTrackCredit[];
-  groups: {
-    kind: GroupKind;
-    total: number;
-    items: { reference: string; title: string; detail: string }[];
-  }[];
+  groups: MusicGroup[];
 }
 
 export function musicEntityLink(reference: string, kind?: MusicEntityKind): string {
@@ -130,7 +134,15 @@ export function parseMusicEntity(raw: unknown, expected: string, offset?: number
       !Number.isSafeInteger(g.total) ||
       Number(g.total) < 0 ||
       !Array.isArray(g.items) ||
-      g.items.length !== Math.min(Number(g.total), 100)
+      (g.offset === undefined && (g.limit !== undefined || g.revision !== undefined)) ||
+      (g.offset !== undefined &&
+        (!Number.isSafeInteger(g.offset) ||
+          Number(g.offset) < 0 ||
+          Number(g.offset) > 1000000 ||
+          g.limit !== 100 ||
+          typeof g.revision !== "string" ||
+          !/^[a-f0-9]{16}$/.test(g.revision))) ||
+      g.items.length !== Math.min(Math.max(0, Number(g.total) - Number(g.offset ?? 0)), 100)
     )
       throw invalid();
     seen.add(kind);
