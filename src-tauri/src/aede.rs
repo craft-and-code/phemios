@@ -289,11 +289,14 @@ async fn aede_request_inner(
     if path == "/api/admin/v1/library-tools/documents" {
         return Err("Utilisez le transfert natif de documents Aède.".into());
     }
-    let origin = phemios_core::federation::request_origin(
-        &mut query,
-        &mut body,
-        self::source(source.as_deref())?,
-    )?;
+    let fallback = self::source(source.as_deref())?;
+    if path == "/api/me/v1/reattachments" {
+        phemios_core::federation::recovery_query(&mut query, fallback)?;
+        if let Some(value) = &mut body {
+            phemios_core::federation::recovery_map(value, fallback, false)?;
+        }
+    }
+    let origin = phemios_core::federation::request_origin(&mut query, &mut body, fallback)?;
     if origin == phemios_core::federation::Source::Local {
         phemios_core::network::managed_account_request(&method, &path)?;
     }
@@ -356,16 +359,17 @@ async fn aede_request_inner(
                     expected_session.as_deref(),
                     &client,
                     || {
-                        public(
-                            client.request_admitted(
-                                &method,
-                                &path,
-                                &query,
-                                body.as_ref(),
-                                current,
-                            )?,
-                            origin,
-                        )
+                        let mut reply = client.request_admitted(
+                            &method,
+                            &path,
+                            &query,
+                            body.as_ref(),
+                            current,
+                        )?;
+                        if path == "/api/me/v1/reattachments" {
+                            phemios_core::federation::recovery_map(&mut reply, origin, true)?;
+                        }
+                        public(reply, origin)
                     },
                 )
             },

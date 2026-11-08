@@ -1101,3 +1101,14 @@ fn integrity_and_forgetting_routes_are_explicit_and_errors_remain_bounded() {
     assert!(message.contains("références d’intégrité"));
     assert!(!message.contains("private secret"));
 }
+
+#[test]
+fn personal_recovery_allows_only_exact_reads_and_previewed_changes() {
+    let path = "/api/me/v1/reattachments";
+    assert!(allowed("GET", path));
+    assert!(allowed("POST", path));
+    for method in ["PUT", "PATCH", "DELETE"] {
+        assert!(!allowed(method, path));
+    }
+    assert!(!allowed("POST", "/api/me/v1/reattachments/arbitrary"));
+}

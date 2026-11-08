@@ -422,6 +422,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/me/v1/missing"
                     | "/api/me/v1/parental"
                     | "/api/me/v1/annotation"
+                    | "/api/me/v1/reattachments"
                     | "/api/me/v1/relation-annotations"
                     | "/api/me/v1/annotations"
                     | "/api/me/v1/preferences"
@@ -480,7 +481,8 @@ fn allowed(method: &str, path: &str) -> bool {
         "POST" => {
             matches!(
                 path,
-                "/api/me/v1/achievements"
+                "/api/me/v1/reattachments"
+                    | "/api/me/v1/achievements"
                     | "/api/me/v1/external-listening"
                     | "/api/me/v1/listen-later"
                     | "/api/me/v1/search/editor"

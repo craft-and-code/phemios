@@ -109,6 +109,15 @@ export function DoctorOverview() {
         </section>
       </Show>
       <section class="doctor-overview-card">
+        <h2>{t("Données à réassocier")}</h2>
+        <p>
+          {t(
+            "Retrouvez les données personnelles dont le fichier ou la fiche a disparu, puis choisissez explicitement leur destination.",
+          )}
+        </p>
+        <a href="#/doctor/reattachments">{t("Voir le rapport")}</a>
+      </section>
+      <section class="doctor-overview-card">
         <h2>{t("Lecture et connexions")}</h2>
         <p>
           {t(

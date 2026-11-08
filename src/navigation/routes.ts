@@ -47,7 +47,8 @@ export type Route =
       searchSource?: "local" | "server";
       podcastShow?: string;
       dspAlbum?: string;
-      doctorReport?: "health" | "credits" | "playback" | "integrity" | "duplicates";
+      doctorReport?:
+        "health" | "credits" | "playback" | "integrity" | "duplicates" | "reattachments";
       relationReference?: string;
       targetCollection?: string;
       targetSource?: "local" | "server";
@@ -158,12 +159,15 @@ export function parseRoute(hash: string): Route {
   if (path === "home") return { kind: "section", section: "home" };
   if (path === "recent") return { kind: "section", section: "albums" };
   if (
-    ["health", "credits", "playback", "integrity", "duplicates"].some((k) => path === `doctor/${k}`)
+    ["health", "credits", "playback", "integrity", "duplicates", "reattachments"].some(
+      (k) => path === `doctor/${k}`,
+    )
   )
     return {
       kind: "section",
       section: "doctor",
-      doctorReport: path.slice(7) as "health" | "credits" | "playback" | "integrity" | "duplicates",
+      doctorReport: path.slice(7) as
+        "health" | "credits" | "playback" | "integrity" | "duplicates" | "reattachments",
     };
   if (path.startsWith("playback?")) {
     const params = new URLSearchParams(path.slice(9));

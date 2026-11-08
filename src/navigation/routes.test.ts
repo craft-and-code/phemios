@@ -173,7 +173,7 @@ it("opens the existing diagnostic journal from the playback report", () => {
   });
 });
 
-it("opens an album correction without starting playback", () => {
+it("opens an album correction and private recovery without starting playback", () => {
   expect(parseRoute("#/playback?dsp=release%3A%40phemios%2Flocal%2Fexample")).toEqual({
     kind: "section",
     section: "playback",
@@ -185,4 +185,9 @@ it("opens an album correction without starting playback", () => {
     "#/playback?dsp=release%3A%00",
   ])
     expect(parseRoute(path).kind).toBe("not-found");
+  expect(parseRoute("#/doctor/reattachments")).toEqual({
+    kind: "section",
+    section: "doctor",
+    doctorReport: "reattachments",
+  });
 });

@@ -10,6 +10,9 @@ pub(super) fn request_failure(
 ) -> String {
     let code = detail.and_then(|v| v["error"]["code"].as_str());
     match code {
+        Some("reattachment_refused") => return "Réassociation refusée : vérifiez la destination. Elle doit correspondre au même type d’élément et ne pas contenir de données personnelles incompatibles.".into(),
+        Some("reattachment_changed") => return "Les données ont changé. Prévisualisez de nouveau la réassociation avant de confirmer.".into(),
+        Some("reattachment_filtered") => return "La réassociation n’est pas disponible avec un filtrage parental des artistes.".into(),
         Some("music_group_changed") => return "La liste musicale a changé. Rechargez sa première page.".into(),
         _ => {},
     }

@@ -53,7 +53,8 @@ export function WorkspacePage(props: {
   searchSource?: "local" | "server" | undefined;
   podcastShow?: string | undefined;
   dspAlbum?: string | undefined;
-  doctorReport?: "health" | "credits" | "playback" | "integrity" | "duplicates" | undefined;
+  doctorReport?:
+    "health" | "credits" | "playback" | "integrity" | "duplicates" | "reattachments" | undefined;
   relationReference?: string | undefined;
   targetCollection?: string | undefined;
   targetSource?: "local" | "server" | undefined;

@@ -106,15 +106,7 @@ pub fn map(value: &mut Value, source: Source, incoming: bool) -> Result<(), Stri
                         .split_once(':')
                         .is_some_and(|(kind, _)| entity_kind(kind)) =>
             {
-                if incoming {
-                    *text = qualify(text, source);
-                } else {
-                    let (owner, raw) = resolve(text)?;
-                    if owner != source {
-                        return Err("Cette opération doit concerner une seule bibliothèque.".into());
-                    }
-                    *text = raw;
-                }
+                map_identity(text, source, incoming)?;
             }
             _ => {}
         }
@@ -164,4 +156,47 @@ pub fn request_origin(
         map(value, origin, false)?;
     }
     Ok(origin)
+}
+
+fn map_identity(text: &mut String, source: Source, incoming: bool) -> Result<(), String> {
+    if incoming {
+        *text = qualify(text, source);
+    } else {
+        let (owner, raw) = resolve(text)?;
+        if owner != source {
+            return Err("Cette opération doit concerner une seule bibliothèque.".into());
+        }
+        *text = raw;
+    }
+    Ok(())
+}
+/// Recovery endpoints carry exact identities in top-level from/to fields, never in source claims.
+pub fn recovery_map(value: &mut Value, source: Source, incoming: bool) -> Result<(), String> {
+    fn row(value: &mut Value, source: Source, incoming: bool) -> Result<(), String> {
+        for key in ["from", "to"] {
+            if let Some(text) = value.get(key).and_then(Value::as_str).map(str::to_owned) {
+                let mut identity = text;
+                map_identity(&mut identity, source, incoming)?;
+                value[key] = Value::String(identity);
+            }
+        }
+        Ok(())
+    }
+    row(value, source, incoming)?;
+    if let Some(items) = value.get_mut("items").and_then(Value::as_array_mut) {
+        for item in items {
+            row(item, source, incoming)?;
+        }
+    }
+    Ok(())
+}
+/// Unwrap only the recovery candidate selector; ordinary query semantics remain unchanged.
+pub fn recovery_query(
+    query: &mut std::collections::BTreeMap<String, String>,
+    source: Source,
+) -> Result<(), String> {
+    if let Some(value) = query.get_mut("from") {
+        map_identity(value, source, false)?;
+    }
+    Ok(())
 }

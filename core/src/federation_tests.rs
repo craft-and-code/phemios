@@ -287,3 +287,28 @@ fn visual_browse_rules_keep_engine_references_for_local_compilation() {
     map(&mut projection, Source::Local, true).unwrap();
     assert_eq!(projection["document"], document);
 }
+
+#[test]
+fn recovery_references_keep_their_source_without_rewriting_provider_facts() {
+    let original =
+        json!({"from":"track:old", "to":"track:new", "claim":{"from":"not-an-identity"}});
+    let mut value = original.clone();
+    recovery_map(&mut value, Source::Local, true).unwrap();
+    assert_eq!(value["from"], qualify("track:old", Source::Local));
+    assert_eq!(value["claim"]["from"], "not-an-identity");
+    recovery_map(&mut value, Source::Local, false).unwrap();
+    assert_eq!(value, original);
+    let mut query =
+        std::collections::BTreeMap::from([("from".into(), qualify("track:old", Source::Local))]);
+    recovery_query(&mut query, Source::Local).unwrap();
+    assert_eq!(query["from"], "track:old");
+    let mut mixed =
+        json!({"from":qualify("track:old",Source::Local),"to":qualify("track:new",Source::Server)});
+    assert!(recovery_map(&mut mixed, Source::Local, false).is_err());
+    let mut history = json!({"items":[{"from":"release:old","to":"release:new"}]});
+    recovery_map(&mut history, Source::Server, true).unwrap();
+    assert_eq!(
+        history["items"][0]["to"],
+        qualify("release:new", Source::Server)
+    );
+}

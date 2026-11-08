@@ -1,3 +1,4 @@
+import { PersonalReattachments } from "./PersonalReattachments";
 import { FileIntegrity } from "./FileIntegrity";
 import { PlaybackDiagnostic } from "./PlaybackDiagnostic";
 import { DoctorOverview } from "./DoctorOverview";
@@ -19,7 +20,8 @@ import { issueLabels, parseDoctor, severityLabels } from "../library/doctor";
 import { numberLabel } from "../library/statistics";
 /** Read the existing Aède Doctor contract with severity filters and bounded pagination. */
 export function DoctorPage(props: {
-  report: "health" | "credits" | "playback" | "integrity" | "duplicates" | undefined;
+  report:
+    "health" | "credits" | "playback" | "integrity" | "duplicates" | "reattachments" | undefined;
 }) {
   const library = useLibrary(),
     [severity, setSeverity] = useViewSession().control("doctorSeverity"),
@@ -62,15 +64,17 @@ export function DoctorPage(props: {
             </a>
             <h1>
               {t(
-                reportName() === "health"
-                  ? "État de la bibliothèque"
-                  : reportName() === "credits"
-                    ? "Couverture des crédits"
-                    : reportName() === "integrity"
-                      ? "Intégrité des fichiers"
-                      : reportName() === "duplicates"
-                        ? "Doublons de la bibliothèque"
-                        : "Lecture et connexions",
+                reportName() === "reattachments"
+                  ? "Données à réassocier"
+                  : reportName() === "health"
+                    ? "État de la bibliothèque"
+                    : reportName() === "credits"
+                      ? "Couverture des crédits"
+                      : reportName() === "integrity"
+                        ? "Intégrité des fichiers"
+                        : reportName() === "duplicates"
+                          ? "Doublons de la bibliothèque"
+                          : "Lecture et connexions",
               )}
             </h1>
           </header>
@@ -78,6 +82,12 @@ export function DoctorPage(props: {
       </Show>
       <Show when={props.report === "integrity" || props.report === "duplicates"}>
         <FileIntegrity duplicates={props.report === "duplicates"} />
+      </Show>
+      <Show when={props.report === "reattachments"}>
+        <AccountNotice />
+        <Show when={library.session()}>
+          <PersonalReattachments />
+        </Show>
       </Show>
       <Show when={props.report === "playback"}>
         <PlaybackDiagnostic />
