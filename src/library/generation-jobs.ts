@@ -1,3 +1,6 @@
+import { readToolPreferences } from "./tool-preferences";
+import { interfacePreferences } from "./account-preferences";
+import { defaultSpectrogramSettings, spectrogramJobSettings } from "./spectrogram-settings";
 import { createEffect, createSignal, onCleanup } from "solid-js";
 import { t } from "../i18n";
 import { requestAede } from "../platform/desktop";
@@ -41,6 +44,9 @@ export function createGenerations(options: {
     const owner = options.session(source),
       steps = [...input];
     if (owner?.account.role !== "admin") throw new Error(t("Droits administrateur nécessaires."));
+    const style = steps.includes("spectrum")
+      ? (readToolPreferences(interfacePreferences).spectrogram ?? defaultSpectrogramSettings)
+      : defaultSpectrogramSettings;
     const ticket = ++sequence;
     const current = () => alive && sequence === ticket && options.session(source) === owner;
     setHeld({ source, owner, steps });
@@ -59,12 +65,15 @@ export function createGenerations(options: {
         throw new Error(
           t("Mettez à jour puis redémarrez Aède pour les générations de bibliothèque."),
         );
+      const drawing = steps.includes("spectrum")
+        ? spectrogramJobSettings(info.capabilities, style)
+        : undefined;
       submitted = true;
       const result = await requestAede<{ task_id: number; status: "queued" }>(
         "/api/admin/v1/generate",
         {},
         "POST",
-        { steps },
+        { steps, ...(drawing ? { drawing } : {}) },
         source,
         owner,
       );

@@ -1,3 +1,6 @@
+import { readToolPreferences } from "./tool-preferences";
+import { interfacePreferences } from "./account-preferences";
+import { defaultSpectrogramSettings, spectrogramJobSettings } from "./spectrogram-settings";
 import { requireLibraryTools } from "./library-tools";
 import { integrityRoot, type IntegrityMode } from "./file-integrity";
 import type { EnrichmentOptions } from "./enrichment";
@@ -354,6 +357,23 @@ export function createJobs(
       if (!status.capabilities?.includes("track_analysis_v1"))
         throw new Error(t("Mettez à jour puis redémarrez Aède pour analyser cette piste."));
     }
+    let drawing;
+    const style =
+      kind === "spectrum"
+        ? (readToolPreferences(interfacePreferences).spectrogram ?? defaultSpectrogramSettings)
+        : defaultSpectrogramSettings;
+    if (kind === "spectrum") {
+      const status = await requestAede<{ capabilities?: string[] }>(
+        "/api/v1/status",
+        {},
+        "GET",
+        null,
+        source,
+        identity,
+      );
+      if (!context.current()) throw Error(t("Session invalide."));
+      drawing = spectrogramJobSettings(status.capabilities ?? [], style);
+    }
     const result = await requestAede<{ task_id: number; status: "queued" }>(
       kind === "eac" ? "/api/admin/v1/analysis/eac" : `/api/admin/v1/${kind}`,
       {},
@@ -364,7 +384,7 @@ export function createJobs(
           ? { track: release }
           : exact
             ? { track: release, force, threads: 2 }
-            : { release, force, threads: 2 },
+            : { release, force, threads: 2, ...(drawing ? { drawing } : {}) },
       source,
       identity,
     );

@@ -1,3 +1,8 @@
+import {
+  parseSpectrogramSettings,
+  defaultSpectrogramSettings,
+  type SpectrogramSettings,
+} from "./spectrogram-settings";
 import { validAnalysisSections, type AnalysisSection } from "../analysis-report/disclosure";
 import { interfacePreferences } from "./account-preferences";
 import { announceSetting } from "./saved-settings";
@@ -8,6 +13,7 @@ export const pageSizes = [25, 50, 100, 200] as const;
 export const artistSlideshowSeconds = [1, 2, 3.5, 5, 8, 10, 15, 30] as const;
 export type ArtistView = "discography" | "editorial";
 export interface ToolPreferences {
+  spectrogram?: SpectrogramSettings;
   analysisSections: AnalysisSection[];
   artistView: ArtistView;
   artistPublicationView: "filters" | "sections";
@@ -34,6 +40,7 @@ export interface ToolPreferences {
   >;
 }
 export const defaultToolPreferences: ToolPreferences = {
+  spectrogram: defaultSpectrogramSettings,
   analysisSections: [],
   artistView: "discography",
   artistPublicationView: "filters",
@@ -133,6 +140,7 @@ function validate(raw: unknown): ToolPreferences {
     throw new Error(t("Options enregistrées illisibles."));
   return {
     ...row,
+    spectrogram: parseSpectrogramSettings(row.spectrogram ?? defaultSpectrogramSettings),
     analysisSections: row.analysisSections === undefined ? [] : row.analysisSections,
     artistView: artistView === "editorial" ? "editorial" : "discography",
     artistPublicationView: row.artistPublicationView ?? "filters",

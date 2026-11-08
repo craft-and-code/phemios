@@ -920,3 +920,10 @@
 .settings-services .settings-actions > .check {
   margin-block: 0;
 }
+
+.spectrogram-preferences .settings-actions {
+  align-items: flex-end;
+}
+.spectrogram-preferences .settings-actions > label {
+  margin-block: 0;
+}

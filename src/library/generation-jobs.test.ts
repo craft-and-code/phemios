@@ -26,8 +26,14 @@ function setup(rows: readonly Job[] = []) {
     return { tasks, setSession, accepted };
   });
 }
-beforeEach(() => request.mockReset());
-afterEach(() => dispose?.());
+beforeEach(() => {
+  request.mockReset();
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+});
+afterEach(() => {
+  dispose?.();
+  vi.unstubAllGlobals();
+});
 it("keeps the exact ordered plan on one source and hands its task to background tracking", async () => {
   const view = setup();
   request

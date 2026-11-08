@@ -1,3 +1,4 @@
+import { SpectrogramPreferences } from "../components/SpectrogramPreferences";
 import { LibraryTools } from "./LibraryTools";
 import { createGenerationActions } from "../library/generation-actions";
 import { createMemo, createSignal, For, Show } from "solid-js";
@@ -92,6 +93,7 @@ export function SettingsAede() {
         <p class="notice">{t("Droits administrateur nécessaires.")}</p>
       </Show>
       <LibraryTools source={source()} owner={account()} />
+      <SpectrogramPreferences />
       <LibraryGenerations
         enabled={account()?.account.role === "admin" && !!capabilities.current()}
         lyricsSupported={!!capabilities.current()?.includes("fetch_track_lyrics")}

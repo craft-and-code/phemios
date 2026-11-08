@@ -12,6 +12,7 @@ function controller(connected = () => true) {
   });
 }
 beforeEach(() => {
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
   vi.useFakeTimers();
   vi.stubGlobal("window", {
     setTimeout: globalThis.setTimeout,
@@ -54,11 +55,13 @@ it("retains release and task kind while polling server completion", async () => 
 });
 it("limits explicitly started active tasks and does not silently start a fifth", async () => {
   let id = 0;
-  request.mockImplementation(async () => ({ task_id: ++id, status: "queued" }));
+  request.mockImplementation(async (path) =>
+    path === "/api/v1/status" ? { capabilities: [] } : { task_id: ++id, status: "queued" },
+  );
   const tasks = controller();
   for (let i = 0; i < 4; i++) await tasks.start("spectrum", "release:one", true);
   await expect(tasks.start("spectrum", "release:one", true)).rejects.toThrow("Quatre tâches");
-  expect(request).toHaveBeenCalledTimes(4);
+  expect(request.mock.calls.filter((call) => call[0] === "/api/admin/v1/spectrum")).toHaveLength(4);
 });
 it("stops network polling when disconnected and surfaces server errors", async () => {
   let connected = true;
