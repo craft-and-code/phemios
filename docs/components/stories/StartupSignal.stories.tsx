@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, waitFor } from "storybook/test";
 import documentSource from "../../../index.html?raw";
+import wordmark from "../../../site/assets/phemios-wordmark.svg?url";
 import startupCss from "../../../public/startup.css?raw";
 
 /** The exact pre-bundle markup and styles, without loading App, IPC or accounts. */
@@ -8,6 +9,7 @@ function StartupSignal(props: { reducedMotion?: boolean }) {
   const signal = new DOMParser()
     .parseFromString(documentSource, "text/html")
     .getElementById("startup-signal")!;
+  signal.querySelector<HTMLImageElement>(".startup-signal-wordmark")!.src = wordmark;
   return (
     <>
       <style>
@@ -29,6 +31,10 @@ type Story = StoryObj<typeof meta>;
 export const Loading: Story = {
   play: async ({ canvasElement }) => {
     const signal = canvasElement.querySelector<HTMLElement>("#startup-signal")!;
+    const logo = signal.querySelector<HTMLImageElement>(".startup-signal-wordmark")!;
+    await waitFor(() => expect(logo.naturalWidth).toBeGreaterThan(0));
+    expect(logo.alt).toBe("Phémios");
+    expect(logo.naturalWidth / logo.naturalHeight).toBeCloseTo(384.42 / 98.6, 1);
     const bars = signal.querySelectorAll<HTMLElement>(".startup-signal-wave span");
     expect(bars).toHaveLength(13);
     const first = bars[0]!;

@@ -124,6 +124,12 @@
   letter-spacing: -0.055em;
   animation: startup-signal-reveal 900ms ease-out;
 }
+.startup-signal-wordmark {
+  display: block;
+  width: min(280px, 100%);
+  height: auto;
+  margin-inline: auto;
+}
 .startup-signal p {
   margin: 12px 0 0;
   font-size: 13px;
