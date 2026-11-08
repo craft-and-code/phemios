@@ -172,3 +172,17 @@ it("opens the existing diagnostic journal from the playback report", () => {
     tab: "diagnostics",
   });
 });
+
+it("opens an album correction without starting playback", () => {
+  expect(parseRoute("#/playback?dsp=release%3A%40phemios%2Flocal%2Fexample")).toEqual({
+    kind: "section",
+    section: "playback",
+    dspAlbum: "release:@phemios/local/example",
+  });
+  for (const path of [
+    "#/playback?dsp=track%3Aa",
+    "#/playback?dsp=release%3Aa&extra=1",
+    "#/playback?dsp=release%3A%00",
+  ])
+    expect(parseRoute(path).kind).toBe("not-found");
+});

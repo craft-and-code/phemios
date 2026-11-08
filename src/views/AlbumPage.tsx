@@ -1,3 +1,4 @@
+import { AlbumDspIndicator } from "../components/AlbumDspIndicator";
 import { AlbumEac } from "./AlbumEac";
 import { CreditEditor } from "./CreditEditor";
 import { RelationsEntry } from "../components/RelationsEntry";
@@ -171,6 +172,7 @@ export function AlbumPage(props: {
           <div class="detail-badges">
             <SourceBadge reference={props.album.reference} />
             <AlbumFormatBadges formats={props.album.audioFormats} />
+            <AlbumDspIndicator reference={props.album.reference} />
           </div>
           <p class="album-edition-line">
             <Show when={artist()} fallback={t("Artistes divers")}>

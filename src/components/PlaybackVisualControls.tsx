@@ -1,3 +1,4 @@
+import "./PlaybackDsp.css";
 import { For } from "solid-js";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
@@ -5,6 +6,8 @@ import { LyricsIcon } from "./LyricsIcon";
 import type { PlaybackPresentation } from "../visualizer/layers";
 /** Overlay controls leave scene geometry unchanged; one frequency action cycles all band modes. */
 export function PlaybackVisualControls(props: {
+  albumCorrection?: boolean | undefined;
+  correctionBypassed?: boolean | undefined;
   scene: PlaybackPresentation;
   lyricsVisible: boolean;
   synced: boolean | undefined;
@@ -26,6 +29,7 @@ export function PlaybackVisualControls(props: {
       <For
         each={[
           { id: "cover" as const, icon: "disc", label: t("Pochette et détails de lecture") },
+          { id: "dsp" as const, icon: "dsp", label: t("Réglages DSP") },
           { id: "floating" as const, icon: "sparkles", label: t("Paroles flottantes") },
           { id: "sphere" as const, icon: "globe", label: t("Sphère") },
           { id: "waves" as const, icon: "wave", label: t("Vagues") },
@@ -35,12 +39,22 @@ export function PlaybackVisualControls(props: {
         {(item) => (
           <button
             class="icon-button quiet"
-            title={item.label}
+            classList={{ "dsp-correction-control": item.id === "dsp" }}
+            title={
+              item.id === "dsp" && props.albumCorrection
+                ? `${item.label} · ${t(props.correctionBypassed ? "Correction d’album enregistrée, non utilisée par cette sortie" : "Correction d’album enregistrée")}`
+                : item.label
+            }
             aria-label={item.label}
             aria-pressed={props.scene === item.id}
             onClick={() => props.onScene(props.scene === item.id ? "off" : item.id)}
           >
             <Icon name={item.icon} />
+            <span
+              class="dsp-correction-dot"
+              hidden={item.id !== "dsp" || !props.albumCorrection}
+              aria-hidden="true"
+            />
           </button>
         )}
       </For>
@@ -49,6 +63,7 @@ export function PlaybackVisualControls(props: {
         title={t("Afficher ou masquer les paroles")}
         aria-label={t("Afficher ou masquer les paroles")}
         aria-pressed={props.lyricsVisible}
+        disabled={props.scene === "dsp"}
         onClick={props.onLyrics}
       >
         <LyricsIcon synced={props.synced} />
@@ -58,7 +73,7 @@ export function PlaybackVisualControls(props: {
         title={bandsLabel()}
         aria-label={bandsLabel()}
         aria-pressed={props.spectrum}
-        disabled={!props.bandsAvailable}
+        disabled={!props.bandsAvailable || props.scene === "dsp"}
         onClick={props.onBands}
       >
         <Icon name={props.spectrum && props.barStyle === "terminal" ? "terminal" : "spectrum"} />

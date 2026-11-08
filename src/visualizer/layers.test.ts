@@ -35,3 +35,10 @@ it("keeps the cover presentation mutually exclusive with decorative and lyric la
   expect(playbackLayers("cover", true, true)).toEqual({ canvas: false, frequencies: false });
   expect(playbackWords("cover", true, true)).toBe(false);
 });
+
+it("opens the DSP workspace without decorative, frequency or lyric layers and restores its saved mode", async () => {
+  const { parsePlaybackPresentation } = await import("./layers");
+  expect(parsePlaybackPresentation("dsp")).toBe("dsp");
+  expect(playbackLayers("dsp", true, true)).toEqual({ canvas: false, frequencies: false });
+  expect(playbackWords("dsp", true, true)).toBe(false);
+});

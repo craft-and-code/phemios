@@ -852,6 +852,7 @@ function AppContent() {
                                       route.kind === "section" ? route.searchSource : undefined
                                     }
                                     relationReference={relationReference()}
+                                    dspAlbum={route.kind === "section" ? route.dspAlbum : undefined}
                                     doctorReport={
                                       route.kind === "section" ? route.doctorReport : undefined
                                     }

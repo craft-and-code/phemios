@@ -32,6 +32,8 @@ const meta = {
     return (
       <div class="component-scene">
         <PlaybackVisualControls
+          albumCorrection={args.albumCorrection}
+          correctionBypassed={args.correctionBypassed}
           scene={scene()}
           lyricsVisible={playbackWords(scene(), ordinary(), floating())}
           synced={args.synced}
@@ -71,7 +73,7 @@ type Story = StoryObj<typeof meta>;
 export const Cycle: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    expect(c.getAllByRole("button")).toHaveLength(6);
+    expect(c.getAllByRole("button")).toHaveLength(8);
     await userEvent.click(c.getByRole("button", { name: t("Afficher les fréquences") }));
     expect(canvasElement.querySelectorAll(".frequency-bar")).toHaveLength(24);
     const labelColor = getComputedStyle(
@@ -97,5 +99,30 @@ export const Cycle: Story = {
     await userEvent.click(c.getByRole("button", { name: t("Paroles flottantes") }));
     expect(lyrics).toBeEnabled();
     expect(lyrics).toHaveAttribute("aria-pressed", "false");
+    const dsp = c.getByRole("button", { name: t("Réglages DSP") });
+    await userEvent.click(dsp);
+    expect(dsp).toHaveAttribute("aria-pressed", "true");
+    expect(lyrics).toBeDisabled();
+    await userEvent.click(dsp);
+    expect(lyrics).toBeEnabled();
+    canvasElement.dataset.playbackVisualsChecked = "passed";
+  },
+};
+
+export const SavedCorrection: Story = {
+  args: { albumCorrection: true, correctionBypassed: true },
+  play: ({ canvasElement }) => {
+    const c = within(canvasElement),
+      button = c.getByRole("button", { name: "Réglages DSP" });
+    expect(button).toHaveAttribute(
+      "title",
+      "Réglages DSP · Correction d’album enregistrée, non utilisée par cette sortie",
+    );
+    const dot = button.querySelector(".dsp-correction-dot")!.getBoundingClientRect(),
+      box = button.getBoundingClientRect();
+    expect(dot.width).toBe(5);
+    expect(dot.left).toBeGreaterThan(box.left);
+    expect(dot.right).toBeLessThan(box.right);
+    canvasElement.dataset.savedCorrectionChecked = "passed";
   },
 };

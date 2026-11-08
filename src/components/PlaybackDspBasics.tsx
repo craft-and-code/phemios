@@ -1,0 +1,134 @@
+import { For } from "solid-js";
+import { CheckboxRow } from "../../packages/ui/CheckboxRow";
+import { PlaybackNormalizationSelect } from "./PlaybackNormalizationSelect";
+import type { DspSettings } from "../library/audio-preferences";
+import { t } from "../i18n";
+/** Quick controls update the same renderer profile as the complete shared editor. */
+export function PlaybackDspBasics(props: {
+  value: DspSettings;
+  crossfade: number;
+  disabled: boolean;
+  onChange: (value: DspSettings) => void;
+  onCrossfade: (value: number) => void;
+}) {
+  const patch = (value: Partial<DspSettings>) => props.onChange({ ...props.value, ...value });
+  return (
+    <div class="dsp-quick-controls">
+      <PlaybackNormalizationSelect
+        value={props.value.normalize}
+        disabled={props.disabled}
+        onChange={(normalize) => patch({ normalize })}
+      />
+      <p class="muted">
+        {t(
+          "La normalisation rapproche le volume des titres ou des albums, sans modifier leurs fichiers.",
+        )}
+      </p>
+      <div class="dsp-slider-grid">
+        <For
+          each={[
+            { key: "bass" as const, title: "Graves" },
+            { key: "treble" as const, title: "Aigus" },
+            { key: "preamp" as const, title: "Préamplification" },
+          ]}
+        >
+          {(item) => (
+            <label>
+              <span>
+                {t(item.title)} <output>{props.value[item.key]} dB</output>
+              </span>
+              <input
+                type="range"
+                min="-12"
+                max="12"
+                step="0.5"
+                value={props.value[item.key]}
+                aria-label={t(item.title)}
+                disabled={props.disabled}
+                title={t("Double-cliquez pour remettre à zéro")}
+                onInput={(e) => patch({ [item.key]: Number(e.currentTarget.value) })}
+                onDblClick={() => patch({ [item.key]: 0 })}
+              />
+            </label>
+          )}
+        </For>
+      </div>
+      <p class="muted">
+        {t(
+          "Graves, aigus et préampli suivent vos gestes pendant la lecture. Double-cliquez sur une réglette pour la remettre à zéro.",
+        )}
+      </p>
+      <details class="dsp-quick-more">
+        <summary>{t("Casque, protection et enchaînements")}</summary>
+        <div class="dsp-slider-grid">
+          <label>
+            <span>
+              {t("Crossfeed casque")}{" "}
+              <output>{Math.round((props.value.crossfeed ?? 0) * 100)} %</output>
+            </span>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={props.value.crossfeed ?? 0}
+              aria-label={t("Crossfeed casque")}
+              disabled={props.disabled}
+              onChange={(e) => patch({ crossfeed: Number(e.currentTarget.value) })}
+            />
+          </label>
+          <label>
+            <span>
+              {t("Fondu entre les morceaux")}{" "}
+              <output>{props.crossfade ? `${props.crossfade / 1000} s` : t("Désactivé")}</output>
+            </span>
+            <input
+              type="range"
+              min="0"
+              max="10000"
+              step="500"
+              value={props.crossfade}
+              aria-label={t("Fondu entre les morceaux")}
+              disabled={props.disabled}
+              onInput={(e) => props.onCrossfade(Number(e.currentTarget.value))}
+            />
+          </label>
+        </div>
+        <p class="muted">
+          {t(
+            "Le crossfeed rapproche l’écoute au casque d’une écoute sur enceintes. À 0 %, il est désactivé. Le fondu fait se chevaucher deux morceaux.",
+          )}
+        </p>
+        <CheckboxRow
+          checked={props.value.true_peak ?? false}
+          disabled={props.disabled}
+          onChange={(e) =>
+            patch({ true_peak: e.currentTarget.checked, ceiling_db: props.value.ceiling_db ?? -1 })
+          }
+        >
+          {t("Protection true peak et marge préventive")}
+        </CheckboxRow>
+        <label>
+          <span>
+            {t("Plafond")} <output>{props.value.ceiling_db ?? -1} dBTP</output>
+          </span>
+          <input
+            type="range"
+            min="-24"
+            max="-0.1"
+            step="0.1"
+            value={props.value.ceiling_db ?? -1}
+            aria-label={t("Plafond")}
+            disabled={props.disabled || !props.value.true_peak}
+            onChange={(e) => patch({ ceiling_db: Number(e.currentTarget.value) })}
+          />
+        </label>
+        <p class="muted">
+          {t(
+            "La protection limite les crêtes pour éviter la saturation. Une réserve interne supplémentaire de 0,5 dB sécurise le plafond.",
+          )}
+        </p>
+      </details>
+    </div>
+  );
+}

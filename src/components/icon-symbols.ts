@@ -1,3 +1,4 @@
+import CircleGauge from "lucide-solid/icons/circle-gauge";
 import CodeXml from "lucide-solid/icons/code-xml";
 import AlarmClock from "lucide-solid/icons/alarm-clock";
 import UserRound from "lucide-solid/icons/user-round";
@@ -115,6 +116,7 @@ import type { LucideIcon } from "lucide-solid";
 // Preserve semantic names used by navigation, saved menus and device descriptions.
 const symbols = new Map<string, LucideIcon>(
   Object.entries({
+    dsp: CircleGauge,
     ipod: Smartphone,
     "ipod-nano": RectangleVertical,
     "ipod-touch": Smartphone,

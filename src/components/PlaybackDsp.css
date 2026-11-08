@@ -1,0 +1,170 @@
+.playback-dsp-workspace {
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 12px 0 56px;
+  flex: 1;
+  user-select: none;
+}
+.dsp-workspace-content {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-block-end: 32px;
+}
+.dsp-workspace-heading {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 12px;
+  padding-inline-end: 96px;
+  margin-block-end: 20px;
+}
+.dsp-workspace-heading > div {
+  flex: 1 1 280px;
+  min-inline-size: 0;
+}
+.dsp-workspace-heading h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 24px;
+}
+.dsp-workspace-heading p {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+.dsp-workspace-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 16px;
+}
+.dsp-workspace-card {
+  min-inline-size: 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  margin-block-end: 16px;
+}
+.dsp-workspace-card > h2 {
+  margin: 0 0 14px;
+  font-size: 17px;
+}
+.dsp-workspace-card > p {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.dsp-workspace-card :is(.equalizer-editor, .preset-library, .profile-editor) {
+  margin-block: 12px 0;
+}
+.dsp-workspace-card :is(.equalizer-editor, .preset-library, .profile-editor, .album-dsp-settings) {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+/* Native fieldset min-content sizing must not widen a narrow or queue-reduced host. */
+.dsp-workspace-card .effects-editor fieldset {
+  min-inline-size: 0;
+  margin-inline: 0;
+}
+.dsp-workspace-card .effects-editor label {
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+}
+.dsp-workspace-card .effects-editor :is(.choice-select, input),
+.dsp-workspace-card input[type="file"] {
+  max-inline-size: 100%;
+}
+.dsp-workspace-card .album-dsp-settings {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.dsp-quick-controls > label {
+  display: grid;
+  gap: 8px;
+  margin-block: 16px 8px;
+}
+.dsp-quick-controls > .phemios-checkbox-row {
+  display: flex;
+}
+.dsp-slider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 16px;
+  margin-block: 16px;
+}
+.dsp-slider-grid label {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.dsp-quick-controls label > span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dsp-quick-controls output {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dsp-quick-controls p {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.dsp-quick-controls input[type="range"] {
+  inline-size: 100%;
+  margin: 0;
+}
+.dsp-workspace-notice {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 12px 16px;
+  margin-block-end: 16px;
+}
+.dsp-workspace-notice p {
+  margin: 0 0 10px;
+}
+.dsp-workspace-feedback > summary {
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .playback-dsp-workspace {
+    padding-inline: 42px 0;
+  }
+  .dsp-workspace-heading {
+    padding-block-start: 48px;
+    padding-inline-end: 0;
+  }
+  .dsp-workspace-card {
+    padding: 12px;
+  }
+}
+.scene-controls .dsp-correction-control {
+  position: relative;
+}
+.dsp-correction-dot {
+  position: absolute;
+  inset: 4px 3px auto auto;
+  inline-size: 5px;
+  block-size: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.album-dsp-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.album-dsp-indicator svg {
+  inline-size: 14px;
+  block-size: 14px;
+}

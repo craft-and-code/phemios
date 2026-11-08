@@ -1,11 +1,11 @@
 import type { Scene } from "./particles";
 /** One mutually exclusive presentation is retained for the Playback workspace. */
-export type PlaybackPresentation = Scene | "cover";
+export type PlaybackPresentation = Scene | "cover" | "dsp";
 /** Account import and live restoration admit the same presentation set and legacy mapping. */
 export function parsePlaybackPresentation(value: unknown): PlaybackPresentation | undefined {
   if (value === "dust") return "sphere";
   return typeof value === "string" &&
-    ["off", "sphere", "waves", "landscape", "floating", "cover"].includes(value)
+    ["off", "sphere", "waves", "landscape", "floating", "cover", "dsp"].includes(value)
     ? (value as PlaybackPresentation)
     : undefined;
 }
@@ -13,8 +13,8 @@ export function parsePlaybackPresentation(value: unknown): PlaybackPresentation 
 /** Frequency visibility is independent of the selected decorative scene. */
 export function playbackLayers(scene: PlaybackPresentation, spectrum: boolean, available: boolean) {
   return {
-    canvas: scene !== "off" && scene !== "cover",
-    frequencies: scene !== "cover" && spectrum && available,
+    canvas: scene !== "off" && scene !== "cover" && scene !== "dsp",
+    frequencies: scene !== "cover" && scene !== "dsp" && spectrum && available,
   };
 }
 
@@ -24,7 +24,7 @@ export function playbackWords(
   ordinary: boolean,
   floating = true,
 ): boolean {
-  return scene !== "cover" && (scene === "floating" ? floating : ordinary);
+  return scene !== "cover" && scene !== "dsp" && (scene === "floating" ? floating : ordinary);
 }
 
 /** One control cycles both retained styles before hiding the independent frequency layer. */

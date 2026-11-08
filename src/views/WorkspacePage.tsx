@@ -52,6 +52,7 @@ export function WorkspacePage(props: {
   searchQuery?: string | undefined;
   searchSource?: "local" | "server" | undefined;
   podcastShow?: string | undefined;
+  dspAlbum?: string | undefined;
   doctorReport?: "health" | "credits" | "playback" | "integrity" | "duplicates" | undefined;
   relationReference?: string | undefined;
   targetCollection?: string | undefined;
@@ -107,7 +108,7 @@ export function WorkspacePage(props: {
           <PlaylistsPage query={props.query} />
         </Match>
         <Match when={props.section === "playback"}>
-          <PlaybackPage onYear={props.onYear} />
+          <PlaybackPage onYear={props.onYear} dspAlbum={props.dspAlbum} />
         </Match>
         <Match when={props.section === "moods"}>
           <MoodsPage query={props.query} />

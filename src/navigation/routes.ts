@@ -46,6 +46,7 @@ export type Route =
       query?: string;
       searchSource?: "local" | "server";
       podcastShow?: string;
+      dspAlbum?: string;
       doctorReport?: "health" | "credits" | "playback" | "integrity" | "duplicates";
       relationReference?: string;
       targetCollection?: string;
@@ -164,6 +165,17 @@ export function parseRoute(hash: string): Route {
       section: "doctor",
       doctorReport: path.slice(7) as "health" | "credits" | "playback" | "integrity" | "duplicates",
     };
+  if (path.startsWith("playback?")) {
+    const params = new URLSearchParams(path.slice(9));
+    const reference = params.get("dsp");
+    return params.size === 1 &&
+      reference?.startsWith("release:") &&
+      reference.length <= 4096 &&
+      // oxlint-disable-next-line no-control-regex -- reject malformed external identities
+      !/[\x00-\x1f\x7f]/.test(reference)
+      ? { kind: "section", section: "playback", dspAlbum: reference }
+      : { kind: "not-found" };
+  }
   if (path === "playback") return { kind: "section", section: "playback" };
   if (path === "advanced-search") return { kind: "section", section: "advanced-search" };
   if (path === "settings/aede") return { kind: "section", section: "settings", tab: "aede" };
