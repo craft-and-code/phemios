@@ -11,6 +11,7 @@ const summaryLabels: Record<string, string> = {
   sources: "Sources",
   accounts: "Comptes",
   parental: "Contrôle parental",
+  integrity: "Références d’intégrité",
   made_at: "Date de la sauvegarde",
   managed_principal_preserved: "Administrateur local Phémios conservé",
   records: "Informations sources",
@@ -62,7 +63,7 @@ export function LibraryToolsView(props: {
         <h3>{t("Sauvegarde complète d’Aède")}</h3>
         <p class="muted">
           {t(
-            "Catalogue, analyses, données personnelles, sources, comptes et contrôle parental. Les fichiers audio et les images sont à sauvegarder séparément.",
+            "Catalogue, analyses, références d’intégrité, données personnelles, sources, comptes et contrôle parental. Les fichiers audio et les images sont à sauvegarder séparément.",
           )}
         </p>
         <div class="library-tools-actions">

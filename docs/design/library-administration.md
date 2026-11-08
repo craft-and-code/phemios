@@ -25,3 +25,11 @@ Review acknowledgements must retain the selected claim ID, source, reference, pr
 ## Finding the controls
 
 In the French interface, open **Préférences → Aède → Administration de la bibliothèque**: **Regrouper des variantes de noms d’artiste**, **Sauvegarde complète d’Aède**, **Exporter le catalogue** (including attributed graph JSON) and **Sources manuelles et règles** share this disclosure. These are administrator actions on the selected engine. Stored identity proposals are reviewed in **Préférences → Sources externes → Correspondances MusicBrainz et AcoustID**, independently from the explicit fingerprint/lookup jobs. The Aède settings heading is **Administration Aède**, rather than a generation-only heading.
+
+## Integrity and selective forgetting
+
+Diagnostic → File integrity explicitly creates missing references, checks every physical source or resumes interrupted engine work. Initial references are not healthy-file certificates. Optional exact source PCM equality and whole-file SHA-256 remain distinct from acoustic Chromaprint hints. Acoustic rows explicitly leave freshness unverified, without borrowing file-hash dates or SHA baseline labels in Diagnostic → Library duplicates. Playback exclusions do not hide files from these checks; offline roots are not reported as deletions. Task ownership/polling survives navigation, with account/source retirement and real progress.
+
+The engine owns hashing, checkpoints, grouping and the portable version-5 reference backup. The interface offers no replacement of a mismatched baseline and never deletes music. Native and server `library_integrity_v1` capabilities are both required; source checks do not update installed clients/engines.
+
+Settings → Aède → Library administration includes selective forgetting of retained source assertions/decisions or imported analyses, optionally pending-only. A paged exact preview and its filter-bound revision precede explicit confirmation. Changed data invalidates consent. Original reports, music, private annotations and integrity references are preserved. Source changes require a scan; an explicit enrichment can retrieve them again. Native/server `library_maintenance_v1` is required.

@@ -45,12 +45,20 @@ export interface EacCheck {
   flac_md5: string | null;
   reason: string | null;
 }
+export interface EacCoverage {
+  session: number;
+  tracks: number;
+  compared: number;
+  status: "matched" | "different" | "partial" | "unsupported" | "unchecked";
+  missing: number[];
+}
 export interface EacEntry {
   error?: string | null;
   id: string;
   name: string;
   log: { version: number; encoding: string; text: string; sessions: EacSession[] };
   checks: EacCheck[];
+  coverage?: EacCoverage[];
 }
 export interface EacReport {
   reference: string;
@@ -136,11 +144,33 @@ export function decodeEac(value: unknown, reference: string): EacReport {
         )
           return fail();
     }
+    const sessionCount = e.log.sessions.length;
+    if (
+      e.coverage !== undefined &&
+      (!Array.isArray(e.coverage) ||
+        e.coverage.length > 16 ||
+        e.coverage.some(
+          (c) =>
+            !object(c) ||
+            !number(c.session) ||
+            Number(c.session) >= sessionCount ||
+            !number(c.tracks) ||
+            Number(c.tracks) > 99 ||
+            !number(c.compared) ||
+            !["matched", "different", "partial", "unsupported", "unchecked"].includes(
+              String(c.status),
+            ) ||
+            !Array.isArray(c.missing) ||
+            c.missing.length > 99 ||
+            c.missing.some((n) => !number(n)),
+        ))
+    )
+      return fail();
     for (const c of e.checks)
       if (
         !object(c) ||
         !number(c.session) ||
-        Number(c.session) >= e.log.sessions.length ||
+        Number(c.session) >= sessionCount ||
         !number(c.track) ||
         !nullable(c.id, text) ||
         !status(c.audio_crc) ||

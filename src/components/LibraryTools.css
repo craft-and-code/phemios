@@ -132,3 +132,20 @@
 .credit-editor-panel:not([open]) > summary {
   min-block-size: 0;
 }
+
+.library-forget-items {
+  padding: 0;
+  list-style: none;
+}
+.library-forget-items li {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.library-forget-items li:last-child {
+  border-bottom: 0;
+}
+.library-forget-items code {
+  display: block;
+  font-size: 0.8rem;
+}

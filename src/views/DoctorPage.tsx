@@ -1,3 +1,4 @@
+import { FileIntegrity } from "./FileIntegrity";
 import { PlaybackDiagnostic } from "./PlaybackDiagnostic";
 import { DoctorOverview } from "./DoctorOverview";
 import { Icon } from "../components/Icon";
@@ -17,7 +18,9 @@ import { requestAede } from "../platform/desktop";
 import { issueLabels, parseDoctor, severityLabels } from "../library/doctor";
 import { numberLabel } from "../library/statistics";
 /** Read the existing Aède Doctor contract with severity filters and bounded pagination. */
-export function DoctorPage(props: { report: "health" | "credits" | "playback" | undefined }) {
+export function DoctorPage(props: {
+  report: "health" | "credits" | "playback" | "integrity" | "duplicates" | undefined;
+}) {
   const library = useLibrary(),
     [severity, setSeverity] = useViewSession().control("doctorSeverity"),
     [offset, setOffset] = createSignal(0);
@@ -63,11 +66,18 @@ export function DoctorPage(props: { report: "health" | "credits" | "playback" | 
                   ? "État de la bibliothèque"
                   : reportName() === "credits"
                     ? "Couverture des crédits"
-                    : "Lecture et connexions",
+                    : reportName() === "integrity"
+                      ? "Intégrité des fichiers"
+                      : reportName() === "duplicates"
+                        ? "Doublons de la bibliothèque"
+                        : "Lecture et connexions",
               )}
             </h1>
           </header>
         )}
+      </Show>
+      <Show when={props.report === "integrity" || props.report === "duplicates"}>
+        <FileIntegrity duplicates={props.report === "duplicates"} />
       </Show>
       <Show when={props.report === "playback"}>
         <PlaybackDiagnostic />

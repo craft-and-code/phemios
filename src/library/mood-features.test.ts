@@ -27,3 +27,10 @@ it("keeps large portrait progress without accepting invalid counters", () => {
   expect(validFeatureProgress({ ...row, total: 19_998 })).toBe(false);
   expect(validFeatureProgress({ ...row, analyzed: 19_998 })).toBe(false);
 });
+
+it("bounds whole-library integrity progress independently of an album", () => {
+  const row = { phase: "integrity", done: 1, total: 200_000, analyzed: 1, reused: 0, failed: 0 };
+  expect(validFeatureProgress(row)).toBe(true);
+  expect(validFeatureProgress({ ...row, total: 200_001 })).toBe(false);
+  expect(validFeatureProgress({ ...row, done: 2 })).toBe(false);
+});

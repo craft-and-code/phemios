@@ -1074,3 +1074,30 @@ fn invalid_credit_artist_ids_have_a_precise_bounded_message() {
     assert!(message.contains("artiste"));
     assert!(!message.contains("untrusted"));
 }
+
+#[test]
+fn integrity_and_forgetting_routes_are_explicit_and_errors_remain_bounded() {
+    for path in [
+        "/api/admin/v1/library-tools/integrity",
+        "/api/admin/v1/library-tools/forget",
+    ] {
+        assert!(allowed("GET", path));
+        assert!(allowed("POST", path));
+        assert!(!allowed("DELETE", path));
+        assert!(!allowed("GET", &format!("{path}/../../private")));
+    }
+    let duplicates = "/api/admin/v1/library-tools/integrity/duplicates";
+    assert!(allowed("GET", duplicates));
+    assert!(!allowed("POST", duplicates));
+    let detail =
+        serde_json::json!({"error":{"code":"integrity_unavailable","message":"private secret"}});
+    let message = super::errors::request_failure(
+        409,
+        "GET",
+        "/api/admin/v1/library-tools/integrity",
+        false,
+        Some(&detail),
+    );
+    assert!(message.contains("références d’intégrité"));
+    assert!(!message.contains("private secret"));
+}

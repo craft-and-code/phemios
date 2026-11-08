@@ -102,6 +102,7 @@ fn checked_summary(value: &Value) -> Result<Value, String> {
                 "sources",
                 "accounts",
                 "parental",
+                "integrity",
                 "made_at",
                 "managed_principal_preserved",
                 "records",

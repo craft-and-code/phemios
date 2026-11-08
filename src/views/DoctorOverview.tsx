@@ -88,6 +88,26 @@ export function DoctorOverview() {
           {t("Voir le rapport")}
         </a>
       </section>
+      <Show when={library.session()?.account.role === "admin"}>
+        <section class="doctor-overview-card">
+          <h2>{t("Intégrité des fichiers")}</h2>
+          <p>
+            {t(
+              "Conservez les références SHA-256 et retrouvez les fichiers modifiés, absents ou illisibles.",
+            )}
+          </p>
+          <a href="#/doctor/integrity">{t("Voir le rapport")}</a>
+        </section>
+        <section class="doctor-overview-card">
+          <h2>{t("Doublons de la bibliothèque")}</h2>
+          <p>
+            {t(
+              "Distinguez fichiers identiques, audio PCM identique et empreintes acoustiques communes.",
+            )}
+          </p>
+          <a href="#/doctor/duplicates">{t("Voir le rapport")}</a>
+        </section>
+      </Show>
       <section class="doctor-overview-card">
         <h2>{t("Lecture et connexions")}</h2>
         <p>

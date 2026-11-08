@@ -52,7 +52,7 @@ export function WorkspacePage(props: {
   searchQuery?: string | undefined;
   searchSource?: "local" | "server" | undefined;
   podcastShow?: string | undefined;
-  doctorReport?: "health" | "credits" | "playback" | undefined;
+  doctorReport?: "health" | "credits" | "playback" | "integrity" | "duplicates" | undefined;
   relationReference?: string | undefined;
   targetCollection?: string | undefined;
   targetSource?: "local" | "server" | undefined;

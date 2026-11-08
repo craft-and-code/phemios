@@ -9,7 +9,8 @@ export interface FeatureProgress {
     | "enrichment"
     | "portraits"
     | "fingerprint"
-    | "eac";
+    | "eac"
+    | "integrity";
   done: number;
   total: number;
   analyzed: number;
@@ -32,6 +33,7 @@ export function validFeatureProgress(raw: unknown): raw is FeatureProgress | und
       "portraits",
       "fingerprint",
       "eac",
+      "integrity",
     ].includes(row.phase) &&
     [row.done, row.total, row.analyzed, row.reused, row.failed].every(
       (n) => Number.isSafeInteger(n) && n >= 0,
@@ -39,6 +41,7 @@ export function validFeatureProgress(raw: unknown): raw is FeatureProgress | und
     (row.phase === "fingerprint" ||
       row.phase === "portraits" ||
       row.phase === "eac" ||
+      (row.phase === "integrity" && row.total <= 200_000) ||
       row.total <= 16_384) &&
     row.done <= row.total &&
     row.analyzed + row.reused + row.failed === row.done

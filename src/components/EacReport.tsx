@@ -109,6 +109,29 @@ export function EacReport(props: {
                         </dd>
                       </div>
                     </dl>
+                    <Show when={entry.coverage?.find((c) => c.session === index())}>
+                      {(coverage) => (
+                        <p class="muted">
+                          {t("Couverture du CD original")} · {coverage().compared} /{" "}
+                          {coverage().tracks} ·{" "}
+                          {t(
+                            {
+                              matched: "CRC actuels concordants sur toutes les pistes",
+                              different: "Différence détectée",
+                              partial: "Vérification partielle du disque",
+                              unsupported: "Table exacte du CD indisponible ou non comparable",
+                              unchecked: "Fichiers pas encore vérifiés",
+                            }[coverage().status],
+                          )}
+                          <Show when={coverage().missing.length}>
+                            <small>
+                              {" "}
+                              · {t("Pistes non comparées")} : {coverage().missing.join(", ")}
+                            </small>
+                          </Show>
+                        </p>
+                      )}
+                    </Show>
                     <div class="eac-table-wrap">
                       <table>
                         <thead>
@@ -130,7 +153,22 @@ export function EacReport(props: {
                               return (
                                 <tr>
                                   <td>{track.number === 0 ? t("Image") : track.number}</td>
-                                  <td>{eacStatus(track.test_copy)}</td>
+                                  <td>
+                                    {eacStatus(track.test_copy)}
+                                    <Show when={track.copy_crc}>
+                                      <small>CRC EAC {track.copy_crc}</small>
+                                    </Show>
+                                    <Show when={track.accurate_rip.length}>
+                                      <details>
+                                        <summary>
+                                          {t("Déclarations AccurateRip du journal")}
+                                        </summary>
+                                        <For each={track.accurate_rip}>
+                                          {(line) => <small>{line}</small>}
+                                        </For>
+                                      </details>
+                                    </Show>
+                                  </td>
                                   <td>
                                     {eacStatus(check()?.audio_crc ?? "unknown")}
                                     {check()?.actual_crc ? (

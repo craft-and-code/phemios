@@ -1,3 +1,4 @@
+import { LibraryForget } from "./LibraryForget";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { t } from "../i18n";
 import { LibraryToolsView } from "../components/LibraryToolsView";
@@ -189,6 +190,7 @@ export function LibraryTools(props: { source: SourceId; owner: AccountSession | 
             onCancel={cancelPreview}
           />
         </Show>
+        <LibraryForget source={props.source} owner={props.owner} />
         <Show when={confirm() && preview()}>
           <ConfirmationDialog
             title={t("Confirmer l’application du document")}

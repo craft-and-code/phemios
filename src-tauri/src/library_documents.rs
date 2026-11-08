@@ -56,6 +56,7 @@ fn writable(path: &Path, kind: Kind) -> Result<(), String> {
         "user.json",
         "accounts.json",
         "parental.json",
+        "integrity.json",
         "conclusions.json",
         "writer.lock",
     ]

@@ -46,7 +46,7 @@ export type Route =
       query?: string;
       searchSource?: "local" | "server";
       podcastShow?: string;
-      doctorReport?: "health" | "credits" | "playback";
+      doctorReport?: "health" | "credits" | "playback" | "integrity" | "duplicates";
       relationReference?: string;
       targetCollection?: string;
       targetSource?: "local" | "server";
@@ -156,12 +156,13 @@ export function parseRoute(hash: string): Route {
   if (path === "achievements") return { kind: "section", section: "home" };
   if (path === "home") return { kind: "section", section: "home" };
   if (path === "recent") return { kind: "section", section: "albums" };
-  if (path === "doctor/health" || path === "doctor/credits" || path === "doctor/playback")
+  if (
+    ["health", "credits", "playback", "integrity", "duplicates"].some((k) => path === `doctor/${k}`)
+  )
     return {
       kind: "section",
       section: "doctor",
-      doctorReport:
-        path === "doctor/health" ? "health" : path === "doctor/credits" ? "credits" : "playback",
+      doctorReport: path.slice(7) as "health" | "credits" | "playback" | "integrity" | "duplicates",
     };
   if (path === "playback") return { kind: "section", section: "playback" };
   if (path === "advanced-search") return { kind: "section", section: "advanced-search" };

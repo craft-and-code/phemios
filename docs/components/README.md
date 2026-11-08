@@ -202,3 +202,7 @@ Shell/StartupSignal renders the exact pre-bundle HTML/CSS. Loading checks the fi
 `Settings/LibraryTools` exercises administrator document previews, action spacing, narrow-host containment and reversible credit exclusions with the production controls. `Catalog/SourceReviewCard/AcoustID` retains the source distinction and existing decision actions. All fixtures are fictional and in memory; native file dialogs and restoration are tested separately.
 
 The EAC album disclosure has fictional checked, narrow, cancellable-progress and no-log stories; no source audio or real extraction is used by the browser scenarios. See [evidence contract](../design/eac.md).
+
+`Diagnostic/FileIntegrity` renders retained references, changed/stale files, exact duplicate groups and the administration preview with production controls. Wide/narrow scenarios check containment, common action geometry and progress cancellation without accessing a real catalogue or hashing files.
+
+The FileIntegrity acoustic scenario rejects borrowed hash dates/reference labels, using a deliberately mixed fixture to verify the evidence boundary. Source/PCM and undated acoustic fingerprints share layout but retain distinct meanings.
