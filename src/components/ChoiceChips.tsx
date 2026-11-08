@@ -11,6 +11,7 @@ type ChoiceChipsProps = {
       selected: readonly (string | null)[];
       onSelect: (value: string | null | undefined, additive: boolean) => void;
       showSingleChoice?: boolean;
+      allLabel?: string;
     }
 );
 
@@ -37,7 +38,7 @@ export function ChoiceChips(props: ChoiceChipsProps) {
           aria-pressed={!props.selected.length}
           onClick={() => props.onSelect(undefined, false)}
         >
-          {t("Tous")}
+          {props.allLabel ?? t("Tous")}
         </button>
         <For each={props.choices}>
           {(choice) => (

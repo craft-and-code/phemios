@@ -1,3 +1,5 @@
+import { RadioGenreChips } from "../components/RadioGenreChips";
+import { radioGenres, radiosInGenre } from "../radio/genres";
 import { loadRadioLogo } from "../radio/logo-provider";
 import { RadioStationDisplay } from "../components/RadioStationDisplay";
 import { RadioStationGallery } from "../components/RadioStationGallery";
@@ -25,7 +27,17 @@ import { createAccountRadioFavourites, radioFavouriteOwner } from "../radio/acco
 import { readRadioFavourites } from "../radio/favourites";
 import { locale } from "../i18n";
 import { t } from "../i18n";
-import { createSignal, createEffect, For, Show, onMount, onCleanup } from "solid-js";
+import {
+  batch,
+  createMemo,
+  createSignal,
+  createEffect,
+  For,
+  Show,
+  on,
+  onMount,
+  onCleanup,
+} from "solid-js";
 import { Icon } from "../components/Icon";
 import { useLibrary } from "../library/context";
 import { hasWebServices, radioStatistics, searchRadio, requestAede } from "../platform/desktop";
@@ -78,7 +90,21 @@ export function RadioPage(props: { query: string }) {
     },
     retained?.directory,
   );
-  const { stations, more, offset, selected, busy, error, loaded, search, setSelected } = directory;
+  const {
+    stations: pageStations,
+    more,
+    offset,
+    selected,
+    busy,
+    error,
+    loaded,
+    search,
+    setSelected,
+  } = directory;
+  const [genre, setGenre] = createSignal<string | undefined>(retained?.genre);
+  const genres = createMemo(() => radioGenres(pageStations()));
+  const stations = createMemo(() => radiosInGenre(pageStations(), genre()));
+  createEffect(on(pageStations, () => setGenre(undefined), { defer: true }));
   const chosen = () => stations()[selected()];
   const dialTransport = createRadioDialTransport(chosen, radio, busy);
   const tuner = createRadioTuner({
@@ -138,6 +164,7 @@ export function RadioPage(props: { query: string }) {
     radioBrowseSession.remember(
       { name: name(), country: country(), tag: tag(), secureOnly: secureOnly() },
       directory.snapshot(),
+      genre(),
     ),
   );
   createEffect(() => {
@@ -254,7 +281,7 @@ export function RadioPage(props: { query: string }) {
         <Show when={countError()}>
           <Feedback error durationMs={5000} pauseOnInteraction={false} message={countError()} />
         </Show>
-        <Show when={stations().length}>
+        <Show when={pageStations().length}>
           <div class="radio-tuner">
             <RadioStationDisplay
               station={chosen()}
@@ -355,6 +382,17 @@ export function RadioPage(props: { query: string }) {
                 "Glissez le cadran : l’écoute démarre sur la station choisie quand vous relâchez. Un clic sur une station lance aussi l’écoute.",
               )}{" "}
             </p>
+            <RadioGenreChips
+              genres={genres()}
+              total={pageStations().length}
+              selected={genre()}
+              onSelect={(value) =>
+                batch(() => {
+                  setGenre(value);
+                  setSelected(0);
+                })
+              }
+            />
           </div>
           <RadioStationGallery
             stations={stations()}
@@ -373,7 +411,7 @@ export function RadioPage(props: { query: string }) {
               {t("Précédentes")}{" "}
             </button>
             <span>
-              {t("Stations")} {offset() + 1}–{offset() + stations().length}
+              {t("Stations")} {offset() + 1}–{offset() + pageStations().length}
             </span>
             <button disabled={busy() || !more()} onClick={() => void search(offset() + 50)}>
               {t("Suivantes")}{" "}

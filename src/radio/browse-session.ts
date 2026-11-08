@@ -2,10 +2,12 @@ import type { DirectorySnapshot } from "./directory-search";
 import type { RadioCriteria } from "./search";
 interface BrowseSnapshot {
   draft: RadioCriteria;
+  genre?: string;
   directory: DirectorySnapshot;
 }
 function copy(value: BrowseSnapshot): BrowseSnapshot {
   return {
+    ...(value.genre ? { genre: value.genre } : {}),
     draft: { ...value.draft },
     directory: {
       ...value.directory,
@@ -21,9 +23,9 @@ export function createRadioBrowseSession() {
   let snapshot: BrowseSnapshot | undefined;
   return {
     read: () => (snapshot ? copy(snapshot) : undefined),
-    remember(draft: RadioCriteria, directory: DirectorySnapshot) {
+    remember(draft: RadioCriteria, directory: DirectorySnapshot, genre?: string) {
       if (directory.stations.length > 50) throw new Error("Radio browse page exceeds its bound");
-      snapshot = copy({ draft, directory });
+      snapshot = copy({ draft, directory, ...(genre ? { genre } : {}) });
     },
   };
 }

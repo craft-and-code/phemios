@@ -10,6 +10,12 @@ A primary horizontal drag pauses an engaged stream once after four pixels so onl
 
 One public result page, its selected dial index, country, search fields and submitted criteria are retained in process memory across route remounts. This stores at most fifty validated station rows, never favourites, account identity or resolved media URLs. Returning to Radio performs no replacement directory read and highlights the active station when present in that retained page. Draft search edits remain distinct from the submitted criteria used for pagination. Exiting the app clears this browse session.
 
+## Genres within the tuner
+
+The bottom of the tuner reuses ChoiceChips for styles declared by the current Radio Browser page. Comma-separated tags are trimmed and deduplicated case-insensitively for each station before counting; missing tags do not invent a style. Each capsule shows its matching station count, and All shows the complete page count, including untagged stations. A station with several styles can contribute to several counts. The choices continue to describe the unfiltered page so another style can be selected directly.
+
+Selection filters the visible gallery and dial locally, without a provider request or playback command. Changing the directory page or submitting a fresh search clears that local selection. Ordinary navigation retains it alongside the full page and its visible dial index. Country, manual Style/name fields and provider pagination retain their existing meanings.
+
 ## Local tuning feedback
 
 A primary pointer drag plays the wandering-whistle texture explicitly chosen by the user. The feedback controller also supports three original synthesized textures (radio static, wandering whistle and fluttering interference) and optional once-per-gesture random choice for callers without a fixed preset. Phémios fixes `whistle`, so no runtime random draw occurs and only one 64 KB buffer is cached. Feedback begins after more than four horizontal pixels of movement; clicks, keyboard selection and stationary gestures produce no feedback. Pointerdown prepares Web Audio silently to preserve WebKit user activation. The texture remains unchanged throughout that gesture. The feedback generator owns no stream command; the tuner pauses the previous station and commits playback separately. A failed or late context resume cannot start an abandoned gesture or turn a radio stream failure into a tuning action.
