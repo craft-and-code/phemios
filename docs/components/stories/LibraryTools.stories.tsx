@@ -2,9 +2,11 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal } from "solid-js";
 import { expect, within, userEvent } from "storybook/test";
 import { LibraryToolsView } from "../../../src/components/LibraryToolsView";
-import { CreditEditorView } from "../../../src/components/CreditEditorView";
+import { CreditEditorView, CreditEditorPanel } from "../../../src/components/CreditEditorView";
+import { RefreshButton } from "../../../src/components/RefreshButton";
 import type { CreditPage, DocumentPreview } from "../../../src/library/library-tools";
 import "../../../src/components/LibraryTools.css";
+import "../../../src/components/CatalogueRelations.css";
 const meta = {
   title: "Settings/LibraryTools",
   component: LibraryToolsView,
@@ -121,6 +123,7 @@ export const Credits: Story = {
           artist: "Example Musician",
           role: "instrument",
           source: "manual",
+          removable: true,
           attributes: ["Guitar"],
           excluded: true,
           trusted: true,
@@ -128,31 +131,105 @@ export const Credits: Story = {
       ],
     });
     return (
-      <section class="settings-card">
-        <CreditEditorView
-          page={page()}
-          busy={false}
-          {...fields()}
-          onField={(k, v) => setFields((p) => ({ ...p, [k]: v }))}
-          onAdd={() => {}}
-          onOffset={() => {}}
-          onExclude={(id, excluded) =>
-            setPage((p) => ({
-              ...p,
-              items: p.items.map((r) => (r.id === id ? { ...r, excluded } : r)),
-            }))
-          }
-        />
+      <section class="page album-page">
+        <CreditEditorPanel refresh={<RefreshButton busy={false} onRefresh={() => {}} />}>
+          <CreditEditorView
+            page={page()}
+            busy={false}
+            {...fields()}
+            onField={(k, v) => setFields((p) => ({ ...p, [k]: v }))}
+            onAdd={() => {}}
+            onDelete={(row) =>
+              setPage((p) => ({
+                ...p,
+                total: p.total - 1,
+                items: p.items.filter((r) => r.id !== row.id),
+              }))
+            }
+            onOffset={() => {}}
+            onExclude={(id, excluded) =>
+              setPage((p) => ({
+                ...p,
+                items: p.items.map((r) => (r.id === id ? { ...r, excluded } : r)),
+              }))
+            }
+          />
+        </CreditEditorPanel>
       </section>
     );
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
+    expect(canvasElement.querySelector(".refresh-button")).not.toBeVisible();
+    await userEvent.click(c.getByText("Corriger les crédits"));
+    const panel = canvasElement.querySelector("details")!;
+    const heading = panel.querySelector("summary")!.getBoundingClientRect();
+    const refresh = c.getByRole("button", { name: "Actualiser" });
+    const action = refresh.getBoundingClientRect();
+    expect(
+      Math.abs(action.top + action.height / 2 - heading.top - heading.height / 2),
+    ).toBeLessThan(1);
+    expect(heading.right - action.right).toBeLessThan(1);
+    await userEvent.click(refresh);
+    expect(panel.open).toBe(true);
+    const mbid = c.getByRole("textbox", {
+      name: "Identifiant MusicBrainz de la personne, facultatif",
+    }) as HTMLInputElement;
+    await userEvent.type(
+      mbid,
+      "https://musicbrainz.org/artist/92bb085a-2924-4479-b627-181a1835d2f5",
+    );
+    expect(mbid.checkValidity()).toBe(true);
+    await userEvent.clear(mbid);
+    await userEvent.type(mbid, "not-an-id");
+    expect(mbid.checkValidity()).toBe(false);
+    expect(mbid.validationMessage).toContain("MusicBrainz");
+    await userEvent.clear(mbid);
+    expect(mbid.checkValidity()).toBe(true);
+    await userEvent.type(mbid, "   ");
+    expect(mbid.checkValidity()).toBe(true);
+    await userEvent.clear(mbid);
     await userEvent.click(c.getByRole("button", { name: "Exclure le crédit" }));
     expect(c.getAllByRole("button", { name: "Rétablir le crédit" })).toHaveLength(2);
+    await userEvent.click(c.getByRole("button", { name: "Supprimer définitivement" }));
+    expect(c.queryByText("Example Musician")).toBeNull();
     const rect = canvasElement.getBoundingClientRect();
     for (const e of canvasElement.querySelectorAll("button,input")) {
       expect(e.getBoundingClientRect().right).toBeLessThanOrEqual(rect.right + 1);
     }
+    canvasElement.dataset.creditEditorChecked = "passed";
+  },
+};
+/** The collapsed correction disclosure must occupy the same height as its neighbours. */
+export const CompactCreditDisclosure: Story = {
+  render: () => (
+    <section class="page album-page">
+      <CreditEditorPanel refresh={<RefreshButton busy={false} onRefresh={() => {}} />}>
+        <p>Example editable credits</p>
+      </CreditEditorPanel>
+      <details class="catalogue-relation credit-neighbour">
+        <summary>Provenance de l’enrichissement</summary>
+        <p>Example source evidence</p>
+      </details>
+    </section>
+  ),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      panel = canvasElement.querySelector(".credit-editor-panel")!,
+      neighbour = canvasElement.querySelector(".credit-neighbour")!;
+    expect(
+      Math.abs(panel.getBoundingClientRect().height - neighbour.getBoundingClientRect().height),
+    ).toBeLessThan(1);
+    await userEvent.click(c.getByText("Corriger les crédits"));
+    const summary = panel.querySelector("summary")!.getBoundingClientRect(),
+      refresh = c.getByRole("button", { name: "Actualiser" }).getBoundingClientRect();
+    expect(
+      Math.abs(summary.top + summary.height / 2 - refresh.top - refresh.height / 2),
+    ).toBeLessThan(1);
+    await userEvent.click(c.getByText("Corriger les crédits"));
+    expect(
+      Math.abs(panel.getBoundingClientRect().height - neighbour.getBoundingClientRect().height),
+    ).toBeLessThan(1);
+    canvasElement.dataset.compactCreditsChecked = "passed";
   },
 };

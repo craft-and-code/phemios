@@ -10,6 +10,7 @@ export interface CreditRow {
   source: string;
   excluded: boolean;
   trusted: boolean;
+  removable?: boolean;
   attributes: string[];
 }
 export interface CreditPage {
@@ -44,17 +45,21 @@ function revision(raw: unknown): string {
   return value;
 }
 /** New native allowlists and native-only document transfer must be available before enabling administration. */
-export async function requireLibraryTools(source: SourceId, owner: AccountSession) {
+export async function requireLibraryTools(
+  source: SourceId,
+  owner: AccountSession,
+  capability = "library_tools_v1",
+) {
   if (owner.account.role !== "admin") throw Error(t("Droits administrateur nécessaires."));
   const [runtime, status] = await Promise.all([
     getRuntimeInfo(),
     requestAede<{ capabilities?: string[] }>("/api/v1/status", {}, "GET", null, source, owner),
   ]);
-  if (!runtime.capabilities?.includes("library_tools_v1"))
+  if (!runtime.capabilities?.includes(capability))
     throw Error(
       t("Mettez à jour Phémios pour activer les outils d’administration de la bibliothèque."),
     );
-  if (!status.capabilities?.includes("library_tools_v1"))
+  if (!status.capabilities?.includes(capability))
     throw Error(
       t("Mettez à jour Aède pour activer les outils d’administration de la bibliothèque."),
     );
@@ -78,6 +83,7 @@ export function parseCredits(raw: unknown, expected: string, offset = 0): Credit
     if (
       typeof item.excluded !== "boolean" ||
       typeof item.trusted !== "boolean" ||
+      (item.removable !== undefined && typeof item.removable !== "boolean") ||
       !Array.isArray(item.attributes) ||
       item.attributes.length > 100
     )
@@ -89,6 +95,7 @@ export function parseCredits(raw: unknown, expected: string, offset = 0): Credit
       source: text(item.source),
       excluded: item.excluded,
       trusted: item.trusted,
+      removable: item.removable === true,
       attributes: item.attributes.map((v) => text(v)),
     };
   });

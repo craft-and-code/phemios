@@ -75,6 +75,11 @@ input:not([type="range"], [type="checkbox"]) {
   border-radius: 7px;
   padding: 9px 12px;
 }
+/* Keep a complete line visible after native vertical resizing, including padding and borders. */
+textarea {
+  resize: vertical;
+  min-block-size: calc(1lh + 20px);
+}
 button:hover:not(:disabled),
 a:hover {
   color: var(--accent);

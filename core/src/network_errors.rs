@@ -17,6 +17,7 @@ pub(super) fn request_failure(
     }
     if path.starts_with("/api/admin/v1/library-tools/") {
         match code {
+            Some("credit_artist_mbid_invalid") => return "Identifiant MusicBrainz invalide : indiquez un UUID ou le lien MusicBrainz d’un artiste, ou laissez ce champ vide.".into(),
             Some("library_tools_changed") => return "Les données ont changé. Actualisez puis vérifiez de nouveau l’aperçu avant de confirmer.".into(),
             Some("library_restore_busy") => return "Arrêtez la lecture et les tâches Aède en cours avant de restaurer la bibliothèque.".into(),
             Some("library_tools_unavailable") => return "Aède ne peut pas lire ou enregistrer ces données. Consultez le diagnostic ; les données existantes doivent être préservées.".into(),

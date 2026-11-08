@@ -63,10 +63,10 @@ export function SettingsAede() {
   });
   return (
     <div class="settings-card">
-      <h2>{t("Générations Aède")}</h2>
+      <h2>{t("Administration Aède")}</h2>
       <p class="muted">
         {t(
-          "Chaque action traite toute la bibliothèque sélectionnée. Tout lancer exécute les quatre étapes dans l’ordre, en arrière-plan. Les fichiers audio et leurs étiquettes restent intacts.",
+          "Sauvegardes, exports, sources manuelles, règles et variantes de noms se trouvent dans Administration de la bibliothèque. Les générations ci-dessous traitent toute la bibliothèque sélectionnée en arrière-plan, sans modifier les fichiers audio.",
         )}
       </p>
       <Show when={sources().length > 1}>

@@ -330,8 +330,7 @@
   color: var(--accent);
 }
 .annotation-panel textarea {
-  resize: vertical;
-  min-height: 100px;
+  height: 100px;
 }
 @media (max-width: 900px) {
   .album-hero {

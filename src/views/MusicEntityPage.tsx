@@ -147,6 +147,17 @@ export function MusicEntityPage(props: {
                 )}
               </Show>
             }
+            corrections={
+              <Show when={["recording", "work"].includes(props.kind)}>
+                <CreditEditor
+                  reference={props.reference}
+                  onSaved={() => {
+                    void read.refetchAfterWrite();
+                    void credits.refetchAfterWrite();
+                  }}
+                />
+              </Show>
+            }
             portrait={
               <Show when={entity().portrait}>
                 {(portrait) => (
@@ -164,15 +175,6 @@ export function MusicEntityPage(props: {
             }}
           />
         )}
-      </Show>
-      <Show when={read.current() && ["recording", "work"].includes(props.kind)}>
-        <CreditEditor
-          reference={props.reference}
-          onSaved={() => {
-            void read.refetchAfterWrite();
-            void credits.refetchAfterWrite();
-          }}
-        />
       </Show>
     </>
   );

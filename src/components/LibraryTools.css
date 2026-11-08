@@ -92,3 +92,43 @@
     flex-wrap: wrap;
   }
 }
+
+.catalogue-relation.credit-editor-panel > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--control-gap);
+  min-block-size: var(--form-control-height);
+}
+.catalogue-relation.credit-editor-panel > summary::before {
+  inset-block-start: calc((100% - 0.6em) / 2);
+}
+.credit-editor-refresh {
+  display: flex;
+  flex: 0 0 auto;
+}
+.credit-editor-panel > .credit-editor {
+  margin-block-start: var(--control-gap);
+}
+.credit-editor-row > .credit-editor-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+  flex: 0 1 auto;
+}
+.catalogue-maintenance {
+  display: grid;
+  gap: var(--control-gap);
+  margin-block-start: var(--control-gap);
+  max-inline-size: var(--detail-panel-width);
+}
+.catalogue-maintenance :is(.catalogue-relation, .eac-report) {
+  margin-block: 0;
+}
+
+.credit-editor-panel:not([open]) .credit-editor-refresh {
+  display: none;
+}
+.credit-editor-panel:not([open]) > summary {
+  min-block-size: 0;
+}

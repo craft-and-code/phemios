@@ -103,3 +103,29 @@ export const MetadataFooter: StoryObj = {
     canvasElement.dataset.artistMetadataChecked = "passed";
   },
 };
+
+export const MinimumHeight: StoryObj<{ width: number }> = {
+  ...Editor,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByText("Noms de l’artiste"));
+    await userEvent.click(canvas.getByRole("button", { name: "Modifier les noms" }));
+    const field = canvasElement.querySelector("textarea")!;
+    const width = field.getBoundingClientRect().width;
+    field.style.height = "0px";
+    const style = getComputedStyle(field);
+    const line = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2;
+    const frame = [
+      style.paddingTop,
+      style.paddingBottom,
+      style.borderTopWidth,
+      style.borderBottomWidth,
+    ].reduce((sum, value) => sum + Number.parseFloat(value), 0);
+    const height = field.getBoundingClientRect().height;
+    expect(style.resize).toBe("vertical");
+    expect(height).toBeGreaterThanOrEqual(line + frame - 1);
+    expect(height).toBeLessThanOrEqual(line + frame + 1);
+    expect(field.getBoundingClientRect().width).toBe(width);
+    canvasElement.dataset.textareaMinimumChecked = "passed";
+  },
+};

@@ -395,12 +395,14 @@ export function AlbumPage(props: {
           onClose={() => reportStatus("", false)}
         />
       </section>
-      <AlbumEac reference={props.album.reference} />
-      <CreditEditor
-        reference={props.album.reference}
-        onSaved={() => albumRead.refetchAfterWrite()}
-      />
-      <CatalogueProvenance reference={props.album.reference} />
+      <div class="catalogue-maintenance">
+        <AlbumEac reference={props.album.reference} />
+        <CreditEditor
+          reference={props.album.reference}
+          onSaved={() => albumRead.refetchAfterWrite()}
+        />
+        <CatalogueProvenance reference={props.album.reference} />
+      </div>
     </article>
   );
 }

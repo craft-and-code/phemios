@@ -33,6 +33,7 @@ export function MusicEntityView(props: {
   kind: MusicEntityKind;
   entity: MusicEntity;
   portrait?: JSX.Element;
+  corrections?: JSX.Element;
   recordingCredits?: (CreditDetails & { reference: string; title: string }) | undefined;
   recordingCreditsLoading?: boolean | undefined;
   recordingCreditError?: string | undefined;
@@ -215,6 +216,9 @@ export function MusicEntityView(props: {
             )}
           </Show>
         </section>
+      </Show>
+      <Show when={props.corrections}>
+        <div class="catalogue-maintenance">{props.corrections}</div>
       </Show>
     </article>
   );

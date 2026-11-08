@@ -1059,3 +1059,18 @@ fn eac_routes_only_admit_scoped_reads_and_explicit_checks() {
     assert!(message.contains("journaux EAC"), "{message}");
     assert!(!message.contains("occupées") && !message.contains("untrusted"));
 }
+
+#[test]
+fn invalid_credit_artist_ids_have_a_precise_bounded_message() {
+    let detail = serde_json::json!({"error":{"code":"credit_artist_mbid_invalid","message":"untrusted server text"}});
+    let message = errors::request_failure(
+        400,
+        "POST",
+        "/api/admin/v1/library-tools/credits",
+        false,
+        Some(&detail),
+    );
+    assert!(message.contains("MusicBrainz"));
+    assert!(message.contains("artiste"));
+    assert!(!message.contains("untrusted"));
+}

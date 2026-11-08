@@ -2,8 +2,9 @@ import { createSignal, Show, onCleanup, createEffect } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
-import { readEditableCredits, editCredits } from "../library/library-tools";
-import { CreditEditorView } from "../components/CreditEditorView";
+import { readEditableCredits, editCredits, type CreditRow } from "../library/library-tools";
+import { CreditEditorView, CreditEditorPanel } from "../components/CreditEditorView";
+import { ConfirmationDialog } from "../components/ConfirmationDialog";
 import { Feedback } from "../components/Feedback";
 import { RefreshButton } from "../components/RefreshButton";
 import "../components/LibraryTools.css";
@@ -14,6 +15,7 @@ export function CreditEditor(props: { reference: string; onSaved?: () => unknown
     [open, setOpen] = createSignal(false),
     [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal("");
+  const [deleting, setDeleting] = createSignal<{ row: CreditRow; revision: string }>();
   const [fields, setFields] = createSignal({ artist: "", role: "", instrument: "", mbid: "" });
   let alive = true,
     generation = 0;
@@ -25,6 +27,7 @@ export function CreditEditor(props: { reference: string; onSaved?: () => unknown
     void props.reference;
     library.sessionFor(props.reference);
     generation++;
+    setDeleting(undefined);
     setBusy(false);
     setOffset(0);
     setError("");
@@ -62,12 +65,9 @@ export function CreditEditor(props: { reference: string; onSaved?: () => unknown
   }
   return (
     <Show when={library.sessionFor(props.reference)?.account.role === "admin"}>
-      <details
-        class="catalogue-relation library-tools-panel"
-        onToggle={(event) => setOpen(event.currentTarget.open)}
-      >
-        <summary>{t("Corriger les crédits")}</summary>
-        <div class="library-tools-actions">
+      <CreditEditorPanel
+        onToggle={setOpen}
+        refresh={
           <RefreshButton
             identity={props.reference}
             busy={read.loading()}
@@ -76,12 +76,24 @@ export function CreditEditor(props: { reference: string; onSaved?: () => unknown
             onRefresh={read.refetch}
             onCancel={read.cancel}
           />
-        </div>
+        }
+      >
         <Feedback error persistent message={error() || read.error()} />
         <CreditEditorView
           page={read.current()}
           busy={busy()}
+          scope={
+            props.reference.startsWith("release:")
+              ? "edition"
+              : props.reference.startsWith("work:")
+                ? "work"
+                : "recording"
+          }
           {...fields()}
+          onDelete={(row) => {
+            const page = read.current();
+            if (page && !busy()) setDeleting({ row, revision: page.revision });
+          }}
           onField={(key, value) => setFields((held) => ({ ...held, [key]: value }))}
           onAdd={() => {
             const value = fields();
@@ -97,7 +109,32 @@ export function CreditEditor(props: { reference: string; onSaved?: () => unknown
           onOffset={setOffset}
           onExclude={(id, excluded) => void save({ action: "exclude", id, excluded })}
         />
-      </details>
+      </CreditEditorPanel>
+      <Show when={deleting()} keyed>
+        {(pending) => (
+          <ConfirmationDialog
+            title={t("Supprimer définitivement ce crédit ?")}
+            description={t(
+              "Le crédit manuel de {0} sera effacé. Il ne pourra plus être rétabli avec le bouton Rétablir.",
+              pending.row.artist,
+            )}
+            confirmLabel={t("Supprimer définitivement")}
+            onCancel={() => setDeleting(undefined)}
+            onConfirm={() => {
+              setDeleting(undefined);
+              if (pending.revision !== read.current()?.revision) {
+                setError(
+                  t(
+                    "Les données ont changé. Actualisez puis vérifiez de nouveau l’aperçu avant de confirmer.",
+                  ),
+                );
+                return;
+              }
+              void save({ action: "remove", id: pending.row.id });
+            }}
+          />
+        )}
+      </Show>
     </Show>
   );
 }

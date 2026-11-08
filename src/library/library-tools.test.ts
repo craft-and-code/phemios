@@ -31,6 +31,14 @@ it("refuses a credit response for a different scope or page and preserves revers
     items: [row],
   };
   expect(parseCredits(page, "recording:test", 200).items[0]?.excluded).toBe(true);
+  expect(parseCredits(page, "recording:test", 200).items[0]?.removable).toBe(false);
+  expect(
+    parseCredits({ ...page, items: [{ ...row, removable: true }] }, "recording:test", 200).items[0]
+      ?.removable,
+  ).toBe(true);
+  expect(() =>
+    parseCredits({ ...page, items: [{ ...row, removable: "yes" }] }, "recording:test", 200),
+  ).toThrow();
   expect(() => parseCredits(page, "recording:other", 200)).toThrow();
   expect(() => parseCredits(page, "recording:test", 0)).toThrow();
   expect(() =>

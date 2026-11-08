@@ -3916,5 +3916,15 @@
   "Journal EAC illisible ou format non pris en charge.": "Unreadable EAC log or unsupported format.",
   "Image": "Image",
   "Le contrôle EAC n’a pas pu se terminer. Consultez les journaux et relancez la vérification.": "The EAC check could not finish. Review the logs and run the check again.",
-  "Les journaux EAC ou leurs fichiers ne sont plus accessibles. Actualisez l’album.": "The EAC logs or their files are no longer accessible. Refresh the album."
+  "Les journaux EAC ou leurs fichiers ne sont plus accessibles. Actualisez l’album.": "The EAC logs or their files are no longer accessible. Refresh the album.",
+  "Identifiant MusicBrainz invalide : indiquez un UUID ou le lien MusicBrainz d’un artiste, ou laissez ce champ vide.": "Invalid MusicBrainz ID: enter an artist UUID or MusicBrainz artist page URL, or leave this field empty.",
+  "Ces crédits concernent cette édition de l’album, pas automatiquement chacune de ses pistes.": "These credits apply to this album edition, not automatically to each of its tracks.",
+  "Ces crédits concernent l’œuvre musicale, indépendamment de ses interprétations.": "These credits apply to the musical work, independently of its performances.",
+  "Ces crédits concernent cet enregistrement, indépendamment des éditions qui le contiennent.": "These credits apply to this recording, independently of the editions containing it.",
+  "Supprimer définitivement": "Delete permanently",
+  "Supprimer définitivement ce crédit ?": "Permanently delete this credit?",
+  "Le crédit manuel de {0} sera effacé. Il ne pourra plus être rétabli avec le bouton Rétablir.": "The manual credit for {0} will be erased. The Restore button will no longer recover it.",
+  "Administration Aède": "Aède administration",
+  "Sauvegardes, exports, sources manuelles, règles et variantes de noms se trouvent dans Administration de la bibliothèque. Les générations ci-dessous traitent toute la bibliothèque sélectionnée en arrière-plan, sans modifier les fichiers audio.": "Backups, exports, manual sources, rules and name variants are in Library administration. The generation actions below process the selected library in the background without changing audio files.",
+  "Les données ont changé. Actualisez puis vérifiez de nouveau l’aperçu avant de confirmer.": "The data changed. Refresh and review the preview again before confirming."
 }
