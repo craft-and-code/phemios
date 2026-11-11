@@ -53,6 +53,7 @@ fn close(
             .ok_or("Position entière trop grande.")?;
         update(state, |s| {
             if s.queue_id == queue && s.index == index && s.reference == reference {
+                s.retirement_confirmed = true;
                 s.position =
                     (u128::from(position) * 1000 / u128::from(ctx.format().sample_rate())) as u64;
             }
@@ -61,6 +62,45 @@ fn close(
     } else {
         Ok(0)
     }
+}
+// Keep SDK refusal presentation separate from transport and retirement evidence.
+fn failure(error: &str) -> String {
+    let mut messages = Vec::new();
+    let mut native_refusal = false;
+    for message in error.split(';').map(str::trim).filter(|s| !s.is_empty()) {
+        let (message, refused) = match message {
+            "integer PCM requires a dedicated active output-only DAC stream" => (
+                "La sortie PCM entière exige actuellement un DAC USB avec une seule sortie dédiée, sans entrée audio. Utilisez DSP ou Sans DSP avec cette interface.",
+                true,
+            ),
+            "integer PCM requires one explicitly ordered output stream" => (
+                "La sortie PCM entière exige un seul flux de sortie dont l’ordre des canaux est vérifié. Utilisez DSP ou Sans DSP.",
+                true,
+            ),
+            "the initial CoreAudio integer PCM profile requires a physical USB DAC" => (
+                "La sortie PCM entière exclusive exige actuellement un DAC USB physique. Utilisez DSP ou Sans DSP.",
+                true,
+            ),
+            "no exclusive integer HAL format preserves source rate, precision and channels" => (
+                "Aucun format entier exclusif ne conserve la fréquence, la précision et les canaux du fichier sur ce périphérique. Utilisez DSP ou Sans DSP.",
+                true,
+            ),
+            "CoreAudio start native IOProc failed (OSStatus 35)" => (
+                "Le pilote audio n’a pas pu démarrer la sortie entière (CoreAudio 35). Une autre application audio ou un changement de configuration peut être en cause.",
+                true,
+            ),
+            "PCM queue is closed" => ("La file PCM entière est fermée.", false),
+            _ => (message, false),
+        };
+        native_refusal |= refused;
+        if !messages.contains(&message) {
+            messages.push(message);
+        }
+    }
+    if native_refusal {
+        messages.retain(|message| *message != "La file PCM entière est fermée.");
+    }
+    messages.join("; ")
 }
 fn completed_command(
     pending: &mut Option<Command>,
@@ -290,8 +330,8 @@ pub(super) fn stream(
                                 )?;
                                 seeking = Some(ms);
                             } else {
-                                update(state, |s| s.retirement_confirmed = false)?;
                                 let native = NetworkOutput::open(ctx, device, settings)?;
+                                update(state, |s| s.retirement_confirmed = false)?;
                                 output = Some(native);
                                 update(state, |s| {
                                     s.rate = fmt.sample_rate();
@@ -396,7 +436,12 @@ pub(super) fn stream(
         (Ok(_), Err(e)) => Err(e),
         (Err(e), Err(c)) => Err(format!("{e}; {c}")),
     }
+    .map_err(|error| failure(&error))
 }
 #[cfg(test)]
 #[path = "integer_stream_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "integer_retirement_tests.rs"]
+mod retirement_tests;

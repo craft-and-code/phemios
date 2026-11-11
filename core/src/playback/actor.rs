@@ -120,9 +120,8 @@ pub(super) fn run(
             .lock()
             .map_err(|_| "État audio indisponible.")?
             .position;
-        if matches!(source, Source::Disc(..)) {
-            paused = state.lock().map_err(|_| "État audio indisponible.")?.status == "paused";
-        }
+        // Streams handle Pause in place before returning a navigation/removal command.
+        paused |= state.lock().map_err(|_| "État audio indisponible.")?.status == "paused";
         synchronize(&mut queue, state)?;
         match action {
             Command::Jump(value) => {
@@ -182,27 +181,8 @@ pub(super) fn run(
                 }
                 paused = false;
             }
-            Command::Next => {
-                update(state, |s| s.dsd = None)?;
-                if queue.advance(
-                    state.lock().map_err(|_| "État audio indisponible.")?.repeat,
-                    false,
-                ) {
-                    position = 0;
-                    paused = false;
-                } else {
-                    paused = true;
-                    update(state, |s| s.status = "ended")?;
-                }
-            }
-            Command::Previous => {
-                update(state, |s| s.dsd = None)?;
-                if position <= 3000 {
-                    queue.previous();
-                }
-                position = 0;
-                paused = false;
-            }
+            Command::Next => step_queue(&mut queue, state, &mut position, &mut paused, false)?,
+            Command::Previous => step_queue(&mut queue, state, &mut position, &mut paused, true)?,
             Command::Seek(value, ticket) => {
                 position = value;
                 update(state, |s| {
@@ -217,6 +197,40 @@ pub(super) fn run(
             }
         }
     }
+}
+
+fn step_queue(
+    queue: &mut super::queue::Queue,
+    state: &Mutex<State>,
+    position: &mut u64,
+    paused: &mut bool,
+    backwards: bool,
+) -> Result<(), String> {
+    let retain_pause = state.lock().map_err(|_| "État audio indisponible.")?.status == "paused";
+    update(state, |s| s.dsd = None)?;
+    if backwards {
+        if *position <= 3000 {
+            queue.previous();
+        }
+    } else if !queue.advance(
+        state.lock().map_err(|_| "État audio indisponible.")?.repeat,
+        false,
+    ) {
+        *paused = true;
+        return update(state, |s| s.status = "ended");
+    }
+    *position = 0;
+    *paused = retain_pause;
+    if retain_pause {
+        update(state, |s| {
+            s.index = queue.index();
+            s.reference = s.tracks[s.index].clone();
+            s.position = 0;
+            s.duration = None;
+            s.confirmed = false;
+        })?;
+    }
+    Ok(())
 }
 
 fn synchronize(queue: &mut super::queue::Queue, state: &Mutex<State>) -> Result<(), String> {

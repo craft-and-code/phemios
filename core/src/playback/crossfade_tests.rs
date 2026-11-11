@@ -1,6 +1,91 @@
 use super::*;
 
 #[test]
+fn long_preparation_gets_one_bounded_format_budget_without_hiding_unconsumed_output() {
+    let client = crate::network::test_support::client("http://127.0.0.1:0".into());
+    let mut current = Voice::open(
+        &client,
+        "track:current".into(),
+        0,
+        (48000, Policy::Dsp, Default::default(), false),
+        0,
+        0,
+    );
+    let mut next = Voice::open(
+        &client,
+        "track:next".into(),
+        1,
+        (48000, Policy::Dsp, Default::default(), false),
+        0,
+        1,
+    );
+    let stale = Instant::now() - Duration::from_secs(13);
+    *current.source.clock.preparing.lock().unwrap() = Some(Instant::now());
+    assert_eq!(
+        audible_preparation(&current).unwrap(),
+        Some("album_normalization")
+    );
+    assert!(!progress_stalled(stale, 0, 0, &current, None).unwrap());
+    let format = || {
+        super::super::protocol::format(&serde_json::json!({"encoding":"f32le","track":"track:current","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}),"track:current",48000).unwrap()
+    };
+    current.format = Some(format());
+    assert_eq!(
+        audible_preparation(&current).unwrap(),
+        None,
+        "a preload never replaces the current formatted voice's status"
+    );
+    *current.source.clock.preparing.lock().unwrap() = None;
+    current.prepared_at = Some(Instant::now());
+    assert!(
+        progress_stalled(stale, 0, 1, &current, None).unwrap(),
+        "an existing device stall cannot gain time from preparation"
+    );
+    let mut progress = stale;
+    admit_prepared(&mut progress, 0, 0, &mut current);
+    assert!(
+        !progress_stalled(progress, 0, 0, &current, None).unwrap(),
+        "Format must allow the first callback after preparation"
+    );
+    assert!(
+        !progress_stalled(progress, 0, 1, &current, None).unwrap(),
+        "the first submitted PCM keeps its acquired normal callback budget"
+    );
+    assert!(
+        current.prepared_at.is_none(),
+        "the Format budget is acquired only once"
+    );
+    progress = stale;
+    admit_prepared(&mut progress, 0, 0, &mut current);
+    assert!(
+        progress_stalled(progress, 0, 1, &current, None).unwrap(),
+        "an immobile first buffer expires in its normal bounded budget"
+    );
+    assert!(
+        progress_stalled(stale, 0, 0, &current, None).unwrap(),
+        "Format cannot renew startup indefinitely"
+    );
+    current.sealed = true;
+    *next.source.clock.preparing.lock().unwrap() = Some(Instant::now());
+    assert!(!progress_stalled(stale, 0, 0, &current, Some(&next)).unwrap());
+    next.format = Some(format());
+    *next.source.clock.preparing.lock().unwrap() = None;
+    next.prepared_at = Some(Instant::now());
+    admit_prepared(&mut progress, 0, 0, &mut next);
+    assert!(
+        !progress_stalled(progress, 0, 0, &current, Some(&next)).unwrap(),
+        "a sealed boundary gets the same bounded admission"
+    );
+    assert!(!progress_stalled(progress, 0, 1, &current, Some(&next)).unwrap());
+    next.prepared_at = Some(Instant::now());
+    admit_prepared(&mut progress, 0, 1, &mut next);
+    assert!(
+        next.prepared_at.is_none(),
+        "a busy-ring Format cannot defer a later device stall"
+    );
+}
+
+#[test]
 fn removed_preload_candidate_never_opens_an_empty_stream_reference() {
     let state = Mutex::new(State {
         status: "playing",

@@ -20,7 +20,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://api.open-meteo.com https://geocoding-api.open-meteo.com; style-src 'self'; img-src 'self' data: blob: https:; font-src 'self'; object-src 'none'; base-uri 'self'; media-src https: http:"
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.cloudinary.com; style-src 'self'; img-src 'self' data: blob: https:; font-src 'self'; object-src 'none'; base-uri 'self'; media-src https: http:"
     }
   },
   "bundle": {
@@ -36,6 +36,7 @@
     "externalBin": ["binaries/phemios-aede"],
     "macOS": {
       "signingIdentity": "-",
+      "entitlements": "Entitlements.plist",
       "infoPlist": "Info.plist"
     }
   }

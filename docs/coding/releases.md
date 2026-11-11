@@ -28,6 +28,8 @@ Both `app` and `dmg` targets are intentional: Tauri otherwise removes its interm
 
 `node --test tests/macos-bundle.test.mjs` exercises real compiler/codesign/DMG fixtures on macOS, including tampered resources, missing/modified engines and a substituted signed App. These cases require macOS command-line tools and intentionally skip elsewhere. Signature integrity checks neither launch the installed application nor establish hardware/audio, notarization or Windows/Linux acceptance. See [Tauri’s signing guidance](https://v2.tauri.app/distribute/sign/macos/).
 
+The macOS entitlement plist contains only `com.apple.security.device.audio-input:true`, required by Hardened Runtime for the explicit room-capture feature. Tauri applies it to the App and bundled engine when signing; verification reads both actual signatures and requires the microphone usage description in the bundled Info.plist. Later re-signing must retain this entitlement. It does not grant TCC consent or access to protected folders, and ordinary playback remains output-only.
+
 ## Human changes and commit history
 
 Keep user-facing additions/fixes in [the next-release draft](../releases/unreleased.md) as work is implemented. Before the next approved tag, move its accepted changes into `docs/releases/vVERSION.md`, preserving the exact platform download and checksum links described above. Do not substitute a commit list for that summary or attribute pending work to a published release.

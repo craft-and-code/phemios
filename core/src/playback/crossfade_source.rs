@@ -3,6 +3,7 @@ use super::crossfade_feedback::Feedback;
 use super::{Policy, protocol, socket};
 use crate::network::Client;
 use serde_json::{Value, json};
+use std::cell::Cell;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, AtomicU64, Ordering},
@@ -13,6 +14,7 @@ use tungstenite::Message;
 
 #[derive(Clone)]
 struct NativeRequest {
+    measure_album_normalization: bool,
     dsp: super::dsp_settings::DspSettings,
     assume_alac_layout: bool,
     dsd_pcm_rate: u32,
@@ -33,6 +35,7 @@ pub(super) struct SeekRequest {
     pub generation: u64,
 }
 pub(super) struct Clock {
+    pub preparing: Mutex<Option<Instant>>,
     pub programme_frames: AtomicU64,
     pub evidence: Mutex<super::crossfade_integrity::Evidence>,
     pub consumed: AtomicU64,
@@ -42,6 +45,7 @@ pub(super) struct Clock {
     pub confirmed: AtomicBool,
 }
 pub(super) struct Source {
+    prepared_at: Cell<Option<Instant>>,
     packets: Receiver<Envelope>,
     generation: u64,
     pub clock: Arc<Clock>,
@@ -74,8 +78,11 @@ impl Source {
             initial,
             policy,
             settings,
-            assume_alac_layout,
-            88200,
+            (
+                assume_alac_layout,
+                88200,
+                client.native_album_normalization_supported(),
+            ),
         )
     }
     pub fn open_native_with_rate(
@@ -84,8 +91,7 @@ impl Source {
         initial: u64,
         policy: Policy,
         settings: super::dsp_settings::DspSettings,
-        assume_alac_layout: bool,
-        dsd_pcm_rate: u32,
+        preparation: (bool, u32, bool),
     ) -> Self {
         Self::open_mode(
             client,
@@ -94,9 +100,10 @@ impl Source {
             initial,
             policy,
             Some(NativeRequest {
+                measure_album_normalization: preparation.2,
                 dsp: settings,
-                assume_alac_layout,
-                dsd_pcm_rate,
+                assume_alac_layout: preparation.0,
+                dsd_pcm_rate: preparation.1,
             }),
         )
     }
@@ -111,6 +118,7 @@ impl Source {
         let client = client.clone();
         let (tx, packets) = mpsc::sync_channel(4);
         let clock = Arc::new(Clock {
+            preparing: Default::default(),
             programme_frames: AtomicU64::new(u64::MAX),
             evidence: Default::default(),
             consumed: AtomicU64::new(0),
@@ -139,6 +147,7 @@ impl Source {
             result
         });
         Self {
+            prepared_at: Cell::new(None),
             packets,
             generation: 0,
             clock,
@@ -183,9 +192,38 @@ impl Source {
         loop {
             let value = self.packets.try_recv()?;
             if value.generation == self.generation {
+                if matches!(&value.packet, Ok(Packet::Format(_))) {
+                    // Keep startup alive until the mixer has received Format;
+                    // parsing it on the worker must not race the mixer's tick.
+                    let Ok(mut preparing) = self.clock.preparing.lock() else {
+                        return Ok(Err("Préparation audio indisponible.".into()));
+                    };
+                    self.prepared_at.set(
+                        preparing
+                            .take()
+                            .filter(|at| {
+                                at.elapsed() <= Duration::from_secs(12)
+                                    && !self.clock.stop.load(Ordering::Acquire)
+                            })
+                            .map(|_| Instant::now()),
+                    );
+                }
                 return Ok(value.packet);
             }
         }
+    }
+    pub fn take_prepared_at(&self) -> Option<Instant> {
+        self.prepared_at.take()
+    }
+    /// Only negotiated, pre-format work can postpone an otherwise idle source startup.
+    pub fn preparing_recent(&self) -> Result<bool, String> {
+        Ok(!self.clock.stop.load(Ordering::Acquire)
+            && self
+                .clock
+                .preparing
+                .lock()
+                .map_err(|_| "Préparation audio indisponible.")?
+                .is_some_and(|at| at.elapsed() <= Duration::from_secs(12)))
     }
     /// Ask the existing worker to confirm its visit without waiting on the producer.
     /// A mixer keeps at most one retiring source; a pending result retains its handle.
@@ -239,6 +277,15 @@ fn pump(
     native: Option<NativeRequest>,
 ) -> Result<(), String> {
     let (rate, policy) = output;
+    if policy == Policy::Dsp
+        && native.as_ref().is_some_and(|n| {
+            n.measure_album_normalization
+                && n.dsp.normalize == aede_audio::playback::Normalization::Album
+        })
+        && !client.native_album_normalization_supported()
+    {
+        return Err("Ce serveur Aède ne permet pas le calcul du niveau album avant lecture. Mettez-le à jour ou désactivez cette option.".into());
+    }
     let mut socket = socket::connect_admitted(client, || {
         if clock.stop.load(Ordering::Acquire) {
             Err("Préparation audio annulée.".into())
@@ -246,25 +293,42 @@ fn pump(
             Ok(())
         }
     })?;
-    send(
-        &mut socket,
-        serde_json::from_str(&protocol::album_profiles_request(
-            if let Some(settings) = &native {
-                protocol::start_native_speakers(
-                    reference,
-                    policy,
-                    settings.dsp.clone(),
-                    settings.assume_alac_layout,
-                    settings.dsd_pcm_rate,
-                )?
-            } else {
-                protocol::start(reference, rate, policy)?
-            },
-            client.album_dsp_supported(),
-            policy,
-        )?)
-        .map_err(|_| "Démarrage de fondu invalide.")?,
-    )?;
+    let mut request: Value = serde_json::from_str(&protocol::album_profiles_request(
+        if let Some(settings) = &native {
+            protocol::start_native_speakers(
+                reference,
+                policy,
+                settings.dsp.clone(),
+                settings.assume_alac_layout,
+                settings.dsd_pcm_rate,
+            )?
+        } else {
+            protocol::start(reference, rate, policy)?
+        },
+        client.album_dsp_supported(),
+        policy,
+    )?)
+    .map_err(|_| "Démarrage de fondu invalide.")?;
+    let prepare_album = native.is_some()
+        && policy == Policy::Dsp
+        && client.native_album_normalization_supported()
+        && request["normalize"] == "album"
+        && (native
+            .as_ref()
+            .is_some_and(|n| n.measure_album_normalization)
+            || client.native_album_normalization_reuse_supported());
+    if prepare_album {
+        request["client_dsp"] = json!(true);
+        request["prepare_album_normalization"] = json!(true);
+        if client.native_album_normalization_reuse_supported() {
+            request["measure_album_normalization"] = json!(
+                native
+                    .as_ref()
+                    .is_some_and(|n| n.measure_album_normalization)
+            );
+        }
+    }
+    send(&mut socket, request)?;
     let mut feedback = Feedback {
         epoch: 0,
         generation: 0,
@@ -277,8 +341,9 @@ fn pump(
     };
     let mut verifier: Option<super::crossfade_integrity::Verifier> = None;
     let mut channels = None;
-    let requested_headroom =
-        policy == Policy::Dsp && native.as_ref().is_some_and(|s| s.dsp.requires_post());
+    let mut format_seen = false;
+    let requested_headroom = prepare_album
+        || policy == Policy::Dsp && native.as_ref().is_some_and(|s| s.dsp.requires_post());
     let mut unclipped = false;
     let mut seeking = initial > 0;
     let mut seek_sent = false;
@@ -299,8 +364,22 @@ fn pump(
                 match value["type"].as_str() {
                     // Audio already in flight is discarded after Stop; its
                     // format/EOF cannot revive the visit or fail its confirmation.
-                    Some("format" | "eof") if feedback.stopped => continue,
+                    Some("format" | "eof" | "preparing") if feedback.stopped => continue,
+                    Some("preparing")
+                        if prepare_album
+                            && !format_seen
+                            && value["stage"] == "album_normalization"
+                            && value
+                                .get("epoch")
+                                .is_none_or(|epoch| epoch.as_u64() == Some(feedback.epoch)) =>
+                    {
+                        *clock
+                            .preparing
+                            .lock()
+                            .map_err(|_| "Préparation audio indisponible.")? = Some(Instant::now());
+                    }
                     Some("format") => {
+                        format_seen = true;
                         if native.as_ref().is_some_and(|s| s.assume_alac_layout)
                             && value["assume_alac_layout"] != json!(true)
                         {
@@ -371,6 +450,7 @@ fn pump(
                         }
                     }
                     Some("reset") => {
+                        format_seen = false;
                         feedback.epoch = protocol::unsigned(&value, "epoch")?;
                         channels = None;
                         verifier = None;

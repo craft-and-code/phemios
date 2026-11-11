@@ -43,12 +43,13 @@ impl Mixer<'_> {
             settings.render.quality,
         );
         self.post = if self.current.policy == super::super::Policy::Dsp {
-            super::super::post_processing::Post::for_channels(
+            super::super::post_processing::Post::for_live_profile(
                 output.rate,
                 output.channels.max(2),
                 &settings,
                 volume,
-            )?
+            )
+            .map(Some)?
         } else {
             None
         };

@@ -410,6 +410,14 @@ fn album_profile_failures_are_distinct_from_checkpoint_failures_and_do_not_echo_
     for (code, expected) in [
         ("album_profile_busy", "Profils DSP occupés"),
         (
+            "album_normalization_busy",
+            "Préparation du niveau album occupée",
+        ),
+        (
+            "album_normalization_failed",
+            "Impossible de préparer le niveau album",
+        ),
+        (
             "enrichment_playback_busy",
             "Attendez sa fin avant de relancer la lecture",
         ),

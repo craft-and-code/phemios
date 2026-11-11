@@ -12,6 +12,10 @@ license = "MPL-2.0"
 aede-audio = { path = "../aede/crates/aede-audio", default-features = false }
 aede-autoeq = { path = "../aede/crates/aede-autoeq", default-features = false }
 
+# Cargo uses the consumer workspace profile, including for the shared true-peak DSP.
+[profile.dev.package.aede-dsp]
+opt-level = 3
+
 [profile.release]
 opt-level = 3
 lto = true

@@ -72,29 +72,21 @@ impl Mixer<'_> {
                 .chain(self.next.iter_mut())
                 .chain(self.retired.iter_mut())
             {
-                if let Some(controls) = voice.live_controls(&desired)? {
-                    if let Some(processing) = &mut voice.own {
-                        processing.update_controls(voice.token, controls.tone, controls.gain_db)?;
-                    } else if !voice.independent {
-                        self.processing.update_controls(
-                            voice.token,
-                            controls.tone,
-                            controls.gain_db,
-                        )?;
-                    }
-                    voice.settings.bass = desired.bass;
-                    voice.settings.treble = desired.treble;
-                    voice.settings.preamp = desired.preamp;
-                }
+                post::update_live_controls(
+                    voice,
+                    &mut self.processing,
+                    &desired,
+                    self.post.as_mut(),
+                    self.last_source,
+                )?;
             }
-            if let Some(post) = &mut self.post
-                && let Some(effects) = self
-                    .current
-                    .settings
-                    .live_filters(&desired, self.output.rate)?
-                && &effects != post.active_profile()
-            {
-                post.transition_to(effects)?;
+            if let Some(post) = &mut self.post {
+                post::update_live_filters(
+                    post,
+                    &self.current.settings,
+                    &desired,
+                    self.output.rate,
+                )?;
             }
             self.filter_token = Some(token);
         }
@@ -133,6 +125,7 @@ impl Mixer<'_> {
             Vec::new()
         };
         let guarded = self.post.as_ref().map_or(0, |p| p.guarded_samples());
+        let preparation = audible_preparation(audible)?;
         let protection = self.post.as_ref().and_then(|p| p.stats());
         let preventive = if audible.settings.requires_post() && audible.format.is_some() {
             Some(audible.headroom()?)
@@ -148,6 +141,7 @@ impl Mixer<'_> {
             )
         });
         update(self.state, |s| {
+            s.preparation = preparation;
             s.diagnostics = diagnostics;
             s.playback_evidence = evidence;
             s.guarded_samples = guarded;
@@ -161,7 +155,9 @@ impl Mixer<'_> {
                 s.duration = format.duration;
             }
             s.rate = self.output.rate;
-            if audible.start.is_some_and(|start| start <= consumed)
+            if audible.format.is_none() {
+                s.status = "connecting";
+            } else if audible.start.is_some_and(|start| start <= consumed)
                 && !self.signals.paused.load(Ordering::Relaxed)
             {
                 s.status = "playing";
@@ -173,7 +169,13 @@ impl Mixer<'_> {
         if self.output.failed.load(Ordering::Relaxed) {
             return Err("La sortie audio a été interrompue.".into());
         }
-        if self.progress.elapsed() > Duration::from_secs(12) {
+        if progress_stalled(
+            self.progress,
+            consumed,
+            self.delivered,
+            &self.current,
+            self.next.as_ref(),
+        )? {
             return Err("Le flux de fondu ne progresse plus.".into());
         }
         if let Some(old) = &mut self.retired
@@ -250,6 +252,7 @@ impl Mixer<'_> {
                     (
                         state.assume_alac_layout,
                         state.dsd_pcm_rate.unwrap_or(88200),
+                        state.measure_album_normalization,
                     )
                 },
             ));
@@ -372,16 +375,9 @@ impl Mixer<'_> {
                         update(self.state, |s| s.crossfade_ms = value)?;
                     }
                     Ok(Command::Policy(value)) => {
-                        if self.post.is_some()
-                            || (value == super::Policy::Dsp
-                                && self
-                                    .state
-                                    .lock()
-                                    .map_err(|_| "État audio indisponible.")?
-                                    .dsp
-                                    .effects
-                                    .active())
-                        {
+                        // Volume/quantization ownership cannot change beneath queued PCM.
+                        // Entering DSP needs its live-ready stage even with neutral filters.
+                        if self.post.is_some() || value == super::Policy::Dsp {
                             return Ok(Some(Command::Policy(value)));
                         }
                         // Do not reconnect audible visits or discard rendered
@@ -409,6 +405,12 @@ impl Mixer<'_> {
                     Err(TryRecvError::Empty) => {}
                 }
                 self.current.poll()?;
+                admit_prepared(
+                    &mut self.progress,
+                    self.output.consumed.load(Ordering::Relaxed),
+                    self.delivered,
+                    &mut self.current,
+                );
                 self.admit_speakers()?;
                 if self.current.format.is_some()
                     && let Some((position, ticket)) = self.pending_seek.take()
@@ -420,6 +422,12 @@ impl Mixer<'_> {
                 if let Some(next) = &mut self.next {
                     next.output_layout = self.current.output_layout;
                     next.poll_preload()?;
+                    admit_prepared(
+                        &mut self.progress,
+                        self.output.consumed.load(Ordering::Relaxed),
+                        self.delivered,
+                        next,
+                    );
                 }
                 self.process_sources()?;
             }
@@ -634,6 +642,41 @@ impl Mixer<'_> {
         }
     }
 }
+// Preparation may postpone an idle source wait, never an unconsumed device buffer.
+fn audible_preparation(voice: &Voice) -> Result<Option<&'static str>, String> {
+    Ok((voice.format.is_none() && voice.source.preparing_recent()?)
+        .then_some("album_normalization"))
+}
+fn admit_prepared(progress: &mut Instant, consumed: u64, delivered: u64, voice: &mut Voice) {
+    if let Some(at) = voice.prepared_at.take()
+        && consumed == delivered
+    {
+        *progress = (*progress).max(at);
+    }
+}
+fn progress_stalled(
+    progress: Instant,
+    consumed: u64,
+    delivered: u64,
+    current: &Voice,
+    next: Option<&Voice>,
+) -> Result<bool, String> {
+    if consumed == delivered {
+        let waiting = if current.format.is_none() {
+            Some(current)
+        } else if current.sealed && current.frames.is_empty() {
+            next.filter(|voice| voice.format.is_none())
+        } else {
+            None
+        };
+        if let Some(voice) = waiting
+            && voice.source.preparing_recent()?
+        {
+            return Ok(false);
+        }
+    }
+    Ok(progress.elapsed() > Duration::from_secs(12))
+}
 pub(super) fn stream(
     client: &Client,
     initial: (usize, u64),
@@ -681,6 +724,7 @@ pub(super) fn stream(
             (
                 state.assume_alac_layout,
                 state.dsd_pcm_rate.unwrap_or(88200),
+                state.measure_album_normalization,
             )
         },
     );

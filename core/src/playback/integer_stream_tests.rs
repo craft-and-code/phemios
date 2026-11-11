@@ -135,3 +135,39 @@ fn interactive_integer_notifications_do_not_interrupt_a_seek_before_device_admis
     drop(held);
     peer.join().unwrap();
 }
+
+#[test]
+fn native_integer_refusals_do_not_repeat_the_closed_queue_cascade() {
+    let refusal = "integer PCM requires a dedicated active output-only DAC stream";
+    let translated = "La sortie PCM entière exige actuellement un DAC USB avec une seule sortie dédiée, sans entrée audio. Utilisez DSP ou Sans DSP avec cette interface.";
+    assert_eq!(
+        failure(&format!("PCM queue is closed; {refusal}; {refusal}")),
+        translated
+    );
+    assert_eq!(failure(refusal), translated);
+    assert_eq!(
+        failure(&format!("{refusal}; native restoration failed; {refusal}")),
+        format!("{translated}; native restoration failed")
+    );
+    assert_eq!(
+        failure("PCM queue is closed"),
+        "La file PCM entière est fermée."
+    );
+    assert_eq!(
+        failure("PCM queue is closed; native restoration failed"),
+        "La file PCM entière est fermée.; native restoration failed"
+    );
+    assert_eq!(
+        failure("source changed; cleanup failed"),
+        "source changed; cleanup failed"
+    );
+}
+
+#[test]
+fn coreaudio_start_failure_explains_the_native_refusal_without_a_closed_queue_distraction() {
+    let translated =
+        failure("CoreAudio start native IOProc failed (OSStatus 35); PCM queue is closed");
+    assert!(translated.starts_with("Le pilote audio"));
+    assert!(translated.contains("CoreAudio 35"));
+    assert!(!translated.contains("file PCM"));
+}

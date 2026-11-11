@@ -11,6 +11,7 @@ use crate::network::Client;
 use std::{
     collections::VecDeque,
     sync::{atomic::Ordering, mpsc::TryRecvError},
+    time::Instant,
 };
 pub(super) struct Voice {
     pub source: Source,
@@ -21,6 +22,7 @@ pub(super) struct Voice {
     pub output_rate: u32,
     pub output_layout: aede_audio::dsp::ChannelLayout,
     pub format: Option<protocol::Format>,
+    pub prepared_at: Option<Instant>,
     pub raw: VecDeque<[f32; 8]>,
     pub frames: VecDeque<[f32; 8]>,
     pub source_ended: bool,
@@ -66,7 +68,7 @@ impl Voice {
             output,
             position,
             token,
-            (assume_alac_layout, 88200),
+            (assume_alac_layout, 88200, false),
         )
     }
     pub fn open_with_profile(
@@ -76,7 +78,7 @@ impl Voice {
         output: (u32, Policy, DspSettings, bool),
         position: u64,
         token: usize,
-        decoding: (bool, u32),
+        decoding: (bool, u32, bool),
     ) -> Self {
         Self {
             source: Source::open_native_with_rate(
@@ -85,8 +87,7 @@ impl Voice {
                 position,
                 output.1,
                 output.2.clone(),
-                decoding.0,
-                decoding.1,
+                decoding,
             ),
             policy: output.1,
             settings: output.2,
@@ -95,6 +96,7 @@ impl Voice {
             output_rate: output.0,
             output_layout: aede_audio::dsp::ChannelLayout::STEREO,
             format: None,
+            prepared_at: None,
             raw: VecDeque::new(),
             frames: VecDeque::new(),
             source_ended: false,
@@ -123,7 +125,8 @@ impl Voice {
         while self.raw.len() < 4096 && self.frames.len() < 16384 {
             match self.source.try_recv() {
                 Ok(Ok(Packet::Format(format))) if self.format.is_none() => {
-                    self.format = Some(format)
+                    self.format = Some(format);
+                    self.prepared_at = self.source.take_prepared_at();
                 }
                 Ok(Ok(Packet::Samples(frames))) if self.format.is_some() && !self.source_ended => {
                     self.received = self

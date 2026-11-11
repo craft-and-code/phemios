@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { verifyMacosApp, verifyMacosDmg } from "../scripts/check-macos-bundle.mjs";
 
 const native = { skip: process.platform !== "darwin" };
@@ -15,8 +16,9 @@ function fixture(check) {
     const contents = join(app, "Contents");
     mkdirSync(join(contents, "MacOS"), { recursive: true });
     mkdirSync(join(contents, "Resources"));
+    const plist = join(contents, "Info.plist");
     writeFileSync(
-      join(contents, "Info.plist"),
+      plist,
       `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -25,6 +27,7 @@ function fixture(check) {
 <key>CFBundleVersion</key><string>${expected.version}</string>
 <key>CFBundleExecutable</key><string>phemios</string>
 <key>CFBundlePackageType</key><string>APPL</string>
+<key>NSMicrophoneUsageDescription</key><string>Record an explicitly requested room response.</string>
 </dict></plist>`,
     );
     const resource = join(contents, "Resources/fixture.txt");
@@ -35,17 +38,72 @@ function fixture(check) {
     const engine = join(contents, "MacOS/phemios-aede");
     execFileSync("clang", [source, "-o", executable]);
     cpSync(executable, engine);
-    const sign = () => {
-      execFileSync("codesign", ["--force", "--sign", "-", "--timestamp=none", engine]);
-      execFileSync("codesign", ["--force", "--sign", "-", "--timestamp=none", app]);
+    const entitlements = join(root, "Entitlements.plist");
+    writeFileSync(
+      entitlements,
+      readFileSync(new URL("../src-tauri/Entitlements.plist", import.meta.url)),
+    );
+    const sign = ({ appAudioInput = true, engineAudioInput = true } = {}) => {
+      const command = ["--force", "--sign", "-", "--timestamp=none", "--options", "runtime"];
+      execFileSync("codesign", [
+        ...command,
+        ...(engineAudioInput ? ["--entitlements", entitlements] : []),
+        engine,
+      ]);
+      execFileSync("codesign", [
+        ...command,
+        ...(appAudioInput ? ["--entitlements", entitlements] : []),
+        app,
+      ]);
     };
-    check({ root, app, engine, resource, sign });
+    check({ root, app, engine, resource, plist, sign });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
 test("linker-only code signatures are rejected without a complete bundle seal", native, () =>
   fixture(({ app }) => assert.throws(() => verifyMacosApp(app, expected))),
+);
+test(
+  "signed bundles without audio-input entitlement cannot pass the capture-capable release check",
+  native,
+  () =>
+    fixture(({ app, sign }) => {
+      sign({ appAudioInput: false });
+      assert.throws(() => verifyMacosApp(app, expected), /audio-input entitlement/);
+    }),
+);
+test("the configured entitlement plist grants audio input only", native, () => {
+  const config = JSON.parse(
+    readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8"),
+  );
+  assert.equal(config.bundle.macOS.entitlements, "Entitlements.plist");
+  const path = new URL(`../src-tauri/${config.bundle.macOS.entitlements}`, import.meta.url);
+  const rights = JSON.parse(
+    execFileSync("plutil", ["-convert", "json", "-o", "-", fileURLToPath(path)], {
+      encoding: "utf8",
+    }),
+  );
+  assert.deepEqual(rights, { "com.apple.security.device.audio-input": true });
+});
+test("a re-signed embedded engine cannot lose its required audio-input entitlement", native, () =>
+  fixture(({ app, sign }) => {
+    sign({ engineAudioInput: false });
+    assert.throws(() => verifyMacosApp(app, expected), /audio-input entitlement/);
+  }),
+);
+test("a signed entitlement cannot substitute for the microphone usage description", native, () =>
+  fixture(({ app, plist, sign }) => {
+    writeFileSync(
+      plist,
+      readFileSync(plist, "utf8").replace(
+        /<key>NSMicrophoneUsageDescription<\/key><string>[^<]*<\/string>/,
+        "",
+      ),
+    );
+    sign();
+    assert.throws(() => verifyMacosApp(app, expected), /microphone usage description/);
+  }),
 );
 test("a complete App and its engine verify without altering sealed resources", native, () =>
   fixture(({ app, resource, sign }) => {

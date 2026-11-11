@@ -164,6 +164,27 @@ fn crossfade_and_repeat_are_bounded_idle_controls_without_network_or_audio() {
 }
 
 #[test]
+fn native_preparation_is_only_projected_during_source_connection() {
+    let player = Player::default();
+    assert!(player.snapshot().unwrap()["preparation"].is_null());
+    update(&player.state, |state| {
+        state.preparation = Some("album_normalization");
+        state.status = "connecting";
+        state.position = 1234;
+    })
+    .unwrap();
+    let snapshot = player.snapshot().unwrap();
+    assert_eq!(snapshot["preparation"], "album_normalization");
+    assert_eq!(snapshot["status"], "connecting");
+    assert_eq!(snapshot["position_ms"], 1234);
+    assert_eq!(snapshot["history_confirmed"], false);
+    for status in ["playing", "paused", "idle", "ended", "error"] {
+        update(&player.state, |state| state.status = status).unwrap();
+        assert!(player.snapshot().unwrap()["preparation"].is_null());
+    }
+}
+
+#[test]
 fn changing_crossfade_including_zero_preserves_active_and_paused_output() {
     let player = Player::default();
     let (commands, receiver) = mpsc::sync_channel(32);
@@ -598,4 +619,24 @@ fn failed_original_connection_can_be_stopped_without_a_second_error() {
         assert_eq!(player.snapshot().unwrap()["status"], "idle");
         assert_eq!(player.snapshot().unwrap()["history_confirmed"], false);
     }
+}
+
+#[test]
+fn missing_album_measurement_is_opt_in_and_survives_selection_retirement() {
+    let player = Player::default();
+    assert!(!player.state.lock().unwrap().measure_album_normalization);
+    assert!(
+        player
+            .control("measure_album_normalization", serde_json::json!("true"))
+            .is_err()
+    );
+    player
+        .control("measure_album_normalization", serde_json::json!(true))
+        .unwrap();
+    player.state.lock().unwrap().clear_selection();
+    assert!(player.state.lock().unwrap().measure_album_normalization);
+    player
+        .control("measure_album_normalization", serde_json::json!(false))
+        .unwrap();
+    assert!(!player.state.lock().unwrap().measure_album_normalization);
 }

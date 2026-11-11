@@ -94,6 +94,7 @@ struct State {
     local_cd: bool,
     cd_disc: Option<String>,
     cd_waveform: Option<cd_waveform::Envelope>,
+    preparation: Option<&'static str>,
     status: &'static str,
     reference: String,
     index: usize,
@@ -114,6 +115,7 @@ struct State {
     dsp: dsp_settings::DspSettings,
     dsp_token: Arc<()>,
     assume_alac_layout: bool,
+    measure_album_normalization: bool,
     dsd_pcm_rate: Option<u32>,
     pending_impulse: Option<u64>,
     guarded_samples: u64,
@@ -139,6 +141,7 @@ impl State {
             dsp: self.dsp.clone(),
             dsp_token: self.dsp_token.clone(),
             assume_alac_layout: self.assume_alac_layout,
+            measure_album_normalization: self.measure_album_normalization,
             dsd_pcm_rate: self.dsd_pcm_rate,
             error: std::mem::take(&mut self.error),
             ..State::default()
@@ -243,6 +246,7 @@ impl Player {
             [0.; 24]
         };
         let mut value = json!({"playback_evidence":if s.policy!=Policy::Dop && matches!(s.status,"playing"|"paused") {s.playback_evidence.as_ref()}else{None},"dsp_feedback":s.diagnostics.as_ref().filter(|_|!s.policy.original() && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused")).map(aede_audio::playback::diagnostics_json),"preventive_headroom":s.preventive.map(|h|json!({"gain_db":h.gain_db,"measured":h.measured})),"dsp_guarded_samples":s.guarded_samples,"protection":s.protection.map(|p|json!({"reduction_db":p.reduction_db,"maximum_reduction_db":p.maximum_reduction_db,"input_peak_dbtp":p.input_peak_dbtp,"output_peak_dbtp":p.output_peak_dbtp,"headroom_db":s.preventive.map(|h|h.gain_db),"measured":s.preventive.is_some_and(|h|h.measured),"reserve_db":aede_audio::dsp::effects::RESERVE_DB})),"convolution":s.dsp.effects.impulse.as_ref().map(|p|json!({"sample_rate":p.sample_rate(),"channels":p.channels(),"frames":p.frames()})),"dsp_processing_active":!s.policy.original() && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused"|"connecting"),"dsp_settings":s.dsp.value(),"assume_alac_layout":s.assume_alac_layout,"dsd_pcm_rate":s.dsd_pcm_rate.unwrap_or(88200),"ramp_ms":self.signals.ramp_ms.load(Ordering::Acquire),"transport":if s.policy==Policy::Dop { "dop" } else if s.policy==Policy::Integer{"integer"}else{ "pcm" },"source_rate":s.dsd.as_ref().filter(|p|p.occurrence==s.index && p.reference==s.reference).map(|p|p.rate),"dop_muted":self.signals.dop_muted.load(Ordering::Acquire),"source":if s.local_cd { "cd" } else { "aede" },"cd_disc":s.cd_disc,"cd_waveform":if s.local_cd { s.cd_waveform.as_ref().filter(|wave| wave.reference == s.reference).map(|wave| wave.snapshot()) } else { None },"underrun_frames":if s.policy==Policy::Dop {0} else {self.signals.underrun_frames.load(Ordering::Relaxed)},"spectrum":spectrum,"spectrum_hz":spectrum::frequencies(),"crossfade_ms":s.crossfade_ms,"repeat":if s.repeat.is_empty() { "off" } else { s.repeat },"queue_id":s.queue_id,"shuffled":s.shuffled,"queue":s.queue,"protected_occurrences":s.protected,"seek_id":s.seek_id,"level":level,"levels":levels,"status":s.status,"reference":s.reference,"index":s.index,"total":s.total,"position_ms":s.position,"duration_ms":s.duration,"sample_rate":s.rate,"error":s.error,"history_confirmed":s.confirmed,"device":s.device,"policy":s.policy.name(),"volume":f32::from_bits(self.signals.volume.load(Ordering::Relaxed))});
+        value["preparation"] = json!(s.preparation.filter(|_| s.status == "connecting"));
         value["sleep_fading"] = self.signals.sleep.active.load(Ordering::Acquire).into();
         value["sleep_token"] = self.signals.sleep.revision.load(Ordering::Acquire).into();
         Ok(value)
@@ -342,6 +346,11 @@ impl Player {
             .lock()
             .map_err(|_| "État audio indisponible.")?
             .assume_alac_layout;
+        let measure_album_normalization = self
+            .state
+            .lock()
+            .map_err(|_| "État audio indisponible.")?
+            .measure_album_normalization;
         let dsd_pcm_rate = self
             .state
             .lock()
@@ -364,6 +373,7 @@ impl Player {
             crossfade_ms,
             dsp,
             assume_alac_layout,
+            measure_album_normalization,
             dsd_pcm_rate,
             status: "connecting",
             total: tracks.len(),
@@ -612,6 +622,12 @@ impl Player {
                 return Err("Le profil PCM DSD est indisponible en DoP ou PCM entier.".into());
             }
             return update(&self.state, |s| s.dsd_pcm_rate = Some(rate));
+        }
+        if action == "measure_album_normalization" {
+            let enabled = value
+                .as_bool()
+                .ok_or("Option de calcul du niveau album invalide.")?;
+            return update(&self.state, |s| s.measure_album_normalization = enabled);
         }
         if action == "assume_alac_layout" {
             let enabled = value

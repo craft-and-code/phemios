@@ -5,7 +5,64 @@ pub(super) fn prepare_post(
     rate: u32,
     volume: f32,
 ) -> Result<Option<super::super::post_processing::Post>, String> {
-    super::super::post_processing::Post::for_profile(rate, settings, volume)
+    super::super::post_processing::Post::for_live_profile(rate, 2, settings, volume).map(Some)
+}
+/// Keep observed gain tied to the accepted controls of the currently rendered source.
+pub(super) fn update_live_controls(
+    voice: &mut Voice,
+    processing: &mut Processing,
+    desired: &super::super::dsp_settings::DspSettings,
+    post: Option<&mut super::super::post_processing::Post>,
+    source: Option<usize>,
+) -> Result<(), String> {
+    let controls = if voice.policy == Policy::Dsp && !voice.started_processing {
+        // Retain validated intent even before Format, without inventing source evidence.
+        desired.validate()?;
+        None
+    } else {
+        let Some(controls) = voice.live_controls(desired)? else {
+            return Ok(());
+        };
+        let accepted = if let Some(processing) = &mut voice.own {
+            processing.update_controls(voice.token, controls.tone, controls.gain_db)?
+        } else if !voice.independent {
+            processing.update_controls(voice.token, controls.tone, controls.gain_db)?
+        } else {
+            false
+        };
+        if !accepted {
+            return Ok(());
+        }
+        Some(controls)
+    };
+    voice.settings.bass = desired.bass;
+    voice.settings.treble = desired.treble;
+    voice.settings.preamp = desired.preamp;
+    if source == Some(voice.token)
+        && let Some(post) = post
+        && let Some(controls) = controls
+    {
+        post.observe_source_controls(Some(controls))?;
+    }
+    Ok(())
+}
+/// Admit filter changes independently from source controls and pending reopen settings.
+pub(super) fn update_live_filters(
+    post: &mut super::super::post_processing::Post,
+    captured: &super::super::dsp_settings::DspSettings,
+    desired: &super::super::dsp_settings::DspSettings,
+    rate: u32,
+) -> Result<(), String> {
+    // Final PCM already has its filters; retain later intent for the next output opening.
+    if post.is_finished() {
+        return Ok(());
+    }
+    if let Some(profile) = captured.live_filter_profile(desired, rate)?
+        && &profile.effects != post.active_profile()
+    {
+        post.transition_to(profile.effects)?;
+    }
+    Ok(())
 }
 /// Capture a source profile together with its output stage, before a later device clock is known.
 pub(super) fn prepare_captured_output(

@@ -372,6 +372,9 @@ impl Output {
         let (device, supported) = select(id, rate, required_rate, source_channels)?;
         let rate = supported.sample_rate();
         let format = supported.sample_format();
+        aede_audio::device_events::prepare_pcm_clock(&device, rate).map_err(|error| {
+            format!("Impossible de confirmer la fréquence de sortie audio : {error}")
+        })?;
         let config: StreamConfig = supported.into();
         let channels = usize::from(config.channels);
         let capacity_frames = settings.buffer_frames(rate)?;

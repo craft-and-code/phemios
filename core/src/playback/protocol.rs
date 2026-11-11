@@ -282,6 +282,12 @@ pub(super) fn failure(value: &Value) -> String {
         Some("album_profile_busy") => {
             Some("Profils DSP occupés. Patientez un instant puis réessayez.")
         }
+        Some("album_normalization_busy") => {
+            Some("Préparation du niveau album occupée. Patientez un instant puis réessayez.")
+        }
+        Some("album_normalization_failed") => Some(
+            "Impossible de préparer le niveau album. Vérifiez la bibliothèque et les journaux Aède.",
+        ),
         Some("album_profile_unavailable") => Some(
             "Impossible de lire les profils DSP. Vérifiez les permissions et les journaux Aède.",
         ),

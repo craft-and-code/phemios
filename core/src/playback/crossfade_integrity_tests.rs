@@ -1,6 +1,7 @@
 use super::*;
 fn clock() -> Clock {
     Clock {
+        preparing: Default::default(),
         programme_frames: std::sync::atomic::AtomicU64::new(u64::MAX),
         evidence: Default::default(),
         consumed: Default::default(),
