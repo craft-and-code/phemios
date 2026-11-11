@@ -7,3 +7,9 @@ Aède owns release-group membership, persistence, reset and ambiguity handling. 
 Implicit whole-album playback opts into the engine's preferred-edition query. Explicit track/CD playback and saved queues retain their identities. Manual collection editing opts out; file-copy selection uses the owner-neutral original selection before the existing export policy. M3U creation retains its requested release. No client title-based grouping or preference algorithm is added. A paused album resumes only after the resolved edition still matches; otherwise the preferred edition starts normally.
 
 Source tests cover response validation, exact versus implicit launch and paused replacement. The real ChoiceSelect browser story covers selection, long labels, containment at wide/390 px and disabled state. These source/browser changes require a subsequent matching Phémios/Aède delivery; no installed App is rebuilt here.
+
+## Edition comparison
+
+With two or more local editions and an engine that advertises `comparison_available`, Album opens a two-column dialog. Each chooser excludes the edition selected in the other column. Aède validates both references in the same source and release group, then returns aligned tracks, source formats, analysis coverage and retained album measurements. Repeated or unidentified recordings are shown without a match. Exact disc/track positions and durations remain visible. EAC uses the existing edition-scoped read without starting verification.
+
+The comparison's default button uses the same account-owned write as the Album chooser. Both controls consume the validated write response without waiting on a second read, and the write leaves the current playback alone. Storybook covers the two-column layout, choosing an alternative, changing the preferred edition and closing with Escape.

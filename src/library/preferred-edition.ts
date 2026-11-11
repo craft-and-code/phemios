@@ -7,6 +7,7 @@ export interface PreferredEdition {
   reference: string;
   preferred: string | null;
   conflict?: boolean;
+  comparison_available?: boolean;
   items: {
     reference: string;
     title: string;
@@ -27,6 +28,7 @@ export function parsePreferredEdition(raw: unknown, reference: string): Preferre
     !(value.preferred === null || typeof value.preferred === "string") ||
     (value.conflict !== undefined && typeof value.conflict !== "boolean") ||
     (value.conflict === true && value.preferred !== null) ||
+    (value.comparison_available !== undefined && typeof value.comparison_available !== "boolean") ||
     new Set(value.items.map((row) => row?.reference)).size !== value.items.length ||
     value.items.some(
       (row) =>

@@ -58,6 +58,12 @@ export function createDiagnosticRead<Scope extends object, Value>(
       setActive(undefined);
     },
     refetch: retry,
+    acceptWrite(scope: Scope, data: Value) {
+      if (disposed || heldScope() !== scope) return;
+      // The validated write response supersedes any read started before it.
+      setActive(undefined);
+      setConfirmed({ scope, data, error: "" });
+    },
     refetchAfterWrite() {
       // An admitted read can describe the pre-write state. Retire its ticket.
       if (!disposed && heldScope()) return refetch(false);

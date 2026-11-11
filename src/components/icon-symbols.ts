@@ -30,6 +30,7 @@ import ChevronRight from "lucide-solid/icons/chevron-right";
 import ChevronUp from "lucide-solid/icons/chevron-up";
 import CircleHelp from "lucide-solid/icons/circle-question-mark";
 import Combine from "lucide-solid/icons/combine";
+import GitCompareArrows from "lucide-solid/icons/git-compare-arrows";
 import Disc3 from "lucide-solid/icons/disc-3";
 import DiscAlbum from "lucide-solid/icons/disc-album";
 import Download from "lucide-solid/icons/download";
@@ -210,6 +211,7 @@ const symbols = new Map<string, LucideIcon>(
     cd: DiscAlbum,
     eject: Eject,
     disc: Disc3,
+    "edition-compare": GitCompareArrows,
     boxsets: Package,
     layers: Layers,
     grid: LayoutGrid,

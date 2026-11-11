@@ -1,27 +1,38 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
 import { useLibrary } from "../library/context";
-import { createCatalogDetail } from "../library/catalog-detail";
+import { createDiagnosticRead } from "../library/diagnostic-read";
 import {
   editionChoices,
   readPreferredEdition,
   savePreferredEdition,
 } from "../library/preferred-edition";
 import { PreferredEditionView } from "./PreferredEditionView";
+import { AlbumEditionComparison } from "./AlbumEditionComparison";
+import { ActionButton } from "./ActionButton";
+import { t } from "../i18n";
 import { Feedback } from "./Feedback";
 /** The preference is private to this exact login/source and never mutates displayed album facts. */
 export function AlbumPreferredEdition(props: { reference: string }) {
   const library = useLibrary();
-  const scope = createMemo(() => ({
-    reference: props.reference,
-    owner: library.sessionFor(props.reference),
-  }));
-  const read = createCatalogDetail(
-    () => props.reference,
-    () => scope().owner,
-    readPreferredEdition,
+  const scope = createMemo(() => {
+    const reference = props.reference,
+      owner = library.sessionFor(reference);
+    return owner ? { reference, owner } : false;
+  });
+  const read = createDiagnosticRead(scope, ({ reference, owner }) =>
+    readPreferredEdition(reference, owner),
   );
   const [pending, setPending] = createSignal(false),
     [error, setError] = createSignal("");
+  const [comparisonScope, setComparisonScope] =
+    createSignal<Exclude<ReturnType<typeof scope>, false>>();
+  const disabled = () => {
+    const held = scope();
+    return !held || pending() || !["user", "admin"].includes(held.owner.account.role);
+  };
+  const canCompare = () =>
+    !!read.current()?.comparison_available && read.current()!.items.length > 1;
+  const comparing = () => canCompare() && comparisonScope() === scope();
   let alive = true;
   onCleanup(() => {
     alive = false;
@@ -30,15 +41,16 @@ export function AlbumPreferredEdition(props: { reference: string }) {
     scope();
     setPending(false);
     setError("");
+    setComparisonScope(undefined);
   });
   async function choose(value: string) {
     const held = scope();
-    if (!held.owner || pending()) return;
+    if (!held || disabled()) return;
     setPending(true);
     setError("");
     try {
-      await savePreferredEdition(held.reference, value || null, held.owner);
-      if (alive && scope() === held) await read.refetchAfterWrite();
+      const confirmed = await savePreferredEdition(held.reference, value || null, held.owner);
+      read.acceptWrite(held, confirmed);
     } catch (failure) {
       if (alive && scope() === held) setError(String(failure));
     } finally {
@@ -52,9 +64,38 @@ export function AlbumPreferredEdition(props: { reference: string }) {
           value={read.current()?.preferred ?? ""}
           conflict={read.current()?.conflict ?? false}
           options={editionChoices(read.current()!)}
-          disabled={pending() || !["user", "admin"].includes(scope().owner?.account.role ?? "")}
+          disabled={disabled()}
           onChange={(value) => void choose(value)}
+          comparison={
+            canCompare() ? (
+              <ActionButton
+                type="button"
+                icon="edition-compare"
+                aria-haspopup="dialog"
+                onClick={(event) => {
+                  const held = scope();
+                  if (!held) return;
+                  event.currentTarget.focus();
+                  setComparisonScope(held);
+                }}
+              >
+                {t("Comparer les éditions")}
+              </ActionButton>
+            ) : undefined
+          }
         />
+      </Show>
+      <Show when={comparing() && scope()}>
+        {(held) => (
+          <AlbumEditionComparison
+            choice={read.current()!}
+            owner={held().owner}
+            disabled={disabled()}
+            error={error()}
+            onPrefer={(value) => void choose(value)}
+            onClose={() => setComparisonScope(undefined)}
+          />
+        )}
       </Show>
       <Feedback error persistent message={error() || read.error()} />
     </>

@@ -4,7 +4,14 @@
   margin-block: 16px;
   max-width: 100%;
 }
-.preferred-edition > label {
+.preferred-edition-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.preferred-edition-controls > label {
+  flex: 1 1 240px;
   display: grid;
   gap: var(--compact-control-gap);
   min-width: 0;

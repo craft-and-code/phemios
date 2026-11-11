@@ -276,3 +276,31 @@ it("refreshes after a confirmed write even if the previous read is still pending
     dispose();
   }
 });
+
+it("keeps the acknowledged write if a preceding read fails or the login changes", async () => {
+  const first = { source: "local" },
+    next = { source: "server" };
+  const late = deferred();
+  const request = vi.fn().mockReturnValueOnce(late.promise).mockResolvedValueOnce(12);
+  const [scope, setScope] = createSignal(first);
+  let dispose!: () => void;
+  const read = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createDiagnosticRead(scope, request);
+  });
+  try {
+    await settle();
+    read.acceptWrite(first, 9);
+    late.reject(new Error("Aède est occupé."));
+    await settle();
+    expect(read.current()).toBe(9);
+    expect(read.error()).toBe("");
+    expect(request).toHaveBeenCalledTimes(1);
+    setScope(next);
+    read.acceptWrite(first, 11);
+    await settle();
+    expect(read.current()).toBe(12);
+  } finally {
+    dispose();
+  }
+});
