@@ -38,6 +38,34 @@ export function createGlobeInertia(io: {
   };
   return {
     stop,
+    /** One finite eased rotation, sharing cancellation with pointer inertia. */
+    focus(target: Point) {
+      stop();
+      if (!target.every(Number.isFinite)) return;
+      const origin = io.read(),
+        destination: Point = [wrapLongitude(target[0]), Math.max(-90, Math.min(90, target[1]))],
+        longitude = wrapLongitude(destination[0] - origin[0]),
+        latitude = destination[1] - origin[1];
+      if (!io.enabled() || Math.hypot(longitude, latitude) < 0.001) {
+        io.write(destination);
+        return;
+      }
+      const started = io.now(),
+        owned = generation;
+      const tick: FrameRequestCallback = (now) => {
+        if (owned !== generation) return;
+        frame = undefined;
+        const progress = io.enabled() ? Math.max(0, Math.min(1, (now - started) / 450)) : 1;
+        const eased = progress * progress * (3 - 2 * progress);
+        io.write(
+          progress === 1
+            ? destination
+            : [wrapLongitude(origin[0] + longitude * eased), origin[1] + latitude * eased],
+        );
+        if (progress < 1) frame = io.request(tick);
+      };
+      frame = io.request(tick);
+    },
     start(velocity: Point) {
       stop();
       if (!io.enabled() || !velocity.every(Number.isFinite)) return;

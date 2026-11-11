@@ -1,3 +1,5 @@
+import { parseRetainedStation } from "../radio/favourites";
+import type { Station } from "../radio/directory";
 import { t } from "../i18n";
 import { requestAede } from "../platform/desktop";
 import { validCollectionId } from "../navigation/collection-menu";
@@ -11,9 +13,12 @@ export interface CollectionSummary {
   kind: "smart" | "manual";
   revision: string;
   member_count?: number;
+  radio_count?: number;
   can_restore_rule: boolean;
 }
 export interface CollectionMember {
+  release?: string | null;
+  radio?: Station;
   reference: string;
   title: string | null;
   detail: string;
@@ -32,6 +37,8 @@ const count = (value: unknown): value is number =>
 export function collectionSummary(value: unknown): CollectionSummary {
   const row = object(value);
   if (
+    (row.radio_count !== undefined &&
+      (!count(row.radio_count) || Number(row.radio_count) > Number(row.member_count))) ||
     !validCollectionId(row.id) ||
     typeof row.name !== "string" ||
     !row.name ||
@@ -115,16 +122,35 @@ export async function editCollectionContent(
   source: SourceId,
   owner: AccountSession,
   current: () => boolean,
+  radios: readonly Station[] = [],
 ) {
   collectionSummary(row);
   if (references.some((ref) => referenceSource(ref) !== source || !/^(track|release):/.test(ref)))
     throw new Error(t("Origines de collection incompatibles."));
   if (!(await requireManualCollections(source, owner, current))) return;
+  if (radios.length) {
+    const status = await requestAede<{ capabilities?: string[] }>(
+      "/api/v1/status",
+      {},
+      "GET",
+      null,
+      source,
+      owner,
+    );
+    if (!current()) return;
+    if (!status.capabilities?.includes("manual_collection_radios_v1"))
+      throw Error(t("Mettez à jour puis redémarrez Aède pour les radios dans les collections."));
+  }
   const response = await requestAede(
     "/api/me/v1/collection",
     { id: row.id },
     "PATCH",
-    { action, revision: row.revision, references: [...references] },
+    {
+      action,
+      revision: row.revision,
+      references: [...references],
+      ...(radios.length ? { radios: radios.map(parseRetainedStation) } : {}),
+    },
     source,
     owner,
   );
@@ -140,11 +166,12 @@ export async function collectionMembers(
   offset: number,
   source: SourceId,
   owner: AccountSession,
+  kind?: "radio",
 ) {
   const response = object(
     await requestAede(
       "/api/me/v1/collection/members",
-      { id, offset: String(offset), limit: "50" },
+      { id, offset: String(offset), limit: "50", ...(kind ? { kind } : {}) },
       "GET",
       null,
       source,
@@ -162,15 +189,31 @@ export async function collectionMembers(
     throw new Error(t("Collection Aède invalide."));
   const items = response.items.map((value) => {
     const row = object(value);
+    if (typeof row.reference === "string" && /^radio:[0-9a-f-]{36}$/i.test(row.reference))
+      row.reference = `radio:@phemios/${source}/${row.reference.slice(6)}`;
     if (
       typeof row.reference !== "string" ||
-      !row.reference.startsWith("track:") ||
+      !(row.reference.startsWith("track:") || row.reference.startsWith("radio:")) ||
       referenceSource(row.reference) !== source ||
       typeof row.available !== "boolean" ||
       typeof row.detail !== "string" ||
       (row.available ? typeof row.title !== "string" : row.title !== null)
     )
       throw new Error(t("Collection Aède invalide."));
+    if (row.radio !== undefined) {
+      const station = parseRetainedStation(row.radio);
+      if (!row.available || row.reference !== `radio:@phemios/${source}/${station.uuid}`)
+        throw Error(t("Collection Aède invalide."));
+      row.radio = station;
+    } else if (!row.reference.startsWith("track:")) throw Error(t("Collection Aède invalide."));
+    if (
+      row.release !== undefined &&
+      row.release !== null &&
+      (typeof row.release !== "string" ||
+        !row.release.startsWith("release:") ||
+        referenceSource(row.release) !== source)
+    )
+      throw Error(t("Collection Aède invalide."));
     return row as unknown as CollectionMember;
   });
   if (new Set(items.map((r) => r.reference)).size !== items.length)
@@ -223,4 +266,29 @@ export async function editCollectionDefinition(
     throw new Error(t("Collection Aède invalide."));
   collectionsChanged();
   return updated;
+}
+
+/** Resolve only pinned radio pages; the server remains the membership and revision authority. */
+export async function readCollectionRadios(
+  row: CollectionSummary,
+  source: SourceId,
+  owner: AccountSession,
+  current: () => boolean,
+): Promise<Station[] | undefined> {
+  if (!current()) return;
+  const stations: Station[] = [];
+  for (let offset = 0; offset < (row.radio_count ?? 0); offset += 50) {
+    const page = await collectionMembers(row.id, offset, source, owner, "radio");
+    if (!current()) return;
+    if (
+      page.revision !== row.revision ||
+      page.total !== row.radio_count ||
+      page.items.some((item) => !item.radio)
+    )
+      throw Error(t("La collection a changé. Actualisez-la."));
+    stations.push(...page.items.map((item) => item.radio!));
+  }
+  if (new Set(stations.map((station) => station.uuid)).size !== stations.length)
+    throw Error(t("Collection Aède invalide."));
+  return stations;
 }

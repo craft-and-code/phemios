@@ -1,4 +1,5 @@
-import { For, Show } from "solid-js";
+import { M3UOptionsDialog } from "./M3UOptionsDialog";
+import { createSignal, For, Show } from "solid-js";
 import { t } from "../i18n";
 import { ActionButton } from "./ActionButton";
 import { Icon } from "./Icon";
@@ -9,10 +10,16 @@ export function LibraryGenerations(props: {
   lyricsSupported?: boolean;
   reserved: boolean;
   action?: GenerationStep | "all" | undefined;
-  onStart: (steps: readonly GenerationStep[]) => void;
+  onStart: (steps: readonly GenerationStep[], scope?: "album" | "artist" | "both") => void;
   onCancel: () => void;
   cancellable: boolean;
 }) {
+  const [pending, setPending] = createSignal<readonly GenerationStep[]>();
+  const [scope, setScope] = createSignal<"album" | "artist" | "both">("album");
+  function start(steps: readonly GenerationStep[]) {
+    if (steps.includes("m3u")) setPending([...steps]);
+    else props.onStart(steps);
+  }
   const labels = {
     analyze: t("Analyses FlacCompagnon"),
     spectrum: t("Spectrogrammes"),
@@ -27,6 +34,21 @@ export function LibraryGenerations(props: {
   };
   return (
     <div class="library-generations">
+      <Show when={pending()}>
+        <M3UOptionsDialog
+          library
+          includeExcluded={false}
+          onInclude={() => {}}
+          scope={scope()}
+          onScope={setScope}
+          onCancel={() => setPending(undefined)}
+          onConfirm={() => {
+            const steps = pending();
+            setPending(undefined);
+            if (steps && props.enabled && !props.reserved) props.onStart(steps, scope());
+          }}
+        />
+      </Show>
       <div class="generation-actions">
         <For each={generationSteps}>
           {(step) => (
@@ -38,7 +60,7 @@ export function LibraryGenerations(props: {
                 props.reserved ||
                 (step === "lyrics" && props.lyricsSupported === false)
               }
-              onClick={() => props.onStart([step])}
+              onClick={() => start([step])}
             >
               {labels[step]}
             </ActionButton>
@@ -49,7 +71,7 @@ export function LibraryGenerations(props: {
           class="primary"
           busy={props.action === "all"}
           disabled={!props.enabled || props.reserved || props.lyricsSupported === false}
-          onClick={() => props.onStart(generationSteps)}
+          onClick={() => start(generationSteps)}
         >
           {t("Tout lancer")}
         </ActionButton>

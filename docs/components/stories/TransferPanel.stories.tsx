@@ -196,3 +196,16 @@ export const UnsupportedPublication: Story = {
     canvasElement.dataset.transferErrorChecked = "passed";
   },
 };
+
+export const ExcludedTrackOption: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      box = c.getByRole("checkbox", { name: t("Inclure les pistes exclues") });
+    expect(box).not.toBeChecked();
+    await userEvent.click(box);
+    expect(box).toBeChecked();
+    const label = box.closest("label")!.getBoundingClientRect();
+    expect(label.width).toBeGreaterThan(30);
+    canvasElement.dataset.exportOptionsChecked = "passed";
+  },
+};

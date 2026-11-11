@@ -1,3 +1,4 @@
+import type { Station } from "./directory";
 import type { DirectorySnapshot } from "./directory-search";
 import type { RadioCriteria } from "./search";
 interface BrowseSnapshot {
@@ -20,8 +21,16 @@ function copy(value: BrowseSnapshot): BrowseSnapshot {
  * Submitted criteria remain distinct from unsent fields; view disposal cannot mutate saved rows.
  */
 export function createRadioBrowseSession() {
-  let snapshot: BrowseSnapshot | undefined;
+  let snapshot: BrowseSnapshot | undefined, inspected: Station | undefined;
   return {
+    inspect: (station: Station) => {
+      inspected = { ...station };
+    },
+    takeInspection: () => {
+      const value = inspected;
+      inspected = undefined;
+      return value;
+    },
     read: () => (snapshot ? copy(snapshot) : undefined),
     remember(draft: RadioCriteria, directory: DirectorySnapshot, genre?: string) {
       if (directory.stations.length > 50) throw new Error("Radio browse page exceeds its bound");

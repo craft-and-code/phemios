@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { geoContains, geoPath } from "d3-geo";
-import { countryGeometry, globeProjection } from "./geometry";
+import { countryFocus, countryGeometry, countryOutline, globeProjection } from "./geometry";
 import { project, type Country } from "./projection";
 import borders from "../../public/geography/countries.json";
 
@@ -60,4 +60,22 @@ it("retains spherical polygon holes when normalizing opposite input winding", ()
   };
   expect(geoContains(countryGeometry(country), [10, 0])).toBe(true);
   expect(geoContains(countryGeometry(country), [0, 0])).toBe(false);
+});
+
+it("centers the main country rather than an ocean between detached territories", () => {
+  for (const code of ["FR", "US", "AU"]) {
+    const country = (borders as unknown as Country[]).find((row) => row.code === code)!;
+    const point = countryFocus(country);
+    expect(point.every(Number.isFinite)).toBe(true);
+    expect(geoContains(countryGeometry(country), [point[0], point[1]])).toBe(true);
+  }
+});
+
+it("fills Antarctica through its pole closure but does not stroke that artificial seam", () => {
+  const country = (borders as unknown as Country[]).find((row) => row.code === "AQ")!;
+  const geometry = countryGeometry(country);
+  expect(geometry.coordinates.flat(2).some((point) => Math.abs(point[1]!) === 90)).toBe(true);
+  const outline = countryOutline(country);
+  expect(outline.coordinates.flat().some((point) => Math.abs(point[1]!) === 90)).toBe(false);
+  expect(outline.coordinates.flat().length).toBeGreaterThan(500);
 });

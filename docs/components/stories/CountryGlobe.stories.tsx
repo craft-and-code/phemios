@@ -1,4 +1,4 @@
-import { expect, waitFor, within } from "storybook/test";
+import { expect, waitFor, within, userEvent } from "storybook/test";
 import { t } from "../../../src/i18n";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { CountryGlobe } from "../../../src/components/CountryGlobe";
@@ -44,6 +44,14 @@ export const Interactive: Story = {
     const canvas = within(canvasElement);
     await waitFor(() => expect(canvas.getByRole("combobox", { name: t("Pays") })).toBeVisible());
     await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
+    const selector = canvas.getByRole("combobox", { name: t("Pays") });
+    const display = canvasElement.querySelector(".globe-display")!;
+    const gap = () => display.getBoundingClientRect().top - selector.getBoundingClientRect().bottom;
+    expect(gap()).toBeGreaterThanOrEqual(16);
+    for (let step = 0; step < 3; step++)
+      await userEvent.click(canvas.getByRole("button", { name: t("Agrandir le globe") }));
+    expect(gap()).toBeGreaterThanOrEqual(16);
+
     const summary = canvasElement.querySelector(".globe-help summary")!;
     const arrow = summary.querySelector("svg")!.getBoundingClientRect();
     const label = summary.querySelector("span")!.getBoundingClientRect();
@@ -51,5 +59,19 @@ export const Interactive: Story = {
     expect(label.left - arrow.right).toBe(6);
     expect(getComputedStyle(canvasElement.querySelector(".globe-panel")!).userSelect).toBe("none");
     expect(getComputedStyle(canvas.getByRole("img", { name: /Globe/ })).userSelect).toBe("none");
+    const panel = canvasElement.querySelector(".globe-panel")!;
+    const closedInset =
+      panel.getBoundingClientRect().bottom - summary.getBoundingClientRect().bottom;
+    await userEvent.click(summary);
+    const explanation = canvasElement.querySelector(".globe-help p")!;
+    const openInset =
+      panel.getBoundingClientRect().bottom - explanation.getBoundingClientRect().bottom;
+    expect(openInset).toBeCloseTo(closedInset, 0);
+    expect(canvasElement.textContent).not.toContain(
+      "L’origine vient des informations d’artiste disponibles dans Aède.",
+    );
+    canvasElement.dataset.globeSpacingChecked = "passed";
   },
 };
+
+export const SouthPole: Story = { args: { focus: "AQ" } };

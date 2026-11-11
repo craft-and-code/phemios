@@ -12,6 +12,7 @@ export function RadioFavourites(props: {
     "error" | "stations" | "toggle"
   >;
   play: (station: Station) => void;
+  onInspect?: ((station: Station) => void) | undefined;
   busy: boolean;
   loadLogo?: ((uuid: string) => Promise<ArrayBuffer>) | undefined;
   writable: boolean;
@@ -34,8 +35,12 @@ export function RadioFavourites(props: {
                   type="button"
                   class="radio-station"
                   disabled={props.busy}
-                  onClick={() => props.play(station)}
-                  aria-label={t("Écouter {0}", station.name)}
+                  onClick={() => (props.onInspect ? props.onInspect(station) : props.play(station))}
+                  aria-label={
+                    props.onInspect
+                      ? t("Voir la radio {0}", station.name)
+                      : t("Écouter {0}", station.name)
+                  }
                 >
                   <StationLogo uuid={station.uuid} image={station.image} load={props.loadLogo} />
                   <span>
@@ -43,16 +48,29 @@ export function RadioFavourites(props: {
                     <small>{countryName(station.countryCode, station.country)}</small>
                   </span>
                 </button>
-                <button
-                  type="button"
-                  class="icon-button quiet radio-favourite"
-                  aria-pressed="true"
-                  aria-label={t("Retirer {0} des radios favorites", station.name)}
-                  disabled={!props.writable}
-                  onClick={() => void props.favourites.toggle(station)}
-                >
-                  <Icon name="heart" />
-                </button>
+                <div class="radio-favourite-actions">
+                  <button
+                    type="button"
+                    class="icon-button quiet radio-favourite"
+                    aria-pressed="true"
+                    aria-label={t("Retirer {0} des radios favorites", station.name)}
+                    disabled={!props.writable}
+                    onClick={() => void props.favourites.toggle(station)}
+                  >
+                    <Icon name="heart" />
+                  </button>
+                  <Show when={props.onInspect}>
+                    <button
+                      type="button"
+                      class="icon-button quiet"
+                      disabled={props.busy}
+                      aria-label={t("Écouter {0}", station.name)}
+                      onClick={() => props.play(station)}
+                    >
+                      <Icon name="play" />
+                    </button>
+                  </Show>
+                </div>
               </li>
             )}
           </For>

@@ -7,14 +7,22 @@ export function LibraryPickerRow(props: {
   detailTitle?: string | undefined;
   reason?: string | undefined;
   image?: string | undefined;
+  artwork?: JSX.Element;
   icon?: string | undefined;
   action: JSX.Element;
 }) {
   return (
     <div class="queue-add-row library-picker-row">
       <div class="queue-add-art">
-        <Show when={props.image} fallback={<Icon name={props.icon ?? "disc"} />}>
-          {(url) => <img src={url()} alt="" decoding="async" />}
+        <Show
+          when={props.artwork}
+          fallback={
+            <Show when={props.image} fallback={<Icon name={props.icon ?? "disc"} />}>
+              {(url) => <img src={url()} alt="" decoding="async" />}
+            </Show>
+          }
+        >
+          {props.artwork}
         </Show>
       </div>
       <div class="queue-add-description">

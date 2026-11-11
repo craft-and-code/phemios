@@ -1,7 +1,6 @@
 import { readCountryBorders } from "../geography/borders";
 import { ChoiceSelect } from "./ChoiceSelect";
-import { geoCentroid } from "d3-geo";
-import { countryGeometry } from "../geography/geometry";
+import { countryFocus } from "../geography/geometry";
 import { t, countryName as displayCountry } from "../i18n";
 import {
   createEffect,
@@ -10,6 +9,7 @@ import {
   createSignal,
   onCleanup,
   onMount,
+  untrack,
   Show,
 } from "solid-js";
 import {
@@ -76,27 +76,39 @@ export function CountryGlobe(props: {
   );
   const selectedCodes = createMemo(() => {
     const selected = props.selected;
+    const origins = new Set(
+      props.artists.filter((artist) => selected.includes(artist.country)).map(codeFor),
+    );
     return new Set(
       (countries() ?? [])
-        .filter((c) =>
-          selected.some(
-            (value) => value === c.name || value === countryName(c.code) || value === c.code,
-          ),
+        .filter(
+          (c) =>
+            origins.has(c.code) ||
+            selected.some(
+              (value) => value === c.name || value === countryName(c.code) || value === c.code,
+            ),
         )
         .map((c) => c.code),
     );
   });
   const focusCountry = (value: string | undefined) => {
-    motion.stop();
+    if (!value) return;
     const country = countries()?.find(
-      (country) => value === country.code || value === country.name,
+      (country) =>
+        value === country.code || value === country.name || value === countryName(country.code),
     );
     if (country) {
-      const point = geoCentroid(countryGeometry(country));
-      if (point.every(Number.isFinite)) setCenter([point[0], point[1]]);
+      const point = countryFocus(country);
+      if (point.every(Number.isFinite)) {
+        if (props.readonly) setCenter([point[0], point[1]]);
+        else motion.focus([point[0], point[1]]);
+      }
     }
   };
-  createEffect(() => focusCountry(props.focus));
+  createEffect(() => {
+    const value = props.focus;
+    if (countries()) untrack(() => focusCountry(value));
+  });
   const selectCountry = (code: string) => {
     const country = countries()?.find((row) => row.code === code);
     const match = props.artists.find((artist) => codeFor(artist) === code);
@@ -170,7 +182,14 @@ export function CountryGlobe(props: {
   };
   function move(event: PointerEvent) {
     if (props.readonly) return;
-    if (canvas) canvas.style.cursor = drag ? "grabbing" : pointAt(event) ? "grab" : "default";
+    if (canvas)
+      canvas.style.cursor = drag
+        ? "grabbing"
+        : pick(event)
+          ? "pointer"
+          : pointAt(event)
+            ? "grab"
+            : "default";
     if (drag) {
       if (drag.id !== event.pointerId) return;
       const time = performance.now();
@@ -204,7 +223,7 @@ export function CountryGlobe(props: {
       }
     }
     drag = undefined;
-    if (canvas) canvas.style.cursor = pointAt(event) ? "grab" : "default";
+    if (canvas) canvas.style.cursor = pick(event) ? "pointer" : pointAt(event) ? "grab" : "default";
     if (held.moved) {
       setHover(undefined);
       motion.start(flingVelocity(held.samples, performance.now(), zoom()));
@@ -358,7 +377,6 @@ export function CountryGlobe(props: {
               {isMac() ? t("⌘ + clic") : t("Ctrl + clic")}{" "}
               {t("pour ajouter ou retirer un pays de la sélection.")}{" "}
             </p>
-            <small>{t("L’origine vient des informations d’artiste disponibles dans Aède.")}</small>
           </details>
           <Show when={countries.error}>
             <p role="alert">

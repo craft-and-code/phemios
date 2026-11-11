@@ -46,3 +46,35 @@ it("retains the drawing buffer during rotation instead of reallocating every fra
   drawGlobe(canvas, [], [10, 0], 1, new Set(), new Set());
   expect(writes).toBe(2);
 });
+
+it("masks the back of the orbit with the globe and keeps only its front half above it", () => {
+  vi.stubGlobal("window", { devicePixelRatio: 1 });
+  const { canvas, operations } = recordingCanvas();
+  drawGlobe(canvas, [], [0, 0], 1, new Set(), new Set());
+  const orbit = operations.filter((row) => row.kind === "ellipse");
+  expect(orbit).toHaveLength(2);
+  const ocean = operations.findIndex(
+    (row, index) => row.kind === "fillRect" && index > operations.indexOf(orbit[0]!),
+  );
+  expect(ocean).toBeGreaterThan(operations.indexOf(orbit[0]!));
+  expect(ocean).toBeLessThan(operations.indexOf(orbit[1]!));
+  expect(orbit[1]!.values.slice(-2)).toEqual([0, Math.PI]);
+});
+it("moves a bounded stable star field with rotation before the opaque globe is drawn", () => {
+  vi.stubGlobal("window", { devicePixelRatio: 1 });
+  const a = recordingCanvas(),
+    b = recordingCanvas(),
+    same = recordingCanvas();
+  drawGlobe(a.canvas, [], [0, 0], 1, new Set(), new Set());
+  drawGlobe(b.canvas, [], [20, 10], 1, new Set(), new Set());
+  drawGlobe(same.canvas, [], [0, 0], 1, new Set(), new Set());
+  const stars = (ops: typeof a.operations) =>
+    ops.filter((row) => row.kind === "fillRect" && row.values[2]! < 3);
+  expect(stars(a.operations).length).toBeGreaterThan(20);
+  expect(stars(a.operations).length).toBeLessThanOrEqual(160);
+  expect(stars(a.operations)).toEqual(stars(same.operations));
+  expect(stars(a.operations)).not.toEqual(stars(b.operations));
+  expect(a.operations.indexOf(stars(a.operations).at(-1)!)).toBeLessThan(
+    a.operations.findIndex((row) => row.kind === "ellipse"),
+  );
+});

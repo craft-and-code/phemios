@@ -1,10 +1,11 @@
+import { M3UOptionsDialog } from "./M3UOptionsDialog";
 import { M3UActions } from "./M3UActions";
 import { lookupAlbumM3U } from "../library/m3u-lookup";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { Feedback } from "./Feedback";
 import { t } from "../i18n";
 import { referenceSource, type SourceId } from "../library/sources";
-import { createMemo, createEffect, on, Show } from "solid-js";
+import { createMemo, createEffect, createSignal, on, Show } from "solid-js";
 import { annotationScope } from "../library/annotation-scope";
 import { createExportState } from "../library/export-state";
 import { saveLibraryM3U } from "../library/m3u-save";
@@ -39,6 +40,9 @@ export function M3UExport(props: {
   onStatus?: (message: string, failed: boolean) => void;
 }) {
   const library = useLibrary();
+  const [confirm, setConfirm] = createSignal(false),
+    [includeExcluded, setIncludeExcluded] = createSignal(false),
+    [publicationScope, setPublicationScope] = createSignal<"album" | "artist" | "both">("album");
   const scope = annotationScope(
     () => props.release,
     () => library.sessionFor(props.release),
@@ -50,7 +54,13 @@ export function M3UExport(props: {
   );
   const file = () => state.file() ?? lookup.current(),
     busy = state.busy;
-  createEffect(on(scope, () => props.onStatus?.("", false)));
+  createEffect(
+    on(scope, () => {
+      setConfirm(false);
+      setIncludeExcluded(false);
+      props.onStatus?.("", false);
+    }),
+  );
   createEffect(() =>
     props.onStatus?.(state.message() || lookup.error(), state.failed() || !!lookup.error()),
   );
@@ -75,6 +85,7 @@ export function M3UExport(props: {
     }
   }
   async function save() {
+    setConfirm(false);
     const action = state.begin();
     if (!action) return;
     try {
@@ -84,7 +95,13 @@ export function M3UExport(props: {
         lookup.loading()
       )
         return;
-      const saved = await saveLibraryM3U(action.scope.reference, props.title, action.current);
+      const saved = await saveLibraryM3U(
+        action.scope.reference,
+        props.title,
+        action.current,
+        includeExcluded(),
+        publicationScope(),
+      );
       if (saved) action.file({ ...saved, source: referenceSource(action.scope.reference) });
     } catch (failure) {
       action.feedback(failure instanceof Error ? failure.message : t("Export impossible."), true);
@@ -105,12 +122,25 @@ export function M3UExport(props: {
         enabled={!!scope().session}
         busy={busy()}
         identity={downloadIdentity()}
-        onCreate={() => void save()}
+        onCreate={() => {
+          setIncludeExcluded(false);
+          setConfirm(true);
+        }}
         onDownload={() => {
           const value = file();
           return value ? download(value) : Promise.resolve(false);
         }}
       />
+      <Show when={confirm()}>
+        <M3UOptionsDialog
+          scope={publicationScope()}
+          onScope={setPublicationScope}
+          includeExcluded={includeExcluded()}
+          onInclude={setIncludeExcluded}
+          onConfirm={() => void save()}
+          onCancel={() => setConfirm(false)}
+        />
+      </Show>
       <Show when={!props.onStatus && (state.message() || lookup.error())}>
         <Feedback
           message={state.message() || lookup.error()}

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { apiUrl, boundedBody, sameOriginServer } from "./http";
 import type { AccountSession } from "../library/server";
 /** A single named browser login; replacing it retires every captured request before publishing another owner. */
@@ -217,7 +218,7 @@ export class WebSession {
       tracks,
     };
   }
-  async original(reference: string, signal: AbortSignal) {
+  async original(reference: string, signal: AbortSignal, omitHidden = false) {
     const owner = this.account;
     signal.throwIfAborted();
     const plan = (await this.request(
@@ -227,6 +228,7 @@ export class WebSession {
       {
         references: [reference],
         format: "original",
+        ...(omitHidden ? { omit_hidden: true } : {}),
       },
       false,
       signal,
@@ -234,6 +236,8 @@ export class WebSession {
     signal.throwIfAborted();
     if (!owner || owner !== this.account) throw new Error("Session remplacée ou déconnectée.");
     const row = plan.items?.find((row) => row.reference === reference);
+    if (!row && omitHidden)
+      throw Error(t("La sélection de copie a changé ; préparez un nouvel aperçu."));
     if (
       !row ||
       typeof row.stamp !== "string" ||
@@ -244,7 +248,7 @@ export class WebSession {
       throw new Error("Ce fichier dépasse la limite de lecture Web (64 Mio).");
     const bytes = (await this.request(
       "/api/me/v1/exports/original",
-      { ref: reference, stamp: row.stamp },
+      { ref: reference, stamp: row.stamp, ...(omitHidden ? { omit_hidden: "true" } : {}) },
       "GET",
       null,
       true,

@@ -19,6 +19,7 @@ import { Feedback } from "./Feedback";
 export function TransferPanel(props: {
   rows: readonly PlayableSelection[];
   destination: string;
+  destinationCount?: number;
   ipod: boolean;
   mtp?: boolean;
   options: TransferOptions;
@@ -37,6 +38,14 @@ export function TransferPanel(props: {
   return (
     <section class="transfer-panel">
       <h3>{t("Options de transfert")}</h3>
+      <Show when={(props.destinationCount ?? 1) > 1}>
+        <p class="muted">
+          {t(
+            "{0} destinations · deux copies ou conversions simultanées au maximum",
+            props.destinationCount,
+          )}
+        </p>
+      </Show>
       <div class="transfer-options">
         <label>
           <span>{t("Format de destination")}</span>
@@ -62,6 +71,26 @@ export function TransferPanel(props: {
             }
           />
         </label>
+        <CheckboxRow
+          disabled={props.status.running || props.preparing || !!props.disabled}
+          checked={props.options.includeExcluded ?? false}
+          onChange={(e) =>
+            props.onOptions({ ...props.options, includeExcluded: e.currentTarget.checked })
+          }
+          labelProps={{ class: "check-label" }}
+        >
+          {t("Inclure les pistes exclues")}
+        </CheckboxRow>
+        <CheckboxRow
+          disabled={locked() || props.ipod}
+          checked={!!props.options.includeExtras && !props.ipod}
+          onChange={(e) =>
+            props.onOptions({ ...props.options, includeExtras: e.currentTarget.checked })
+          }
+          labelProps={{ class: "check-label" }}
+        >
+          {t("Copier les fichiers associés (pochettes, livrets, rapports… hors M3U)")}
+        </CheckboxRow>
         <CheckboxRow
           disabled={locked() || props.ipod}
           checked={props.options.verify && !props.ipod}

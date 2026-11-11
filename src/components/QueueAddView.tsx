@@ -1,7 +1,16 @@
 import { SearchInput } from "./SearchField";
 import { Pagination } from "./Pagination";
 import { LibraryPickerRow } from "./LibraryPickerRow";
-import { For, Show, onMount, onCleanup, createEffect, createSignal, createMemo } from "solid-js";
+import {
+  For,
+  Show,
+  onMount,
+  onCleanup,
+  createEffect,
+  createSignal,
+  createMemo,
+  type JSX,
+} from "solid-js";
 import { t } from "../i18n";
 import {
   queueCategoryLabels,
@@ -35,12 +44,23 @@ export function QueueAddView(props: {
   onQuery: (value: string) => void;
   onSearch?: (() => void) | undefined;
   onCategory: (value: QueueCategory) => void;
+  onRadios?: (() => void) | undefined;
+  radiosSelected?: boolean;
+  radioContent?: JSX.Element;
+  extraCategory?: {
+    label: string;
+    selected: boolean;
+    onSelect: () => void;
+    content: JSX.Element;
+  };
+
   onAdd: (row: QueueSearchItem) => void;
   onOffset: (offset: number) => void;
   onClose?: (() => void) | undefined;
   onRefresh: () => void;
   onCancel: () => void;
 }) {
+  const alternate = () => props.radiosSelected || props.extraCategory?.selected;
   let input: HTMLInputElement | undefined;
   let tabs: HTMLDivElement | undefined;
   let frame = 0;
@@ -48,10 +68,14 @@ export function QueueAddView(props: {
   const measure = () => {
     const selected = tabs?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
     if (!tabs || !selected) return;
+    if (selected.offsetLeft < tabs.scrollLeft) tabs.scrollLeft = selected.offsetLeft;
+    else if (selected.offsetLeft + selected.offsetWidth > tabs.scrollLeft + tabs.clientWidth)
+      tabs.scrollLeft = selected.offsetLeft + selected.offsetWidth - tabs.clientWidth;
     setIndicator({ left: selected.offsetLeft, width: selected.offsetWidth });
   };
   createEffect(() => {
     void props.category;
+    void alternate();
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(measure);
   });
@@ -76,6 +100,7 @@ export function QueueAddView(props: {
         <h3>{props.title ?? t("Ajouter à la suite")}</h3>
         <Show when={props.onClose}>
           <button
+            type="button"
             class="icon-button quiet icon-close"
             aria-label={t("Fermer la recherche")}
             onClick={props.onClose}
@@ -84,28 +109,30 @@ export function QueueAddView(props: {
           </button>
         </Show>
       </div>
-      <SearchInput
-        ref={(element) => {
-          input = element;
-        }}
+      <Show when={!alternate()}>
+        <SearchInput
+          ref={(element) => {
+            input = element;
+          }}
 
-        maxlength="512"
-        aria-label={t("Rechercher dans la bibliothèque")}
-        placeholder={t("Rechercher dans la bibliothèque…")}
-        value={props.query}
-        onInput={(e) => props.onQuery(e.currentTarget.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            e.stopPropagation();
-            props.onSearch?.();
-          }
-          if (e.key === "Escape") {
-            e.stopPropagation();
-            props.onClose?.();
-          }
-        }}
-      />
+          maxlength="512"
+          aria-label={t("Rechercher dans la bibliothèque")}
+          placeholder={t("Rechercher dans la bibliothèque…")}
+          value={props.query}
+          onInput={(e) => props.onQuery(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.stopPropagation();
+              props.onSearch?.();
+            }
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              props.onClose?.();
+            }
+          }}
+        />
+      </Show>
       <div
         ref={(element) => {
           tabs = element;
@@ -125,110 +152,136 @@ export function QueueAddView(props: {
           {([key, label]) => (
             <button
               type="button"
-              aria-pressed={props.category === key}
+              aria-pressed={!alternate() && props.category === key}
               onClick={() => props.onCategory(key)}
             >
               {t(label)}
             </button>
           )}
         </For>
+        <Show when={props.onRadios}>
+          <button type="button" aria-pressed={!!props.radiosSelected} onClick={props.onRadios}>
+            {t("Radios")}
+          </button>
+        </Show>
+        <Show when={props.extraCategory}>
+          {(extra) => (
+            <button type="button" aria-pressed={extra().selected} onClick={extra().onSelect}>
+              {extra().label}
+            </button>
+          )}
+        </Show>
       </div>
-      <Show when={props.error}>
-        <Feedback message={props.error} error />
+      <Show
+        when={alternate()}
+        fallback={
+          <>
+            <Show when={props.error}>
+              <Feedback message={props.error} error />
+            </Show>
+            <div class="queue-add-results" aria-busy={props.loading}>
+              <Show when={props.loading}>
+                <div class="queue-add-loading">
+                  <span class="spinner" role="status" aria-label={t("Chargement")} />
+                </div>
+              </Show>
+              <Show when={!props.loading}>
+                <For each={props.rows}>
+                  {(row) => {
+                    const reason = createMemo(() => props.disabled(row));
+                    return (
+                      <LibraryPickerRow
+                        title={row.title}
+                        image={props.image(row)}
+                        icon={
+                          row.playlist
+                            ? "playlist"
+                            : row.collection
+                              ? "library"
+                              : row.reference?.startsWith("artist:")
+                                ? "users"
+                                : "disc"
+                        }
+                        detailTitle={row.detail}
+                        detail={
+                          <>
+                            <Show when={props.category === "all" && row.category}>
+                              {t(queueCategoryLabels[row.category!])}
+                              {" · "}
+                            </Show>
+                            {row.detail}
+                            <Show when={props.origins}>
+                              {" · "}
+                              {row.source === "local" ? t("Local") : t("Serveur")}
+                            </Show>
+                          </>
+                        }
+                        reason={!props.pending ? reason() : ""}
+                        action={
+                          <button
+                            type="button"
+                            class="icon-button quiet"
+                            classList={{ "download-complete": props.added === row.key }}
+                            disabled={!!props.pending || !!reason()}
+                            title={
+                              reason() ||
+                              (props.actionLabel?.(row) ?? t("Ajouter {0} à la suite", row.title))
+                            }
+                            aria-label={
+                              props.actionLabel?.(row) ?? t("Ajouter {0} à la suite", row.title)
+                            }
+                            aria-busy={props.pending === row.key}
+                            onClick={() => props.onAdd(row)}
+                          >
+                            <Show
+                              when={props.pending === row.key}
+                              fallback={<Icon name={props.added === row.key ? "check" : "plus"} />}
+                            >
+                              <span class="spinner" />
+                            </Show>
+                          </button>
+                        }
+                      />
+                    );
+                  }}
+                </For>
+                <Show when={!props.rows.length && !props.error}>
+                  <p class="muted queue-add-empty">{t("Aucun résultat dans cette sélection.")}</p>
+                </Show>
+              </Show>
+            </div>
+            <div class="queue-add-footer">
+              <small class="muted">{props.footer ?? t("Ajout à la fin de la liste")}</small>
+              <div>
+                <Show when={props.offset > 0 || props.more}>
+                  <Pagination
+                    compact
+                    offset={props.offset}
+                    size={50}
+                    count={props.rows.length}
+                    more={props.more}
+                    busy={props.loading}
+                    onOffset={props.onOffset}
+                  />
+                </Show>
+                <Show when={props.error}>
+                  <RefreshButton
+                    identity={props.identity}
+                    busy={props.loading}
+                    pending={!!props.readPending}
+                    onRefresh={props.onRefresh}
+                    onCancel={props.onCancel}
+                  />
+                </Show>
+              </div>
+            </div>
+          </>
+        }
+      >
+        <Show when={props.extraCategory?.selected} fallback={props.radioContent}>
+          {props.extraCategory?.content}
+        </Show>
       </Show>
-      <div class="queue-add-results" aria-busy={props.loading}>
-        <Show when={props.loading}>
-          <div class="queue-add-loading">
-            <span class="spinner" role="status" aria-label={t("Chargement")} />
-          </div>
-        </Show>
-        <Show when={!props.loading}>
-          <For each={props.rows}>
-            {(row) => {
-              const reason = createMemo(() => props.disabled(row));
-              return (
-                <LibraryPickerRow
-                  title={row.title}
-                  image={props.image(row)}
-                  icon={
-                    row.playlist
-                      ? "playlist"
-                      : row.collection
-                        ? "library"
-                        : row.reference?.startsWith("artist:")
-                          ? "users"
-                          : "disc"
-                  }
-                  detailTitle={row.detail}
-                  detail={
-                    <>
-                      <Show when={props.category === "all" && row.category}>
-                        {t(queueCategoryLabels[row.category!])}
-                        {" · "}
-                      </Show>
-                      {row.detail}
-                      <Show when={props.origins}>
-                        {" · "}
-                        {row.source === "local" ? t("Local") : t("Serveur")}
-                      </Show>
-                    </>
-                  }
-                  reason={!props.pending ? reason() : ""}
-                  action={
-                    <button
-                      class="icon-button quiet"
-                      classList={{ "download-complete": props.added === row.key }}
-                      disabled={!!props.pending || !!reason()}
-                      title={
-                        reason() ||
-                        (props.actionLabel?.(row) ?? t("Ajouter {0} à la suite", row.title))
-                      }
-                      aria-label={
-                        props.actionLabel?.(row) ?? t("Ajouter {0} à la suite", row.title)
-                      }
-                      aria-busy={props.pending === row.key}
-                      onClick={() => props.onAdd(row)}
-                    >
-                      <Show
-                        when={props.pending === row.key}
-                        fallback={<Icon name={props.added === row.key ? "check" : "plus"} />}
-                      >
-                        <span class="spinner" />
-                      </Show>
-                    </button>
-                  }
-                />
-              );
-            }}
-          </For>
-          <Show when={!props.rows.length && !props.error}>
-            <p class="muted queue-add-empty">{t("Aucun résultat dans cette sélection.")}</p>
-          </Show>
-        </Show>
-      </div>
-      <div class="queue-add-footer">
-        <small class="muted">{props.footer ?? t("Ajout à la fin de la liste")}</small>
-        <div>
-          <Pagination
-            compact
-            offset={props.offset}
-            size={50}
-            count={props.rows.length}
-            more={props.more}
-            busy={props.loading}
-            onOffset={props.onOffset}
-          />
-          <Show when={props.error}>
-            <RefreshButton
-              identity={props.identity}
-              busy={props.loading}
-              pending={!!props.readPending}
-              onRefresh={props.onRefresh}
-              onCancel={props.onCancel}
-            />
-          </Show>
-        </div>
-      </div>
     </section>
   );
 }

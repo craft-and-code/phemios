@@ -17,6 +17,7 @@ import {
 import { Feedback } from "./Feedback";
 import { PageLoader } from "./PageLoader";
 import { Pagination } from "./Pagination";
+import type { Album } from "../library/types";
 import { TrackCreditsView } from "./TrackCreditsView";
 import "./CatalogueRelations.css";
 
@@ -42,6 +43,7 @@ export function MusicEntityView(props: {
   entity: MusicEntity;
   portrait?: JSX.Element;
   corrections?: JSX.Element;
+  recordingAlbum?: Pick<Album, "reference" | "title"> | undefined;
   recordingCredits?: (CreditDetails & { reference: string; title: string }) | undefined;
   recordingCreditsLoading?: boolean | undefined;
   recordingCreditError?: string | undefined;
@@ -64,7 +66,16 @@ export function MusicEntityView(props: {
       <p class="eyebrow">{t(titles[props.kind])}</p>
       <h1>{props.entity.title}</h1>
       {props.portrait}
-      <RelationsEntry reference={props.entity.reference} />{" "}
+      <div class="music-entity-actions">
+        <Show when={props.kind === "recording" && props.recordingAlbum}>
+          {(album) => (
+            <a class="metadata-link" href={musicEntityLink(album().reference)}>
+              {t("Ouvrir l’album {0}", album().title)}
+            </a>
+          )}
+        </Show>
+        <RelationsEntry reference={props.entity.reference} />
+      </div>
       <Show when={props.entity.isrc}>
         <p class="muted music-entity-isrc">
           ISRC ·{" "}

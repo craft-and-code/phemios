@@ -54,7 +54,7 @@ const page = (offset = 0, total = 1) => ({
 const settle = async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 };
-it("combines the favourite identities with inherited principal albums and a private track-only query", async () => {
+it("combines direct favourite identities and a private track-only query", async () => {
   let dispose!: () => void;
   const read = vi.fn(async (_scope: PersonalTrackScope, _offset: number) => page());
   const rows = createRoot((end) => {
@@ -71,7 +71,10 @@ it("combines the favourite identities with inherited principal albums and a priv
             ...album("release:a", "artist:a"),
             audioFormats: [{ container: "flac", codec: "flac", sample_rate: 44100, bit_depth: 16 }],
           },
-          album("release:b", "artist:b"),
+          {
+            ...album("release:b", "artist:b"),
+            audioFormats: [{ container: "flac", codec: "flac", sample_rate: 44100, bit_depth: 16 }],
+          },
         ],
         annotations: {
           "artist:a": annotation("artist:a"),
@@ -93,10 +96,10 @@ it("combines the favourite identities with inherited principal albums and a priv
   try {
     await settle();
     expect(rows.artists().map((row) => row.reference)).toEqual(["artist:a"]);
-    expect(rows.albumItems().map((row) => row.reference)).toEqual(["release:a", "release:b"]);
+    expect(rows.albumItems().map((row) => row.reference)).toEqual(["release:b"]);
     expect(rows.trackItems().map((row) => row.reference)).toEqual(["track:0"]);
     expect(rows.albumItems()[0]?.audioFormat).toBe("FLAC · 44,1 kHz / 16 bits");
-    expect(rows.count()).toBe(4);
+    expect(rows.count()).toBe(3);
     expect(read.mock.calls[0]?.[0].expression).toBe("track.loved:true");
     expect(read.mock.calls[0]?.[0].owner).toBe(owner);
     expect(read.mock.calls[0]?.[0].source).toBe("server");

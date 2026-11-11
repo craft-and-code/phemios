@@ -1,3 +1,4 @@
+import { QueueAppendView } from "./QueueAppendView";
 import { For, Show } from "solid-js";
 import type { Station } from "../radio/directory";
 import { StationLogo } from "./StationLogo";
@@ -10,8 +11,11 @@ export function RadioStationGallery(props: {
   selected?: string | undefined;
   loadLogo?: ((uuid: string) => Promise<ArrayBuffer>) | undefined;
   onPlay: (station: Station, index: number) => void | Promise<void>;
+  onInspect?: ((station: Station) => void) | undefined;
   favourite?: ((station: Station) => boolean) | undefined;
   onFavourite?: ((station: Station) => void) | undefined;
+  onAppend?: ((station: Station) => Promise<number>) | undefined;
+  queueScope?: object | undefined;
   writable?: boolean | undefined;
 }) {
   return (
@@ -25,8 +29,8 @@ export function RadioStationGallery(props: {
             <div class="radio-cover">
               <button
                 class="radio-cover-open"
-                aria-label={t("Lire {0}", station.name)}
-                onClick={() => void props.onPlay(station, index())}
+                aria-label={t("Voir la radio {0}", station.name)}
+                onClick={() => props.onInspect?.(station)}
               >
                 <StationLogo uuid={station.uuid} image={station.image} load={props.loadLogo} />
               </button>
@@ -53,6 +57,15 @@ export function RadioStationGallery(props: {
                     await props.onPlay(station, index());
                   }}
                 />
+                <Show when={props.onAppend}>
+                  <QueueAppendView
+                    reference={station.uuid}
+                    title={station.name}
+                    class="cover-play radio-queue-add"
+                    scope={props.queueScope}
+                    onAppend={() => props.onAppend?.(station) ?? Promise.resolve(0)}
+                  />
+                </Show>
               </div>
             </div>
             <strong title={station.name}>{station.name}</strong>

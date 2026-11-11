@@ -7,6 +7,8 @@ export async function saveLibraryM3U(
   release: string,
   name: string,
   isCurrent: () => boolean,
+  includeExcluded = false,
+  scope?: "album" | "artist" | "both",
 ): Promise<M3UFile | undefined> {
   const status = await requestAede<{ capabilities?: unknown }>(
     "/api/v1/status",
@@ -25,11 +27,23 @@ export async function saveLibraryM3U(
         "Ce serveur ne publie pas encore les M3U dans les dossiers Album et Artiste. Mettez à jour puis redémarrez Aède.",
       ),
     );
-  const file = await requestAede<M3UFile>("/api/me/v1/m3u", {}, "POST", {
-    release,
-    name,
-    library: true,
-  });
+  if (includeExcluded && !status.capabilities.includes("m3u_track_visibility_override"))
+    throw Error(t("Mettez à jour puis redémarrez Aède pour inclure les pistes exclues."));
+  if (scope && !status.capabilities.includes("library_m3u_scope"))
+    throw Error(t("Mettez à jour puis redémarrez Aède pour choisir le dossier du M3U."));
+  const file = await requestAede<M3UFile>(
+    "/api/me/v1/m3u",
+    {},
+    "POST",
+    {
+      release,
+      name,
+      library: true,
+      ...(scope ? { library_scope: scope } : {}),
+      ...(includeExcluded ? { include_hidden: true } : {}),
+    },
+    referenceSource(release),
+  );
   if (!isCurrent()) return;
   if (
     !file ||

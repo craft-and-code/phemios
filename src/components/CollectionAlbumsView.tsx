@@ -9,6 +9,8 @@ import { PageLoader } from "./PageLoader";
 import { t } from "../i18n";
 /** The complete collection presentation owns both its controls and the geometry they select. */
 export function CollectionAlbumsView(props: {
+  extra?: JSX.Element;
+  hasExtra?: boolean;
   name: string;
   albums: readonly Album[] | undefined;
   loading: boolean;
@@ -53,7 +55,11 @@ export function CollectionAlbumsView(props: {
                 <Show
                   when={rows().length}
                   fallback={
-                    <EmptyState icon="library">{t("Aucun album dans cette sélection.")}</EmptyState>
+                    <Show when={!props.hasExtra}>
+                      <EmptyState icon="library">
+                        {t("Aucun album dans cette sélection.")}
+                      </EmptyState>
+                    </Show>
                   }
                 >
                   <Show
@@ -69,6 +75,7 @@ export function CollectionAlbumsView(props: {
         >
           <PageLoader inline />
         </Show>
+        {props.extra}
       </div>
     </section>
   );

@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { collectionSummary } from "./collection-content";
+import { readCollectionRadios, collectionSummary } from "./collection-content";
 import { requestAede } from "../platform/desktop";
 import { parseTrackPage } from "./track-page";
 import { referenceSource, type SourceId } from "./sources";
@@ -13,6 +13,7 @@ export async function readCollectionPlayback(
   albums: readonly Album[],
   scannedAt: number | undefined,
   current: () => boolean,
+  allowRadios = true,
 ) {
   if (!current()) return;
   const rule = await requestAede<{
@@ -34,10 +35,17 @@ export async function readCollectionPlayback(
   )
     throw new Error(t("Collection Aède invalide."));
   const modern = rule.kind === undefined ? undefined : collectionSummary(rule);
+  if ((modern?.radio_count ?? 0) > 0 && !allowRadios)
+    throw Error(
+      t(
+        "Cette collection contient des radios et ne peut pas être exportée comme fichiers audio ou M3U.",
+      ),
+    );
   const releases = new Map(
     albums.filter((a) => referenceSource(a.reference) === source).map((a) => [a.reference, a]),
   );
   const items: {
+    radio?: import("../radio/directory").Station;
     reference: string;
     title: string;
     release: string | null;
@@ -66,7 +74,7 @@ export async function readCollectionPlayback(
     );
     if (!current()) return;
     const page = parseTrackPage(response, offset);
-    if (page.total < 1 || page.total > 4096)
+    if ((page.total < 1 && !modern?.radio_count) || page.total > 4096)
       throw new Error(t("Sélection vide ou supérieure à 4096 pistes."));
     if (
       (count !== undefined && count !== page.total) ||
@@ -98,6 +106,20 @@ export async function readCollectionPlayback(
         album_total: total,
       });
     }
+  }
+  if (modern?.radio_count) {
+    const stations = await readCollectionRadios(modern, source, session, current);
+    if (!current() || !stations) return;
+    for (const station of stations)
+      items.push({
+        reference: `radio:@phemios/${source}/${station.uuid}`,
+        title: station.name,
+        release: null,
+        number: 1,
+        album_total: 1,
+        radio: station,
+      });
+    if (items.length > 4096) throw Error(t("Collection Aède invalide."));
   }
   return { items };
 }

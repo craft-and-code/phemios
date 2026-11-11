@@ -5,15 +5,30 @@ import { Icon } from "./Icon";
 /** Music selection remains available before a destination is discovered or chosen. */
 export function TransferSelection(props: {
   rows: readonly PlayableSelection[];
+  loading?: boolean;
   disabled: boolean;
   onRemove: (reference: string) => void;
+  onClear?: () => void;
 }) {
   return (
     <section class="transfer-panel transfer-selection-panel">
       <div class="page-heading">
         <h3>{t("Musique à transférer")}</h3>
+        <button
+          type="button"
+          class="icon-button"
+          aria-label={t("Vider la sélection de transfert")}
+          title={t("Vider la sélection de transfert")}
+          disabled={props.disabled || props.loading || props.rows.length < 2 || !props.onClear}
+          onClick={props.onClear}
+        >
+          <Icon name="trash" />
+        </button>
       </div>
-      <Show when={!props.rows.length}>
+      <Show when={props.loading}>
+        <p role="status">{t("Vérification des exclusions…")}</p>
+      </Show>
+      <Show when={!props.loading && !props.rows.length}>
         <p class="muted">{t("Ajoutez des pistes, albums, artistes, collections ou listes M3U.")}</p>
       </Show>
       <ul class="transfer-selection">

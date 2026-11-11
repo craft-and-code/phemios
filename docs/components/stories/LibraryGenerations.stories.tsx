@@ -35,6 +35,9 @@ export const SerialAdmission: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "Listes M3U" }));
+    const dialog = within(document.body).getByRole("alertdialog");
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
     expect(canvasElement.querySelectorAll(".spinner")).toHaveLength(1);
     for (const button of canvasElement.querySelectorAll(".action-button"))
       expect(button).toBeDisabled();
@@ -43,5 +46,35 @@ export const SerialAdmission: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Arrêter les générations" }));
     expect(canvasElement.querySelectorAll(".spinner")).toHaveLength(0);
     expect(canvas.getByRole("button", { name: "Tout lancer" })).toBeEnabled();
+    canvasElement.dataset.generationScopeChecked = "passed";
+  },
+};
+
+export const AllDestinations: Story = {
+  render: (args) => {
+    const [result, setResult] = createSignal("");
+    return (
+      <>
+        <LibraryGenerations
+          {...args}
+          onStart={(steps, scope) => setResult(JSON.stringify({ steps, scope }))}
+        />
+        <output data-testid="generation">{result()}</output>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole("button", { name: "Tout lancer" }));
+    let d = within(document.body).getByRole("alertdialog");
+    expect(c.getByTestId("generation")).toHaveTextContent("");
+    await userEvent.click(within(d).getByRole("button", { name: "Annuler" }));
+    expect(c.getByTestId("generation")).toHaveTextContent("");
+    await userEvent.click(c.getByRole("button", { name: "Tout lancer" }));
+    d = within(document.body).getByRole("alertdialog");
+    await userEvent.click(within(d).getByRole("button", { name: "Enregistrer" }));
+    expect(c.getByTestId("generation")).toHaveTextContent('"scope":"album"');
+    expect(c.getByTestId("generation")).toHaveTextContent('"m3u"');
+    canvasElement.dataset.allM3uChecked = "passed";
   },
 };

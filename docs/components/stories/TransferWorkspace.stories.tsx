@@ -65,6 +65,7 @@ const meta = {
           }
         />
         <TransferSelection
+          onClear={() => setSelected([])}
           rows={selected()}
           disabled={args.disabled}
           onRemove={(ref) => setSelected((rows) => rows.filter((row) => row.reference !== ref))}
@@ -103,5 +104,21 @@ export const PermanentPanes: Story = {
     );
     expect(within(left as HTMLElement).getByText("Northern Lights")).toBeVisible();
     expect(canvas.getByText(t("{0} pistes sélectionnées", 31))).toBeVisible();
+  },
+};
+
+export const ClearSelection: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement),
+      clear = canvas.getByRole("button", { name: t("Vider la sélection de transfert") });
+    expect(clear).toBeEnabled();
+    const box = clear.getBoundingClientRect(),
+      panel = canvasElement.querySelector(".transfer-selection-panel")!.getBoundingClientRect();
+    expect(Math.abs(box.width - box.height)).toBeLessThan(1);
+    expect(panel.right - box.right).toBeGreaterThanOrEqual(19);
+    await userEvent.click(clear);
+    expect(clear).toBeDisabled();
+    expect(canvasElement.querySelectorAll(".transfer-selection li")).toHaveLength(0);
+    canvasElement.dataset.transferChecked = "passed";
   },
 };

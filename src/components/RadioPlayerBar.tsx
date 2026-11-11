@@ -3,13 +3,28 @@ import { useLibrary } from "../library/context";
 import { RadioPlayerBarView } from "./RadioPlayerBarView";
 /** Live radio releases the stream on pause and rejoins the current broadcast on resume. */
 export function RadioPlayerBar() {
-  const radio = useLibrary().radio;
+  const library = useLibrary(),
+    radio = library.radio;
   return (
     <RadioPlayerBarView
       station={radio.station()}
+      onNext={
+        library.player.radioQueueActive()
+          ? () => {
+              void library.player.action("next");
+            }
+          : undefined
+      }
+      onPrevious={
+        library.player.radioQueueActive()
+          ? () => {
+              void library.player.action("previous");
+            }
+          : undefined
+      }
       loadLogo={loadRadioLogo}
       status={radio.status()}
-      error={radio.error()}
+      error={radio.error() || library.player.mixedQueueError()}
       volume={radio.volume()}
       onPause={radio.pause}
       onResume={() => void radio.resume()}

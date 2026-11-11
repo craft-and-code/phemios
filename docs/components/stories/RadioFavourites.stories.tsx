@@ -52,3 +52,21 @@ export const WholeColumnScroll: Story = {
     expect(list.scrollHeight).toBeLessThanOrEqual(list.clientHeight + 1);
   },
 };
+
+export const InspectActions: Story = {
+  args: {
+    favourites: { stations: () => stations.slice(0, 1), error: () => "", toggle: async () => {} },
+    onInspect: () => {},
+  },
+  render: (args) => <RadioFavourites {...args} />,
+  play: ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const heart = c.getByRole("button", { name: /Retirer.*favorites/ }).getBoundingClientRect();
+    const play = c.getByRole("button", { name: /Écouter/ }).getBoundingClientRect();
+    expect(play.left - heart.right).toBe(4);
+    expect(play.width).toBe(heart.width);
+    expect(play.height).toBe(heart.height);
+    expect(Math.abs((heart.top + heart.bottom) / 2 - (play.top + play.bottom) / 2)).toBeLessThan(1);
+    canvasElement.dataset.radioFavouriteActionsChecked = "passed";
+  },
+};

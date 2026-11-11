@@ -37,7 +37,16 @@ export function createGenerations(options: {
       setHeld(undefined);
     }
   });
-  async function start(source: SourceId, input: readonly GenerationStep[]) {
+  async function start(
+    source: SourceId,
+    input: readonly GenerationStep[],
+    m3uScope?: "album" | "artist" | "both",
+  ) {
+    if (
+      m3uScope !== undefined &&
+      (!input.includes("m3u") || !["album", "artist", "both"].includes(m3uScope))
+    )
+      throw new Error(t("Plan de génération invalide."));
     if (!validGenerationSteps(input)) throw new Error(t("Plan de génération invalide."));
     if (held() || administrativeWorkActive(options.jobs()))
       throw new Error(t("Un traitement Aède est déjà actif."));
@@ -65,6 +74,8 @@ export function createGenerations(options: {
         throw new Error(
           t("Mettez à jour puis redémarrez Aède pour les générations de bibliothèque."),
         );
+      if (m3uScope && !info.capabilities.includes("generation_m3u_scope"))
+        throw new Error(t("Mettez à jour puis redémarrez Aède pour choisir les dossiers des M3U."));
       const drawing = steps.includes("spectrum")
         ? spectrogramJobSettings(info.capabilities, style)
         : undefined;
@@ -73,7 +84,7 @@ export function createGenerations(options: {
         "/api/admin/v1/generate",
         {},
         "POST",
-        { steps, ...(drawing ? { drawing } : {}) },
+        { steps, ...(drawing ? { drawing } : {}), ...(m3uScope ? { m3u_scope: m3uScope } : {}) },
         source,
         owner,
       );

@@ -1,3 +1,8 @@
+import { TransferSelection } from "../../../src/components/TransferSelection";
+import type { PlayableSelection } from "../../../src/library/playback-selection";
+import { TransferQueuePicker } from "../../../src/components/TransferQueuePicker";
+import { addTransferSelection } from "../../../src/library/transfers";
+import { RadioQueuePickerView } from "../../../src/components/RadioQueuePickerView";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal, Show } from "solid-js";
 import { expect, userEvent, within, waitFor } from "storybook/test";
@@ -75,7 +80,8 @@ function Demo(props: { connected: boolean }) {
       return { items: matching, total: matching.length, offset: 0, limit: 50, scanned_at: 1 };
     },
   );
-  const [added, setAdded] = createSignal(""),
+  const [radios, setRadios] = createSignal(false),
+    [added, setAdded] = createSignal(""),
     [closed, setClosed] = createSignal(false);
   return (
     <aside
@@ -105,7 +111,13 @@ function Demo(props: { connected: boolean }) {
             props.connected ? "" : "Connectez-vous pour ajouter à la liste de lecture."
           }
           onQuery={search.setQuery}
-          onCategory={search.chooseCategory}
+          onRadios={() => setRadios(true)}
+          radiosSelected={radios()}
+          radioContent={<p>Available radio selection</p>}
+          onCategory={(value) => {
+            setRadios(false);
+            search.chooseCategory(value);
+          }}
           onSearch={search.submit}
           onOffset={search.setOffset}
           onAdd={(row) => setAdded(row.key)}
@@ -209,5 +221,171 @@ export const AllCategories: Story = {
     });
     expect(canvas.getByText("Albums · Été · 2001")).toBeVisible();
     expect(canvas.getByText("Pistes · 13")).toBeVisible();
+  },
+};
+
+export const RadiosInCategoryPicker: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      radios = c.getByRole("button", { name: "Radios" }),
+      collections = c.getByRole("button", { name: "Collections" });
+    const categories = Array.from(radios.parentElement!.querySelectorAll<HTMLElement>("button"));
+    expect(categories.indexOf(radios)).toBe(categories.indexOf(collections) + 1);
+    await userEvent.click(radios);
+    expect(radios).toHaveAttribute("aria-pressed", "true");
+    expect(c.getByText("Available radio selection")).toBeVisible();
+    expect(c.queryByRole("searchbox")).toBeNull();
+    await userEvent.click(collections);
+    await waitFor(() => expect(c.getByRole("searchbox")).toBeVisible());
+    expect(radios).toHaveAttribute("aria-pressed", "false");
+    canvasElement.dataset.radioPickerChecked = "passed";
+  },
+};
+
+export const RadioGutter: Story = {
+  render: () => (
+    <div style={{ width: "min(450px,100%)", height: "520px" }}>
+      <RadioQueuePickerView
+        scope={{}}
+        disabled={false}
+        onAppend={async () => 1}
+        query=""
+        onQuery={() => {}}
+        onSearch={() => {}}
+        loading={false}
+        error=""
+        offset={0}
+        onOffset={() => {}}
+        result={{
+          more: false,
+          stations: Array.from({ length: 20 }, (_, i) => ({
+            uuid: String(i),
+            name: `Example radio with a long name ${i + 1}`,
+            country: "France",
+            countryCode: "FR",
+            codec: "MP3",
+            bitrate: 128,
+            tags: "rock, metal",
+          })),
+        }}
+      />{" "}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const field = c.getByRole("searchbox", { name: "Rechercher une radio" });
+    const button = c.getByRole("button", { name: "Rechercher" });
+    const form = c.getByRole("search");
+    expect(field).toHaveFocus();
+    expect(form).toContainElement(button);
+    expect(button.textContent?.trim()).toBe("");
+    const a = field.getBoundingClientRect(),
+      b = button.getBoundingClientRect();
+    expect(b.left).toBeGreaterThanOrEqual(a.right - 1);
+    expect(Math.abs(a.top + a.height / 2 - b.top - b.height / 2)).toBeLessThan(1);
+    let submissions = 0;
+    form.addEventListener("submit", () => submissions++);
+    await userEvent.click(button);
+    await userEvent.click(field);
+    await userEvent.keyboard("{Enter}");
+    expect(submissions).toBe(2);
+    const results = canvasElement.querySelector(".queue-add-results")!,
+      row = results.querySelector(".radio-queue-picker-row")!;
+    expect(results.scrollHeight).toBeGreaterThan(results.clientHeight);
+    expect(row.getBoundingClientRect().right).toBeLessThan(
+      results.getBoundingClientRect().right - 14,
+    );
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    canvasElement.dataset.radioGutterChecked = "passed";
+  },
+};
+
+export const CurrentQueue: Story = {
+  render: () => {
+    const [selected, setSelected] = createSignal(false),
+      [copied, setCopied] = createSignal<PlayableSelection[]>([]);
+    const first = {
+      reference: "track:@phemios/local/one",
+      title: "First in the queue",
+      artist: "Example Artist",
+      album: null,
+      number: 1,
+      albumTotal: 1,
+    };
+    const second = {
+      ...first,
+      reference: "track:@phemios/local/two",
+      title: "Second in the queue",
+    };
+    return (
+      <div class="transfer-workspace">
+        <QueueAddView
+          title="Choisir la musique à copier"
+          category="all"
+          query=""
+          rows={[]}
+          loading={false}
+          pending=""
+          added=""
+          error=""
+          more={false}
+          offset={0}
+          origins={false}
+          image={() => undefined}
+          disabled={() => ""}
+          onQuery={() => {}}
+          onCategory={() => setSelected(false)}
+          onOffset={() => {}}
+          onAdd={() => {}}
+          onRefresh={() => {}}
+          onCancel={() => {}}
+          extraCategory={{
+            label: "Liste de lecture",
+            selected: selected(),
+            onSelect: () => setSelected(true),
+            content: (
+              <TransferQueuePicker
+                queue={[
+                  first,
+                  { ...first, reference: "radio:one", title: "Example Radio" },
+                  second,
+                  { ...first, reference: "track:cd/0011223344556677/1", title: "Example CD" },
+                  first,
+                ]}
+                canCopy={() => true}
+                disabled={false}
+                error=""
+                onAdd={(rows) => setCopied((current) => addTransferSelection(current, rows))}
+              />
+            ),
+          }}
+        />
+        <TransferSelection rows={copied()} disabled={false} onRemove={() => {}} />
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole("button", { name: "Liste de lecture" }));
+    expect(c.queryByRole("searchbox")).toBeNull();
+    const station = c.getByText("Example Radio");
+    const radio = station.closest("li")!;
+    expect(station).toBeVisible();
+    expect(within(radio).getByText("Radio · non copiable")).toBeVisible();
+    expect(getComputedStyle(station).color).not.toBe(
+      getComputedStyle(c.getAllByText("First in the queue")[0]!).color,
+    );
+    expect(c.queryByText("Example CD")).toBeNull();
+    expect(
+      c.getAllByRole("listitem").map((row) => row.querySelector("strong")?.textContent),
+    ).toEqual(["First in the queue", "Example Radio", "Second in the queue", "First in the queue"]);
+    await userEvent.click(c.getByRole("button", { name: "Ajouter les pistes de la liste" }));
+    const transfer = within(canvasElement.querySelector<HTMLElement>(".transfer-selection-panel")!);
+    expect(transfer.getByRole("heading", { name: "Musique à transférer" })).toBeVisible();
+    expect(
+      transfer.getAllByRole("listitem").map((row) => row.querySelector("strong")?.textContent),
+    ).toEqual(["First in the queue", "Second in the queue"]);
+    expect(transfer.queryByText("Example Radio")).toBeNull();
+    canvasElement.dataset.transferQueueChecked = "passed";
   },
 };

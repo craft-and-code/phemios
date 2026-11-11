@@ -9,7 +9,11 @@ export function createGenerationActions(options: {
   source: () => SourceId;
   session: (source: SourceId) => AccountSession | undefined;
   active: () => Job | undefined;
-  start: (source: SourceId, steps: readonly GenerationStep[]) => Promise<unknown>;
+  start: (
+    source: SourceId,
+    steps: readonly GenerationStep[],
+    m3uScope?: "album" | "artist" | "both",
+  ) => Promise<unknown>;
   cancel: (id: number, source: SourceId) => Promise<unknown>;
 }) {
   const scope = createMemo(() => ({
@@ -44,9 +48,9 @@ export function createGenerationActions(options: {
   }
   return {
     error: () => (alive && diagnostic()?.scope === scope() ? diagnostic()!.message : ""),
-    start(steps: readonly GenerationStep[]) {
+    start(steps: readonly GenerationStep[], m3uScope?: "album" | "artist" | "both") {
       const source = options.source();
-      return run(() => options.start(source, steps), t("Lancement impossible."));
+      return run(() => options.start(source, steps, m3uScope), t("Lancement impossible."));
     },
     async cancel() {
       const job = options.active();

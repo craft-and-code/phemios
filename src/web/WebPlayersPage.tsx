@@ -1,3 +1,7 @@
+import { readExportSelection } from "../library/export-selection";
+import { createDiagnosticRead } from "../library/diagnostic-read";
+import { CheckboxRow } from "../../packages/ui/CheckboxRow";
+import { webMode } from "./runtime";
 import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
 import { useLibrary } from "../library/context";
 import { QueueAdd } from "../components/QueueAdd";
@@ -16,8 +20,17 @@ export function WebPlayersPage() {
     [folder, setFolder] = createSignal<WebFolder>(),
     [busy, setBusy] = createSignal(false),
     [done, setDone] = createSignal(0),
+    [includeExcluded, setIncludeExcluded] = createSignal(false),
+    [total, setTotal] = createSignal(0),
     [error, setError] = createSignal("");
   const owner = createMemo(() => library.serverSession());
+  const visibleSelection = createDiagnosticRead(
+    () => (rows().length ? { rows: rows(), include: includeExcluded(), owner: owner() } : false),
+    (held, admission) =>
+      webMode() === "demo"
+        ? Promise.resolve([...held.rows])
+        : readExportSelection(held.rows, held.include, () => held.owner, admission.current),
+  );
   let controller: AbortController | undefined,
     alive = true,
     generation = 0;
@@ -26,6 +39,8 @@ export function WebPlayersPage() {
     generation++;
     controller?.abort();
     setRows([]);
+    setIncludeExcluded(false);
+    setTotal(0);
     setFolder(undefined);
     setError("");
     setDone(0);
@@ -70,11 +85,25 @@ export function WebPlayersPage() {
       const bridge = await import("./bridge");
       signal = bridge.webTransferSignal(localSignal);
       if (!alive || epoch !== generation) return;
+      const include = includeExcluded();
+      let references = rows().map((row) => row.reference);
+      if (webMode() !== "demo") {
+        const selection = await readExportSelection(
+          rows(),
+          include,
+          () => owner(),
+          () => alive && epoch === generation && !signal.aborted,
+        );
+        if (!selection) return;
+        references = selection.map((row) => row.reference);
+      }
+      if (!references.length) throw Error(t("Toutes les pistes sélectionnées sont exclues."));
+      setTotal(references.length);
       await copyToWebFolder({
         folder: target,
-        references: rows().map((row) => row.reference),
+        references,
         signal,
-        read: bridge.webOriginal,
+        read: (reference, signal) => bridge.webOriginal(reference, signal, !include),
         progress: setDone,
       });
     } catch (failure) {
@@ -99,8 +128,14 @@ export function WebPlayersPage() {
             setDone(0);
           }}
         />
+        <Feedback error persistent message={visibleSelection.error()} />
         <TransferSelection
-          rows={rows()}
+          onClear={() => {
+            setRows([]);
+            setDone(0);
+          }}
+          loading={visibleSelection.loading()}
+          rows={visibleSelection.current() ?? []}
           disabled={busy()}
           onRemove={(reference) => {
             setRows((held) => held.filter((row) => row.reference !== reference));
@@ -141,6 +176,13 @@ export function WebPlayersPage() {
             </button>
           </div>
         </Show>
+        <CheckboxRow
+          disabled={busy()}
+          checked={includeExcluded()}
+          onChange={(event) => setIncludeExcluded(event.currentTarget.checked)}
+        >
+          {t("Inclure les pistes exclues")}
+        </CheckboxRow>
         <div class="settings-actions">
           <ActionButton
             disabled={!folder() || !rows().length || busy()}
@@ -153,7 +195,7 @@ export function WebPlayersPage() {
             {t("Arrêter")}
           </button>
           <span>
-            {done()} / {rows().length}
+            {done()} / {total() || rows().length}
           </span>
         </div>
         <Show when={error()}>

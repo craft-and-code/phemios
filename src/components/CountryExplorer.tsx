@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import { ChoiceChips } from "./ChoiceChips";
 import { t, countryName } from "../i18n";
 import type { Country } from "../geography/projection";
@@ -12,18 +13,25 @@ export function CountryExplorer(props: {
   selected: readonly (string | null)[];
   onSelect: (country: string | null | undefined, additive?: boolean) => void;
 }) {
+  const [focus, setFocus] = createSignal<string | undefined>(undefined, { equals: false });
+  const select = (country: string | null | undefined, additive = false) => {
+    if (country && (!additive || !props.selected.includes(country)))
+      setFocus(props.artists.find((artist) => artist.country === country)?.countryCode ?? country);
+    props.onSelect(country, additive);
+  };
   return (
     <aside class="country-exploration" aria-label={t("Exploration des pays")}>
       <CountryGlobe
         loadCountries={props.loadCountries}
         artists={props.artists}
         selected={props.selected}
-        onSelect={props.onSelect}
+        focus={focus()}
+        onSelect={select}
       />
       <ChoiceChips
         label={t("Pays d’origine")}
         selected={props.selected}
-        onSelect={props.onSelect}
+        onSelect={select}
         choices={[...new Set(props.artists.map((artist) => artist.country))].map((country) => ({
           id: country,
           label: countryName(

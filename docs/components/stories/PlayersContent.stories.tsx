@@ -155,3 +155,43 @@ export const FolderDestination: Story = {
     expect(canvas.queryByRole("button", { name: /Éjecter/ })).toBeNull();
   },
 };
+
+export const SelectedFolder: Story = {
+  args: {
+    volumes: [{ ...volume, id: "mount:7", kind: "folder" }],
+    selected: "mount:7",
+    onRemove: () => {},
+    onReveal: () => {},
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      remove = c.getByRole("button", { name: t("Retirer {0}", volume.name) }),
+      reveal = c.getByRole("button", { name: t("Afficher {0} dans le système", volume.name) });
+    expect(c.queryByRole("button", { name: t("Sélectionner") })).toBeNull();
+    expect(remove.getBoundingClientRect().right).toBeLessThan(reveal.getBoundingClientRect().left);
+    expect(getComputedStyle(c.getByText(volume.name)).color).toBe(
+      getComputedStyle(canvasElement.querySelector(".player-device-icon")!).color,
+    );
+    expect(c.queryByText(/Destination sélectionnée/)).toBeNull();
+    canvasElement.dataset.destinationChecked = "passed";
+  },
+};
+
+export const SelectedDestinations: Story = {
+  args: {
+    volumes: [
+      { ...volume, id: "mount:1" },
+      { ...volume, id: "mount:2", name: "Second player", path: "/Volumes/Second" },
+    ],
+    selected: "mount:1",
+    selectedIds: ["mount:1", "mount:2"],
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    for (const button of c.getAllByRole("button", { name: t("Sélectionner") }))
+      expect(button).toHaveAttribute("aria-pressed", "true");
+    const names = canvasElement.querySelectorAll("strong");
+    expect(getComputedStyle(names[0]!).color).toBe(getComputedStyle(names[1]!).color);
+    canvasElement.dataset.multiDestinationChecked = "passed";
+  },
+};

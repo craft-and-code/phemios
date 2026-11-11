@@ -1,5 +1,8 @@
+import { RadioQueuePicker } from "./RadioQueuePicker";
+import { referenceSource, type SourceId } from "../library/sources";
+import { TransferQueuePicker } from "./TransferQueuePicker";
 import { queueAppendReason } from "../library/queue-append-policy";
-import { batch, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
+import { Show, batch, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
@@ -15,6 +18,7 @@ export function QueueAdd(props: {
   disabled?: boolean;
 }) {
   const library = useLibrary(),
+    [category, setCategory] = createSignal<"catalogue" | "radio" | "queue">("catalogue"),
     [pending, setPending] = createSignal(""),
     [added, setAdded] = createSignal(""),
     [error, setError] = createSignal("");
@@ -46,20 +50,21 @@ export function QueueAdd(props: {
     (path, query, source, owner) => requestAede(path, query, "GET", null, source, owner),
   );
   const read = search.read;
+  const ownerFor = (source: SourceId) => owners().find((owner) => owner.source === source)?.session;
+  const exportReason = (source: SourceId) => {
+    const owner = ownerFor(source);
+    if (!owner) return t("Connectez-vous pour sélectionner des fichiers.");
+    if (owner.account.parental_enabled || owner.account.role === "auditor")
+      return t("L’export audio est indisponible pour ce compte.");
+    return "";
+  };
   const disabled = (row: QueueSearchItem) => {
-    const reference = row.reference ?? `track:@phemios/${row.source}/queue`,
-      owner = owners().find((o) => o.source === row.source)?.session;
     if (props.onSelect)
-      return props.disabled
-        ? t("Un transfert est déjà en cours.")
-        : !owner
-          ? t("Connectez-vous pour sélectionner des fichiers.")
-          : owner.account.parental_enabled || owner.account.role === "auditor"
-            ? t("L’export audio est indisponible pour ce compte.")
-            : "";
+      return props.disabled ? t("Un transfert est déjà en cours.") : exportReason(row.source);
+    const reference = row.reference ?? `track:@phemios/${row.source}/queue`;
     return (
       queueAppendReason(reference, {
-        role: owner?.account.role,
+        role: ownerFor(row.source)?.account.role,
         busy: library.player.busy() || library.player.appending(),
         device: library.player.device(),
         first: library.player.queue()[0]?.reference,
@@ -67,7 +72,7 @@ export function QueueAdd(props: {
     );
   };
   async function add(row: QueueSearchItem) {
-    const owner = owners().find((o) => o.source === row.source)?.session;
+    const owner = ownerFor(row.source);
     if (
       !owner ||
       pending() ||
@@ -91,6 +96,7 @@ export function QueueAdd(props: {
           library.albums(),
           library.trackSources().find((o) => o.source === row.source)?.scannedAt,
           () => ownerCurrent() && admitted(),
+          !!props.onSelect,
         );
       let count = 0;
       if (props.onSelect) {
@@ -116,8 +122,49 @@ export function QueueAdd(props: {
       if (!disposed && ticket === operation) setPending("");
     }
   }
+  const transferQueue = createMemo(() => (category() === "queue" ? library.player.queue() : []));
   return (
     <QueueAddView
+      {...(props.onSelect
+        ? {
+            extraCategory: {
+              label: t("Liste de lecture"),
+              selected: category() === "queue",
+              onSelect: () => {
+                setError("");
+                setCategory("queue");
+              },
+              content: (
+                <TransferQueuePicker
+                  queue={transferQueue()}
+                  canCopy={(reference) => !exportReason(referenceSource(reference))}
+                  disabled={!!props.disabled || !!pending()}
+                  error={error()}
+                  onAdd={(rows) => {
+                    setError("");
+                    try {
+                      props.onSelect?.(rows);
+                    } catch (failure) {
+                      setError(failure instanceof Error ? failure.message : String(failure));
+                    }
+                  }}
+                />
+              ),
+            },
+          }
+        : {})}
+      onRadios={props.onSelect ? undefined : () => setCategory("radio")}
+      radiosSelected={category() === "radio" && !props.onSelect}
+      radioContent={
+        <Show when={category() === "radio" && !props.onSelect}>
+          <RadioQueuePicker
+            embedded
+            scope={library.session()}
+            disabled={library.player.busy() || library.session()?.account.role === "auditor"}
+            onAppend={(station) => library.player.appendRadio(station)}
+          />
+        </Show>
+      }
       identity={owners()}
       title={props.onSelect ? t("Choisir la musique à copier") : undefined}
       footer={props.onSelect ? t("Ajout à la sélection de transfert") : undefined}
@@ -152,6 +199,7 @@ export function QueueAdd(props: {
       }}
       onCategory={(value) => {
         setError("");
+        setCategory("catalogue");
         search.chooseCategory(value);
       }}
       onOffset={search.setOffset}

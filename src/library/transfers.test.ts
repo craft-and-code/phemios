@@ -1,3 +1,5 @@
+import { exportReferenceBatches } from "./transfers";
+import { selectedExportReferences } from "./transfers";
 import { expect, it } from "vitest";
 import { addTransferSelection, transferProgress, transferError } from "./transfers";
 import type { PlayableSelection } from "./playback-selection";
@@ -47,4 +49,38 @@ it("explains protected-publication failures without enabling replacement or losi
 });
 it("preserves unknown transfer failures verbatim", () => {
   expect(transferError("Example: permission denied")).toBe("Example: permission denied");
+});
+
+it("admits only complete export partitions, including explicit excluded-track overrides", () => {
+  const refs = ["track:a", "track:b"];
+  expect(
+    selectedExportReferences(
+      { items: [{ reference: "track:b" }], omitted_references: ["track:a"] },
+      refs,
+    ),
+  ).toEqual(["track:b"]);
+  expect(
+    selectedExportReferences({ items: refs.map((reference) => ({ reference })) }, refs, true),
+  ).toEqual(refs);
+  expect(() =>
+    selectedExportReferences(
+      { items: [{ reference: "track:b" }], omitted_references: ["track:a"] },
+      refs,
+      true,
+    ),
+  ).toThrow();
+  expect(() => selectedExportReferences({ items: [] }, refs)).toThrow();
+});
+
+it("keeps long Unicode original paths within the server body and row limits", () => {
+  const refs = Array.from({ length: 230 }, (_, i) => `track:/music/${"é🎧".repeat(200)}/${i}.flac`);
+  const batches = exportReferenceBatches(refs);
+  expect(batches.flat()).toEqual(refs);
+  for (const batch of batches) {
+    expect(batch.length).toBeLessThanOrEqual(200);
+    expect(
+      new TextEncoder().encode(JSON.stringify({ references: batch, omit_hidden: true })).byteLength,
+    ).toBeLessThan(14 * 1024);
+  }
+  expect(() => exportReferenceBatches(["track:" + "x".repeat(16000)])).toThrow();
 });

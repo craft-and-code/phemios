@@ -37,6 +37,18 @@
   border: 0 !important;
   background: transparent !important;
 }
+.search-inline-submit {
+  gap: 0;
+  padding-inline-start: 0;
+}
+.search-inline-submit > input[type="search"] {
+  padding-inline-end: 0;
+}
+@media (any-pointer: coarse) {
+  .search-inline-submit > button {
+    --row-action-size: 44px;
+  }
+}
 .search:focus-within {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);

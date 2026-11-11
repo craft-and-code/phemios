@@ -11,11 +11,13 @@ export function PlayersContent(props: {
   error?: unknown;
   volumes: readonly PlayerVolume[] | undefined;
   selected: string;
+  selectedIds?: readonly string[];
   disabled?: boolean;
   onSelect: (path: string) => void;
   ejecting?: string;
   onEject?: (id: string) => void;
   onRemove?: (id: string) => void;
+  onReveal?: (id: string) => void;
   removing?: string;
 }) {
   return (
@@ -34,7 +36,14 @@ export function PlayersContent(props: {
       <ul class="personal-list">
         <For each={props.volumes}>
           {(volume) => (
-            <li class="player-destination-row">
+            <li
+              class="player-destination-row"
+              classList={{
+                "is-selected": (props.selectedIds ?? [props.selected]).includes(
+                  volume.id ?? volume.path,
+                ),
+              }}
+            >
               <span class="player-device-icon">
                 <Icon
                   name={
@@ -70,18 +79,6 @@ export function PlayersContent(props: {
                 </small>
               </Show>
               <div class="player-destination-actions">
-                <ActionButton
-                  aria-pressed={props.selected === (volume.id ?? volume.path)}
-                  disabled={
-                    props.disabled ||
-                    !!props.ejecting ||
-                    !!props.removing ||
-                    volume.available === false
-                  }
-                  onClick={() => props.onSelect(volume.id ?? volume.path)}
-                >
-                  {t("Sélectionner")}
-                </ActionButton>
                 <Show when={volume.kind === "folder" && volume.id && props.onRemove}>
                   <button
                     type="button"
@@ -96,6 +93,40 @@ export function PlayersContent(props: {
                       <span class="spinner" aria-hidden="true" />
                     </Show>
                   </button>
+                </Show>
+                <Show when={volume.id && volume.adapter !== "mtp" && props.onReveal}>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    aria-label={t("Afficher {0} dans le système", volume.name)}
+                    title={t("Afficher {0} dans le système", volume.name)}
+                    disabled={
+                      props.busy ||
+                      props.disabled ||
+                      !!props.ejecting ||
+                      !!props.removing ||
+                      volume.available === false
+                    }
+                    onClick={() => props.onReveal?.(volume.id!)}
+                  >
+                    <Icon name="folder" />
+                  </button>
+                </Show>
+                <Show when={volume.kind !== "folder"}>
+                  <ActionButton
+                    aria-pressed={(props.selectedIds ?? [props.selected]).includes(
+                      volume.id ?? volume.path,
+                    )}
+                    disabled={
+                      props.disabled ||
+                      !!props.ejecting ||
+                      !!props.removing ||
+                      volume.available === false
+                    }
+                    onClick={() => props.onSelect(volume.id ?? volume.path)}
+                  >
+                    {t("Sélectionner")}
+                  </ActionButton>
                 </Show>
                 <Show when={props.onEject && volume.id && volume.ejectable}>
                   <button
@@ -117,14 +148,6 @@ export function PlayersContent(props: {
           )}
         </For>
       </ul>
-      <Show when={props.volumes?.some((row) => (row.id ?? row.path) === props.selected)}>
-        <p class="notice">
-          {t(
-            "Destination sélectionnée : {0}",
-            props.volumes?.find((row) => (row.id ?? row.path) === props.selected)?.name,
-          )}
-        </p>
-      </Show>
     </Show>
   );
 }

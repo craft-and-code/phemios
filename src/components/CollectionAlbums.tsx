@@ -1,3 +1,13 @@
+import { For, Show, createSignal, onCleanup } from "solid-js";
+import { createDiagnosticRead } from "../library/diagnostic-read";
+import { collectionSummary, readCollectionRadios } from "../library/collection-content";
+import { requestAede } from "../platform/desktop";
+import { LibraryPickerRow } from "./LibraryPickerRow";
+import { StationLogo } from "./StationLogo";
+import { loadRadioLogo } from "../radio/logo-provider";
+import { ActionButton } from "./ActionButton";
+import { QueueAppendView } from "./QueueAppendView";
+import { t } from "../i18n";
 import { AlbumGrid } from "./AlbumGrid";
 import { CoverFlow } from "./CoverFlow";
 import { createMemo } from "solid-js";
@@ -26,6 +36,45 @@ export function CollectionAlbums(props: {
         }
       : false;
   });
+  const [revision, setRevision] = createSignal(0);
+  const changed = () => setRevision((n) => n + 1);
+  window.addEventListener("phemios-collections-changed", changed);
+  onCleanup(() => window.removeEventListener("phemios-collections-changed", changed));
+  const radioRead = createDiagnosticRead(
+    () =>
+      library.session()
+        ? {
+            name: props.name,
+            source: library.source(),
+            owner: library.session()!,
+            revision: revision(),
+          }
+        : false,
+    async (key) => {
+      const raw = await requestAede<{ radio_count?: unknown }>(
+        "/api/me/v1/collection",
+        { name: key.name },
+        "GET",
+        null,
+        key.source,
+        key.owner,
+      );
+      if (raw && raw.radio_count === undefined) return [];
+      const row = collectionSummary(raw);
+      return (
+        (await readCollectionRadios(
+          row,
+          key.source,
+          key.owner,
+          () =>
+            library.session() === key.owner &&
+            library.source() === key.source &&
+            props.name === key.name &&
+            revision() === key.revision,
+        )) ?? []
+      );
+    },
+  );
   const filtered = createMemo(() => {
     const albums = read.current();
     return albums
@@ -40,10 +89,47 @@ export function CollectionAlbums(props: {
   });
   return (
     <CollectionAlbumsView
+      extra={
+        <Show when={radioRead.current()?.length}>
+          <section class="collection-radios">
+            <h2>{t("Radios")}</h2>
+            <For each={radioRead.current()}>
+              {(station) => (
+                <LibraryPickerRow
+                  title={station.name}
+                  detail={station.country}
+                  artwork={
+                    <StationLogo uuid={station.uuid} image={station.image} load={loadRadioLogo} />
+                  }
+                  action={
+                    <div class="settings-actions">
+                      <ActionButton
+                        icon="play"
+                        type="button"
+                        disabled={library.player.busy()}
+                        onClick={() => void library.radio.start(station)}
+                      >
+                        {t("Lire")}
+                      </ActionButton>
+                      <QueueAppendView
+                        reference={station.uuid}
+                        title={station.name}
+                        scope={library.session()}
+                        onAppend={() => library.player.appendRadio(station)}
+                      />
+                    </div>
+                  }
+                />
+              )}
+            </For>
+          </section>
+        </Show>
+      }
+      hasExtra={!!radioRead.current()?.length}
       name={props.name}
       albums={filtered()}
-      loading={read.loading()}
-      error={read.error()}
+      loading={read.loading() || radioRead.loading()}
+      error={read.error() || radioRead.error()}
       grid={(albums, compact) => <AlbumGrid albums={albums} compact={compact} />}
       flow={(albums, position, reverse) => (
         <CoverFlow albums={albums} position={position} reverse={reverse} />

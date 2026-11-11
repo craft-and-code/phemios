@@ -126,3 +126,35 @@ it("does not resume an old fling after a long suspended frame", () => {
   expect(f.center()).toEqual(center);
   expect(f.frames.size).toBe(0);
 });
+
+it("eases country focus over the shortest longitude path, then releases its frame", () => {
+  const f = fixture();
+  f.motion.focus([-170, 10]);
+  expect(f.center()).toEqual([170, 79]);
+  expect(f.frames.size).toBe(1);
+  f.tick(225);
+  expect(Math.abs(f.center()[0])).toBeCloseTo(180);
+  expect(f.center()[1]).toBeCloseTo(44.5);
+  f.tick(225);
+  expect(f.center()).toEqual([-170, 10]);
+  expect(f.frames.size).toBe(0);
+});
+
+it("retires country focus on a replacement, manual cancellation or reduced motion", () => {
+  const f = fixture();
+  f.motion.focus([-170, 10]);
+  const old = [...f.frames.values()][0]!;
+  f.tick(100);
+  f.motion.focus([10, -10]);
+  const current = f.center();
+  old(200);
+  expect(f.center()).toEqual(current);
+  expect(f.frames.size).toBe(1);
+  f.motion.stop();
+  f.tick(500);
+  expect(f.center()).toEqual(current);
+  f.disable();
+  f.motion.focus([20, 30]);
+  expect(f.center()).toEqual([20, 30]);
+  expect(f.frames.size).toBe(0);
+});

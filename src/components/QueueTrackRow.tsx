@@ -91,7 +91,13 @@ export function QueueTrackRow(props: {
         <span class="queue-track-description">
           <strong>{props.row.title}</strong>
           <small>
-            {props.row.artist} · {props.row.album?.title}
+            {props.row.radio ? (
+              t("Radio en direct")
+            ) : (
+              <>
+                {props.row.artist} · {props.row.album?.title}
+              </>
+            )}
           </small>
         </span>
         <span class="queue-track-state" onClick={(event) => event.stopPropagation()}>

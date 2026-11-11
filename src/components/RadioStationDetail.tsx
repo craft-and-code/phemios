@@ -1,0 +1,73 @@
+import { Show, type JSX } from "solid-js";
+import type { Station } from "../radio/directory";
+import { StationLogo } from "./StationLogo";
+import { Feedback } from "./Feedback";
+import { ActionButton } from "./ActionButton";
+import { countryName, t } from "../i18n";
+/** Public directory facts stay distinct from observed stream playback. */
+export function RadioStationDetail(props: {
+  station: Station;
+  presentation?: JSX.Element;
+  loadLogo: (uuid: string) => Promise<ArrayBuffer>;
+  onBack: () => void;
+  onPlay: () => void;
+  onAppend: () => Promise<number>;
+  favourite: boolean;
+  writable: boolean;
+  onFavourite: () => void;
+  error?: string | undefined;
+  busy?: boolean | undefined;
+}) {
+  return (
+    <section class="radio-station-detail">
+      <ActionButton icon="back" onClick={props.onBack}>
+        {t("Retour aux radios")}
+      </ActionButton>
+      <div class="album-hero radio-detail-hero">
+        <div class="radio-detail-logo">
+          <StationLogo
+            uuid={props.station.uuid}
+            image={props.station.image}
+            load={props.loadLogo}
+          />
+        </div>
+        <div class="detail-hero-text">
+          <p class="eyebrow">{t("Radio en direct")}</p>
+          <div class="detail-title">
+            <h1>{props.station.name}</h1>
+          </div>
+
+          <div class="radio-detail-facts muted">
+            <p class="album-edition-line">
+              {countryName(props.station.countryCode, props.station.country)}
+              <Show when={props.station.tags}> · {props.station.tags}</Show>
+            </p>
+            <Show when={props.station.codec || props.station.bitrate}>
+              <p class="album-edition-line">
+                {props.station.codec}
+                <Show when={props.station.codec && props.station.bitrate}> · </Show>
+                <Show when={props.station.bitrate}>{props.station.bitrate} kbit/s</Show>
+              </p>
+            </Show>
+          </div>
+          <div class="settings-actions">
+            <ActionButton icon="play" busy={props.busy ?? false} onClick={props.onPlay}>
+              {t("Écouter")}
+            </ActionButton>
+            <ActionButton icon="plus" onClick={() => void props.onAppend()}>
+              {t("Ajouter à la liste de lecture")}
+            </ActionButton>
+            <ActionButton icon="heart" disabled={!props.writable} onClick={props.onFavourite}>
+              {props.favourite ? t("Retirer des favoris") : t("Ajouter aux favoris")}
+            </ActionButton>
+          </div>
+        </div>
+      </div>
+      {props.presentation}
+      <Feedback error persistent message={props.error ?? ""} />
+      <p class="muted">
+        {t("Source : Radio Browser. Les caractéristiques annoncées dépendent de la station.")}
+      </p>
+    </section>
+  );
+}

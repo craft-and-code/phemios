@@ -1,3 +1,5 @@
+import { StationLogo } from "./StationLogo";
+import { loadRadioLogo } from "../radio/logo-provider";
 import { queueSearch } from "../library/personal-search";
 import { AccountNotice } from "./AccountNotice";
 import { collectionDuration } from "../library/detail-format";
@@ -40,7 +42,11 @@ export function PlaybackQueue(props: {
         ),
       ),
   );
-  const connected = () => !!library.localSession() || !!library.serverSession() || player.isCd();
+  const connected = () =>
+    player.activeMixedQueue() ||
+    !!library.localSession() ||
+    !!library.serverSession() ||
+    player.isCd();
   const positions = createMemo(
     () => new Map(player.queue().map((row, index) => [row.index, index + 1])),
   );
@@ -189,10 +195,12 @@ export function PlaybackQueue(props: {
               position={positions().get(row.index)!}
               total={player.queue().length}
               cover={
-                props.standalone ? (
+                row.radio ? (
+                  <StationLogo uuid={row.radio.uuid} image={row.radio.image} load={loadRadioLogo} />
+                ) : props.standalone ? (
                   <Show
                     when={row.album && library.image(row.album.reference, "cover")}
-                    fallback={<Icon name="disc" />}
+                    fallback={<Icon name={row.radio ? "radio" : "disc"} />}
                   >
                     {(url) => <img src={url()} alt="" decoding="async" draggable={false} />}
                   </Show>

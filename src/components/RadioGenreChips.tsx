@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import { ChoiceChips } from "./ChoiceChips";
 import { t } from "../i18n";
 import type { radioGenres } from "../radio/genres";
@@ -9,13 +9,14 @@ export function RadioGenreChips(props: {
   selected: string | undefined;
   onSelect: (genre: string | undefined) => void;
 }) {
+  const choices = createMemo(() => props.genres.filter((genre) => genre.count > 1));
   return (
-    <Show when={props.genres.length}>
+    <Show when={choices().length}>
       <div class="radio-genre-filter">
         <ChoiceChips
           label={t("Genres des radios")}
           allLabel={`${t("Tous")} · ${props.total}`}
-          choices={props.genres.map((genre) => ({
+          choices={choices().map((genre) => ({
             id: genre.id,
             label: `${genre.label} · ${genre.count}`,
           }))}

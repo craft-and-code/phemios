@@ -1,5 +1,6 @@
 import { For, Show, type JSX } from "solid-js";
 import { LibraryPickerRow } from "./LibraryPickerRow";
+import { StationLogo } from "./StationLogo";
 import { Pagination } from "./Pagination";
 import { Icon } from "./Icon";
 import { Feedback } from "./Feedback";
@@ -7,6 +8,8 @@ import { t } from "../i18n";
 import type { CollectionMember } from "../library/collection-content";
 /** Manual membership presentation; authenticated reads and all catalogue rules stay outside. */
 export function ManualCollectionView(props: {
+  image?: ((row: CollectionMember) => string | undefined) | undefined;
+  loadLogo?: ((uuid: string) => Promise<ArrayBuffer>) | undefined;
   name: string;
   heading?: boolean;
   members: readonly CollectionMember[];
@@ -44,7 +47,7 @@ export function ManualCollectionView(props: {
       </Show>
       <p>
         {t(
-          "Ajoutez des artistes, albums, pistes, collections ou M3U. Leur contenu actuel est copié, sans suivre leurs évolutions futures.",
+          "Ajoutez des artistes, albums, pistes, collections, M3U ou radios. Leur contenu actuel est copié, sans suivre leurs évolutions futures.",
         )}
       </p>
       <div class="manual-collection-layout">
@@ -75,6 +78,16 @@ export function ManualCollectionView(props: {
             <For each={props.members}>
               {(row) => (
                 <LibraryPickerRow
+                  image={row.radio ? undefined : props.image?.(row)}
+                  artwork={
+                    row.radio ? (
+                      <StationLogo
+                        uuid={row.radio.uuid}
+                        image={row.radio.image}
+                        load={props.loadLogo}
+                      />
+                    ) : undefined
+                  }
                   title={row.title ?? t("Piste indisponible")}
                   detail={row.detail}
                   reason={
@@ -100,14 +113,16 @@ export function ManualCollectionView(props: {
               )}
             </For>
           </div>
-          <Pagination
-            offset={props.offset}
-            size={50}
-            total={props.total}
-            count={props.members.length}
-            busy={props.busy || props.loading}
-            onOffset={props.onOffset}
-          />
+          <Show when={props.total > 50 || props.offset > 0}>
+            <Pagination
+              offset={props.offset}
+              size={50}
+              total={props.total}
+              count={props.members.length}
+              busy={props.busy || props.loading}
+              onOffset={props.onOffset}
+            />
+          </Show>
         </section>
       </div>
     </section>

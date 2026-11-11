@@ -269,8 +269,8 @@ window.addEventListener("pageshow", (event) => {
 });
 
 /** Original-file delivery only: browser folder copies never pretend to provide native conversion. */
-export async function webOriginal(reference: string, signal: AbortSignal) {
-  if (webMode() !== "demo") return session.original(reference, signal);
+export async function webOriginal(reference: string, signal: AbortSignal, omitHidden = false) {
+  if (webMode() !== "demo") return session.original(reference, signal, omitHidden);
   const row = demoMusic.find((row) => `track:web-demo-${row.id}` === reference);
   if (!row) throw new Error("Fichier absent de la démonstration.");
   const response = await fetch(demoMedia(reference), {

@@ -12,7 +12,7 @@ export function QueueCollection() {
         references().map((ref) => ref.replace(/:@phemios\/(local|server)\//, ":")),
       )}
       source={referenceSource(references()[0] ?? "")}
-      disabled={!references().length}
+      disabled={!references().length || player.queue().some((row) => !!row.radio)}
     />
   );
 }

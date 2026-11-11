@@ -53,3 +53,13 @@ it("retains at most one current 50-station page and refuses an oversized replace
   ).toThrow();
   expect(session.read()?.directory.offset).toBe(100);
 });
+
+it("hands a copied public station to the next radio view exactly once", () => {
+  const session = createRadioBrowseSession(),
+    selected = { ...station };
+  session.inspect(selected);
+  selected.name = "changed outside";
+  expect(session.takeInspection()).toEqual(station);
+  expect(session.takeInspection()).toBeUndefined();
+  expect(session.read()).toBeUndefined();
+});

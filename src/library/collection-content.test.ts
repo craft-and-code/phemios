@@ -5,6 +5,7 @@ import {
   createManualCollection,
   editCollectionContent,
   collectionMembers,
+  readCollectionRadios,
 } from "./collection-content";
 import { requestAede } from "../platform/desktop";
 import type { AccountSession } from "./server";
@@ -223,4 +224,74 @@ it("resolves an exact collection and retires responses before validating or open
   vi.mocked(requestAede).mockClear();
   expect(await readCollectionSummary(manual.id, "server", owner, () => false)).toBeUndefined();
   expect(requestAede).not.toHaveBeenCalled();
+});
+
+const station = {
+  uuid: "12345678-1234-4234-8234-123456789abc",
+  name: "Example Radio",
+  country: "France",
+  tags: "rock",
+  codec: "MP3",
+  bitrate: 128,
+};
+it("edits music and radio snapshots atomically only on capable engines", async () => {
+  for (const action of ["add", "remove"] as const) {
+    vi.mocked(requestAede)
+      .mockReset()
+      .mockResolvedValueOnce({ capabilities: ["manual_collections_v1"] })
+      .mockResolvedValueOnce({ capabilities: ["manual_collection_radios_v1"] })
+      .mockResolvedValueOnce(manual);
+    const references = ["track:@phemios/local/one"];
+    await editCollectionContent(manual, action, references, "local", owner, () => true, [station]);
+    expect(requestAede).toHaveBeenLastCalledWith(
+      "/api/me/v1/collection",
+      { id: manual.id },
+      "PATCH",
+      { action, revision: manual.revision, references, radios: [station] },
+      "local",
+      owner,
+    );
+  }
+  vi.mocked(requestAede)
+    .mockReset()
+    .mockResolvedValue({ capabilities: ["manual_collections_v1"] });
+  await expect(
+    editCollectionContent(manual, "add", [], "local", owner, () => true, [station]),
+  ).rejects.toThrow(/redémarr/);
+  expect(requestAede).toHaveBeenCalledTimes(2);
+});
+it("reads only revision-bound radio pages and rejects a mismatched identity", async () => {
+  const summary = { ...manual, member_count: 2, radio_count: 1 };
+  const page = {
+    id: manual.id,
+    revision: manual.revision,
+    total: 1,
+    offset: 0,
+    items: [
+      {
+        reference: `radio:${station.uuid}`,
+        title: station.name,
+        detail: station.country,
+        available: true,
+        radio: station,
+      },
+    ],
+  };
+  vi.mocked(requestAede).mockResolvedValueOnce(page);
+  expect(await readCollectionRadios(summary, "local", owner, () => true)).toEqual([station]);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/collection/members",
+    { id: manual.id, offset: "0", limit: "50", kind: "radio" },
+    "GET",
+    null,
+    "local",
+    owner,
+  );
+  vi.mocked(requestAede).mockResolvedValueOnce({ ...page, revision: "c".repeat(32) });
+  await expect(readCollectionRadios(summary, "local", owner, () => true)).rejects.toThrow(/changé/);
+  vi.mocked(requestAede).mockResolvedValueOnce({
+    ...page,
+    items: [{ ...page.items[0], reference: `radio:@phemios/local/prefix${station.uuid}` }],
+  });
+  await expect(collectionMembers(manual.id, 0, "local", owner, "radio")).rejects.toThrow();
 });

@@ -192,3 +192,26 @@
   flex-wrap: wrap;
   gap: var(--control-gap);
 }
+
+.player-destination-row.is-selected :is(strong, small, .player-device-icon) {
+  color: var(--accent);
+}
+
+.transfer-queue-tracks {
+  margin: 0;
+  padding-inline-start: 24px;
+}
+.transfer-queue-tracks > li {
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+.transfer-queue-tracks > .transfer-queue-radio {
+  color: var(--muted);
+}
+.transfer-queue-tracks small {
+  display: block;
+  color: var(--muted);
+}
+.transfer-queue-footer {
+  flex-wrap: wrap;
+}

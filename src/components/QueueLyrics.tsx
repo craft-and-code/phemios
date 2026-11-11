@@ -19,10 +19,12 @@ export function QueueLyrics(props: {
   const feedback = createDownloadFeedback();
   const identity = createMemo(
     () =>
-      (props.tracks ?? library.player.queue()).map((row) => ({
-        reference: row.reference,
-        owner: library.sessionFor(row.reference),
-      })),
+      (props.tracks ?? library.player.queue())
+        .filter((row) => row.reference.startsWith("track:"))
+        .map((row) => ({
+          reference: row.reference,
+          owner: library.sessionFor(row.reference),
+        })),
     undefined,
     {
       equals: (a, b) =>

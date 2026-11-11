@@ -127,3 +127,9 @@ body {
 .component-frame:has(> .artist-banner-wide) {
   max-width: none;
 }
+
+.component-frame:has(.doctor-index) {
+  max-width: none;
+  padding: 0;
+  border: 0;
+}

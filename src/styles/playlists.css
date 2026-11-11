@@ -141,3 +141,14 @@ main > .playlist-page:has(> .standalone-queue > .account-notice) {
 .standalone-queue:has(> .account-notice) > .empty-state {
   min-height: 220px;
 }
+
+.m3u-export-options {
+  display: grid;
+  gap: 20px;
+  margin-block: 20px;
+}
+.m3u-export-options > label:not(.phemios-checkbox-row) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--control-gap);
+}

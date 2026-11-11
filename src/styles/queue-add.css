@@ -17,11 +17,12 @@ main > .playback-page.queue-open {
   margin-top: -4px;
 }
 .queue-add-panel {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
   height: 350px;
-  max-height: 58%;
+  max-height: none;
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px;
@@ -29,6 +30,7 @@ main > .playback-page.queue-open {
 }
 .playback-queue > .queue-add-panel {
   flex-shrink: 1;
+  max-height: 58%;
 }
 .queue-add-heading {
   display: flex;
@@ -255,4 +257,27 @@ main > .playback-page.queue-open {
   .queue-category-indicator {
     transition: none;
   }
+}
+
+.queue-add-panel > .radio-queue-picker {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 12px;
+}
+.radio-queue-picker > .search {
+  flex: none;
+  width: 100%;
+  margin: 0;
+}
+
+.queue-add-results {
+  margin-inline-end: -6px;
+  padding-inline-end: 12px;
+  scrollbar-gutter: stable;
+}
+
+.radio-queue-picker .queue-add-results {
+  padding-inline-end: 18px;
 }

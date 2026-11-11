@@ -1,6 +1,13 @@
 import { project, type Country, type Point } from "./projection";
 import { geoPath } from "d3-geo";
-import { countryGeometry, globeProjection } from "./geometry";
+import { countryGeometry, countryOutline, globeProjection } from "./geometry";
+const stars = Array.from({ length: 160 }, (_, index) => ({
+  direction: [
+    ((index * 137.508) % 360) - 180,
+    (Math.asin(1 - (2 * (index + 0.5)) / 160) * 180) / Math.PI,
+  ] as Point,
+  size: 0.6 + (index % 4) * 0.25,
+}));
 /** Draw only the front hemisphere, without a permanent animation loop. */
 export function drawGlobe(
   canvas: HTMLCanvasElement,
@@ -26,6 +33,20 @@ export function drawGlobe(
     cx = w / 2,
     cy = h / 2;
   ctx.clearRect(0, 0, w, h);
+  for (const star of stars) {
+    const point = project(star.direction, center);
+    if (point.z <= 0) continue;
+    ctx.fillStyle = star.size > 1 ? "#d7e8f2a6" : "#9cb4c269";
+    ctx.fillRect(cx + point.x * w * 0.8, cy + point.y * h * 0.85, star.size, star.size);
+  }
+  const orbit = (end: number) => {
+    ctx.strokeStyle = "#4e9ba644";
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, radius * 1.11, radius * 0.28, -0.22, 0, end);
+    ctx.stroke();
+  };
+  orbit(Math.PI * 2);
   const halo = ctx.createRadialGradient(cx, cy, radius * 0.8, cx, cy, radius * 1.2);
   halo.addColorStop(0, "#43e0f000");
   halo.addColorStop(0.65, "#43e0f02b");
@@ -51,6 +72,8 @@ export function drawGlobe(
         ? "#317d6a"
         : "#153740";
     ctx.fill("evenodd");
+    ctx.beginPath();
+    path(countryOutline(country));
     ctx.strokeStyle = selected.has(country.code) ? "#ecffa0" : "#42949c";
     ctx.lineWidth = selected.has(country.code) ? 1.5 : 0.55;
     ctx.stroke();
@@ -82,8 +105,5 @@ export function drawGlobe(
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.strokeStyle = "#4e9ba644";
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, radius * 1.11, radius * 0.28, -0.22, 0, Math.PI * 2);
-  ctx.stroke();
+  orbit(Math.PI);
 }

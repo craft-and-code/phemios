@@ -66,3 +66,56 @@ it("keeps adapter restrictions when switching between iPod, MTP and a folder", a
     state.dispose();
   }
 });
+
+it("retains other destinations and their recipe when the first is lost", async () => {
+  const state = createRoot((dispose) => {
+    const [volumes, setVolumes] = createSignal([folder, { ...folder, id: "mount:2" }]);
+    return { dispose, setVolumes, recipe: createTransferRecipe(volumes, () => false) };
+  });
+  try {
+    await tick();
+    state.recipe.add("mount:1");
+    state.recipe.add("mount:2");
+    state.recipe.add("mount:2");
+    state.recipe.setOptions({ format: "flac", verify: true, replace: false });
+    expect(state.recipe.destinations()).toEqual(["mount:1", "mount:2"]);
+    state.setVolumes([{ ...folder, id: "mount:2" }]);
+    await tick();
+    expect(state.recipe.destinations()).toEqual(["mount:2"]);
+    expect(state.recipe.selected()).toBe("mount:2");
+    expect(state.recipe.options().format).toBe("flac");
+    state.recipe.toggle("mount:2");
+    await tick();
+    expect(state.recipe.options().format).toBe("original");
+  } finally {
+    state.dispose();
+  }
+});
+it("limits parallel selection and keeps iPod and MTP transfers separate", async () => {
+  const state = createRoot((dispose) => ({
+    dispose,
+    recipe: createTransferRecipe(
+      () => [
+        ...Array.from({ length: 9 }, (_, i) => ({ ...folder, id: `mount:${i}` })),
+        { ...folder, id: "ipod", adapter: "ipod" },
+        { ...folder, id: "mtp", adapter: "mtp" },
+      ],
+      () => false,
+    ),
+  }));
+  try {
+    await tick();
+    state.recipe.toggle("ipod");
+    expect(state.recipe.options().verify).toBe(false);
+    expect(() => state.recipe.toggle("mount:1")).toThrow();
+    state.recipe.toggle("ipod");
+    state.recipe.toggle("mtp");
+    expect(() => state.recipe.toggle("mount:1")).toThrow();
+    state.recipe.toggle("mtp");
+    for (let i = 0; i < 8; i++) state.recipe.toggle(`mount:${i}`);
+    expect(() => state.recipe.toggle("mount:8")).toThrow();
+    expect(state.recipe.destinations()).toHaveLength(8);
+  } finally {
+    state.dispose();
+  }
+});

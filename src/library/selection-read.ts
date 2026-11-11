@@ -12,6 +12,8 @@ export async function readLibrarySelection(
   albums: readonly Album[],
   scannedAt: number | undefined,
   valid: () => boolean,
+  originals = false,
+  preferred = true,
 ): Promise<unknown> {
   if (!valid()) return;
   let value: unknown;
@@ -23,6 +25,7 @@ export async function readLibrarySelection(
       albums,
       scannedAt,
       valid,
+      !originals,
     );
   else if (row.playlist) {
     const status = await requestAede<{ capabilities: string[] }>(
@@ -44,6 +47,23 @@ export async function readLibrarySelection(
       row.source,
       owner,
     );
-  } else value = await readPlaybackReference(row.reference!, owner, valid);
+  } else if (originals) {
+    value = await requestAede(
+      "/api/v1/presentation/playback",
+      { ref: row.reference! },
+      "GET",
+      null,
+      row.source,
+      owner,
+    );
+  } else
+    value = await readPlaybackReference(
+      row.reference!,
+      owner,
+      valid,
+      undefined,
+      undefined,
+      preferred,
+    );
   return valid() ? value : undefined;
 }

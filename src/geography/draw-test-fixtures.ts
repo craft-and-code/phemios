@@ -4,10 +4,13 @@ import type { Point } from "./projection";
 export function recordingCanvas() {
   let path: Point[] = [];
   const fills: Point[][] = [];
+  const operations: { kind: string; values: number[] }[] = [];
   const context = {
     createRadialGradient: () => ({ addColorStop() {} }),
     clearRect() {},
-    fillRect() {},
+    fillRect(...values: number[]) {
+      operations.push({ kind: "fillRect", values });
+    },
     setTransform() {},
     save() {},
     restore() {},
@@ -22,13 +25,16 @@ export function recordingCanvas() {
       path.push([x, y]);
     },
     arc() {},
-    ellipse() {},
+    ellipse(...values: number[]) {
+      operations.push({ kind: "ellipse", values });
+    },
     closePath() {},
     stroke() {},
     fill() {
+      operations.push({ kind: "country", values: [] });
       fills.push([...path]);
     },
   };
   const canvas = { clientWidth: 100, clientHeight: 100, getContext: () => context };
-  return { canvas: canvas as unknown as HTMLCanvasElement, fills };
+  return { canvas: canvas as unknown as HTMLCanvasElement, fills, operations };
 }

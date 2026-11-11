@@ -1,3 +1,5 @@
+import { readExportSelection } from "../library/export-selection";
+import { Feedback } from "../components/Feedback";
 import { createTransferMonitor } from "../library/transfer-monitor";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { RefreshButton } from "../components/RefreshButton";
@@ -11,6 +13,7 @@ import { t } from "../i18n";
 import {
   discoverPlayers,
   ejectPlayer,
+  revealTransferFolder,
   pickTransferFolder,
   forgetTransferFolder,
   isNative,
@@ -53,10 +56,26 @@ export function PlayersPage() {
   );
   const {
     selected,
+    destinations,
+    toggle: toggleDestination,
+    add: addDestination,
     select: setSelected,
     options,
     setOptions,
   } = createTransferRecipe(() => read.current()?.volumes, read.pending);
+  const visibleSelection = createDiagnosticRead(
+    () =>
+      rows().length
+        ? { rows: rows(), include: options().includeExcluded ?? false, owners: ownerScope() }
+        : false,
+    (held, admission) =>
+      readExportSelection(
+        held.rows,
+        held.include,
+        (source) => held.owners[source],
+        admission.current,
+      ),
+  );
   const destinationBusy = () => !!ejecting() || !!removing() || choosing();
   const reset = () => {
     operation++;
@@ -88,7 +107,6 @@ export function PlayersPage() {
       if (disposed || ticket !== operation || raw === null) return;
       const folder = parsePlayers([raw])[0]!;
       setPreview(undefined);
-      setSelected("");
       await read.refetch();
       if (disposed || ticket !== operation) return;
       const registered = read.current()?.volumes.find((row) => row.path === folder.path);
@@ -98,7 +116,7 @@ export function PlayersPage() {
             registered?.unavailableReason ||
             t("Dossier de destination indisponible."),
         );
-      setSelected(registered.id);
+      addDestination(registered.id);
     } catch (failure) {
       if (!disposed && ticket === operation) setFolderError(String(failure));
     } finally {
@@ -112,7 +130,7 @@ export function PlayersPage() {
     try {
       await ejectPlayer(id);
       if (!disposed) {
-        setSelected("");
+        if (destinations().includes(id)) toggleDestination(id);
         await read.refetch();
       }
     } catch (failure) {
@@ -128,7 +146,7 @@ export function PlayersPage() {
     try {
       await forgetTransferFolder(id);
       if (!disposed) {
-        if (selected() === id) setSelected("");
+        if (destinations().includes(id)) toggleDestination(id);
         await read.refetch();
       }
     } catch (failure) {
@@ -148,6 +166,7 @@ export function PlayersPage() {
         selected(),
         rows().map((row) => row.reference),
         options(),
+        destinations(),
       );
       if (!disposed && ticket === operation) setPreview(value);
     } catch (failure) {
@@ -198,8 +217,14 @@ export function PlayersPage() {
             reset();
           }}
         />
+        <Feedback error persistent message={visibleSelection.error()} />
         <TransferSelection
-          rows={rows()}
+          onClear={() => {
+            setRows([]);
+            reset();
+          }}
+          loading={visibleSelection.loading()}
+          rows={visibleSelection.current() ?? []}
           disabled={status().running || preparing() || destinationBusy()}
           onRemove={(reference) => {
             setRows((value) => value.filter((row) => row.reference !== reference));
@@ -220,19 +245,28 @@ export function PlayersPage() {
         error={read.error()}
         volumes={read.current()?.volumes}
         selected={selected()}
+        selectedIds={destinations()}
         ejecting={ejecting()}
         onEject={(id) => void eject(id)}
+        onReveal={(id) =>
+          void revealTransferFolder(id).catch((failure) => setFolderError(String(failure)))
+        }
         removing={removing()}
         onRemove={(id) => void removeFolder(id)}
         disabled={status().running || preparing() || destinationBusy()}
         onSelect={(value) => {
-          setSelected(value);
           reset();
+          try {
+            toggleDestination(value);
+          } catch (failure) {
+            setError(String(failure));
+          }
         }}
       />
       <TransferPanel
         rows={rows()}
         destination={selected()}
+        destinationCount={destinations().length}
         mtp={read.current()?.volumes.find((row) => row.id === selected())?.adapter === "mtp"}
         ipod={read.current()?.volumes.find((row) => row.id === selected())?.adapter === "ipod"}
         options={options()}

@@ -109,3 +109,23 @@ it("restores the exact single action or whole-plan loader from server task kinds
   expect(validGenerationSteps([])).toBe(false);
   expect(validGenerationSteps(["shell"])).toBe(false);
 });
+
+it("sends an explicit M3U scope only to a capable captured server", async () => {
+  const view = setup();
+  request
+    .mockResolvedValueOnce({ capabilities: ["library_generations", "generation_m3u_scope"] })
+    .mockResolvedValueOnce({ task_id: 7, status: "queued" });
+  await view.tasks.start("local", ["m3u"], "artist");
+  expect(request).toHaveBeenLastCalledWith(
+    "/api/admin/v1/generate",
+    {},
+    "POST",
+    { steps: ["m3u"], m3u_scope: "artist" },
+    "local",
+    owner,
+  );
+  request.mockResolvedValueOnce({ capabilities: ["library_generations"] });
+  await expect(view.tasks.start("local", ["m3u"], "both")).rejects.toThrow(/dossiers des M3U/);
+  expect(request.mock.calls.filter((call) => call[0].endsWith("/generate"))).toHaveLength(1);
+  await expect(view.tasks.start("local", ["lyrics"], "album")).rejects.toThrow(/invalide/);
+});

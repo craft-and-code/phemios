@@ -12,6 +12,8 @@ export function RadioPlayerBarView(props: {
   status: "idle" | "connecting" | "playing" | "paused" | "error";
   error: string;
   volume: number;
+  onNext?: (() => void) | undefined;
+  onPrevious?: (() => void) | undefined;
   onPause: () => void;
   onResume: () => void;
   onStop: () => void;
@@ -53,6 +55,11 @@ export function RadioPlayerBarView(props: {
       <PlayerTransport
         controls={
           <>
+            <Show when={props.onPrevious}>
+              <button class="icon-button" aria-label={t("Précédent")} onClick={props.onPrevious}>
+                <Icon name="previous" />
+              </button>
+            </Show>
             <div class="play-control">
               <PlayButton
                 class="play-button"
@@ -73,6 +80,11 @@ export function RadioPlayerBarView(props: {
                 <Icon name="stop" />
               </button>
             </div>
+            <Show when={props.onNext}>
+              <button class="icon-button" aria-label={t("Suivant")} onClick={props.onNext}>
+                <Icon name="next" />
+              </button>
+            </Show>
           </>
         }
         timeline={<small class="radio-live">{t("DIRECT · RADIO INTERNET")}</small>}

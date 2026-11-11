@@ -99,7 +99,7 @@ export function SettingsAede() {
         lyricsSupported={!!capabilities.current()?.includes("fetch_track_lyrics")}
         reserved={!!pending() || administrativeWorkActive(library.tasks.jobs())}
         action={action()}
-        onStart={(steps) => void start(steps)}
+        onStart={(steps, scope) => void start(steps, scope)}
         onCancel={() => void cancel()}
         cancellable={!!active()}
       />
