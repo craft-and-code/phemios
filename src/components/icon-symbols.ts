@@ -29,6 +29,7 @@ import ChevronDown from "lucide-solid/icons/chevron-down";
 import ChevronRight from "lucide-solid/icons/chevron-right";
 import ChevronUp from "lucide-solid/icons/chevron-up";
 import CircleHelp from "lucide-solid/icons/circle-question-mark";
+import Compass from "lucide-solid/icons/compass";
 import Combine from "lucide-solid/icons/combine";
 import GitCompareArrows from "lucide-solid/icons/git-compare-arrows";
 import Disc3 from "lucide-solid/icons/disc-3";
@@ -231,6 +232,7 @@ const symbols = new Map<string, LucideIcon>(
     list: List,
     wave: AudioWaveform,
     graph: Network,
+    compass: Compass,
     drive: HardDrive,
     search: Search,
     sidebar: PanelLeft,

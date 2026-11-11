@@ -3,6 +3,7 @@ import { TrackAuthenticityBadges } from "../components/TrackAuthenticityBadges";
 import { shortcutTargetIsEditing } from "../navigation/shortcut-target";
 import { TrackPosition } from "../components/TrackPosition";
 import { TrackAnalysisActions } from "../components/TrackAnalysisActions";
+import { TrackDiscovery } from "../components/TrackDiscovery";
 import { RelationsEntry } from "../components/RelationsEntry";
 import { musicEntityLink } from "../library/music-entity";
 import { TrackVersionsView } from "../components/CatalogueRelations";
@@ -166,7 +167,21 @@ export function TrackPage(props: {
                   />
                 </div>
                 <div class="track-detail-links">
-                  <RelationsEntry reference={props.reference} />
+                  <div class="track-discovery-actions">
+                    <RelationsEntry reference={props.reference} />
+                    <TrackDiscovery
+                      reference={props.reference}
+                      title={row().title}
+                      release={row().release}
+                      subtitle={[
+                        library.artists().find((artist) => artist.reference === album()?.artist)
+                          ?.name,
+                        album()?.title,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    />
+                  </div>
                   <Show when={row().recording}>
                     {(ref) => (
                       <a
