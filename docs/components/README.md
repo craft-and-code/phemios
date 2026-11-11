@@ -6,6 +6,8 @@ This development-only Storybook mounts the actual SolidJS presentation component
 
 `Home/Dashboard/LiveClockScroll` verifies that advancing the shared clock retains the calendar nodes and scroll position. Month navigation retains six weeks of geometry. `ForecastFitsExistingWidget` compares three and seven forecast days at unchanged card dimensions, and Overview checks the reserved Listen later section between profile and quotation.
 
+`Media/PlaybackVisualControls/CoverDetails` verifies disabled lyrics/frequency overlays in Cover/detail and DSP presentations, unchanged control geometry, and restoration of the retained lyric visibility and terminal-band style when returning to a visual scene. Browser acceptance includes a narrow host. The same scenario and `DspDisabled` verify neutral computed colours for unavailable retained selections, with the accent restored on enabled selection.
+
 ## Run and build
 
 From the repository root, run `npm run components:dev`, then open `http://127.0.0.1:6006`. The listener is loopback-only, opens no browser automatically and refuses an occupied port. Storybook telemetry and version checks are disabled. Stop it with Ctrl+C.
@@ -206,3 +208,17 @@ The EAC album disclosure has fictional checked, narrow, cancellable-progress and
 `Diagnostic/FileIntegrity` renders retained references, changed/stale files, exact duplicate groups and the administration preview with production controls. Wide/narrow scenarios check containment, common action geometry and progress cancellation without accessing a real catalogue or hashing files.
 
 The FileIntegrity acoustic scenario rejects borrowed hash dates/reference labels, using a deliberately mixed fixture to verify the evidence boundary. Source/PCM and undated acoustic fingerprints share layout but retain distinct meanings.
+
+`Settings/Equalization/LiveApplication` uses the Rust-generated `equalizer-live.json` fixture to exercise automatic manual application without Apply, retained curve nodes and unchanged broad treble after a stale baseline. `AEDE_EQ_LIVE_FIXTURE` in Aède’s profile-editor test regenerates the canonical profiles and response. Browser evidence does not replace native IPC or acoustic qualification.
+
+`Settings/AlbumNormalization` uses the production checkbox/settings card. Its Controls scenario verifies an unchecked default, aligned short/wrapped captions and caption/indicator hit targets; Disabled verifies refusal without toggling. It renders without native/account providers and does not calculate loudness. Source, native and hardware evidence remain separate.
+
+`Search/AdvancedSelection/Rules` exercises the real selector basket and visual rule editor through inclusion/exclusion at wide and narrow widths. `Collections/EmptyEditor/Manual` checks the empty manual editor and containment of its selector footer. `Media/RadioDetail/Station` and `Media/RadioGenres/QueueAppend` distinguish inspection, Play and queue append using fictional public facts and local logo bytes. `Media/ShareNowPlaying/Card` renders a local 1200×630 PNG from synthetic artwork without uploading or invoking native state.
+
+`Diagnostic/Overview` renders the production index with six report cards (four for non-administrators), retained health/credit summaries and theme-coloured SVG illustrations. Cards fill the available results height and snap by row. Wide/narrow, short-window, absent-summary and changing-role scenarios verify geometry, report access and visibility-based animation admission. The illustrations are decorative, never live measurements. Browser evidence does not execute diagnostics or replace playback/transport tests.
+
+The Diagnostic card scenarios also measure common title/description baselines, readable wrapped credit labels, hover decoration and a separate scrollbar gutter. `Illustrations` samples the animated connector clearances and the shared scan/reveal boundary at three timeline positions, restoring the animations afterward. These checks use the production SVGs and styles.
+
+`Diagnostic/OverviewReview` covers compact card geometry, long catalogue totals and the animation lifecycle. It asserts icon containment, avoids mid-word label fragmentation, checks pause/resume through a synthetic document-visibility event and verifies removal/remount. The synthetic visibility scenario tests the handler and real CSS, not native OS background behavior.
+
+Browser-sharing follow-up: `Media/ShareNowPlaying/BrowserSharing` verifies PNG callback bytes and X/Facebook/TikTok intents without external navigation. `Settings/SocialAccounts/BrowserSessions` uses the production account-session presenter with local callbacks. `Media/QueueSearch/RadioGutter` checks the actual radio-result rows. `Data/PlayersContent/SelectedFolder` checks Remove → Reveal → Select; `Data/LibraryGenerations/SerialAdmission` confirms M3U destination selection before task admission.
