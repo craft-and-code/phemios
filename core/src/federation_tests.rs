@@ -378,3 +378,22 @@ fn collection_radio_references_retain_their_source_without_rewriting_station_sna
         assert_eq!(value, original);
     }
 }
+
+#[test]
+fn edition_comparison_requires_one_source_for_both_editions() {
+    let mut query = std::collections::BTreeMap::from([
+        ("ref".into(), qualify("release:first", Source::Local)),
+        ("edition".into(), qualify("release:second", Source::Server)),
+    ]);
+    assert!(request_origin(&mut query, &mut None, Source::Server).is_err());
+    let mut query = std::collections::BTreeMap::from([
+        ("ref".into(), qualify("release:first", Source::Local)),
+        ("edition".into(), qualify("release:second", Source::Local)),
+    ]);
+    assert_eq!(
+        request_origin(&mut query, &mut None, Source::Server).unwrap(),
+        Source::Local
+    );
+    assert_eq!(query["ref"], "release:first");
+    assert_eq!(query["edition"], "release:second");
+}

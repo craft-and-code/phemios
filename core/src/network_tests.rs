@@ -1145,6 +1145,19 @@ fn preferred_edition_route_is_an_exact_private_read_write_contract() {
 }
 
 #[test]
+fn edition_comparison_is_an_exact_read_only_route() {
+    let route = "/api/v1/presentation/edition-comparison";
+    assert!(allowed("GET", route));
+    assert!(!allowed(
+        "GET",
+        "/api/v1/presentation/edition-comparison/extra"
+    ));
+    for method in ["POST", "PUT", "PATCH", "DELETE"] {
+        assert!(!allowed(method, route));
+    }
+}
+
+#[test]
 fn analysis_archival_errors_explain_the_scope_and_the_sidecar_write_in_french() {
     for (code, expected) in [
         ("analysis_archive_scope", "album"),
