@@ -456,7 +456,7 @@ export function readPodcastState(
 }
 /** Apply only a captured-session private podcast mutation. */
 export function updatePodcastState(
-  action: "save" | "remove" | "mark" | "cover",
+  action: "save" | "remove" | "mark" | "cover" | "position",
   payload: unknown,
   source: SourceId,
   account: import("../library/server").AccountSession,
@@ -523,18 +523,45 @@ export function downloadNoteAede(reference: string) {
   return nativeCall<string>("note_export", { reference, expectedSession: nativeSessions[source] });
 }
 
+/** Reveal only a registered native destination; arbitrary UI paths are refused. */
+export async function revealTransferFolder(id: string) {
+  if (!(await getRuntimeInfo()).capabilities?.includes("transfer_reveal"))
+    throw Error(t("Mettez à jour Phémios pour ouvrir une destination dans le système."));
+  return nativeCall<void>("transfer_reveal", { id });
+}
+/** Publish a bounded rendered listening card in native Downloads. */
+export async function downloadShareCard(blob: Blob) {
+  if (blob.size > 4 * 1024 * 1024 || blob.type !== "image/png")
+    throw Error(t("Image de partage invalide ou trop volumineuse."));
+  if (!(await getRuntimeInfo()).capabilities?.includes("share_card_download"))
+    throw Error(t("Mettez à jour Phémios pour enregistrer la carte de partage."));
+  return nativeCall<string>("share_card_download", {
+    bytes: Array.from(new Uint8Array(await blob.arrayBuffer())),
+  });
+}
+
 /** Destination selectors and preview tickets are issued natively; source files never enter JavaScript. */
-export const prepareTransfer = (
+export const prepareTransfer = async (
   destination: string,
   references: readonly string[],
   options: import("../library/transfers").TransferOptions,
-) =>
-  nativeCall<import("../library/transfers").TransferPreview>("transfer_prepare", {
+  destinations?: readonly string[],
+) => {
+  const expectedSessions = { ...nativeSessions };
+  if (
+    destinations &&
+    destinations.length > 1 &&
+    !(await getRuntimeInfo()).capabilities?.includes("parallel_transfer_destinations")
+  )
+    throw Error(t("Mettez à jour Phémios pour transférer vers plusieurs destinations."));
+  return nativeCall<import("../library/transfers").TransferPreview>("transfer_prepare", {
     destination,
     references,
     options,
-    expectedSessions: { ...nativeSessions },
+    ...(destinations && destinations.length > 1 ? { destinations } : {}),
+    expectedSessions,
   });
+};
 /** Only a reviewed preview can start one retained native transfer. */
 export const startTransfer = (id: string) => nativeCall<unknown>("transfer_start", { id });
 export const transferStatus = () =>

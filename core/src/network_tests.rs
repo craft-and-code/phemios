@@ -90,6 +90,8 @@ fn transient_artwork_admission_is_retried_before_declaring_a_cover_missing() {
     let client = Client {
         artwork_parental: Arc::default(),
         album_dsp: false,
+        native_album_normalization: false,
+        native_album_normalization_reuse: false,
         agent: agent(),
         playback_tls: None,
         server,
@@ -138,6 +140,8 @@ fn transient_annotation_read_retries_busy_admission() {
     let client = Client {
         artwork_parental: Arc::default(),
         album_dsp: false,
+        native_album_normalization: false,
+        native_album_normalization_reuse: false,
         agent: agent(),
         playback_tls: None,
         server,
@@ -197,6 +201,8 @@ fn busy_playlist_publication_is_never_replayed() {
     let client = Client {
         artwork_parental: Arc::default(),
         album_dsp: false,
+        native_album_normalization: false,
+        native_album_normalization_reuse: false,
         agent: agent(),
         playback_tls: None,
         server,
@@ -325,6 +331,8 @@ fn spectrum_exports_request_original_dimensions_and_preserve_response_bytes() {
     let client = Client {
         artwork_parental: Arc::default(),
         album_dsp: false,
+        native_album_normalization: false,
+        native_album_normalization_reuse: false,
         agent: agent(),
         playback_tls: None,
         server,
@@ -388,6 +396,8 @@ fn missing_cover_selectors_refuse_paths_urls_and_invalid_groups_before_network_a
     let client = Client {
         artwork_parental: Arc::default(),
         album_dsp: false,
+        native_album_normalization: false,
+        native_album_normalization_reuse: false,
         agent: agent(),
         playback_tls: None,
         server: "http://127.0.0.1:1".into(),
@@ -456,6 +466,8 @@ fn idempotent_reads_retry_temporary_personal_store_contention() {
     let client = Client {
         artwork_parental: Arc::default(),
         album_dsp: false,
+        native_album_normalization: false,
+        native_album_normalization_reuse: false,
         agent: agent(),
         playback_tls: None,
         server,
@@ -543,6 +555,8 @@ fn snapshot_rejects_cumulative_artist_and_album_pages_before_caching() {
     let client = Client {
         artwork_parental: Arc::default(),
         album_dsp: false,
+        native_album_normalization: false,
+        native_album_normalization_reuse: false,
         agent: agent(),
         playback_tls: None,
         server,
@@ -602,6 +616,8 @@ fn snapshot_preserves_complete_same_epoch_projections_and_raw_metadata() {
     let client = Client {
         artwork_parental: Arc::default(),
         album_dsp: false,
+        native_album_normalization: false,
+        native_album_normalization_reuse: false,
         agent: agent(),
         playback_tls: None,
         server: server.clone(),
@@ -777,6 +793,8 @@ fn task_cancellation_transmits_no_json_null_in_place_of_an_absent_body() {
     let client = Client {
         artwork_parental: Arc::default(),
         album_dsp: false,
+        native_album_normalization: false,
+        native_album_normalization_reuse: false,
         agent: agent(),
         playback_tls: None,
         server,
@@ -833,6 +851,8 @@ fn artist_logos_request_a_bounded_thumbnail_without_expanding_image_capabilities
     let client = Client {
         artwork_parental: Arc::default(),
         album_dsp: false,
+        native_album_normalization: false,
+        native_album_normalization_reuse: false,
         agent: agent(),
         playback_tls: None,
         server,
@@ -1111,4 +1131,60 @@ fn personal_recovery_allows_only_exact_reads_and_previewed_changes() {
         assert!(!allowed(method, path));
     }
     assert!(!allowed("POST", "/api/me/v1/reattachments/arbitrary"));
+}
+
+#[test]
+fn preferred_edition_route_is_an_exact_private_read_write_contract() {
+    for method in ["GET", "PUT"] {
+        assert!(allowed(method, "/api/me/v1/preferred-edition"));
+        assert!(!allowed(method, "/api/me/v1/preferred-edition/arbitrary"));
+    }
+    for method in ["POST", "PATCH", "DELETE"] {
+        assert!(!allowed(method, "/api/me/v1/preferred-edition"));
+    }
+}
+
+#[test]
+fn analysis_archival_errors_explain_the_scope_and_the_sidecar_write_in_french() {
+    for (code, expected) in [
+        ("analysis_archive_scope", "album"),
+        ("analysis_archive_failed", "dossier"),
+    ] {
+        let detail = serde_json::json!({"error":{"code":code,"message":"private server detail"}});
+        let message = errors::request_failure(
+            409,
+            "POST",
+            "/api/admin/v1/analysis/import",
+            false,
+            Some(&detail),
+        );
+        assert!(message.contains(expected), "{message}");
+        assert!(!message.contains("private server detail"));
+    }
+}
+
+#[test]
+fn album_import_availability_is_a_read_only_supported_endpoint() {
+    assert!(allowed("GET", "/api/admin/v1/analysis/import"));
+    assert!(!allowed("DELETE", "/api/admin/v1/analysis/import"));
+}
+
+#[test]
+fn graphical_query_failures_explain_known_validation_errors_without_echoing_unknown_server_text() {
+    for (message, expected) in [
+        ("Missing numeric value.", "ne contient pas"),
+        ("Unknown visual field.", "pas pris en charge"),
+        ("private server text", "règle graphique"),
+    ] {
+        let detail = serde_json::json!({"error":{"code":"invalid_query","message":message}});
+        let result = errors::request_failure(
+            400,
+            "POST",
+            "/api/me/v1/search/editor",
+            false,
+            Some(&detail),
+        );
+        assert!(result.contains(expected), "{result}");
+        assert!(!result.contains("private server text"));
+    }
 }

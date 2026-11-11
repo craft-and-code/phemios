@@ -28,7 +28,15 @@ impl Source {
 fn entity_kind(kind: &str) -> bool {
     matches!(
         kind,
-        "artist" | "release" | "track" | "recording" | "work" | "release_group" | "label" | "genre"
+        "artist"
+            | "release"
+            | "track"
+            | "recording"
+            | "work"
+            | "release_group"
+            | "label"
+            | "genre"
+            | "radio"
     )
 }
 /// Qualify only an engine identity, preserving its entity kind.
@@ -61,8 +69,11 @@ fn identity_key(key: &str) -> bool {
     matches!(
         key,
         "items"
+            | "omitted_references"
+            | "archive_for"
             | "references"
             | "reference"
+            | "preferred"
             | "ref"
             | "release"
             | "track"

@@ -258,3 +258,17 @@ pub fn publish_note(
     }
     publish_named(folder, &format!("Note-{title}"), "md", note.as_bytes())
 }
+
+/// Publish only a bounded listening-card PNG under a fixed non-executable name.
+pub fn publish_share_card(folder: &Path, bytes: &[u8]) -> Result<PathBuf, String> {
+    if bytes.len() < 33
+        || bytes.len() > 4 * 1024 * 1024
+        || !bytes.starts_with(b"\x89PNG\r\n\x1a\n")
+        || &bytes[12..16] != b"IHDR"
+        || bytes[16..20] != 1200u32.to_be_bytes()
+        || bytes[20..24] != 630u32.to_be_bytes()
+    {
+        return Err("Image de partage invalide ou trop volumineuse.".into());
+    }
+    publish_named(folder, "phemios-en-ecoute", "png", bytes)
+}

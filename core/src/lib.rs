@@ -90,3 +90,6 @@ pub mod window_placement;
 
 pub mod calendar;
 pub mod os_alarms;
+
+/// Bounded parallel publication to independently admitted transfer destinations.
+pub mod transfer_parallel;

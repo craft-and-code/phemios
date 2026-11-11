@@ -7,6 +7,7 @@ fn busy_retries_retire_for_json_artwork_spectra_and_policy_admission() {
         for operation in [
             "json",
             "trophies",
+            "export-plan",
             "artwork",
             "spectrum",
             "booklet",
@@ -25,6 +26,16 @@ fn busy_retries_retire_for_json_artwork_spectra_and_policy_admission() {
                 }
             };
             let result = match operation {
+                "export-plan" => fixture
+                    .client
+                    .request_admitted(
+                        "POST",
+                        "/api/me/v1/exports/plan",
+                        &[],
+                        Some(&json!({"references":["track:fixture"],"omit_hidden":true})),
+                        current,
+                    )
+                    .map(|_| ()),
                 "trophies" => fixture
                     .client
                     .request_admitted(
@@ -133,68 +144,75 @@ fn retired_admission_refuses_dispatch_even_for_cached_or_unrestricted_policies()
 }
 
 #[test]
-fn trophy_refresh_waits_through_two_capacity_refusals() {
-    use std::io::{Read, Write};
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let mut client = super::test_support::busy(503);
-    client.stop.send(()).unwrap();
-    client.worker.join().unwrap();
-    client.client.server = format!("http://{}", listener.local_addr().unwrap());
-    listener.set_nonblocking(true).unwrap();
-    let worker = std::thread::spawn(move || {
-        let deadline = Instant::now() + Duration::from_secs(4);
-        let mut count = 0;
-        while Instant::now() < deadline {
-            let (mut stream, _) = match listener.accept() {
-                Ok(v) => v,
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                    std::thread::sleep(Duration::from_millis(2));
-                    continue;
+fn readonly_trophy_refresh_and_copy_plans_wait_through_capacity_refusals() {
+    for (path, payload, busy_status) in [
+        ("/api/me/v1/achievements", json!({}), 503),
+        (
+            "/api/me/v1/exports/plan",
+            json!({"references":["track:fixture"],"omit_hidden":true}),
+            409,
+        ),
+    ] {
+        let expected_body = payload.to_string();
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut client = super::test_support::busy(503);
+        client.stop.send(()).unwrap();
+        client.worker.join().unwrap();
+        client.client.server = format!("http://{}", listener.local_addr().unwrap());
+        listener.set_nonblocking(true).unwrap();
+        let worker = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(4);
+            let mut count = 0;
+            while Instant::now() < deadline {
+                let (mut stream, _) = match listener.accept() {
+                    Ok(v) => v,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(2));
+                        continue;
+                    }
+                    Err(e) => panic!("{e}"),
+                };
+                stream.set_nonblocking(false).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(1)))
+                    .unwrap();
+                let mut header = Vec::new();
+                while !header.ends_with(b"\r\n\r\n") {
+                    let mut byte = [0];
+                    stream.read_exact(&mut byte).unwrap();
+                    header.push(byte[0]);
+                    assert!(header.len() < 8192);
                 }
-                Err(e) => panic!("{e}"),
-            };
-            stream.set_nonblocking(false).unwrap();
-            stream
-                .set_read_timeout(Some(Duration::from_secs(1)))
-                .unwrap();
-            let mut header = Vec::new();
-            while !header.ends_with(b"\r\n\r\n") {
-                let mut byte = [0];
-                stream.read_exact(&mut byte).unwrap();
-                header.push(byte[0]);
-                assert!(header.len() < 8192);
-            }
-            let header = String::from_utf8(header).unwrap();
-            assert!(header.starts_with("POST /api/me/v1/achievements "));
-            let mut body = [0; 2];
-            stream.read_exact(&mut body).unwrap();
-            assert_eq!(&body, b"{}");
-            count += 1;
-            let (status, body) = if count < 3 {
-                (503, r#"{"error":{"code":"request_limit"}}"#)
-            } else {
-                (200, r#"{"items":[],"total":0,"unlocked":0}"#)
-            };
-            write!(
+                let header = String::from_utf8(header).unwrap();
+                assert!(header.starts_with(&format!("POST {path} ")));
+                let mut body = vec![0; expected_body.len()];
+                stream.read_exact(&mut body).unwrap();
+                assert_eq!(body, expected_body.as_bytes());
+                count += 1;
+                let (status, body) = if count < 3 {
+                    (busy_status, r#"{"error":{"code":"store_busy"}}"#)
+                } else {
+                    (200, r#"{"items":[],"total":0,"unlocked":0}"#)
+                };
+                write!(
                 stream,
                 "HTTP/1.1 {status} Reply\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                 body.len()
             )
             .unwrap();
-            if count == 3 {
-                return count;
+                if count == 3 {
+                    return count;
+                }
             }
-        }
-        count
-    });
-    let result = client
-        .client
-        .request("POST", "/api/me/v1/achievements", &[], Some(&json!({})));
-    let count = worker.join().unwrap();
-    assert!(result.is_ok(), "{result:?}");
-    assert_eq!(count, 3);
+            count
+        });
+        let result = client.client.request("POST", path, &[], Some(&payload));
+        let count = worker.join().unwrap();
+        assert!(result.is_ok(), "{result:?}");
+        assert_eq!(count, 3);
+    }
 }
-
 #[test]
 fn mutations_other_than_empty_trophy_refresh_are_not_replayed() {
     for (path, body) in [

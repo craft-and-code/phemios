@@ -35,6 +35,7 @@ mod podcast;
 mod radio;
 mod server_profile;
 mod sessions;
+mod share_card;
 mod snapshots;
 mod themes;
 mod transfer;
@@ -177,6 +178,8 @@ pub fn run() -> Result<(), tauri::Error> {
             themes::theme_import,
             themes::theme_export,
             transfer_folder::transfer_pick_folder,
+            transfer_folder::transfer_reveal,
+            share_card::share_card_download,
             transfer_folder::transfer_forget_folder,
             volumes::players_discover,
             volumes::players_eject,

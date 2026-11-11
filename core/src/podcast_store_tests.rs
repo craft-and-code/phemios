@@ -478,3 +478,38 @@ fn a_feed_refresh_preserves_newer_artwork_unless_it_supplies_a_replacement() {
     assert_eq!(replaced["feeds"][0]["image"], captured["image"]);
     assert_eq!(replaced["episodes"], refreshed["episodes"]);
 }
+
+#[test]
+fn episode_positions_survive_reopen_without_creating_subscriptions_or_listened_evidence() {
+    let (client, _) = support::sessions();
+    let sandbox = Sandbox::new();
+    let store = Store::new(sandbox.0.clone());
+    let value = json!({"podcast":{"url":"https://example.org/feed.xml","title":"Preview","author":"Author","episodes":[{"id":"episode","title":"Episode","url":"https://example.org/episode.mp3","summary":"","date":null,"duration":90}]},"position":41.25,"duration":90});
+    store
+        .update(Source::Server, &client, "position", &value)
+        .unwrap();
+    let reopened = Store::new(sandbox.0.clone());
+    let retained = reopened.read(Source::Server, &client).unwrap();
+    assert_eq!(retained["positions"][0], value);
+    assert_eq!(retained["feeds"], json!([]));
+    assert_eq!(retained["episodes"], json!([]));
+    assert!(
+        reopened
+            .read(Source::Local, &client)
+            .unwrap()
+            .get("positions")
+            .is_none()
+    );
+    let path = reopened.path(&Store::owner(Source::Server, &client).unwrap());
+    let before = fs::read(&path).unwrap();
+    for bad in [json!(-1), json!(91), json!("41")] {
+        let mut invalid = value.clone();
+        invalid["position"] = bad;
+        assert!(
+            reopened
+                .update(Source::Server, &client, "position", &invalid)
+                .is_err()
+        );
+        assert_eq!(fs::read(&path).unwrap(), before);
+    }
+}

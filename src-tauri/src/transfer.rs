@@ -14,6 +14,8 @@ use std::{
     },
 };
 use tauri::{AppHandle, Manager, State};
+#[path = "transfer_companions.rs"]
+mod companions;
 #[path = "transfer_job.rs"]
 mod job;
 #[path = "transfer_plan.rs"]
@@ -52,32 +54,76 @@ pub(crate) struct Item {
     stamp: String,
     relative: PathBuf,
     bytes: u64,
+    companions: Vec<companions::Companion>,
 }
 pub(crate) struct Preview {
     id: String,
     target: Target,
+    additional: Vec<(Target, Option<roots::Protection>)>,
     protection: Option<roots::Protection>,
     items: Vec<Item>,
     options: Value,
     bytes: u64,
 }
 impl Preview {
+    fn destinations(&self) -> impl Iterator<Item = (&Target, Option<&roots::Protection>)> {
+        std::iter::once((&self.target, self.protection.as_ref())).chain(
+            self.additional
+                .iter()
+                .map(|(target, protection)| (target, protection.as_ref())),
+        )
+    }
+
     fn confirm_destination(&self) -> Result<(), String> {
-        match &self.target {
-            Target::Mounted(_) => self
-                .protection
-                .as_ref()
-                .ok_or("Protection du transfert absente. Recréez l’aperçu.")?
-                .confirm(),
-            Target::Mtp(_) => Ok(()),
+        self.destinations().try_for_each(confirm_target)
+    }
+}
+fn confirm_target(
+    (target, protection): (&Target, Option<&roots::Protection>),
+) -> Result<(), String> {
+    match target {
+        Target::Mounted(_) => protection
+            .ok_or("Protection du transfert absente. Recréez l’aperçu.")?
+            .confirm(),
+        Target::Mtp(_) => Ok(()),
+    }
+}
+fn validate_destinations(targets: &[Target]) -> Result<(), String> {
+    if targets.len() > 1 {
+        let mut paths: Vec<PathBuf> = Vec::new();
+        for target in targets {
+            let Target::Mounted(mount) = target else {
+                return Err(
+                    "Le transfert multiple nécessite des dossiers ou volumes montés.".into(),
+                );
+            };
+            if mount.apple_ipod() {
+                return Err("L’iPod doit être transféré séparément.".into());
+            }
+            mount.confirm()?;
+            let canonical = mount
+                .path()
+                .canonicalize()
+                .map_err(|_| "Destination indisponible.")?;
+            if paths
+                .iter()
+                .any(|path| path.starts_with(&canonical) || canonical.starts_with(path))
+            {
+                return Err(
+                    "Les destinations ne doivent pas se contenir ou désigner le même dossier."
+                        .into(),
+                );
+            }
+            paths.push(canonical);
         }
     }
+    Ok(())
 }
 #[derive(Default)]
 pub(crate) struct Transfers {
     pub(crate) targets: Mutex<Vec<(String, Target)>>,
     pub(crate) volumes: Mutex<Vec<(String, phemios_core::volumes::Volume)>>,
-    pub(crate) folder: Mutex<Option<Mounted>>,
+    pub(crate) folder: Mutex<Vec<Mounted>>,
     pub(crate) discovery: Mutex<()>,
     pub(crate) inventory: Mutex<Value>,
     preview: Mutex<Option<Preview>>,
@@ -133,6 +179,7 @@ impl Transfers {
 pub(crate) async fn transfer_prepare(
     version: u32,
     destination: String,
+    destinations: Option<Vec<String>>,
     references: Vec<String>,
     options: Value,
     expected_sessions: Value,
@@ -158,14 +205,18 @@ pub(crate) async fn transfer_prepare(
             .unwrap_or("Ce lecteur n’est pas compatible avec le transfert.")
             .into());
     }
-    let target = transfer
-        .targets
-        .lock()
-        .map_err(|_| "Lecteurs indisponibles.")?
-        .iter()
-        .find(|(id, _)| *id == destination)
-        .map(|(_, t)| t.clone())
-        .ok_or("Actualisez puis sélectionnez le lecteur.")?;
+    let destinations = destinations.unwrap_or_else(|| vec![destination.clone()]);
+    if destinations.is_empty()
+        || destinations.len() > 8
+        || destinations.first() != Some(&destination)
+        || destinations
+            .iter()
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+            != destinations.len()
+    {
+        return Err("Sélection de destinations invalide (maximum 8).".into());
+    }
     let mut selected = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
     for reference in references {
@@ -194,17 +245,48 @@ pub(crate) async fn transfer_prepare(
     let transfer = transfer.inner().clone();
     blocking(move || {
         let _destinations = transfer.idle_destinations()?;
+        let mut resolved = Vec::new();
+        {
+            let inventory = transfer
+                .inventory
+                .lock()
+                .map_err(|_| "Lecteurs indisponibles.")?;
+            let targets = transfer
+                .targets
+                .lock()
+                .map_err(|_| "Lecteurs indisponibles.")?;
+            for id in &destinations {
+                if inventory["volumes"]
+                    .as_array()
+                    .and_then(|rows| rows.iter().find(|row| row["id"] == *id))
+                    .is_some_and(|row| row["available"] == false)
+                {
+                    return Err("Destination indisponible.".into());
+                }
+                resolved.push(
+                    targets
+                        .iter()
+                        .find(|(key, _)| key == id)
+                        .map(|(_, target)| target.clone())
+                        .ok_or("Actualisez puis sélectionnez le lecteur.")?,
+                );
+            }
+        }
+        validate_destinations(&resolved)?;
+    let target = resolved.remove(0);
+
         if let Target::Mounted(mount) = &target {
             mount.confirm()?;
             if mount.apple_ipod() && !phemios_transfer::podkit_available() { return Err("Installez podkit pour transférer vers un iPod Apple compatible.".into()); }
         }
         if matches!(&target,Target::Mtp(_)) && options["replace"] == true { return Err("Le remplacement de fichiers MTP existants n’est pas disponible.".into()); }
-        if matches!(&target,Target::Mounted(m) if m.apple_ipod()) && (options["format"] != "original" || options["verify"] != false || options["replace"] != false) { return Err("Utilisez le profil automatique iPod sans remplacement ni vérification octet par octet.".into()); }
+        if matches!(&target,Target::Mounted(m) if m.apple_ipod()) && (options["format"] != "original" || options["verify"] != false || options["replace"] != false || options["includeExtras"] == true) { return Err("Utilisez le profil automatique iPod sans remplacement ni vérification octet par octet.".into()); }
         let mut local_roots = std::collections::BTreeSet::new();
         let mut remote_roots = std::collections::BTreeSet::new();
         let mut items = Vec::new(); let mut bytes = 0u64; let mut paths = std::collections::BTreeSet::new();
         let mut output_paths = std::collections::BTreeSet::new(); let mut display_paths = Vec::new();
         let converted = options["format"] != "original";
+        let mut companion_ids = std::collections::BTreeSet::new();
         for source in [Source::Local, Source::Server] {
             let rows: Vec<_> = selected.iter().filter(|(s,_,_)| *s == source).collect();
             let mut scanned_at = None;
@@ -225,10 +307,12 @@ pub(crate) async fn transfer_prepare(
                     let status = owner.client.request_admitted("GET", "/api/v1/status", &[], None, || owner.confirm())?;
                     if !status["capabilities"].as_array().is_some_and(|v| v.iter().any(|v| v == "original_exports")) { return Err("Mettez à jour puis redémarrez Aède pour transférer les originaux audio.".into()); }
                     if !status["capabilities"].as_array().is_some_and(|v| v.iter().any(|v| v == "export_track_visibility")) { return Err("Mettez à jour puis redémarrez Aède pour respecter les titres décochés lors des copies.".into()); }
+                    if options["includeExtras"] == true && !status["capabilities"].as_array().is_some_and(|v| v.iter().any(|v| v == "export_companions_v1")) { return Err("Mettez à jour puis redémarrez Aède pour copier les fichiers associés.".into()); }
                     if converted && !status["capabilities"].as_array().is_some_and(|v| v.iter().any(|v| v == "export_conversion_plans")) { return Err("Mettez à jour puis redémarrez Aède pour afficher les noms après conversion.".into()); }
                 }
                 let references: Vec<_> = batch.iter().map(|(_,r,_)| r.as_str()).collect();
-                let mut payload = json!({"references":references,"omit_hidden":true});
+                let mut payload = json!({"references":references,"omit_hidden":options["includeExcluded"] != true});
+                if options["includeExtras"] == true { payload["extras"] = "all".into(); }
                 if converted { payload["format"] = options["format"].clone(); }
                 let value = owner.client.request_admitted("POST", "/api/me/v1/exports/plan", &[], Some(&payload), || owner.confirm())?;
                 owner.confirm()?;
@@ -243,8 +327,9 @@ pub(crate) async fn transfer_prepare(
                 if local_roots.len() > 4096 || remote_roots.len() > 4096 {
                     return Err("Trop de racines de transfert.".into());
                 }
-                let indices = selection::selected_rows(&value, &references)?;
+                let indices = selection::selected_rows(&value, &references, options["includeExcluded"] == true)?;
                 let returned = value["items"].as_array().ok_or("Plan de copie incomplet.")?;
+                let batch_start = items.len();
                 for (row, index) in returned.iter().zip(indices) {
                     let expected = batch[index];
                     if row["reference"] != expected.1 { return Err("Identité de copie invalide.".into()); }
@@ -261,21 +346,28 @@ pub(crate) async fn transfer_prepare(
                     if !paths.insert(key) { return Err("Plusieurs pistes partagent le même chemin de destination. Réduisez la sélection.".into()); }
                     let size = row["bytes"].as_u64().filter(|v| *v > 0 && *v <= 64 * 1024 * 1024 * 1024).ok_or("Taille de copie invalide.")?;
                     bytes = bytes.checked_add(size).ok_or("Sélection trop volumineuse.")?;
-                    items.push(Item { owner: owner.clone(), reference: expected.1.clone(), stamp: row["stamp"].as_str().filter(|v| v.len() <= 128).ok_or("Version de fichier absente.")?.to_owned(), relative, bytes:size });
+                    items.push(Item { owner: owner.clone(), reference: expected.1.clone(), stamp: row["stamp"].as_str().filter(|v| v.len() <= 128).ok_or("Version de fichier absente.")?.to_owned(), relative, bytes:size, companions: Vec::new() });
+                }
+                if options["includeExtras"] == true {
+                    let prefix = selected.iter().any(|(s,_,_)| *s != source).then_some(source.name());
+                    companions::attach(&value, &mut items[batch_start..], source.name(), prefix, &mut companion_ids, &mut output_paths, &mut bytes)?;
+                    display_paths.extend(items[batch_start..].iter().flat_map(|item| item.companions.iter().map(|file| file.relative.clone())));
                 }
             }
         }
         if items.is_empty() { return Err("Tous les titres sélectionnés sont décochés ; aucun fichier à copier.".into()); }
         let omitted = selected.len().saturating_sub(items.len());
-        let protection = match &target {
-            Target::Mounted(mount) => Some(roots::Protection::capture(mount, engine,
-                &local_roots.into_iter().collect::<Vec<_>>(),
-                &remote_roots.into_iter().collect::<Vec<_>>())?),
-            Target::Mtp(_) => None,
+        let local_roots = local_roots.into_iter().collect::<Vec<_>>();
+        let remote_roots = remote_roots.into_iter().collect::<Vec<_>>();
+        let protect = |target: &Target| match target {
+            Target::Mounted(mount) => roots::Protection::capture(mount, engine.clone(), &local_roots, &remote_roots).map(Some),
+            Target::Mtp(_) => Ok(None),
         };
+        let protection = protect(&target)?;
+        let additional = resolved.into_iter().map(|target| { let protection = protect(&target)?; Ok((target, protection)) }).collect::<Result<Vec<_>, String>>()?;
         let id = transfer.serial.fetch_add(1, Ordering::Relaxed).to_string();
-        let result = json!({"id":id,"tracks":items.len(),"omitted":omitted,"bytes":bytes,"destination":destination,"ipod":matches!(&target, Target::Mounted(m) if m.apple_ipod()),"files":display_paths.iter().take(30).map(|path| path.to_string_lossy()).collect::<Vec<_>>()});
-        *transfer.preview.lock().map_err(|_| "Aperçu occupé.")? = Some(Preview { id, target, protection, items, options, bytes });
+        let result = json!({"id":id,"tracks":items.len(),"omitted":omitted,"bytes":bytes,"destination":destination,"destinations":destinations,"ipod":matches!(&target, Target::Mounted(m) if m.apple_ipod()),"files":display_paths.iter().take(30).map(|path| path.to_string_lossy()).collect::<Vec<_>>()});
+        *transfer.preview.lock().map_err(|_| "Aperçu occupé.")? = Some(Preview { id, target, additional, protection, items, options, bytes });
         Ok(result)
     }).await
 }
@@ -330,7 +422,7 @@ pub(crate) async fn transfer_start(
     drop(owners);
     transfer.cancel.store(false, Ordering::Release);
     transfer.update(
-        json!({"phase":"preparing","done":0,"total":preview.items.len(),"bytes":preview.bytes}),
+        json!({"phase":"preparing","done":0,"total":preview.items.len() * (1 + preview.additional.len()),"bytes":preview.bytes}),
     );
     let transfer = transfer.inner().clone();
     std::thread::spawn(move || job::run(transfer, preview, executable, root));

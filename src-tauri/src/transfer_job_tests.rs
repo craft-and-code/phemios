@@ -2,7 +2,10 @@ use super::*;
 #[test]
 fn copy_options_cannot_enable_arbitrary_tools_or_unknown_behaviour() {
     options(&json!({"format":"original","verify":true,"replace":false})).unwrap();
+    options(&json!({"format":"original","verify":true,"replace":false,"includeExcluded":true}))
+        .unwrap();
     for invalid in [
+        json!({"format":"original","verify":true,"replace":false,"includeExcluded":"yes"}),
         json!({"format":"shell","verify":true,"replace":false}),
         json!({"format":"mp3","verify":"yes","replace":false}),
         json!({"format":"mp3","verify":true,"replace":false,"delete":true}),
@@ -52,15 +55,31 @@ fn real_engine_converts_streamed_audio_to_mp3_without_modifying_the_source() {
         return;
     }
     streamed_copy("mp3", "mp3");
+    streamed_copy_case("mp3", "mp3", false, true, false, false);
 }
 #[test]
 fn a_watched_root_returning_during_download_cannot_be_overwritten() {
-    streamed_copy_case("original", "wav", true);
+    streamed_copy_case("original", "wav", true, false, false, false);
 }
 fn streamed_copy(format: &str, extension: &str) {
-    streamed_copy_case(format, extension, false);
+    streamed_copy_case(format, extension, false, false, false, false);
 }
-fn streamed_copy_case(format: &str, extension: &str, returning: bool) {
+#[test]
+fn two_destinations_share_one_download_and_verify_both_originals() {
+    streamed_copy_case("original", "wav", false, true, false, false);
+}
+#[test]
+fn a_failed_parallel_destination_still_counts_the_completed_peer_and_preserves_its_file() {
+    streamed_copy_case("original", "wav", false, true, true, false);
+}
+fn streamed_copy_case(
+    format: &str,
+    extension: &str,
+    returning: bool,
+    multiple: bool,
+    blocked: bool,
+    extras: bool,
+) {
     use std::io::{Read, Write};
     let executable = std::env::var_os("PHEMIOS_TRANSFER_ENGINE")
         .expect("run tools/check.sh or set PHEMIOS_TRANSFER_ENGINE to the tested Aède binary");
@@ -104,7 +123,7 @@ fn streamed_copy_case(format: &str, extension: &str, returning: bool) {
     let address = format!("http://{}", listener.local_addr().unwrap());
     let worker = std::thread::spawn(move || {
         // Transfer admission and original export each recheck the captured named account.
-        for index in 0..4 {
+        for index in 0..if extras { 5 } else { 4 } {
             let (mut stream, _) = listener.accept().unwrap();
             stream
                 .set_read_timeout(Some(std::time::Duration::from_secs(5)))
@@ -162,6 +181,15 @@ fn streamed_copy_case(format: &str, extension: &str, returning: bool) {
                     response.len()
                 )
                 .unwrap();
+            } else if index == 4 {
+                assert!(headers.starts_with("GET /api/me/v1/folders/content?"));
+                let response = json!({"id":"companion","name":"rip.log","size":4,"offset":0,"bytes":[108,111,103,10],"nextOffset":null,"revision":"a".repeat(32)}).to_string();
+                write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{response}",
+                    response.len()
+                )
+                .unwrap();
             } else {
                 assert!(headers.starts_with("GET /api/me/v1/exports/original?"));
                 if let Some((path, bytes)) = &restore {
@@ -188,7 +216,29 @@ fn streamed_copy_case(format: &str, extension: &str, returning: bool) {
     let relative = Path::new("Example Artist")
         .join("Example Album")
         .join("01.wav");
+    let additional = if multiple {
+        let path = root.join("second");
+        fs::create_dir(&path).unwrap();
+        if blocked {
+            fs::write(path.join("Example Artist"), b"retain blocked destination").unwrap();
+        }
+        let mount = Mounted::capture_folder(path).unwrap();
+        let protection = roots::Protection::capture(
+            &mount,
+            Arc::new(Mutex::new(phemios_core::local::Engine::new(
+                root.join("profile2"),
+                PathBuf::from(&executable),
+            ))),
+            &[],
+            &[],
+        )
+        .unwrap();
+        vec![(Target::Mounted(mount), Some(protection))]
+    } else {
+        Vec::new()
+    };
     let preview = Preview {
+        additional,
         id: "test".into(),
         protection: Some(
             roots::Protection::capture(
@@ -207,10 +257,20 @@ fn streamed_copy_case(format: &str, extension: &str, returning: bool) {
             owner,
             reference: "track:fixture".into(),
             stamp: "fixture-stamp".into(),
+            companions: if extras {
+                vec![super::super::companions::Companion {
+                    id: "companion".into(),
+                    revision: "a".repeat(32),
+                    relative: relative.with_file_name("rip.log"),
+                    bytes: 4,
+                }]
+            } else {
+                Vec::new()
+            },
             relative: relative.clone(),
             bytes: original.len() as u64,
         }],
-        options: json!({"format":format,"verify":true,"replace":returning}),
+        options: json!({"format":format,"verify":true,"replace":returning,"includeExtras":extras}),
         bytes: original.len() as u64,
     };
     let state = Transfers::default();
@@ -234,7 +294,26 @@ fn streamed_copy_case(format: &str, extension: &str, returning: bool) {
         assert_eq!(fs::read_dir(root.join("staging")).unwrap().count(), 0);
         return;
     }
+    if blocked {
+        assert!(result.is_err());
+        assert_eq!(fs::read(destination.join(&relative)).unwrap(), original);
+        assert_eq!(
+            fs::read(root.join("second/Example Artist")).unwrap(),
+            b"retain blocked destination"
+        );
+        assert_eq!(fs::read_dir(root.join("staging")).unwrap().count(), 0);
+        assert_eq!(state.status().unwrap()["done"], 1);
+        return;
+    }
     result.unwrap();
+    if extras {
+        for target in [&destination, &root.join("second")] {
+            assert_eq!(
+                fs::read(target.join(relative.with_file_name("rip.log"))).unwrap(),
+                b"log\n"
+            );
+        }
+    }
     let final_path = destination.join(relative.with_extension(extension));
     let written = fs::read(&final_path).unwrap();
     if format == "original" {
@@ -264,7 +343,16 @@ fn streamed_copy_case(format: &str, extension: &str, returning: bool) {
         b"retain"
     );
     assert_eq!(fs::read(&fixture).unwrap(), original);
-    assert_eq!(state.status().unwrap()["done"], 1);
+    assert_eq!(
+        state.status().unwrap()["done"],
+        if multiple { 2 } else { 1 }
+    );
+    if multiple {
+        assert_eq!(
+            fs::read(root.join("second").join(relative.with_extension(extension))).unwrap(),
+            written
+        );
+    }
     assert_eq!(fs::read_dir(root.join("staging")).unwrap().count(), 0);
 }
 
@@ -297,6 +385,7 @@ fn a_local_root_added_after_preview_refuses_start_before_staging_or_export() {
         ticket: "1".into(),
     };
     let preview = Preview {
+        additional: Vec::new(),
         id: "prepared".into(),
         target: Target::Mounted(mount),
         protection: Some(protection),
@@ -304,6 +393,7 @@ fn a_local_root_added_after_preview_refuses_start_before_staging_or_export() {
             owner,
             reference: "track:not-dispatched".into(),
             stamp: "stamp".into(),
+            companions: Vec::new(),
             relative: PathBuf::from("01.wav"),
             bytes: 1,
         }],
@@ -328,4 +418,75 @@ fn a_local_root_added_after_preview_refuses_start_before_staging_or_export() {
     );
     assert!(!staging.exists());
     assert!(fs::read_dir(dest).unwrap().next().is_none());
+}
+
+#[test]
+fn companion_logs_use_the_same_engine_plan_for_multiple_destinations() {
+    streamed_copy_case("original", "wav", false, true, false, true);
+}
+
+#[test]
+fn copying_to_a_valid_destination_continues_when_its_peer_detaches() {
+    let executable = PathBuf::from(
+        std::env::var_os("PHEMIOS_TRANSFER_ENGINE")
+            .expect("run tools/check.sh or supply PHEMIOS_TRANSFER_ENGINE"),
+    );
+    let root = workspace(&std::env::temp_dir().join("phemios-transfer-tests")).unwrap();
+    let root = &root.0;
+    let source = root.join("source");
+    let path = root.join("destination");
+    let peer = root.join("peer");
+    for folder in [&source, &path, &peer] {
+        fs::create_dir(folder).unwrap();
+    }
+    let bytes = include_bytes!("../../crates/phemios-cd/tests/fixtures/ramp.wav");
+    fs::write(source.join("01.wav"), bytes).unwrap();
+    let target = Mounted::capture_folder(path.clone()).unwrap();
+    let other = Mounted::capture_folder(peer.clone()).unwrap();
+    let engine = Arc::new(Mutex::new(phemios_core::local::Engine::new(
+        root.join("profile"),
+        executable.clone(),
+    )));
+    let protection = |mount: &Mounted| {
+        Some(roots::Protection::capture(mount, engine.clone(), &[], &[]).unwrap())
+    };
+    let (client, _) = crate::account_test_support::sessions();
+    let preview = Preview {
+        additional: vec![(Target::Mounted(other.clone()), protection(&other))],
+        id: "fixture".into(),
+        protection: protection(&target),
+        target: Target::Mounted(target),
+        items: vec![Item {
+            owner: Owner {
+                client: client.clone(),
+                session: Arc::new(Mutex::new(Some(client))),
+                generation: Arc::new(AtomicU64::new(1)),
+                ticket: "1".into(),
+            },
+            reference: "track:fixture".into(),
+            stamp: "fixture-stamp".into(),
+            relative: "01.wav".into(),
+            bytes: bytes.len() as u64,
+            companions: vec![],
+        }],
+        options: json!({"format":"original","verify":true,"replace":false}),
+        bytes: bytes.len() as u64,
+    };
+    assert!(preview.confirm_destination().is_ok());
+    publish_target(
+        preview.destinations().next().unwrap(),
+        &preview.options,
+        &preview.items[0],
+        &executable,
+        (&source, &root.join("catalog"), &root.join("converted")),
+        &|| Ok(()),
+        &|phase, _| {
+            if phase == "copying" {
+                fs::rename(&peer, root.join("detached")).unwrap();
+            }
+        },
+    )
+    .unwrap();
+    assert!(preview.confirm_destination().is_err());
+    assert_eq!(fs::read(path.join("01.wav")).unwrap(), bytes);
 }

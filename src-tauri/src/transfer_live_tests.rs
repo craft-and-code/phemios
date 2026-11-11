@@ -19,7 +19,17 @@ fn embedded_https_flac_preview_matches_the_actual_mp3_output() {
     }
     live_export("mp3");
 }
+#[test]
+fn explicit_inclusion_copies_an_original_excluded_after_preview_without_changing_its_annotation() {
+    live_export("including-excluded");
+}
 fn live_export(format: &str) {
+    let including_excluded = format == "including-excluded";
+    let format = if including_excluded {
+        "original"
+    } else {
+        format
+    };
     let executable = PathBuf::from(
         std::env::var_os("PHEMIOS_TRANSFER_ENGINE")
             .expect("run tools/check.sh or supply PHEMIOS_TRANSFER_ENGINE"),
@@ -118,7 +128,8 @@ fn live_export(format: &str) {
         &[],
     )
     .unwrap();
-    let preview = Preview {
+    let mut preview = Preview {
+        additional: Vec::new(),
         id: "live".into(),
         target: Target::Mounted(mount),
         protection: Some(protection),
@@ -126,6 +137,7 @@ fn live_export(format: &str) {
             owner,
             reference,
             stamp: row["stamp"].as_str().unwrap().into(),
+            companions: Vec::new(),
             relative: relative.clone(),
             bytes: bytes.len() as u64,
         }],
@@ -133,7 +145,35 @@ fn live_export(format: &str) {
         bytes: bytes.len() as u64,
     };
     let transfer = Transfers::default();
+    if including_excluded {
+        preview.items[0]
+            .owner
+            .client
+            .request(
+                "PUT",
+                "/api/me/v1/annotation",
+                &[("ref", &preview.items[0].reference)],
+                Some(&json!({"album_hidden":true})),
+            )
+            .unwrap();
+        assert!(execute(&transfer, &preview, &executable, &root.join("staging")).is_err());
+        assert!(!destination.join(&planned).exists());
+        preview.options["includeExcluded"] = true.into();
+    }
     execute(&transfer, &preview, &executable, &root.join("staging")).unwrap();
+    if including_excluded {
+        let annotation = preview.items[0]
+            .owner
+            .client
+            .request(
+                "GET",
+                "/api/me/v1/annotation",
+                &[("ref", &preview.items[0].reference)],
+                None,
+            )
+            .unwrap();
+        assert_eq!(annotation["annotation"]["album_hidden"], true);
+    }
     let final_path = destination.join(&planned);
     if format == "original" {
         assert_eq!(fs::read(&final_path).unwrap(), bytes);

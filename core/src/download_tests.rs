@@ -319,3 +319,25 @@ fn mixed_exports_share_existing_downloads_without_subfolders_or_replacement() {
     );
     fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn listening_cards_keep_png_bytes_and_never_replace_downloads() {
+    let root = std::env::temp_dir().join(format!("phemios-share-card-{}", std::process::id()));
+    let mut png = vec![0u8; 33];
+    png[..8].copy_from_slice(b"\x89PNG\r\n\x1a\n");
+    png[12..16].copy_from_slice(b"IHDR");
+    png[16..20].copy_from_slice(&1200u32.to_be_bytes());
+    png[20..24].copy_from_slice(&630u32.to_be_bytes());
+    let first = publish_share_card(&root, &png).unwrap();
+    let second = publish_share_card(&root, &png).unwrap();
+    assert_ne!(first, second);
+    assert_eq!(first.parent(), Some(root.as_path()));
+    assert_eq!(fs::read(first).unwrap(), png);
+    assert_eq!(fs::read(second).unwrap(), png);
+    assert!(publish_share_card(&root, &png[..20]).is_err());
+    png[16..20].copy_from_slice(&1201u32.to_be_bytes());
+    assert!(publish_share_card(&root, &png).is_err());
+    assert!(publish_share_card(&root, &vec![0; 4 * 1024 * 1024 + 1]).is_err());
+    assert_eq!(fs::read_dir(&root).unwrap().count(), 2);
+    fs::remove_dir_all(root).unwrap();
+}

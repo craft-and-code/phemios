@@ -312,3 +312,69 @@ fn recovery_references_keep_their_source_without_rewriting_provider_facts() {
         qualify("release:new", Source::Server)
     );
 }
+
+#[test]
+fn preferred_edition_choices_keep_their_source_and_reject_cross_library_writes() {
+    let raw = json!({"reference":"release:a","preferred":"release:b","items":[{"reference":"release:a"},{"reference":"release:b"}]});
+    let mut value = raw.clone();
+    map(&mut value, Source::Local, true).unwrap();
+    assert_eq!(value["preferred"], qualify("release:b", Source::Local));
+    map(&mut value, Source::Local, false).unwrap();
+    assert_eq!(value, raw);
+    let mut wrong = json!({"preferred":qualify("release:b",Source::Server)});
+    assert!(map(&mut wrong, Source::Local, false).is_err());
+}
+
+#[test]
+fn export_omissions_keep_the_same_origin_as_retained_tracks() {
+    for source in [Source::Local, Source::Server] {
+        let mut response = json!({"items":[{"reference":"track:kept"}],"omitted_references":["track:hidden"],"path":"track:literal"});
+        let original = response.clone();
+        map(&mut response, source, true).unwrap();
+        assert_eq!(
+            response["items"][0]["reference"],
+            qualify("track:kept", source)
+        );
+        assert_eq!(
+            response["omitted_references"][0],
+            qualify("track:hidden", source)
+        );
+        assert_eq!(response["path"], "track:literal");
+        map(&mut response, source, false).unwrap();
+        assert_eq!(response, original);
+    }
+    let mut foreign = json!({"omitted_references":[qualify("track:hidden",Source::Server)]});
+    assert!(map(&mut foreign, Source::Local, false).is_err());
+}
+
+#[test]
+fn analysis_archival_selector_is_bound_to_the_same_library_as_the_request() {
+    for source in [Source::Local, Source::Server] {
+        let mut value =
+            json!({"archive_for": qualify("release:album", source), "report":"raw report"});
+        map(&mut value, source, false).unwrap();
+        assert_eq!(value["archive_for"], "release:album");
+        assert_eq!(value["report"], "raw report");
+        let foreign = if source == Source::Local {
+            Source::Server
+        } else {
+            Source::Local
+        };
+        let mut value = json!({"archive_for": qualify("release:album", foreign)});
+        assert!(map(&mut value, source, false).is_err());
+    }
+}
+
+#[test]
+fn collection_radio_references_retain_their_source_without_rewriting_station_snapshots() {
+    for source in [Source::Local, Source::Server] {
+        let raw = "radio:12345678-1234-4234-8234-123456789abc";
+        let mut value = json!({"items":[{"reference":raw,"radio":{"uuid":"12345678-1234-4234-8234-123456789abc","name":"Example Radio"}}]});
+        let original = value.clone();
+        map(&mut value, source, true).unwrap();
+        assert_eq!(value["items"][0]["reference"], qualify(raw, source));
+        assert_eq!(value["items"][0]["radio"], original["items"][0]["radio"]);
+        map(&mut value, source, false).unwrap();
+        assert_eq!(value, original);
+    }
+}

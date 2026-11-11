@@ -118,6 +118,8 @@ fn code(value: &str) -> &str {
             "accounts_unavailable",
             "user_unavailable",
             "album_profile_busy",
+            "album_normalization_busy",
+            "album_normalization_failed",
             "enrichment_playback_busy",
             "album_profile_unavailable",
             "waveform_busy",
@@ -166,7 +168,12 @@ pub(super) fn request_failure(method: &str, path: &str, error: &str) -> Value {
     json!({"category":"request","stage":"native_bridge","method":label(method,&["GET","POST","PUT","PATCH","DELETE","HEAD"]),"route":route(path),"code":code})
 }
 pub(super) fn playback(snapshot: &Value) -> Value {
-    json!({"category":"playback","status":label(text(snapshot,"status"),&["idle","connecting","playing","paused","ended","error"]),"policy":label(text(snapshot,"policy"),&["without-effects","dsp","dop","bit-perfect"]),"rate":snapshot["sample_rate"].as_u64().filter(|rate|(8000..=24_576_000).contains(rate)),"underrun_frames":snapshot["underrun_frames"].as_u64(),"history_confirmed":snapshot["history_confirmed"].as_bool(),"has_error":snapshot["error"].as_str().is_some_and(|value|!value.is_empty()),"dsp_processing_active":snapshot["dsp_processing_active"].as_bool(),"normalization":label(text(&snapshot["dsp_settings"],"normalize"),&["off","track","album"])})
+    let queue_length = snapshot["queue"]
+        .as_array()
+        .map(|queue| queue.len() as u64)
+        .or_else(|| snapshot["queue_length"].as_u64())
+        .filter(|length| *length <= 4096);
+    json!({"category":"playback","status":label(text(snapshot,"status"),&["idle","connecting","playing","paused","ended","error"]),"policy":label(text(snapshot,"policy"),&["without-effects","dsp","dop","bit-perfect"]),"rate":snapshot["sample_rate"].as_u64().filter(|rate|(8000..=24_576_000).contains(rate)),"underrun_frames":snapshot["underrun_frames"].as_u64(),"history_confirmed":snapshot["history_confirmed"].as_bool(),"has_error":snapshot["error"].as_str().is_some_and(|value|!value.is_empty()),"dsp_processing_active":snapshot["dsp_processing_active"].as_bool(),"normalization":label(text(&snapshot["dsp_settings"],"normalize"),&["off","track","album"]),"repeat":label(text(snapshot,"repeat"),&["off","one","all"]),"index":snapshot["index"].as_u64().filter(|index|*index<4096),"queue_length":queue_length})
 }
 pub(super) fn ipc(command: &str, outcome: &str, elapsed_ms: u64) -> Value {
     json!({"category":"ipc","command":label(command,&["playback_start","playback_control","playback_append","playback_devices","playback_state","playback_profile","playback_worker","local_start","local_stop","local_status","aede_login","aede_logout","aede_request","aede_sync","radio_start","radio_stop","podcast_start","room_capture","room_capture_cancel"]),"outcome":label(outcome,&["started","ok","error","cancelled"]),"elapsed_ms":elapsed_ms.min(86_400_000)})
@@ -258,7 +265,7 @@ pub(super) fn clean_entry(entry: &Value) -> Result<Value, String> {
         ),
         "lifecycle" => lifecycle(text(event, "code")),
         "playback" => {
-            let snapshot = json!({"status":event["status"],"policy":event["policy"],"sample_rate":event["rate"],"underrun_frames":event["underrun_frames"],"history_confirmed":event["history_confirmed"],"error":if event["has_error"]==true {"redacted"}else{""},"dsp_processing_active":event["dsp_processing_active"],"dsp_settings":{"normalize":event["normalization"]}});
+            let snapshot = json!({"status":event["status"],"policy":event["policy"],"sample_rate":event["rate"],"underrun_frames":event["underrun_frames"],"history_confirmed":event["history_confirmed"],"error":if event["has_error"]==true {"redacted"}else{""},"dsp_processing_active":event["dsp_processing_active"],"dsp_settings":{"normalize":event["normalization"]},"repeat":event["repeat"],"index":event["index"],"queue_length":event["queue_length"]});
             playback(&snapshot)
         }
         "build" => header(

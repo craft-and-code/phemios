@@ -54,13 +54,21 @@ fn journal_rotation_keeps_three_bounded_files_and_coalesces_unchanged_audio_heal
     let fixture = Fixture::new();
     let mut store = Store::open(fixture.0.clone(), header()).unwrap();
     let audio = events::playback(
-        &json!({"status":"playing","policy":"dsp","sample_rate":48000,"underrun_frames":0}),
+        &json!({"status":"playing","policy":"dsp","sample_rate":48000,"underrun_frames":0,"index":0,"queue":[0,1],"repeat":"all"}),
     );
     for _ in 0..20 {
         store.append(audio.clone()).unwrap();
     }
     let value: Value = serde_json::from_str(&store.export(0, false).unwrap()).unwrap();
     assert_eq!(value["events"].as_array().unwrap().len(), 2);
+    store.append(events::playback(&json!({"status":"playing","policy":"dsp","sample_rate":48000,"underrun_frames":0,"index":1,"queue":[0,1],"repeat":"all"}))).unwrap();
+    let value: Value = serde_json::from_str(&store.export(0, false).unwrap()).unwrap();
+    assert_eq!(
+        value["events"].as_array().unwrap().len(),
+        3,
+        "a consumed boundary must not be coalesced with the preceding track's health"
+    );
+    assert_eq!(value["events"][2]["event"]["index"], 1);
     for _ in 0..12000 {
         store
             .append(events::http(

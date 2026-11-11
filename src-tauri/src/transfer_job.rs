@@ -1,8 +1,22 @@
-//! Serial transfer orchestration: at most one original and one derivative are staged.
+//! One staged original; at most two destination copies/conversions run simultaneously.
 use super::*;
 use std::{fs, path::Path};
 pub(super) fn options(value: &Value) -> Result<(), String> {
-    if value.as_object().is_none_or(|v| v.len() != 3)
+    if value.as_object().is_none_or(|v| {
+        v.keys().any(|key| {
+            ![
+                "format",
+                "verify",
+                "replace",
+                "includeExcluded",
+                "includeExtras",
+            ]
+            .contains(&key.as_str())
+        })
+    }) || value.get("includeExtras").is_some_and(|v| !v.is_boolean())
+        || value
+            .get("includeExcluded")
+            .is_some_and(|value| !value.is_boolean())
         || !matches!(
             value["format"].as_str(),
             Some("original" | "mp3" | "aac" | "opus" | "flac" | "wav")
@@ -106,11 +120,17 @@ fn execute(
         fs::create_dir_all(path.parent().ok_or("Chemin de copie invalide.")?)
             .map_err(|_| "Cache de transfert indisponible.")?;
         let update = |phase: &str, current: u64| {
-            transfer.update(json!({"phase":phase,"done":index,"total":preview.items.len(),"current":item.relative.to_string_lossy(),"file_bytes":current,"file_total":item.bytes}))
+            transfer.update(json!({"phase":phase,"done":index * (1 + preview.additional.len()),"total":preview.items.len() * (1 + preview.additional.len()),"current":item.relative.to_string_lossy(),"file_bytes":current,"file_total":item.bytes}))
         };
         update("downloading", 0);
         let published = std::cell::Cell::new(std::time::Instant::now());
-        item.owner.client.export_selected_original(
+        let export = if preview.options["includeExcluded"] == true {
+            Client::export_original
+        } else {
+            Client::export_selected_original
+        };
+        export(
+            &item.owner.client,
             &item.reference,
             &item.stamp,
             item.bytes,
@@ -125,54 +145,112 @@ fn execute(
                 }
             },
         )?;
+        for companion in &item.companions {
+            valid()?;
+            let path = source.join(&companion.relative);
+            fs::create_dir_all(path.parent().ok_or("Chemin de fichier associé invalide.")?)
+                .map_err(|_| "Cache de transfert indisponible.")?;
+            phemios_core::folder_download::download_exact(
+                &item.owner.client,
+                &companion.id,
+                &companion.revision,
+                companion.bytes,
+                &path,
+                &valid,
+            )?;
+        }
         valid()?;
         preview.confirm_destination()?;
-        if let Target::Mounted(mount) = &preview.target {
-            if mount.apple_ipod() {
-                update("ipod", item.bytes);
-                // An in-flight iPod database commit is allowed to finish before canceling.
-                phemios_transfer::sync_ipod(mount, &source, &work.0, "max", &|| {
-                    preview.confirm_destination()?;
-                    item.owner.confirm()
-                })?;
-                valid()?;
-            } else {
-                copy(
-                    executable,
-                    &source,
-                    &data,
-                    mount.path(),
-                    &preview.options,
-                    &|| {
-                        preview.confirm_destination()?;
-                        valid()
-                    },
-                    &update,
-                )?;
-            }
-        } else if let Target::Mtp(target) = &preview.target {
-            fs::create_dir(&output).map_err(|_| "Cache de conversion indisponible.")?;
-            let mut options = preview.options.clone();
-            options["replace"] = false.into();
-            copy(
-                executable, &source, &data, &output, &options, &valid, &update,
+        let destinations = preview.destinations().collect::<Vec<_>>();
+        let completed = std::sync::atomic::AtomicUsize::new(0);
+        phemios_core::transfer_parallel::destinations(destinations.len(), |destination| {
+            let progress = |phase: &str, bytes: u64| {
+                // Read the shared count under the publication lock, so concurrent
+                // destinations cannot publish an older count after a newer one.
+                if let Ok(mut status) = transfer.status.lock() {
+                    *status = json!({"phase":phase,"done":index * destinations.len() + completed.load(Ordering::Acquire),"total":preview.items.len() * destinations.len(),"current":item.relative.to_string_lossy(),"file_bytes":bytes,"file_total":item.bytes,"destination":destination+1});
+                }
+            };
+            let target_data = data.join(destination.to_string());
+            let target_output = output.join(destination.to_string());
+            publish_target(
+                destinations[destination],
+                &preview.options,
+                item,
+                executable,
+                (&source, &target_data, &target_output),
+                &valid,
+                &progress,
             )?;
-            let files = output_files(&output)?;
-            for (relative, path) in files {
-                update("mtp", item.bytes);
-                target.upload(&relative, &path, preview.options["verify"] == true, &valid)?;
-            }
-        }
-        update("copying", item.bytes);
+            completed.fetch_add(1, Ordering::AcqRel);
+            progress("copying", item.bytes);
+            Ok(())
+        })?;
+
         for folder in [&source, &data, &output] {
             if folder.exists() {
                 fs::remove_dir_all(folder).map_err(|_| "Nettoyage temporaire impossible.")?;
             }
         }
-        transfer.update(json!({"phase":"copying","done":index+1,"total":preview.items.len()}));
+        transfer.update(json!({"phase":"copying","done":(index+1) * (1 + preview.additional.len()),"total":preview.items.len() * (1 + preview.additional.len())}));
     }
     Ok(())
 }
+fn publish_target(
+    destination: (&Target, Option<&roots::Protection>),
+    options: &Value,
+    item: &Item,
+    executable: &Path,
+    paths: (&Path, &Path, &Path),
+    valid: &(dyn Fn() -> Result<(), String> + Sync),
+    update: &dyn Fn(&str, u64),
+) -> Result<(), String> {
+    let (source, data, output) = paths;
+    let target = destination.0;
+
+    if let Target::Mounted(mount) = target {
+        if mount.apple_ipod() {
+            update("ipod", item.bytes);
+            // An in-flight iPod database commit is allowed to finish before canceling.
+            phemios_transfer::sync_ipod(
+                mount,
+                source,
+                source.parent().ok_or("Cache de transfert invalide.")?,
+                "max",
+                &|| {
+                    confirm_target(destination)?;
+                    item.owner.confirm()
+                },
+            )?;
+            valid()?;
+        } else {
+            copy(
+                executable,
+                source,
+                data,
+                mount.path(),
+                options,
+                &|| {
+                    confirm_target(destination)?;
+                    valid()
+                },
+                update,
+            )?;
+        }
+    } else if let Target::Mtp(target) = target {
+        fs::create_dir_all(output).map_err(|_| "Cache de conversion indisponible.")?;
+        let mut options = options.clone();
+        options["replace"] = false.into();
+        copy(executable, source, data, output, &options, valid, update)?;
+        let files = output_files(output, options["includeExtras"] == true)?;
+        for (relative, path) in files {
+            update("mtp", item.bytes);
+            target.upload(&relative, &path, options["verify"] == true, &valid)?;
+        }
+    }
+    Ok(())
+}
+
 fn copy(
     executable: &Path,
     source: &Path,
@@ -201,7 +279,14 @@ fn copy(
         format!("--data={}", data.display()),
         "--threads=1".into(),
         "--safe-names".into(),
-        "--extras=none".into(),
+        format!(
+            "--extras={}",
+            if options["includeExtras"] == true {
+                "all"
+            } else {
+                "none"
+            }
+        ),
     ];
     if options["format"] != "original" {
         args.push(format!(
@@ -217,7 +302,7 @@ fn copy(
     }
     phemios_transfer::run_engine(executable, &args, valid)
 }
-fn output_files(root: &Path) -> Result<Vec<(PathBuf, PathBuf)>, String> {
+fn output_files(root: &Path, extras: bool) -> Result<Vec<(PathBuf, PathBuf)>, String> {
     fn walk(root: &Path, path: &Path, out: &mut Vec<(PathBuf, PathBuf)>) -> Result<(), String> {
         for entry in fs::read_dir(path).map_err(|_| "Conversion illisible.")? {
             let entry = entry.map_err(|_| "Conversion illisible.")?;
@@ -242,7 +327,7 @@ fn output_files(root: &Path) -> Result<Vec<(PathBuf, PathBuf)>, String> {
     }
     let mut files = Vec::new();
     walk(root, root, &mut files)?;
-    if files.len() != 1 {
+    if files.is_empty() || files.len() > 2049 || (!extras && files.len() != 1) {
         return Err("La conversion n’a pas produit exactement une piste.".into());
     }
     Ok(files)

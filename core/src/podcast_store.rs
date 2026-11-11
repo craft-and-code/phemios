@@ -44,7 +44,13 @@ impl Store {
         validate(imported)?;
         let owner = Self::owner(source, client)?;
         let mut value = self.document(&owner)?;
-        for field in ["feeds", "episodes"] {
+        for field in ["feeds", "episodes", "positions"] {
+            if field == "positions" && imported.get(field).is_none() {
+                continue;
+            }
+            if value.get(field).is_none() {
+                value[field] = json!([]);
+            }
             let incoming = imported[field]
                 .as_array()
                 .ok_or("Données podcasts illisibles.")?;
@@ -55,6 +61,10 @@ impl Store {
                 let exists = held.iter().any(|existing| {
                     if field == "feeds" {
                         existing["url"] == row["url"]
+                    } else if field == "positions" {
+                        existing["podcast"]["url"] == row["podcast"]["url"]
+                            && existing["podcast"]["episodes"][0]["id"]
+                                == row["podcast"]["episodes"][0]["id"]
                     } else {
                         existing["feed"] == row["feed"] && existing["id"] == row["id"]
                     }
@@ -82,7 +92,11 @@ impl Store {
     /// Read only this authenticated source/authority/account; legacy device stores are unrelated.
     pub fn read(&self, source: Source, client: &Client) -> Result<Value, String> {
         let value = self.document(&Self::owner(source, client)?)?;
-        Ok(json!({"feeds":value["feeds"],"episodes":value["episodes"]}))
+        let mut answer = json!({"feeds":value["feeds"],"episodes":value["episodes"]});
+        if let Some(positions) = value.get("positions") {
+            answer["positions"] = positions.clone();
+        }
+        Ok(answer)
     }
     /// Apply one narrow mutation without trusting a webview owner, pathname or full replacement.
     pub fn update(
@@ -96,6 +110,24 @@ impl Store {
         let owner = Self::owner(source, client)?;
         let mut value = self.document(&owner)?;
         match action {
+            "position" => {
+                validate_position(payload)?;
+                if value.get("positions").is_none() {
+                    value["positions"] = json!([]);
+                }
+                let rows = value["positions"]
+                    .as_array_mut()
+                    .ok_or("Positions podcasts illisibles.")?;
+                rows.retain(|row| {
+                    row["podcast"]["url"] != payload["podcast"]["url"]
+                        || row["podcast"]["episodes"][0]["id"]
+                            != payload["podcast"]["episodes"][0]["id"]
+                });
+                rows.push(payload.clone());
+                if rows.len() > 128 {
+                    rows.remove(0);
+                }
+            }
             "save" => {
                 validate_feed(payload)?;
                 let rows = value["feeds"]
@@ -294,7 +326,51 @@ fn validate_feed(value: &Value) -> Result<(), String> {
     }
     Ok(())
 }
+fn validate_position(value: &Value) -> Result<(), String> {
+    validate_feed(&value["podcast"])?;
+    if value["podcast"]["episodes"]
+        .as_array()
+        .is_none_or(|rows| rows.len() != 1)
+    {
+        return Err("Position du podcast invalide.".into());
+    }
+    let position = value["position"]
+        .as_f64()
+        .filter(|n| n.is_finite() && (0.0..=86400.0).contains(n))
+        .ok_or("Position du podcast invalide.")?;
+    let duration = value["duration"]
+        .as_f64()
+        .filter(|n| n.is_finite() && (0.0..=86400.0).contains(n))
+        .ok_or("Durée du podcast invalide.")?;
+    if duration > 0.0 && position > duration {
+        return Err("Position du podcast invalide.".into());
+    }
+    Ok(())
+}
 pub(crate) fn validate(value: &Value) -> Result<(), String> {
+    if let Some(positions) = value.get("positions") {
+        let rows = positions
+            .as_array()
+            .filter(|rows| rows.len() <= 128)
+            .ok_or("Positions podcasts illisibles.")?;
+        let mut seen = std::collections::BTreeSet::new();
+        for row in rows {
+            validate_position(row)?;
+            if !seen.insert((
+                row["podcast"]["url"].as_str(),
+                row["podcast"]["episodes"][0]["id"].as_str(),
+            )) {
+                return Err("Positions podcasts dupliquées.".into());
+            }
+        }
+        if serde_json::to_vec(rows)
+            .map_err(|_| "Positions podcasts illisibles.")?
+            .len()
+            > PART_BYTES
+        {
+            return Err("Limite des positions podcasts atteinte.".into());
+        }
+    }
     let feeds = value["feeds"]
         .as_array()
         .filter(|rows| rows.len() <= 100)

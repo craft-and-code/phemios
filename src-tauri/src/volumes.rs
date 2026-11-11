@@ -30,7 +30,8 @@ pub(crate) async fn players_discover(
                 Ok(target) => target,
                 Err(error) => { warnings.push(error); continue; },
             };
-            let id = format!("mount:{}", transfer.serial.fetch_add(1, Ordering::Relaxed));
+            let id = crate::transfer_folder::retained_id(&transfer, &target)?
+                .unwrap_or_else(|| format!("mount:{}", transfer.serial.fetch_add(1, Ordering::Relaxed)));
             let mut row = volume.json();
             row["id"] = id.clone().into();
             row["adapter"] = if target.apple_ipod() { "ipod" } else { "mounted" }.into();

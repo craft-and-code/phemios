@@ -154,6 +154,50 @@ pub fn download(
     )
 }
 
+/// Stream one pinned companion into a new file in the host's private staging tree.
+/// The destination must already have a trusted parent; existing files are never replaced.
+pub fn download_exact(
+    client: &Client,
+    id: &str,
+    revision: &str,
+    size: u64,
+    path: &Path,
+    current: &dyn Fn() -> Result<(), String>,
+) -> Result<(), String> {
+    let first = fetch(client, id, 0, Some(revision), current)?;
+    if first.size != size {
+        return Err("Le fichier associé a changé. Recréez l’aperçu.".into());
+    }
+    let mut reader = Stream {
+        client,
+        id,
+        current,
+        bytes: Cursor::new(first.bytes),
+        next: first.next_offset,
+        revision: first.revision,
+        name: first.name,
+        size: first.size,
+    };
+    let mut output = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(|e| e.to_string())?;
+    let result = (|| {
+        let copied = io::copy(&mut reader, &mut output).map_err(|e| e.to_string())?;
+        if copied != size {
+            return Err("Fichier associé incomplet.".into());
+        }
+        current()?;
+        output.sync_all().map_err(|e| e.to_string())
+    })();
+    drop(output);
+    if result.is_err() {
+        let _ = std::fs::remove_file(path);
+    }
+    result
+}
+
 #[cfg(test)]
 #[path = "folder_download_tests.rs"]
 mod tests;

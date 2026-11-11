@@ -73,6 +73,26 @@ fn audio_diagnostics_read_the_shared_profile_document_and_strip_panic_paths() {
 }
 
 #[test]
+fn queue_diagnostics_keep_only_bounded_consumed_index_repeat_and_length() {
+    let event = playback(&json!({
+        "status":"playing", "repeat":"all", "index":1,
+        "queue":[0,1], "reference":"private-track", "tracks":["private-a","private-b"]
+    }));
+    assert_eq!(event["index"], 1);
+    assert_eq!(event["repeat"], "all");
+    assert_eq!(event["queue_length"], 2);
+    assert!(!event.to_string().contains("private"));
+    assert_eq!(
+        clean_entry(&json!({"at":1,"event":event})).unwrap()["event"],
+        event
+    );
+    let invalid = playback(&json!({"index":4096,"repeat":"private","queue_length":"private"}));
+    assert!(invalid["index"].is_null());
+    assert!(invalid["queue_length"].is_null());
+    assert_eq!(invalid["repeat"], "other");
+}
+
+#[test]
 fn javascript_faults_keep_a_source_location_without_the_page_or_exception_payload() {
     let fault = frontend(
         "TypeError",

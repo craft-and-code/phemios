@@ -9,10 +9,23 @@ pub(super) fn request_failure(
     detail: Option<&Value>,
 ) -> String {
     let code = detail.and_then(|v| v["error"]["code"].as_str());
+    if method == "POST" && path == "/api/me/v1/search/editor" && code == Some("invalid_query") {
+        return match detail.and_then(|value| value["error"]["message"].as_str()) {
+            Some("Missing numeric value." | "a field needs something after the colon") => "Une condition ne contient pas de valeur. Complétez les champs avant de lancer la recherche.",
+            Some("Unknown visual field." | "Unknown visual rule field.") => "Un champ de cette règle n’est pas pris en charge par ce moteur. Mettez à jour puis redémarrez Aède.",
+            Some("The condition cannot be represented without changing its meaning.") => "La comparaison choisie ne correspond pas au champ. Sélectionnez de nouveau le champ et sa comparaison.",
+            _ => "Aède n’a pas pu valider la règle graphique. Vérifiez les champs, les comparaisons et les valeurs ; aucune collection n’a été modifiée.",
+        }.into();
+    }
+    if method == "POST" && path == "/api/me/v1/exports/plan" && code == Some("store_busy") {
+        return "Aède enregistre encore des données. La préparation de la copie n’a pas pu aboutir ; aucun fichier n’a été copié. Réessayez après la fin de l’opération en cours.".into();
+    }
     match code {
         Some("reattachment_refused") => return "Réassociation refusée : vérifiez la destination. Elle doit correspondre au même type d’élément et ne pas contenir de données personnelles incompatibles.".into(),
         Some("reattachment_changed") => return "Les données ont changé. Prévisualisez de nouveau la réassociation avant de confirmer.".into(),
         Some("reattachment_filtered") => return "La réassociation n’est pas disponible avec un filtrage parental des artistes.".into(),
+        Some("analysis_archive_scope") => return "Ce rapport ne peut pas être copié pour cet album. Vérifiez que ses fichiers correspondent aux albums du même dossier d’artiste.".into(),
+        Some("analysis_archive_failed") => return "Impossible de copier le rapport dans le dossier musical. Vérifiez les droits d’accès et les fichiers déjà présents.".into(),
         Some("music_group_changed") => return "La liste musicale a changé. Rechargez sa première page.".into(),
         _ => {},
     }

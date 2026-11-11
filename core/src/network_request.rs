@@ -11,7 +11,7 @@ impl Client {
     ) -> Result<Value, String> {
         self.request_admitted(method, path, query, body, || Ok(()))
     }
-    /// Check admission before/after every HTTP attempt; GET and empty idempotent trophy refresh may retry busy responses.
+    /// Check admission before/after every HTTP attempt; GET, read-only copy plans and empty idempotent trophy refresh may retry busy responses.
     /// Mutation bodies, bounded diagnostics and the original authority remain unchanged.
     pub fn request_admitted(
         &self,
@@ -51,11 +51,12 @@ impl Client {
         if !allowed(method, path) {
             return Err("Opération native non prise en charge.".into());
         }
-        let retry_refresh = method == "POST"
-            && path == "/api/me/v1/achievements"
-            && body
-                .and_then(Value::as_object)
-                .is_some_and(|v| v.is_empty());
+        let retry_read = method == "POST"
+            && (path == "/api/me/v1/exports/plan"
+                || (path == "/api/me/v1/achievements"
+                    && body
+                        .and_then(Value::as_object)
+                        .is_some_and(|v| v.is_empty())));
         let started = Instant::now();
         let url = format!("{}{}", self.server, path);
         let response = if method == "GET" {
@@ -140,7 +141,7 @@ impl Client {
                 }
                 let attempt = Instant::now();
                 let response = request.send(data.as_bytes());
-                if retry_refresh {
+                if retry_read {
                     crate::diagnostics::http(
                         method,
                         path,
@@ -151,14 +152,14 @@ impl Client {
                 }
                 response.map_err(|_| "Impossible de joindre Aède.".to_string())
             };
-            // Empty trophy refresh is monotonic/idempotent. Other mutations are never replayed.
-            if retry_refresh {
+            // Copy plans are read-only and empty trophy refresh is idempotent. Mutations are never replayed.
+            if retry_read {
                 read_response(send, &current)
             } else {
                 send()
             }
         };
-        if method != "GET" && !retry_refresh {
+        if method != "GET" && !retry_read {
             crate::diagnostics::http(
                 method,
                 path,

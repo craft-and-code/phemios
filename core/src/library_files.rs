@@ -83,6 +83,12 @@ pub fn request(
 }
 /// Use fixed OS helpers with a validated literal path, never a webview command or URL.
 pub fn handoff(path: &Path, reveal: bool) -> Result<(), String> {
+    crate::external_links::handoff(
+        system_command(path, reveal)?,
+        "Ouverture système impossible.",
+    )
+}
+fn system_command(path: &Path, reveal: bool) -> Result<std::process::Command, String> {
     let meta = fs::symlink_metadata(path).map_err(|_| "Fichier local indisponible.")?;
     if meta.file_type().is_symlink() {
         return Err("Le fichier local a changé.".into());
@@ -128,7 +134,7 @@ pub fn handoff(path: &Path, reveal: bool) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     let command = {
         let mut c = std::process::Command::new("/usr/bin/open");
-        if reveal {
+        if reveal && meta.is_file() {
             c.arg("-R");
         }
         c.arg("--").arg(path);
@@ -148,7 +154,7 @@ pub fn handoff(path: &Path, reveal: bool) -> Result<(), String> {
     let command = {
         let system = std::env::var_os("SystemRoot").ok_or("Explorateur système indisponible.")?;
         let mut c = std::process::Command::new(PathBuf::from(system).join("explorer.exe"));
-        if reveal {
+        if reveal && meta.is_file() {
             c.arg(format!("/select,{}", path.display()));
         } else {
             c.arg(path);
@@ -158,7 +164,7 @@ pub fn handoff(path: &Path, reveal: bool) -> Result<(), String> {
     #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
     return Err("Ouverture système indisponible.".into());
     #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
-    crate::external_links::handoff(command, "Ouverture système impossible.")
+    Ok(command)
 }
 #[cfg(test)]
 #[path = "library_files_tests.rs"]

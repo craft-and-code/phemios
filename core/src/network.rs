@@ -18,6 +18,8 @@ const JSON_LIMIT: u64 = 16 * 1024 * 1024;
 #[derive(Clone)]
 pub struct Client {
     album_dsp: bool,
+    native_album_normalization: bool,
+    native_album_normalization_reuse: bool,
     agent: ureq::Agent,
     server: String,
     token: String,
@@ -164,6 +166,14 @@ impl Client {
             return Err("Compte Aède invalide.".into());
         }
         Ok(Self {
+            native_album_normalization_reuse: match answer.get("native_album_normalization_reuse") {
+                None => false,
+                Some(value) => value.as_bool().ok_or("Capacités audio Aède invalides.")?,
+            },
+            native_album_normalization: match answer.get("native_album_normalization") {
+                None => false,
+                Some(value) => value.as_bool().ok_or("Capacités audio Aède invalides.")?,
+            },
             album_dsp: match answer.get("album_dsp_profiles") {
                 None => false,
                 Some(value) => value.as_bool().ok_or("Capacités audio Aède invalides.")?,
@@ -178,6 +188,12 @@ impl Client {
     }
     pub(crate) fn album_dsp_supported(&self) -> bool {
         self.album_dsp
+    }
+    pub(crate) fn native_album_normalization_supported(&self) -> bool {
+        self.native_album_normalization
+    }
+    pub(crate) fn native_album_normalization_reuse_supported(&self) -> bool {
+        self.native_album_normalization_reuse
     }
     /// Compare native session identity without exposing its bearer credential.
     pub fn same_session(&self, other: &Self) -> bool {
@@ -384,6 +400,7 @@ fn allowed(method: &str, path: &str) -> bool {
                 path,
                 "/api/auth/v1/session"
                     | "/api/v1/status"
+                    | "/api/admin/v1/analysis/import"
                     | "/api/v1/library"
                     | "/api/v1/roots"
                     | "/api/admin/v1/accounts"
@@ -422,6 +439,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/me/v1/missing"
                     | "/api/me/v1/parental"
                     | "/api/me/v1/annotation"
+                    | "/api/me/v1/preferred-edition"
                     | "/api/me/v1/reattachments"
                     | "/api/me/v1/relation-annotations"
                     | "/api/me/v1/annotations"
@@ -456,6 +474,7 @@ fn allowed(method: &str, path: &str) -> bool {
                 || matches!(
                     path,
                     "/api/me/v1/annotation"
+                        | "/api/me/v1/preferred-edition"
                         | "/api/admin/v1/artist-display"
                         | "/api/me/v1/relation-annotations"
                         | "/api/me/v1/moods"

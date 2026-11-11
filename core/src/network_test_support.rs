@@ -2,6 +2,8 @@
 pub(crate) fn client(server: String) -> super::Client {
     super::Client {
         album_dsp: false,
+        native_album_normalization: false,
+        native_album_normalization_reuse: false,
         playback_tls: None,
         artwork_parental: Default::default(),
         agent: super::agent(),
@@ -9,6 +11,18 @@ pub(crate) fn client(server: String) -> super::Client {
         token: "fictional".into(),
         account: serde_json::json!({"role":"user"}),
     }
+}
+
+pub(crate) fn native_album_client(server: String) -> super::Client {
+    let mut client = client(server);
+    client.native_album_normalization = true;
+    client
+}
+
+pub(crate) fn native_album_reuse_client(server: String) -> super::Client {
+    let mut client = native_album_client(server);
+    client.native_album_normalization_reuse = true;
+    client
 }
 
 /// Finite isolated replies fail with a bounded timeout instead of hanging after an omitted read.

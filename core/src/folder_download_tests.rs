@@ -98,3 +98,63 @@ fn retired_publication_authority_never_leaves_a_completed_or_partial_file() {
     assert!(result.is_err());
     assert_eq!(std::fs::read_dir(&f.0).unwrap().count(), 0);
 }
+
+#[test]
+fn pinned_companion_streams_refuse_changed_sizes_revisions_and_existing_files() {
+    let f = Fixture::new();
+    let output = f.0.join("rip.log");
+    let (server, worker) = crate::network::test_support::replies(vec![
+        ("/api/me/v1/folders/content", chunk(0, &[1, 2], Some(2), 4)),
+        ("/api/me/v1/folders/content", chunk(2, &[3, 4], None, 4)),
+    ]);
+    download_exact(
+        &crate::network::test_support::client(server),
+        "file",
+        &"a".repeat(32),
+        4,
+        &output,
+        &|| Ok(()),
+    )
+    .unwrap();
+    worker.join().unwrap();
+    assert_eq!(std::fs::read(&output).unwrap(), [1, 2, 3, 4]);
+    for (size, revision) in [(5, "a"), (4, "b"), (4, "a")] {
+        let (server, worker) = crate::network::test_support::replies(vec![(
+            "/api/me/v1/folders/content",
+            chunk(0, &[1, 2, 3, 4], None, 4),
+        )]);
+        assert!(
+            download_exact(
+                &crate::network::test_support::client(server),
+                "file",
+                &revision.repeat(32),
+                size,
+                &output,
+                &|| Ok(())
+            )
+            .is_err()
+        );
+        worker.join().unwrap();
+        assert_eq!(std::fs::read(&output).unwrap(), [1, 2, 3, 4]);
+    }
+    std::fs::remove_file(&output).unwrap();
+    let mut changed = chunk(2, &[3, 4], None, 4);
+    changed["revision"] = json!("b".repeat(32));
+    let (server, worker) = crate::network::test_support::replies(vec![
+        ("/api/me/v1/folders/content", chunk(0, &[1, 2], Some(2), 4)),
+        ("/api/me/v1/folders/content", changed),
+    ]);
+    assert!(
+        download_exact(
+            &crate::network::test_support::client(server),
+            "file",
+            &"a".repeat(32),
+            4,
+            &output,
+            &|| Ok(())
+        )
+        .is_err()
+    );
+    worker.join().unwrap();
+    assert!(!output.exists());
+}
