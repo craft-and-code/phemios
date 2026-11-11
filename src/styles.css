@@ -21,6 +21,7 @@
 @import "./styles/library.css";
 @import "./styles/notes.css";
 @import "./styles/statistics.css";
+@import "./styles/doctor-overview.css";
 @import "./styles/radio.css";
 
 :root {
@@ -517,6 +518,10 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
 }
 .scene-controls button[aria-pressed="true"] {
   color: var(--accent);
+}
+.scene-controls .icon-button:disabled {
+  color: var(--muted);
+  opacity: 0.5;
 }
 /* An inset keyboard cue remains visible within the narrow scrollable overlay. */
 .scene-controls .icon-button:focus-visible {

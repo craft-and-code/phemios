@@ -29,7 +29,7 @@ const loved = (reference: string): Annotation => ({
   note: null,
   tags: [],
 });
-it("combines favourite albums and the discography of favourite principal artists once", () => {
+it("selects direct album hearts once while retaining artist hearts independently", () => {
   expect(
     favouriteAlbums(albums, {
       "artist:a": loved("artist:a"),
@@ -60,4 +60,8 @@ it("asks Aède for directly loved tracks and keeps search text literal", async (
   expect(favouriteTrackExpression("Live OR loved:false")).toBe(
     'track.loved:true "Live OR loved:false"',
   );
+});
+
+it("does not expand an artist heart to albums without their own heart", () => {
+  expect(favouriteAlbums(albums, { "artist:a": loved("artist:a") })).toEqual([]);
 });

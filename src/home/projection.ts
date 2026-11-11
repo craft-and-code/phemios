@@ -62,8 +62,8 @@ export function homeDataFromStatistics(stats: HomeStatistics): HomeDashboardData
     "Albums favoris",
     "Artistes favoris",
     "Titres favoris",
-    "Éléments notés",
-    "Éléments avec une note personnelle",
+    "Évaluations directes",
+    "Notes personnelles",
     "Étiquettes personnelles distinctes",
     "Listes de lecture",
     "Collections",
@@ -76,6 +76,15 @@ export function homeDataFromStatistics(stats: HomeStatistics): HomeDashboardData
     label: t(summaryLabels[i]!),
     value: numberLabel(stats.personal_summary[key]),
   }));
+  if (stats.personal_summary.favourites !== undefined)
+    summary.unshift({ label: t("Favoris"), value: numberLabel(stats.personal_summary.favourites) });
+  if (stats.personal_summary.average_rating != null) {
+    const ratedAt = summary.findIndex((row) => row.label === t("Évaluations directes"));
+    summary.splice(ratedAt + 1, 0, {
+      label: t("Note moyenne :"),
+      value: `${stats.personal_summary.average_rating.toLocaleString(locale(), { maximumFractionDigits: 2 })} / 5`,
+    });
+  }
   const lastDate = dateLabel(stats.last_album?.last_played_at ?? null);
   const missingLifetime = t("La durée complète depuis la création du compte est inconnue.");
   const incompleteWeek = stats.daily.some(

@@ -231,48 +231,14 @@
   margin: 0;
 }
 
-.doctor-overview,
-.doctor-overview-card,
 .doctor-report-heading {
   display: grid;
   gap: 12px;
+  margin-bottom: 20px;
 }
-.doctor-overview-card {
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-}
-.doctor-overview :is(h1, h2, p, dl),
 .doctor-report-heading :is(h1, .back) {
   margin: 0;
 }
-.doctor-report-heading {
-  margin-bottom: 20px;
-}
-.doctor-overview-card p {
-  color: var(--muted);
-}
-.doctor-overview-card dl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-}
-.doctor-overview-card dl > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-}
-.doctor-overview-card dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-.doctor-overview-card > a,
 .doctor-report-heading > a {
   justify-self: start;
-}
-.doctor-overview-card > a {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }

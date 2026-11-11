@@ -182,3 +182,27 @@ it("retains an editable collection across route disposal, restores its draft and
     });
   });
 });
+
+it("keeps visual search bound to its engine and retires it when the account changes", async () => {
+  await createRoot(async (dispose) => {
+    const [scope, setScope] = createSignal("alice"),
+      state = createRetainedSearch(scope);
+    await Promise.resolve();
+    const owner = {} as import("./server").AccountSession;
+    const projection = {
+      expression: '""',
+      document: { version: 1 as const, root: { kind: "all" as const } },
+      fields: [],
+      browse_views: [],
+    };
+    state.startVisual(projection, "local", owner);
+    expect(state.collection()).toBeUndefined();
+    expect(state.visualScope()).toEqual({ source: "local", owner });
+    state.setRule({ kind: "term", field: "genre", operator: "contains", value: "Rock" });
+    expect(state.projection()?.document.root).toMatchObject({ value: "Rock" });
+    setScope("bob");
+    expect(state.visualScope()).toBeUndefined();
+    expect(state.projection()).toBeUndefined();
+    dispose();
+  });
+});

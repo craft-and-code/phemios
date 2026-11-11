@@ -194,6 +194,17 @@ export function TrackPage(props: {
                   <dt>{t("Durée")}</dt>
                   <dd>{trackDuration(row().duration_ms)}</dd>
                 </div>
+                <Show when={row().audio_features?.tempo_bpm != null}>
+                  <div>
+                    <dt>{t("Tempo estimé")}</dt>
+                    <dd>
+                      {row().audio_features!.tempo_bpm!.toLocaleString(undefined, {
+                        maximumFractionDigits: 1,
+                      })}{" "}
+                      BPM
+                    </dd>
+                  </div>
+                </Show>
                 <div>
                   <dt>{t("Fréquence")}</dt>
                   <dd>{format(row().properties.sample_rate, "Hz")}</dd>

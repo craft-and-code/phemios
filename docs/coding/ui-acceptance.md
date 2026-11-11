@@ -12,6 +12,8 @@ Hide optional informational sections and fields when their data is absent. Keep 
 
 When an action already shows progress inside its own button, refreshing confirmed content in the same view should leave that content in place without adding a second loader. Reserve the content loader for the first read.
 
+Unavailable controls use a neutral disabled appearance even when their retained selection remains active. Restore the selected appearance when the control becomes available again.
+
 For a reported regression, add a focused Storybook check of the observable contract: rendered centres/edges, containment, clickable bounds or state transitions. Reproduce the failure before the fix when feasible. Check the affected normal and narrow layouts, with relevant selected/unselected, hover/focus, disabled/pending and long-label states. Preserve the shared control conventions; do not widen the task into a redesign.
 
 Visually inspect the accepted browser state and retain a screenshot. Passing types, lint or a static Storybook build is not execution of its interaction scenarios. Report browser, source and native acceptance separately, and respect any request not to rebuild Apps. The optional local `$phemios-ui-review` skill follows this repository contract; the rules remain available to other agents here without that skill.
@@ -52,3 +54,15 @@ Search fields share browser-completion/correction policy, including standalone f
 Native textareas resize vertically and keep at least one full line plus padding/borders visible; initial multi-line document sizes must not become a larger resize minimum. Credit correction disclosures share one header with a right-aligned refresh action, independent of stylesheet import order. Refresh does not toggle the disclosure; manual deletion remains explicit and provider exclusions reversible.
 
 Collapsed correction disclosures must match neighbouring disclosure height. Hidden Refresh controls must leave no layout footprint; opened controls keep their normal hit area and vertical alignment. `Settings/LibraryTools/CompactCreditDisclosure` measures both states.
+
+## Media/search follow-up, 2026-11-09
+
+The actual component stories pass at 1280 and 390 CSS pixels: empty manual collection, advanced include/exclude selection, radio inspection/independent queue append, station detail and local share-card preparation. The empty selector footer originally exceeded its panel by 34 px; restricting the playback-only height limit corrects both widths. New stories use fictional entities, passive synthetic artwork and local logo bytes, without accounts or provider requests. Accepted PNGs are retained under the local test workspace `phemios-medias-2026-11-09`. These observations establish presentation behavior, not native/provider or physical audio acceptance.
+
+## Form and radio feedback review, 2026-11-09
+
+The advanced-selection story now includes the real enclosing form. Before correction, choosing two rows produced two unintended submissions; afterward it produces zero while Include/Exclude still change the rule. The radio-detail failure story first reproduces a missing alert, then verifies the retained station error. Both pass at 1280 and 390 CSS pixels. Accepted screenshots and the separate software DSP throughput fixture remain in the local test workspace. No physical output was opened and no App was rebuilt.
+
+Review scenarios cover Media/ShareNowPlaying (PNG preparation and local browser-sharing callbacks), Media/PlaybackDsp (global reset/status), Media/PlaybackVisualControls/GlobalSettings (no saved-album dot), Data/PlayersContent/SelectedFolder (Remove → Reveal → Select geometry), Collections/EmptyEditor/Manual (equal-height picker/content columns) and Data/QueueSearch/RadioGutter (separate radio scrollbar clearance). These browser fixtures do not constitute installed-host or public social-post acceptance.
+
+The DSP reset belongs to the top-right playback toolbar and shares its control centre. Default global settings alone do not light the DSP dot; modified global settings and a retained album correction do. In Playback, wheel input under the scene controls must leave the page and toolbar fixed. The DSP content panel provides its own scroll area. A manually granted transfer folder is immediately selected, so it has no redundant Select button. Radio composer rows reserve their own right gutter, including when embedded in a manual collection editor. Share-card branding aligns with the cover bottom at the lower right. Cloud hosting requires a separate explicit action; fixture success must not be reported as a live provider upload.

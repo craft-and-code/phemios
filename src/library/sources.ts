@@ -27,3 +27,15 @@ export function effectiveSource(
         ? retained[0]!
         : selected;
 }
+
+/** Unwrap only this client's source qualifier at the typed rule boundary. */
+export function engineReference(reference: string, source: SourceId): string {
+  const colon = reference.indexOf(":");
+  const key = reference.slice(colon + 1);
+  if (key.startsWith("@phemios/")) {
+    const prefix = `@phemios/${source}/`;
+    if (!key.startsWith(prefix)) throw Error(t("Origines incompatibles."));
+    return reference.slice(0, colon + 1) + key.slice(prefix.length);
+  }
+  return reference;
+}

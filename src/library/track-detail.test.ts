@@ -152,3 +152,28 @@ it("keeps the exact local artist route separate from the official source link", 
   );
   expect(creditSourceLink("artist", "../not-an-identity")).toBeUndefined();
 });
+
+it("preserves optional estimated tempo and refuses incoherent or invalid audio features", () => {
+  const features = { profile: 1, tempo_bpm: 120, periodicity: 0.8 };
+  expect(
+    parseTrackDetail({ ...row, audio_features: features }, row.reference).audio_features,
+  ).toEqual(features);
+  expect(parseTrackDetail(row, row.reference).audio_features).toBeUndefined();
+  expect(
+    parseTrackDetail(
+      { ...row, audio_features: { ...features, tempo_bpm: null, periodicity: null } },
+      row.reference,
+    ).audio_features?.tempo_bpm,
+  ).toBeNull();
+  for (const invalid of [
+    null,
+    {},
+    { ...features, tempo_bpm: 221 },
+    { ...features, tempo_bpm: NaN },
+    { ...features, periodicity: -1 },
+    { ...features, tempo_bpm: null },
+    { ...features, profile: 0 },
+  ]) {
+    expect(() => parseTrackDetail({ ...row, audio_features: invalid }, row.reference)).toThrow();
+  }
+});

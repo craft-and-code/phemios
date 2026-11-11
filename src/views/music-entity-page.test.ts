@@ -9,6 +9,7 @@ const held = vi.hoisted(() => ({
   policy: (): string => "",
   available: (): boolean => true,
   request: vi.fn(),
+  albums: [] as { reference: string; title: string }[],
 }));
 vi.mock("solid-js/web", async (original) => ({
   ...(await original<typeof import("solid-js/web")>()),
@@ -22,6 +23,7 @@ vi.mock("../library/context", () => {
   return {
     useLibrary: () => ({
       sessionFor: () => session,
+      albums: () => held.albums,
       parental: { viewScope: () => held.policy(), available: () => held.available() },
     }),
   };
@@ -113,6 +115,8 @@ it("loads the opening track's credits and refuses tracks from another recording"
   const reference = "recording:@phemios/local/session";
   const first = "track:@phemios/local/first",
     second = "track:@phemios/local/second";
+  const album = { reference: "release:@phemios/local/second-edition", title: "Second edition" };
+  held.albums = [album];
   const [track, setTrack] = createSignal(second);
   held.policy = () => "";
   held.available = () => true;
@@ -137,7 +141,7 @@ it("loads the opening track's credits and refuses tracks from another recording"
     return {
       reference: query.ref,
       title: "Session",
-      release: null,
+      release: album.reference,
       recording: query.ref === second ? reference : "recording:@phemios/local/other",
       duration_ms: null,
       disc_no: null,
@@ -180,9 +184,11 @@ it("loads the opening track's credits and refuses tracks from another recording"
   try {
     await vi.waitFor(() => expect(held.view?.recordingCredits?.credits[0]?.name).toBe("Camille"));
     expect(held.view?.recordingCredits?.reference).toBe(second);
+    expect(held.view?.recordingAlbum).toEqual(album);
     setTrack(first);
     await vi.waitFor(() => {
       expect(held.view?.recordingCredits).toBeUndefined();
+      expect(held.view?.recordingAlbum).toBeUndefined();
       expect(held.view?.recordingCreditError).toBeTruthy();
     });
   } finally {

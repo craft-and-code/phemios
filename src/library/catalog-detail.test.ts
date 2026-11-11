@@ -77,3 +77,31 @@ it("retires pending detail admission on logout even when the same account object
     dispose();
   }
 });
+
+it("keeps one read for unchanged references across playback presentation ticks", async () => {
+  const [presentation, setPresentation] = createSignal({ reference: "release:one", tick: 0 });
+  const request = vi.fn().mockResolvedValue("confirmed annotation");
+  let dispose!: () => void;
+  const detail = createRoot((end) => {
+    dispose = end;
+    return createCatalogDetail(
+      () => presentation().reference,
+      () => first,
+      request,
+    );
+  });
+  try {
+    await settle();
+    for (let tick = 1; tick <= 12; tick++) {
+      setPresentation({ reference: "release:one", tick });
+      await settle();
+    }
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(detail.current()).toBe("confirmed annotation");
+    setPresentation({ reference: "release:two", tick: 13 });
+    await settle();
+    expect(request).toHaveBeenCalledTimes(2);
+  } finally {
+    dispose();
+  }
+});

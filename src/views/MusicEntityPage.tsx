@@ -111,6 +111,12 @@ export function MusicEntityPage(props: {
       return detail;
     },
   );
+  const recordingAlbum = createMemo(() => {
+    const release = credits.current()?.release;
+    return release && referenceSource(release) === referenceSource(props.reference)
+      ? library.albums().find((album) => album.reference === release)
+      : undefined;
+  });
   return (
     <>
       <Show when={!owner()}>
@@ -161,6 +167,7 @@ export function MusicEntityPage(props: {
                 throw new Error(t("Page musicale Aède invalide."));
               return page;
             }}
+            recordingAlbum={recordingAlbum()}
             recordingCredits={credits.current()}
             recordingCreditsLoading={credits.loading()}
             recordingCreditError={credits.error()}

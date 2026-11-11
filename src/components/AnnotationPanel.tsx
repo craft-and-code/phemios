@@ -39,7 +39,8 @@ export function AnnotationPanel(props: {
     [savedNote, setSavedNote] = createSignal(""),
     [savedTags, setSavedTags] = createSignal<string[]>([]),
     [message, setMessage] = createSignal(""),
-    [failure, setFailure] = createSignal("");
+    [failure, setFailure] = createSignal(""),
+    [quickFeedback, setQuickFeedback] = createSignal({ message: "", failed: false });
   let readTags = () => tags(),
     readNote = () => note(),
     disposed = false,
@@ -86,6 +87,7 @@ export function AnnotationPanel(props: {
       setSavedTags([]);
       setMessage("");
       setFailure("");
+      setQuickFeedback({ message: "", failed: false });
       setPending(0);
       setSavingNotes(false);
       setPendingTag(false);
@@ -122,13 +124,13 @@ export function AnnotationPanel(props: {
   async function quickSave(field: "rating" | "loved", value: number | boolean | null) {
     const held = writer(),
       revision = ++revisions[field];
-    setMessage("");
-    setFailure("");
+    setQuickFeedback({ message: "", failed: false });
     try {
-      await held.write({ [field]: value } as AnnotationPatch);
-      if (current(held))
-        setMessage(
-          t(
+      const saved = await held.write({ [field]: value } as AnnotationPatch);
+      if (saved !== undefined && current(held))
+        setQuickFeedback({
+          failed: false,
+          message: t(
             "Étoiles et favori de {0} enregistrés dans Aède.",
             props.kind === "label"
               ? t("ce label")
@@ -138,7 +140,7 @@ export function AnnotationPanel(props: {
                   ? t("ce titre")
                   : t("cet album"),
           ),
-        );
+        });
     } catch (error) {
       if (!current(held)) return;
       if (revision === revisions[field]) {
@@ -146,7 +148,10 @@ export function AnnotationPanel(props: {
         if (field === "rating") setRating(saved?.rating ?? null);
         else setFavourite(saved?.loved ?? false);
       }
-      setFailure(error instanceof Error ? error.message : t("Enregistrement impossible."));
+      setQuickFeedback({
+        failed: true,
+        message: error instanceof Error ? error.message : t("Enregistrement impossible."),
+      });
     }
   }
   const saveTags = createAnnotationTagWriter({
@@ -363,13 +368,22 @@ export function AnnotationPanel(props: {
         <Feedback error persistent message={library.tagPreferences.error()} />
       </Show>
       <Show
-        when={pending() || dirty()}
+        when={savingNotes() || dirty()}
         fallback={<Feedback message={message()} onClose={() => setMessage("")} />}
       >
         <p role="status">
-          {pending() ? t("Enregistrement dans Aède…") : t("Notes et étiquettes non enregistrées.")}
+          {savingNotes()
+            ? t("Enregistrement dans Aède…")
+            : t("Notes et étiquettes non enregistrées.")}
         </p>
       </Show>
+      <Feedback
+        class="annotation-feedback"
+        message={quickFeedback().message}
+        error={quickFeedback().failed}
+        persistent={quickFeedback().failed}
+        onClose={() => setQuickFeedback({ message: "", failed: false })}
+      />
       <Show when={failure()}>
         <Feedback error persistent message={failure()} />
         <p class="muted">{t("Les notes en cours sont conservées.")}</p>

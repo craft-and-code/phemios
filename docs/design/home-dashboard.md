@@ -81,3 +81,9 @@ Current weather preserves Open-Meteo's location-local `is_day` value separately 
 A same-authority/account/parental-scope refresh (using the existing stable managed-local identity rather than its ephemeral loopback port) keeps already published artwork only for assets still advertised by the new catalogue. The replacement is decoded before its object URL is published and the preceding URL is revoked. Failed refreshes retain the preceding image. Removed assets, account/authority changes and parental-policy invalidation still clear their URLs immediately; retired requests cannot publish. The existing single-worker warm queue and visible-cover priority remain shared across views. Provider regressions exercise both Local and Server refresh with delayed acquisition and image decoding.
 
 The compact Listen later loading state fills the area below its title and centres the spinner there. Its loading sentence stays available to assistive technology without shifting the visual centre. Ready/empty/error states retain their normal visible content; the widget height is unchanged.
+
+## Direct personal totals
+
+My collection uses Aède’s direct `favourites` count across annotated entities, distinct from `favourite_albums` inherited through a principal artist. It also displays `average_rating` for rated entities and labels the note count “Notes personnelles”. Older engines omit unavailable additive figures. The separate Statistics page and its export contain library facts, without the former personal-annotations block or in-memory annotation diagnostic.
+
+Direct ratings use the account's own `rated_items` count and `average_rating`, presented as “Évaluations directes” immediately followed by “Note moyenne”. Notes/Favourites show only the explicitly annotated artists, albums and tracks; artist ratings and hearts do not expand onto their discography.

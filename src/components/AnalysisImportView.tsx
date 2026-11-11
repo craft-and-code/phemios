@@ -7,6 +7,8 @@ export function AnalysisImportView(
   props: {
     select?: (() => Promise<string | null>) | undefined;
     label?: string;
+    title?: string | undefined;
+    disabled?: boolean | undefined;
     onError: (message: string) => void;
   } & (
     | { onImport: (files: unknown[], document: string) => void | Promise<void> }
@@ -20,7 +22,7 @@ export function AnalysisImportView(
     disposed = true;
   });
   async function load(read: () => Promise<string | null>) {
-    if (busy()) return;
+    if (busy() || props.disabled) return;
     setBusy(true);
     try {
       const document = await read();
@@ -40,7 +42,9 @@ export function AnalysisImportView(
     <>
       <ActionButton
         icon="upload"
+        title={props.title}
         busy={busy()}
+        disabled={props.disabled ?? false}
         onClick={() => {
           if (props.select) void load(props.select);
           else input.click();
@@ -55,6 +59,7 @@ export function AnalysisImportView(
         type="file"
         accept=".json,application/json"
         hidden
+        disabled={props.disabled ?? false}
         aria-label={t("Rapport JSON FlacCompagnon")}
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];

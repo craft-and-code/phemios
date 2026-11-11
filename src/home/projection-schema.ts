@@ -199,9 +199,24 @@ export function parseHomeStatistics(raw: unknown, source: SourceId): HomeStatist
       : {}),
     completed_albums: completed,
     daily,
-    personal_summary: Object.fromEntries(
-      summaryKeys.map((key) => [key, integer(summary[key])]),
-    ) as HomeStatistics["personal_summary"],
+    personal_summary: {
+      ...(Object.fromEntries(summaryKeys.map((key) => [key, integer(summary[key])])) as Record<
+        (typeof summaryKeys)[number],
+        number
+      >),
+      ...(summary.favourites === undefined ? {} : { favourites: integer(summary.favourites) }),
+      ...(summary.average_rating === undefined
+        ? {}
+        : {
+            average_rating:
+              summary.average_rating === null
+                ? null
+                : typeof summary.average_rating === "number" &&
+                    Number.isFinite(summary.average_rating)
+                  ? summary.average_rating
+                  : invalid(),
+          }),
+    },
     external: {
       radios: externalRows(external.radios),
       podcasts: externalRows(external.podcasts),
@@ -209,6 +224,8 @@ export function parseHomeStatistics(raw: unknown, source: SourceId): HomeStatist
     },
   };
   if (
+    (parsed.personal_summary.average_rating != null &&
+      (parsed.personal_summary.average_rating < 1 || parsed.personal_summary.average_rating > 5)) ||
     Math.abs(parsed.timezone_offset_minutes) > 840 ||
     parsed.coverage.completed_album_count < completed.length ||
     parsed.personal_summary.completed_albums !== parsed.coverage.completed_album_count ||

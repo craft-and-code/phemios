@@ -54,7 +54,7 @@ export function DoctorPage(props: {
       ),
   );
   return (
-    <section class="page result-page doctor-page">
+    <section class="page result-page doctor-page" classList={{ "doctor-index": !props.report }}>
       <Show when={props.report} fallback={<DoctorOverview />}>
         {(reportName) => (
           <header class="doctor-report-heading">

@@ -49,6 +49,7 @@ const fields: Record<string, string> = {
   lyrics: "Paroles",
   bitrate: "Débit (kb/s)",
   ref: "Référence stable",
+  member: "Élément de la bibliothèque",
   "track.loved": "Favori de piste",
   "album.loved": "Favori d’album",
   "artist.loved": "Favori d’artiste",
@@ -206,7 +207,7 @@ export function VisualRuleEditor(props: {
                 </label>
                 <Index each={group().children}>
                   {(node, index) => (
-                    <div>
+                    <div class="visual-rule-entry">
                       {child(node, (next) => {
                         const children = [...group().children];
                         children[index] = next;
@@ -234,6 +235,17 @@ export function VisualRuleEditor(props: {
                   }
                 >
                   {t("Ajouter une condition")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    props.onChange({
+                      ...group(),
+                      children: [...group().children, { kind: "or", children: [add()] }],
+                    })
+                  }
+                >
+                  {t("Ajouter un groupe")}
                 </button>
               </>
             );

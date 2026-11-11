@@ -156,3 +156,25 @@ it("retains one engine storage projection across all album pages and refuses cha
   vi.mocked(requestAede).mockResolvedValue({ storage: { total_bytes: -1, discs: [] } });
   await expect(albumTrackDetails("release:fictional")).rejects.toThrow();
 });
+
+it("retains explicit current-analysis coverage without treating legacy availability as freshness", async () => {
+  vi.mocked(requestAede).mockImplementation(async (_path, query) => {
+    const offset = Number(query?.offset);
+    return {
+      items: rows
+        .slice(offset, offset + 50)
+        .map((row) => ({ ...row, analysis_current: row.analysis_available })),
+      total: 85,
+      offset,
+      scanned_at: 123,
+    };
+  });
+  const tracks = await albumTracks("release:fictional");
+  expect(tracks[0]?.analysis_current).toBe(true);
+  expect(tracks[1]?.analysis_current).toBe(false);
+  vi.mocked(requestAede).mockImplementation(async (_path, query) => {
+    const offset = Number(query?.offset);
+    return { items: rows.slice(offset, offset + 50), total: 85, offset, scanned_at: 123 };
+  });
+  expect((await albumTracks("release:fictional"))[0]?.analysis_current).toBeUndefined();
+});

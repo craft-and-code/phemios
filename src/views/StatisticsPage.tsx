@@ -8,7 +8,6 @@ import { exportStatistics, hasWebServices } from "../platform/desktop";
 import { csvDocument, statisticsCsv, type CsvRow } from "../library/statistics-csv";
 import { locale } from "../i18n";
 import { t } from "../i18n";
-import { referenceSource } from "../library/sources";
 import { createEffect, on, createMemo, createSignal, For, Show } from "solid-js";
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
@@ -66,11 +65,6 @@ export function StatisticsPage(props: {
   const loading = () => report.loading() || doctor.loading();
   const principals = createMemo(() => browseArtists(library.artists(), library.albums()));
   const currentReport = report.current;
-  const own = () =>
-    Object.values(library.annotations).filter(
-      (value) => !!value && referenceSource(value.reference) === library.source(),
-    );
-  const ratings = () => own().filter((value) => value?.rating != null);
   const bucket = (
     page: Page<Bucket>,
     weight = true,
@@ -139,10 +133,6 @@ export function StatisticsPage(props: {
           "",
         ]);
     }
-    const average = ratings().length
-      ? ratings().reduce((sum, value) => sum + (value?.rating ?? 0), 0) / ratings().length
-      : undefined;
-    if (average !== undefined) extra.push([t("Votre musique"), t("Note moyenne :"), average, "/5"]);
     if (currentReport())
       for (const [measure, value] of Object.entries(currentReport()!.completeness))
         extra.push([t("Complétude des albums"), measure, value, "ratio"]);
@@ -266,41 +256,6 @@ export function StatisticsPage(props: {
                 "Lecture des résultats existants ; aucun contrôle audio ni analyse n’est lancé.",
               )}{" "}
             </small>
-          </section>
-          <section>
-            <h2>{t("Votre musique")}</h2>
-            <div class="stat-tiles">
-              <For
-                each={
-                  [
-                    [t("Favoris"), own().filter((value) => value?.loved).length],
-                    [t("Notes personnelles"), own().filter((value) => value?.note).length],
-                    [t("Entités notées"), ratings().length],
-                    [
-                      t("Étiquettes personnelles distinctes"),
-                      new Set(own().flatMap((value) => value?.tags ?? [])).size,
-                    ],
-                  ] as const
-                }
-              >
-                {(item) => (
-                  <div>
-                    <span>{item[0]}</span>
-                    <StatValue value={numberLabel(item[1])} />
-                  </div>
-                )}
-              </For>
-            </div>
-            <Show when={ratings().length}>
-              <p>
-                {t("Note moyenne :")}{" "}
-                {(
-                  ratings().reduce((sum, value) => sum + (value?.rating ?? 0), 0) / ratings().length
-                ).toLocaleString(locale(), { maximumFractionDigits: 2 })}{" "}
-                / 5
-              </p>
-            </Show>
-            <p class="muted">{t("Annotations de votre compte chargées en mémoire.")}</p>
           </section>
         </Show>
         <section>

@@ -180,6 +180,8 @@ main:has(> .artist-featured-library) > :not(.library-page) {
   container-type: size;
   scrollbar-gutter: stable;
   scroll-snap-type: y mandatory;
+  margin-inline-end: calc(8px - var(--page-inline-padding));
+  padding-inline-end: calc(var(--page-inline-padding) - 8px);
 }
 .artist-presentations-discography {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));

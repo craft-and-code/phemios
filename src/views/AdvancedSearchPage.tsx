@@ -1,3 +1,4 @@
+import { AdvancedSelectionPicker } from "../components/AdvancedSelectionPicker";
 import { SearchInput } from "../components/SearchField";
 import { VisualRuleEditor } from "../components/VisualRuleEditor";
 import { projectRule } from "../library/query-editor";
@@ -65,24 +66,49 @@ export function AdvancedSearchPage() {
       bounds[index] = value;
       return { ...old, ranges: { ...old.ranges, [field]: bounds } };
     });
+  async function startVisual() {
+    const source = library.source(),
+      owner = library.session();
+    if (!owner || editingBusy()) return;
+    const current = () => alive && library.source() === source && library.session() === owner;
+    setEditingBusy(true);
+    setError("");
+    try {
+      const value = await projectRule(
+        { expression: advancedExpression(criteria()) || '""' },
+        source,
+        owner,
+        current,
+      );
+      if (value && current()) library.advancedSearch.startVisual(value, source, owner);
+    } catch (failure) {
+      if (current()) setError(String(failure));
+    } finally {
+      if (alive) setEditingBusy(false);
+    }
+  }
   async function submit() {
-    const held = edit(),
-      draft = projection();
-    if (held && draft) {
+    const draft = projection(),
+      scope = library.advancedSearch.visualScope();
+    if (draft && scope) {
       if (editingBusy()) return;
-      const current = currentEdit(held, draft.document);
+      const current = () =>
+        alive &&
+        projection()?.document === draft.document &&
+        (scope.source === "local" ? library.localSession() : library.serverSession()) ===
+          scope.owner;
       setEditingBusy(true);
       setError("");
       try {
         const compiled = await projectRule(
           { document: draft.document },
-          held.target.source,
-          held.target.owner,
+          scope.source,
+          scope.owner,
           current,
         );
         if (compiled && current()) library.advancedSearch.submit(compiled.expression);
       } catch (failure) {
-        if (current()) setError(failure instanceof Error ? failure.message : String(failure));
+        if (current()) setError(String(failure));
       } finally {
         if (alive) setEditingBusy(false);
       }
@@ -99,7 +125,11 @@ export function AdvancedSearchPage() {
     const saved = submitted(),
       sources = library
         .trackSources()
-        .filter((source) => !edit() || source.source === edit()!.target.source);
+        .filter(
+          (source) =>
+            !library.advancedSearch.visualScope() ||
+            source.source === library.advancedSearch.visualScope()?.source,
+        );
     if (!saved || !sources.length) return;
     const owners = { local: library.localSession(), server: library.serverSession() };
     return combinedTrackReader(sources, (source, at, admitted) =>
@@ -218,10 +248,21 @@ export function AdvancedSearchPage() {
         }}
       >
         <Show
-          when={edit() && projection()}
+          when={projection()}
           fallback={
             <>
               {" "}
+              <div class="settings-actions">
+                <ActionButton
+                  type="button"
+                  icon="plus"
+                  busy={editingBusy()}
+                  disabled={!library.session()}
+                  onClick={() => void startVisual()}
+                >
+                  {t("Construire une règle avancée")}
+                </ActionButton>
+              </div>
               <div class="advanced-search-fields">
                 <fieldset class="settings-card">
                   <legend>{t("Catalogue")}</legend>
@@ -335,12 +376,28 @@ export function AdvancedSearchPage() {
           }
         >
           {(value) => (
-            <VisualRuleEditor
-              value={value().document.root}
-              schema={value()}
-              disabled={editingBusy()}
-              onChange={library.advancedSearch.setRule}
-            />
+            <>
+              <Show
+                when={
+                  library.advancedSearch.visualScope() &&
+                  value().fields.some((field) => field.name === "member")
+                }
+              >
+                <AdvancedSelectionPicker
+                  source={library.advancedSearch.visualScope()!.source}
+                  owner={library.advancedSearch.visualScope()!.owner}
+                  value={value().document.root}
+                  disabled={editingBusy()}
+                  onChange={library.advancedSearch.setRule}
+                />
+              </Show>
+              <VisualRuleEditor
+                value={value().document.root}
+                schema={value()}
+                disabled={editingBusy()}
+                onChange={library.advancedSearch.setRule}
+              />
+            </>
           )}
         </Show>
         <div class="advanced-search-actions">
@@ -417,6 +474,7 @@ export function AdvancedSearchPage() {
               </div>
               <Show when={!edit()}>
                 <SelectionCollection
+                  source={library.advancedSearch.visualScope()?.source ?? library.source()}
                   expression={submitted()!.expression}
                   disabled={!results()!.total}
                 />

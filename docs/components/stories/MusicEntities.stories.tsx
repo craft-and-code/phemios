@@ -335,6 +335,7 @@ export const RecordingCredits: Story = {
           isrc: "GB-ABC-23-12345",
           groups: [],
         }}
+        recordingAlbum={{ reference: "release:session-first", title: "Horizons" }}
         recordingCredits={{
           reference: track,
           title: "Première édition",
@@ -384,6 +385,14 @@ export const RecordingCredits: Story = {
     expect(new URL(isrc.getAttribute("href")!).searchParams.get("query")).toBe("isrc:GBABC2312345");
     expect(isrc).toHaveAttribute("target", "_blank");
     expect(action.closest("section")?.querySelector("h2")).toHaveTextContent("Crédits");
+    const album = c.getByRole("link", { name: "Ouvrir l’album Horizons" });
+    const relations = c.getByRole("link", { name: "Explorer dans Relations" });
+    expect(album).toHaveAttribute("href", "#/album/release%3Asession-first");
+    const a = album.getBoundingClientRect(),
+      b = relations.getBoundingClientRect();
+    expect(a.right).toBeLessThan(b.left);
+    expect(Math.abs(a.top + a.height / 2 - b.top - b.height / 2)).toBeLessThan(1);
+    expect(Math.abs(b.right - album.parentElement!.getBoundingClientRect().right)).toBeLessThan(1);
     expect(c.getByRole("link", { name: "Première édition" })).toHaveAttribute(
       "href",
       "#/track/track%3Asession",

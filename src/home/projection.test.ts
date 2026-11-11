@@ -143,3 +143,33 @@ it("keeps yesterday's unknown or partial duration explicit and projects a separa
   expect(data.listeningTime.value?.secondary?.value).toBe("0 h 1 min");
   expect(data.listeningTime.value?.secondary?.detail).toContain("Minimum");
 });
+
+it("uses the engine's direct favourite total and rating mean in the personal dashboard", () => {
+  const raw = {
+    ...homeStatisticsFixture(),
+    personal_summary: {
+      ...homeStatisticsFixture().personal_summary,
+      favourites: 3,
+      average_rating: 3.5,
+    },
+  };
+  const data = homeDataFromStatistics(parseHomeStatistics(raw, "server"));
+  expect(data.personalSummary.value).toContainEqual({ label: "Favoris", value: "3" });
+  expect(data.personalSummary.value).toContainEqual({ label: "Note moyenne :", value: "3,5 / 5" });
+  expect(data.personalSummary.value?.some((row) => row.label === "Notes personnelles")).toBe(true);
+});
+
+it("places the direct rating mean immediately after the explicitly labelled direct count", () => {
+  const raw = homeStatisticsFixture();
+  const data = homeDataFromStatistics(
+    parseHomeStatistics(
+      { ...raw, personal_summary: { ...raw.personal_summary, average_rating: 3.5 } },
+      "server",
+    ),
+  );
+  const rows = data.personalSummary.value!;
+  const at = rows.findIndex((row) => row.label === "Évaluations directes");
+  expect(at).toBeGreaterThanOrEqual(0);
+  expect(rows[at]?.value).toBe(String(raw.personal_summary.rated_items));
+  expect(rows[at + 1]).toEqual({ label: "Note moyenne :", value: "3,5 / 5" });
+});

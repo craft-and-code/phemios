@@ -8,6 +8,8 @@ export interface AlbumTrack extends Track {
   track_no: number | null;
   album_position: number;
   analysis_available: boolean;
+  /** Undefined for older engines; historical availability alone is not freshness. */
+  analysis_current?: boolean;
   spectrum_available: boolean;
 }
 /** Unknown disc numbers do not establish a multi-disc release. */
@@ -119,6 +121,7 @@ export async function albumTrackDetails(
         (row.duration_ms !== null &&
           (!Number.isSafeInteger(row.duration_ms) || Number(row.duration_ms) < 0)) ||
         typeof row.analysis_available !== "boolean" ||
+        (row.analysis_current !== undefined && typeof row.analysis_current !== "boolean") ||
         (row.lyrics_available !== undefined && typeof row.lyrics_available !== "boolean") ||
         typeof row.spectrum_available !== "boolean"
       )
@@ -132,6 +135,9 @@ export async function albumTrackDetails(
         album_position: Number(row.album_position),
         duration_ms: row.duration_ms as number | null,
         analysis_available: row.analysis_available,
+        ...(row.analysis_current === undefined
+          ? {}
+          : { analysis_current: row.analysis_current as boolean }),
         spectrum_available: row.spectrum_available,
         ...(row.lyrics_available === undefined
           ? {}

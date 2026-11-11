@@ -269,3 +269,30 @@ export const TouchHints: Story = {
     expect(canvas.queryByRole("tooltip")).toBeNull();
   },
 };
+
+export const CompleteImport: Story = {
+  render: () => {
+    const [reads, setReads] = createSignal(0);
+    return (
+      <>
+        <AnalysisImportView
+          disabled={true}
+          select={async () => {
+            setReads(reads() + 1);
+            return albumReport();
+          }}
+          onDocument={() => {}}
+          onError={() => {}}
+        />
+        <output data-testid="reads">{reads()}</output>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    expect(c.getByRole("button", { name: "Importer une analyse" })).toBeDisabled();
+    await userEvent.click(c.getByRole("button", { name: "Importer une analyse" }));
+    expect(c.getByTestId("reads")).toHaveTextContent("0");
+    canvasElement.dataset.completeImportChecked = "passed";
+  },
+};

@@ -1,3 +1,4 @@
+import { AlbumPreferredEdition } from "../components/AlbumPreferredEdition";
 import { AlbumDspIndicator } from "../components/AlbumDspIndicator";
 import { AlbumEac } from "./AlbumEac";
 import { CreditEditor } from "./CreditEditor";
@@ -205,6 +206,7 @@ export function AlbumPage(props: {
             onGenres={props.onGenres}
             onCountry={props.onCountry}
           />
+          <AlbumPreferredEdition reference={props.album.reference} />
           <div class="album-primary-actions">
             <CoverPlay
               detail
@@ -374,6 +376,12 @@ export function AlbumPage(props: {
                 <SaveAnalysisImport
                   source={referenceSource(scope.reference)}
                   owner={scope.owner!}
+                  archiveFor={scope.reference}
+                  disabled={
+                    !tracks() ||
+                    (!!tracks()?.length &&
+                      tracks()!.every((track) => track.analysis_current === true))
+                  }
                   current={() => analysisScope() === scope}
                   onStatus={reportStatus}
                   onSaved={() => void trackRead.refetchAfterWrite()}

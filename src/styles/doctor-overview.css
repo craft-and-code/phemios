@@ -1,0 +1,218 @@
+main:has(> .doctor-index) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.page.doctor-page.doctor-index {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  max-inline-size: none;
+}
+.doctor-overview {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 20px;
+}
+.doctor-overview :is(h1, h2, p, dl) {
+  margin: 0;
+}
+.doctor-overview-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  container-type: size;
+  scrollbar-gutter: stable;
+  scroll-snap-type: y mandatory;
+  margin-inline-end: calc(8px - var(--page-inline-padding));
+  padding-inline-end: calc(var(--page-inline-padding) - 8px);
+}
+.doctor-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  grid-auto-rows: 100cqh;
+  gap: 20px;
+}
+.doctor-overview-card {
+  display: grid;
+  grid-template-rows: minmax(76px, 1fr) minmax(0, min(280px, 56%)) auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--accent) 5%, var(--surface)),
+    var(--surface) 65%
+  );
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.doctor-card-art {
+  position: relative;
+  min-height: 0;
+  color: var(--accent);
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--accent) 8%, transparent),
+    transparent 65%
+  );
+}
+.doctor-card-art > svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.doctor-card-art > svg > circle {
+  opacity: 0.25;
+}
+.doctor-art-symbol > svg,
+.doctor-art-shield > svg {
+  width: 52px;
+  height: 52px;
+  stroke-width: 1.3;
+}
+.doctor-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding-block: 20px;
+  scrollbar-gutter: stable;
+}
+.doctor-card-content h2 {
+  flex-shrink: 0;
+  min-height: 2.6em;
+  font-size: 1.2rem;
+  line-height: 1.3;
+}
+.doctor-card-content > p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.doctor-card-content dl {
+  display: grid;
+  gap: 8px;
+}
+.doctor-card-content dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.doctor-card-content dt {
+  flex: 1 1 7rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.doctor-card-content dd {
+  margin: 0 0 0 auto;
+  max-inline-size: 100%;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.doctor-card-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  color: var(--accent);
+}
+.doctor-card-open:hover {
+  text-decoration: none;
+  color: var(--text);
+}
+.doctor-art-orbit {
+  transform-origin: 140px 110px;
+  animation: doctor-orbit 35s linear infinite;
+}
+.doctor-art-float {
+  animation: doctor-float 5s ease-in-out infinite alternate;
+}
+.doctor-art-float:nth-of-type(even) {
+  animation-delay: -2.5s;
+}
+.doctor-art-trace {
+  stroke-dasharray: 8 5;
+  animation: doctor-trace 5s linear infinite;
+}
+.doctor-art-pulse {
+  animation: doctor-pulse 3s ease-in-out infinite alternate;
+}
+.doctor-art-shield-dim {
+  opacity: 0.24;
+}
+.doctor-art-scan,
+.doctor-art-reveal {
+  animation: doctor-scan 4s ease-in-out infinite alternate;
+}
+.doctor-art-meter {
+  transform-origin: center 176px;
+  animation: doctor-meter 1.7s ease-in-out infinite alternate;
+}
+.doctor-card-art svg * {
+  animation-play-state: paused;
+}
+.doctor-overview[data-animate="true"]
+  .doctor-overview-card[data-visible="true"]
+  .doctor-card-art
+  svg
+  * {
+  animation-play-state: running;
+}
+@keyframes doctor-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes doctor-float {
+  to {
+    transform: translateY(-6px);
+  }
+}
+@keyframes doctor-trace {
+  to {
+    stroke-dashoffset: -52;
+  }
+}
+@keyframes doctor-pulse {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes doctor-scan {
+  from {
+    transform: translateY(-25px);
+  }
+  to {
+    transform: translateY(25px);
+  }
+}
+@keyframes doctor-meter {
+  from {
+    transform: scaleY(0.4);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .doctor-card-art svg * {
+    animation: none;
+  }
+}

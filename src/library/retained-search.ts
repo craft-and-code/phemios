@@ -1,3 +1,5 @@
+import type { SourceId } from "./sources";
+import type { AccountSession } from "./server";
 import type { CollectionSearchTarget, RuleProjection, RuleNode } from "./query-editor";
 import { batch, createMemo, createEffect, createSignal, on } from "solid-js";
 import { blankSearch } from "./advanced-search";
@@ -12,6 +14,7 @@ export function createRetainedSearch(scope: () => string) {
     initial: RuleProjection;
   }>();
   const [projection, setProjection] = createSignal<RuleProjection>();
+  const [visualScope, setVisualScope] = createSignal<{ source: SourceId; owner: AccountSession }>();
   const [submitted, setSubmitted] = createSignal<{ expression: string }>();
   const [offset, setOffset] = createSignal(0);
   let stored:
@@ -21,6 +24,7 @@ export function createRetainedSearch(scope: () => string) {
       setCriteria(blankSearch());
       setCollection(undefined);
       setProjection(undefined);
+      setVisualScope(undefined);
       setSubmitted(undefined);
       setOffset(0);
       stored = undefined;
@@ -30,10 +34,21 @@ export function createRetainedSearch(scope: () => string) {
   return {
     collection,
     projection,
+    visualScope,
+    startVisual(value: RuleProjection, source: SourceId, owner: AccountSession) {
+      batch(() => {
+        setProjection(value);
+        setVisualScope({ source, owner });
+        setSubmitted(undefined);
+        setOffset(0);
+        stored = undefined;
+      });
+    },
     editCollection(target: CollectionSearchTarget, value: RuleProjection) {
       batch(() => {
         setCollection({ target, initial: structuredClone(value) });
         setProjection(value);
+        setVisualScope({ source: target.source, owner: target.owner });
         setSubmitted(undefined);
         setOffset(0);
         stored = undefined;

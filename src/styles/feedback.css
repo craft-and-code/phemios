@@ -37,8 +37,8 @@
   margin-inline: 24px;
 }
 
-/* Floating feedback never changes the footer transport footprint. */
-.feedback.playback-feedback {
+/* Floating feedback never changes the viewport layout. */
+.feedback:is(.playback-feedback, .annotation-feedback) {
   position: fixed;
   bottom: calc(var(--player-bar-height, 88px) + 4px);
   right: 24px;

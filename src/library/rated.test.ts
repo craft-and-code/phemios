@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { albumRating, ratedAlbums } from "./rated";
 import type { Album } from "./types";
 import type { Annotation } from "./server";
-it("combines rated albums and principal artist albums without inheriting personnel ratings", () => {
+it("selects directly rated editions without inheriting personnel ratings", () => {
   const albums: Album[] = [
     {
       reference: "release:a",
@@ -43,9 +43,8 @@ it("combines rated albums and principal artist albums without inheriting personn
   expect(ratedAlbums(albums, annotations, 4, 2)).toEqual([]);
 });
 
-it("distinguishes a direct album rating from a stronger principal-artist rating", async () => {
-  const { albumRatingFromArtist } = await import("./rated");
-  const album = {
+it("keeps an album rating independent of stronger artist ratings", () => {
+  const album: Album = {
     reference: "release:a",
     artist: "artist:a",
     title: "A",
@@ -60,16 +59,16 @@ it("distinguishes a direct album rating from a stronger principal-artist rating"
     tags: [],
     note: null,
   });
-  expect(albumRatingFromArtist(album, { "artist:a": annotation("artist:a", 4) })).toBe(true);
+  expect(albumRating(album, { "artist:a": annotation("artist:a", 4) })).toBe(0);
   expect(
-    albumRatingFromArtist(album, {
-      "artist:a": annotation("artist:a", 4),
+    albumRating(album, {
+      "artist:a": annotation("artist:a", 5),
       "release:a": annotation("release:a", 4),
     }),
-  ).toBe(false);
-  expect(
-    albumRatingFromArtist({ ...album, artist: null }, { "artist:a": annotation("artist:a", 5) }),
-  ).toBe(false);
+  ).toBe(4);
+  expect(albumRating({ ...album, artist: null }, { "artist:a": annotation("artist:a", 5) })).toBe(
+    0,
+  );
 });
 it("lists directly rated artists without borrowing an album's rating", async () => {
   const { ratedArtists } = await import("./rated");
@@ -99,4 +98,30 @@ it("keeps track ratings owner-query scoped and search text literal", async () =>
     'rating:>=2 rating:<=4 "Live OR rating:1"',
   );
   expect(ratedTrackExpression("  ", 1, 5)).toBe("rating:>=1 rating:<=5");
+});
+
+it("does not project an artist's rating onto an unrated or differently rated album", () => {
+  const album: Album = {
+    reference: "release:one",
+    artist: "artist:one",
+    title: "One",
+    year: null,
+    compilation: false,
+    tags: [],
+  };
+  const artist: Annotation = {
+    reference: "artist:one",
+    rating: 5,
+    loved: false,
+    note: null,
+    tags: [],
+  };
+  expect(albumRating(album, { "artist:one": artist })).toBe(0);
+  expect(ratedAlbums([album], { "artist:one": artist }, 1)).toEqual([]);
+  expect(
+    albumRating(album, {
+      "artist:one": artist,
+      "release:one": { ...artist, reference: "release:one", rating: 2 },
+    }),
+  ).toBe(2);
 });

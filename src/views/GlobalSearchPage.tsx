@@ -1,3 +1,4 @@
+import { radioBrowseSession } from "../radio/browse-session";
 import { GlobalSearchArtwork } from "../components/GlobalSearchArtwork";
 import { SelectionCollection } from "../components/SelectionCollection";
 import { collectionSearchInput } from "../library/search-input";
@@ -426,6 +427,10 @@ export function GlobalSearchPage(props: {
             <EmptyState icon="radio">{t("Aucune station pour ces critères.")}</EmptyState>
           </Show>
           <RadioStationGallery
+            onInspect={(station) => {
+              radioBrowseSession.inspect(station);
+              window.location.hash = "/radio";
+            }}
             stations={(radios.current()?.stations ?? []).slice(0, kind() === "all" ? 8 : undefined)}
             loadLogo={loadRadioLogo}
             onPlay={(station) => library.radio.start(station)}

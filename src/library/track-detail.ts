@@ -99,6 +99,7 @@ export interface CreditDetails {
 }
 export interface TrackDetail extends Track, CreditDetails {
   acoustic_identity?: AcousticIdentity;
+  audio_features?: { profile: number; tempo_bpm: number | null; periodicity: number | null };
   release: string | null;
   recording?: string | null;
   disc_no: number | null;
@@ -154,6 +155,29 @@ export function parseTrackDetail(value: unknown, reference: string): TrackDetail
   if (p.dsd !== undefined && p.dsd !== null) parseDsdCapabilities(p.dsd);
   validateCreditDetails(r, reference);
   parseTrackVersions(r.track_versions, reference);
+  if (r.audio_features !== undefined) {
+    const features = record(r.audio_features);
+    if (
+      !Number.isSafeInteger(features.profile) ||
+      Number(features.profile) < 1 ||
+      !(
+        features.tempo_bpm === null ||
+        (typeof features.tempo_bpm === "number" &&
+          Number.isFinite(features.tempo_bpm) &&
+          features.tempo_bpm >= 50 &&
+          features.tempo_bpm <= 220)
+      ) ||
+      !(
+        features.periodicity === null ||
+        (typeof features.periodicity === "number" &&
+          Number.isFinite(features.periodicity) &&
+          features.periodicity >= 0 &&
+          features.periodicity <= 1)
+      ) ||
+      (features.tempo_bpm === null) !== (features.periodicity === null)
+    )
+      throw Error(t("Caractéristiques audio Aède invalides."));
+  }
   if (r.acoustic_identity !== undefined) parseAcousticIdentity(r.acoustic_identity);
   return r as unknown as TrackDetail;
 }

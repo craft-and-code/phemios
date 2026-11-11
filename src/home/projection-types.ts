@@ -73,6 +73,9 @@ export interface HomeStatistics {
   top_limits?: { albums: number; tracks: number; artists: number };
   completed_albums: Completed[];
   daily: Day[];
-  personal_summary: Record<(typeof summaryKeys)[number], number>;
+  personal_summary: Record<(typeof summaryKeys)[number], number> & {
+    favourites?: number;
+    average_rating?: number | null;
+  };
   external: { radios: External[]; podcasts: External[]; client_declared: true };
 }

@@ -17,6 +17,7 @@ const schema: RuleProjection = {
     },
   },
   fields: [
+    { name: "rating", operators: ["eq", "gt", "gte", "lt", "lte", "between"] },
     { name: "title", operators: ["contains", "is"] },
     { name: "genre", operators: ["contains", "is"] },
     { name: "album.rating", operators: ["eq", "lt", "gte", "between"] },
@@ -42,6 +43,12 @@ type Story = StoryObj<typeof meta>;
 export const GroupedRule: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
+    for (const button of c.getAllByRole("button", { name: "Retirer la condition" })) {
+      const fieldset = button.previousElementSibling!;
+      expect(
+        button.getBoundingClientRect().top - fieldset.getBoundingClientRect().bottom,
+      ).toBeGreaterThanOrEqual(12);
+    }
     const values = c.getAllByRole("textbox", { name: "Valeur" });
     await expect(values[0]).toHaveValue("Jazz");
     await expect(values[1]).toHaveValue("4");
@@ -58,6 +65,7 @@ export const GroupedRule: Story = {
     await expect(c.getByRole("status")).toHaveTextContent('"kind":"or"');
     await userEvent.click(c.getByRole("button", { name: "Retirer l’exclusion" }));
     await expect(c.getByRole("status")).not.toHaveTextContent('"kind":"not"');
+    canvasElement.dataset.ruleSpacingChecked = "passed";
   },
 };
 export const NavigationFilters: Story = {
@@ -210,5 +218,42 @@ export const MusicalAllRule: Story = {
     await userEvent.type(field, "Suite complète");
     expect(c.getByRole("status")).toHaveTextContent('"result":"music"');
     canvasElement.dataset.musicalRuleChecked = "passed";
+  },
+};
+
+export const SingleTrackRating: Story = {
+  render: () => {
+    const [value, setValue] = createSignal<import("../../../src/library/query-editor").RuleNode>({
+      kind: "term",
+      field: "title",
+      operator: "contains",
+      value: "",
+    });
+    const [submitted, setSubmitted] = createSignal("");
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setSubmitted(JSON.stringify({ version: 1, root: value() }));
+        }}
+      >
+        <VisualRuleEditor value={value()} schema={schema} disabled={false} onChange={setValue} />
+        <button type="submit">Rechercher</button>
+        <output>{submitted()}</output>
+      </form>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole("combobox", { name: "Champ" }));
+    await userEvent.click(within(document.body).getByRole("option", { name: "Note de la piste" }));
+    await userEvent.type(c.getByRole("textbox", { name: "Valeur" }), "1");
+    expect(c.getByRole("status")).toHaveTextContent(/^$/);
+    await userEvent.click(c.getByRole("button", { name: "Rechercher" }));
+    expect(JSON.parse(c.getByRole("status").textContent!)).toEqual({
+      version: 1,
+      root: { kind: "term", field: "rating", operator: "eq", value: "1" },
+    });
+    canvasElement.dataset.singleTrackRatingChecked = "passed";
   },
 };

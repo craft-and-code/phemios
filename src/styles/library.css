@@ -447,6 +447,9 @@
   color: #b0c1c2;
   font-size: 12px;
 }
+.globe-help > p:last-child {
+  margin-bottom: 0;
+}
 .globe-help summary {
   cursor: pointer;
 }

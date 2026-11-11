@@ -1,3 +1,6 @@
+import { referenceSource, type SourceId } from "../library/sources";
+import type { AccountSession } from "../library/server";
+import type { QueueCategory } from "../library/queue-search";
 import { createMemo } from "solid-js";
 import { QueueAddView } from "./QueueAddView";
 import { useLibrary } from "../library/context";
@@ -6,11 +9,19 @@ import { requestAede } from "../platform/desktop";
 import type { QueueSearchItem } from "../library/queue-search";
 import { t } from "../i18n";
 /** Reuse queue search/presentation to select one opaque intent without expanding or starting it. */
-export function LibrarySelectionPicker(props: { onSelect: (item: QueueSearchItem) => void }) {
+export function LibrarySelectionPicker(props: {
+  onSelect: (item: QueueSearchItem) => void;
+  title?: string;
+  footer?: string;
+  source?: SourceId;
+  owner?: AccountSession;
+  categories?: readonly QueueCategory[];
+  disabled?: boolean;
+}) {
   const library = useLibrary(),
     owners = createMemo(() => {
-      const session = library.session();
-      return session ? [{ session, source: library.source() }] : [];
+      const session = props.owner ?? library.session();
+      return session ? [{ session, source: props.source ?? library.source() }] : [];
     });
   const search = createQueueSearch(
     () => ({
@@ -18,17 +29,30 @@ export function LibrarySelectionPicker(props: { onSelect: (item: QueueSearchItem
       albums: library
         .albums()
         .filter((row) =>
-          owners().some((owner) => library.sessionFor(row.reference) === owner.session),
+          owners().some(
+            (owner) =>
+              referenceSource(row.reference) === owner.source &&
+              library.sessionFor(row.reference) === owner.session,
+          ),
         ),
-      artists: library.artists(),
+      artists: library
+        .artists()
+        .filter((row) =>
+          owners().some(
+            (owner) =>
+              referenceSource(row.reference) === owner.source &&
+              library.sessionFor(row.reference) === owner.session,
+          ),
+        ),
     }),
     (path, query, source, owner) => requestAede(path, query, "GET", null, source, owner),
   );
-  search.chooseCategory("all");
+  search.chooseCategory(props.categories?.[0] ?? "all");
   return (
     <QueueAddView
-      title={t("Choisir la musique du réveil")}
-      footer={t("La sélection sera relue dans Aède à l’heure du réveil.")}
+      title={props.title ?? t("Choisir la musique du réveil")}
+      footer={props.footer ?? t("La sélection sera relue dans Aède à l’heure du réveil.")}
+      {...(props.categories ? { categories: props.categories } : {})}
       actionLabel={(row) => t("Choisir {0}", row.title)}
       identity={owners()}
       category={search.category()}
@@ -50,7 +74,7 @@ export function LibrarySelectionPicker(props: { onSelect: (item: QueueSearchItem
             : undefined
       }
       disabled={() =>
-        ["user", "admin"].includes(library.session()?.account.role ?? "")
+        !props.disabled && ["user", "admin"].includes(owners()[0]?.session.account.role ?? "")
           ? ""
           : t("Lecture indisponible.")
       }

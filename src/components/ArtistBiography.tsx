@@ -1,13 +1,14 @@
+import { WikipediaAttribution } from "./WikipediaAttribution";
 import { linkResourceBlocks } from "../encyclopedia/resource-links";
 import { WikipediaResourceText, WikipediaUnmatchedResources } from "./WikipediaResourceText";
 import { Icon } from "./Icon";
 import { ActivityGlyph } from "./ActivityGlyph";
 import { DownloadButton } from "./DownloadButton";
 import { createEffect, createMemo, createSignal, on, For, Show, type JSX } from "solid-js";
-import { t, locale } from "../i18n";
+import { t } from "../i18n";
 import { ScrollToTop } from "./ScrollToTop";
 import { Feedback } from "./Feedback";
-import { wikipediaBlocks, wikipediaLinks, type WikipediaArticle } from "../encyclopedia/wikipedia";
+import { wikipediaBlocks, type WikipediaArticle } from "../encyclopedia/wikipedia";
 import { readingTypography } from "../library/biography-reading";
 /** Literal-text reading keeps private saves and file downloads as separate controlled actions. */
 export function ArtistBiography(props: {
@@ -33,7 +34,6 @@ export function ArtistBiography(props: {
       () => setDownloadError(""),
     ),
   );
-  const links = () => wikipediaLinks(props.article);
   const reading = createMemo(() =>
     linkResourceBlocks(
       wikipediaBlocks(readingTypography(props.article.text, props.article.language)),
@@ -90,23 +90,7 @@ export function ArtistBiography(props: {
           />
         </div>
       </div>
-      <div class="wikipedia-attribution">
-        <a href={links().article} target="_blank" rel="noreferrer">
-          {t("Article original")}
-        </a>
-        <a href={links().authors} target="_blank" rel="noreferrer">
-          {t("Auteurs et historique")}
-        </a>
-        <a href={links().revision} target="_blank" rel="noreferrer">
-          {t("Révision {0}", props.article.revision)}
-        </a>
-        <a href={links().license} target="_blank" rel="noreferrer">
-          CC BY-SA 4.0
-        </a>
-        <span>
-          {t("Consulté le {0}", new Date(props.article.retrievedAt).toLocaleDateString(locale()))}
-        </span>
-      </div>
+      <WikipediaAttribution article={props.article} />
       <p class="muted">
         {t(
           "Texte extrait par Wikipédia, sans images ni tableaux. Consultez l’original pour ses références et sa mise en page complète.",

@@ -1,0 +1,18 @@
+.preferred-edition {
+  display: grid;
+  gap: var(--compact-control-gap);
+  margin-block: 16px;
+  max-width: 100%;
+}
+.preferred-edition > label {
+  display: grid;
+  gap: var(--compact-control-gap);
+  min-width: 0;
+}
+.preferred-edition .choice-select {
+  min-width: 0;
+  max-width: 100%;
+}
+.preferred-edition > small {
+  color: var(--muted);
+}
