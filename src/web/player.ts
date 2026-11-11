@@ -1,3 +1,4 @@
+import { shuffleQueueTail } from "../library/queue-order";
 import { idlePlayback, type PlaybackState } from "../library/playback-state";
 import { WebAudioOutput } from "./audio-output";
 /** Browser transport owns visits; catalogue selection and account admission remain in the existing controller/Aède. */
@@ -257,16 +258,11 @@ export class WebPlayer {
       else if (edit.index === this.state.index) this.launch(queue[Math.min(at, queue.length - 1)]!);
     } else if (action === "shuffle") {
       if (typeof value !== "boolean") throw new Error("Ordre invalide.");
-      const at = this.state.queue.indexOf(this.state.index),
-        head = this.state.queue.slice(0, at + 1),
-        tail = this.state.queue.slice(at + 1);
-      if (value) {
-        for (let i = tail.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [tail[i], tail[j]] = [tail[j]!, tail[i]!];
-        }
-      } else tail.sort((a, b) => a - b);
-      this.state = { ...this.state, queue: [...head, ...tail], shuffled: value };
+      this.state = {
+        ...this.state,
+        queue: shuffleQueueTail(this.state.queue, this.state.index, value),
+        shuffled: value,
+      };
     } else if (action === "crossfade" && value === 0) {
       /* No crossfade in the minimal Web profile. */
     } else if (action === "policy" && value === "without-effects") {

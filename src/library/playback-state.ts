@@ -5,6 +5,7 @@ import { parseCdWaveform } from "../cd/waveform";
 import type { Waveform } from "./waveform";
 /** Public native playback state. Its clock counts source frames consumed by the callback. */
 export interface PlaybackState {
+  preparation?: "album_normalization" | null;
   policy?: "without-effects" | "dsp" | "dop" | "bit-perfect" | "hqplayer";
   underrun_frames?: number;
   sleep_token?: number;
@@ -92,6 +93,12 @@ const count = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) &
 /** Reject malformed native responses rather than inventing a playback clock or output. */
 export function parsePlayback(value: unknown): PlaybackState {
   const v = object(value);
+  if (
+    v.preparation !== undefined &&
+    v.preparation !== null &&
+    v.preparation !== "album_normalization"
+  )
+    throw new Error(t("État audio invalide."));
   if (
     (v.policy !== undefined &&
       (typeof v.policy !== "string" ||

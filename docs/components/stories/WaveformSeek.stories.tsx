@@ -100,7 +100,7 @@ export const Restored: Story = {
     expect(path).not.toBe("");
     expect(cursor()).toHaveAttribute("visibility", "visible");
     expect(Number(cursor().getAttribute("x1"))).toBe(312.5);
-    expect(c.getByRole("slider", { name: "Position de lecture" })).toBeDisabled();
+    expect(c.getByRole("slider", { name: "Position de lecture" })).toBeEnabled();
     expect(c.getByLabelText("Demandes de lecture")).toHaveTextContent("0");
     const box = cursor().getBoundingClientRect();
     const area = canvasElement.querySelector(".waveform-seek")!.getBoundingClientRect();

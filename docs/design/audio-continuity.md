@@ -52,6 +52,10 @@ The fixed 24-band stereo mathematics remains unchanged: no decimation, reduced b
 
 ## Remote timing and source lifecycle
 
+Engines advertising the login capability `native_album_normalization` receive `prepare_album_normalization:true` only for a native singleton DSP source using client processing and album normalization. Aède owns canonical album membership, preparation and gain; the client supplies no album paths or substitute measurements. Older engines keep the previous request. Negotiated `preparing` messages with stage `album_normalization` precede Format and refresh a local twelve-second startup observation without publishing PCM, consumption or history. This postpones an idle-source timeout only while all emitted PCM is consumed and the initial source, or a sealed boundary's successor, still awaits Format. Receiving Format grants one normal twelve-second output-progress budget before the first buffer is submitted. Stop, missing progress and existing output stalls retain their limits. Unknown, unrequested and post-format preparation messages fail explicitly.
+
+Playback diagnostics retain only the bounded consumed occurrence index, queue length and allowlisted repeat mode for queue-boundary qualification. Export sanitizes these fields again; references, titles, paths and queue contents remain excluded. The footer fraction is the track's number and total within its album; a Tracks-page Play starts the requested single track, while album Play starts the album selection. The fraction does not establish native queue length. An optional `preparation:album_normalization` snapshot replaces the existing connecting label only for the audible source; preloading a future voice does not change the current playback label.
+
 Remote duration, source offset and ordinary reset milliseconds must fit the mixer's rate multiplication in `u64` before admission. Epoch/frame counters retain their own unsigned domain; zero rates are refused. This follows representable arithmetic rather than a new arbitrary track-duration policy.
 
 Initial nonzero-position seek arms the same twelve-second confirmation deadline as later seeks. Once Stop has been sent, in-flight format/PCM/EOF cannot revive a visit, clear its deadline or fail against intentionally discarded audio; saved/error/close handling remains active. Missing history confirmation remains an error, and repeated cleanup retains genuine worker failures. Real local WebSocket fixtures cover withheld resets, delayed format/EOF, valid saved replies and actual history failures independently of physical output.
@@ -131,3 +135,19 @@ Aède's album-correction read now waits up to two seconds for the existing perso
 ### Seek retirement
 
 An explicit PCM seek requests retirement of up to two obsolete/preloaded voices and retains their handles while the current source seeks. No successor is prepared until those workers retire, so repeated seeks cannot accumulate workers. A pending saved reply no longer blocks the current voice; a later audible-history error remains an error and final Stop joins retained workers. Existing source/reset/epoch accounting and the PCM ramp remain authoritative. The short post-reset reserve lives in Aède’s shared transport, with normal startup/starvation margins unchanged. Socket, decoding, OS/device buffering and unqualified hardware timing can still add latency. Native changes require the rebuilt Phémios host; a frontend reload alone does not activate them.
+
+## Local listening card
+
+Cover/details exposes an explicit Share action. It snapshots the displayed title, artist, album and artwork and renders a local PNG. The user can download the image, copy its visible text or use file sharing when the platform supports it. No image host, public Aède URL, account data, credentials or automatic upload is configured. A remote cover is fetched with anonymous/no-referrer image policy; a cross-origin refusal remains a visible preparation error rather than silently discarding the artwork.
+
+## Debug DSP throughput
+
+Development playback keeps the shared `aede-dsp` crate optimized through the consumer workspace's `[profile.dev.package.aede-dsp]` override. Debug assertions and overflow checks remain enabled. The limiter still uses the same 8× detectors, lookahead, release and output verification. A configuration regression protects the override; source library tests and a separately linked synthetic frame-postprocessor compare throughput and exact PCM without opening a device or rebuilding the App. Root dependency profiles alone cannot configure the consumer's compilation.
+
+The observed unoptimized DSP could process only about 0.71 audio seconds per wall second at 44.1 kHz, matching the persistent-starvation symptom. The optimized shared DSP processed the same one-second fixture in approximately 0.051 seconds at 44.1 kHz and 0.225 seconds at 192 kHz. This bounded test does not establish acoustic behavior, arbitrary-host scheduling or activation in an already running App.
+
+## Prepared cursor
+
+Stop preserves the committed music position and retained queue occurrence without starting audio. The idle waveform accepts a new cursor and persists it through the existing private bookmark; Play alone starts/resumes. Acknowledged native seek tickets are persisted before the next device-clock snapshot, while drag previews are not. Mixed queues keep the same occurrence and editable idle position. Previous/next navigation still resets a different music occurrence to zero. A later unconfirmed or refused seek cannot replace the last admitted cursor in persistence. Repeated Stop on an edited/prepared mixed occurrence preserves its local cursor while stopping any retained native visit.
+
+Promoting an idle music queue by appending a radio retains its prepared occurrence, offset and duration without opening audio. Explicit Resume and the main Play action both rebuild a restored/suspended visit at that cursor; refused admission keeps the cursor and returns an unconfirmed result.

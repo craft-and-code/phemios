@@ -5,6 +5,13 @@ import { t } from "../i18n";
 export function createEqualizerLabels() {
   const dspLabels = createDspLabels();
   const labels = createMemo<Record<string, string>>(() => ({
+    "Manual EQ changes apply live after validation. Imports and pending advanced settings still need Apply.":
+      t(
+        "Les modifications manuelles de l’EQ s’appliquent en direct après validation. Les imports et les réglages avancés en attente nécessitent encore Appliquer.",
+      ),
+    "Live EQ requires an updated native client. Apply remains available.": t(
+      "L’EQ en direct nécessite une version native à jour. Appliquer reste disponible.",
+    ),
     "Remove band": t("Supprimer la bande"),
     "Reset equalizer": t("Réinitialiser l’égalisation"),
     "Add band": t("Ajouter une bande"),
@@ -100,4 +107,21 @@ export function createEqualizerLabels() {
     "Global preamp preview": t("Aperçu du préampli global"),
   }));
   return (text: string) => labels()[text] ?? dspLabels()[text] ?? text;
+}
+
+/** Album bindings take effect on subsequent source preparation, independently of live global edits. */
+export function createAlbumEqualizerLabels() {
+  const commonLabel = createEqualizerLabels();
+  const label = (key: string) =>
+    ({
+      Equalization: t("Égalisation de l’album"),
+      "Apply to playback": t("Enregistrer pour cet album"),
+      "Load current profile": t("Recharger le profil de l’album"),
+      "Preamp (dB)": t("Préampli de l’album (dB)"),
+      "Compatible filters, bass, treble and preamp use a short transition. Normalization, protection and output changes require playback to reopen.":
+        t(
+          "La correction s’ajoute au profil d’écoute en mode DSP, pour les prochains titres préparés. Les marges de protection restent prioritaires.",
+        ),
+    })[key] ?? commonLabel(key);
+  return label;
 }

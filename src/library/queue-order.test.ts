@@ -1,3 +1,4 @@
+import { shuffleQueueTail } from "./queue-order";
 import { queueDropEdge } from "./queue-order";
 import { expect, it } from "vitest";
 import { originalQueueOrder, moveQueueOccurrence } from "./queue-order";
@@ -41,4 +42,11 @@ it("shows the insertion edge matching a move in edited and sparse occurrence ord
   }
   expect(queueDropEdge([0, 1], undefined, 1)).toBeUndefined();
   expect(queueDropEdge([0, 1], 0, 9)).toBeUndefined();
+});
+
+it("shares tail-only shuffle across browser music and mixed radio occurrences", () => {
+  const order = [2, 0, 4, 3, 1];
+  expect(shuffleQueueTail(order, 0, true, () => 0)).toEqual([2, 0, 3, 1, 4]);
+  expect(shuffleQueueTail(order, 0, false)).toEqual([2, 0, 1, 3, 4]);
+  expect(order).toEqual([2, 0, 4, 3, 1]);
 });

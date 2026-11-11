@@ -98,3 +98,19 @@ it("resolves same-named artists by their source-qualified identity without chang
   ]);
   expect(playbackSelection({ items: [row] }, albums, [])[0]?.artist).toBe("Artistes divers");
 });
+
+it("validates saved public radio rows separately from catalogue tracks", () => {
+  const station = {
+    uuid: "12345678-1234-4234-8234-123456789abc",
+    name: "Example",
+    country: "France",
+    tags: "rock",
+    codec: "MP3",
+    bitrate: 128,
+  };
+  const row = { reference: `radio:@phemios/local/${station.uuid}`, radio: station };
+  expect(playbackSelection({ items: [row] }, [], [])[0]?.radio?.uuid).toBe(station.uuid);
+  expect(() =>
+    playbackSelection({ items: [{ ...row, reference: "radio:@phemios/local/other" }] }, [], []),
+  ).toThrow();
+});

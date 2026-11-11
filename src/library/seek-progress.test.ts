@@ -274,3 +274,42 @@ it("stops queued seeks when the native acknowledgement cannot confirm any seek t
     dispose();
   });
 });
+
+it("keeps the last admitted seek for persistence while a later choice is pending or refused", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      const [state, setState] = createSignal<PlaybackState>({
+        ...idlePlayback,
+        status: "paused",
+        reference: "track:one",
+        duration_ms: 10000,
+        position_ms: 1000,
+      });
+      let reject!: (error: Error) => void;
+      const send = vi
+        .fn()
+        .mockResolvedValueOnce({ seek_id: 1 })
+        .mockImplementationOnce(
+          () =>
+            new Promise((_resolve, fail) => {
+              reject = fail;
+            }),
+        );
+      const progress = createSeekProgress(state, send, () => {});
+      await progress.seek(4000);
+      expect(progress.committedPosition()).toBe(4000);
+      const next = progress.seek(7000);
+      expect(progress.position()).toBe(7000);
+      expect(progress.committedPosition()).toBe(4000);
+      reject(Error("refused"));
+      await next;
+      expect(progress.committedPosition()).toBe(4000);
+      expect(progress.position()).toBe(4000);
+      setState({ ...state(), seek_id: 1, position_ms: 4100 });
+      expect(progress.committedPosition()).toBe(4100);
+      expect(progress.position()).toBe(4100);
+    } finally {
+      dispose();
+    }
+  });
+});

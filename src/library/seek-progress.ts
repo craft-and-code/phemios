@@ -14,6 +14,12 @@ export function createSeekProgress(
     ticket?: number;
   }>();
   const [draft, setDraft] = createSignal<{ reference: string; position: number }>();
+  // Keep the last admitted cursor independently of a newer, still unconfirmed choice.
+  const [admitted, setAdmitted] = createSignal<{
+    reference: string;
+    position: number;
+    ticket: number;
+  }>();
   let queue: number | undefined,
     running = false,
     serial = 0,
@@ -37,6 +43,14 @@ export function createSeekProgress(
     const value = state(),
       held = pending();
     if (draft()?.reference !== value.reference) setDraft(undefined);
+    const accepted = admitted();
+    if (
+      accepted &&
+      (accepted.reference !== value.reference ||
+        terminal(value.status) ||
+        (value.seek_id >= accepted.ticket && value.status !== "connecting"))
+    )
+      setAdmitted(undefined);
     if (
       held &&
       (held.reference !== value.reference ||
@@ -85,6 +99,7 @@ export function createSeekProgress(
         const ticket = (reply as { seek_id?: unknown } | null)?.seek_id;
         if (!Number.isSafeInteger(ticket) || Number(ticket) <= 0)
           throw new Error(t("Déplacement non confirmé ; mettez à jour puis redémarrez Phémios."));
+        setAdmitted({ reference, position: selected, ticket: Number(ticket) });
         if (pending()?.serial === selectedSerial)
           setPending({
             reference,
@@ -108,6 +123,7 @@ export function createSeekProgress(
     lifetime++;
     running = false;
     setDraft(undefined);
+    setAdmitted(undefined);
     queue = undefined;
     setPending(undefined);
   }
@@ -116,12 +132,18 @@ export function createSeekProgress(
     reset,
     preview: (position: number) => setDraft({ reference: state().reference, position }),
     clearPreview: () => setDraft(undefined),
-    pending: () => !!pending(),
+    pending: () => !!pending() || !!admitted(),
+    committedPosition: () => {
+      const value = state(),
+        held = admitted();
+      return held?.reference === value.reference ? held.position : value.position_ms;
+    },
     position: () => {
       const value = state();
       return (
         (draft()?.reference === value.reference ? draft()?.position : undefined) ??
         (pending()?.reference === value.reference ? pending()?.position : undefined) ??
+        (admitted()?.reference === value.reference ? admitted()?.position : undefined) ??
         value.position_ms
       );
     },

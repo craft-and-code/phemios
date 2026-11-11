@@ -1,3 +1,4 @@
+import { createMixedQueue } from "./mixed-queue";
 import { nextArtworkIndex } from "./artwork-priority";
 import { createGlobalSearchCache } from "./global-search";
 /* @refresh reload */
@@ -92,7 +93,7 @@ interface Library {
     ) => ReturnType<ReturnType<typeof createMissingCoverLoader>["status"]>;
   };
   networkAudio: ReturnType<typeof createNetworkAudio>;
-  player: ReturnType<typeof createPlayback>;
+  player: ReturnType<typeof createMixedQueue>;
   radio: ReturnType<typeof createRadioPlayback>;
   podcast: ReturnType<typeof createPodcastPlayback>;
   podcastListened: ReturnType<typeof createAccountPodcasts>;
@@ -379,13 +380,15 @@ export function LibraryProvider(props: ParentProps) {
           !parental.status(owner)?.policy.enabled)
       );
     });
-  const player = createPlayback(
+  let mixed: ReturnType<typeof createMixedQueue> | undefined;
+  const nativePlayer = createPlayback(
     () =>
       [localSession(), serverSession()].some(
         (value) => value && ["user", "admin"].includes(value.account.role),
       ),
     () => ({ albums: albums(), artists: artists() }),
     () => {
+      mixed?.beforeMusicStart();
       radio.stop();
       podcast.stop();
     },
@@ -393,7 +396,18 @@ export function LibraryProvider(props: ParentProps) {
     (reference) => referenceSource(reference) === "local" || connected(),
     {
       native: isNative,
-      beforeClose: windowPlacement.save,
+      beforeClose: async () => {
+        podcast.pause();
+        await podcast.flush();
+        mixed?.flushMixedQueue();
+        await windowPlacement.save();
+      },
+      deferAppend: (rows) => mixed?.deferAppend(rows),
+      deferSelection: async (rows, index) => {
+        if (!mixed) throw Error(t("Lecture indisponible."));
+        await mixed.startMixedSelection(rows, index);
+      },
+      repeatOverride: () => mixed?.repeatOverride(),
       allowed: cdAllowed,
       resumeScope: (source) =>
         parental.available(source)
@@ -401,12 +415,20 @@ export function LibraryProvider(props: ParentProps) {
           : undefined,
     },
   );
+  const player = createMixedQueue(nativePlayer, {
+    radio: () => radio,
+    source,
+    session: sessionFor,
+    scope: (origin) =>
+      parental.available(origin) ? parentalPolicyStamp(parental.status(origin)?.policy) : undefined,
+  });
+  mixed = player;
   createEffect(() => {
     if (!cdAllowed() && player.isCd()) void player.revoke();
   });
   const externalListening = createExternalListening({
-    capture: () => {
-      const origin = source(),
+    capture: (kind) => {
+      const origin = (kind === "radio" ? radioGuard.source() : undefined) ?? source(),
         owner = sessionAt(origin);
       return owner ? { source: origin, owner } : undefined;
     },
@@ -434,14 +456,19 @@ export function LibraryProvider(props: ParentProps) {
       if (selected) externalListening.beginRadio(selected);
       podcast.stop();
       await prepareNetworkPlayback(
-        player,
+        nativePlayer,
         t("Arrêtez la lecture de la bibliothèque avant de lancer la radio."),
         "pause",
       );
     },
     browserRadioMedia,
     player.settledVolume,
-    radioGuard,
+    {
+      capture: (origin) => {
+        if (origin === undefined) mixed?.beforeRadioStart();
+        return radioGuard.capture(origin);
+      },
+    },
     player.rememberVolume,
     player.unmutedVolume,
   );
@@ -454,12 +481,13 @@ export function LibraryProvider(props: ParentProps) {
   const podcastDirectory = createPodcastDirectory(podcastDirectoryOwner, browsePodcastDirectory);
   const podcast = createPodcastPlayback(
     async () => {
+      mixed?.suspendMixedQueue();
       const feed = podcast.podcast(),
         selected = podcast.episode();
       if (feed && selected) externalListening.beginPodcast(feed, selected);
       radio.stop();
       await prepareNetworkPlayback(
-        player,
+        nativePlayer,
         t("Arrêtez la lecture de la bibliothèque avant de lancer le podcast."),
         "pause",
       );
@@ -473,6 +501,7 @@ export function LibraryProvider(props: ParentProps) {
     podcastGuard.authorize,
     player.rememberVolume,
     player.unmutedVolume,
+    podcastListened.capture,
   );
   if (webEnabled())
     onCleanup(
@@ -558,7 +587,11 @@ export function LibraryProvider(props: ParentProps) {
       await prepareNetworkPlayback(player, t("Arrêtez la lecture locale avant UPnP."));
     },
   });
-  const queueLyrics = createQueueLyrics({ queue: player.queue, sessionFor, tasks });
+  const queueLyrics = createQueueLyrics({
+    queue: () => player.queue().filter((row) => !row.radio),
+    sessionFor,
+    tasks,
+  });
   const albumLyrics = createAlbumLyrics({ sessionFor, tasks });
   const pending = new Map<string, Promise<void>>(),
     resident = new Map<string, HTMLImageElement>();

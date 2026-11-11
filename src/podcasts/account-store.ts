@@ -3,10 +3,12 @@ import { t } from "../i18n";
 import { readPodcastState, updatePodcastState } from "../platform/desktop";
 import type { AccountSession } from "../library/server";
 import type { SourceId } from "../library/sources";
+import { parsePodcastResume, type PodcastResume } from "./resume";
 import { podcastUrl, validatedPodcast, type Podcast } from "./feed";
 export interface PodcastAccountState {
   feeds: Podcast[];
   episodes: { feed: string; id: string }[];
+  positions?: PodcastResume[];
 }
 /** Shared admission for native projections and explicit portable backup records. */
 export function parsePodcastAccountState(raw: unknown): PodcastAccountState {
@@ -39,7 +41,19 @@ export function parsePodcastAccountState(raw: unknown): PodcastAccountState {
     )
   )
     throw new Error(t("Abonnements podcasts illisibles."));
-  return { feeds, episodes };
+  let positions: PodcastResume[] | undefined;
+  if (value.positions !== undefined) {
+    if (!Array.isArray(value.positions) || value.positions.length > 128)
+      throw Error(t("Positions podcasts illisibles."));
+    positions = value.positions.map(parsePodcastResume);
+    if (
+      new Set(
+        positions.map((row) => JSON.stringify([row.podcast.url, row.podcast.episodes[0]!.id])),
+      ).size !== positions.length
+    )
+      throw Error(t("Positions podcasts dupliquées."));
+  }
+  return { feeds, episodes, ...(positions ? { positions } : {}) };
 }
 /** No legacy device store is read; scopes admit exact sessions and serialize narrow native mutations. */
 export function createAccountPodcasts(
@@ -50,7 +64,12 @@ export function createAccountPodcasts(
     const owner = session();
     // Serialization belongs to this exact login/source, not to a retired request's lifetime.
     return owner
-      ? { owner, source: source(), tail: Promise.resolve<unknown>(undefined) }
+      ? {
+          owner,
+          source: source(),
+          tail: Promise.resolve<unknown>(undefined),
+          positions: new Map<string, PodcastResume>(),
+        }
       : undefined;
   });
   type Scope = NonNullable<ReturnType<typeof scope>>;
@@ -90,7 +109,7 @@ export function createAccountPodcasts(
     const held = scope(),
       active = () => current(held);
     async function update(
-      action: "save" | "remove" | "mark" | "cover",
+      action: "save" | "remove" | "mark" | "cover" | "position",
       payload: unknown,
       admit: () => boolean = () => true,
     ) {
@@ -108,7 +127,7 @@ export function createAccountPodcasts(
         const epoch = loadEpoch;
         const ownsWrite = () => active() && epoch === loadEpoch;
         const admittedWrite = () => ownsWrite() && admit();
-        setPending(true);
+        if (action !== "position") setPending(true);
         setError("");
         try {
           const raw = await updatePodcastState(action, payload, held.source, held.owner);
@@ -119,7 +138,7 @@ export function createAccountPodcasts(
           if (admittedWrite()) setError(String(failure));
           return false;
         } finally {
-          if (ownsWrite()) setPending(false);
+          if (ownsWrite() && action !== "position") setPending(false);
         }
       });
       held.tail = work;
@@ -127,6 +146,22 @@ export function createAccountPodcasts(
     }
     return {
       current: active,
+      read: (feed: string, id: string) =>
+        active()
+          ? (held?.positions.get(JSON.stringify([feed, id])) ??
+            admitted()?.positions?.find(
+              (row) => row.podcast.url === feed && row.podcast.episodes[0]?.id === id,
+            ))
+          : undefined,
+      write: (raw: PodcastResume) => {
+        const value = parsePodcastResume(raw);
+        if (!active() || !held) return Promise.resolve(false);
+        const key = JSON.stringify([value.podcast.url, value.podcast.episodes[0]!.id]);
+        held.positions.delete(key);
+        held.positions.set(key, value);
+        if (held.positions.size > 128) held.positions.delete(held.positions.keys().next().value!);
+        return update("position", value);
+      },
       save: (feed: Podcast, current?: () => boolean) =>
         update("save", validatedPodcast(feed), current),
       cover: (url: string, image: string, admit?: () => boolean) =>

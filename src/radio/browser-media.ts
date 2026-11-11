@@ -1,3 +1,4 @@
+import { setMediaGain } from "../library/media-gain";
 import type { RadioMedia } from "./playback";
 /** One disposable radio voice. CORS refusal retries ordinary media once; HLS keeps its native path. */
 export function browserRadioMedia(
@@ -41,13 +42,13 @@ export function browserRadioMedia(
         source.connect(output);
         output.connect(context.destination);
         source.connect(analyser);
-        audio.volume = 1;
+        setMediaGain(audio, 1);
       } catch {
         // A refused optional graph must leave the original radio playback available.
         if (source && context) {
           source.disconnect();
           source.connect(context.destination);
-          audio.volume = level;
+          setMediaGain(audio, level);
         }
         output?.disconnect();
         analyser?.disconnect();
@@ -106,7 +107,7 @@ export function browserRadioMedia(
     volume(value) {
       level = value;
       if (source && output) output.gain.value = value;
-      else audio.volume = value;
+      else setMediaGain(audio, value);
     },
     async play() {
       if (released) return;
@@ -131,7 +132,7 @@ export function browserRadioMedia(
         context = undefined;
         audio = createAudio();
         audio.preload = "none";
-        audio.volume = level;
+        setMediaGain(audio, level);
         bind();
         audio.src = url;
         await audio.play();

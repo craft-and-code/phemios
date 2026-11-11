@@ -12,6 +12,7 @@ import type { AccountSession } from "./server";
 import { referenceSource, type SourceId } from "./sources";
 /** Private resume state never autoplays, fetches a catalogue or activates another account. */
 export function createQueueResume(options: {
+  namespace?: string;
   session: (source: SourceId) => AccountSession | undefined;
   scope?: ((source: SourceId) => string | undefined) | undefined;
   rows: () => readonly PlayableSelection[];
@@ -32,7 +33,9 @@ export function createQueueResume(options: {
   const ownerAt = (source: SourceId, session: AccountSession | undefined) => {
     const scope = options.scope ? options.scope(source) : "";
     const owner = accountPreferenceOwner(session, source);
-    return owner && scope !== undefined ? JSON.stringify([owner, scope]) : undefined;
+    return owner && scope !== undefined
+      ? JSON.stringify(options.namespace ? [owner, scope, options.namespace] : [owner, scope])
+      : undefined;
   };
   let binding:
     { rows: readonly PlayableSelection[]; session: AccountSession; owner: string } | undefined;
@@ -132,7 +135,7 @@ export function createQueueResume(options: {
     if (!enabled()) return;
     const rows = options.rows(),
       state = options.state();
-    const first = rows[0]?.reference;
+    const first = rows.find((row) => !!row)?.reference;
     const source = referenceSource(first ?? "");
     const session = first ? options.session(source) : undefined;
     const owner = ownerAt(source, session);
@@ -175,7 +178,7 @@ export function createQueueResume(options: {
       clearTimeout(timer);
       timer = undefined;
       pending = undefined;
-      const ref = options.rows()[0]?.reference;
+      const ref = options.rows().find((row) => !!row)?.reference;
       if (!ref) return;
       const source = referenceSource(ref),
         session = options.session(source);

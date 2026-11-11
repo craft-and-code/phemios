@@ -202,7 +202,7 @@ export function EffectsEditor(props: {
         </Show>
         <p>
           {props.label(
-            "These are draft settings. Apply stores the profile for the next output opening.",
+            "Draft settings need Apply. Compatible filters use a short transition; normalization, protection and output settings require playback to stop and restart.",
           )}
         </p>
       </details>

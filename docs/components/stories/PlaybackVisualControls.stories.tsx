@@ -1,10 +1,10 @@
 import { createSignal, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, fireEvent } from "storybook/test";
 import { PlaybackVisualControls } from "../../../src/components/PlaybackVisualControls";
 import { PlaybackLyrics } from "../../../src/components/PlaybackLyrics";
 import { FrequencyBars } from "../../../src/components/FrequencyBars";
-import { nextFrequencyMode, playbackWords } from "../../../src/visualizer/layers";
+import { nextFrequencyMode, playbackWords, playbackLayers } from "../../../src/visualizer/layers";
 import type { PlaybackPresentation } from "../../../src/visualizer/layers";
 import { t } from "../../../src/i18n";
 const meta = {
@@ -26,12 +26,13 @@ const meta = {
       [floating, setFloating] = createSignal(true),
       [ordinary, setOrdinary] = createSignal(args.lyricsVisible),
       [bands, setBands] = createSignal<{ visible: boolean; style: "gradient" | "terminal" }>({
-        visible: false,
-        style: "gradient",
+        visible: args.spectrum,
+        style: args.barStyle,
       });
     return (
       <div class="component-scene">
         <PlaybackVisualControls
+          globalSettings={args.globalSettings}
           albumCorrection={args.albumCorrection}
           correctionBypassed={args.correctionBypassed}
           scene={scene()}
@@ -53,7 +54,7 @@ const meta = {
           hidden={!playbackWords(scene(), ordinary(), floating())}
           typography={{ track: "fixture:controls", phase: 0 }}
         />
-        <Show when={bands().visible}>
+        <Show when={playbackLayers(scene(), bands().visible, args.bandsAvailable).frequencies}>
           <FrequencyBars
             levels={Array.from({ length: 24 }, (_, i) => 0.1 + (i % 5) / 6)}
             frequencies={Array.from({ length: 24 }, (_, i) => 31.5 * 2 ** (i / 2.4))}
@@ -114,6 +115,10 @@ export const SavedCorrection: Story = {
   play: ({ canvasElement }) => {
     const c = within(canvasElement),
       button = c.getByRole("button", { name: "Réglages DSP" });
+    expect(c.getAllByRole("button")[0]).toBe(button);
+    expect(button.getBoundingClientRect().top).toBeLessThan(
+      c.getByRole("button", { name: "Pochette et détails de lecture" }).getBoundingClientRect().top,
+    );
     expect(button).toHaveAttribute(
       "title",
       "Réglages DSP · Correction d’album enregistrée, non utilisée par cette sortie",
@@ -124,5 +129,84 @@ export const SavedCorrection: Story = {
     expect(dot.left).toBeGreaterThan(box.left);
     expect(dot.right).toBeLessThan(box.right);
     canvasElement.dataset.savedCorrectionChecked = "passed";
+  },
+};
+
+export const GlobalSettings: Story = {
+  args: { globalSettings: true, albumCorrection: false, correctionBypassed: false },
+  play: ({ canvasElement }) => {
+    const c = within(canvasElement),
+      button = c.getByRole("button", { name: "Réglages DSP" });
+    expect(c.getAllByRole("button")[0]).toBe(button);
+    expect(button).toHaveAttribute("title", "Réglages DSP · Réglages DSP globaux enregistrés");
+    expect(button.querySelector(".dsp-correction-dot")).not.toHaveAttribute("hidden");
+    const wheel = new WheelEvent("wheel", { deltaY: 150, bubbles: true, cancelable: true });
+    fireEvent(button, wheel);
+    expect(wheel.defaultPrevented).toBe(true);
+    canvasElement.dataset.globalDspChecked = "passed";
+  },
+};
+
+export const CoverDetails: Story = {
+  args: { scene: "cover" },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const lyrics = c.getByRole("button", { name: t("Afficher ou masquer les paroles") });
+    const bands = c.getByRole("button", { name: t("Afficher les fréquences") });
+    const bounds = [...canvasElement.querySelectorAll(".scene-controls button")].map((button) =>
+      button.getBoundingClientRect(),
+    );
+    expect(lyrics).toBeDisabled();
+    expect(bands).toBeDisabled();
+    await userEvent.click(c.getByRole("button", { name: t("Sphère") }));
+    expect(lyrics).toBeEnabled();
+    expect(lyrics).toHaveAttribute("aria-pressed", "true");
+    expect(bands).toBeEnabled();
+    await userEvent.click(bands);
+    await userEvent.click(c.getByRole("button", { name: t("Barres du terminal Aède") }));
+    await userEvent.click(c.getByRole("button", { name: t("Pochette et détails de lecture") }));
+    expect(lyrics).toBeDisabled();
+    expect(bands).toBeDisabled();
+    expect(bands).toHaveAttribute("aria-pressed", "true");
+    expect(getComputedStyle(bands).color).toBe(getComputedStyle(lyrics).color);
+    expect(canvasElement.querySelector(".frequency-backdrop")).toBeNull();
+    await userEvent.click(c.getByRole("button", { name: t("Réglages DSP") }));
+    expect(lyrics).toBeDisabled();
+    expect(bands).toBeDisabled();
+    expect(getComputedStyle(bands).color).toBe(getComputedStyle(lyrics).color);
+    await userEvent.click(c.getByRole("button", { name: t("Sphère") }));
+    expect(lyrics).toBeEnabled();
+    expect(bands).toBeEnabled();
+    expect(c.getByRole("button", { name: t("Masquer les fréquences") })).toBe(bands);
+    expect(getComputedStyle(bands).color).toBe(getComputedStyle(lyrics).color);
+    expect(canvasElement.querySelectorAll(".terminal-band")).toHaveLength(24);
+    [...canvasElement.querySelectorAll(".scene-controls button")].forEach((button, i) => {
+      const current = button.getBoundingClientRect();
+      expect(Math.abs(current.top - bounds[i]!.top)).toBeLessThan(1);
+      expect(Math.abs(current.left - bounds[i]!.left)).toBeLessThan(1);
+    });
+    await userEvent.click(c.getByRole("button", { name: t("Pochette et détails de lecture") }));
+    canvasElement.dataset.coverControlsChecked = "passed";
+  },
+};
+
+export const DspDisabled: Story = {
+  args: { scene: "dsp", spectrum: true, barStyle: "terminal" },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const dsp = c.getByRole("button", { name: t("Réglages DSP") });
+    const bands = c.getByRole("button", { name: t("Masquer les fréquences") });
+    expect(bands).toBeDisabled();
+    expect(bands).toHaveAttribute("aria-pressed", "true");
+    expect(getComputedStyle(bands).color).toBe(
+      getComputedStyle(c.getByRole("button", { name: t("Afficher ou masquer les paroles") })).color,
+    );
+    expect(getComputedStyle(bands).opacity).toBe(
+      getComputedStyle(c.getByRole("button", { name: t("Afficher ou masquer les paroles") }))
+        .opacity,
+    );
+    expect(getComputedStyle(bands).color).not.toBe(getComputedStyle(dsp).color);
+    expect(canvasElement.querySelector(".frequency-backdrop")).toBeNull();
+    canvasElement.dataset.dspDisabledChecked = "passed";
   },
 };

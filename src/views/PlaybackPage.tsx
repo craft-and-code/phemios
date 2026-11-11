@@ -1,4 +1,4 @@
-import { PlaybackDsp } from "../components/PlaybackDsp";
+import { PlaybackDsp, PlaybackDspReset } from "../components/PlaybackDsp";
 import { PlaybackDetails } from "../components/PlaybackDetails";
 import { PlaybackViewActions } from "../components/PlaybackViewActions";
 import { useViewSession } from "../navigation/ViewSession";
@@ -135,6 +135,7 @@ export function PlaybackPage(props: {
   function visualControls() {
     return (
       <PlaybackVisualControls
+        globalSettings={player.dspConfigured()}
         albumCorrection={
           !!(
             player.current()?.album &&
@@ -187,7 +188,11 @@ export function PlaybackPage(props: {
           queue={queue()}
           onExpand={() => setExpanded(!expanded())}
           onQueue={() => setQueue(!queue())}
-        />
+        >
+          <Show when={scene() === "dsp"}>
+            <PlaybackDspReset />
+          </Show>
+        </PlaybackViewActions>
         <div class="playback-stage">
           {visualControls()}
           <Show

@@ -155,9 +155,10 @@ export function createDspLabels() {
       "Aucune IR de convolution chargée. Importez un profil complet contenant une IR.",
     ),
     "Remove IR from draft": t("Retirer l’IR du brouillon"),
-    "These are draft settings. Apply stores the profile for the next output opening.": t(
-      "Ces réglages forment un brouillon. Appliquer enregistre le profil pour la prochaine ouverture de sortie.",
-    ),
+    "Draft settings need Apply. Compatible filters use a short transition; normalization, protection and output settings require playback to stop and restart.":
+      t(
+        "Ces réglages restent un brouillon jusqu’à l’application. Les filtres compatibles changent alors avec une courte transition ; la normalisation, la protection et la sortie nécessitent un arrêt puis une relance de la lecture.",
+      ),
     "Source IR": t("IR originale"),
     "Prepared IR": t("IR préparée"),
     frames: t("trames"),

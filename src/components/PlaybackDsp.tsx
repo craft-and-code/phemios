@@ -1,4 +1,4 @@
-import { createMemo, Show } from "solid-js";
+import { createMemo, createSignal, Show } from "solid-js";
 import { DspFeedback, ProfileEditor } from "../../packages/ui";
 import { useLibrary } from "../library/context";
 import { isNative, playbackProfile } from "../platform/desktop";
@@ -10,6 +10,7 @@ import { PlaybackPresets } from "./PlaybackPresets";
 import { AlbumDspSettings } from "./AlbumDspSettings";
 import { createPlaybackDspScope } from "./playback-dsp-scope";
 import { createDspLabels } from "./playbackDspLabels";
+import { ActionButton } from "./ActionButton";
 import { Feedback } from "./Feedback";
 /** Central renderer host: every DSP operation still uses Aède's existing profile services. */
 export function PlaybackDsp(props: { albumReference?: string | undefined }) {
@@ -210,5 +211,33 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
         }
       />
     </>
+  );
+}
+
+/** One reset uses the canonical shared profile; the playback toolbar owns its placement. */
+export function PlaybackDspReset() {
+  const player = useLibrary().player,
+    [resetting, setResetting] = createSignal(false);
+  return (
+    <ActionButton
+      type="button"
+      icon="refresh"
+      title={t("Réinitialiser les réglages globaux")}
+      class="dsp-reset"
+      busy={resetting()}
+      disabled={
+        !isNative() ||
+        player.busy() ||
+        player.policy() !== "dsp" ||
+        player.device() === "@hqplayer" ||
+        player.isCd()
+      }
+      onClick={() => {
+        setResetting(true);
+        void player.resetDsp().finally(() => setResetting(false));
+      }}
+    >
+      {t("Réinitialiser")}
+    </ActionButton>
   );
 }

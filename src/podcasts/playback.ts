@@ -1,9 +1,12 @@
+import { setMediaGain } from "../library/media-gain";
+import type { PodcastCheckpoint, PodcastResume } from "./resume";
 import type { ExternalParentalMedia } from "../library/parental-access";
 import { createSignal, onCleanup } from "solid-js";
 import { episodeListened } from "./listened";
 import { t } from "../i18n";
 import { podcastUrl, type Episode, type Podcast } from "./feed";
 export interface PodcastMedia {
+  clock?: () => readonly [number, number];
   played?: () => readonly (readonly [number, number])[];
   source: (url: string) => void;
   play: () => Promise<void>;
@@ -20,22 +23,26 @@ export interface PodcastMedia {
 export function browserPodcastMedia(): PodcastMedia {
   const audio = new Audio();
   audio.preload = "metadata";
+  let pendingSeek: number | undefined;
   return {
+    clock: () => [audio.currentTime, audio.duration],
     played: () =>
       Array.from(
         { length: audio.played.length },
         (_, i) => [audio.played.start(i), audio.played.end(i)] as const,
       ),
     source: (url) => {
+      pendingSeek = undefined;
       audio.src = url;
     },
     play: () => audio.play(),
     pause: () => audio.pause(),
     volume: (n) => {
-      audio.volume = n;
+      setMediaGain(audio, n);
     },
     seek: (n) => {
-      audio.currentTime = n;
+      if (audio.readyState >= 1) audio.currentTime = n;
+      else pendingSeek = n;
     },
     release: () => {
       audio.onplaying = null;
@@ -65,7 +72,17 @@ export function browserPodcastMedia(): PodcastMedia {
       audio.onerror = () => change("error");
       const update = () => time(audio.currentTime, audio.duration);
       audio.ontimeupdate = update;
-      audio.onloadedmetadata = update;
+      audio.onloadedmetadata = () => {
+        try {
+          if (pendingSeek !== undefined) {
+            audio.currentTime = pendingSeek;
+            pendingSeek = undefined;
+          }
+          update();
+        } catch {
+          change("error");
+        }
+      };
     },
   };
 }
@@ -82,6 +99,7 @@ export function createPodcastPlayback(
   authorize?: (media: ExternalParentalMedia) => Promise<void>,
   rememberVolume?: (value: number) => void,
   unmutedVolume?: () => number,
+  captureCheckpoint?: () => PodcastCheckpoint,
 ) {
   const [episode, setEpisode] = createSignal<Episode>(),
     [podcast, setPodcast] = createSignal<Podcast>(),
@@ -101,6 +119,43 @@ export function createPodcastPlayback(
     inheritingVolume = false,
     stall: ReturnType<typeof setTimeout> | undefined,
     retainedOwner: (() => boolean) | undefined;
+  let checkpoint: PodcastCheckpoint | undefined,
+    pendingResume: number | undefined,
+    lastSaved = -Infinity;
+  let saving: Promise<unknown> = Promise.resolve();
+  function remember(force = false) {
+    const feed = podcast(),
+      row = episode();
+    if (
+      !checkpoint ||
+      !retainedOwner?.() ||
+      !feed ||
+      !row ||
+      (!force && Date.now() - lastSaved < 5000)
+    )
+      return;
+    lastSaved = Date.now();
+    if (force && pendingResume === undefined) {
+      const clock = media?.clock?.();
+      if (clock && Number.isFinite(clock[0]) && clock[0] >= 0) setPosition(clock[0]);
+      if (clock && Number.isFinite(clock[1]) && clock[1] > 0) setDuration(clock[1]);
+    }
+    const value: PodcastResume = {
+      podcast: { ...feed, episodes: [row] },
+      position:
+        status() === "ended" ? 0 : duration() > 0 ? Math.min(position(), duration()) : position(),
+      duration: duration(),
+    };
+    const owner = retainedOwner,
+      held = checkpoint;
+    try {
+      saving = held.write(value).catch((failure) => {
+        if (owner?.() && checkpoint === held) setError(String(failure));
+      });
+    } catch (failure) {
+      if (owner?.() && checkpoint === held) setError(String(failure));
+    }
+  }
   function release() {
     epoch++;
     playAttempt++;
@@ -110,6 +165,7 @@ export function createPodcastPlayback(
     retainedOwner = undefined;
   }
   function stop() {
+    remember(true);
     sleepLevel = 1;
     release();
     setEpisode(undefined);
@@ -120,6 +176,7 @@ export function createPodcastPlayback(
     setDuration(0);
   }
   function fail() {
+    remember(true);
     release();
     setStatus("error");
     setError(t("Épisode interrompu ou format audio non pris en charge."));
@@ -137,14 +194,21 @@ export function createPodcastPlayback(
     const inheritVolume = ["idle", "ended", "error"].includes(status()) || inheritingVolume,
       volumeTicket = volumeRevision;
     inheritingVolume = inheritVolume && !!initialVolume;
+    remember(true);
     release();
+    checkpoint = captureCheckpoint?.();
+    const saved = checkpoint?.read(feed.url, row.id);
+    const resumePosition =
+      saved && (!saved.duration || saved.position < saved.duration) ? saved.position : 0;
+    pendingResume = resumePosition > 0 ? resumePosition : undefined;
+    lastSaved = -Infinity;
     const held = epoch,
       attempt = ++playAttempt;
     setPodcast(feed);
     setEpisode(row);
     setStatus("connecting");
     setError("");
-    setPosition(0);
+    setPosition(resumePosition);
     setDuration(row.duration ?? 0);
     try {
       const url = podcastUrl(row.url);
@@ -184,19 +248,28 @@ export function createPodcastPlayback(
             return;
           }
           setStatus(next);
-          if (next === "ended") markListened();
+          if (next === "ended") {
+            markListened();
+            remember(true);
+          }
           if (next === "connecting") watch(held);
           else clearTimeout(stall);
         },
         (pos, total) => {
           if (epoch !== held) return;
+          if (pendingResume !== undefined && pos < pendingResume - 0.25) return;
+          pendingResume = undefined;
           if (Number.isFinite(pos) && pos >= 0) setPosition(pos);
           if (Number.isFinite(total) && total > 0) setDuration(total);
-          if (status() !== "paused") markListened();
+          if (status() !== "paused") {
+            markListened();
+            remember();
+          }
         },
       );
       audio.volume(volume());
       audio.source(url);
+      if (resumePosition > 0) audio.seek(resumePosition);
       watch(held);
       if (authorize) await authorize({ kind: "podcast", feed: feed.url });
       if (epoch !== held || attempt !== playAttempt || !ownerCurrent()) return;
@@ -221,6 +294,7 @@ export function createPodcastPlayback(
     playAttempt++;
     setStatus("paused");
     media?.pause();
+    remember(true);
     sleepGain(1);
   }
   async function resume() {
@@ -267,6 +341,7 @@ export function createPodcastPlayback(
     if (!media || !Number.isFinite(n) || n < 0 || !duration() || n > duration()) return;
     try {
       media.seek(n);
+      pendingResume = n;
       sleepRevision++;
       sleepGain(1);
       setPosition(n);
@@ -276,6 +351,7 @@ export function createPodcastPlayback(
   }
   onCleanup(stop);
   return {
+    flush: () => saving,
     sleepGain,
     sleepIdentity: () => `${epoch}:${volumeRevision}:${sleepRevision}`,
     episode,

@@ -1,8 +1,9 @@
 import { Icon } from "./Icon";
-import { Show } from "solid-js";
+import { Show, type JSX } from "solid-js";
 import { t } from "../i18n";
 /** Queue acquisition stays independent; the drawer supplies its own close control. */
 export function PlaybackViewActions(props: {
+  children?: JSX.Element;
   expanded: boolean;
   queue: boolean;
   onExpand: () => void;
@@ -14,6 +15,7 @@ export function PlaybackViewActions(props: {
       : t("Afficher la vue Lecture en plein écran");
   return (
     <div class="playback-view-actions">
+      {props.children}
       <button
         class="icon-button quiet"
         aria-label={label()}

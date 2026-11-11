@@ -131,7 +131,7 @@ export function EqualizerBands(props: {
                 step="0.1"
                 value={band().gain_db}
                 disabled={props.disabled}
-                onChange={(e) => {
+                onInput={(e) => {
                   const gain = Number(e.currentTarget.value),
                     selectedChannel = props.channel,
                     key = channel().graphic_key!;

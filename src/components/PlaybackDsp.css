@@ -4,7 +4,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: 12px 12px 0 56px;
+  padding: 12px 0 0 56px;
   flex: 1;
   user-select: none;
 }
@@ -13,6 +13,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+  padding-inline-end: 12px;
   padding-block-end: 32px;
 }
 .dsp-workspace-heading {
@@ -29,9 +30,6 @@
   min-inline-size: 0;
 }
 .dsp-workspace-heading h1 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   margin: 0;
   font-size: 24px;
 }
@@ -165,6 +163,14 @@
   gap: 6px;
 }
 .album-dsp-indicator svg {
-  inline-size: 14px;
-  block-size: 14px;
+  inline-size: 11px;
+  block-size: 11px;
+}
+
+.playback-dsp-workspace .dsp-workspace-heading {
+  padding-block-start: 52px;
+  padding-inline-end: 0;
+}
+.playback-view-actions {
+  align-items: center;
 }

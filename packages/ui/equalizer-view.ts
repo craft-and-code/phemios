@@ -41,6 +41,7 @@ export interface EqControls {
 }
 export interface EqView {
   band_actions?: boolean;
+  rebase_edits?: boolean;
   room?: RoomControls;
   source_channels?: SourceView;
   version: number;
@@ -131,6 +132,8 @@ export function parseView(text: string): EqView {
       ))
   )
     throw Error("Invalid equalizer parameter handles.");
+  if (value.rebase_edits !== undefined && typeof value.rebase_edits !== "boolean")
+    throw Error("Invalid equalizer editing capabilities.");
   if (value.band_actions !== undefined && typeof value.band_actions !== "boolean")
     throw Error("Invalid equalizer editing capabilities.");
   if (value.effects !== undefined) parseEffectsView(value.effects);

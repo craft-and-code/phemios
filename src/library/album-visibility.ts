@@ -61,6 +61,7 @@ export async function readPlaybackReference(
   current = () => true,
   explicit?: string,
   disc?: number | null,
+  preferred = true,
 ): Promise<unknown> {
   if (!current()) return;
   if (disc !== undefined && !owner) throw Error(t("Connectez-vous pour lire un CD de cet album."));
@@ -72,12 +73,22 @@ export async function readPlaybackReference(
     if (!personal || !capabilities.includes("album_disc_playback"))
       throw Error(t("Mettez à jour puis redémarrez Aède pour lire un CD de cet album."));
   }
+  const prefer =
+    personal &&
+    preferred &&
+    reference.startsWith("release:") &&
+    !explicit &&
+    disc === undefined &&
+    (await sourceCapabilities(referenceSource(reference), owner)).includes(
+      "preferred_album_editions",
+    );
   if (!current()) return;
   return requestAede(
     personal ? "/api/me/v1/presentation/playback" : "/api/v1/presentation/playback",
     {
       ref: reference,
       ...(personal && explicit ? { track: explicit } : {}),
+      ...(prefer ? { preferred: "true" } : {}),
       ...(disc === undefined ? {} : { disc: String(disc ?? 0) }),
     },
     "GET",

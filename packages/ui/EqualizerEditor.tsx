@@ -25,19 +25,23 @@ export interface EqualizerEditorProps {
   albumOnly?: boolean;
   read: () => Promise<string>;
   inspect: (text: string, rate: number) => Promise<string>;
-  commit: (text: string) => void | Promise<void>;
+  commit: (text: string, baseline?: string, rate?: number) => void | Promise<void>;
+  /** Manual EQ controls apply after validation; imports/advanced drafts retain Apply. */
+  live?: boolean;
   label?: (key: string) => string;
   operate?: ((text: string, request: string) => Promise<string>) | undefined;
 }
-/** Shared complete-profile editor; changes remain a draft until explicitly applied. */
+/** Shared editor; hosts can opt manual EQ into validated live application. */
 export function EqualizerEditor(props: EqualizerEditorProps) {
-  const model = new EqualizerController(
+  const model: EqualizerController = new EqualizerController(
     {
       scope: () => props.scope,
       disabled: () => Boolean(props.disabled),
       read: () => props.read(),
       inspect: (text, rate) => props.inspect(text, rate),
-      commit: (text) => props.commit(text),
+      commit: (text, baseline, rate) =>
+        props.commit(text, props.live && !state().view?.rebase_edits ? undefined : baseline, rate),
+      live: () => Boolean(props.live && state().view?.rebase_edits),
       operate: (text, request) =>
         props.operate
           ? props.operate(text, request)
@@ -115,7 +119,11 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
       </div>
       <p>
         {label(
-          "Compatible filters, bass, treble and preamp use a short transition. Normalization, protection and output changes require playback to reopen.",
+          props.live
+            ? state().view && !state().view?.rebase_edits
+              ? "Live EQ requires an updated native client. Apply remains available."
+              : "Manual EQ changes apply live after validation. Imports and pending advanced settings still need Apply."
+            : "Compatible filters, bass, treble and preamp use a short transition. Normalization, protection and output changes require playback to reopen.",
         )}
       </p>
       <Show when={state().error}>

@@ -12,7 +12,9 @@ export async function pauseForConnectionProbe(options: {
   player: Pick<
     ReturnType<typeof createPlayback>,
     "state" | "busy" | "action" | "transportRevision" | "seeking" | "device" | "policy"
-  >;
+  > & {
+    nativeState: ReturnType<typeof createPlayback>["state"];
+  };
   radio: Pick<
     ReturnType<typeof createRadioPlayback>,
     "status" | "pause" | "resume" | "sleepIdentity"
@@ -44,7 +46,7 @@ export async function pauseForConnectionProbe(options: {
     [podcast, radio],
   ] as const) {
     if (media.status() !== "playing") continue;
-    if (audible(other.status()) || audible(player.state().status))
+    if (audible(other.status()) || audible(player.nativeState().status))
       throw Error(
         t("Plusieurs lectures sont actives. Mettez-les en pause avant de tester la connexion."),
       );
@@ -55,7 +57,7 @@ export async function pauseForConnectionProbe(options: {
         media.sleepIdentity() === identity &&
         media.status() === "paused" &&
         !audible(other.status()) &&
-        !audible(player.state().status) &&
+        !audible(player.nativeState().status) &&
         !networkAudio.active(),
       resume: async () => {
         await media.resume();

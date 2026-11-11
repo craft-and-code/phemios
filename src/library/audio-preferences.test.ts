@@ -100,3 +100,17 @@ it("retains only the three native DSD listening clocks with a legacy 88.2 kHz de
   for (const dsdPcmRate of [null, "176400", 192000, -1, {}, []])
     expect(() => parseAudioPreferences(JSON.stringify({ ...base, dsdPcmRate }))).toThrow();
 });
+
+it("keeps album loudness measurement opt-in and rejects malformed values", () => {
+  const base = parseAudioPreferences(null);
+  expect(parseAudioPreferences(null).measureAlbumNormalization ?? false).toBe(false);
+  for (const enabled of [true, false])
+    expect(
+      parseAudioPreferences(JSON.stringify({ ...base, measureAlbumNormalization: enabled }))
+        .measureAlbumNormalization,
+    ).toBe(enabled);
+  for (const value of [null, "true", 0, [], {}])
+    expect(() =>
+      parseAudioPreferences(JSON.stringify({ ...base, measureAlbumNormalization: value })),
+    ).toThrow();
+});

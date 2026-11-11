@@ -5,6 +5,7 @@ import { t } from "../i18n";
 import {
   externalDay,
   externalKey,
+  type ExternalKind,
   type ExternalEvidence,
   type ExternalOwner,
   type ExternalReport,
@@ -12,7 +13,7 @@ import {
 
 /** Session checks remain live; capture never supplies a later owner for an existing visit. */
 export type ExternalListeningInput = {
-  capture: () => ExternalOwner | undefined;
+  capture: (kind: ExternalKind) => ExternalOwner | undefined;
   session: (source: ExternalOwner["source"]) => ExternalOwner["owner"] | undefined;
   report?: (message: string) => void;
   supported?: (scope: ExternalOwner) => Promise<boolean>;

@@ -38,6 +38,7 @@ function setup() {
       return settings;
     },
     profileRevision: () => context().revision,
+    equalizerRevision: () => context().revision,
     busy: () => false,
     isCd: () => false,
     policy: () => "dsp",

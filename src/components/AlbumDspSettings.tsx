@@ -9,7 +9,7 @@ import { albumDspHost } from "../library/album-dsp";
 import { supportsAlbumDsp } from "../library/album-visibility";
 import { referenceSource } from "../library/sources";
 import { isNative, playbackProfile, playbackPresets, requestAede } from "../platform/desktop";
-import { createEqualizerLabels } from "./equalizer-labels";
+import { createAlbumEqualizerLabels } from "./equalizer-labels";
 import { presetLabels } from "./preset-labels";
 import { Feedback } from "./Feedback";
 import { t } from "../i18n";
@@ -109,18 +109,7 @@ export function AlbumDspSettings(props: { reference: string }) {
     read.current() === undefined ||
     read.pending() ||
     !!read.error();
-  const commonLabel = createEqualizerLabels();
-  const label = (key: string) =>
-    ({
-      Equalization: t("Égalisation de l’album"),
-      "Apply to playback": t("Enregistrer pour cet album"),
-      "Load current profile": t("Recharger le profil de l’album"),
-      "Preamp (dB)": t("Préampli de l’album (dB)"),
-      "Compatible filter changes use a short transition. Gain, protection and output changes apply when playback reopens.":
-        t(
-          "La correction s’ajoute au profil d’écoute en mode DSP, pour les prochains titres préparés. Les marges de protection restent prioritaires.",
-        ),
-    })[key] ?? commonLabel(key);
+  const label = createAlbumEqualizerLabels();
   async function clear() {
     if (!confirm()) {
       setConfirm(true);

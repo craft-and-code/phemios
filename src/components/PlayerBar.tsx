@@ -40,12 +40,7 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
   const cover = () => displayed()?.album;
   const direct = () => ["dop", "bit-perfect"].includes(player.policy());
   const dop = () => player.policy() === "dop";
-  const muted = () =>
-    dop()
-      ? (state().dop_muted ?? false)
-      : player.policy() === "bit-perfect"
-        ? false
-        : state().volume === 0;
+  const muted = player.muted;
   const active = () => ["playing", "paused"].includes(state().status);
   const timelineVisible = () =>
     ["playing", "paused", "connecting"].includes(state().status) ||
@@ -142,7 +137,7 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
             </button>
             <button
               class="icon-button"
-              disabled={disabled()}
+              disabled={!player.canStep(-1)}
               aria-label={t("Morceau précédent")}
               onClick={() => void player.action("previous")}
             >
@@ -177,13 +172,7 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
             </div>
             <button
               class="icon-button"
-              disabled={
-                disabled() ||
-                (state().repeat !== "all" &&
-                  (state().queue.length
-                    ? state().queue.indexOf(state().index) + 1 >= state().queue.length
-                    : state().index + 1 >= state().total))
-              }
+              disabled={!player.canStep(1)}
               aria-label={t("Morceau suivant")}
               onClick={() => void player.action("next")}
             >
@@ -405,7 +394,7 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
         </details>
         <button
           class="speaker-button"
-          disabled={player.policy() === "bit-perfect" || disabled()}
+          disabled={player.policy() === "bit-perfect" || player.busy()}
           aria-label={muted() ? t("Rétablir le son") : t("Couper le son")}
           aria-pressed={muted()}
           onClick={() => void player.toggleMute()}

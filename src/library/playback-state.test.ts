@@ -15,6 +15,23 @@ const state = {
   error: "",
 };
 describe("native player state", () => {
+  it("accepts only the optional negotiated album preparation phase without changing playback facts", () => {
+    expect(parsePlayback(state).preparation).toBeUndefined();
+    expect(parsePlayback({ ...state, preparation: null }).preparation).toBeNull();
+    const preparing = parsePlayback({
+      ...state,
+      status: "connecting",
+      preparation: "album_normalization",
+    });
+    expect(preparing).toMatchObject({
+      status: "connecting",
+      preparation: "album_normalization",
+      position_ms: 1234,
+      history_confirmed: true,
+    });
+    for (const preparation of ["unknown", true, 1, {}])
+      expect(() => parsePlayback({ ...state, preparation })).toThrow();
+  });
   it("retains unknown duration and actual consumed position", () => {
     expect(parsePlayback(state).duration_ms).toBeNull();
     expect(parsePlayback(state).position_ms).toBe(1234);

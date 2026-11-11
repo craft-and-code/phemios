@@ -15,7 +15,7 @@ export function playbackDisplay(
 
 /** Restored metadata and its cursor remain distinct from an empty player. */
 export function playbackStatusLabel(
-  state: Pick<PlaybackState, "status" | "position_ms">,
+  state: Pick<PlaybackState, "status" | "position_ms" | "preparation">,
   selected: boolean,
 ): string {
   return {
@@ -24,7 +24,10 @@ export function playbackStatusLabel(
         ? t("Prêt à reprendre")
         : t("Prêt à lire")
       : t("Choisissez un album ou une piste."),
-    connecting: t("Connexion du flux audio…"),
+    connecting:
+      state.preparation === "album_normalization"
+        ? t("Préparation du niveau sonore de l’album…")
+        : t("Connexion du flux audio…"),
     playing: t("Lecture"),
     paused: t("En pause"),
     ended: t("Fin de la sélection"),

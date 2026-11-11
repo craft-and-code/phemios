@@ -5,6 +5,7 @@ function controls(status: PlaybackState["status"], busy = false) {
   return {
     player: {
       busy: () => busy,
+      radioQueueActive: () => false,
       state: () => ({ ...idlePlayback, status }),
       toggleMute: vi.fn(async () => {}),
       action: vi.fn(async () => true),
@@ -212,3 +213,26 @@ it.each(
   if (!busy && status !== "idle")
     expect(audio.player.action).toHaveBeenCalledWith(status === "playing" ? "pause" : "resume");
 });
+
+it.each(["next", "previous"] as const)(
+  "routes %s to the mixed queue when its radio owns playback",
+  async (action) => {
+    const audio = controls("playing");
+    await controlAudioShortcut(action, {
+      ...audio,
+      player: { ...audio.player, radioQueueActive: () => true },
+      radio: {
+        ...audio.radio,
+        station: () => ({
+          uuid: "12345678-1234-1234-1234-123456789012",
+          name: "Fixture",
+          country: "France",
+          tags: "rock",
+          codec: "MP3",
+          bitrate: 128,
+        }),
+      },
+    });
+    expect(audio.player.action).toHaveBeenCalledExactlyOnceWith(action);
+  },
+);

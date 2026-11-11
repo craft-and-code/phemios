@@ -12,6 +12,7 @@ import { createQueueLyrics } from "./queue-lyrics-controller";
 import { referenceSource } from "./sources";
 import { idlePlayback } from "./playback-state";
 import {
+  getRuntimeInfo,
   playbackAppend,
   playbackState,
   playbackStart,
@@ -20,6 +21,7 @@ import {
   requestAede,
 } from "../platform/desktop";
 vi.mock("../platform/desktop", () => ({
+  getRuntimeInfo: vi.fn(),
   playbackAppend: vi.fn(),
   playbackState: vi.fn(),
   playbackStart: vi.fn(),
@@ -2313,6 +2315,126 @@ it("clears a previous fade refusal when explicitly retrying without erasing late
   });
 });
 
+it.each([
+  { previous: "without-effects", requested: "dsp" },
+  { previous: "dsp", requested: "without-effects" },
+])(
+  "forwards $previous → $requested while the native source is connecting",
+  async ({ previous, requested }) => {
+    await createRoot(async (dispose) => {
+      try {
+        let nativePolicy = previous;
+        vi.mocked(playbackState).mockImplementation(async () => ({
+          ...idlePlayback,
+          status: "connecting",
+          policy: nativePolicy,
+          reference: tracks[0]!.reference,
+          total: tracks.length,
+          queue: [0, 1],
+        }));
+        vi.mocked(playbackControl).mockImplementation(async (command, value) => {
+          if (command === "policy") nativePolicy = String(value);
+        });
+        const player = createPlayback(() => true);
+        await player.choosePolicy(previous);
+        await player.start(tracks, album, "Artist");
+        expect(player.state().status).toBe("connecting");
+        expect(player.busy()).toBe(false);
+        vi.mocked(playbackControl).mockClear();
+        await player.choosePolicy(requested);
+        expect(playbackControl).toHaveBeenCalledExactlyOnceWith("policy", requested);
+        expect(player.policy()).toBe(requested);
+        expect(player.state().policy).toBe(requested);
+        expect(JSON.parse(interfacePreferences.getItem("phemios.audio.v1")!).policy).toBe(
+          requested,
+        );
+        expect(playbackStart).toHaveBeenCalledOnce();
+      } finally {
+        dispose();
+      }
+    });
+  },
+);
+
+it.each([
+  { previous: "without-effects", requested: "dsp" },
+  { previous: "dsp", requested: "without-effects" },
+])(
+  "retains $previous when a connecting source refuses $requested",
+  async ({ previous, requested }) => {
+    await createRoot(async (dispose) => {
+      try {
+        vi.mocked(playbackState).mockResolvedValue({
+          ...idlePlayback,
+          status: "connecting",
+          policy: previous,
+          reference: tracks[0]!.reference,
+          total: tracks.length,
+          queue: [0, 1],
+        });
+        const player = createPlayback(() => true);
+        await player.choosePolicy(previous);
+        await player.start(tracks, album, "Artist");
+        const stored = interfacePreferences.getItem("phemios.audio.v1");
+        vi.mocked(playbackControl).mockRejectedValueOnce(new Error("native policy refused"));
+        await player.choosePolicy(requested);
+        expect(playbackControl).toHaveBeenLastCalledWith("policy", requested);
+        expect(player.policy()).toBe(previous);
+        expect(interfacePreferences.getItem("phemios.audio.v1")).toBe(stored);
+        expect(player.error()).toBe("native policy refused");
+        expect(player.busy()).toBe(false);
+      } finally {
+        dispose();
+      }
+    });
+  },
+);
+
+it.each([false, true])(
+  "retires a policy outcome after same-owner settings reload (failed=%s)",
+  async (failed) => {
+    vi.stubGlobal("window", new EventTarget());
+    await createRoot(async (dispose) => {
+      try {
+        activateInterfaceProfile("policy-reload-owner", (values) => values);
+        vi.mocked(playbackState).mockResolvedValue({
+          ...idlePlayback,
+          status: "connecting",
+          reference: tracks[0]!.reference,
+          total: tracks.length,
+          queue: [0, 1],
+        });
+        const player = createPlayback(() => true);
+        await player.start(tracks, album, "Artist");
+        let complete!: () => void;
+        vi.mocked(playbackControl).mockImplementationOnce(
+          () =>
+            new Promise<void>((resolve, reject) => {
+              complete = () => (failed ? reject(new Error("retired policy refusal")) : resolve());
+            }),
+        );
+        const pending = player.choosePolicy("dsp");
+        const replacement = JSON.stringify({
+          volume: 0.7,
+          crossfadeMs: 1500,
+          repeat: "one",
+          policy: failed ? "dsp" : "without-effects",
+        });
+        interfacePreferences.setItem("phemios.audio.v1", replacement);
+        window.dispatchEvent(new Event("phemios-settings-loaded"));
+        complete();
+        await pending;
+        expect(interfacePreferences.getItem("phemios.audio.v1")).toBe(replacement);
+        expect(player.policy()).toBe(failed ? "dsp" : "without-effects");
+        expect(player.error()).toBe("");
+        expect(player.busy()).toBe(false);
+      } finally {
+        dispose();
+      }
+    });
+  },
+);
+
 it.each(
   ["bob", undefined].flatMap((owner) =>
     ["policy", "repeat"].flatMap((command) =>
@@ -2388,6 +2510,7 @@ it.each(["policy", "repeat"])(
           vi.mocked(playbackControl).mockRejectedValueOnce(new Error("current command refusal"));
           await player.choosePolicy("dsp");
           expect(player.error()).toBe("current command refusal");
+          expect(player.policy()).toBe("without-effects");
         } else {
           vi.mocked(playbackControl).mockResolvedValueOnce(undefined);
           expect(await player.action("repeat", "all")).toBe(true);
@@ -3363,5 +3486,252 @@ it("starts a clicked occurrence inside a narrowed disc and refuses a missing sta
     ).rejects.toThrow(/piste/);
     expect(playbackStart).not.toHaveBeenCalled();
     dispose();
+  });
+});
+
+it.each([false, true])(
+  "resolves the account's edition choice before resuming a paused album (changed=%s)",
+  async (changed) => {
+    await createRoot(async (dispose) => {
+      const edition = { ...album, reference: "release:preferred" };
+      const owner = {
+        server: "https://example.invalid",
+        account: { id: "alice-preferred", username: "alice", role: "user" },
+      };
+      const current = {
+        ...idlePlayback,
+        reference: "track:two",
+        index: 1,
+        total: 2,
+        position_ms: 2345,
+      };
+      vi.mocked(playbackState)
+        .mockResolvedValueOnce({ ...current, status: "playing" })
+        .mockResolvedValueOnce({ ...current, status: "paused" })
+        .mockResolvedValue({ ...current, status: "playing" });
+      vi.mocked(requestAede).mockImplementation(async (path, query) =>
+        path === "/api/v1/status"
+          ? { capabilities: ["album_track_visibility", "preferred_album_editions"] }
+          : {
+              items:
+                changed && query?.preferred === "true"
+                  ? [
+                      {
+                        reference: "track:preferred",
+                        title: "Preferred",
+                        release: edition.reference,
+                        number: 1,
+                        album_total: 1,
+                      },
+                    ]
+                  : tracks.map((track, i) => ({
+                      reference: track.reference,
+                      title: track.title,
+                      release: album.reference,
+                      number: i + 1,
+                      album_total: 2,
+                    })),
+            },
+      );
+      const player = createPlayback(
+        () => true,
+        () => ({ albums: [album, edition], artists: [] }),
+        () => {},
+        () => owner,
+      );
+      await player.start(tracks, album, "Artist", 1);
+      await player.action("pause");
+      await player.startReference(album.reference);
+      expect(player.error()).toBe("");
+      if (changed) {
+        expect(playbackStart).toHaveBeenLastCalledWith(
+          ["track:preferred"],
+          "",
+          0,
+          "without-effects",
+        );
+        expect(playbackStart).toHaveBeenCalledTimes(2);
+      } else {
+        expect(playbackControl).toHaveBeenLastCalledWith("resume", null);
+        expect(playbackStart).toHaveBeenCalledOnce();
+      }
+      dispose();
+    });
+  },
+);
+
+it.each([
+  { order: [0, 1], index: 1 },
+  { order: [1, 0], index: 0 },
+])(
+  "steps through the restored queue order before native playback starts: $order",
+  async ({ order, index }) => {
+    vi.stubGlobal("window", new EventTarget());
+    const owner = {
+      server: "http://music.example",
+      account: { id: "owner", username: "owner", role: "user" as const },
+    };
+    let stopFirst!: () => void;
+    const first = createRoot((dispose) => {
+      stopFirst = dispose;
+      return createPlayback(
+        () => true,
+        undefined,
+        () => {},
+        () => owner,
+      );
+    });
+    vi.mocked(playbackState).mockResolvedValueOnce({
+      ...idlePlayback,
+      status: "playing",
+      reference: tracks[index]!.reference,
+      index,
+      total: 2,
+      queue: order,
+      position_ms: 1200,
+      duration_ms: 5000,
+    });
+    await first.start(tracks, album, "Artist", index);
+    window.dispatchEvent(new Event("pagehide"));
+    stopFirst();
+    let stopSecond!: () => void;
+    const second = createRoot((dispose) => {
+      stopSecond = dispose;
+      return createPlayback(
+        () => true,
+        undefined,
+        () => {},
+        () => owner,
+      );
+    });
+    try {
+      expect(second.state().status).toBe("idle");
+      expect(second.state().queue).toEqual(order);
+      expect(second.state().index).toBe(index);
+      expect(second.canStep(-1)).toBe(true);
+      vi.mocked(playbackStart).mockClear();
+      vi.mocked(playbackControl).mockClear();
+      await second.action("previous");
+      expect(second.state().status).toBe("idle");
+      expect(second.state().index).toBe(order[0]);
+      expect(second.current()?.reference).toBe(tracks[order[0]!]!.reference);
+      expect(second.state().position_ms).toBe(0);
+      expect(second.state().duration_ms).toBeNull();
+      expect(playbackStart).not.toHaveBeenCalled();
+      expect(playbackControl).not.toHaveBeenCalled();
+      await second.action("next");
+      expect(second.state().index).toBe(index);
+      expect(second.state().status).toBe("idle");
+      expect(playbackStart).not.toHaveBeenCalled();
+      expect(playbackControl).not.toHaveBeenCalledWith("previous", null);
+    } finally {
+      stopSecond();
+    }
+  },
+);
+
+it("hands a saved mixed collection to the mixed adapter without sending a radio to the native player", async () => {
+  await createRoot(async (dispose) => {
+    const deferSelection = vi.fn(async () => {});
+    const player = createPlayback(
+      () => true,
+      () => ({ albums: [], artists: [] }),
+      () => {},
+      undefined,
+      undefined,
+      { native: () => true, allowed: () => true, deferSelection },
+    );
+    const station = {
+      uuid: "12345678-1234-4234-8234-123456789abc",
+      name: "Example",
+      country: "France",
+      tags: "rock",
+      codec: "MP3",
+      bitrate: 128,
+    };
+    await player.readSelection(
+      async () => ({
+        items: [{ reference: `radio:@phemios/local/${station.uuid}`, radio: station }],
+      }),
+      "local",
+    );
+    expect(deferSelection).toHaveBeenCalledOnce();
+    expect(playbackStart).not.toHaveBeenCalled();
+    expect(player.busy()).toBe(false);
+    dispose();
+  });
+});
+
+it("keeps mute from browser media through paused native polls and applies it before resuming PCM", async () => {
+  await createRoot(async (dispose) => {
+    const player = createPlayback(() => true);
+    let nativeVolume = 0.5;
+    let nativeStatus = "playing";
+    vi.mocked(playbackControl).mockImplementation(async (command, value) => {
+      if (command === "volume") nativeVolume = value as number;
+      if (command === "pause") nativeStatus = "paused";
+      if (command === "resume") {
+        if (nativeVolume !== 0) throw Error("PCM resumed audibly");
+        nativeStatus = "playing";
+      }
+    });
+    vi.mocked(playbackState).mockImplementation(async () => ({
+      ...idlePlayback,
+      status: nativeStatus,
+      reference: "track:one",
+      total: 2,
+      volume: nativeVolume,
+    }));
+    try {
+      await player.start(tracks, album, "Artist");
+      expect(await player.action("pause")).toBe(true);
+      player.rememberVolume(0);
+      await vi.advanceTimersByTimeAsync(250);
+      expect(await player.settledVolume()).toBe(0);
+      expect(await player.action("resume")).toBe(true);
+      expect(nativeVolume).toBe(0);
+      await player.toggleMute();
+      expect(nativeVolume).toBe(0.5);
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("hands DoP silence to browser playback and restores shared gain on unmute", async () => {
+  await createRoot(async (dispose) => {
+    vi.mocked(getRuntimeInfo).mockResolvedValue({
+      native: true,
+      bridgeVersion: 1,
+      name: "Fixture",
+      version: "0",
+      capabilities: ["native_dsd_dop"],
+    });
+    vi.mocked(playbackOutputs).mockResolvedValue([]);
+    const player = createPlayback(() => true, undefined, undefined, undefined, undefined, {
+      native: () => true,
+      allowed: () => true,
+    });
+    let muted = false;
+    vi.mocked(playbackControl).mockImplementation(async (command, value) => {
+      if (command === "mute") muted = value as boolean;
+    });
+    vi.mocked(playbackState).mockImplementation(async () => ({
+      ...idlePlayback,
+      dop_muted: muted,
+    }));
+    try {
+      await player.choosePolicy("dop");
+      await player.toggleMute();
+      expect(muted).toBe(true);
+      expect(player.muted()).toBe(true);
+      expect(await player.settledVolume()).toBe(0);
+      await player.toggleMute();
+      expect(muted).toBe(false);
+      expect(player.muted()).toBe(false);
+      expect(await player.settledVolume()).toBe(0.5);
+    } finally {
+      dispose();
+    }
   });
 });

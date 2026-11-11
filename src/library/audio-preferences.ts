@@ -64,10 +64,27 @@ export function parseDspSettings(value: unknown): DspSettings {
     ...(v.crossfeed === undefined ? {} : { crossfeed: v.crossfeed }),
   };
 }
+/** Native telemetry adds version and processing metadata; private settings keep only editable controls. */
+export function parseNativeDspSettings(raw: unknown): DspSettings {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw))
+    throw Error(t("Réglages DSP invalides."));
+  const { version, processing, equalizer_compensation, ...controls } = raw as Record<
+    string,
+    unknown
+  >;
+  if (
+    (version !== undefined && version !== 1) ||
+    (processing !== undefined && processing !== "shared" && processing !== "legacy") ||
+    (equalizer_compensation !== undefined && typeof equalizer_compensation !== "boolean")
+  )
+    throw Error(t("Réglages DSP invalides."));
+  return parseDspSettings(controls);
+}
 export interface AudioPreferences {
   rampMs?: number;
   dsdPcmRate?: number;
   assumeAlacLayout?: boolean;
+  measureAlbumNormalization?: boolean;
   dsp?: DspSettings;
   volume: number;
   crossfadeMs: number;
@@ -90,6 +107,8 @@ export function parseAudioPreferences(raw: string | null): AudioPreferences {
       (!Number.isInteger(value.rampMs) || value.rampMs < 0 || value.rampMs > 100)) ||
     (value.dsdPcmRate !== undefined && ![88200, 176400, 352800].includes(value.dsdPcmRate)) ||
     (value.assumeAlacLayout !== undefined && typeof value.assumeAlacLayout !== "boolean") ||
+    (value.measureAlbumNormalization !== undefined &&
+      typeof value.measureAlbumNormalization !== "boolean") ||
     typeof value !== "object" ||
     !Number.isInteger(value.crossfadeMs) ||
     value.crossfadeMs < 0 ||
@@ -111,6 +130,9 @@ export function parseAudioPreferences(raw: string | null): AudioPreferences {
     policy: value.policy,
     volume: value.volume ?? 0.5,
     ...(value.assumeAlacLayout === undefined ? {} : { assumeAlacLayout: value.assumeAlacLayout }),
+    ...(value.measureAlbumNormalization === undefined
+      ? {}
+      : { measureAlbumNormalization: value.measureAlbumNormalization }),
     ...(value.dsp === undefined ? {} : { dsp: parseDspSettings(value.dsp) }),
   };
 }

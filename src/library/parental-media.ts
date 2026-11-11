@@ -177,10 +177,9 @@ export function createParentalMedia(input: {
     }
   }
   /** Bind the initiating source and optional login before delayed preparation without reserving listening time. */
-  function capture() {
+  function capture(source = input.source()) {
     stop();
-    const source = input.source(),
-      held = { source, owner: input.session(source), ticket: generation };
+    const held = { source, owner: input.session(source), ticket: generation };
     captured = held;
     return (media: ExternalParentalMedia) => authorize(media, held);
   }

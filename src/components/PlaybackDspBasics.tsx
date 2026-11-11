@@ -55,7 +55,7 @@ export function PlaybackDspBasics(props: {
       </div>
       <p class="muted">
         {t(
-          "Graves, aigus et préampli suivent vos gestes pendant la lecture. Double-cliquez sur une réglette pour la remettre à zéro.",
+          "Graves et aigus renforcent ou atténuent une zone de fréquences. La marge disponible est utilisée ; le niveau général baisse seulement si la protection l’exige. Double-cliquez pour remettre à zéro.",
         )}
       </p>
       <details class="dsp-quick-more">

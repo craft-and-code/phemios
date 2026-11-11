@@ -37,3 +37,25 @@ export function queueDropEdge(
   if (source < 0 || target < 0) return;
   return source < target ? "after" : "before";
 }
+
+/** Existing browser shuffle policy: retain played/current occurrences and edit only the tail. */
+export function shuffleQueueTail(
+  order: readonly number[],
+  current: number,
+  enabled: boolean,
+  random = Math.random,
+): number[] {
+  if (order.length) moveQueueOccurrence(order, order[0]!, order[0]!);
+  const at = order.indexOf(current),
+    head = order.slice(0, at + 1),
+    tail = order.slice(at + 1);
+  if (enabled)
+    for (let i = tail.length - 1; i > 0; i--) {
+      const n = random();
+      if (!Number.isFinite(n) || n < 0 || n >= 1) throw Error(t("Ordre invalide."));
+      const j = Math.floor(n * (i + 1));
+      [tail[i], tail[j]] = [tail[j]!, tail[i]!];
+    }
+  else tail.sort((a, b) => a - b);
+  return [...head, ...tail];
+}

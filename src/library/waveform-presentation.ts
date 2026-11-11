@@ -8,7 +8,10 @@ export interface WaveformResult {
 }
 /** A restored idle source has a displayable cursor; an empty or terminal player does not. */
 export function waveformReference(state: Pick<PlaybackState, "status" | "reference">): string {
-  return ["idle", "playing", "paused", "connecting"].includes(state.status) ? state.reference : "";
+  return state.reference.startsWith("track:") &&
+    ["idle", "playing", "paused", "connecting"].includes(state.status)
+    ? state.reference
+    : "";
 }
 /** Separate immutable envelope geometry from clock/seek updates; never draw a previous track's data. */
 export function createWaveformPresentation(

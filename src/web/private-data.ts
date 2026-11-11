@@ -1,3 +1,4 @@
+import { parsePodcastResume } from "../podcasts/resume";
 import { parsePodcastAccountState, type PodcastAccountState } from "../podcasts/account-store";
 import { validatedPodcast, podcastUrl } from "../podcasts/feed";
 import { parseAccountArticles } from "../encyclopedia/account-saved";
@@ -31,7 +32,17 @@ export function mutateWebPrivateData(
 ): WebPrivateData {
   const data = validate(raw);
   if (command === "podcast_update") {
-    if (action === "save") {
+    if (action === "position") {
+      const value = parsePodcastResume(payload);
+      data.podcasts.positions = [
+        ...(data.podcasts.positions ?? []).filter(
+          (row) =>
+            row.podcast.url !== value.podcast.url ||
+            row.podcast.episodes[0]!.id !== value.podcast.episodes[0]!.id,
+        ),
+        value,
+      ].slice(-128);
+    } else if (action === "save") {
       const feed = validatedPodcast(payload);
       data.podcasts.feeds = [...data.podcasts.feeds.filter((row) => row.url !== feed.url), feed];
     } else if (action === "remove") {

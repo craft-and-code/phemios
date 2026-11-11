@@ -3,7 +3,9 @@ import type { createPlayback } from "../library/playback";
 import type { createRadioPlayback } from "../radio/playback";
 import type { createPodcastPlayback } from "../podcasts/playback";
 type Audio = {
-  player: Pick<ReturnType<typeof createPlayback>, "busy" | "state" | "toggleMute" | "action">;
+  player: Pick<ReturnType<typeof createPlayback>, "busy" | "state" | "toggleMute" | "action"> & {
+    radioQueueActive: () => boolean;
+  };
   radio: Pick<ReturnType<typeof createRadioPlayback>, "station" | "mute" | "stop">;
   podcast: Pick<ReturnType<typeof createPodcastPlayback>, "episode" | "mute" | "stop">;
 };
@@ -12,17 +14,15 @@ export async function controlAudioShortcut(
   action: "mute" | "stop" | "next" | "previous",
   audio: Audio,
 ) {
-  const media = audio.podcast.episode()
-    ? audio.podcast
-    : audio.radio.station()
-      ? audio.radio
-      : undefined;
+  const { player, podcast, radio } = audio;
+  const media = podcast.episode() ? podcast : radio.station() ? radio : undefined;
   if (media) {
     if (action === "mute") media.mute();
     else if (action === "stop") media.stop();
+    else if (media === radio && player.radioQueueActive() && !player.busy())
+      await player.action(action);
     return;
   }
-  const player = audio.player;
   if (player.busy()) return;
   if (action === "mute") await player.toggleMute();
   else if (["playing", "paused", "ended"].includes(player.state().status))

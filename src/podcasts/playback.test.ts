@@ -395,6 +395,7 @@ it("reports seek buffering through the existing media state and clears retired s
     preload = "";
     src = "";
     volume = 1;
+    muted = false;
     currentTime = 0;
     duration = 100;
     paused = false;
@@ -431,6 +432,11 @@ it("reports seek buffering through the existing media state and clears retired s
       (status) => states.push(status),
       () => {},
     );
+    media.volume(0);
+    expect(audio.muted).toBe(true);
+    media.volume(0.7);
+    expect(audio.muted).toBe(false);
+    expect(audio.volume).toBe(0.7);
     audio.onplaying?.();
     audio.onseeking?.();
     audio.onseeked?.();
@@ -496,3 +502,93 @@ it.each(["seek", "pause-resume"])(
     });
   },
 );
+
+it("restores the saved episode position after replacement and a new application controller", async () => {
+  let retained: import("./resume").PodcastResume | undefined;
+  const capture = () => ({
+    read: () => retained,
+    write: async (value: import("./resume").PodcastResume) => {
+      retained = value;
+    },
+  });
+  for (const [initial, final] of [
+    [0, 41],
+    [41, 52],
+  ]) {
+    await createRoot(async (dispose) => {
+      const f = fixture();
+      const player = createPodcastPlayback(
+        async () => {},
+        () => f.media,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        capture,
+      );
+      await player.start(feed, feed.episodes[0]!);
+      expect(player.position()).toBe(initial);
+      if (initial) expect(f.media.seek).toHaveBeenCalledWith(initial);
+      f.time(final!, 90);
+      player.stop();
+      await player.flush();
+      expect(retained?.position).toBe(final);
+      dispose();
+    });
+  }
+});
+
+it("checkpoints the media clock at pause rather than the preceding UI timeupdate", async () => {
+  await createRoot(async (dispose) => {
+    const f = fixture(),
+      write = vi.fn(async () => true);
+    f.media.clock = () => [41.25, 90];
+    const player = createPodcastPlayback(
+      async () => {},
+      () => f.media,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => ({ read: () => undefined, write }),
+    );
+    await player.start(feed, feed.episodes[0]!);
+    f.time(40, 90);
+    player.pause();
+    await player.flush();
+    expect(write).toHaveBeenLastCalledWith(
+      expect.objectContaining({ position: 41.25, duration: 90 }),
+    );
+    dispose();
+  });
+});
+
+it("retains an explicit seek staged before the media clock has caught up", async () => {
+  await createRoot(async (dispose) => {
+    const f = fixture(),
+      write = vi.fn(async () => true);
+    f.media.clock = () => [0, 90];
+    const player = createPodcastPlayback(
+      async () => {},
+      () => f.media,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => ({ read: () => undefined, write }),
+    );
+    await player.start(feed, feed.episodes[0]!);
+    f.time(0, 90);
+    player.seek(50);
+    player.pause();
+    await player.flush();
+    expect(write).toHaveBeenLastCalledWith(expect.objectContaining({ position: 50 }));
+    dispose();
+  });
+});

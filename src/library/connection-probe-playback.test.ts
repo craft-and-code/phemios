@@ -12,6 +12,7 @@ function fixture() {
     revision = 0;
   const player = {
     state: () => state,
+    nativeState: () => state,
     busy: () => false,
     seeking: () => false,
     device: () => "",
@@ -102,3 +103,20 @@ it.each(["radio", "podcast"] as const)(
     expect(lease?.current()).toBe(false);
   },
 );
+
+it("pauses one queued radio even when the mixed player also displays it as playing", async () => {
+  const ports = fixture();
+  ports.change({ status: "paused" });
+  ports.radio.setStatus("playing");
+  ports.player.state = () => ({
+    ...ports.player.nativeState(),
+    status: ports.radio.status(),
+    reference: "radio:fixture",
+  });
+  const lease = await pauseForConnectionProbe(ports);
+  expect(ports.radio.pause).toHaveBeenCalledOnce();
+  expect(lease?.current()).toBe(true);
+  await lease?.resume();
+  expect(ports.radio.resume).toHaveBeenCalledOnce();
+  expect(ports.player.action).not.toHaveBeenCalled();
+});

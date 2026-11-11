@@ -1,7 +1,8 @@
 import { it, expect, vi } from "vitest";
 import { browserRadioMedia } from "./browser-media";
 function fixture(fails = false) {
-  const audios: HTMLAudioElement[] = [];
+  const audios: HTMLAudioElement[] = [],
+    mutedAtPlay: boolean[] = [];
   const analyser = {
     fftSize: 0,
     disconnect: vi.fn(),
@@ -25,6 +26,7 @@ function fixture(fails = false) {
       preload: "",
       crossOrigin: null,
       volume: 0.5,
+      muted: false,
       onplaying: null,
       onwaiting: null,
       onerror: null,
@@ -33,6 +35,7 @@ function fixture(fails = false) {
       removeAttribute: vi.fn(),
       error: first && fails ? { code: 4 } : null,
       play: vi.fn(async () => {
+        mutedAtPlay.push(audio.muted);
         if (first && fails) throw new DOMException("CORS refused", "NotSupportedError");
         audio.onplaying?.(new Event("playing"));
       }),
@@ -40,7 +43,7 @@ function fixture(fails = false) {
     audios.push(audio);
     return audio;
   };
-  return { audios, factory, context, analyser, source, gain };
+  return { audios, factory, context, analyser, source, gain, mutedAtPlay };
 }
 it("inspects the sole CORS radio before its muted output and tears down all nodes on release", async () => {
   const f = fixture(),
@@ -114,3 +117,28 @@ it("reports passive radio pause and EOF without allowing released elements to re
   expect(f.audios[0]?.onpause).toBeNull();
   expect(f.audios[0]?.onended).toBeNull();
 });
+
+it.each(["native HLS", "CORS retry"])(
+  "starts %s with the media element explicitly muted",
+  async (route) => {
+    const f = fixture(route === "CORS retry");
+    const media = browserRadioMedia({
+      audio: f.factory,
+      context: () => f.context as unknown as AudioContext,
+    });
+    media.volume(0);
+    media.source(
+      route === "native HLS"
+        ? "https://radio.example.org/live.m3u8"
+        : "https://radio.example.org/live.mp3",
+    );
+    await media.play();
+    expect(f.mutedAtPlay).toEqual(f.audios.map(() => true));
+    const active = f.audios.at(-1)!;
+    expect(active.volume).toBe(0);
+    media.volume(0.3);
+    expect(active.muted).toBe(false);
+    expect(active.volume).toBe(0.3);
+    media.release();
+  },
+);

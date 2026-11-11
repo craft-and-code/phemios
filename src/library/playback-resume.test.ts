@@ -181,3 +181,155 @@ it("refuses a historical offset on an old native host without starting from zero
   expect(playbackStart).not.toHaveBeenCalled();
   expect(player.error()).not.toBe("");
 });
+
+it("prepares a restored neighbour without audio and starts that exact queue cursor only on Play", async () => {
+  const player = setup();
+  await player.action("next");
+  expect(player.current()?.reference).toBe("track:1");
+  expect(player.state().status).toBe("idle");
+  expect(player.state().position_ms).toBe(0);
+  expect(playbackStart).not.toHaveBeenCalled();
+  expect(playbackControl).not.toHaveBeenCalled();
+  window.dispatchEvent(new Event("pagehide"));
+  dispose();
+  const restored = setup();
+  expect(restored.current()?.reference).toBe("track:1");
+  expect(restored.state().position_ms).toBe(0);
+  await restored.togglePlayback();
+  expect(playbackStart).toHaveBeenCalledExactlyOnceWith(
+    ["track:1", "track:2"],
+    "",
+    0,
+    "without-effects",
+    { positionMs: 0, order: [1, 0], shuffled: false },
+  );
+});
+
+it("keeps only the restored occurrence's offset while browsing silently until another listening starts", async () => {
+  const player = setup();
+  for (let round = 0; round < 2; round++) {
+    await player.action("next");
+    expect(player.current()?.reference).toBe("track:1");
+    expect(player.seekPosition()).toBe(0);
+    expect(player.state().position_ms).toBe(0);
+    await player.action("previous");
+    expect(player.current()?.reference).toBe("track:2");
+    expect(player.seekPosition()).toBe(12345);
+    expect(player.state().duration_ms).toBe(90000);
+  }
+  expect(playbackStart).not.toHaveBeenCalled();
+  expect(playbackControl).not.toHaveBeenCalled();
+  await player.action("next");
+  vi.mocked(playbackState).mockResolvedValue({
+    ...active,
+    reference: "track:1",
+    index: 0,
+    position_ms: 0,
+  });
+  await player.togglePlayback();
+  expect(playbackStart).toHaveBeenCalledExactlyOnceWith(
+    ["track:1", "track:2"],
+    "",
+    0,
+    "without-effects",
+    {
+      positionMs: 0,
+      order: [1, 0],
+      shuffled: false,
+    },
+  );
+  vi.mocked(playbackState).mockResolvedValue({
+    ...idlePlayback,
+    total: 2,
+    index: 0,
+    queue: [1, 0],
+  });
+  await player.action("stop");
+  await player.action("previous");
+  expect(player.current()?.reference).toBe("track:2");
+  expect(player.seekPosition()).toBe(0);
+});
+
+it("retains the original offset after a refused neighbouring start", async () => {
+  const player = setup();
+  await player.action("next");
+  vi.mocked(playbackStart).mockRejectedValueOnce(new Error("Start refused"));
+  await player.togglePlayback();
+  expect(player.error()).toBe("Start refused");
+  await player.action("previous");
+  expect(player.current()?.reference).toBe("track:2");
+  expect(player.seekPosition()).toBe(12345);
+});
+
+it("does not lend a restored position to another occurrence of the same recording", async () => {
+  const owner = JSON.stringify([accountPreferenceOwner(session, "server"), ""]);
+  const repeated = [{ ...rows[1]! }, { ...rows[1]! }];
+  playbackBookmarkStore(localStorage, owner).write(
+    capturePlaybackBookmark(owner, repeated, [1, 0], active)!,
+  );
+  const player = setup();
+  await player.action("next");
+  expect(player.current()?.reference).toBe("track:2");
+  expect(player.seekPosition()).toBe(0);
+  await player.action("previous");
+  expect(player.current()?.reference).toBe("track:2");
+  expect(player.seekPosition()).toBe(12345);
+});
+
+it("keeps polling the audible visit after a replacement configuration is refused", async () => {
+  const player = setup();
+  await player.togglePlayback();
+  vi.mocked(playbackControl).mockRejectedValueOnce(new Error("Settings refused"));
+  await expect(player.startPreparedSelection([rows[0]!])).rejects.toThrow("Settings refused");
+  const before = vi.mocked(playbackState).mock.calls.length;
+  vi.mocked(playbackState).mockResolvedValue({ ...active, position_ms: 20000 });
+  await vi.advanceTimersByTimeAsync(180);
+  expect(vi.mocked(playbackState).mock.calls.length).toBeGreaterThan(before);
+  expect(player.state().position_ms).toBe(20000);
+});
+
+it("moves and persists an idle restored cursor without opening audio", async () => {
+  const player = setup();
+  await player.seek(45000);
+  expect(player.seekPosition()).toBe(45000);
+  expect(player.state().status).toBe("idle");
+  expect(playbackControl).not.toHaveBeenCalled();
+  expect(playbackStart).not.toHaveBeenCalled();
+  window.dispatchEvent(new Event("pagehide"));
+  dispose();
+  const next = setup();
+  expect(next.seekPosition()).toBe(45000);
+  await next.togglePlayback();
+  expect(vi.mocked(playbackStart).mock.calls.at(-1)?.[4]).toMatchObject({ positionMs: 45000 });
+});
+
+it("keeps Stop at the current head and reopens that position only on Play", async () => {
+  const player = setup();
+  await player.togglePlayback();
+  vi.mocked(playbackControl).mockImplementation(async (command) => {
+    if (command === "stop")
+      vi.mocked(playbackState).mockResolvedValue({ ...idlePlayback, status: "ended" });
+    return idlePlayback;
+  });
+  await player.action("stop");
+  expect(player.state().status).toBe("idle");
+  expect(player.state().reference).toBe("track:2");
+  expect(player.seekPosition()).toBe(12345);
+  await player.seek(33000);
+  vi.mocked(playbackState).mockResolvedValue({ ...active, position_ms: 33000 });
+  await player.togglePlayback();
+  expect(vi.mocked(playbackStart).mock.calls.at(-1)?.[4]).toMatchObject({ positionMs: 33000 });
+});
+it("persists an acknowledged paused seek before the next native clock snapshot", async () => {
+  const player = setup();
+  await player.togglePlayback();
+  vi.mocked(playbackState).mockResolvedValue({ ...active, status: "paused" });
+  await player.action("pause");
+  vi.mocked(playbackControl).mockResolvedValue({ seek_id: 1 });
+  await player.seek(45000);
+  expect(player.state().position_ms).toBe(12345);
+  expect(player.seekPosition()).toBe(45000);
+  window.dispatchEvent(new Event("pagehide"));
+  dispose();
+  expect(setup().seekPosition()).toBe(45000);
+});

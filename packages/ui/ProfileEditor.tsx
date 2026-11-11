@@ -52,7 +52,7 @@ export function ProfileEditor(props: ProfileEditorProps) {
       if (apply) await props.commit(value);
       if (owner === epoch) setText(value);
     } catch (failure) {
-      if (owner === epoch) setError(String(failure));
+      if (owner === epoch) setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
       if (owner === epoch) setBusy(false);
     }

@@ -1,3 +1,4 @@
+import Share2 from "lucide-solid/icons/share-2";
 import CircleGauge from "lucide-solid/icons/circle-gauge";
 import CodeXml from "lucide-solid/icons/code-xml";
 import AlarmClock from "lucide-solid/icons/alarm-clock";
@@ -124,6 +125,7 @@ const symbols = new Map<string, LucideIcon>(
     "ipod-shuffle": Shuffle,
     folder: FolderOpen,
     copy: Copy,
+    share: Share2,
     maximize: Maximize,
     minimize: Minimize,
     particles: Sparkles,

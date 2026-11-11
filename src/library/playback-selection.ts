@@ -1,6 +1,8 @@
+import { parseRetainedStation } from "../radio/favourites";
 import { t } from "../i18n";
 import type { Album, Artist } from "./types";
 export interface PlayableSelection {
+  radio?: import("../radio/directory").Station;
   reference: string;
   title: string;
   album: Album | null;
@@ -26,8 +28,26 @@ export function playbackSelection(
     if (!artistNames.has(artist.reference)) artistNames.set(artist.reference, artist.name);
   return rows.map((value) => {
     if (!value || typeof value !== "object") throw new Error(t("Piste Aède invalide."));
-    const r = value as Record<string, unknown>,
-      album = r.release === null ? null : releases.get(String(r.release));
+    const r = value as Record<string, unknown>;
+    if (r.radio !== undefined) {
+      const station = parseRetainedStation(r.radio);
+      if (
+        typeof r.reference !== "string" ||
+        !/^radio:@phemios\/(local|server)\//.test(r.reference) ||
+        !r.reference.endsWith("/" + station.uuid)
+      )
+        throw Error(t("Sélection Aède invalide."));
+      return {
+        radio: station,
+        reference: r.reference,
+        title: station.name,
+        album: null,
+        artist: t("Radio en direct"),
+        number: 1,
+        albumTotal: 1,
+      };
+    }
+    const album = r.release === null ? null : releases.get(String(r.release));
     if (
       album === undefined ||
       typeof r.reference !== "string" ||

@@ -313,6 +313,10 @@ main:has(.m3u-page) > .library-source {
 }
 
 /* Match the drawer's top, right and bottom margins to the scene's available grid row. */
+main:has(> .playback-page:not(.playlist-page)),
+main > .playback-page:not(.playlist-page) {
+  overflow: clip;
+}
 main > .playback-page:not(.playlist-page) {
   padding: 24px;
 }
@@ -616,7 +620,7 @@ button:is(:hover, :focus-visible) .activity-glyph > .activity-stop {
   height: 14px;
 }
 
-.collection-row .collection-editor-body > form {
+.collection-inline-editor .collection-editor-body > form {
   display: grid;
   gap: 12px;
 }
@@ -766,4 +770,100 @@ button:is(:hover, :focus-visible) .activity-glyph > .activity-stop {
 .streaming-service-logo-qobuz {
   width: 120px;
   filter: invert(1);
+}
+
+.share-card-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-block: 16px;
+  border-radius: 8px;
+}
+.advanced-selection-picker {
+  margin-block: 16px;
+}
+.advanced-selection-picker > .settings-actions {
+  margin-block: 12px;
+}
+
+.visual-rule-entry {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  min-width: 0;
+}
+.visual-rule-entry > .visual-rule {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.manual-collection-layout {
+  align-items: stretch;
+  grid-auto-rows: min(560px, max(350px, calc(100dvh - 340px)));
+}
+.manual-collection-layout > div {
+  display: flex;
+  min-height: 0;
+}
+.manual-collection-layout .queue-add-panel {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+}
+.manual-collection-layout > section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.manual-collection-members {
+  flex: 1;
+  min-height: 0;
+  margin-inline-end: -6px;
+  padding-inline-end: 12px;
+  scrollbar-gutter: stable;
+}
+.share-listening-dialog {
+  width: min(760px, calc(100vw - 32px));
+}
+.share-listening-dialog > p {
+  font-size: 13px;
+  line-height: 1.5;
+  margin-block: 12px;
+}
+.share-listening-dialog .settings-actions {
+  margin-block: 16px;
+  gap: var(--control-gap);
+}
+.share-social-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+}
+.share-listening-dialog .share-social-help {
+  font-size: 12px;
+}
+
+.manual-collection-layout .manual-collection-members {
+  max-height: none;
+}
+
+.cloudinary-settings {
+  margin-block-start: 24px;
+}
+.cloudinary-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 16px;
+}
+.cloudinary-fields label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.collection-radios {
+  margin-block: 24px;
+}
+.collection-radios .settings-actions {
+  margin: 0;
 }

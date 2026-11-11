@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { playbackDisplay } from "./playback-display";
+import { playbackDisplay, playbackStatusLabel } from "./playback-display";
 import { playbackSelection, queueAdditionSelection } from "./playback-selection";
 import { idlePlayback } from "./playback-state";
 import type { PlaybackState } from "./playback-state";
@@ -20,6 +20,27 @@ const items = albums.map((album, index) => ({
   album_total: 2,
 }));
 const queue = playbackSelection({ items }, albums, []);
+
+it("reuses the connecting status label for album preparation and ignores inactive phases", () => {
+  expect(playbackStatusLabel({ ...idlePlayback, status: "connecting" }, true)).toBe(
+    "Connexion du flux audio…",
+  );
+  expect(
+    playbackStatusLabel(
+      { ...idlePlayback, status: "connecting", preparation: "album_normalization" },
+      true,
+    ),
+  ).toBe("Préparation du niveau sonore de l’album…");
+  expect(
+    playbackStatusLabel(
+      { ...idlePlayback, status: "playing", preparation: "album_normalization" },
+      true,
+    ),
+  ).toBe("Lecture");
+  expect(playbackStatusLabel({ ...idlePlayback, preparation: "album_normalization" }, false)).toBe(
+    "Choisissez un album ou une piste.",
+  );
+});
 
 it("shows the first appended album while leaving the idle playback identity empty", () => {
   expect(playbackDisplay(undefined, idlePlayback, queue)?.album).toBe(albums[0]);

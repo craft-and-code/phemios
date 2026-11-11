@@ -1,3 +1,4 @@
+import { hasCustomDspSettings } from "./playback-profile";
 import { bindPlaybackClose, waitForPlaybackPause } from "./playback-close";
 import { createQueueResume } from "./queue-resume";
 import { capturePlaybackBookmark, type PlaybackBookmark } from "./playback-bookmark";
@@ -19,6 +20,7 @@ import {
   defaultAudioPreferences,
   defaultDspSettings,
   parseDspSettings,
+  parseNativeDspSettings,
   type DspSettings,
   parseAudioPreferences,
   type AudioPreferences,
@@ -61,6 +63,9 @@ export function createPlayback(
   localCd?: {
     native: Accessor<boolean>;
     beforeClose?: () => Promise<void>;
+    deferAppend?: (rows: PlayableSelection[]) => number | undefined | Promise<number | undefined>;
+    deferSelection?: (rows: PlayableSelection[], index: number) => Promise<void>;
+    repeatOverride?: () => "off" | "one" | undefined;
     allowed: Accessor<boolean>;
     resumeScope?: (source: SourceId) => string | undefined;
   },
@@ -87,32 +92,41 @@ export function createPlayback(
   const [audio, setAudio] = createSignal<AudioPreferences>({ ...defaultAudioPreferences });
   const [dsp, setDsp] = createSignal<DspSettings>({ ...defaultDspSettings });
   const [assumeAlacLayout, setAssumeAlacLayout] = createSignal(false);
+  const [measureAlbumNormalization, setMeasureAlbumNormalization] = createSignal(false);
   const [dsdPcmRate, setDsdPcmRate] = createSignal(88200);
   const [rampMs, setRampMs] = createSignal(5);
   const [crossfade, setCrossfade] = createSignal(defaultAudioPreferences.crossfadeMs);
+  // Browser gain is accepted locally but still needs applying to a resumed native output.
+  let pendingOutputGain: number | undefined;
   let audibleVolume = 0.5,
     volumeRevision = 0,
     volumeLifetime = 0,
     appliedDsp = { ...defaultDspSettings },
     appliedCrossfade = defaultAudioPreferences.crossfadeMs,
     appliedRepeat = defaultAudioPreferences.repeat;
-  let appliedProfile: string | null = null;
-  let dspIntent = 0;
+  const [appliedProfile, setAppliedProfile] = createSignal<string | null>(null);
+  let dspIntent = 0,
+    audioPreferenceRevision = 0;
+  const [equalizerRevision, setEqualizerRevision] = createSignal(0);
+  const retireEqualizer = () => setEqualizerRevision((value) => value + 1);
   function restoreProfile() {
     try {
-      appliedProfile = readPlaybackProfile();
+      setAppliedProfile(readPlaybackProfile());
     } catch (failure) {
-      appliedProfile = null;
+      setAppliedProfile(null);
       setError(message(failure));
     }
   }
 
   function restoreNativeChoices(preferences: AudioPreferences = audio()) {
     setAssumeAlacLayout(preferences.assumeAlacLayout ?? false);
+    setMeasureAlbumNormalization(preferences.measureAlbumNormalization ?? false);
     setDsdPcmRate(preferences.dsdPcmRate ?? 88200);
     setRampMs(preferences.rampMs ?? 5);
   }
   function restoreAudio() {
+    audioPreferenceRevision++;
+    dspIntent++;
     let next: AudioPreferences;
     try {
       next = parseAudioPreferences(interfacePreferences.getItem(audioPreferenceKey));
@@ -126,10 +140,12 @@ export function createPlayback(
     restoreProfile();
     appliedDsp = next.dsp ?? { ...defaultDspSettings };
     setDsp(appliedDsp);
+    retireEqualizer();
     appliedRepeat = next.repeat;
     appliedCrossfade = next.crossfadeMs;
     setCrossfade(appliedCrossfade);
     if (!originalPolicy(policy())) setPolicy(next.policy);
+    pendingOutputGain = undefined;
     volumeRevision++;
     setState((current) => ({ ...current, volume: next.volume }));
     audibleVolume = next.volume > 0 ? next.volume : 0.5;
@@ -147,9 +163,9 @@ export function createPlayback(
     await writeCrossfade.settled();
     if (epoch !== generation) return;
     if (originalPolicy(policy())) {
-      await playbackControl("repeat", appliedRepeat);
+      await playbackControl("repeat", localCd?.repeatOverride?.() ?? appliedRepeat);
       if (epoch !== generation) return;
-      if (policy() === "dop") await playbackControl("mute", state().dop_muted ?? false);
+      if (policy() === "dop") await playbackControl("mute", dopSilence());
       return;
     }
     if (nativeReady()) {
@@ -169,26 +185,53 @@ export function createPlayback(
       if (epoch !== generation) return;
       await playbackControl("dsd_pcm_rate", audio().dsdPcmRate ?? 88200);
       if (epoch !== generation) return;
+      await writeAlbumMeasurement.settled();
+      if (epoch !== generation) return;
+      await playbackControl(
+        "measure_album_normalization",
+        audio().measureAlbumNormalization ?? false,
+      );
+      if (epoch !== generation) return;
       // A new owner restores a complete intent; absent resources must not survive a merge.
-      await playbackControl("dsp_profile", appliedProfile ?? appliedDsp);
+      const profile = appliedProfile() === null ? appliedDsp : await readProfile();
+      if (epoch !== generation) return;
+      await playbackControl("dsp_profile", profile);
       if (epoch !== generation) return;
     }
     await playbackControl("crossfade", appliedCrossfade);
     if (epoch !== generation) return;
-    await playbackControl("repeat", appliedRepeat);
+    await playbackControl("repeat", localCd?.repeatOverride?.() ?? appliedRepeat);
     if (epoch !== generation) return;
-    // Startup gain and interactive volume must agree before the stream can begin.
+    await applyOutputGain(epoch);
+  }
+  function dopSilence() {
+    const current = state();
+    return pendingOutputGain === undefined
+      ? current.volume === 0 || current.dop_muted === true
+      : pendingOutputGain === 0;
+  }
+  const muted = () =>
+    policy() === "dop" ? dopSilence() : policy() !== "bit-perfect" && state().volume === 0;
+  async function applyOutputGain(epoch: number) {
+    // Startup and resume must both apply the latest admitted gain before audio begins.
     while (epoch === generation) {
       await writeVolume.settled();
       if (epoch !== generation) return;
       const revision = volumeRevision;
-      await playbackControl("volume", state().volume);
+      await playbackControl("volume", pendingOutputGain ?? state().volume);
       if (epoch !== generation) return;
       await writeVolume.settled();
-      if (revision === volumeRevision) return;
+      if (revision === volumeRevision) {
+        pendingOutputGain = undefined;
+        return;
+      }
     }
   }
-  const audioSettingScope = () => ({ lifetime, profile: interfaceProfileIdentity() });
+  const audioSettingScope = () => ({
+    lifetime,
+    profile: interfaceProfileIdentity(),
+    revision: audioPreferenceRevision,
+  });
   const volumeSettingScope = () => ({
     lifetime: volumeLifetime,
     profile: interfaceProfileIdentity(),
@@ -211,32 +254,70 @@ export function createPlayback(
       }
     },
   );
-  const writeDsp = createAudioSettingQueue<DspSettings | string>(
+  type ProfileEdit = { draft: string; baseline: string; rate: number };
+  type QuickEdit = { settings: DspSettings; baseline: DspSettings };
+  const writeDsp = createAudioSettingQueue<QuickEdit | string | ProfileEdit>(
     audioSettingScope,
-    async (choice, current, pending) => {
+    async (incoming, current, pending) => {
+      const quick = typeof incoming !== "string" && "settings" in incoming;
+      // A queued quick control must not restore fields acknowledged by an earlier EQ/preset.
+      const choice: DspSettings | string | ProfileEdit = quick
+        ? incoming.baseline !== appliedDsp && appliedProfile() !== null
+          ? {
+              draft: JSON.stringify(incoming.settings),
+              baseline: JSON.stringify(incoming.baseline),
+              rate: state().sample_rate || 48000,
+            }
+          : incoming.settings
+        : incoming;
       try {
         let settings: DspSettings;
         let document: string | null = null;
         const canApply =
-          (ready() || typeof choice === "string" || appliedProfile !== null) &&
+          (ready() ||
+            typeof choice === "string" ||
+            "draft" in choice ||
+            appliedProfile() !== null) &&
           nativeReady() &&
           device() !== "@hqplayer" &&
           !isCd() &&
           !originalPolicy(policy());
-        if (typeof choice === "string") {
+        if (typeof choice === "string" || "draft" in choice) {
           if (!canApply)
             throw Error(t("Le profil DSP ne peut pas être appliqué dans cette sortie."));
-          await playbackControl("dsp_profile", choice);
+          let projected: unknown;
+          if (typeof choice === "string") document = choice;
+          else {
+            const reply = JSON.parse(
+              await playbackProfile(
+                appliedProfile() ?? JSON.stringify(appliedDsp),
+                null,
+                null,
+                JSON.stringify({
+                  action: "apply_edit",
+                  sample_rate: choice.rate,
+                  base: JSON.parse(choice.baseline),
+                  draft: JSON.parse(choice.draft),
+                }),
+              ),
+            );
+            if (!current()) return;
+            document = JSON.stringify(reply.profile);
+            projected = reply.settings;
+          }
+          await playbackControl("dsp_profile", document);
           if (!current()) return;
-          const response = (await playbackState()) as { dsp_settings: unknown };
-          if (!current()) return;
-          settings = parseDspSettings(response.dsp_settings);
-          document = choice;
+          if (typeof choice === "string") {
+            const response = (await playbackState()) as { dsp_settings: unknown };
+            if (!current()) return;
+            projected = response.dsp_settings;
+          }
+          settings = parseNativeDspSettings(projected);
         } else {
           settings = choice;
           if (canApply) {
-            if (appliedProfile) {
-              document = await playbackProfile(JSON.stringify(settings), appliedProfile);
+            if (appliedProfile()) {
+              document = await playbackProfile(JSON.stringify(settings), appliedProfile());
               if (!current()) return;
               await playbackControl("dsp_profile", document);
             } else await playbackControl("dsp_settings", settings);
@@ -245,7 +326,8 @@ export function createPlayback(
         }
         if (current()) {
           appliedDsp = settings;
-          appliedProfile = document;
+          setAppliedProfile(document);
+          if (quick || typeof choice === "string" || !("draft" in choice)) retireEqualizer();
           if (!pending()) setDsp(settings);
           writePlaybackProfile(document);
           saveAudio({ ...audio(), dsp: settings });
@@ -254,7 +336,7 @@ export function createPlayback(
         if (current() && !pending()) {
           setDsp(appliedDsp);
           setError(message(failure));
-          if (typeof choice === "string") throw failure;
+          if (!quick && (typeof choice === "string" || "draft" in choice)) throw failure;
         }
       }
     },
@@ -322,6 +404,37 @@ export function createPlayback(
     setDsdPcmRate(rate);
     await writeDsdRate(rate);
   }
+  const writeAlbumMeasurement = createAudioSettingQueue<boolean>(
+    audioSettingScope,
+    async (enabled, current, pending) => {
+      try {
+        if (
+          ready() &&
+          nativeReady() &&
+          device() !== "@hqplayer" &&
+          !isCd() &&
+          !originalPolicy(policy())
+        )
+          await playbackControl("measure_album_normalization", enabled);
+        if (current()) {
+          saveAudio({ ...audio(), measureAlbumNormalization: enabled });
+          if (!pending()) setMeasureAlbumNormalization(enabled);
+        }
+      } catch (failure) {
+        if (current() && !pending()) {
+          setMeasureAlbumNormalization(audio().measureAlbumNormalization ?? false);
+          setError(message(failure));
+        }
+      }
+    },
+  );
+  async function chooseMeasureAlbumNormalization(enabled: boolean) {
+    if (busy() || !nativeReady() || isCd() || originalPolicy(policy()) || device() === "@hqplayer")
+      return;
+    setError("");
+    setMeasureAlbumNormalization(enabled);
+    await writeAlbumMeasurement(enabled);
+  }
   const writeAlacLayout = createAudioSettingQueue<boolean>(
     audioSettingScope,
     async (enabled, current, pending) => {
@@ -354,62 +467,120 @@ export function createPlayback(
     await writeAlacLayout(enabled);
   }
   async function chooseDsp(next: DspSettings) {
-    dspIntent++;
     if (busy() || !nativeReady() || isCd() || originalPolicy(policy()) || device() === "@hqplayer")
       return;
     try {
       setError("");
       const valid = parseDspSettings(next);
+      dspIntent++;
+      retireEqualizer();
       setDsp(valid);
-      await writeDsp(valid);
+      await writeDsp({ settings: valid, baseline: appliedDsp });
     } catch (failure) {
       setError(message(failure));
+    }
+  }
+  async function resetDsp() {
+    const captured = generation,
+      scope = interfaceProfileIdentity();
+    try {
+      await chooseProfile(JSON.stringify(defaultDspSettings));
+      if (captured === generation && scope === interfaceProfileIdentity()) await chooseCrossfade(0);
+    } catch (failure) {
+      if (captured === generation && scope === interfaceProfileIdentity())
+        setError(message(failure));
     }
   }
   async function readProfile() {
     const captured = generation,
       scope = interfaceProfileIdentity();
     await writeDsp.settled();
-    const intent = dspIntent;
-    const document = await playbackProfile(
-      ready() ? null : (appliedProfile ?? JSON.stringify(appliedDsp)),
-    );
-    if (captured !== generation || scope !== interfaceProfileIdentity() || intent !== dspIntent)
+    const intent = dspIntent,
+      preferences = audioPreferenceRevision;
+    // Inspect this owner's retained intent, not a native profile left by a previous owner.
+    const retained = appliedProfile();
+    const document =
+      retained === null
+        ? await playbackProfile(JSON.stringify(appliedDsp))
+        : await playbackProfile(JSON.stringify(appliedDsp), retained);
+    if (
+      captured !== generation ||
+      scope !== interfaceProfileIdentity() ||
+      intent !== dspIntent ||
+      preferences !== audioPreferenceRevision
+    )
       throw Error(t("La sortie audio a changé."));
+    if (retained !== null) {
+      setAppliedProfile(document);
+      writePlaybackProfile(document);
+    }
     return document;
   }
   async function retainNativeProfile() {
     const captured = generation,
-      scope = interfaceProfileIdentity();
+      scope = interfaceProfileIdentity(),
+      intent = dspIntent;
     await writeDsp.settled();
-    const intent = dspIntent;
     const document = await playbackProfile();
     if (captured !== generation || scope !== interfaceProfileIdentity() || intent !== dspIntent)
       return;
-    appliedProfile = document;
+    setAppliedProfile(document);
     writePlaybackProfile(document);
   }
   async function chooseProfile(document: string) {
     if (busy() || !nativeReady() || isCd() || policy() !== "dsp" || device() === "@hqplayer")
       throw Error(t("Le profil DSP ne peut pas être appliqué dans cette sortie."));
     const intent = ++dspIntent;
+    retireEqualizer();
     const captured = generation,
       scope = interfaceProfileIdentity();
     const canonical = await playbackProfile(document);
+    await writeDsp.settled();
     if (intent !== dspIntent || captured !== generation || scope !== interfaceProfileIdentity())
       throw Error(t("La sortie audio a changé."));
+    setError("");
     await writeDsp(canonical);
+  }
+  /** Aède rebases only edited fields; live EQ acknowledgements keep their own editor mounted. */
+  async function chooseProfileEdit(draft: string, baseline: string, rate = 48000) {
+    if (busy() || !nativeReady() || isCd() || policy() !== "dsp" || device() === "@hqplayer")
+      throw Error(t("Le profil DSP ne peut pas être appliqué dans cette sortie."));
+    const intent = ++dspIntent,
+      captured = generation,
+      owner = interfaceProfileIdentity(),
+      preferences = audioPreferenceRevision;
+    await writeDsp.settled();
+    if (
+      intent !== dspIntent ||
+      captured !== generation ||
+      owner !== interfaceProfileIdentity() ||
+      preferences !== audioPreferenceRevision
+    )
+      throw Error(t("La sortie audio a changé."));
+    setError("");
+    await writeDsp({ draft, baseline, rate });
   }
   async function importImpulse() {
     if (busy() || !nativeReady() || isCd() || policy() !== "dsp" || device() === "@hqplayer")
       return;
     const captured = generation,
-      scope = interfaceProfileIdentity();
+      scope = interfaceProfileIdentity(),
+      intent = ++dspIntent;
+    retireEqualizer();
     setError("");
     setBusy(true);
     try {
+      await writeDsp.settled();
+      if (captured !== generation || scope !== interfaceProfileIdentity() || intent !== dspIntent)
+        return;
       const value = await playbackImportImpulse();
-      if (captured !== generation || scope !== interfaceProfileIdentity() || !value) return;
+      if (
+        captured !== generation ||
+        scope !== interfaceProfileIdentity() ||
+        intent !== dspIntent ||
+        !value
+      )
+        return;
       await retainNativeProfile();
       await refresh(captured);
     } catch (failure) {
@@ -420,17 +591,28 @@ export function createPlayback(
     }
   }
   async function clearImpulse() {
-    if (busy() || !nativeReady() || policy() !== "dsp") return;
-    const captured = generation;
+    if (busy() || !nativeReady() || isCd() || policy() !== "dsp" || device() === "@hqplayer")
+      return;
+    const captured = generation,
+      scope = interfaceProfileIdentity(),
+      intent = ++dspIntent;
+    retireEqualizer();
     setError("");
+    setBusy(true);
     try {
+      await writeDsp.settled();
+      if (captured !== generation || scope !== interfaceProfileIdentity() || intent !== dspIntent)
+        return;
       await playbackControl("convolution_clear", null);
-      if (captured === generation) {
+      if (captured === generation && scope === interfaceProfileIdentity() && intent === dspIntent) {
         await retainNativeProfile();
-        await refresh(generation);
+        await refresh(captured);
       }
     } catch (failure) {
-      if (captured === generation) setError(message(failure));
+      if (captured === generation && scope === interfaceProfileIdentity())
+        setError(message(failure));
+    } finally {
+      if (captured === generation && scope === interfaceProfileIdentity()) setBusy(false);
     }
   }
   async function chooseCrossfade(ms: number) {
@@ -515,7 +697,8 @@ export function createPlayback(
         )
           await playbackControl("stop", null);
         if (epoch !== generation) return;
-        if (value === "dop") await playbackControl("mute", false);
+        if (value === "dop")
+          await playbackControl("mute", (pendingOutputGain ?? state().volume) === 0);
         await refresh(epoch);
         if (epoch !== generation) return;
         const destinationOutputs = parseOutputs(await playbackOutputs(value));
@@ -549,13 +732,22 @@ export function createPlayback(
       }
       return;
     }
+    const previous = policy(),
+      preferences = audioPreferenceRevision;
     setPolicy(value);
+    if (["playing", "paused", "connecting"].includes(state().status)) {
+      const applied = await action("policy", value);
+      if (applied !== true || preferences !== audioPreferenceRevision) {
+        if (applied === false && preferences === audioPreferenceRevision && policy() === value)
+          setPolicy(previous);
+        return;
+      }
+    }
     try {
       saveAudio({ ...audio(), policy: value as AudioPreferences["policy"] });
     } catch (failure) {
       setError(message(failure));
     }
-    if (["playing", "paused"].includes(state().status)) await action("policy", value);
   }
   /** The mode picker routes HQPlayer to its real output, never to a fictitious DSP policy. */
   async function chooseMode(value: string) {
@@ -694,6 +886,47 @@ export function createPlayback(
     restoredBookmark = undefined;
     await refresh(epoch, rows);
   }
+  /** Reopen canonical retained rows through the ordinary source/owner admission and resume ramp. */
+  async function startPreparedSelection(rows: PlayableSelection[], positionMs = 0) {
+    if (
+      busy() ||
+      !rows.length ||
+      rows.length > 4096 ||
+      !Number.isSafeInteger(positionMs) ||
+      positionMs < 0 ||
+      rows.some((row) => !canStart(row.reference) || row.radio)
+    )
+      throw Error(t("Sélection de lecture invalide."));
+    beforeStart();
+    setBusy(true);
+    setError("");
+    cancel();
+    const epoch = generation;
+    try {
+      await startRows(
+        rows,
+        0,
+        epoch,
+        positionMs > 0
+          ? {
+              positionMs,
+              order: rows.map((_, i) => i),
+              shuffled: false,
+              repeat: localCd?.repeatOverride?.() ?? audio().repeat,
+            }
+          : undefined,
+      );
+    } catch (failure) {
+      if (epoch === generation) setError(message(failure));
+      throw failure;
+    } finally {
+      if (epoch === generation) {
+        setBusy(false);
+        if (!timer && ["playing", "paused", "connecting"].includes(state().status))
+          void refresh(epoch);
+      }
+    }
+  }
   /** Physical tracks share the same metadata publication and poll as the catalogue player. */
   async function startDisc(disc: CdDisc, index = 0) {
     const rows = cdSelection(disc);
@@ -745,7 +978,7 @@ export function createPlayback(
       positionMs === undefined &&
       state().status === "paused" &&
       ((current?.reference === reference && selection().length === 1) ||
-        current?.album?.reference === reference)
+        (current?.album?.reference === reference && !sessionFor?.(reference)))
     ) {
       await action("resume");
       return;
@@ -763,6 +996,17 @@ export function createPlayback(
       if (!current()) return;
       const data = catalog(),
         rows = playbackSelection(response, data.albums, data.artists);
+      if (
+        positionMs === undefined &&
+        state().status === "paused" &&
+        reference.startsWith("release:") &&
+        selection()[state().index]?.album?.reference === rows[0]?.album?.reference
+      ) {
+        setPendingReference("");
+        setBusy(false);
+        await action("resume");
+        return;
+      }
       await startRows(
         rows,
         0,
@@ -824,7 +1068,12 @@ export function createPlayback(
           ? 0
           : rows.findIndex((row) => row.reference === initialReference);
       if (index < 0) throw Error(t("La piste demandée n’est plus dans cette sélection."));
-      await startRows(rows, index, epoch);
+      if (rows.some((row) => row.radio)) {
+        if (!localCd?.deferSelection)
+          throw Error(t("Lecture de radios indisponible dans cette sortie."));
+        setBusy(false);
+        await localCd.deferSelection(rows, index);
+      } else await startRows(rows, index, epoch);
     } catch (failure) {
       if (epoch === generation) {
         setError(message(failure));
@@ -880,6 +1129,8 @@ export function createPlayback(
         existing.length + rows.length > 4096
       )
         throw new Error(t("Sélection audio invalide ou trop volumineuse (4096 pistes maximum)."));
+      const deferred = await localCd?.deferAppend?.(rows);
+      if (deferred !== undefined) return deferred;
       if (busy()) throw new Error(t("Lecteur occupé, réessayez."));
       setBusy(true);
       const active = ["playing", "paused", "connecting"].includes(state().status);
@@ -955,8 +1206,11 @@ export function createPlayback(
       }
       return;
     }
-    const first = orderedQueue()[0];
-    if (first) return playQueueOccurrence(first.index);
+    const prepared =
+      orderedQueue().find(
+        (row) => row.index === state().index && row.reference === state().reference,
+      ) ?? orderedQueue()[0];
+    if (prepared) return playQueueOccurrence(prepared.index);
     if (discTarget()) return startDisc(discTarget()!);
     return startReference();
   }
@@ -997,6 +1251,10 @@ export function createPlayback(
     clearTimeout(timer);
     timer = undefined;
   }
+  function snapshotVolume(value: ReturnType<typeof parsePlayback>, ticket: number) {
+    if (ticket !== volumeRevision) return state().volume;
+    return value.device === "@hqplayer" ? value.volume : (pendingOutputGain ?? value.volume);
+  }
   async function refresh(epoch: number, rows?: PlayableSelection[]) {
     if (epoch !== generation) return;
     try {
@@ -1012,10 +1270,10 @@ export function createPlayback(
         if (rows || value.queue.length)
           setRetainedOrder(value.queue.length ? value.queue : selected.map((_, index) => index));
         // A snapshot captured before an acknowledged gain write must not undo the footer's mute.
-        const snapshot =
-          volumeTicket === volumeRevision ? value : { ...value, volume: state().volume };
-        if (snapshot.volume > 0) audibleVolume = snapshot.volume;
-        setState(snapshot);
+        const volume = snapshotVolume(value, volumeTicket);
+        if (volume > 0 && (pendingOutputGain === undefined || value.device !== "@hqplayer"))
+          audibleVolume = volume;
+        setState({ ...value, volume });
       });
       if (!["idle", "ended", "error"].includes(value.status))
         timer = setTimeout(
@@ -1030,8 +1288,110 @@ export function createPlayback(
       if (epoch === generation) setError(message(failure));
     }
   }
-  async function action(command: string, value: unknown = null) {
-    if (command === "seek" && typeof value === "number") return progress.seek(value);
+  function retainedStep(direction: -1 | 1) {
+    const queue = orderedQueue(),
+      at = queue.findIndex((row) => row.index === state().index);
+    if (at < 0) return;
+    let next = at + direction;
+    if (state().repeat === "all") next = (next + queue.length) % queue.length;
+    return queue[next];
+  }
+  /** Restored/ended queues have no native actor; their saved order still admits neighbours. */
+  function canStep(direction: -1 | 1) {
+    if (busy() || state().status === "connecting") return false;
+    if (["playing", "paused"].includes(state().status)) {
+      if (direction < 0 || state().repeat === "all") return true;
+      const queue = orderedQueue();
+      return queue.length
+        ? queue.findIndex((row) => row.index === state().index) + 1 < queue.length
+        : state().index + 1 < state().total;
+    }
+    const next = retainedStep(direction);
+    return !!next && outputReady() && canStart(next.reference);
+  }
+  function prepareCursor(position: number, snapshot = state()) {
+    const saved = capturePlaybackBookmark(
+      restoredBookmark?.owner ?? "",
+      selection(),
+      orderedQueue().map((row) => row.index),
+      { ...snapshot, status: "idle", position_ms: position },
+    );
+    if (!saved) return false;
+    restoredBookmark = position > 0 || restoredBookmark ? saved : undefined;
+    progress.reset();
+    batch(() => {
+      setSelection(saved.rows);
+      setRetainedOrder(saved.order);
+      setState({
+        ...snapshot,
+        status: "idle",
+        reference: saved.rows[saved.index]!.reference,
+        index: saved.index,
+        total: saved.rows.length,
+        queue: saved.order,
+        queue_id: snapshot.queue_id + 1,
+        position_ms: saved.positionMs,
+        duration_ms: saved.durationMs,
+        level: 0,
+        levels: [0, 0, 0, 0],
+        history_confirmed: false,
+        dsp_processing_active: false,
+      });
+    });
+    return true;
+  }
+  async function seek(position: number) {
+    const value = state();
+    if (
+      busy() ||
+      !Number.isSafeInteger(position) ||
+      position < 0 ||
+      position > 31_536_000_000 ||
+      (value.duration_ms !== null && position > value.duration_ms)
+    )
+      return;
+    if (value.status === "idle" && value.reference.startsWith("track:")) {
+      prepareCursor(position);
+      return;
+    }
+    return progress.seek(position);
+  }
+  async function action(command: string, value: unknown = null): Promise<boolean | void> {
+    if (command === "seek" && typeof value === "number") return seek(value);
+    if (command === "stop" && state().status === "idle" && state().reference) return true;
+    if (
+      ["next", "previous"].includes(command) &&
+      !["playing", "paused", "connecting"].includes(state().status)
+    ) {
+      const direction = command === "next" ? 1 : -1;
+      if (!canStep(direction)) return;
+      const next = retainedStep(direction);
+      if (next) {
+        const resume =
+          restoredBookmark?.rows[restoredBookmark.index] === selection()[next.index]
+            ? restoredBookmark
+            : undefined;
+        progress.reset();
+        cancel();
+        setError("");
+        setState((current) => ({
+          ...idlePlayback,
+          device: current.device,
+          volume: current.volume,
+          queue_id: current.queue_id,
+          total: current.total,
+          queue: current.queue,
+          repeat: current.repeat,
+          shuffled: current.shuffled,
+          reference: next.reference,
+          index: next.index,
+          position_ms: resume?.positionMs ?? 0,
+          duration_ms: resume ? resume.durationMs : (next.durationMs ?? null),
+        }));
+      }
+      return;
+    }
+
     if (
       ["resume", "jump", "next", "previous"].includes(command) &&
       !canStart(state().reference || selection()[0]?.reference || "")
@@ -1059,14 +1419,26 @@ export function createPlayback(
       });
       return;
     }
+    const stopped =
+      command === "stop" ? { ...state(), position_ms: progress.committedPosition() } : undefined;
     progress.reset();
     setBusy(true);
     setError("");
     cancel();
     const epoch = generation,
-      profile = interfaceProfileIdentity();
-    const currentProfile = () => epoch === generation && profile === interfaceProfileIdentity();
+      profile = interfaceProfileIdentity(),
+      preferences = audioPreferenceRevision,
+      volumeTicket = volumeRevision;
+    const currentProfile = () =>
+      epoch === generation &&
+      profile === interfaceProfileIdentity() &&
+      (command !== "policy" || preferences === audioPreferenceRevision);
     try {
+      if (command === "resume" && pendingOutputGain !== undefined) {
+        if (policy() === "dop") await playbackControl("mute", dopSilence());
+        else if (!originalPolicy(policy())) await applyOutputGain(epoch);
+        if (epoch !== generation) return;
+      }
       await playbackControl(command, value);
       if (epoch !== generation) return;
       if (
@@ -1076,6 +1448,19 @@ export function createPlayback(
       ) {
         appliedRepeat = value as AudioPreferences["repeat"];
         saveAudio({ ...audio(), repeat: appliedRepeat });
+      }
+      if (stopped) {
+        const confirmation = parsePlayback(await playbackState());
+        if (epoch !== generation) return;
+        if (confirmation.status === "error")
+          throw Error(confirmation.error || t("Lecture indisponible."));
+        if (
+          prepareCursor(stopped.position_ms, {
+            ...stopped,
+            volume: snapshotVolume(confirmation, volumeTicket),
+          })
+        )
+          return true;
       }
       await refresh(epoch);
       if (currentProfile()) return true;
@@ -1179,6 +1564,7 @@ export function createPlayback(
       try {
         await playbackControl("volume", value);
         if (current()) {
+          pendingOutputGain = undefined;
           if (value > 0) audibleVolume = value;
           volumeRevision++;
           setState((s) => ({ ...s, volume: value }));
@@ -1194,11 +1580,12 @@ export function createPlayback(
   /** Browser media inherit the last admitted gain, including an unfinished native choice. */
   async function settledVolume() {
     await writeVolume.settled();
-    return state().volume;
+    return pendingOutputGain ?? (policy() === "dop" && state().dop_muted ? 0 : state().volume);
   }
   function rememberVolume(value: number) {
     if (!Number.isFinite(value) || value < 0 || value > 1) return;
     // A browser-media gain supersedes pending native writes and their unsent choices.
+    pendingOutputGain = value;
     volumeLifetime++;
     requestedVolume = undefined;
     if (value > 0) audibleVolume = value;
@@ -1230,9 +1617,12 @@ export function createPlayback(
     await writeVolume(value);
   }
   async function toggleMute() {
-    if (policy() === "dop") await action("mute", !(state().dop_muted ?? false));
-    else if (state().device === "@hqplayer") await action("mute");
-    else {
+    if (policy() === "dop") {
+      const muted = !dopSilence();
+      if (await action("mute", muted)) rememberVolume(muted ? 0 : audibleVolume);
+    } else if (state().device === "@hqplayer") {
+      if (await action("mute")) rememberVolume(state().volume);
+    } else {
       const intent = requestedVolume;
       const latest =
         intent?.lifetime === volumeLifetime && intent.profile === interfaceProfileIdentity()
@@ -1529,7 +1919,7 @@ export function createPlayback(
     ).map((index) => rows[index]!);
   });
   /** Replay retained order after Stop; active queues retain their native occurrence jump. */
-  async function playQueueOccurrence(occurrence: number) {
+  async function playQueueOccurrence(occurrence: number): Promise<boolean | void> {
     if (["playing", "paused", "connecting"].includes(state().status))
       return action("jump", occurrence);
     if (!outputReady() || busy() || !Number.isSafeInteger(occurrence)) return;
@@ -1571,7 +1961,7 @@ export function createPlayback(
     session: (source) => sessionFor?.(`track:@phemios/${source}/resume`),
     rows: selection,
     order: () => orderedQueue().map((row) => row.index),
-    state,
+    state: () => ({ ...state(), position_ms: progress.committedPosition() }),
     failure: (failure) => setError(message(failure)),
     restore: (saved) => {
       if (selection().length || busy()) return;
@@ -1626,11 +2016,13 @@ export function createPlayback(
     appendReference,
     ownsSource,
     playQueueOccurrence,
+    canStep,
     togglePlayback,
     canTogglePlayback,
     /** Monotonic actor-poll generation; temporary pauses cannot resume after another transport operation. */
     transportRevision: () => generation,
-    seek: progress.seek,
+    seek,
+    committedSeekPosition: progress.committedPosition,
     previewSeek: progress.preview,
     clearSeekPreview: progress.clearPreview,
     seekPosition: progress.position,
@@ -1639,6 +2031,7 @@ export function createPlayback(
     setTarget,
     startReference,
     startSelection,
+    startPreparedSelection,
     readSelection,
     identify,
     remaining,
@@ -1649,20 +2042,31 @@ export function createPlayback(
     chooseMode,
     chooseCrossfade,
     dsp,
+    resetDsp,
+    dspConfigured: () => hasCustomDspSettings(dsp(), appliedProfile()),
     chooseDsp,
     chooseProfile,
+    chooseProfileEdit,
+    equalizerRevision,
     readProfile,
-    profileRevision: () => dspIntent,
+    profileRevision: () => {
+      // Resource-only acknowledgements must also retire editors with unchanged quick controls.
+      appliedProfile();
+      return dspIntent;
+    },
     dsdPcmRate,
     chooseDsdPcmRate,
     assumeAlacLayout,
     chooseAssumeAlacLayout,
+    measureAlbumNormalization,
+    chooseMeasureAlbumNormalization,
     rampMs,
     chooseRampMs,
     importImpulse,
     clearImpulse,
     crossfade,
     toggleMute,
+    muted,
     state,
     outputs,
     discovering,

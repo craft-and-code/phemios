@@ -99,7 +99,7 @@ export function createExternalListening(input: ExternalListeningInput) {
   }
   function capture(kind: ExternalKind, selection: () => ExternalSelection) {
     if (!alive) return;
-    const scope = input.capture();
+    const scope = input.capture(kind);
     if (!scope || !queue.current(scope)) {
       finish(kind);
       return;

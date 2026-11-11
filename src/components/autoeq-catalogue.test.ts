@@ -68,7 +68,7 @@ it("read-only catalogue requests preserve an edited profile and do not block App
   expect(model.state.error).toBe("");
   expect(model.state.dirty).toBe(true);
   await model.apply();
-  expect(commit).toHaveBeenCalledWith(before);
+  expect(commit).toHaveBeenCalledWith(before, document(), 48000);
 });
 it("retiring the renderer while a catalogue query is pending drops its reply", async () => {
   const pending = deferred<string>();

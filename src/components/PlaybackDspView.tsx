@@ -1,5 +1,4 @@
 import { Show, type JSX } from "solid-js";
-import { Icon } from "./Icon";
 import { t } from "../i18n";
 import "./PlaybackDsp.css";
 /** One scrollable workspace; native/profile ownership stays in its host. */
@@ -20,15 +19,9 @@ export function PlaybackDspView(props: {
     <article class="playback-dsp-workspace">
       <header class="dsp-workspace-heading">
         <div>
-          <h1>
-            <Icon name="dsp" />
-            {t("Réglages DSP")}
-          </h1>
+          <h1>{t("Réglages DSP")}</h1>
           <p>{t("Façonnez le son depuis un seul endroit. Vos fichiers audio restent intacts.")}</p>
         </div>
-        <span class="badge">
-          {props.enabled ? t("Mode DSP sélectionné") : t("Traitements désactivés")}
-        </span>
       </header>
       <div class="dsp-workspace-content">
         <Show when={props.unavailable}>
@@ -56,7 +49,7 @@ export function PlaybackDspView(props: {
             {props.presets}
             <p class="muted">
               {t(
-                "La normalisation, le crossfeed, la protection et la convolution prennent effet à la prochaine ouverture de lecture.",
+                "La normalisation, la protection et les réglages de sortie nécessitent un arrêt puis une relance de la lecture. Les filtres compatibles changent avec une courte transition après application.",
               )}
             </p>
             {props.impulse}

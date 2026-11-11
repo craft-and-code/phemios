@@ -114,3 +114,48 @@ it("admits an exact disc selector only through the advertised private Aede contr
     readPlaybackReference("release:album", old, () => true, undefined, 2),
   ).rejects.toThrow(/redémarr/);
 });
+
+it("requests the shared preferred edition only for implicit whole-album playback", async () => {
+  const session = owner();
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({
+      capabilities: ["album_track_visibility", "preferred_album_editions", "album_disc_playback"],
+    })
+    .mockResolvedValue({ items: [] });
+  await readPlaybackReference("release:album", session);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/presentation/playback",
+    { ref: "release:album", preferred: "true" },
+    "GET",
+    null,
+    "server",
+    session,
+  );
+  await readPlaybackReference("release:album", session, () => true, undefined, undefined, false);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/presentation/playback",
+    { ref: "release:album" },
+    "GET",
+    null,
+    "server",
+    session,
+  );
+  await readPlaybackReference("release:album", session, () => true, "track:one");
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/presentation/playback",
+    { ref: "release:album", track: "track:one" },
+    "GET",
+    null,
+    "server",
+    session,
+  );
+  await readPlaybackReference("release:album", session, () => true, undefined, 2);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/presentation/playback",
+    { ref: "release:album", disc: "2" },
+    "GET",
+    null,
+    "server",
+    session,
+  );
+});

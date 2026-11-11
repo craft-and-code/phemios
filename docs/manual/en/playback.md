@@ -2,7 +2,7 @@
 
 The footer stays available while browsing. Its cover opens the album, its title opens the track and its artist name opens the artist. It can start the queue built in Playlists or a compatible visible selection.
 
-By default, DSP mode requests album loudness normalization; bass and treble stay neutral. The neutral default does not deliberately color the sound. With no usable normalization gain/measurement, or only a small correction, it may sound indistinguishable from Without DSP. Changing mode preserves the current track and already preloaded tracks: the selected mode applies to subsequent source preparation without restarting playback. Crossfade is used only in DSP mode with a duration above zero.
+By default, DSP mode requests album loudness normalization; bass and treble stay neutral. The neutral default does not deliberately color the sound. With no usable normalization gain/measurement, or only a small correction, it may sound indistinguishable from Without DSP. Changing output mode preserves the queue and resume position, using a controlled output reopen and transport ramp when needed. Entering DSP prepares a neutral live-ready filter stage before any audio is queued. Crossfade is used only in DSP mode with a duration above zero.
 
 ## Restore a listening session
 
@@ -12,7 +12,9 @@ Normal close waits for pause and saves the confirmed position. A force-close or 
 
 ## Equalization and shared presets
 
-In Settings → Playback, open **Equalization and AutoEq**. The current profile loads on opening; **Load current profile** reads it again. Select DSP mode to enable these controls. Parametric mode offers 1–32 bands. Graphic modes offer 10, 15 or 31 fixed-frequency sliders. Channels are linked by default; unlink them to edit left/right independently. Switching modes or linking again retains the inactive settings. Apply the draft explicitly; current and already preloaded tracks retain their captured settings.
+In Playback, select the rotary **DSP settings** icon at the top of the left-hand scene column, then open **Equalization and AutoEq**. The current profile loads on opening; **Load current profile** reads it again. Select DSP mode to enable these controls. Parametric mode offers 1–32 bands, six initially. Graphic modes offer 10, 15 or 31 fixed-frequency sliders. Channels are linked by default; unlink them to edit left/right independently. Switching modes or linking again retains the inactive settings. Manual EQ edits apply automatically after validation, with a prepared filter transition. Graphic/rotary/pointer controls update while moving; numeric fields commit their change on change/blur. Imports and pending advanced drafts still require Apply. Album corrections retain explicit saving for subsequently prepared tracks. Queued PCM adds audible response latency.
+
+If the native client does not yet support live editing, Apply stays available and a message requests its update. Reloading the interface alone does not update that native component.
 
 The curves show the individual filters and combined left/right responses computed by Aède. Display rate selects a theoretical PCM clock, not a hardware reading; playback checks the real output clock again. The plot displays ±24 dB. Active filters above Nyquist are refused. Conservative clipping reserve may reduce playback gain, especially with many boosted bands.
 
@@ -96,7 +98,7 @@ The Audio CD section reads the CD-DA layer: stereo PCM16 at 44.1 kHz. It does no
 
 In Settings → Playback → **Equalization and AutoEq**, open **Crossfeed, convolution and protection**, then **Advanced headphone crossfeed**. Crossfeed offers cutoff, opposite-channel attenuation, linked/manual direct compensation and light/reference/strong recipes. Smaller opposite-channel attenuation gives stronger crossfeed; selecting a recipe sets wet strength to one. Zero strength is an exact bypass. Aède validates all controls at the selected preview clock.
 
-A loaded IR shows original/prepared rate and length, retained silence, rate-adaptation delay, an extrema envelope and the actual prepared frequency response. The native WAV picker and portable complete-profile import remain available. Removing the IR edits only the draft. Protection exposes ceiling, verification reserve and limiter latency. The displayed filter bound is deliberately conservative and may require attenuation. Apply stores the complete profile for output reopening; it does not replace live filters abruptly.
+A loaded IR shows original/prepared rate and length, retained silence, rate-adaptation delay, an extrema envelope and the actual prepared frequency response. The native WAV picker and portable complete-profile import remain available. Removing the IR in the advanced editor edits only its draft. Protection exposes ceiling, verification reserve and limiter latency. The displayed filter bound is deliberately conservative and may require attenuation. Apply admits compatible EQ/FIR/crossfeed changes through prepared live transitions. Normalization, limiter policy and output settings require stopping and reopening playback. Unedited controls retain current intent; the editor does not restore older tone values from its baseline.
 
 During PCM playback the common observer shows generated input/output RMS, accumulated sample/true peaks, applied local source gain/volume, preventive attenuation, limiter reduction and software quantum/tail/latency counters. RMS uses a 100 ms exponential window. Generated samples may lead listening by the queue depth; device/DAC latency is not measured. One source gain is omitted during mixed voices. Pause, transport/account/track replacement and original-bit output retire the displayed observer. Source analysis reports remain unchanged.
 
@@ -111,3 +113,19 @@ Crossfeed is intended for headphone listening and remains off by default. Pluggi
 In **Cover and details**, the edition year opens albums from that year and labels open their catalogue page. Artwork and meters fit the available stage after leaving fullscreen. Rotation follows the pointer immediately; the subtle audio zoom remains smoothed.
 
 In a Track detail page, unmodified Left/Right opens the previous/next track in its album without changing playback. These keys do not take over text fields, focused controls or dialogs; the first/last track does not wrap.
+
+### Album loudness measurement before playback
+
+Preferences → Playback includes “Measure missing album loudness before playback”, off by default and synchronized with the account. DSP album normalization reuses current FlacCompagnon measurements, album tags and the Aède cache. Without current evidence, the decoded level stays unchanged and no new complete measurement delays startup. Enabling this option permits Aède to measure the whole album first when needed. It applies to subsequent preparations, not original-integer PCM, DoP, HQPlayer or local CDs. Source checks and device opening remain necessary. Older servers without complete reuse retain their available playback route without implicitly enabling measurement. Explicitly enabling measurement on an unsupported server produces a clear refusal.
+
+## Preferred album edition
+
+When Aède knows multiple local editions in the same explicit release group, Album offers Default playback edition. This account-owned choice does not change current playback and applies to subsequent implicit whole-album launches. Displayed edition — no preference resets the choice. Exact tracks/discs, retained queues, collections, M3Us and copies keep their explicit editions. Older engines/Apps do not expose this new contract.
+
+## Share a listening session
+
+Share prepares a PNG card and title/artist/album text. Download image saves it under Downloads with an available name. X opens a prefilled message; Facebook and TikTok copy the text and open the browser, where you attach the card and publish yourself. Preferences → Social networks opens browser account pages: Phémios stores no password and never publishes automatically.
+
+In DSP settings, Reset global settings restores the default profile and crossfade, preserving saved album corrections. The DSP dot marks a saved album correction.
+
+External players can copy companion covers, booklets and reports with the dedicated option; the preview lists these before copying. iPod retains its separate music synchronization. The folder action reveals a destination in the system file manager. Preferences → Aède asks for Album, Artist or both before M3U generation; files are written inside the selected Aède library, including remote-server folders. Existing M3Us in other folders are retained.

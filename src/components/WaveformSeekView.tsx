@@ -5,7 +5,7 @@ import { createWaveformPointer } from "../library/waveform-pointer";
 import { createWaveformHover } from "../library/waveform-hover";
 import { waveformPosition } from "../library/waveform";
 import { waveformReference } from "../library/waveform-presentation";
-/** Render a prepared timeline without acquiring audio or starting playback. Idle restored cursors are read-only. */
+/** Render a prepared timeline without acquiring audio or starting playback. Restored cursors can be positioned without acquiring audio. */
 export function WaveformSeekView(props: {
   state: PlaybackState;
   path: string;
@@ -24,7 +24,10 @@ export function WaveformSeekView(props: {
     return waveformPosition(event.clientX, rect.left, rect.width, props.duration);
   }
   const disabled = () =>
-    !["playing", "paused"].includes(props.state.status) || props.busy || !props.duration;
+    !["playing", "paused", "idle"].includes(props.state.status) ||
+    !waveformReference(props.state) ||
+    props.busy ||
+    !props.duration;
   const hover = createWaveformHover(() => props.state.reference ?? "", disabled);
   function hoverPosition(event: PointerEvent & { currentTarget: HTMLInputElement }) {
     const rect = event.currentTarget.getBoundingClientRect();

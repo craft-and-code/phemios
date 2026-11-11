@@ -1,3 +1,4 @@
+import { ShareNowPlaying } from "./ShareNowPlaying";
 import { TrackCreditsView } from "./TrackCreditsView";
 import type { TrackCredit, ExternalTrackCredit, CreditStatus } from "../library/track-detail";
 import {
@@ -22,6 +23,8 @@ export function PlaybackCoverDetails(props: {
   artist: string;
   album: string;
   artwork: JSX.Element;
+  image?: string | undefined;
+  onShareCopy?: ((text: string) => Promise<void>) | undefined;
   facts: readonly { label: string; value: JSX.Element }[];
   credits: readonly TrackCredit[];
   externalCredits?: readonly ExternalTrackCredit[] | undefined;
@@ -160,6 +163,13 @@ export function PlaybackCoverDetails(props: {
           <h1>{props.title}</h1>
           <h2>{props.artist}</h2>
           <p class="playback-cover-album">{props.album}</p>
+          <ShareNowPlaying
+            title={props.title}
+            artist={props.artist}
+            album={props.album}
+            image={props.image}
+            onCopy={props.onShareCopy}
+          />
           <Show when={props.loading}>
             <p role="status">{t("Chargement des informations…")}</p>
           </Show>

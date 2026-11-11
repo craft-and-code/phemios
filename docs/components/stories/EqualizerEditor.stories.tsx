@@ -1,3 +1,12 @@
+import "../../../src/components/PlaybackDsp.css";
+import liveFixture from "../fixtures/equalizer-live.json";
+import { PlaybackDspBasics } from "../../../src/components/PlaybackDspBasics";
+import type { DspSettings } from "../../../src/library/audio-preferences";
+import {
+  createAlbumEqualizerLabels,
+  createEqualizerLabels,
+} from "../../../src/components/equalizer-labels";
+import { t } from "../../../src/i18n";
 import bandActions from "../fixtures/equalizer-band-actions.json";
 import aggregate from "../fixtures/equalizer-aggregate.json";
 import widthFixture from "../fixtures/equalizer-width.json";
@@ -429,5 +438,206 @@ export const SixBandsAndActions: Story = {
     await userEvent.click(c.getByRole("button", { name: "Add band" }));
     await waitFor(() => expect(count).toHaveValue(7));
     canvasElement.dataset.bandActionsChecked = "passed";
+  },
+};
+
+export const AlbumTiming: Story = {
+  args: { initiallyOpen: true, albumOnly: true },
+  render: (args) => <EqualizerEditor {...args} label={createAlbumEqualizerLabels()} />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const text = t(
+      "La correction s’ajoute au profil d’écoute en mode DSP, pour les prochains titres préparés. Les marges de protection restent prioritaires.",
+    );
+    expect(await c.findByText(text)).toBeVisible();
+    expect(
+      c.queryByText(
+        t(
+          "Les filtres compatibles, les graves, les aigus et le préampli changent avec une courte transition. La normalisation, la protection et la sortie nécessitent une réouverture de lecture.",
+        ),
+      ),
+    ).toBeNull();
+    expect(c.getByRole("button", { name: t("Enregistrer pour cet album") })).toBeDisabled();
+    canvasElement.dataset.albumTimingChecked = "passed";
+  },
+};
+
+export const EffectTiming: Story = {
+  args: {
+    initiallyOpen: true,
+    operate: async () => {
+      throw Error("This caption fixture performs no native operations.");
+    },
+  },
+  render: (args) => <EqualizerEditor {...args} label={createEqualizerLabels()} />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const section = await c.findByText(t("Crossfeed, convolution et protection"));
+    await userEvent.click(section);
+    expect(
+      await c.findByText(
+        t(
+          "Ces réglages restent un brouillon jusqu’à l’application. Les filtres compatibles changent alors avec une courte transition ; la normalisation, la protection et la sortie nécessitent un arrêt puis une relance de la lecture.",
+        ),
+      ),
+    ).toBeVisible();
+    canvasElement.dataset.effectTimingChecked = "passed";
+  },
+};
+
+export const LiveApplication: Story = {
+  render: () => {
+    const [value, setValue] = createSignal(liveFixture.reply.settings as DspSettings);
+    const [applied, setApplied] = createSignal(0);
+    return (
+      <>
+        <PlaybackDspBasics
+          value={value()}
+          crossfade={0}
+          disabled={false}
+          onChange={setValue}
+          onCrossfade={() => {}}
+        />
+        <span data-live-applications={applied()} aria-hidden="true" />
+        <EqualizerEditor
+          scope="live-owner"
+          initiallyOpen
+          live
+          read={async () => JSON.stringify(liveFixture.base)}
+          inspect={async (text) =>
+            JSON.stringify(
+              JSON.parse(text).equalizer.bands[1].gain_db === 3
+                ? liveFixture.reply.view
+                : liveFixture.initial_view,
+            )
+          }
+          commit={async (draft, baseline) => {
+            expect(JSON.parse(baseline!)).toEqual(liveFixture.base);
+            expect(JSON.parse(draft)).toEqual(liveFixture.draft);
+            setValue(liveFixture.reply.settings as DspSettings);
+            setApplied((n) => n + 1);
+          }}
+          label={createEqualizerLabels()}
+        />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const gain = await c.findByRole("spinbutton", { name: "Bande 2 Gain" });
+    const svg = canvasElement.querySelector(".equalizer-curve svg");
+    fireEvent.change(gain, { target: { value: "3" } });
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-live-applications="1"]')).not.toBeNull(),
+    );
+    expect(c.getByRole("slider", { name: "Aigus" })).toHaveValue("-2");
+    expect(canvasElement.querySelector(".equalizer-curve svg")).toBe(svg);
+    expect(c.getByRole("button", { name: "Appliquer à la lecture" })).toBeDisabled();
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    canvasElement.dataset.liveEqChecked = "passed";
+  },
+};
+
+export const LegacyManualApplication: Story = {
+  render: () => {
+    const [applied, setApplied] = createSignal(0);
+    return (
+      <>
+        <span data-manual-applications={applied()} aria-hidden="true" />
+        <EqualizerEditor
+          scope="legacy-owner"
+          initiallyOpen
+          live
+          read={async () => JSON.stringify(liveFixture.current)}
+          inspect={async (text) => {
+            const result = structuredClone(
+              JSON.parse(text).equalizer.bands[1].gain_db === 3
+                ? liveFixture.reply.view
+                : liveFixture.initial_view,
+            );
+            delete (result as { rebase_edits?: boolean }).rebase_edits;
+            return JSON.stringify(result);
+          }}
+          commit={async (text, baseline) => {
+            expect(baseline).toBeUndefined();
+            expect(JSON.parse(text)).toEqual(liveFixture.reply.profile);
+            setApplied((n) => n + 1);
+          }}
+          label={createEqualizerLabels()}
+        />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const gain = await c.findByRole("spinbutton", { name: "Bande 2 Gain" });
+    fireEvent.change(gain, { target: { value: "3" } });
+    const apply = c.getByRole("button", { name: "Appliquer à la lecture" });
+    await waitFor(() => expect(apply).toBeEnabled());
+    expect(canvasElement.querySelector('[data-manual-applications="0"]')).not.toBeNull();
+    expect(
+      c.getByText(
+        "L’EQ en direct nécessite une version native à jour. Appliquer reste disponible.",
+      ),
+    ).toBeVisible();
+    await userEvent.click(apply);
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-manual-applications="1"]')).not.toBeNull(),
+    );
+    canvasElement.dataset.legacyEqChecked = "passed";
+  },
+};
+
+/** A rejected live write must not turn later manual EQ into a silent pending draft. */
+export const LiveRetry: Story = {
+  render: () => {
+    const [attempts, setAttempts] = createSignal(0);
+    return (
+      <>
+        <span data-live-attempts={attempts()} aria-hidden="true" />
+        <EqualizerEditor
+          scope="retry-owner"
+          initiallyOpen
+          live
+          read={async () => JSON.stringify(liveFixture.current)}
+          inspect={async (text) =>
+            JSON.stringify(
+              JSON.parse(text).equalizer.bands[1].gain_db === 3
+                ? liveFixture.reply.view
+                : liveFixture.initial_view,
+            )
+          }
+          commit={async () => {
+            const attempt = attempts() + 1;
+            setAttempts(attempt);
+            if (attempt === 1) throw Error("Temporary native refusal");
+          }}
+          label={createEqualizerLabels()}
+        />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const gain = await c.findByRole("spinbutton", { name: "Bande 2 Gain" });
+    fireEvent.change(gain, { target: { value: "3" } });
+    await c.findByText(/Temporary native refusal/);
+    fireEvent.change(gain, { target: { value: "0" } });
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-live-attempts="2"]')).not.toBeNull(),
+    );
+    await waitFor(() =>
+      expect(c.getByRole("button", { name: "Appliquer à la lecture" })).toBeDisabled(),
+    );
+    fireEvent.change(gain, { target: { value: "3" } });
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-live-attempts="3"]')).not.toBeNull(),
+    );
+    await waitFor(() =>
+      expect(c.getByRole("button", { name: "Appliquer à la lecture" })).toBeDisabled(),
+    );
+    expect(c.queryByText(/Temporary native refusal/)).not.toBeInTheDocument();
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    canvasElement.dataset.liveRetryChecked = "passed";
   },
 };

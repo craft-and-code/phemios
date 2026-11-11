@@ -1,3 +1,4 @@
+import { parseRetainedStation } from "../radio/favourites";
 import { t } from "../i18n";
 import type { PlayableSelection } from "./playback-selection";
 import type { PlaybackState } from "./playback-state";
@@ -51,7 +52,9 @@ export function parsePlaybackBookmark(raw: string, owner: string): PlaybackBookm
     if (
       !row ||
       !text(row.reference, 16384) ||
-      !row.reference.startsWith("track:") ||
+      !(row.radio
+        ? row.reference === `radio:@phemios/${source}/${parseRetainedStation(row.radio).uuid}`
+        : row.reference.startsWith("track:")) ||
       referenceSource(row.reference) !== source ||
       !text(row.title) ||
       !text(row.artist) ||
@@ -62,6 +65,7 @@ export function parsePlaybackBookmark(raw: string, owner: string): PlaybackBookm
       (row.durationMs !== undefined && !count(row.durationMs))
     )
       throw invalid();
+    if (row.radio && row.album !== null) throw invalid();
     const album = row.album;
     if (
       album !== null &&
@@ -101,6 +105,7 @@ export function capturePlaybackBookmark(
       if (!row) throw invalid();
       const album = row.album;
       return {
+        ...(row.radio ? { radio: row.radio } : {}),
         reference: row.reference,
         title: row.title,
         artist: row.artist,

@@ -1,22 +1,17 @@
-import "./PlaybackDsp.css";
-import { Show } from "solid-js";
 import { useLibrary } from "../library/context";
-import { Icon } from "./Icon";
-import { t } from "../i18n";
-/** Saved intent is not a claim about a currently prepared audio occurrence. */
+import { DspIndicator } from "./DspIndicator";
+/** Account-owned album corrections and local listening settings remain distinct. */
 export function AlbumDspIndicator(props: { reference: string }) {
-  const library = useLibrary();
+  const library = useLibrary(),
+    player = library.player;
   return (
-    <Show
-      when={library.sessionFor(props.reference) && library.annotations[props.reference]?.album_dsp}
-    >
-      <a
-        class="badge album-dsp-indicator"
-        href={`#/playback?dsp=${encodeURIComponent(props.reference)}`}
-        title={t("Correction EQ et gain enregistrée pour cet album")}
-      >
-        <Icon name="dsp" /> {t("EQ enregistré")}
-      </a>
-    </Show>
+    <DspIndicator
+      reference={props.reference}
+      saved={
+        !!(library.sessionFor(props.reference) && library.annotations[props.reference]?.album_dsp)
+      }
+      global={false}
+      bypassed={player.policy() !== "dsp" || player.device() === "@hqplayer" || player.isCd()}
+    />
   );
 }

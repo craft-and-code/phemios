@@ -79,3 +79,26 @@ it("localizes shared PCM output refusals without confusing device format with th
     "Unsupported output format.",
   );
 });
+
+it("localizes the integer output-only refusal and a standalone closed queue", () => {
+  const refusal =
+    "La sortie PCM entière exige actuellement un DAC USB avec une seule sortie dédiée, sans entrée audio. Utilisez DSP ou Sans DSP avec cette interface.";
+  expect(translate("fr", refusal)).toBe(refusal);
+  expect(translate("en", refusal)).toBe(
+    "Integer PCM currently requires a USB DAC with one dedicated output and no audio input. Use DSP or Without DSP with this interface.",
+  );
+  expect(translate("en", "La file PCM entière est fermée.")).toBe(
+    "The integer PCM queue is closed.",
+  );
+});
+
+it.each([
+  ["Invalid crossfeed cutoff_hz.", "Fréquence de coupure du crossfeed invalide."],
+  ["Invalid crossfeed feed_db.", "Atténuation du canal opposé du crossfeed invalide."],
+  ["Invalid crossfeed direct_db.", "Atténuation directe du crossfeed invalide."],
+  ["Invalid crossfeed delay_us.", "Délai vers l’oreille opposée du crossfeed invalide."],
+  ["Invalid crossfeed slope.", "Pente de l’ombre acoustique du crossfeed invalide."],
+])("localizes the shared crossfeed refusal %s", (message, translated) => {
+  expect(translate("fr", message)).toBe(translated);
+  expect(translate("en", translated)).toBe(message);
+});

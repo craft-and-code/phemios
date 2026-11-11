@@ -6,11 +6,15 @@ import { createEqualizerLabels } from "./equalizer-labels";
 /** The common renderer edits complete Aède profiles; this host only supplies its owner. */
 export function PlaybackEqualizer() {
   const library = useLibrary();
-  const scope = createPlaybackDspScope(library.player);
+  const scope = createPlaybackDspScope({
+    dsp: () => null,
+    profileRevision: library.player.equalizerRevision,
+  });
   const label = createEqualizerLabels();
   return (
     <EqualizerEditor
       initiallyOpen
+      live
       audio={{
         get playing() {
           return library.player.state().status === "playing";
@@ -30,7 +34,11 @@ export function PlaybackEqualizer() {
       read={() => library.player.readProfile()}
       inspect={(text, rate) => playbackProfile(text, null, rate)}
       operate={(text, operation) => playbackProfile(text, null, null, operation)}
-      commit={(text) => library.player.chooseProfile(text)}
+      commit={(text, baseline, rate) =>
+        baseline === undefined
+          ? library.player.chooseProfile(text)
+          : library.player.chooseProfileEdit(text, baseline, rate)
+      }
       label={label}
     />
   );

@@ -3,7 +3,8 @@ import { t } from "../i18n";
 import { parseStations, type Station } from "./directory";
 type Store = Pick<Storage, "getItem" | "setItem">;
 const key = "phemios.radio-favourites.v1";
-function station(value: unknown): Station {
+/** Validate a retained public station without fetching or resolving its stream. */
+export function parseRetainedStation(value: unknown): Station {
   const row = value as Station;
   if (!row || typeof row !== "object") throw new Error(t("Favoris radio illisibles."));
   return parseStations([
@@ -27,7 +28,7 @@ export function readRadioFavourites(storage: Store): Station[] {
   const data = JSON.parse(raw) as { version?: number; stations?: unknown[] };
   if (!data || data.version !== 1 || !Array.isArray(data.stations) || data.stations.length > 500)
     throw new Error(t("Favoris radio illisibles."));
-  const rows = data.stations.map(station);
+  const rows = data.stations.map(parseRetainedStation);
   if (new Set(rows.map((r) => r.uuid)).size !== rows.length)
     throw new Error(t("Favoris radio illisibles."));
   return rows;
@@ -50,7 +51,7 @@ export function createRadioFavourites(storage: Store = localStorage) {
         const rows = readRadioFavourites(storage),
           next = rows.some((row) => row.uuid === selected.uuid)
             ? rows.filter((row) => row.uuid !== selected.uuid)
-            : [...rows, station(selected)];
+            : [...rows, parseRetainedStation(selected)];
         if (next.length > 500)
           throw new Error(t("Vous pouvez enregistrer jusqu’à 500 radios favorites."));
         storage.setItem(key, JSON.stringify({ version: 1, stations: next }));

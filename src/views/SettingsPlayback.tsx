@@ -1,3 +1,4 @@
+import { AlbumNormalizationSettingsView } from "../components/AlbumNormalizationSettingsView";
 import { HqPlayerSettingsView } from "../components/HqPlayerSettingsView";
 import { PlaybackCompatibilityView } from "../components/PlaybackCompatibilityView";
 import { DisplayAwakeSettings } from "../components/DisplayAwakeSettings";
@@ -72,6 +73,16 @@ export function SettingsPlayback() {
         onChange={library.displayAwake.setEnabled}
       />
       <Show when={isNative()}>
+        <AlbumNormalizationSettingsView
+          enabled={library.player.measureAlbumNormalization()}
+          disabled={
+            library.player.busy() ||
+            library.player.isCd() ||
+            originalOutput() ||
+            library.player.device() === "@hqplayer"
+          }
+          onChange={(enabled) => void library.player.chooseMeasureAlbumNormalization(enabled)}
+        />
         <section class="settings-card">
           <h2>{t("Transitions PCM")}</h2>
           <label>

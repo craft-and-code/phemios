@@ -18,7 +18,11 @@ export function createWaveformPrefetch(input: {
       state.repeat === "one"
         ? undefined
         : (rows[index + 1] ?? (state.repeat === "all" ? rows[0] : undefined));
-    return state.status === "playing" && index >= 0 && next && !cdReference(next.reference)
+    return state.status === "playing" &&
+      index >= 0 &&
+      next &&
+      next.reference.startsWith("track:") &&
+      !cdReference(next.reference)
       ? next.reference
       : "";
   });

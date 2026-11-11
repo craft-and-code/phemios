@@ -1,4 +1,5 @@
 import type { ExternalParentalMedia } from "../library/parental-access";
+import type { SourceId } from "../library/sources";
 import { browserRadioMedia } from "./browser-media";
 export { browserRadioMedia } from "./browser-media";
 import { t } from "../i18n";
@@ -20,6 +21,12 @@ export interface RadioMedia {
     inactive?: () => void,
   ) => void;
 }
+/** The mixed queue supplies the originating source and retires this visit when replaced. */
+type QueuedVisit = {
+  source: SourceId;
+  current: () => boolean;
+  resume: () => Promise<boolean>;
+};
 /** Latest explicit selection owns the media; captured authorization binds its owner before preparation.
  * Admission remains immediately before play. Disposal closes media permanently; uninterrupted stalls share one deadline.
  */
@@ -30,7 +37,7 @@ export function createRadioPlayback(
   initialVolume?: () => number | Promise<number>,
   authorize?:
     | ((media: ExternalParentalMedia) => Promise<void>)
-    | { capture: () => (media: ExternalParentalMedia) => Promise<void> },
+    | { capture: (origin?: SourceId) => (media: ExternalParentalMedia) => Promise<void> },
   rememberVolume?: (value: number) => void,
   unmutedVolume?: () => number,
 ) {
@@ -43,6 +50,7 @@ export function createRadioPlayback(
     [revision, setRevision] = createSignal(0);
   let alive = true,
     media: RadioMedia | undefined,
+    queuedVisit: QueuedVisit | undefined,
     epoch = 0,
     audible = 0.5,
     volumeRevision = 0,
@@ -56,6 +64,7 @@ export function createRadioPlayback(
     media = undefined;
   }
   function stop() {
+    queuedVisit = undefined;
     sleepLevel = 1;
     setRevision((value) => value + 1);
     release();
@@ -75,9 +84,10 @@ export function createRadioPlayback(
     release();
     setStatus("paused");
   }
-  async function start(selected: Station) {
+  async function start(selected: Station, visit?: QueuedVisit) {
+    if (!alive || (visit && !visit.current())) return;
+    queuedVisit = visit;
     sleepLevel = 1;
-    if (!alive) return;
     setRevision((value) => value + 1);
     const inheritVolume = status() === "idle" || volumeRevision === 0 || inheritingVolume,
       volumeTicket = volumeRevision;
@@ -88,7 +98,7 @@ export function createRadioPlayback(
     setStatus("connecting");
     setError("");
     try {
-      const admit = typeof authorize === "function" ? authorize : authorize?.capture();
+      const admit = typeof authorize === "function" ? authorize : authorize?.capture(visit?.source);
       const audio = createMedia();
       media = audio;
       audio.prepare?.();
@@ -146,6 +156,7 @@ export function createRadioPlayback(
       audio.source(url);
       if (admit) await admit({ kind: "radio" });
       if (held !== epoch || !alive) return;
+      if (visit && !visit.current()) return stop();
       await audio.play();
     } catch (failure) {
       if (held !== epoch) return;
@@ -199,9 +210,12 @@ export function createRadioPlayback(
     start,
     stop,
     pause,
-    resume: () => {
+    resume: async () => {
       const selected = station();
-      if (selected) return start(selected);
+      if (queuedVisit) {
+        if (queuedVisit.current()) await queuedVisit.resume();
+        else stop();
+      } else if (selected) await start(selected);
     },
     changeVolume,
     mute: () => changeVolume(volume() === 0 ? (unmutedVolume?.() ?? audible) : 0),

@@ -1,3 +1,4 @@
+import { waveformReference } from "./waveform-presentation";
 import { createRoot, createSignal } from "solid-js";
 import { expect, it, vi } from "vitest";
 import { idlePlayback, type PlaybackState } from "./playback-state";
@@ -81,4 +82,13 @@ it("shows the matching restored envelope before playback without accepting a sta
     expect(view().path).toBe("");
     dispose();
   });
+});
+
+it("does not request a catalogue envelope for a retained live radio occurrence", () => {
+  expect(
+    waveformReference({
+      status: "idle",
+      reference: "radio:@phemios/local/12345678-1234-4234-8234-123456789abc",
+    }),
+  ).toBe("");
 });
