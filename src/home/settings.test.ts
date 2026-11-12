@@ -1,5 +1,43 @@
 import { expect, it } from "vitest";
 import { defaultHomeSettings, homeAvatarUrl, homeLocation, parseHomeSettings } from "./settings";
+import type { HomeWidgetId } from "../components/home-dashboard/types";
+
+const formerDefaultIds: HomeWidgetId[] = [
+  "profile",
+  "clock",
+  "weather",
+  "events",
+  "lastAlbum",
+  "completedAlbums",
+  "listeningTime",
+  "personalSummary",
+  "weeklyListening",
+  "topArtists",
+  "topAlbums",
+  "topTracks",
+  "genres",
+  "radios",
+  "podcasts",
+  "achievements",
+];
+const formerDefault = () => ({
+  ...defaultHomeSettings(),
+  layout: formerDefaultIds.map((id) => ({ id, visible: true })),
+});
+
+it("places weekly listening immediately before the collection for new and untouched layouts", () => {
+  const settings = defaultHomeSettings();
+  const weekly = settings.layout.findIndex((row) => row.id === "weeklyListening");
+  expect(settings.layout[weekly + 1]?.id).toBe("personalSummary");
+  const saved = formerDefault();
+  saved.layout.find((row) => row.id === "weeklyListening")!.visible = false;
+  settings.layout[weekly]!.visible = false;
+  expect(parseHomeSettings(saved)).toEqual(settings);
+  // Another intentional move keeps the old pair and all its visibility intact.
+  saved.layout.push(saved.layout.shift()!);
+  expect(parseHomeSettings(saved)).toEqual(saved);
+});
+
 it("keeps a full hidden/reordered modular layout and all supported top limits", () => {
   const value = defaultHomeSettings();
   value.layout.reverse();
@@ -113,7 +151,7 @@ it("moves the shipped top-first default to first-row identity and penultimate-ro
 });
 
 it("moves genres ahead of radios in the previous default while preserving visibility", () => {
-  const previous = defaultHomeSettings();
+  const previous = formerDefault();
   previous.layout = previous.layout.filter(
     (row) => row.id !== "events" && row.id !== "achievements",
   );
@@ -131,7 +169,7 @@ it("moves genres ahead of radios in the previous default while preserving visibi
 });
 
 it("places Events on the second row and migrates only the former default, retaining visibility", () => {
-  const previous = defaultHomeSettings();
+  const previous = formerDefault();
   previous.layout = previous.layout.filter((row) => row.id !== "events");
   previous.layout.splice(
     previous.layout.findIndex((row) => row.id === "topArtists"),
@@ -155,7 +193,7 @@ it("places Events on the second row and migrates only the former default, retain
 });
 
 it("adds Home trophies to the preceding default while retaining hidden widgets and explicit custom orders", () => {
-  const previous = defaultHomeSettings();
+  const previous = formerDefault();
   previous.layout = previous.layout.filter((row) => row.id !== "achievements");
   previous.layout.find((row) => row.id === "weather")!.visible = false;
   const next = parseHomeSettings(previous);
@@ -171,7 +209,7 @@ it("adds Home trophies to the preceding default while retaining hidden widgets a
 });
 
 it("moves trophies to the end of the saved default and retains its visibility", () => {
-  const previous = defaultHomeSettings();
+  const previous = formerDefault();
   const trophies = previous.layout.pop()!;
   expect(trophies.id).toBe("achievements");
   previous.layout.splice(previous.layout.findIndex((row) => row.id === "personalSummary") + 1, 0, {
@@ -184,7 +222,7 @@ it("moves trophies to the end of the saved default and retains its visibility", 
 it.each(["beforeTops", "last"])(
   "migrates the pre-trophies Events layout at %s to the second row",
   (position) => {
-    const previous = defaultHomeSettings();
+    const previous = formerDefault();
     previous.layout = previous.layout.filter(
       (row) => row.id !== "achievements" && row.id !== "events",
     );
@@ -202,7 +240,7 @@ it.each(["beforeTops", "last"])(
 );
 
 it("recognises a legacy Events order re-saved after Trophies was appended", () => {
-  const previous = defaultHomeSettings();
+  const previous = formerDefault();
   previous.layout = previous.layout.filter((row) => !["events", "achievements"].includes(row.id));
   previous.layout.splice(
     previous.layout.findIndex((row) => row.id === "topArtists"),

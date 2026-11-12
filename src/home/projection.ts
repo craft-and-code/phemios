@@ -59,8 +59,8 @@ export function homeDataFromStatistics(stats: HomeStatistics): HomeDashboardData
     };
   });
   const summaryLabels = [
-    "Albums favoris",
     "Artistes favoris",
+    "Albums favoris",
     "Titres favoris",
     "Évaluations directes",
     "Notes personnelles",
@@ -204,4 +204,20 @@ export function homeDataFromStatistics(stats: HomeStatistics): HomeDashboardData
     genres: ready(ranks(stats.top_genres, "genre"), rankNote),
     weather: { status: "unavailable", message: t("Choisir une ville") },
   };
+}
+
+/** Attach the independent account preference without recreating the ranking rows or other tiles. */
+export function homeSummaryWithRadioFavourites(
+  summary: HomeDashboardData["personalSummary"],
+  count: number | undefined,
+  pending = false,
+): HomeDashboardData["personalSummary"] {
+  if (summary.status !== "ready" || !summary.value) return summary;
+  const rows = [...summary.value];
+  const tracks = rows.findIndex((row) => row.label === t("Titres favoris"));
+  rows.splice(tracks < 0 ? rows.length : tracks + 1, 0, {
+    label: t("Radios favorites"),
+    value: count !== undefined ? numberLabel(count) : pending ? "—" : t("Indisponible"),
+  });
+  return { ...summary, value: rows };
 }

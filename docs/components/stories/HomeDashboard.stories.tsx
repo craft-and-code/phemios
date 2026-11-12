@@ -67,7 +67,7 @@ export const Overview: Story = {
   play: async ({ canvasElement }) => {
     await document.fonts.ready;
     const cards = [...canvasElement.querySelectorAll<HTMLElement>(".home-dashboard-grid > li")];
-    expect(cards.slice(0, 7).map((row) => row.dataset.homeWidget)).toEqual([
+    expect(cards.slice(0, 9).map((row) => row.dataset.homeWidget)).toEqual([
       "profile",
       "clock",
       "weather",
@@ -75,14 +75,17 @@ export const Overview: Story = {
       "lastAlbum",
       "completedAlbums",
       "listeningTime",
+      "weeklyListening",
+      "personalSummary",
     ]);
-    expect(cards.slice(-6).map((row) => row.dataset.homeWidget)).toEqual([
+    expect(cards.slice(-7).map((row) => row.dataset.homeWidget)).toEqual([
       "topArtists",
       "topAlbums",
       "topTracks",
       "genres",
       "radios",
       "podcasts",
+      "achievements",
     ]);
     const ranks = cards
       .filter((row) => ["topArtists", "topAlbums", "topTracks"].includes(row.dataset.homeWidget!))
@@ -95,11 +98,25 @@ export const Overview: Story = {
     )!;
     expect(albums.scrollHeight - albums.clientHeight).toBeLessThan(1);
     const summary = canvasElement.querySelector<HTMLElement>(".home-widget-personalSummary")!;
+    const weekly = canvasElement.querySelector<HTMLElement>(".home-widget-weeklyListening")!;
+    expect(weekly.getBoundingClientRect().bottom).toBeLessThan(summary.getBoundingClientRect().top);
     const grid = canvasElement.querySelector<HTMLElement>(".home-dashboard-grid")!;
     expect(
       Math.abs(summary.getBoundingClientRect().width - grid.getBoundingClientRect().width),
     ).toBeLessThan(1);
     expect(summary.querySelector(".stat-tiles")).not.toBeNull();
+    const collection = within(summary);
+    expect(collection.getByText("Artistes favoris").parentElement).toHaveTextContent("8");
+    expect(collection.getByText("Radios favorites").parentElement).toHaveTextContent("4");
+    const completed = canvasElement.querySelector<HTMLElement>(
+      ".home-widget-completedAlbums .home-widget-content",
+    )!;
+    const completedRows = [...completed.querySelectorAll(".home-media-list > li")];
+    expect(completedRows).toHaveLength(3);
+    expect(completed.scrollHeight).toBeLessThanOrEqual(completed.clientHeight);
+    expect(completedRows.at(-1)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      completed.getBoundingClientRect().bottom,
+    );
     const profile = canvasElement.querySelector(".home-profile")!;
     const profileParts = [
       profile.querySelector(".home-profile-main")!,
@@ -455,9 +472,18 @@ export const ListeningDetails: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getByText("À découvrir")).toBeVisible();
+    expect(
+      within(canvas.getByRole("region", { name: "À écouter plus tard" })).getByText("À découvrir"),
+    ).toBeVisible();
     expect(canvas.getByText("Une autre collection")).toBeVisible();
     expect(canvas.getByText("1 h 12")).toBeVisible();
+    const latest = canvasElement.querySelector<HTMLElement>(
+      ".home-widget-lastAlbum .home-widget-content",
+    )!;
+    const album = latest.querySelector(".home-media-list")!.getBoundingClientRect();
+    const compilation = latest.querySelector(".home-latest-compilation")!.getBoundingClientRect();
+    expect(compilation.top - album.bottom).toBeGreaterThanOrEqual(28);
+    expect(latest.scrollHeight).toBeLessThanOrEqual(latest.clientHeight + 1);
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
     canvasElement.dataset.homeDashboardChecked = "passed";
   },
@@ -1059,6 +1085,11 @@ export const ListeningTimeCoverage: Story = {
       ".home-widget-listeningTime .home-widget-content",
     )!;
     expect(content.scrollHeight).toBeLessThanOrEqual(content.clientHeight + 1);
+    const completed = canvasElement.querySelector<HTMLElement>(
+      ".home-widget-completedAlbums .home-widget-content",
+    )!;
+    expect(completed.querySelectorAll(".home-media-list > li")).toHaveLength(3);
+    expect(completed.scrollHeight).toBeLessThanOrEqual(completed.clientHeight + 1);
     const header = content
       .closest("section")!
       .querySelector(".home-widget-header")!
@@ -1069,7 +1100,7 @@ export const ListeningTimeCoverage: Story = {
     const yesterday = content.querySelector(".home-secondary-metric")!.getBoundingClientRect();
     expect(
       content.querySelector(".home-history-note")!.getBoundingClientRect().top - yesterday.bottom,
-    ).toBeGreaterThanOrEqual(18);
+    ).toBeGreaterThanOrEqual(24);
     const note = content.querySelector(".home-history-note")!.getBoundingClientRect();
     expect(note.bottom).toBeLessThanOrEqual(content.getBoundingClientRect().bottom);
     canvasElement.dataset.listeningChecked = "passed";

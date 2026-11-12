@@ -9,6 +9,19 @@ export const radioAccountKey = "phemios.radio-favourites";
 export function radioFavouriteOwner(source: SourceId, session: AccountSession | undefined) {
   return session ? `${source}|${session.server}|${session.account.id}` : undefined;
 }
+const decode = (value: unknown) =>
+  readRadioFavourites({ getItem: () => JSON.stringify(value), setItem: () => {} });
+
+/** Share the same account preference and station validation in Radios and Home. */
+export function parseAccountRadioFavourites(value: unknown): Station[] {
+  const response = value as { values?: Record<string, unknown> } | null;
+  if (!response?.values || typeof response.values !== "object" || Array.isArray(response.values))
+    throw Error(t("Favoris radio illisibles."));
+  return Object.hasOwn(response.values, radioAccountKey)
+    ? decode(response.values[radioAccountKey])
+    : [];
+}
+
 /** Current-owner preferences retain only public station metadata; playback never uses this service. */
 export function createAccountRadioFavourites(
   owner: () => string | undefined,
@@ -20,8 +33,6 @@ export function createAccountRadioFavourites(
     [loaded, setLoaded] = createSignal(false);
   const identity = createMemo(owner);
   let generation = 0;
-  const decode = (value: unknown) =>
-    readRadioFavourites({ getItem: () => JSON.stringify(value), setItem: () => {} });
   createEffect(() => {
     const heldOwner = identity(),
       epoch = ++generation;
@@ -32,17 +43,7 @@ export function createAccountRadioFavourites(
     if (!heldOwner) return;
     void (async () => {
       try {
-        const response = (await request(heldOwner, "GET")) as { values?: Record<string, unknown> };
-        if (
-          !response ||
-          !response.values ||
-          typeof response.values !== "object" ||
-          Array.isArray(response.values)
-        )
-          throw Error(t("Favoris radio illisibles."));
-        const rows = Object.hasOwn(response.values, radioAccountKey)
-          ? decode(response.values[radioAccountKey])
-          : [];
+        const rows = parseAccountRadioFavourites(await request(heldOwner, "GET"));
         if (epoch === generation) {
           setStations(rows);
           setLoaded(true);

@@ -1,6 +1,11 @@
 import { afterEach, expect, it } from "vitest";
 import { changeLanguage } from "../i18n";
-import { emptyHomeData, homeDataFromStatistics, parseHomeStatistics } from "./projection";
+import {
+  emptyHomeData,
+  homeDataFromStatistics,
+  homeSummaryWithRadioFavourites,
+  parseHomeStatistics,
+} from "./projection";
 import { homeStatisticsFixture } from "./projection-test-fixtures";
 afterEach(() => changeLanguage("fr"));
 it("projects shared counters without deriving durations, rankings, album completion or percentages", () => {
@@ -150,13 +155,36 @@ it("uses the engine's direct favourite total and rating mean in the personal das
     personal_summary: {
       ...homeStatisticsFixture().personal_summary,
       favourites: 3,
+      favourite_artists: 2,
+      favourite_albums: 0,
       average_rating: 3.5,
     },
   };
-  const data = homeDataFromStatistics(parseHomeStatistics(raw, "server"));
-  expect(data.personalSummary.value).toContainEqual({ label: "Favoris", value: "3" });
-  expect(data.personalSummary.value).toContainEqual({ label: "Note moyenne :", value: "3,5 / 5" });
-  expect(data.personalSummary.value?.some((row) => row.label === "Notes personnelles")).toBe(true);
+  const statistics = parseHomeStatistics(raw, "server");
+  const base = homeDataFromStatistics(statistics).personalSummary;
+  const summary = homeSummaryWithRadioFavourites(base, 4);
+  expect(summary.value?.slice(0, 5)).toEqual([
+    { label: "Favoris", value: "3" },
+    { label: "Artistes favoris", value: "2" },
+    { label: "Albums favoris", value: "0" },
+    { label: "Titres favoris", value: "1" },
+    { label: "Radios favorites", value: "4" },
+  ]);
+  expect(summary.value?.[1]).toBe(base.value?.[1]);
+  expect(homeSummaryWithRadioFavourites(base, 0).value).toContainEqual({
+    label: "Radios favorites",
+    value: "0",
+  });
+  expect(homeSummaryWithRadioFavourites(base, undefined, true).value).toContainEqual({
+    label: "Radios favorites",
+    value: "—",
+  });
+  expect(homeSummaryWithRadioFavourites(base, undefined).value).toContainEqual({
+    label: "Radios favorites",
+    value: "Indisponible",
+  });
+  expect(summary.value).toContainEqual({ label: "Note moyenne :", value: "3,5 / 5" });
+  expect(summary.value?.some((row) => row.label === "Notes personnelles")).toBe(true);
 });
 
 it("places the direct rating mean immediately after the explicitly labelled direct count", () => {

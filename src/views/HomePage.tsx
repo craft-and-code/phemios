@@ -10,6 +10,8 @@ import { HomeDashboardView } from "../components/HomeDashboardView";
 import { HomeWeatherDialog } from "../components/HomeWeatherDialog";
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
+import { requestAede } from "../platform/desktop";
+import { parseAccountRadioFavourites } from "../radio/account-favourites";
 import {
   accountPreferenceOwner,
   interfacePreferences,
@@ -24,7 +26,11 @@ import { createHomeProfile } from "../home/profile";
 import { encodeHomeAvatar } from "../home/avatar";
 import { homePreferenceKey } from "../home/settings";
 import { readHomeStatistics, refreshHomeStatistics } from "../home/statistics-read";
-import { emptyHomeData, homeDataFromStatistics } from "../home/projection";
+import {
+  emptyHomeData,
+  homeDataFromStatistics,
+  homeSummaryWithRadioFavourites,
+} from "../home/projection";
 import { createHomeLocation } from "../home/automatic-location";
 import { createHomeWeatherRead } from "../home/weather-read";
 import type { HomeWeatherLocation } from "../home/weather";
@@ -108,6 +114,21 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
   const statistics = createDiagnosticRead(statsScope, (held, admission) =>
     readHomeStatistics(held.owner, held.source, admission.current),
   );
+  const summaryVisible = createMemo(
+    () =>
+      profile.ready() &&
+      profile.value().layout.some((row) => row.id === "personalSummary" && row.visible),
+  );
+  const radioFavourites = createDiagnosticRead(
+    () => {
+      const owner = library.session();
+      return owner && summaryVisible() ? { owner, source: library.source() } : false;
+    },
+    async ({ owner, source }) =>
+      parseAccountRadioFavourites(
+        await requestAede("/api/me/v1/preferences", {}, "GET", null, source, owner),
+      ).length,
+  );
   const location = createMemo(() =>
       profile.value().location ? JSON.stringify(profile.value().location) : undefined,
     ),
@@ -154,14 +175,23 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
         : undefined,
     library.source,
   );
-  const data = createMemo(() => {
+  const statisticsData = createMemo(() => {
     const value = statistics.current();
-    const base = value
+    return value
       ? homeDataFromStatistics(value)
       : emptyHomeData(
           statistics.pending() ? "loading" : statistics.error() ? "error" : "unavailable",
           statistics.error() || t("Connectez-vous pour afficher vos statistiques personnelles."),
         );
+  });
+  const personalSummary = createMemo(() =>
+    homeSummaryWithRadioFavourites(
+      statisticsData().personalSummary,
+      radioFavourites.current(),
+      radioFavourites.pending(),
+    ),
+  );
+  const data = createMemo(() => {
     const queue = library.listenLater,
       source = library.source();
     const listenLater: HomeResource<
@@ -186,7 +216,10 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
             })),
           };
     return {
-      ...base,
+      ...statisticsData(),
+      get personalSummary() {
+        return personalSummary();
+      },
       weather: weatherData(),
       listenLater,
       achievements: achievements.current()
@@ -240,6 +273,7 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
         () => library.listenLater?.refresh(library.source()),
         calendar.refresh,
         achievements.refetch,
+        radioFavourites.refetch,
       ],
     )
       .catch(() => {

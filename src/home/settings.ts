@@ -129,14 +129,18 @@ export function parseHomeSettings(raw: unknown): HomeSettings {
     "podcasts",
     "genres",
   ];
-  const previousTrophiesDefault = homeWidgets
-    .filter((widget) => widget.id !== "achievements")
-    .flatMap(({ id }) => (id === "personalSummary" ? [id, "achievements"] : [id]));
+  const currentDefault = homeWidgets.map(({ id }) => id);
+  const previousDefault = currentDefault
+    .filter((id) => id !== "weeklyListening")
+    .flatMap((id) => (id === "personalSummary" ? [id, "weeklyListening"] : [id]));
+  const previousTrophiesDefault = previousDefault
+    .filter((id) => id !== "achievements")
+    .flatMap((id) => (id === "personalSummary" ? [id, "achievements"] : [id]));
   const previousWithoutEvents = previousTrophiesDefault.filter((id) => id !== "events");
   const retainedLayout = [
-    homeWidgets.map((v) => v.id),
+    currentDefault,
+    previousDefault,
     previousTrophiesDefault,
-    homeWidgets.filter((v) => v.id !== "achievements").map((v) => v.id),
     originalDefault,
     topFirstDefault,
     identityFirstDefault,

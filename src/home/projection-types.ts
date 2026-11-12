@@ -29,8 +29,8 @@ export type Day = {
   coverage: "complete" | "partial" | "unknown" | "not_started";
 };
 export const summaryKeys = [
-  "favourite_albums",
   "favourite_artists",
+  "favourite_albums",
   "favourite_tracks",
   "rated_items",
   "noted_items",

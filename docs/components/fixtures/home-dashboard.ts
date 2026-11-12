@@ -51,6 +51,7 @@ export const homeData: HomeDashboardData = {
       { label: "Artistes favoris", value: "8" },
       { label: "Albums favoris", value: "32" },
       { label: "Titres favoris", value: "64" },
+      { label: "Radios favorites", value: "4" },
       { label: "Collections", value: "6" },
       { label: "Listes de lecture", value: "9" },
       { label: "Titres écoutés", value: "148" },
@@ -72,10 +73,13 @@ export const homeData: HomeDashboardData = {
     status: "ready",
     value: {
       value: "42",
-      detail: "Albums validés par les écoutes cumulées du journal disponible.",
+      detail: "Complétion cumulée entre plusieurs sessions.",
+      items: homeItems("album", 3).map((item) => ({
+        ...item,
+        subtitle: "Dernière piste terminée : 10 nov. 2026",
+        value: undefined,
+      })),
     },
-    incomplete:
-      "Journal conservé depuis le début du suivi, sans reconstitution des anciennes écoutes.",
   },
   listeningTime: {
     status: "ready",
