@@ -13,9 +13,11 @@ export function CatalogActions(props: {
   onCoverFlow?: (() => void) | undefined;
   children?: JSX.Element;
   presentations?: JSX.Element;
+  leading?: JSX.Element;
 }) {
   return (
     <div class="catalog-actions">
+      {props.leading}
       <Show when={props.onReverse}>
         <button
           type="button"

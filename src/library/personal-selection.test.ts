@@ -100,6 +100,7 @@ it("combines direct favourite identities and a private track-only query", async 
     expect(rows.trackItems().map((row) => row.reference)).toEqual(["track:0"]);
     expect(rows.albumItems()[0]?.audioFormat).toBe("FLAC · 44,1 kHz / 16 bits");
     expect(rows.count()).toBe(3);
+    expect(read.mock.calls[0]?.[0].sort).toBe("annotation_created");
     expect(read.mock.calls[0]?.[0].expression).toBe("track.loved:true");
     expect(read.mock.calls[0]?.[0].owner).toBe(owner);
     expect(read.mock.calls[0]?.[0].source).toBe("server");
@@ -136,6 +137,7 @@ it("keeps a favourite track page during unrelated view/rating changes and refres
         minimum: controls.control("ratedMinimum")[0],
         maximum: controls.control("ratedMaximum")[0],
         reverse: controls.control("favouritesReverse")[0],
+        order: controls.control("favouritesSort")[0],
       },
       read,
     );
@@ -159,22 +161,33 @@ it("keeps a favourite track page during unrelated view/rating changes and refres
     expect(read).toHaveBeenCalledTimes(3);
     expect(host.rows.tracks.offset()).toBe(0);
     expect(host.rows.trackItems()).toHaveLength(49);
+    total = 51;
+    host.controls.control("favouritesSort")[1]("alphabetical");
+    await settle();
+    host.rows.tracks.setOffset(50);
+    await settle();
+    expect(read.mock.lastCall?.[0].sort).toBe("title");
+    expect(read.mock.lastCall?.[1]).toBe(50);
+    host.controls.control("favouritesReverse")[1](true);
+    await settle();
+    expect(read.mock.lastCall?.[0].sort).toBe("title-");
+    expect(read.mock.lastCall?.[1]).toBe(0);
   } finally {
     dispose();
   }
 });
 
-it("uses the same alphabetical artist/album order in Notes and Favourites without a hidden All reversal", async () => {
+it("uses both sort modes and directions in Notes and Favourites including All", async () => {
   for (const mode of ["ratings", "favourites"] as const) {
     let dispose!: () => void;
     const host = createRoot((end) => {
       dispose = end;
-      const [kind, setKind] = createSignal<import("./personal-items").PersonalKind>("all"),
+      const [order, setOrder] = createSignal<import("./personal-sort").PersonalSortMode>("added"),
         [reverse, setReverse] = createSignal(false);
       const values = Object.fromEntries(
         ["artist:a", "artist:z", "release:a", "release:z"].map((ref) => [
           ref,
-          { ...annotation(ref), rating: ref.endsWith(":a") ? 1 : 5 },
+          { ...annotation(ref), rating: 4, created_at: ref.endsWith(":a") ? 40 : 20 },
         ]),
       );
       const rows = createPersonalSelection(
@@ -182,40 +195,36 @@ it("uses the same alphabetical artist/album order in Notes and Favourites withou
           source: () => "server",
           session: () => owner,
           trackSources: () => [{ source: "server", identity: "fixture", scannedAt: 7 }],
-          artists: () => [artist("artist:z"), artist("artist:a")],
-          albums: () => [album("release:z", "artist:z"), album("release:a", "artist:a")],
+          artists: () => [artist("artist:a"), artist("artist:z")],
+          albums: () => [album("release:a", "artist:a"), album("release:z", "artist:z")],
           annotations: values,
         },
-        { mode, kind, reverse, query: () => "", minimum: () => 1, maximum: () => 5 },
+        {
+          mode,
+          kind: () => "all",
+          reverse,
+          order,
+          query: () => "",
+          minimum: () => 1,
+          maximum: () => 5,
+        },
         async () => page(),
       );
-      return { rows, setKind, setReverse };
+      return { rows, setOrder, setReverse };
     });
     try {
       await settle();
-      expect(host.rows.albumItems().map((row) => row.reference)).toEqual([
-        "release:a",
-        "release:z",
-      ]);
-      expect(host.rows.artists().map((row) => row.reference)).toEqual(["artist:a", "artist:z"]);
+      const titles = () => [
+        ...host.rows.artists().map((row) => row.reference),
+        ...host.rows.albumItems().map((row) => row.reference),
+      ];
+      expect(titles()).toEqual(["artist:z", "artist:a", "release:z", "release:a"]);
       host.setReverse(true);
-      expect(host.rows.albumItems().map((row) => row.reference)).toEqual([
-        "release:a",
-        "release:z",
-      ]);
-      host.setKind("albums");
-      expect(host.rows.albumItems().map((row) => row.reference)).toEqual([
-        "release:z",
-        "release:a",
-      ]);
-      host.setKind("artists");
-      expect(host.rows.artists().map((row) => row.reference)).toEqual(["artist:z", "artist:a"]);
-      host.setKind("all");
-      expect(host.rows.artists().map((row) => row.reference)).toEqual(["artist:a", "artist:z"]);
-      expect(host.rows.albumItems().map((row) => row.reference)).toEqual([
-        "release:a",
-        "release:z",
-      ]);
+      expect(titles()).toEqual(["artist:a", "artist:z", "release:a", "release:z"]);
+      host.setOrder("alphabetical");
+      expect(titles()).toEqual(["artist:z", "artist:a", "release:z", "release:a"]);
+      host.setReverse(false);
+      expect(titles()).toEqual(["artist:a", "artist:z", "release:a", "release:z"]);
     } finally {
       dispose();
     }

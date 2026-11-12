@@ -3,13 +3,15 @@ import { useViewSession } from "../navigation/ViewSession";
 import { Feedback } from "../components/Feedback";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { CatalogActions } from "../components/CatalogActions";
+import { PersonalSortSelect } from "../components/PersonalSortSelect";
+import { sortedPersonalRows } from "../library/personal-sort";
 import { AccountNotice } from "../components/AccountNotice";
 import { PageLoader } from "../components/PageLoader";
 import { StickyHeader } from "../components/StickyHeader";
 import { TagsFilters } from "../components/TagsFilters";
 import { CoverPlay } from "../components/CoverPlay";
 import { EmptyState } from "../components/EmptyState";
-import { createMemo, For, Show } from "solid-js";
+import { batch, createMemo, For, Show } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { tagCatalog, taggedEntries, taggedTrackWindow } from "../library/tag-catalog";
@@ -30,13 +32,29 @@ export function TagsPage(props: {
 }) {
   const library = useLibrary(),
     annotations = () => Object.values(library.annotations);
-  const [reverse, setReverse] = useViewSession().control("tagsReverse"),
-    [compact, setCompact] = useViewSession().control("tagsCompact");
+  const controls = useViewSession(),
+    [order, setOrder] = controls.control("tagsSort"),
+    [reverse, setReverse] = controls.control("tagsReverse"),
+    [compact, setCompact] = controls.control("tagsCompact");
   const vocabulary = createMemo(() => tagCatalog(annotations()));
-  const entries = createMemo(() => {
-    const rows = taggedEntries(annotations(), props.selected, props.query);
-    return reverse() ? rows.reverse() : rows;
-  });
+  const cachedTitles = createMemo(
+    () =>
+      new Map([
+        ...library.artists().map((row) => [row.reference, row.name] as const),
+        ...library.albums().map((row) => [row.reference, row.title] as const),
+      ]),
+  );
+  const title = (row: { reference: string; catalogue_title?: string }) =>
+    row.catalogue_title || cachedTitles().get(row.reference);
+  const entries = createMemo(() =>
+    sortedPersonalRows(
+      taggedEntries(annotations(), props.selected, props.query),
+      order(),
+      reverse(),
+      title,
+      (row) => row.created_at,
+    ),
+  );
   const offset = () =>
     Math.min(props.offset, Math.max(0, Math.ceil(entries().length / 10) - 1) * 10);
   const targets = () => entries().slice(offset(), offset() + 10);
@@ -102,13 +120,27 @@ export function TagsPage(props: {
           count={entries().length}
         >
           <CatalogActions
+            leading={
+              <PersonalSortSelect
+                value={order()}
+                reverse={reverse()}
+                onChange={(value) =>
+                  batch(() => {
+                    props.setOffset(0);
+                    setOrder(value);
+                  })
+                }
+              />
+            }
             reverseLabel={t("Inverser le tri")}
             reverse={reverse()}
             compact={compact()}
-            onReverse={() => {
-              props.setOffset(0);
-              setReverse(!reverse());
-            }}
+            onReverse={() =>
+              batch(() => {
+                props.setOffset(0);
+                setReverse(!reverse());
+              })
+            }
             onCompact={() => setCompact(!compact())}
           >
             <SelectionCollection
@@ -121,6 +153,11 @@ export function TagsPage(props: {
         </TagsFilters>
       </StickyHeader>
       <AccountNotice connected={!!library.localSession() || !!library.serverSession()} />
+      <Show when={order() === "alphabetical" && entries().some((row) => !title(row))}>
+        <p class="notice">
+          {t("Les éléments dont le nom est indisponible sont placés en fin de liste.")}
+        </p>
+      </Show>
       <Show when={!entries().length}>
         <EmptyState icon="tags">{t("Aucun élément tagué dans cette sélection.")}</EmptyState>
       </Show>

@@ -28,6 +28,47 @@
   }
 }
 
+.selection-filter-end:has(.personal-sort-select) {
+  --personal-sort-width: 10.5rem;
+  --personal-count-width: 15ch;
+  column-gap: var(--compact-control-gap);
+}
+.selection-filter-end:has(.personal-sort-select) .selection-result-count {
+  min-inline-size: var(--personal-count-width);
+}
+.selection-filter-end:has(.personal-sort-select),
+.selection-filter-actions .catalog-actions:has(> .personal-sort-select) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-inline-size: 0;
+}
+.selection-filter-actions:has(.personal-sort-select) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.selection-filter-actions .catalog-actions:has(> .personal-sort-select) {
+  inline-size: max-content;
+  max-inline-size: 100%;
+}
+/* Keep the Notes wrapping point stable without putting the reserve between the count and sort. */
+.personal-filter-row:has(.rated-rating-bound) > .selection-filter-end:has(.personal-sort-select) {
+  min-inline-size: min(
+    100%,
+    calc(
+      var(--personal-count-width) + var(--compact-control-gap) + var(--personal-sort-width) + 3 *
+        (36px + var(--control-gap))
+    )
+  );
+}
+.personal-sort-select {
+  inline-size: var(--personal-sort-width, 10.5rem);
+  max-inline-size: 100%;
+}
+.personal-sort-select > .choice-select {
+  gap: var(--control-gap);
+  padding-inline: var(--control-gap);
+}
+
 .selection-filter-actions {
   display: flex;
   align-items: center;

@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import type { PersonalTrackOrder } from "./personal-sort";
 import { createMemo, createSignal, type Accessor } from "solid-js";
 import type { AccountSession } from "./server";
 import { referenceSource, type SourceId } from "./sources";
@@ -9,6 +10,7 @@ export interface PersonalTrackScope {
   source: SourceId;
   owner: AccountSession;
   expression: string;
+  sort?: PersonalTrackOrder;
   catalogue: string;
   scannedAt?: number | undefined;
   annotations: string;

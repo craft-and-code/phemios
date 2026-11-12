@@ -1,3 +1,4 @@
+import type { PersonalSortMode } from "../library/personal-sort";
 import type { PersonalKind } from "../library/personal-items";
 import { createSignal } from "solid-js";
 import { locale, type Language } from "../i18n";
@@ -17,16 +18,19 @@ export interface ViewControls {
   labelAlbumsReverse: boolean;
   favouritesKind: PersonalKind;
   favouritesReverse: boolean;
+  favouritesSort: PersonalSortMode;
   favouritesCompact: boolean;
   favouritesFlow: boolean;
   collectionsReverse: boolean;
   collectionsCompact: boolean;
   ratedKind: PersonalKind;
   ratedReverse: boolean;
+  ratedSort: PersonalSortMode;
   ratedCompact: boolean;
   ratedMinimum: number;
   ratedMaximum: number;
   tagsReverse: boolean;
+  tagsSort: PersonalSortMode;
   tagsCompact: boolean;
   analysisSort: CoverageSort;
   doctorSeverity: Severity | "";
@@ -52,16 +56,19 @@ export function createViewSession() {
     labelAlbumsReverse: false,
     favouritesKind: "all",
     favouritesReverse: false,
+    favouritesSort: "added",
     favouritesCompact: false,
     favouritesFlow: false,
     collectionsReverse: false,
     collectionsCompact: false,
     ratedKind: "all",
     ratedReverse: false,
+    ratedSort: "added",
     ratedCompact: false,
     ratedMinimum: 1,
     ratedMaximum: 5,
     tagsReverse: false,
+    tagsSort: "added",
     tagsCompact: false,
     analysisSort: { ...initialCoverageSort },
     doctorSeverity: "",

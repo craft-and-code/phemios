@@ -7,6 +7,9 @@ import { personalCollectionExpression } from "../library/personal-collection";
 import { artistPresentationImage } from "../library/artist-presentation";
 import { requestAede } from "../platform/desktop";
 import { t } from "../i18n";
+import { createDiagnosticRead } from "../library/diagnostic-read";
+import { sourceCapabilities } from "../library/album-visibility";
+import { PersonalSortSelect } from "../components/PersonalSortSelect";
 import { PersonalFilters } from "../components/PersonalFilters";
 import { PersonalResults } from "../components/PersonalResults";
 import { CatalogActions } from "../components/CatalogActions";
@@ -26,18 +29,41 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
     controls = useViewSession(),
     rated = props.mode === "ratings",
     [kind, setKind] = controls.control(rated ? "ratedKind" : "favouritesKind"),
+    [order, setOrder] = controls.control(rated ? "ratedSort" : "favouritesSort"),
     [reverse, setReverse] = controls.control(rated ? "ratedReverse" : "favouritesReverse"),
     [compact, setCompact] = controls.control(rated ? "ratedCompact" : "favouritesCompact"),
     [minimum, setMinimum] = controls.control("ratedMinimum"),
     [maximum, setMaximum] = controls.control("ratedMaximum"),
     [flow, setFlow] = controls.control("favouritesFlow");
+  async function supportsSort(
+    source: ReturnType<typeof library.source>,
+    owner: NonNullable<ReturnType<typeof library.session>>,
+  ) {
+    return (await sourceCapabilities(source, owner)).includes("personal_selection_sort_v1");
+  }
+  const trackSort = createDiagnosticRead(
+    () => {
+      const owner = library.session();
+      return owner && (kind() === "all" || kind() === "tracks")
+        ? { source: library.source(), owner }
+        : false;
+    },
+    ({ source, owner }) => supportsSort(source, owner),
+  );
   const selection = createPersonalSelection(
     library,
-    { mode: props.mode, query: () => props.query, kind, minimum, maximum, reverse },
-    (scope, offset) =>
+    { mode: props.mode, query: () => props.query, kind, minimum, maximum, reverse, order },
+    async (scope, offset) =>
       requestAede(
         "/api/me/v1/search",
-        { expression: scope.expression, offset: String(offset), limit: "50" },
+        {
+          expression: scope.expression,
+          offset: String(offset),
+          limit: "50",
+          ...((await supportsSort(scope.source, scope.owner)) && scope.sort
+            ? { sort: scope.sort }
+            : {}),
+        },
         "GET",
         null,
         scope.source,
@@ -107,11 +133,12 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
           }
         >
           <CatalogActions
+            leading={<PersonalSortSelect value={order()} reverse={reverse()} onChange={setOrder} />}
             reverseLabel={t("Inverser le tri")}
             reverse={reverse()}
             compact={compact()}
             coverFlow={flowing()}
-            onReverse={selection.includesTracks() ? undefined : () => setReverse(!reverse())}
+            onReverse={() => setReverse(!reverse())}
             onCompact={() => {
               if (!rated) setFlow(false);
               setCompact(!compact());
@@ -145,6 +172,9 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
       </StickyHeader>
       <AccountNotice />
       <Show when={library.session()}>
+        <Show when={trackSort.current() === false}>
+          <p class="notice">{t("Mettez à jour Aède pour appliquer ce tri aux pistes.")}</p>
+        </Show>
         <Show
           when={flowing()}
           fallback={

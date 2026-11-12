@@ -7,7 +7,8 @@ import type { TrackSource } from "./combined-tracks";
 import { referenceSource, type SourceId } from "./sources";
 import { ratedAlbums, ratedArtists, ratedTrackExpression, albumRating } from "./rated";
 import { favouriteAlbums, favouriteArtists, favouriteTrackExpression } from "./favourites";
-import { searchAlbum, searchArtist, normalizeName } from "./filtering";
+import { searchAlbum, searchArtist } from "./filtering";
+import { personalTrackOrder, sortedPersonalRows, type PersonalSortMode } from "./personal-sort";
 import { createPersonalTracks, type PersonalTrackScope } from "./personal-tracks";
 import type { PersonalItem, PersonalKind, PersonalSelectionMode } from "./personal-items";
 /** Only resident catalogue data and the exact current login enter a personal selection. */
@@ -29,6 +30,7 @@ export function createPersonalSelection(
     minimum: Accessor<number>;
     maximum: Accessor<number>;
     reverse: Accessor<boolean>;
+    order?: Accessor<PersonalSortMode>;
   },
   read: (scope: PersonalTrackScope, offset: number) => Promise<unknown>,
 ) {
@@ -37,15 +39,20 @@ export function createPersonalSelection(
     query = createMemo(options.query),
     minimum = createMemo(options.minimum),
     maximum = createMemo(options.maximum),
-    reverse = createMemo(options.reverse);
-  // All has no reverse control: retain alphabetical groups regardless of a previous single-kind sort.
-  const sort = (a: { title: string }, b: { title: string }) =>
-    normalizeName(a.title).localeCompare(normalizeName(b.title)) *
-    ((kind() === "albums" || kind() === "artists") && reverse() ? -1 : 1);
+    reverse = createMemo(options.reverse),
+    order = createMemo(() => options.order?.() ?? "added");
+  const sort = <T extends { reference: string; title: string }>(rows: readonly T[]) =>
+    sortedPersonalRows(
+      rows,
+      order(),
+      reverse(),
+      (row) => row.title,
+      (row) => library.annotations[row.reference]?.created_at,
+    );
   const artistIndex = createMemo(
     () => new Map(library.artists().map((artist) => [artist.reference, artist])),
   );
-  const albums = createMemo(() => {
+  const matchedAlbums = createMemo(() => {
     const source = library
       .albums()
       .filter((row) => referenceSource(row.reference) === library.source());
@@ -53,10 +60,9 @@ export function createPersonalSelection(
       rated
         ? ratedAlbums(source, library.annotations, minimum(), maximum())
         : favouriteAlbums(source, library.annotations)
-    )
-      .filter((album) => searchAlbum(album, artistIndex().get(album.artist ?? ""), query()))
-      .sort(sort);
+    ).filter((album) => searchAlbum(album, artistIndex().get(album.artist ?? ""), query()));
   });
+  const albums = createMemo(() => sort(matchedAlbums()));
   const albumItems = createMemo<PersonalItem[]>(() =>
     albums().map((album) => ({
       reference: album.reference,
@@ -67,7 +73,7 @@ export function createPersonalSelection(
       rating: rated ? albumRating(album, library.annotations) : undefined,
     })),
   );
-  const artists = createMemo<PersonalItem[]>(() => {
+  const artistCards = createMemo<PersonalItem[]>(() => {
     const source = library
       .artists()
       .filter((row) => referenceSource(row.reference) === library.source());
@@ -83,9 +89,9 @@ export function createPersonalSelection(
         title: artist.name,
         metadata: artist.genre,
         rating: rated ? library.annotations[artist.reference]?.rating : undefined,
-      }))
-      .sort(sort);
+      }));
   });
+  const artists = createMemo(() => sort(artistCards()));
   const includesTracks = () => kind() === "all" || kind() === "tracks";
   const expression = createMemo(() =>
     rated ? ratedTrackExpression(query(), minimum(), maximum()) : favouriteTrackExpression(query()),
@@ -99,7 +105,11 @@ export function createPersonalSelection(
               ([ref]) => ref.startsWith("track:") && referenceSource(ref) === library.source(),
             )
             .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-            .map(([ref, value]) => [ref, rated ? value?.rating : value?.loved]),
+            .map(([ref, value]) => [
+              ref,
+              rated ? value?.rating : value?.loved,
+              order() === "added" ? value?.created_at : undefined,
+            ]),
         )
       : "",
   );
@@ -115,6 +125,7 @@ export function createPersonalSelection(
           owner,
           source: library.source(),
           expression: expression(),
+          sort: personalTrackOrder(order(), reverse()),
           catalogue: catalogue() ?? "",
           scannedAt: scannedAt(),
           annotations: annotations(),

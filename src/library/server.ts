@@ -25,6 +25,8 @@ export interface Snapshot {
 export interface Annotation {
   reference: string;
   loved: boolean;
+  catalogue_title?: string;
+  created_at?: number;
   /** Private omission from implicit album playback; explicit track play remains available. */
   album_hidden?: boolean;
   album_dsp?: string;
