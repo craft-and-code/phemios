@@ -122,13 +122,6 @@ export function ProfileWidget(props: { host: HomeDashboardProps }) {
             close();
           }}
           aria-label={t("Photo de profil")}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              event.stopPropagation();
-              close();
-            }
-          }}
         >
           <input
             ref={(element) => {

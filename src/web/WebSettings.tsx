@@ -86,6 +86,7 @@ export function WebSettings() {
             when={library.serverSession()}
             fallback={
               <form
+                method="post"
                 class="web-login"
                 onSubmit={async (event) => {
                   event.preventDefault();

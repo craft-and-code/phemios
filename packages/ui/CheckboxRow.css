@@ -3,6 +3,7 @@
   flex-direction: row;
   align-items: center;
   gap: 8px;
+  min-block-size: 24px;
   cursor: pointer;
 }
 .phemios-checkbox-row.phemios-checkbox-row > input {
@@ -10,6 +11,16 @@
   width: auto;
   margin: 0;
   cursor: inherit;
+}
+.phemios-checkbox-row.phemios-checkbox-row > input:focus-visible {
+  outline: 2px solid var(--accent, Highlight);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .phemios-checkbox-row.phemios-checkbox-row {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
 }
 .phemios-checkbox-row > span {
   min-width: 0;

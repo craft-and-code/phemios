@@ -77,7 +77,7 @@ export function CollectionCreateView(props: {
         onChange={props.onFreeze}
       />
       <div class="collection-create-actions">
-        <button class="primary" disabled={!props.writable || props.busy}>
+        <button type="submit" class="primary" disabled={!props.writable || props.busy}>
           <Show when={props.busy}>
             <span class="spinner" />
           </Show>

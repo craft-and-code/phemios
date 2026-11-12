@@ -90,7 +90,7 @@ export function TagInput(props: {
             setOpen(true);
           }}
           onKeyDown={(event) => {
-            if (event.isComposing) return;
+            if (event.isComposing || event.keyCode === 229) return;
             if (event.key === "Enter") {
               event.preventDefault();
               commit(active() >= 0 ? suggestions()[active()] : undefined);

@@ -72,13 +72,6 @@ function StreamingDialog(props: { service: Service; onClose: () => void }) {
         }}
         class="confirmation-dialog"
         aria-labelledby={heading}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            props.onClose();
-          }
-        }}
         onCancel={(event) => {
           event.preventDefault();
           props.onClose();

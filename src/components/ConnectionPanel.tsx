@@ -4,45 +4,11 @@ import { importLocalServerProfile, type LocalServerProfile } from "../platform/d
 import { ConnectionActions } from "./ConnectionActions";
 import { Feedback } from "./Feedback";
 import { t } from "../i18n";
-import { createSignal, Show, onMount, onCleanup, createEffect, on } from "solid-js";
+import { createSignal, Show, createEffect, on } from "solid-js";
 import { readLoginPreference, saveLoginPreference } from "../library/login-preference";
 import { useLibrary } from "../library/context";
 /** Successful login names are remembered; passwords and bearer credentials stay ephemeral. */
-export function ConnectionPanel(props: { onClose: () => void; embedded?: boolean }) {
-  let panel: HTMLElement | undefined;
-  onMount(() => {
-    if (props.embedded) return;
-    const previous =
-      document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
-    panel?.querySelector<HTMLElement>("input,button")?.focus();
-    const keydown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        props.onClose();
-      }
-      if (event.key === "Tab") {
-        const controls = [
-          ...(panel?.querySelectorAll<HTMLElement>(
-            "button:not(:disabled),input:not(:disabled),a[href]",
-          ) ?? []),
-        ];
-        const first = controls[0],
-          last = controls.at(-1);
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last?.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first?.focus();
-        }
-      }
-    };
-    document.addEventListener("keydown", keydown);
-    onCleanup(() => {
-      document.removeEventListener("keydown", keydown);
-      previous?.focus();
-    });
-  });
+export function ConnectionPanel() {
   const library = useLibrary();
   const [preferenceError, setPreferenceError] = createSignal("");
   let remembered: ReturnType<typeof readLoginPreference>;
@@ -125,34 +91,14 @@ export function ConnectionPanel(props: { onClose: () => void; embedded?: boolean
     }
   }
   return (
-    <div
-      class={props.embedded ? "settings-connection" : "popover-backdrop"}
-      onPointerDown={(event) => {
-        if (event.target === event.currentTarget) props.onClose();
-      }}
-    >
-      <section
-        ref={(element) => {
-          panel = element;
-        }}
-        role={props.embedded ? undefined : "dialog"}
-        aria-modal={props.embedded ? undefined : true}
-        class="connection-panel"
-        aria-label={t("Connexion Aède")}
-      >
-        <Show when={!props.embedded}>
-          <button
-            class="connection-close icon-close"
-            aria-label={t("Fermer la connexion")}
-            onClick={props.onClose}
-          >
-            ×
-          </button>
-        </Show>
+    <div class="settings-connection">
+      <section class="connection-panel" aria-label={t("Connexion Aède")}>
         <Show
           when={library.serverSession()}
           fallback={
             <form
+              method="post"
+              aria-label={t("Connexion Aède")}
               onSubmit={async (event) => {
                 event.preventDefault();
                 const secret = password();
@@ -174,8 +120,6 @@ export function ConnectionPanel(props: { onClose: () => void; embedded?: boolean
                     );
                   }
                 }
-                if (!props.embedded && session && !library.error() && !preferenceError())
-                  props.onClose();
               }}
             >
               <p class="eyebrow">{t("VOTRE SERVEUR AÈDE")}</p>
@@ -197,6 +141,7 @@ export function ConnectionPanel(props: { onClose: () => void; embedded?: boolean
                 {t("Serveur")}{" "}
                 <input
                   required
+                  name="server"
                   type="url"
                   value={server()}
                   onInput={(event) => {
@@ -209,6 +154,7 @@ export function ConnectionPanel(props: { onClose: () => void; embedded?: boolean
                 {t("Compte")}{" "}
                 <input
                   required
+                  name="username"
                   autocomplete="username"
                   value={username()}
                   onInput={(event) => setUsername(event.currentTarget.value)}
@@ -219,12 +165,16 @@ export function ConnectionPanel(props: { onClose: () => void; embedded?: boolean
                 <input
                   required
                   type="password"
-                  autocomplete="off"
+                  autocomplete="current-password"
                   value={password()}
                   onInput={(event) => setPassword(event.currentTarget.value)}
                 />
               </label>
-              <button class="primary" disabled={library.busy() || library.demo || disconnecting()}>
+              <button
+                type="submit"
+                class="primary"
+                disabled={library.busy() || library.demo || disconnecting()}
+              >
                 {library.busy() ? t("Connexion et synchronisation…") : t("Se connecter")}
               </button>
               <Show when={activeNativeSessionConflict(library.error())}>

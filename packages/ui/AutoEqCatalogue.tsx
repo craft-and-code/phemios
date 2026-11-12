@@ -37,7 +37,7 @@ export function AutoEqCatalogue(props: {
             onKeyDown={(event) => {
               if (event.key === "Enter" && !disabled()) {
                 event.preventDefault();
-                void model.search();
+                if (!event.isComposing && event.keyCode !== 229) void model.search();
               }
             }}
           />

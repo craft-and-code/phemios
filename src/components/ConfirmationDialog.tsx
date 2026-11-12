@@ -13,12 +13,9 @@ export function ConfirmationDialog(props: {
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  let dialog: HTMLDialogElement | undefined, cancel: HTMLButtonElement | undefined;
+  let dialog: HTMLDialogElement | undefined;
   const id = createUniqueId();
-  onMount(() => {
-    dialog?.showModal();
-    cancel?.focus();
-  });
+  onMount(() => dialog?.showModal());
   onCleanup(() => dialog?.close());
   return (
     <Portal>
@@ -30,13 +27,6 @@ export function ConfirmationDialog(props: {
         role="alertdialog"
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-description`}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            props.onCancel();
-          }
-        }}
         onCancel={(event) => {
           event.preventDefault();
           props.onCancel();
@@ -46,13 +36,7 @@ export function ConfirmationDialog(props: {
         <p id={`${id}-description`}>{props.description}</p>
         {props.children}
         <div class="confirmation-actions">
-          <Button
-            type="button"
-            ref={(value) => {
-              cancel = value;
-            }}
-            onClick={props.onCancel}
-          >
+          <Button type="button" autofocus onClick={props.onCancel}>
             {t("Annuler")}
           </Button>
           <Button type="button" tone="primary" onClick={props.onConfirm}>

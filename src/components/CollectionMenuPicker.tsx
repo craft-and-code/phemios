@@ -75,6 +75,7 @@ export function CollectionMenuPicker(props: {
         >
           <div class="settings-actions">
             <button
+              type="submit"
               class="primary"
               disabled={!selected.selections().length || props.choices?.loading() || tooMany()}
             >

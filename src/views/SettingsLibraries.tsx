@@ -338,7 +338,7 @@ export function SettingsLibraries() {
       </div>
       <div class="settings-card">
         <h2>{t("Serveur Aède")}</h2>
-        <ConnectionPanel embedded onClose={() => {}} />
+        <ConnectionPanel />
         <ServerCacheSettings />
         <Show when={administrative()}>
           <ServerRoots

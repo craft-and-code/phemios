@@ -133,7 +133,7 @@ export function ParentalPolicyForm(props: {
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
                   event.preventDefault();
-                  addFeed();
+                  if (!event.isComposing && event.keyCode !== 229) addFeed();
                 }
               }}
             />

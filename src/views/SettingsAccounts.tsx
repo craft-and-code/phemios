@@ -149,6 +149,7 @@ export function SettingsAccounts() {
                   <details>
                     <summary>{t("Modifier ce compte")}</summary>
                     <form
+                      method="post"
                       onSubmit={(e) => {
                         e.preventDefault();
                         const form = new FormData(e.currentTarget);
@@ -169,7 +170,9 @@ export function SettingsAccounts() {
                         {t("Nouveau mot de passe")}{" "}
                         <input name="password" type="password" autocomplete="new-password" />
                       </label>
-                      <button disabled={busy()}>{t("Enregistrer")}</button>
+                      <button type="submit" disabled={busy()}>
+                        {t("Enregistrer")}
+                      </button>
                     </form>
                   </details>
                 </Show>
@@ -178,6 +181,7 @@ export function SettingsAccounts() {
           </For>
         </div>
         <form
+          method="post"
           class="account-form"
           onSubmit={(e) => {
             e.preventDefault();
@@ -228,11 +232,14 @@ export function SettingsAccounts() {
               ]}
             />
           </label>
-          <button disabled={busy()}>{t("Créer")}</button>
+          <button type="submit" disabled={busy()}>
+            {t("Créer")}
+          </button>
         </form>
       </Show>
       <Show when={library.serverSession() && library.source() === "server"}>
         <form
+          method="post"
           class="account-form"
           onSubmit={(e) => {
             e.preventDefault();
@@ -270,7 +277,9 @@ export function SettingsAccounts() {
               onInput={(e) => setNewPassword(e.currentTarget.value)}
             />
           </label>
-          <button disabled={busy()}>{t("Modifier et se déconnecter")}</button>
+          <button type="submit" disabled={busy()}>
+            {t("Modifier et se déconnecter")}
+          </button>
         </form>
       </Show>
       <Show when={administrative() && library.session()} keyed>

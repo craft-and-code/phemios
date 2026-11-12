@@ -226,6 +226,7 @@ export function ManualCollectionDialog(props: {
   ) : (
     <dialog
       class="collection-dialog manual-collection-dialog"
+      aria-label={t("Modifier la collection")}
       ref={(value) => {
         dialog = value;
       }}

@@ -24,9 +24,6 @@ export function CollectionEditorDialog(props: {
         class="confirmation-dialog collection-editor-dialog"
         aria-label={t("Modifier la collection")}
         onCancel={close}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") close(event);
-        }}
       >
         {props.children}
       </dialog>

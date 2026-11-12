@@ -23,7 +23,7 @@ export function RadioSearch(props: {
         const input = event.target;
         if (
           input instanceof HTMLInputElement &&
-          radioEnterSearch(event.key, event.isComposing, input.type)
+          radioEnterSearch(event.key, event.isComposing || event.keyCode === 229, input.type)
         ) {
           event.preventDefault();
           event.currentTarget.requestSubmit();

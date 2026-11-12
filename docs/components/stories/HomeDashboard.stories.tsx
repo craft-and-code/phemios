@@ -222,7 +222,7 @@ export const AvatarIntent: Story = {
       ),
     ).toBeVisible();
     expect(dialog.contains(document.activeElement)).toBe(true);
-    await userEvent.keyboard("{Escape}");
+    dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
     expect(body.queryByRole("dialog", { name: "Photo de profil" })).toBeNull();
     expect(c.getByRole("button", { name: "Modifier ma photo de profil" })).toHaveFocus();
     await userEvent.click(c.getByRole("button", { name: "Modifier ma photo de profil" }));

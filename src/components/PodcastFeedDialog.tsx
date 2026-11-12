@@ -26,13 +26,6 @@ export function PodcastFeedDialog(props: {
         }}
         class="confirmation-dialog podcast-feed-dialog"
         aria-labelledby={heading}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            props.onClose();
-          }
-        }}
         onCancel={(event) => {
           event.preventDefault();
           props.onClose();

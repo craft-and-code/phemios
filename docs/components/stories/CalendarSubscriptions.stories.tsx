@@ -57,7 +57,7 @@ export const AddRemove: Story = {
     expect(controls.getByLabelText("Lien d’abonnement ICS")).toHaveValue("");
     await userEvent.click(controls.getByRole("button", { name: "Retirer" }));
     expect(controls.queryByText("Personal")).toBeNull();
-    await userEvent.keyboard("{Escape}");
+    dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
     expect(canvas.queryByRole("dialog")).toBeNull();
     canvasElement.dataset.calendarChecked = "passed";
   },

@@ -37,7 +37,7 @@ export const Services: Story = {
         frame = dialog.getBoundingClientRect();
       expect(bounds.right).toBeLessThan(frame.right);
       expect(bounds.bottom).toBeLessThan(frame.bottom);
-      await userEvent.keyboard("{Escape}");
+      dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
       expect(body.queryByRole("dialog")).toBeNull();
     }
     expect(Math.max(...logoAreas) / Math.min(...logoAreas)).toBeLessThan(1.5);

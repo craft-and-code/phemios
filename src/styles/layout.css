@@ -404,13 +404,7 @@ legend {
   display: block;
   margin-top: 18px;
 }
-.connection-panel .connection-close {
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  padding: 2px 8px;
-}
-.connection-panel button:not(.connection-close) {
+.connection-panel button {
   margin: 8px 8px 0 0;
 }
 .server-button {
@@ -431,11 +425,6 @@ legend {
   padding: 6px 8px;
 }
 
-.popover-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 5;
-}
 .connection-panel input {
   width: 100%;
 }

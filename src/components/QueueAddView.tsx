@@ -124,7 +124,7 @@ export function QueueAddView(props: {
             if (e.key === "Enter") {
               e.preventDefault();
               e.stopPropagation();
-              props.onSearch?.();
+              if (!e.isComposing && e.keyCode !== 229) props.onSearch?.();
             }
             if (e.key === "Escape") {
               e.stopPropagation();

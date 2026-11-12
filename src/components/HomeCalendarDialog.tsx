@@ -27,13 +27,6 @@ export function HomeCalendarDialog(props: {
         }}
         class="confirmation-dialog home-calendar-dialog"
         aria-labelledby={heading}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            props.onClose();
-          }
-        }}
         onCancel={(event) => {
           event.preventDefault();
           props.onClose();

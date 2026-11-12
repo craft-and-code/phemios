@@ -39,7 +39,7 @@ export const SortingAndQuickChoices: Story = {
     await userEvent.type(input, "unfinished");
     await userEvent.click(within(quick).getByRole("button", { name: "Live" }));
     expect(input).toHaveValue("unfinished");
-    expect(editor.getByRole("button", { name: "Retirer le tag Live" })).toBeVisible();
+    expect(editor.getByRole("button", { name: "Retirer l’étiquette Live" })).toBeVisible();
     expect(within(quick).getByRole("button", { name: "Live" })).toBeDisabled();
     await userEvent.clear(input);
     await userEvent.type(input, "ta");
@@ -48,10 +48,10 @@ export const SortingAndQuickChoices: Story = {
       "Tag 2",
     ]);
     await userEvent.click(editor.getByRole("option", { name: "Tag 10" }));
-    expect(editor.getByRole("button", { name: "Retirer le tag Tag 10" })).toBeVisible();
+    expect(editor.getByRole("button", { name: "Retirer l’étiquette Tag 10" })).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Change fixture owner" }));
     expect(rows().slice(-2)).toEqual(["Tag 2", "Tag 10"]);
-    expect(editor.queryByRole("button", { name: "Retirer le tag Live" })).toBeNull();
+    expect(editor.queryByRole("button", { name: "Retirer l’étiquette Live" })).toBeNull();
     canvasElement.dataset.tagVocabularyChecked = "passed";
   },
 };

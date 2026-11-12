@@ -73,6 +73,7 @@ export function ChoiceSelect(props: ChoiceSelectProps) {
     }
   }
   function keys(event: KeyboardEvent) {
+    if (event.isComposing || (event.key === "Enter" && event.keyCode === 229)) return;
     if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
       event.preventDefault();
       if (!open()) {
@@ -97,13 +98,7 @@ export function ChoiceSelect(props: ChoiceSelectProps) {
       event.stopPropagation();
       setOpen(false);
     } else if (event.key === "Tab") setOpen(false);
-    else if (
-      event.key.length === 1 &&
-      !event.metaKey &&
-      !event.ctrlKey &&
-      !event.altKey &&
-      !event.isComposing
-    ) {
+    else if (event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) {
       if (!open()) show();
       const match = typeahead.find(event.key, event.timeStamp, active());
       if (match >= 0) {

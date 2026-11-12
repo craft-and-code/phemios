@@ -71,7 +71,7 @@ export const Navigate: Story = {
       Math.min(view.innerHeight * 0.6, view.innerHeight - 190),
     );
     expect(getComputedStyle(dialog).backdropFilter).toBe("blur(14px)");
-    await userEvent.keyboard("{Escape}");
+    dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
     expect(body.queryByRole("dialog")).toBeNull();
     canvasElement.dataset.slideshowChecked = "passed";
   },

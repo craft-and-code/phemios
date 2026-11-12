@@ -52,6 +52,7 @@
 }
 .settings-card form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   max-width: 650px;
 }
@@ -277,7 +278,7 @@
 }
 .color-settings {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
   gap: 8px 24px;
 }
 
@@ -323,6 +324,7 @@
   background: var(--background);
   border: 1px solid var(--border);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .theme-preview strong {
@@ -374,16 +376,25 @@
 }
 .settings-tabs [role="tab"] {
   flex-shrink: 0;
+  position: relative;
+  max-inline-size: 100%;
   border: 1px solid var(--border);
   border-bottom: 0;
   border-radius: 10px 10px 0 0;
   background: var(--surface);
   padding: 8px 14px 14px;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .settings-tabs [role="tab"][aria-selected="true"] {
   background: var(--accent);
   color: var(--accent-text);
+}
+.settings-tabs [role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 12px 4px;
+  border-block-end: 2px solid currentColor;
 }
 .theme-preview-shell {
   display: grid;
@@ -504,6 +515,20 @@
 /* Folder tabs join the panel; every section keeps the same inner inset. */
 .settings-tabs {
   margin-bottom: 0;
+}
+#settings-panel {
+  container: preferences / inline-size;
+  overflow-wrap: anywhere;
+}
+#settings-panel :where(input, select, textarea, button, .cover-size-control) {
+  max-inline-size: 100%;
+}
+#settings-panel :where(.settings-card, input, select, textarea, button > span) {
+  min-inline-size: 0;
+}
+#settings-panel .section-heading {
+  flex-wrap: wrap;
+  gap: var(--control-gap);
 }
 #settings-panel > .settings-card:first-child,
 #settings-panel > .settings-libraries > .settings-card:first-child,
@@ -699,11 +724,15 @@
   display: grid;
   gap: 12px;
 }
-.shortcut-rows > label {
+.shortcut-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(100px, 220px) 28px;
   gap: 12px;
   align-items: center;
+}
+.settings-card .shortcut-row > label {
+  display: block;
+  margin: 0;
 }
 .shortcut-rows input {
   text-align: center;
@@ -711,9 +740,24 @@
 .shortcut-rows .icon-close {
   width: 28px;
 }
-@media (max-width: 650px) {
-  .shortcut-rows > label {
-    grid-template-columns: minmax(0, 1fr) 100px 28px;
+@container preferences (max-width: 320px) {
+  .shortcut-row {
+    grid-template-columns: minmax(0, 1fr) 28px;
+    gap: var(--compact-control-gap) var(--control-gap);
+  }
+  .shortcut-row > label {
+    grid-column: 1 / -1;
+  }
+  .settings-page .settings-card,
+  .theme-preview,
+  .theme-preview-shell :is(aside, .theme-preview-content, .theme-preview-player) {
+    padding: var(--control-gap);
+  }
+  .theme-preview-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .theme-preview-player {
+    flex-wrap: wrap;
   }
 }
 
@@ -813,6 +857,7 @@
 
 .settings-credits {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--control-gap);
 }
 .settings-credits details {

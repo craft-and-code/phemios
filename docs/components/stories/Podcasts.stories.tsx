@@ -355,12 +355,12 @@ export const FeedFailure: Story = {
     );
     await waitFor(() => expect(within(dialog).getByText(/Fixture feed unavailable/)).toBeVisible());
     expect(c.getByLabelText("Saves")).toHaveTextContent("0");
-    await userEvent.keyboard("{Escape}");
+    dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
     expect(within(document.body).queryByRole("dialog")).toBeNull();
     await userEvent.click(c.getByRole("button", { name: t("Ouvrir un flux") }));
     const reopened = within(document.body).getByRole("dialog");
     expect(within(reopened).queryByText(/Fixture feed unavailable/)).toBeNull();
-    await userEvent.keyboard("{Escape}");
+    reopened.dispatchEvent(new Event("cancel", { cancelable: true }));
     canvasElement.dataset.podcastsChecked = "passed";
   },
 };

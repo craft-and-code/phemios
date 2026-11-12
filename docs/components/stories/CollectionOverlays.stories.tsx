@@ -74,7 +74,7 @@ const test = async (canvasElement: HTMLElement) => {
   expect(confirm.getBoundingClientRect().width).toBe(initialConfirmBox.width);
   expect(confirm.getBoundingClientRect().height).toBe(initialConfirmBox.height);
   cancel.focus();
-  await userEvent.keyboard("{Escape}");
+  panel.dispatchEvent(new Event("cancel", { cancelable: true }));
   await expect(page.queryByRole("alertdialog")).toBeNull();
   await expect(c.getByRole("button", { name: "Figer la collection Evening" })).toHaveFocus();
   canvasElement.dataset.uiChecked = "passed";

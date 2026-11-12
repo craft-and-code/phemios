@@ -136,12 +136,6 @@ export function ArtistSlideshow(props: {
           props.onClose();
         }}
         onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            props.onClose();
-            return;
-          }
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
           event.preventDefault();
           move(event.key === "ArrowLeft" ? -1 : 1);

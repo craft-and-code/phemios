@@ -147,6 +147,7 @@ export function SettingsServices() {
         )}
       </p>
       <form
+        method="post"
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -200,7 +201,9 @@ export function SettingsServices() {
             onInput={(event) => setAcoustid(event.currentTarget.value)}
           />
         </div>
-        <button disabled={busy() || library.demo}>{t("Enregistrer les clés communes")}</button>
+        <button type="submit" disabled={busy() || library.demo}>
+          {t("Enregistrer les clés communes")}
+        </button>
         <small>{t("Un champ vide conserve la clé existante.")}</small>
       </form>
       <p class="muted">

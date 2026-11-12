@@ -18,7 +18,7 @@ import { SettingsNavigation } from "./SettingsNavigation";
 import type { createMenuPreferences } from "../navigation/menu-preferences";
 import { SettingsTags } from "./SettingsTags";
 import { t } from "../i18n";
-import { createEffect, untrack, createSignal, For, Show } from "solid-js";
+import { createEffect, onCleanup, untrack, createSignal, For, Show } from "solid-js";
 import { SettingsLibraries } from "./SettingsLibraries";
 import { SettingsAccounts } from "./SettingsAccounts";
 import { SettingsServices } from "./SettingsServices";
@@ -31,11 +31,29 @@ export function SettingsPage(props: {
 }) {
   const library = useLibrary();
   const [tab, setTab] = createSignal(props.tab ?? "libraries");
+  let tabList: HTMLDivElement | undefined;
   createEffect(() => {
     if (tab() === "navigation") untrack(() => void props.collectionChoices?.refresh());
   });
   createEffect(() => {
     if (props.tab) setTab(props.tab);
+  });
+  createEffect(() => {
+    const id = tab();
+    const row = tabList;
+    const selected = row?.querySelector(`#settings-tab-${CSS.escape(id)}`);
+    if (!row || !selected) return;
+    const reveal = () => {
+      const viewport = row.getBoundingClientRect();
+      const item = selected.getBoundingClientRect();
+      row.scrollLeft +=
+        Math.min(0, item.left - viewport.left) + Math.max(0, item.right - viewport.right);
+    };
+    const observer = new ResizeObserver(reveal);
+    observer.observe(row);
+    observer.observe(selected);
+    reveal();
+    onCleanup(() => observer.disconnect());
   });
   const tabs = [
     { icon: "library", id: "libraries", label: t("Bibliothèques") },
@@ -73,6 +91,9 @@ export function SettingsPage(props: {
   return (
     <section class="page settings-page">
       <div
+        ref={(element) => {
+          tabList = element;
+        }}
         class="settings-tabs"
         role="tablist"
         aria-orientation="horizontal"
@@ -80,24 +101,28 @@ export function SettingsPage(props: {
         onKeyDown={(event) => {
           const ids = tabs.map((item) => item.id),
             index = ids.indexOf(tab());
-          const next = ["ArrowRight", "ArrowDown"].includes(event.key)
-            ? (index + 1) % ids.length
-            : ["ArrowLeft", "ArrowUp"].includes(event.key)
-              ? (index + ids.length - 1) % ids.length
-              : event.key === "Home"
-                ? 0
-                : event.key === "End"
-                  ? ids.length - 1
-                  : undefined;
+          const next =
+            event.key === "ArrowRight"
+              ? (index + 1) % ids.length
+              : event.key === "ArrowLeft"
+                ? (index + ids.length - 1) % ids.length
+                : event.key === "Home"
+                  ? 0
+                  : event.key === "End"
+                    ? ids.length - 1
+                    : undefined;
           if (next === undefined) return;
           event.preventDefault();
           setTab(ids[next]!);
-          event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus();
+          event.currentTarget
+            .querySelectorAll<HTMLButtonElement>("[role=tab]")
+            [next]?.focus({ preventScroll: true });
         }}
       >
         <For each={tabs}>
           {(item) => (
             <button
+              type="button"
               role="tab"
               id={`settings-tab-${item.id}`}
               aria-selected={tab() === item.id}

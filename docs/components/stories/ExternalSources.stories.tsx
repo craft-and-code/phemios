@@ -42,7 +42,7 @@ export const Layout: Story = {
         ".settings-services .settings-actions > .check",
       ),
     ];
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(Object.keys(meta.args.values).length);
     const last = rows.at(-1)!.getBoundingClientRect();
     const previousRows = rows
       .slice(0, -1)

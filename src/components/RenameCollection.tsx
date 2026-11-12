@@ -68,6 +68,7 @@ export function RenameCollection(props: {
             onInput={(e) => setName(e.currentTarget.value)}
           />
           <button
+            type="submit"
             class="icon-button"
             disabled={busy()}
             aria-label={t("Enregistrer le nom")}
