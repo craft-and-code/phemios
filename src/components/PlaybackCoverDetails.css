@@ -89,7 +89,9 @@
 }
 .channel-meters {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 9px;
+  overflow-wrap: anywhere;
 }
 .channel-meter {
   display: grid;
@@ -147,6 +149,23 @@
     max-width: min(440px, 100%);
   }
 }
+@container (max-width: 260px) {
+  .channel-meter {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--compact-control-gap) var(--control-gap);
+  }
+  .channel-meter-track {
+    grid-area: 2 / 1 / auto / -1;
+  }
+  .channel-meter output {
+    grid-area: 1 / 2;
+  }
+  .channel-meter-scale {
+    margin-inline: 0;
+    flex-wrap: wrap;
+    gap: var(--compact-control-gap);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .playback-large-cover,
   .playback-cover-pulse {
@@ -162,6 +181,7 @@
 .playback-stage > .scene-controls {
   top: 76px;
   left: 0;
+  max-block-size: max(0px, calc(100% - 76px));
 }
 .playback-stage > .playback-cover-host {
   padding-top: 64px;
@@ -195,4 +215,25 @@
 .playback-stage .playback-cover-perspective {
   width: min(100cqw, 100cqh);
   max-width: 100%;
+}
+@container playback-main (max-width: 340px) {
+  .playback-stage > .playback-cover-host {
+    padding-inline: 42px 12px;
+  }
+  .playback-stage .playback-cover-left {
+    height: auto;
+    grid-template-rows: auto;
+  }
+  .playback-stage .playback-cover-artwork-area {
+    container-type: inline-size;
+  }
+  .playback-stage .playback-cover-perspective {
+    width: min(100cqw, 18rem);
+  }
+  .playback-cover-information {
+    overflow-wrap: anywhere;
+  }
+  .playback-signal-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

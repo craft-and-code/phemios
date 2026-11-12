@@ -17,13 +17,11 @@ export function PlaybackDspView(props: {
 }) {
   return (
     <article class="playback-dsp-workspace">
-      <header class="dsp-workspace-heading">
-        <div>
+      <div class="dsp-workspace-content">
+        <header class="dsp-workspace-heading">
           <h1>{t("Réglages DSP")}</h1>
           <p>{t("Façonnez le son depuis un seul endroit. Vos fichiers audio restent intacts.")}</p>
-        </div>
-      </header>
-      <div class="dsp-workspace-content">
+        </header>
         <Show when={props.unavailable}>
           <div class="dsp-workspace-notice">
             <p>{props.unavailable}</p>

@@ -222,6 +222,7 @@ export function PlaybackDspReset() {
     <ActionButton
       type="button"
       icon="refresh"
+      aria-label={t("Réinitialiser")}
       title={t("Réinitialiser les réglages globaux")}
       class="dsp-reset"
       busy={resetting()}

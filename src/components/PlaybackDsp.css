@@ -4,7 +4,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: 12px 0 0 56px;
+  padding: 64px 0 0 56px;
   flex: 1;
   user-select: none;
 }
@@ -17,17 +17,7 @@
   padding-block-end: 32px;
 }
 .dsp-workspace-heading {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  gap: 12px;
-  padding-inline-end: 96px;
   margin-block-end: 20px;
-}
-.dsp-workspace-heading > div {
-  flex: 1 1 280px;
-  min-inline-size: 0;
 }
 .dsp-workspace-heading h1 {
   margin: 0;
@@ -134,17 +124,28 @@
 .dsp-workspace-feedback > summary {
   cursor: pointer;
 }
-@media (max-width: 600px) {
+@container playback-main (max-width: 340px) {
   .playback-dsp-workspace {
     padding-inline: 42px 0;
+    overflow-wrap: anywhere;
   }
-  .dsp-workspace-heading {
-    padding-block-start: 48px;
-    padding-inline-end: 0;
+  .playback-view-actions > .dsp-reset {
+    inline-size: var(--form-control-height);
+    padding-inline: 0;
   }
-  .dsp-workspace-card {
-    padding: 12px;
+  .dsp-reset > span:not(.phemios-button-spinner) {
+    display: none;
   }
+  .dsp-workspace-card,
+  .dsp-workspace-notice {
+    padding: var(--control-gap);
+  }
+}
+.dsp-workspace-content :where(button, input, select, textarea) {
+  max-inline-size: 100%;
+}
+.dsp-workspace-content :where(button > span, label, input, select, textarea) {
+  min-inline-size: 0;
 }
 .scene-controls .dsp-correction-control {
   position: relative;
@@ -167,10 +168,6 @@
   block-size: 11px;
 }
 
-.playback-dsp-workspace .dsp-workspace-heading {
-  padding-block-start: 52px;
-  padding-inline-end: 0;
-}
 .playback-view-actions {
   align-items: center;
 }

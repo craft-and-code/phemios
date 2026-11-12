@@ -17,9 +17,9 @@ const meta = {
   title: "Media/PlaybackDsp",
   args: { blocked: false },
   parameters: { layout: "fullscreen" },
-} satisfies Meta<{ blocked: boolean }>;
+} satisfies Meta<{ blocked: boolean; width?: number }>;
 export default meta;
-type Story = StoryObj<{ blocked: boolean }>;
+type Story = StoryObj<{ blocked: boolean; width?: number }>;
 export const Workspace: Story = {
   render: (args) => {
     const [scene, setScene] = createSignal<PlaybackPresentation>("dsp"),
@@ -31,7 +31,12 @@ export const Workspace: Story = {
     return (
       <>
         <style>{`.component-frame:has(> main > .playback-page) { max-width: none; padding: 0; border: 0; }`}</style>
-        <main style={{ height: "min(800px, 100dvh)" }}>
+        <main
+          style={{
+            height: "min(800px, 100dvh)",
+            width: args.width ? `${args.width}px` : "100%",
+          }}
+        >
           <section class="playback-page" classList={{ "is-immersive": expanded() }}>
             <div class="playback-main">
               <PlaybackViewActions
@@ -44,6 +49,8 @@ export const Workspace: Story = {
                   <ActionButton
                     type="button"
                     icon="refresh"
+                    class="dsp-reset"
+                    aria-label="Réinitialiser"
                     onClick={() => {
                       setSettings({ ...defaultDspSettings });
                       setCrossfade(0);
@@ -228,5 +235,33 @@ export const Inactive: Story = {
     await userEvent.click(c.getByRole("button", { name: "Activer le mode DSP" }));
     expect(bass).toBeEnabled();
     canvasElement.dataset.playbackDspChecked = "passed";
+  },
+};
+
+export const SidebarWidth: Story = {
+  ...Workspace,
+  args: { blocked: false, width: 200 },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const page = canvasElement.querySelector(".playback-page")!.getBoundingClientRect();
+    const controls = canvasElement.querySelector(".playback-view-actions")!;
+    for (const button of controls.querySelectorAll("button")) {
+      const rect = button.getBoundingClientRect();
+      expect(rect.left).toBeGreaterThanOrEqual(page.left);
+      expect(rect.right).toBeLessThanOrEqual(page.right);
+    }
+    const bass = c.getByRole("slider", { name: /^Graves/ });
+    fireEvent.input(bass, { target: { value: "2.5" } });
+    await userEvent.click(c.getByRole("button", { name: "Réinitialiser" }));
+    expect(bass).toHaveValue("0");
+    await userEvent.click(c.getByText("Document JSON du profil — avancé", { exact: true }));
+    const content = canvasElement.querySelector<HTMLElement>(".dsp-workspace-content")!;
+    expect(content.clientHeight).toBeGreaterThan(100);
+    expect(content.scrollWidth).toBeLessThanOrEqual(content.clientWidth + 1);
+    const file = c.getByLabelText("Importer un profil JSON");
+    expect(file.getBoundingClientRect().right).toBeLessThanOrEqual(
+      content.getBoundingClientRect().right,
+    );
+    canvasElement.dataset.sidebarDspChecked = "passed";
   },
 };

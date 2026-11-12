@@ -2631,6 +2631,7 @@ main:has(> .tracks-page) {
   position: relative;
   display: flex;
   flex-direction: column;
+  container: playback-main / inline-size;
 }
 .playback-main > .playback-stage {
   flex: 1;
@@ -2649,6 +2650,26 @@ main:has(> .tracks-page) {
 }
 .playback-main .playback-view-header {
   padding-right: 100px;
+}
+@container playback-main (max-width: 340px) {
+  .playback-view-actions {
+    inset-inline-end: 0;
+    max-inline-size: 100%;
+    gap: var(--compact-control-gap);
+  }
+  .playback-main .playback-view-header {
+    padding: 60px 0 0 42px;
+    flex-wrap: wrap;
+    gap: var(--control-gap);
+    overflow-wrap: anywhere;
+  }
+  .playback-view-header .artwork {
+    width: 40px;
+    height: 40px;
+  }
+  .playback-view-header > div {
+    flex: 1 1 80px;
+  }
 }
 .playback-page.is-immersive {
   position: fixed;

@@ -1,4 +1,5 @@
-import { ShareNowPlaying } from "./ShareNowPlaying";
+import { ShareNowPlayingView } from "./ShareNowPlayingView";
+import type { ShareCard } from "../library/share-card";
 import { TrackCreditsView } from "./TrackCreditsView";
 import type { TrackCredit, ExternalTrackCredit, CreditStatus } from "../library/track-detail";
 import {
@@ -24,7 +25,7 @@ export function PlaybackCoverDetails(props: {
   album: string;
   artwork: JSX.Element;
   image?: string | undefined;
-  onShareCopy?: ((text: string) => Promise<void>) | undefined;
+  renderShare?: (card: ShareCard) => JSX.Element;
   facts: readonly { label: string; value: JSX.Element }[];
   credits: readonly TrackCredit[];
   externalCredits?: readonly ExternalTrackCredit[] | undefined;
@@ -37,6 +38,20 @@ export function PlaybackCoverDetails(props: {
   loading?: boolean;
   error?: string;
 }) {
+  const shareCard: ShareCard = {
+    get title() {
+      return props.title;
+    },
+    get artist() {
+      return props.artist;
+    },
+    get album() {
+      return props.album;
+    },
+    get image() {
+      return props.image;
+    },
+  };
   const [tilt, setTilt] = createSignal({ x: 0, y: 0 });
   const track = createMemo(() => props.reference);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -163,13 +178,7 @@ export function PlaybackCoverDetails(props: {
           <h1>{props.title}</h1>
           <h2>{props.artist}</h2>
           <p class="playback-cover-album">{props.album}</p>
-          <ShareNowPlaying
-            title={props.title}
-            artist={props.artist}
-            album={props.album}
-            image={props.image}
-            onCopy={props.onShareCopy}
-          />
+          {props.renderShare?.(shareCard) ?? <ShareNowPlayingView {...shareCard} />}
           <Show when={props.loading}>
             <p role="status">{t("Chargement des informations…")}</p>
           </Show>

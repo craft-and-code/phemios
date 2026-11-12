@@ -18,6 +18,9 @@
   align-items: center;
   gap: 8px;
 }
+.profile-editor-actions label {
+  max-inline-size: 100%;
+}
 .profile-editor-actions input {
-  max-width: 210px;
+  max-inline-size: min(210px, 100%);
 }

@@ -273,6 +273,24 @@ export const NarrowHost: Story = {
   ],
 };
 
+export const SidebarWidth: Story = {
+  ...PlaybackHost,
+  decorators: [
+    createJSXDecorator((Story) => (
+      <div style={{ width: "200px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    )),
+  ],
+  play: async (context) => {
+    await PlaybackHost.play!(context);
+    const canvas = within(context.canvasElement);
+    for (const meter of canvas.getAllByRole("meter"))
+      expect(meter.getBoundingClientRect().width).toBeGreaterThanOrEqual(24);
+    context.canvasElement.dataset.sidebarCoverChecked = "passed";
+  },
+};
+
 export const AudioReactiveMotion: Story = {
   render: (args) => {
     const [rms, setRms] = createSignal(0),

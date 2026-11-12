@@ -1,6 +1,7 @@
 import { createMemo, For, Show } from "solid-js";
 import { copyText } from "../platform/clipboard";
 import { PlaybackCoverDetails } from "./PlaybackCoverDetails";
+import { ShareNowPlaying } from "./ShareNowPlaying";
 import { Artwork } from "./Artwork";
 import { useLibrary } from "../library/context";
 import { createCatalogDetail } from "../library/catalog-detail";
@@ -91,7 +92,9 @@ export function PlaybackDetails(props: { onYear: (year: number) => void }) {
   ];
   return (
     <PlaybackCoverDetails
-      onShareCopy={(text) => copyText(Promise.resolve(text))}
+      renderShare={(card) => (
+        <ShareNowPlaying {...card} onCopy={(text) => copyText(Promise.resolve(text))} />
+      )}
       reference={reference()}
       title={player.current()?.title ?? ""}
       artist={player.current()?.artist ?? ""}
