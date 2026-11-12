@@ -147,3 +147,67 @@ it("starts the latest timely alarm after a delayed tick instead of letting an ex
   expect(alarm.items().find((item) => item.id === "second")?.status).toBe("started");
   expect(alarm.play).toHaveBeenCalledOnce();
 });
+
+it("rearms a named weekly radio on the next selected non-holiday, including after a missed start", async () => {
+  const first = new Date(2026, 4, 6, 7, 30).getTime();
+  vi.setSystemTime(first - 1000);
+  const alarm = host();
+  const radio = {
+    uuid: "5eb9d6fa-c2c6-43a8-81ee-dde5b2788824",
+    name: "Radio Exemple",
+    country: "France",
+    tags: "",
+    codec: "MP3",
+    bitrate: 128,
+  };
+  const choice = {
+    key: radio.uuid,
+    title: radio.name,
+    source: "server" as const,
+    detail: "",
+    radio,
+  };
+  expect(
+    alarm.add(undefined, choice, {
+      id,
+      os: false,
+      name: "Matin",
+      repeat: { weekdays: [3, 5], time: "07:30", skipHolidays: true, country: "FR" },
+    }),
+  ).toBe(true);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(alarm.play.mock.calls[0]?.[0].radio?.uuid).toBe(radio.uuid);
+  expect(alarm.items()[0]).toMatchObject({
+    name: "Matin",
+    status: "scheduled",
+    at: +new Date(2026, 4, 13, 7, 30),
+  });
+  vi.setSystemTime(new Date(2026, 4, 14, 8));
+  const restored = host({ raw: alarm.values.get("phemios.alarms.v1:one")! });
+  expect(restored.items()[0]?.at).toBe(+new Date(2026, 4, 15, 7, 30));
+  expect(restored.play).not.toHaveBeenCalled();
+});
+
+it("edits one scheduled entry in place and refuses collisions without losing its old deadline", async () => {
+  const alarms = host();
+  expect(alarms.add(start + 1000, row, { id: "first", os: false, name: "Before" })).toBe(true);
+  expect(alarms.add(start + 120000, row, { id: "second", os: false })).toBe(true);
+  const previous = alarms.items()[0]!;
+  expect(
+    alarms.prepare(start + 120000, row, { id: previous.id, os: false }, previous),
+  ).toBeUndefined();
+  expect(alarms.items()[0]).toBe(previous);
+  const next = alarms.prepare(
+    start + 60000,
+    row,
+    { id: previous.id, os: false, name: "After" },
+    previous,
+  )!;
+  expect(alarms.replace(previous, next)).toBe(true);
+  expect(alarms.items()[0]).toMatchObject({ id: "first", name: "After", at: start + 60000 });
+  expect(alarms.replace(previous, next)).toBe(false);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(alarms.play).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(59000);
+  expect(alarms.play).toHaveBeenCalledOnce();
+});

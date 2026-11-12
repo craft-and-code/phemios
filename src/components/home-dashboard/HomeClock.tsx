@@ -3,7 +3,10 @@ import { locale, t } from "../../i18n";
 import { createHomeTime } from "./time";
 import { HomeCalendar } from "./HomeCalendar";
 /** Local clock decoration has no account/network dependency and suspends its timer while hidden. */
-export function HomeClock(props: { now?: number | undefined }) {
+export function HomeClock(props: {
+  now?: number | undefined;
+  holidayCountry?: string | undefined;
+}) {
   const now = createHomeTime(() => props.now);
   const date = () => new Date(now()),
     valid = () => Number.isFinite(date().getTime());
@@ -64,7 +67,7 @@ export function HomeClock(props: { now?: number | undefined }) {
             <p>{day()}</p>
           </div>
         </div>
-        <HomeCalendar now={now()} />
+        <HomeCalendar now={now()} holidayCountry={props.holidayCountry} />
       </div>
     </Show>
   );

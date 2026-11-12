@@ -180,7 +180,11 @@ fn render<T: DeviceSample>(
         };
         let sample = input.unwrap_or([0.; 8]);
         let mut audible = transport.sample(input, paused);
-        let factor = transport.sleep.factor(&signals.sleep, sleep_now);
+        let factor = if input.is_none() && signals.sleep.wake_pending() {
+            0.
+        } else {
+            transport.sleep.factor(&signals.sleep, sleep_now)
+        };
         for sample in &mut audible {
             *sample *= factor;
         }

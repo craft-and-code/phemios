@@ -1,3 +1,4 @@
+import { mediaGainFade } from "../library/sleep-fade";
 import { shuffleQueueTail } from "../library/queue-order";
 import { idlePlayback, type PlaybackState } from "../library/playback-state";
 import { WebAudioOutput } from "./audio-output";
@@ -29,8 +30,14 @@ export class WebPlayer {
     });
   }
   private pending: AbortController | undefined;
+  private intro: AbortController | undefined;
+  private retireIntro() {
+    this.intro?.abort();
+    this.intro = undefined;
+  }
   private retire() {
     this.generation++;
+    this.retireIntro();
     this.pending?.abort();
     this.pending = undefined;
   }
@@ -58,7 +65,13 @@ export class WebPlayer {
       queue_id: ++this.queueId,
     };
   }
-  async start(tracks: readonly string[], index: number, device: string, policy: string) {
+  async start(
+    tracks: readonly string[],
+    index: number,
+    device: string,
+    policy: string,
+    fadeIn = false,
+  ) {
     if (device && device !== "@browser")
       throw new Error("Cette sortie nécessite l’application desktop.");
     if (policy !== "without-effects")
@@ -83,11 +96,11 @@ export class WebPlayer {
       queue: tracks.map((_, i) => i),
       index,
     };
-    this.launch(index);
+    this.launch(index, fadeIn);
   }
-  private launch(index: number) {
+  private launch(index: number, fadeIn = false) {
     // Visit owns errors and retirement; commands return immediately so Stop/Pause remain usable.
-    void this.visit(index).catch(() => {});
+    void this.visit(index, fadeIn).catch(() => {});
   }
   private resume() {
     this.retire();
@@ -104,7 +117,7 @@ export class WebPlayer {
       }
     })();
   }
-  private async visit(index: number) {
+  private async visit(index: number, fadeIn: boolean) {
     const reference = this.tracks[index];
     if (!reference) throw new Error("Piste retirée de la liste de lecture.");
     this.retire();
@@ -112,6 +125,9 @@ export class WebPlayer {
     const generation = this.generation,
       pending = new AbortController();
     this.pending = pending;
+    const intro = fadeIn ? new AbortController() : undefined;
+    this.intro = intro;
+    const pendingIntro = () => intro !== undefined && this.intro === intro;
     this.state = {
       ...this.state,
       status: "connecting",
@@ -122,7 +138,7 @@ export class WebPlayer {
       error: "",
     };
     try {
-      await this.output.prepare(this.state.volume);
+      await this.output.prepare(pendingIntro() ? 0 : this.state.volume);
       if (generation !== this.generation) return;
       const source = await this.resolve(reference, pending.signal);
       if (generation !== this.generation) {
@@ -130,12 +146,22 @@ export class WebPlayer {
         return;
       }
       this.release = source.release;
-      this.output.volume(this.state.volume);
+      this.output.volume(pendingIntro() ? 0 : this.state.volume);
       this.output.media.src = source.url;
       await this.output.media.play();
       if (generation === this.generation) {
-        this.output.volume(this.state.volume);
         this.state = { ...this.state, status: "playing" };
+        if (intro && pendingIntro())
+          void mediaGainFade(
+            10000,
+            intro.signal,
+            {
+              current: () => generation === this.generation && pendingIntro(),
+              gain: (factor) => this.output.volume(this.state.volume * factor),
+            },
+            true,
+          ).catch(() => {});
+        else this.output.volume(this.state.volume);
       }
     } catch (error) {
       if (generation === this.generation) {
@@ -204,6 +230,7 @@ export class WebPlayer {
     if (action === "volume") {
       if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1)
         throw new Error("Volume invalide.");
+      this.retireIntro();
       this.state = { ...this.state, volume: value };
       this.output.volume(value);
     } else if (action === "stop" || action === "clear") this.stop();
@@ -230,6 +257,8 @@ export class WebPlayer {
         !Number.isFinite(this.output.media.duration)
       )
         throw new Error("Position audio indisponible.");
+      this.retireIntro();
+      this.output.volume(this.state.volume);
       this.output.media.currentTime = Math.min(this.output.media.duration, value / 1000);
       this.state = { ...this.state, seek_id: this.state.seek_id + 1 };
     } else if (action === "repeat") {

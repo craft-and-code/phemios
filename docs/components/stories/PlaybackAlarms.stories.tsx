@@ -1,9 +1,12 @@
+import { HolidaySettings } from "../../../src/components/HolidaySettings";
 import { createSignal, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within, waitFor } from "storybook/test";
 import { AlarmDialog } from "../../../src/components/home-dashboard/AlarmDialog";
+import { AlarmScheduleStatus } from "../../../src/components/home-dashboard/AlarmScheduleStatus";
 import { AlarmList } from "../../../src/components/home-dashboard/AlarmList";
-import type { PlaybackAlarm } from "../../../src/library/alarm-model";
+import { alarmDateInput, type PlaybackAlarm } from "../../../src/library/alarm-model";
+import { nextWeeklyAlarm } from "../../../src/library/alarm-calendar";
 import "../../../src/components/HomeDashboardView.css";
 const selection = {
   key: "release:demo",
@@ -12,12 +15,27 @@ const selection = {
   detail: "",
   source: "server" as const,
 };
+const futureAlarmDate = () => {
+  const date = new Date();
+  date.setDate(date.getDate() + 2);
+  date.setHours(7, 30, 0, 0);
+  return alarmDateInput(date.getTime());
+};
+function setField(field: HTMLElement, value: string) {
+  (field as HTMLInputElement).value = value;
+  field.dispatchEvent(new Event("change", { bubbles: true }));
+}
+function setDateTime(dialog: ReturnType<typeof within>, value = futureAlarmDate()) {
+  const [date, time] = value.split("T") as [string, string];
+  setField(dialog.getByLabelText("Date"), date);
+  setField(dialog.getByLabelText("Heure"), time);
+}
 const meta = {
   title: "Home/PlaybackAlarms",
   component: AlarmDialog,
   args: {
     onClose: () => {},
-    onCreate: async (): Promise<boolean> => true,
+    onSave: async (): Promise<boolean> => true,
     picker: (select) => (
       <button onClick={() => select(selection)}>Choisir Album de démonstration</button>
     ),
@@ -37,7 +55,7 @@ export const Create: Story = {
             {...args}
             osSupported
             onClose={() => setOpen(false)}
-            onCreate={async (at, item, os) => {
+            onSave={async (at, item, os) => {
               expect(Number.isFinite(at)).toBe(true);
               expect(item.title).toBe(selection.title);
               expect(os).toBe(true);
@@ -55,10 +73,8 @@ export const Create: Story = {
       dialog = within(await body.findByRole("dialog"));
     await userEvent.click(dialog.getByRole("button", { name: "Choisir Album de démonstration" }));
     expect(within(canvasElement).getByLabelText("Réveils créés")).toHaveTextContent("0");
-    const field = dialog.getByLabelText("Date et heure") as HTMLInputElement;
-    field.value = "2030-11-04T07:30";
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-    await userEvent.click(dialog.getByRole("checkbox"));
+    setDateTime(dialog);
+    await userEvent.click(dialog.getByRole("checkbox", { name: /Lancer Phémios/ }));
     await userEvent.click(dialog.getByRole("button", { name: "Programmer le réveil" }));
     await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
     expect(within(canvasElement).getByLabelText("Réveils créés")).toHaveTextContent("1");
@@ -77,7 +93,9 @@ export const Manage: Story = {
           message: "",
         },
       ]),
-      [running, setRunning] = createSignal(true);
+      [running, setRunning] = createSignal(true),
+      [error, setError] = createSignal("");
+    let refused = false;
     return (
       <AlarmList
         host={{
@@ -85,9 +103,17 @@ export const Manage: Story = {
             get items() {
               return items();
             },
-            error: "",
+            get error() {
+              return error();
+            },
             available: true,
             onRemove: async (id) => {
+              if (!refused) {
+                refused = true;
+                setError("Suppression indisponible. Réessayez.");
+                return false;
+              }
+              setError("");
               setItems((rows) => rows.filter((row) => row.id !== id));
               return true;
             },
@@ -110,10 +136,23 @@ export const Manage: Story = {
     const c = within(canvasElement);
     expect(c.getByText("15:00", { exact: false })).toBeVisible();
     await userEvent.click(c.getByRole("button", { name: "Annuler la minuterie" }));
-    await userEvent.click(
-      c.getByRole("button", { name: "Supprimer le réveil Album de démonstration" }),
-    );
+    const trash = c.getByRole("button", { name: "Supprimer le réveil Album de démonstration" });
+    await userEvent.click(trash);
+    expect(trash).toHaveAttribute("aria-expanded", "true");
+    const cancel = c.getByRole("button", { name: "Annuler" });
+    expect(cancel).toHaveAccessibleDescription("Supprimer le réveil « Album de démonstration » ?");
+    expect(cancel).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(trash).toHaveFocus();
+    expect(trash).toHaveAttribute("aria-expanded", "false");
+    await userEvent.keyboard("{Enter}");
+    const confirm = c.getByRole("button", { name: "Supprimer" });
+    await userEvent.click(confirm);
+    expect(c.getByRole("alert")).toHaveTextContent("Suppression indisponible. Réessayez.");
+    expect(c.getByText("Album de démonstration")).toBeVisible();
+    await userEvent.click(confirm);
     expect(c.getByText("Aucun réveil ni minuteur actif.")).toBeVisible();
+    expect(c.getByRole("button", { name: "Ajouter un réveil" })).toHaveFocus();
     canvasElement.dataset.alarmChecked = "passed";
   },
 };
@@ -129,7 +168,7 @@ export const UnavailableSystemLaunch: Story = {
   },
   play: async ({ canvasElement }) => {
     const dialog = within(await within(document.body).findByRole("dialog"));
-    expect(dialog.getByRole("checkbox")).toBeDisabled();
+    expect(dialog.getByRole("checkbox", { name: /Lancer Phémios/ })).toBeDisabled();
     expect(
       dialog.getByText(
         "Le lancement automatique nécessite la bibliothèque locale. Une session serveur demande une reconnexion après fermeture.",
@@ -164,6 +203,7 @@ export const ProductionButtons: Story = {
   },
 };
 export const DateAndMusicRequired: Story = {
+  args: { osSupported: true },
   render: (args) => {
     const [open, setOpen] = createSignal(true),
       [calls, setCalls] = createSignal(0);
@@ -173,8 +213,8 @@ export const DateAndMusicRequired: Story = {
           <AlarmDialog
             {...args}
             onClose={() => setOpen(false)}
-            onCreate={async (at) => {
-              expect(at).toBe(new Date("2030-11-04T07:30").getTime());
+            onSave={async (at) => {
+              expect(at).toBe(new Date(futureAlarmDate()).getTime());
               setCalls((n) => n + 1);
               return true;
             }}
@@ -187,11 +227,35 @@ export const DateAndMusicRequired: Story = {
   play: async ({ canvasElement }) => {
     const body = within(document.body),
       dialog = within(await body.findByRole("dialog"));
-    const field = dialog.getByLabelText("Date et heure") as HTMLInputElement;
-    field.value = "2030-11-04T07:30";
-    field.dispatchEvent(new Event("change", { bubbles: true }));
+    const field = dialog.getByLabelText("Date");
+    const time = dialog.getByLabelText("Heure");
+    const bounds = (await body.findByRole("dialog")).getBoundingClientRect();
+    const dateBox = field.getBoundingClientRect(),
+      timeBox = time.getBoundingClientRect();
+    expect(dateBox.left).toBeGreaterThan(bounds.left);
+    expect(timeBox.right).toBeLessThan(bounds.right);
+    expect(Math.max(timeBox.left - dateBox.right, timeBox.top - dateBox.bottom)).toBeGreaterThan(0);
     const submit = dialog.getByRole("button", { name: "Programmer le réveil" });
     expect(submit).not.toBeDisabled();
+    expect(field).toHaveAttribute("aria-invalid", "false");
+    const neutral = getComputedStyle(field).borderTopColor;
+    await userEvent.click(submit);
+    expect(field).toHaveFocus();
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription("Choisissez une date.");
+    expect(time).toHaveAccessibleDescription("Choisissez une heure.");
+    await waitFor(() => expect(getComputedStyle(field).borderTopColor).not.toBe(neutral));
+    const systemLaunch = dialog.getByRole("checkbox", { name: /Lancer Phémios/ });
+    await userEvent.click(systemLaunch);
+    setDateTime(dialog, alarmDateInput(Date.now() + 363 * 86400000));
+    await userEvent.click(submit);
+    expect(field).toHaveAccessibleDescription(
+      "Choisissez une date entre une minute et 360 jours pour le lancement système.",
+    );
+    await userEvent.click(systemLaunch);
+    expect(field).toHaveAttribute("aria-invalid", "false");
+    setDateTime(dialog);
+    expect(field).toHaveAttribute("aria-invalid", "false");
     await userEvent.click(submit);
     expect(await dialog.findByRole("alert")).toHaveTextContent(
       "Choisissez la musique à lancer pour ce réveil.",
@@ -205,18 +269,209 @@ export const DateAndMusicRequired: Story = {
   },
 };
 export const RefusedCreation: Story = {
-  args: { onCreate: async () => false },
+  args: { onSave: async () => false },
   play: async ({ canvasElement }) => {
     const dialog = within(await within(document.body).findByRole("dialog"));
-    const field = dialog.getByLabelText("Date et heure") as HTMLInputElement;
-    field.value = "2030-11-04T07:30";
-    field.dispatchEvent(new Event("input", { bubbles: true }));
+    setDateTime(dialog);
     await userEvent.click(dialog.getByRole("button", { name: "Choisir Album de démonstration" }));
     await userEvent.click(dialog.getByRole("button", { name: "Programmer le réveil" }));
     expect(await dialog.findByRole("alert")).toHaveTextContent(
       "Le réveil n’a pas pu être enregistré. Réessayez.",
     );
     expect(dialog.getByRole("button", { name: "Programmer le réveil" })).not.toBeDisabled();
+    canvasElement.dataset.alarmChecked = "passed";
+  },
+};
+
+export const WeeklyRadio: Story = {
+  render: (args) => {
+    const [open, setOpen] = createSignal(true);
+    return (
+      <Show when={open()}>
+        <AlarmDialog
+          {...args}
+          osSupported
+          onClose={() => setOpen(false)}
+          picker={(select) => (
+            <button
+              type="button"
+              onClick={() =>
+                select({
+                  key: "station",
+                  title: "Radio Exemple",
+                  source: "server",
+                  detail: "",
+                  radio: {
+                    uuid: "5eb9d6fa-c2c6-43a8-81ee-dde5b2788824",
+                    name: "Radio Exemple",
+                    country: "France",
+                    tags: "",
+                    codec: "MP3",
+                    bitrate: 128,
+                  },
+                })
+              }
+            >
+              Choisir Radio Exemple
+            </button>
+          )}
+          onSave={async (at, item, os, options) => {
+            expect(at).toBeUndefined();
+            expect(item.radio?.name).toBe("Radio Exemple");
+            expect(os).toBe(false);
+            expect(options).toEqual({
+              name: "Matin",
+              repeat: { weekdays: [1, 5], time: "07:30", skipHolidays: true },
+            });
+            return true;
+          }}
+        />
+      </Show>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(document.body);
+    const dialog = within(await body.findByRole("dialog"));
+    await userEvent.type(dialog.getByRole("textbox", { name: /Nom du réveil/ }), "Matin");
+    const monday = dialog.getByRole("checkbox", { name: "lundi" });
+    const date = dialog.getByLabelText("Date");
+    const hour = dialog.getByLabelText("Heure");
+    setDateTime(dialog);
+    await userEvent.click(monday);
+    expect(date).not.toBeVisible();
+    expect(date).toBeDisabled();
+    expect(hour).toHaveValue("07:30");
+    await userEvent.click(monday);
+    expect(date).toBeVisible();
+    expect(date).toHaveValue(futureAlarmDate().slice(0, 10));
+    await userEvent.click(monday);
+    await userEvent.click(dialog.getByRole("checkbox", { name: "vendredi" }));
+    await userEvent.click(dialog.getByRole("checkbox", { name: /Ignorer les jours fériés/ }));
+    await userEvent.click(dialog.getByRole("button", { name: "Choisir Radio Exemple" }));
+    const bounds = (await body.findByRole("dialog")).getBoundingClientRect();
+    const submit = dialog.getByRole("button", { name: "Programmer le réveil" });
+    const button = submit.getBoundingClientRect();
+    await expect(button.left).toBeGreaterThanOrEqual(bounds.left);
+    await expect(button.right).toBeLessThanOrEqual(bounds.right);
+    await userEvent.click(submit);
+    await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+    canvasElement.dataset.alarmChecked = "passed";
+  },
+};
+
+export const HolidayCountry: Story = {
+  render: () => (
+    <div id="settings-panel">
+      <HolidaySettings />
+    </div>
+  ),
+};
+
+export const Edit: Story = {
+  render: (args) => {
+    const repeat = { weekdays: [1], time: "07:30", skipHolidays: true, country: "FR" };
+    const [items, setItems] = createSignal<PlaybackAlarm[]>([
+      {
+        id: "morning",
+        at: nextWeeklyAlarm(repeat, Date.now()),
+        selection,
+        status: "scheduled",
+        message: "",
+        name: "Matin",
+        repeat,
+      },
+    ]);
+    const [editing, setEditing] = createSignal<PlaybackAlarm>();
+    return (
+      <>
+        <AlarmScheduleStatus
+          host={{
+            identity: "fixture",
+            alarms: {
+              get items() {
+                return items();
+              },
+              error: "",
+              available: true,
+              onRemove: async () => false,
+            },
+            onAlarmEdit: setEditing,
+          }}
+        />
+        <Show when={editing()} keyed>
+          {(previous) => (
+            <AlarmDialog
+              {...args}
+              editing={previous}
+              onClose={() => setEditing(undefined)}
+              onSave={async (at, selection, os, settings) => {
+                expect(at).toBeUndefined();
+                expect(os).toBe(false);
+                expect(settings?.repeat).toEqual({
+                  weekdays: [1],
+                  time: "08:15",
+                  skipHolidays: true,
+                });
+                const updated = { ...repeat, ...settings?.repeat };
+                setItems([
+                  {
+                    ...previous,
+                    at: nextWeeklyAlarm(updated, Date.now()),
+                    repeat: updated,
+                    selection,
+                    name: settings?.name ?? "",
+                  },
+                ]);
+                return true;
+              }}
+            />
+          )}
+        </Show>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement),
+      body = within(document.body);
+    const status = canvas.getByRole("button", { name: "Gérer les réveils" });
+    await userEvent.click(status);
+    const panel = await body.findByRole("dialog", { name: "Réveils et minuteurs" });
+    const manager = within(panel);
+    const edit = manager.getByRole("button", { name: "Modifier le réveil Matin" });
+    const remove = manager.getByRole("button", { name: "Supprimer le réveil Matin" });
+    const pencil = edit.getBoundingClientRect(),
+      trash = remove.getBoundingClientRect();
+    const gap = Number.parseFloat(getComputedStyle(panel).getPropertyValue("--control-gap"));
+    expect(trash.left - pencil.right).toBeCloseTo(gap, 0);
+    expect(pencil.top + pencil.height / 2).toBeCloseTo(trash.top + trash.height / 2, 0);
+    await userEvent.click(edit);
+    const dialog = within(await body.findByRole("dialog", { name: "Modifier le réveil" }));
+    expect(dialog.getByLabelText("Date")).not.toBeVisible();
+    const time = dialog.getByLabelText("Heure");
+    expect(time).toHaveValue("07:30");
+    expect(dialog.getByRole("checkbox", { name: "lundi" })).toBeChecked();
+    expect(dialog.getByRole("checkbox", { name: /Ignorer les jours fériés/ })).toBeChecked();
+    expect(dialog.getByText(selection.title)).toBeVisible();
+    const name = dialog.getByRole("textbox", { name: /Nom du réveil/ });
+    expect(name).toHaveValue("Matin");
+    await userEvent.clear(name);
+    await userEvent.type(name, "Réveil du lundi");
+    setField(time, "08:15");
+    await userEvent.click(dialog.getByRole("button", { name: "Enregistrer les modifications" }));
+    await waitFor(() =>
+      expect(body.queryByRole("dialog", { name: "Modifier le réveil" })).toBeNull(),
+    );
+    expect(
+      manager.getByRole("button", { name: "Modifier le réveil Réveil du lundi" }),
+    ).toHaveFocus();
+    expect(status).toHaveTextContent("1 réveil");
+    expect(status.querySelector("time")).toHaveTextContent("08:15");
+    await userEvent.tab();
+    panel.focus();
+    const close = manager.getByRole("button", { name: "Fermer" });
+    expect(close).toHaveFocus();
+    expect(close.matches(":focus-visible")).toBe(true);
+    expect(getComputedStyle(panel).outlineStyle).toBe("none");
     canvasElement.dataset.alarmChecked = "passed";
   },
 };

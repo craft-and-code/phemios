@@ -272,11 +272,29 @@ impl Player {
         policy: &str,
         resume: Option<ResumeStart>,
     ) -> Result<(), String> {
+        self.start_with_fade(client, tracks, device, index, policy, resume, false)
+    }
+
+    /// Start an admitted queue with a transient ten-second wake envelope for PCM.
+    #[allow(clippy::too_many_arguments)]
+    pub fn start_with_fade(
+        &self,
+        client: Client,
+        tracks: Vec<String>,
+        device: String,
+        index: usize,
+        policy: &str,
+        resume: Option<ResumeStart>,
+        fade_in: bool,
+    ) -> Result<(), String> {
         if let Some(resume) = &resume {
             resume.validate(tracks.len(), index)?;
         }
         aede_audio::room_capture::admit_playback()?;
         let policy = Policy::parse(policy)?;
+        if fade_in && policy.original() {
+            return Err("Le fondu de réveil nécessite une sortie avec volume logiciel.".into());
+        }
         if tracks.is_empty()
             || tracks.len() > 4096
             || index >= tracks.len()
@@ -307,8 +325,10 @@ impl Player {
             policy,
             None,
             resume,
+            fade_in,
         )
     }
+    #[allow(clippy::too_many_arguments)]
     fn launch(
         &self,
         source: actor::Source,
@@ -318,6 +338,7 @@ impl Player {
         policy: Policy,
         permission: Option<cd_authority::Check>,
         resume: Option<ResumeStart>,
+        fade_in: bool,
     ) -> Result<(), String> {
         let local_cd = matches!(source, actor::Source::Disc(..));
         let cd_disc = match &source {
@@ -332,6 +353,9 @@ impl Player {
             self.join_retired(old.handle, "Arrêt du lecteur interrompu.")?;
         }
         self.signals.sleep.cancel();
+        if fade_in {
+            self.signals.sleep.start_wake();
+        }
         let (tx, rx) = mpsc::sync_channel(32);
         let state = self.state.clone();
         let signals = self.signals.clone();

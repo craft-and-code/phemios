@@ -55,6 +55,7 @@ pub(crate) async fn playback_start(
     policy: String,
     expected_session: Option<String>,
     resume: Option<Value>,
+    fade_in: Option<bool>,
     player: State<'_, Arc<Player>>,
     state: State<'_, Aede>,
     hq: State<'_, crate::hqplayer::HqPlayer>,
@@ -63,6 +64,10 @@ pub(crate) async fn playback_start(
     let resume = resume
         .map(|value| phemios_core::playback::ResumeStart::parse(value, tracks.len(), index))
         .transpose()?;
+    let fade_in = fade_in.unwrap_or(false);
+    if fade_in && device == phemios_core::hqplayer::OUTPUT {
+        return Err("Le fondu de réveil nécessite une sortie avec volume logiciel.".into());
+    }
     if resume.is_some() && device == phemios_core::hqplayer::OUTPUT {
         return Err("Reprise enregistrée non disponible avec HQPlayer.".into());
     }
@@ -154,13 +159,14 @@ pub(crate) async fn playback_start(
                     if let Some(selection) = prepared {
                         controller.start(selection, current)
                     } else {
-                        player.start_resuming(
+                        player.start_with_fade(
                             client.clone(),
                             tracks,
                             device,
                             index,
                             &policy,
                             resume,
+                            fade_in,
                         )
                     }
                 })

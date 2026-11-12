@@ -1,3 +1,4 @@
+import { HolidaySettings } from "../components/HolidaySettings";
 import { AlbumNormalizationSettingsView } from "../components/AlbumNormalizationSettingsView";
 import { HqPlayerSettingsView } from "../components/HqPlayerSettingsView";
 import { PlaybackCompatibilityView } from "../components/PlaybackCompatibilityView";
@@ -131,6 +132,7 @@ export function SettingsPlayback() {
           <a href="#/playback">{t("Ouvrir la vue Lecture")}</a>
         </section>
       </Show>
+      <HolidaySettings />
       <HqPlayerSettingsView
         value={value()}
         busy={busy()}

@@ -30,6 +30,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "podcast_directory",
             "global_search_v1",
             "native_sleep_fade",
+            "native_alarm_fade",
             "native_window_placement",
             "calendar_subscriptions",
             "native_playback_resume",

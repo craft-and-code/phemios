@@ -1,7 +1,7 @@
 import globalCss from "../../../src/styles.css?inline";
 import { createSignal } from "solid-js";
 import { createJSXDecorator, type Meta, type StoryObj } from "storybook-solidjs-vite";
-import { expect, userEvent, within, fireEvent } from "storybook/test";
+import { expect, userEvent, within, fireEvent, waitFor } from "storybook/test";
 import { HomeDashboardView } from "../../../src/components/HomeDashboardView";
 import { Icon } from "../../../src/components/Icon";
 import { homeData, homeLayout } from "../fixtures/home-dashboard";
@@ -900,8 +900,9 @@ export const HeaderTimers: Story = {
     expect(sleep.closest(".home-dashboard-schedules")).not.toBeNull();
     expect(c.getByLabelText("Temps restant")).toHaveTextContent("2:03");
     expect(alarms).toHaveTextContent("2 réveils");
-    expect(alarms.querySelector("time")).toHaveAttribute("datetime", "2030-11-04T07:30:00.000Z");
-    expect(alarms).toHaveAttribute("title", "Premier réveil");
+    expect(alarms).toHaveAccessibleDescription("2 réveils");
+    expect(alarms.querySelector("time")).toBeNull();
+    expect(alarms).toHaveAttribute("title", "Réveils et minuteurs");
     expect(alarms.getBoundingClientRect().right).toBeLessThanOrEqual(
       c.getByRole("button", { name: "Actualiser" }).getBoundingClientRect().left,
     );
@@ -919,14 +920,34 @@ export const HeaderTimers: Story = {
     await userEvent.click(dialog.getByRole("button", { name: "Annuler la minuterie" }));
     expect(c.queryByLabelText("Temps restant")).toBeNull();
     expect(c.queryByRole("button", { name: "Régler la veille" })).toBeNull();
-    await userEvent.click(
-      dialog.getByRole("button", { name: "Supprimer le réveil Premier réveil" }),
-    );
-    expect(alarms).toHaveTextContent("Réveil");
+    const trash = dialog.getByRole("button", { name: "Supprimer le réveil Premier réveil" });
+    await userEvent.click(trash);
+    expect(alarms).toHaveTextContent("2 réveils");
+    expect(body.getAllByRole("dialog")).toHaveLength(1);
+    const cancel = dialog.getByRole("button", { name: "Annuler" });
+    const confirm = dialog.getByRole("button", { name: "Supprimer" });
+    expect(cancel).toHaveFocus();
+    const row = trash.closest("li")!.getBoundingClientRect();
+    const cancelRect = cancel.getBoundingClientRect(),
+      confirmRect = confirm.getBoundingClientRect();
+    expect(cancelRect.left).toBeGreaterThanOrEqual(row.left);
+    expect(confirmRect.right).toBeLessThanOrEqual(row.right);
+    const close = dialog.getByRole("button", { name: "Fermer" }).getBoundingClientRect();
+    expect(close.top - confirmRect.bottom).toBeGreaterThanOrEqual(8);
+    expect(
+      Math.max(confirmRect.left - cancelRect.right, confirmRect.top - cancelRect.bottom),
+    ).toBeGreaterThanOrEqual(8);
+    await userEvent.keyboard("{Escape}");
+    expect(trash).toHaveFocus();
+    expect(alarms).toHaveTextContent("2 réveils");
+    await userEvent.click(trash);
+    await userEvent.click(dialog.getByRole("button", { name: "Supprimer" }));
+    expect(alarms).toHaveTextContent("1 réveil");
     expect(alarms.querySelector("time")).toHaveAttribute("datetime", "2030-11-05T07:30:00.000Z");
     await userEvent.click(
       dialog.getByRole("button", { name: "Supprimer le réveil Réveil suivant" }),
     );
+    await userEvent.click(dialog.getByRole("button", { name: "Supprimer" }));
     expect(c.queryByRole("button", { name: "Gérer les réveils" })).toBeNull();
     expect(dialog.getByText("Aucun réveil ni minuteur actif.")).toBeVisible();
     await userEvent.click(dialog.getByRole("button", { name: "Ajouter un réveil" }));
@@ -1114,4 +1135,27 @@ export const ListenLaterLoadingNarrow: Story = {
       </div>
     ),
   ],
+};
+
+export const PublicHolidays: Story = {
+  args: { clockNow: new Date(2026, 10, 11, 12).getTime(), holidayCountry: "FR" },
+  play: async ({ canvasElement }) => {
+    const calendar = within(within(canvasElement).getByRole("region", { name: "Calendrier" }));
+    const holiday = (day: string) => canvasElement.querySelector(`time[datetime="${day}"][title]`);
+    await waitFor(() => expect(holiday("2026-11-11")).not.toBeNull());
+    const current = holiday("2026-11-11")!;
+    await expect(current).toHaveAttribute("aria-current", "date");
+    await expect(current).toHaveAttribute("title", "Armistice 1918");
+    const marker = current.querySelector(".home-calendar-holiday")!;
+    const date = current.getBoundingClientRect(),
+      dot = marker.getBoundingClientRect();
+    await expect(dot.width).toBeGreaterThan(0);
+    await expect(dot.bottom).toBeLessThanOrEqual(date.bottom);
+    await expect(dot.top).toBeGreaterThanOrEqual(date.top);
+    await userEvent.click(calendar.getByRole("button", { name: "Mois suivant" }));
+    await waitFor(() => expect(holiday("2026-12-25")).toHaveAttribute("title", "Noël"));
+    await userEvent.click(calendar.getByRole("button", { name: "Aujourd’hui" }));
+    await waitFor(() => expect(holiday("2026-11-11")).not.toBeNull());
+    canvasElement.dataset.holidayChecked = "passed";
+  },
 };

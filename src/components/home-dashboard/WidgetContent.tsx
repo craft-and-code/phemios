@@ -131,7 +131,7 @@ export function WidgetContent(props: { id: HomeWidgetId; host: HomeDashboardProp
         <ProfileWidget host={props.host} />
       </Match>
       <Match when={props.id === "clock"}>
-        <HomeClock now={props.host.clockNow} />
+        <HomeClock now={props.host.clockNow} holidayCountry={props.host.holidayCountry} />
       </Match>
       <Match when={props.id === "weather"}>
         <WeatherWidget host={props.host} />

@@ -1,3 +1,4 @@
+import { mediaGainFade } from "../library/sleep-fade";
 import type { ExternalParentalMedia } from "../library/parental-access";
 import type { SourceId } from "../library/sources";
 import { browserRadioMedia } from "./browser-media";
@@ -55,9 +56,12 @@ export function createRadioPlayback(
     audible = 0.5,
     volumeRevision = 0,
     inheritingVolume = false,
-    stall: ReturnType<typeof setTimeout> | undefined;
+    stall: ReturnType<typeof setTimeout> | undefined,
+    intro: AbortController | undefined;
   function release() {
     epoch++;
+    intro?.abort();
+    intro = undefined;
     clearTimeout(stall);
     stall = undefined;
     media?.release();
@@ -84,10 +88,10 @@ export function createRadioPlayback(
     release();
     setStatus("paused");
   }
-  async function start(selected: Station, visit?: QueuedVisit) {
+  async function start(selected: Station, visit?: QueuedVisit, fadeIn = false) {
     if (!alive || (visit && !visit.current())) return;
     queuedVisit = visit;
-    sleepLevel = 1;
+    sleepLevel = fadeIn ? 0 : 1;
     setRevision((value) => value + 1);
     const inheritVolume = status() === "idle" || volumeRevision === 0 || inheritingVolume,
       volumeTicket = volumeRevision;
@@ -130,6 +134,19 @@ export function createRadioPlayback(
             clearTimeout(stall);
             stall = undefined;
             setStatus("playing");
+            if (fadeIn && !intro && sleepLevel < 1) {
+              const controller = (intro = new AbortController());
+              const identity = volumeRevision;
+              void mediaGainFade(
+                10000,
+                controller.signal,
+                {
+                  current: () => held === epoch && identity === volumeRevision,
+                  gain: sleepGain,
+                },
+                true,
+              ).catch(() => {});
+            }
           }
         },
         () => {
@@ -152,7 +169,7 @@ export function createRadioPlayback(
           if (held === epoch && alive) pause();
         },
       );
-      audio.volume(volume());
+      audio.volume(volume() * sleepLevel);
       audio.source(url);
       if (admit) await admit({ kind: "radio" });
       if (held !== epoch || !alive) return;
@@ -182,12 +199,15 @@ export function createRadioPlayback(
     }
   }
   function changeVolume(value: number, remember = true) {
-    sleepLevel = 1;
     if (!Number.isFinite(value) || value < 0 || value > 1) return;
+    if (remember) {
+      intro?.abort();
+      sleepLevel = 1;
+    }
     volumeRevision++;
     inheritingVolume = false;
     setVolume(value);
-    media?.volume(value);
+    media?.volume(value * sleepLevel);
     if (value > 0) audible = value;
     if (remember) rememberVolume?.(value);
   }

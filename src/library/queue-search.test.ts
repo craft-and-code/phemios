@@ -407,3 +407,20 @@ it("retires a combined public/private result when its captured owner changes dur
   complete({ items: [{ name: "Private collection", expression: "*" }], total: 1, offset: 0 });
   expect(await pending).toEqual({ items: [], more: false, errors: [] });
 });
+
+it("shows Aède’s exact collection counts, including empty and legacy collections", async () => {
+  const page = await searchQueue(
+    { ...scope, category: "collections", query: "" },
+    vi.fn().mockResolvedValue({
+      offset: 0,
+      total: 3,
+      items: [
+        { name: "Empty", expression: "", track_count: 0 },
+        { name: "Single", expression: "*", track_count: 1 },
+        { name: "Legacy", expression: "*" },
+      ],
+    }),
+    () => true,
+  );
+  expect(page.items.map(({ detail }) => detail)).toEqual(["0 pistes", "1 piste", "Collection"]);
+});

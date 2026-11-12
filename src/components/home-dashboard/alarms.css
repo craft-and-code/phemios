@@ -16,14 +16,40 @@
   padding: 12px 0;
   border-top: 1px solid var(--border);
 }
+.home-alarm-confirmation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--control-gap);
+  padding: 0 0 12px 34px;
+}
+.home-alarm-confirmation > p {
+  flex: 1 1 13rem;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.home-alarm-confirmation .confirmation-actions {
+  margin-inline-start: auto;
+}
+.home-alarm-confirmation button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
 .home-alarm-row > svg {
   flex: 0 0 20px;
 }
-.home-alarm-row > div {
+.home-alarm-row-content {
   display: grid;
   gap: 3px;
   flex: 1;
   min-width: 0;
+}
+.home-alarm-row-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--control-gap);
 }
 .home-alarm-row strong,
 .home-alarm-row small {
@@ -40,15 +66,45 @@
   overflow-y: auto;
   box-sizing: border-box;
 }
-.home-alarm-dialog form > label {
+/* The browser can focus the manager itself when returning from the editor. */
+.home-alarm-manager:focus-visible {
+  outline: 0;
+}
+.home-alarm-manager > .confirmation-actions {
+  margin-top: var(--control-gap);
+}
+.home-alarm-dialog form > label,
+.home-alarm-date-field {
   display: grid;
   gap: 6px;
+}
+.home-alarm-dialog form > label,
+.home-alarm-date-fields {
   margin-bottom: 16px;
 }
-.home-alarm-dialog input[type="datetime-local"] {
+.home-alarm-date-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--control-gap);
+  align-items: start;
+}
+.home-alarm-date-field[hidden] {
+  display: none;
+}
+.home-alarm-date-field input {
   color-scheme: dark;
   width: 100%;
+  min-width: 0;
   box-sizing: border-box;
+}
+.home-alarm-dialog input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+.home-alarm-dialog input[aria-invalid="true"]:focus-visible {
+  box-shadow: 0 0 0 1px var(--error);
+}
+.home-alarm-field-error {
+  color: var(--error);
 }
 .home-alarm-selection {
   display: flex;
@@ -64,4 +120,18 @@
 .home-alarm-music > h3 {
   font-size: 14px;
   margin: 18px 0 8px;
+}
+
+.home-alarm-repeat {
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+  border: 0;
+}
+
+.home-alarm-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-block: 0.5rem;
 }

@@ -254,6 +254,7 @@ export const playbackStart = (
   index: number,
   policy = "without-effects",
   resume?: { positionMs: number; order: readonly number[]; shuffled: boolean },
+  fadeIn = false,
 ) =>
   nativeCall<void>("playback_start", {
     tracks,
@@ -261,6 +262,7 @@ export const playbackStart = (
     index,
     policy,
     ...(resume ? { resume } : {}),
+    ...(fadeIn ? { fadeIn } : {}),
     expectedSession: nativeSessions[tracks[0] ? referenceSource(tracks[0]) : requestSource],
   });
 /** Append exact occurrences to the captured native queue, never restarting the current output. */

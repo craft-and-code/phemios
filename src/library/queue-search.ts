@@ -1,5 +1,5 @@
 import { matchesQueueMetadata } from "./queue-search-text";
-import { t } from "../i18n";
+import { locale, t } from "../i18n";
 import type { Album, Artist } from "./types";
 import type { AccountSession } from "./server";
 import type { SourceId } from "./sources";
@@ -25,6 +25,7 @@ export interface QueueSearchItem {
   reference?: string;
   album?: string;
   collection?: string;
+  radio?: import("../radio/directory").Station;
   playlist?: { id: string; kind: "files" | "exports" };
 }
 export interface QueueSearchScope {
@@ -206,6 +207,7 @@ export async function searchQueue(
         }
       } else {
         const rows: QueueSearchItem[] = [];
+        const formatCount = new Intl.NumberFormat(locale());
         let total = 1;
         for (let offset = 0; offset < total; offset += 50) {
           if (!current()) break;
@@ -215,7 +217,7 @@ export async function searchQueue(
             source,
             session,
           )) as {
-            items?: { name?: unknown; expression?: unknown }[];
+            items?: { name?: unknown; expression?: unknown; track_count?: unknown }[];
             total?: unknown;
             offset?: unknown;
           };
@@ -237,7 +239,15 @@ export async function searchQueue(
               rows.push({
                 key: `${source}:collection:${row.name}`,
                 title: row.name,
-                detail: t("Collection"),
+                detail:
+                  typeof row.track_count === "number" &&
+                  Number.isSafeInteger(row.track_count) &&
+                  row.track_count >= 0
+                    ? t(
+                        row.track_count === 1 ? "{0} piste" : "{0} pistes",
+                        formatCount.format(row.track_count),
+                      )
+                    : t("Collection"),
                 source,
                 collection: row.name,
               });

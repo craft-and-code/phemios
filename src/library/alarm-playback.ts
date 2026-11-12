@@ -1,3 +1,5 @@
+import { prepareAlarmCalendar, type WeeklyAlarm } from "./alarm-calendar";
+import { holidayCountry, detectHolidayCountry, isPublicHoliday } from "./public-holidays";
 import { createMemo, createSignal, createEffect, onCleanup, type Accessor } from "solid-js";
 import { accountPreferenceOwner } from "./account-preferences";
 import { createPlaybackAlarms } from "./playback-alarms";
@@ -8,7 +10,13 @@ import type { Album } from "./types";
 import type { createPlayback } from "./playback";
 import { alarmJob, getRuntimeInfo } from "../platform/desktop";
 import type { QueueSearchItem } from "./queue-search";
-import { alarmStorageKey, parseAlarms, timelyAlarmWake } from "./alarm-model";
+import {
+  alarmStorageKey,
+  parseAlarms,
+  timelyAlarmWake,
+  validateAlarmDeadline,
+  type PlaybackAlarm,
+} from "./alarm-model";
 import { t } from "../i18n";
 /** Resolve the retained Aède intent at fire time through ordinary player admission. */
 export function createAlarmPlayback(options: {
@@ -84,26 +92,47 @@ export function createAlarmPlayback(options: {
         owner = held?.identity;
       if (!held || !owner || !current()) throw Error(t("Le compte du réveil a changé."));
       const valid = () => current() && held === scope();
+      if (
+        item.repeat?.skipHolidays &&
+        item.repeat.country &&
+        (await isPublicHoliday(item.repeat.country, new Date(item.at)))
+      )
+        return;
+      if (!valid()) return;
       if (options.player.busy() || !options.player.canStart(`track:@phemios/${held.source}/queue`))
         throw Error(t("Le lecteur est occupé ou indisponible."));
       options.cancelSleep();
       let requested = false,
         resolved = false;
-      await options.player.readSelection(async (admitted) => {
-        requested = true;
-        // Keep OS cleanup under the same generation as the canonical selection read.
-        if (item.os) await removeJob(held, item.id);
-        if (!valid() || !admitted()) return;
-        const value = await readLibrarySelection(
-          selection,
-          owner,
-          options.albums(),
-          options.scannedAt(),
-          () => valid() && admitted(),
-        );
-        resolved = value !== undefined && valid() && admitted();
-        return resolved ? value : undefined;
-      }, held.source);
+      await options.player.readSelection(
+        async (admitted) => {
+          requested = true;
+          // Keep OS cleanup under the same generation as the canonical selection read.
+          if (item.os) await removeJob(held, item.id);
+          if (!valid() || !admitted()) return;
+          const value = selection.radio
+            ? {
+                items: [
+                  {
+                    radio: selection.radio,
+                    reference: `radio:@phemios/${held.source}/${selection.radio.uuid}`,
+                  },
+                ],
+              }
+            : await readLibrarySelection(
+                selection,
+                owner,
+                options.albums(),
+                options.scannedAt(),
+                () => valid() && admitted(),
+              );
+          resolved = value !== undefined && valid() && admitted();
+          return resolved ? value : undefined;
+        },
+        held.source,
+        undefined,
+        true,
+      );
       if (valid() && !requested) throw Error(t("Le lecteur est occupé ou indisponible."));
       if (valid() && !resolved) throw Error(t("Le réveil a été interrompu avant la lecture."));
       if (valid() && options.player.error()) throw Error(options.player.error());
@@ -149,32 +178,58 @@ export function createAlarmPlayback(options: {
       : t(
           "Le lancement système nécessite une App Phémios installée sur macOS et sa prochaine reconstruction.",
         );
-  return {
-    ...alarms,
-    error: () => wakeError() || alarms.error(),
-    pending,
-    osSupported: nativeSupported,
-    osReason: nativeReason,
-    async add(at: number, selection: QueueSearchItem, os = false) {
-      const held = scope();
-      if (!held || pending()) return false;
-      const id = crypto.randomUUID();
-      if (os && !nativeSupported()) {
-        alarms.fail("", nativeReason());
-        return false;
+  async function save(
+    at: number | undefined,
+    selection: QueueSearchItem,
+    os = false,
+    settings?: { name?: string; repeat?: WeeklyAlarm },
+    previous?: PlaybackAlarm,
+  ) {
+    const held = scope();
+    if (!held || pending()) return false;
+    const id = previous?.id ?? crypto.randomUUID();
+    if (os && !nativeSupported()) {
+      alarms.report(nativeReason());
+      return false;
+    }
+    const changeSystem = previous && (!!previous.os !== os || (os && previous.at !== at));
+    try {
+      if (!settings?.repeat)
+        validateAlarmDeadline(at ?? NaN, Date.now(), os && (!previous || !!changeSystem));
+    } catch (failure) {
+      alarms.report(failure instanceof Error ? failure.message : String(failure));
+      return false;
+    }
+    setPending(true);
+    try {
+      let repeat = settings?.repeat;
+      if (repeat?.skipHolidays) {
+        let country = "";
+        try {
+          country = previous?.repeat?.country || holidayCountry() || (await detectHolidayCountry());
+          repeat = { ...repeat, country };
+          await prepareAlarmCalendar(repeat, Date.now());
+        } catch {
+          if (!disposed && held === scope())
+            alarms.report(
+              country
+                ? t("Calendrier des jours fériés indisponible pour ce pays.")
+                : t("Calendrier indisponible. Choisissez votre pays dans Préférences → Lecture."),
+            );
+          return false;
+        }
       }
-      if (os && (at - Date.now() < 60000 || at - Date.now() > 360 * 86400000)) {
-        alarms.fail(
-          "",
-          t(
-            "Le lancement système nécessite une App macOS installée et une date entre une minute et 360 jours.",
-          ),
-        );
-        return false;
+      if (disposed || held !== scope()) return false;
+      const prepared = { id, os, ...settings, ...(repeat ? { repeat } : {}) };
+      if (previous) {
+        const next = alarms.prepare(at, selection, prepared, previous);
+        if (!next) return false;
+        return changeSystem
+          ? await editSystemAlarm(held, previous, next)
+          : alarms.replace(previous, next);
       }
-      if (!alarms.add(at, selection, { id, os })) return false;
+      if (!alarms.add(at, selection, prepared)) return false;
       if (!os) return true;
-      setPending(true);
       let activated = false;
       try {
         await alarmJob(held.source, held.identity, id, at);
@@ -199,9 +254,74 @@ export function createAlarmPlayback(options: {
               );
           }
         }
-        if (!disposed) setPending(false);
       }
-    },
+    } finally {
+      if (!disposed) setPending(false);
+    }
+  }
+
+  async function editSystemAlarm(
+    held: NonNullable<ReturnType<typeof scope>>,
+    previous: PlaybackAlarm,
+    next: PlaybackAlarm,
+  ) {
+    if (!alarms.hold(previous)) return false;
+    const change = (at?: number) => alarmJob(held.source, held.identity, previous.id, at);
+    let removalAttempted = false,
+      previousRemoved = false,
+      registrationAttempted = false;
+    try {
+      if (previous.os) {
+        removalAttempted = true;
+        await change();
+        previousRemoved = true;
+      }
+      if (disposed || held !== scope()) throw Error(t("Le compte du réveil a changé."));
+      if (next.os) {
+        registrationAttempted = true;
+        await change(next.at);
+      }
+      if (disposed || held !== scope()) throw Error(t("Le compte du réveil a changé."));
+      if (!alarms.replace(previous, next)) throw Error(alarms.error());
+      return true;
+    } catch (failure) {
+      try {
+        if (registrationAttempted || (removalAttempted && !previousRemoved)) await change();
+        if (removalAttempted) await change(previous.at);
+        if (!disposed && held === scope())
+          alarms.report(failure instanceof Error ? failure.message : String(failure));
+      } catch {
+        if (!disposed && held === scope())
+          alarms.fail(
+            previous.id,
+            t("Impossible de rétablir le réveil système. Vérifiez la liste des réveils."),
+          );
+      }
+      return false;
+    } finally {
+      alarms.release(previous);
+    }
+  }
+
+  return {
+    ...alarms,
+    error: () => wakeError() || alarms.error(),
+    pending,
+    osSupported: nativeSupported,
+    osReason: nativeReason,
+    add: (
+      at: number | undefined,
+      selection: QueueSearchItem,
+      os: boolean,
+      settings?: { name?: string; repeat?: WeeklyAlarm },
+    ) => save(at, selection, os, settings),
+    update: (
+      previous: PlaybackAlarm,
+      at: number | undefined,
+      selection: QueueSearchItem,
+      os: boolean,
+      settings?: { name?: string; repeat?: WeeklyAlarm },
+    ) => save(at, selection, os, settings, previous),
     async remove(id: string) {
       const held = scope(),
         row = alarms.items().find((item) => item.id === id);

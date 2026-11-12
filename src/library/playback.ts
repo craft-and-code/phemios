@@ -64,7 +64,7 @@ export function createPlayback(
     native: Accessor<boolean>;
     beforeClose?: () => Promise<void>;
     deferAppend?: (rows: PlayableSelection[]) => number | undefined | Promise<number | undefined>;
-    deferSelection?: (rows: PlayableSelection[], index: number) => Promise<void>;
+    deferSelection?: (rows: PlayableSelection[], index: number, fadeIn?: boolean) => Promise<void>;
     repeatOverride?: () => "off" | "one" | undefined;
     allowed: Accessor<boolean>;
     resumeScope?: (source: SourceId) => string | undefined;
@@ -798,12 +798,20 @@ export function createPlayback(
     index: number,
     epoch: number,
     resume?: Pick<PlaybackBookmark, "positionMs" | "order" | "shuffled" | "repeat">,
+    fadeIn = false,
   ) {
     if (resume) {
       const runtime = await getRuntimeInfo();
       if (epoch !== generation) return;
       if (!runtime.capabilities?.includes("native_playback_resume"))
         throw Error(t("Mettez à jour Phémios pour reprendre la file enregistrée."));
+    }
+    if (fadeIn) {
+      if (originalPolicy(policy()) || device() === "@hqplayer")
+        throw Error(t("Le fondu de réveil nécessite une sortie avec volume logiciel."));
+      if (nativeReady() && !(await getRuntimeInfo()).capabilities?.includes("native_alarm_fade"))
+        throw Error(t("Mettez à jour Phémios pour activer le fondu de réveil."));
+      if (epoch !== generation) return;
     }
     if (rows.some((row) => !canStart(row.reference))) throw new Error(t("Lecture indisponible."));
     // A new run may retain the same reference/index (HQPlayer has no queue ticket).
@@ -874,6 +882,15 @@ export function createPlayback(
           policy(),
           { positionMs: resume.positionMs, order: resume.order, shuffled: resume.shuffled },
         );
+      else if (fadeIn)
+        await playbackStart(
+          rows.map((row) => row.reference),
+          device(),
+          index,
+          policy(),
+          undefined,
+          true,
+        );
       else
         await playbackStart(
           rows.map((row) => row.reference),
@@ -887,7 +904,7 @@ export function createPlayback(
     await refresh(epoch, rows);
   }
   /** Reopen canonical retained rows through the ordinary source/owner admission and resume ramp. */
-  async function startPreparedSelection(rows: PlayableSelection[], positionMs = 0) {
+  async function startPreparedSelection(rows: PlayableSelection[], positionMs = 0, fadeIn = false) {
     if (
       busy() ||
       !rows.length ||
@@ -915,6 +932,7 @@ export function createPlayback(
               repeat: localCd?.repeatOverride?.() ?? audio().repeat,
             }
           : undefined,
+        fadeIn,
       );
     } catch (failure) {
       if (epoch === generation) setError(message(failure));
@@ -1037,14 +1055,16 @@ export function createPlayback(
     load: (current: () => boolean) => Promise<unknown>,
     source: SourceId,
     initialReference?: string,
+    fadeIn = false,
   ) {
-    return admitSelection(undefined, load, source, initialReference);
+    return admitSelection(undefined, load, source, initialReference, fadeIn);
   }
   async function admitSelection(
     value: unknown,
     load?: (current: () => boolean) => Promise<unknown>,
     source?: SourceId,
     initialReference?: string,
+    fadeIn = false,
   ) {
     if (!ready() || busy() || !catalog || (source && !canStart(`track:@phemios/${source}/queue`)))
       return;
@@ -1072,8 +1092,8 @@ export function createPlayback(
         if (!localCd?.deferSelection)
           throw Error(t("Lecture de radios indisponible dans cette sortie."));
         setBusy(false);
-        await localCd.deferSelection(rows, index);
-      } else await startRows(rows, index, epoch);
+        await localCd.deferSelection(rows, index, fadeIn);
+      } else await startRows(rows, index, epoch, undefined, fadeIn);
     } catch (failure) {
       if (epoch === generation) {
         setError(message(failure));

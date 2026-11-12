@@ -71,7 +71,11 @@ function Demo(props: { connected: boolean }) {
         return { items, total: items.length, offset: 0 };
       }
       if (path.endsWith("collections"))
-        return { items: [{ name: "Été collection", expression: "*" }], total: 1, offset: 0 };
+        return {
+          items: [{ name: "Été collection", expression: "*", track_count: 12 }],
+          total: 1,
+          offset: 0,
+        };
       const matching = tracks.filter((row) =>
         normalizeName([row.title, row.album_title].join(" ")).includes(
           normalizeName(query.q ?? ""),
@@ -205,6 +209,16 @@ export const DisconnectedNumericAlbum: Story = {
     expect(canvas.getByLabelText("Added")).toBeEmptyDOMElement();
     await userEvent.click(canvas.getByRole("button", { name: "Collections" }));
     expect(canvas.queryByText("Été collection")).toBeNull();
+  },
+};
+
+export const CollectionTrackCount: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Collections" }));
+    expect(await canvas.findByText("12 pistes")).toBeVisible();
+    expect(canvas.getByRole("button", { name: "Ajouter Été collection à la suite" })).toBeEnabled();
+    canvasElement.dataset.collectionCount = "passed";
   },
 };
 

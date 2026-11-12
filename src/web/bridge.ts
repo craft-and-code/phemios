@@ -106,6 +106,7 @@ export async function webCall<T>(command: string, args: Record<string, unknown>)
       Number(args.index),
       String(args.device ?? ""),
       String(args.policy),
+      args.fadeIn === true,
     );
   else if (command === "playback_append")
     result = player.append(

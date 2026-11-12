@@ -101,7 +101,9 @@ export interface HomeDashboardProps {
       }
     | undefined;
   onAlarmCreate?: (() => void) | undefined;
+  onAlarmEdit?: ((item: import("../../library/alarm-model").PlaybackAlarm) => void) | undefined;
   sleepTimer?: import("../../library/sleep-timer").SleepTimerView | undefined;
+  holidayCountry?: string | undefined;
   calendarEvents?: readonly import("../../home/calendar").CalendarItem[] | undefined;
   calendarBusy?: boolean | undefined;
   calendarConfigured?: boolean | undefined;

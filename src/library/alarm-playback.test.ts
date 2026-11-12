@@ -191,3 +191,79 @@ it("unloads an expired OS job without starting playback", async () => {
   expect(alarmJob).toHaveBeenCalledExactlyOnceWith("local", owner, id);
   expect(readSelection).not.toHaveBeenCalled();
 });
+
+it("updates the installed job with the same id and restores the old date when registration fails", async () => {
+  const alarms = createRoot((end) => {
+    dispose = end;
+    return createAlarmPlayback({
+      session: () => owner,
+      sessionFor: () => owner,
+      source: () => "local",
+      chooseSource: () => {},
+      albums: () => [],
+      scannedAt: () => 1,
+      player: {} as ReturnType<typeof createPlayback>,
+      cancelSleep: () => {},
+    });
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  const first = Date.now() + 120000,
+    second = first + 60000,
+    refused = second + 60000;
+  expect(await alarms.add(first, selection, true)).toBe(true);
+  const initial = alarms.items()[0]!;
+  vi.mocked(alarmJob).mockClear();
+  expect(await alarms.update(initial, second, selection, true, { name: "Earlier meeting" })).toBe(
+    true,
+  );
+  const updated = alarms.items()[0]!;
+  expect(updated).toMatchObject({ id: initial.id, at: second, name: "Earlier meeting" });
+  expect(vi.mocked(alarmJob).mock.calls.map((call) => call[3])).toEqual([undefined, second]);
+  vi.mocked(alarmJob)
+    .mockClear()
+    .mockImplementation(async (_source, _owner, _id, at) => {
+      if (at === refused) throw Error("registration refused");
+    });
+  expect(await alarms.update(updated, refused, selection, true)).toBe(false);
+  expect(alarms.items()[0]).toBe(updated);
+  expect(vi.mocked(alarmJob).mock.calls.map((call) => call[3])).toEqual([
+    undefined,
+    refused,
+    undefined,
+    second,
+  ]);
+  expect(alarms.error()).toBe("registration refused");
+});
+
+it("replaces a one-time OS alarm with the next selected weekday without reusing its old date", async () => {
+  vi.setSystemTime(new Date(2026, 4, 7, 7, 0));
+  const alarms = createRoot((end) => {
+    dispose = end;
+    return createAlarmPlayback({
+      session: () => owner,
+      sessionFor: () => owner,
+      source: () => "local",
+      chooseSource: () => {},
+      albums: () => [],
+      scannedAt: () => 1,
+      player: {} as ReturnType<typeof createPlayback>,
+      cancelSleep: () => {},
+    });
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(await alarms.add(+new Date(2026, 4, 21, 7, 30), selection, true)).toBe(true);
+  const initial = alarms.items()[0]!;
+  vi.mocked(alarmJob).mockClear();
+  expect(
+    await alarms.update(initial, undefined, selection, false, {
+      repeat: { weekdays: [4], time: "07:30", skipHolidays: false },
+    }),
+  ).toBe(true);
+  expect(alarms.items()[0]).toMatchObject({
+    id: initial.id,
+    at: +new Date(2026, 4, 7, 7, 30),
+    os: false,
+    status: "scheduled",
+  });
+  expect(alarmJob).toHaveBeenCalledExactlyOnceWith("local", owner, initial.id, undefined);
+});

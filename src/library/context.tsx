@@ -403,9 +403,9 @@ export function LibraryProvider(props: ParentProps) {
         await windowPlacement.save();
       },
       deferAppend: (rows) => mixed?.deferAppend(rows),
-      deferSelection: async (rows, index) => {
+      deferSelection: async (rows, index, fadeIn) => {
         if (!mixed) throw Error(t("Lecture indisponible."));
-        await mixed.startMixedSelection(rows, index);
+        await mixed.startMixedSelection(rows, index, fadeIn);
       },
       repeatOverride: () => mixed?.repeatOverride(),
       allowed: cdAllowed,

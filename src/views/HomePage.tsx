@@ -1,6 +1,8 @@
+import type { PlaybackAlarm } from "../library/alarm-model";
 import { AlarmDialog } from "../components/home-dashboard/AlarmDialog";
 import { LibrarySelectionPicker } from "../components/LibrarySelectionPicker";
 import { createAchievementLoading } from "../library/achievement-loading";
+import { calendarHolidayCountry, detectHolidayCountry } from "../library/public-holidays";
 import { createHomeCalendar } from "../home/calendar";
 import { HomeCalendarDialog } from "../components/HomeCalendarDialog";
 import { createEffect, createMemo, createSignal, Show, onCleanup, onMount } from "solid-js";
@@ -30,6 +32,18 @@ import type { HomeResource, HomeWeather } from "../components/home-dashboard/typ
 /** The Home host reuses Aède facts, shared private preferences and the existing player/artwork services. */
 export function HomePage(props: { onGenre?: ((genre: string) => void) | undefined }) {
   const library = useLibrary();
+  onMount(() => {
+    if (calendarHolidayCountry() || !navigator.permissions) return;
+    const location = new AbortController();
+    onCleanup(() => location.abort());
+    void navigator.permissions
+      .query({ name: "geolocation" })
+      .then(async (permission) => {
+        if (permission.state === "granted" && !location.signal.aborted && !calendarHolidayCountry())
+          await detectHolidayCountry(location.signal);
+      })
+      .catch(() => {});
+  });
   let initialProjection: ReturnType<typeof interfaceProfileIdentity> | undefined,
     initialError = "";
   try {
@@ -39,7 +53,7 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
   }
   const [projection, setProjection] = createSignal(initialProjection),
     [projectionError, setProjectionError] = createSignal(initialError),
-    [alarmOpen, setAlarmOpen] = createSignal(false),
+    [alarmEditor, setAlarmEditor] = createSignal<{ previous?: PlaybackAlarm }>(),
     [weatherOpen, setWeatherOpen] = createSignal(false),
     [dialogError, setDialogError] = createSignal(""),
     [refreshing, setRefreshing] = createSignal(false);
@@ -191,7 +205,7 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
   createEffect(() => {
     identity();
     setCalendarOpen(false);
-    setAlarmOpen(false);
+    setAlarmEditor(undefined);
   });
   const calendar = createHomeCalendar({
     owner: library.session,
@@ -268,15 +282,22 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
   });
   return (
     <section class="page home-page">
-      <Show when={alarmOpen()}>
-        <AlarmDialog
-          picker={(onSelect) => <LibrarySelectionPicker onSelect={onSelect} />}
-          osSupported={library.alarms.osSupported()}
-          osReason={library.alarms.osReason()}
-          error={library.alarms.error()}
-          onCreate={library.alarms.add}
-          onClose={() => setAlarmOpen(false)}
-        />
+      <Show when={alarmEditor()} keyed>
+        {({ previous }) => (
+          <AlarmDialog
+            editing={previous}
+            picker={(onSelect) => <LibrarySelectionPicker onSelect={onSelect} radios />}
+            osSupported={library.alarms.osSupported()}
+            osReason={library.alarms.osReason()}
+            error={library.alarms.error()}
+            onSave={(at, selection, os, settings) =>
+              previous
+                ? library.alarms.update(previous, at, selection, os, settings)
+                : library.alarms.add(at, selection, os, settings)
+            }
+            onClose={() => setAlarmEditor(undefined)}
+          />
+        )}
       </Show>
       <Show when={calendarOpen()}>
         <HomeCalendarDialog
@@ -290,7 +311,8 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
         />
       </Show>
       <HomeDashboardView
-        onAlarmCreate={() => setAlarmOpen(true)}
+        onAlarmCreate={() => setAlarmEditor({})}
+        onAlarmEdit={(previous) => setAlarmEditor({ previous })}
         alarms={{
           get items() {
             return library.alarms.items();
@@ -319,6 +341,7 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
           onStart: library.sleepTimer.start,
           onCancel: library.sleepTimer.cancel,
         }}
+        holidayCountry={calendarHolidayCountry()}
         calendarEvents={calendar.events()}
         calendarBusy={calendar.busy()}
         calendarConfigured={calendar.sources().length > 0}

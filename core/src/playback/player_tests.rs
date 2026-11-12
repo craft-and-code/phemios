@@ -393,6 +393,7 @@ fn replacement_reports_retired_cleanup_failure_before_starting_another_owner() {
             Policy::Dop,
             None,
             None,
+            false,
         )
     };
     let first = launch(client.clone());

@@ -98,6 +98,22 @@
   height: 30px;
   font-variant-numeric: tabular-nums;
 }
+.home-calendar-grid time {
+  position: relative;
+}
+.home-calendar-holiday {
+  position: absolute;
+  inset-block-end: 3px;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.home-calendar-today .home-calendar-holiday {
+  box-shadow: 0 0 0 1px var(--background);
+}
 .home-calendar-weekday {
   color: var(--muted);
   font-size: 9px;

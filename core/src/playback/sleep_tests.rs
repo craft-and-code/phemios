@@ -150,3 +150,23 @@ fn an_explicit_new_selection_retires_an_old_sleep_fade_without_requiring_a_volum
         );
     }
 }
+
+#[test]
+fn wake_fade_waits_for_first_pcm_and_rises_to_full_gain_without_requesting_pause() {
+    let signals = Signals::default();
+    signals.sleep.start_wake();
+    let mut fade = Fade::new(1000).unwrap();
+    assert!(signals.sleep.wake_pending());
+    assert_eq!(fade.factor(&signals.sleep, 5000), 0.);
+    assert!(!signals.sleep.wake_pending());
+    for _ in 0..4999 {
+        fade.factor(&signals.sleep, 5000);
+    }
+    assert!((fade.factor(&signals.sleep, 10000) - 0.5).abs() < 0.001);
+    for _ in 5000..10_000 {
+        fade.factor(&signals.sleep, 10000);
+    }
+    assert_eq!(fade.factor(&signals.sleep, 15000), 1.);
+    assert!(!signals.sleep.take_completed());
+    assert!(!signals.sleep.active.load(Ordering::Acquire));
+}

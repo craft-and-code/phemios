@@ -116,7 +116,7 @@ export function createMixedQueue(
     setPending(false);
     setError("");
   }
-  async function begin(id: number, positionMs = 0, candidate = rows()) {
+  async function begin(id: number, positionMs = 0, candidate = rows(), fadeIn = false) {
     if (!active() || pending() || !owns()) return false;
     const offset = candidate.findIndex((row) => row.index === id);
     if (offset < 0) return false;
@@ -128,11 +128,15 @@ export function createMixedQueue(
     try {
       if (row.radio) {
         const radio = options.radio();
-        await radio.start(row.radio, {
-          source: referenceSource(row.reference),
-          current,
-          resume: () => begin(id),
-        });
+        await radio.start(
+          row.radio,
+          {
+            source: referenceSource(row.reference),
+            current,
+            resume: () => begin(id),
+          },
+          ...(fadeIn ? ([true] as const) : []),
+        );
         if (!current()) return false;
         if (radio.status() === "error") throw Error(radio.error());
         if (!["playing", "connecting"].includes(radio.status())) return false;
@@ -144,7 +148,7 @@ export function createMixedQueue(
           run.push(entry);
         }
         internalMusic = true;
-        await music.startPreparedSelection(run, positionMs);
+        await music.startPreparedSelection(run, positionMs, ...(fadeIn ? ([true] as const) : []));
         if (!current()) return false;
         if (music.state().reference !== row.reference || music.state().status === "error")
           throw Error(music.error() || t("Lecture indisponible."));
@@ -489,7 +493,7 @@ export function createMixedQueue(
       if (held === epoch) setPending(false);
     }
   }
-  async function startMixedSelection(input: PlayableSelection[], index: number) {
+  async function startMixedSelection(input: PlayableSelection[], index: number, fadeIn = false) {
     if (
       pending() ||
       music.isCd() ||
@@ -510,7 +514,7 @@ export function createMixedQueue(
     setCursor(index);
     captureOwner();
     setRevision((n) => n + 1);
-    await begin(index);
+    await begin(index, 0, rows(), fadeIn);
     if (error()) throw Error(error());
   }
   return {

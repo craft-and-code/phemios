@@ -1,3 +1,6 @@
+import { civilDateKey } from "./public-holidays";
+import { parseRetainedStation } from "../radio/favourites";
+import type { WeeklyAlarm } from "./alarm-calendar";
 import { t } from "../i18n";
 import { referenceSource, type SourceId } from "./sources";
 import type { QueueSearchItem } from "./queue-search";
@@ -5,6 +8,8 @@ export interface PlaybackAlarm {
   id: string;
   at: number;
   os?: boolean;
+  name?: string;
+  repeat?: WeeklyAlarm;
   selection: QueueSearchItem;
   status: "arming" | "scheduled" | "starting" | "started" | "missed" | "failed";
   message: string;
@@ -21,7 +26,8 @@ export function alarmSelection(raw: unknown, source: SourceId): QueueSearchItem 
     Array.isArray(row) ||
     row.source !== source ||
     !text(row.title, 512) ||
-    [row.reference, row.collection, row.playlist].filter((v) => v !== undefined).length !== 1
+    [row.reference, row.collection, row.playlist, row.radio].filter((v) => v !== undefined)
+      .length !== 1
   )
     throw invalid();
   if (
@@ -39,6 +45,11 @@ export function alarmSelection(raw: unknown, source: SourceId): QueueSearchItem 
       !text(row.playlist.id, 2048))
   )
     throw invalid();
+  if (row.radio !== undefined) {
+    const radio = parseRetainedStation(row.radio);
+    if (!text(radio.name, 512)) throw invalid();
+    return { key: radio.uuid, source, title: radio.name, detail: "", radio };
+  }
   return {
     key: row.reference ?? row.collection ?? row.playlist!.id,
     source,
@@ -79,11 +90,35 @@ export function parseAlarms(raw: string | null, owner: string, source: SourceId)
       typeof item.message !== "string" ||
       item.message.length > 2048 ||
       Object.keys(item).some(
-        (key) => !["id", "at", "selection", "status", "message", "os"].includes(key),
+        (key) =>
+          !["id", "at", "selection", "status", "message", "os", "name", "repeat"].includes(key),
       )
     )
       throw invalid();
     if (item.os !== undefined && typeof item.os !== "boolean") throw invalid();
+    if (
+      item.name !== undefined &&
+      (typeof item.name !== "string" || item.name.length > 100 || /\p{Cc}/u.test(item.name))
+    )
+      throw invalid();
+    if (item.repeat !== undefined) {
+      const rule = item.repeat;
+      if (
+        !rule ||
+        item.os ||
+        !Array.isArray(rule.weekdays) ||
+        rule.weekdays.length < 1 ||
+        rule.weekdays.length > 7 ||
+        new Set(rule.weekdays).size !== rule.weekdays.length ||
+        !rule.weekdays.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) ||
+        typeof rule.time !== "string" ||
+        !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(rule.time) ||
+        typeof rule.skipHolidays !== "boolean" ||
+        (rule.skipHolidays &&
+          (typeof rule.country !== "string" || !/^[A-Z]{2}$/.test(rule.country)))
+      )
+        throw invalid();
+    }
     ids.add(item.id);
     return { ...item, selection: alarmSelection(item.selection, source) };
   });
@@ -103,6 +138,21 @@ export function alarmDate(raw: string): number {
   if (!Number.isFinite(date.getTime()) || fields.some((v, i) => v !== expected[i]))
     throw Error(t("Cette heure locale n’existe pas. Choisissez une autre heure."));
   return date.getTime();
+}
+
+/** Use local civil fields for the date and time inputs, including when UTC is another day. */
+export function alarmDateInput(at: number) {
+  const date = new Date(at);
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  return `${civilDateKey(date)}T${hours}:${minutes}`;
+}
+
+export function validateAlarmDeadline(at: number, now: number, os = false) {
+  if (!Number.isSafeInteger(at) || at <= now || at - now > 366 * 86400000)
+    throw Error(t("Choisissez une date future dans les douze prochains mois."));
+  if (os && (at - now < 60000 || at - now > 360 * 86400000))
+    throw Error(t("Choisissez une date entre une minute et 360 jours pour le lancement système."));
 }
 
 /** One local partition follows the existing stable native/remote account namespace. */

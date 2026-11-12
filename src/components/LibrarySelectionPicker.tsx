@@ -1,7 +1,8 @@
+import { RadioQueuePicker } from "./RadioQueuePicker";
 import { referenceSource, type SourceId } from "../library/sources";
 import type { AccountSession } from "../library/server";
 import type { QueueCategory } from "../library/queue-search";
-import { createMemo } from "solid-js";
+import { createMemo, createSignal, Show } from "solid-js";
 import { QueueAddView } from "./QueueAddView";
 import { useLibrary } from "../library/context";
 import { createQueueSearch } from "../library/queue-search-controller";
@@ -17,12 +18,14 @@ export function LibrarySelectionPicker(props: {
   owner?: AccountSession;
   categories?: readonly QueueCategory[];
   disabled?: boolean;
+  radios?: boolean;
 }) {
   const library = useLibrary(),
     owners = createMemo(() => {
       const session = props.owner ?? library.session();
       return session ? [{ session, source: props.source ?? library.source() }] : [];
     });
+  const [radio, setRadio] = createSignal(false);
   const search = createQueueSearch(
     () => ({
       owners: owners(),
@@ -50,6 +53,29 @@ export function LibrarySelectionPicker(props: {
   search.chooseCategory(props.categories?.[0] ?? "all");
   return (
     <QueueAddView
+      onRadios={props.radios ? () => setRadio(true) : undefined}
+      radiosSelected={radio()}
+      radioContent={
+        <Show when={radio()}>
+          <RadioQueuePicker
+            embedded
+            scope={owners()}
+            disabled={!!props.disabled || !owners().length}
+            onAppend={async (station) => {
+              const owner = owners()[0];
+              if (!owner || props.disabled) return 0;
+              props.onSelect({
+                key: station.uuid,
+                title: station.name,
+                source: owner.source,
+                detail: "",
+                radio: station,
+              });
+              return 1;
+            }}
+          />
+        </Show>
+      }
       title={props.title ?? t("Choisir la musique du réveil")}
       footer={props.footer ?? t("La sélection sera relue dans Aède à l’heure du réveil.")}
       {...(props.categories ? { categories: props.categories } : {})}
@@ -80,7 +106,10 @@ export function LibrarySelectionPicker(props: {
       }
       onQuery={search.setQuery}
       onSearch={search.submit}
-      onCategory={search.chooseCategory}
+      onCategory={(category) => {
+        setRadio(false);
+        search.chooseCategory(category);
+      }}
       onOffset={search.setOffset}
       onAdd={(row) => {
         if (!search.waiting() && search.read.current()?.items.includes(row)) props.onSelect(row);
