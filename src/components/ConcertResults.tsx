@@ -1,10 +1,10 @@
-import { SourceBadge } from "./SourceBadge";
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show, type JSX } from "solid-js";
 import { locale, t } from "../i18n";
 import type { Concert, ConcertCache } from "../concerts/directory";
 import { Icon } from "./Icon";
 /** Bounded chronological provider rows retain source attribution and unknown fields. */
 export function ConcertResults(props: {
+  sourceBadge?: (reference: string) => JSX.Element;
   rows: readonly {
     event: Concert;
     claim: ConcertCache;
@@ -55,7 +55,7 @@ export function ConcertResults(props: {
                       <>
                         <Show when={index() > 0}> · </Show>
                         <a href={`#/artist/${encodeURIComponent(ref)}`}>
-                          {row.artist.name} <SourceBadge reference={ref} />
+                          {row.artist.name} {props.sourceBadge?.(ref)}
                         </a>
                       </>
                     )}

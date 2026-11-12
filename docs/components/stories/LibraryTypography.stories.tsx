@@ -4,6 +4,8 @@ import { createSignal } from "solid-js";
 import { HistoryTrackRow } from "../../../src/components/HistoryTrackRow";
 import { ArtistPlaybackSummary } from "../../../src/components/ArtistPlaybackSummary";
 import { CoverPlayView } from "../../../src/components/CoverPlayView";
+import { PlaybackActionsView } from "../../../src/components/PlaybackActionsView";
+import { QueueAppendView } from "../../../src/components/QueueAppendView";
 const meta = { title: "Library/ReadingGeometry" } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -70,5 +72,63 @@ export const HistoryAndArtist: Story = {
     await userEvent.click(c.getByRole("button", { name: "Les heures bleues" }));
     expect(c.getByLabelText("Lectures")).toHaveTextContent("1");
     canvasElement.dataset.readingGeometryChecked = "passed";
+  },
+};
+
+export const CompactHistory: Story = {
+  render: () => (
+    <section class="history-page" style={{ width: "200px", "max-width": "100%" }}>
+      <div class="history-results">
+        <ul class="personal-list">
+          <HistoryTrackRow
+            row={{
+              track: "track:one",
+              title: "Les heures bleues",
+              at: 1700000000,
+              ms_played: 60000,
+              position_ms: null,
+              completed: false,
+              release: null,
+            }}
+            disabled={false}
+            onPlay={() => {}}
+            actions={
+              <PlaybackActionsView
+                class="history-play"
+                append={
+                  <QueueAppendView
+                    reference="track:one"
+                    title="Les heures bleues"
+                    class="cover-play history-play"
+                    onAppend={async () => 1}
+                  />
+                }
+                play={
+                  <CoverPlayView
+                    reference="track:one"
+                    title="Les heures bleues"
+                    class="history-play"
+                    variant="row"
+                    onPlay={async () => {}}
+                  />
+                }
+              />
+            }
+          />
+        </ul>
+      </div>
+    </section>
+  ),
+  play: ({ canvasElement }) => {
+    const row = canvasElement.querySelector<HTMLElement>(".history-row")!;
+    const title = row.querySelector(".history-title")!.getBoundingClientRect();
+    const visit = row.querySelector(".history-visit")!.getBoundingClientRect();
+    const actions = row.querySelector(".media-actions")!.getBoundingClientRect();
+    expect(title.width).toBeCloseTo(row.clientWidth, 0);
+    expect(visit.top).toBeGreaterThan(title.bottom);
+    expect(actions.top).toBeGreaterThan(visit.bottom);
+    expect(actions.right).toBeCloseTo(row.getBoundingClientRect().right, 0);
+    expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
+    canvasElement.dataset.historyCompactChecked = "passed";
   },
 };

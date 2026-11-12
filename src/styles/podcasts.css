@@ -103,10 +103,6 @@
   flex: 0 0 auto;
   gap: var(--compact-control-gap);
 }
-.podcast-episode-results {
-  padding-bottom: var(--page-end-gap);
-}
-
 .podcast-view-switch {
   display: flex;
   flex-wrap: wrap;
@@ -460,9 +456,6 @@
 }
 .radio-cover-card.selected .radio-cover-open {
   border: 1px solid var(--accent);
-}
-.radio-station-gallery {
-  padding-bottom: var(--page-bottom-padding);
 }
 
 .radio-cover-actions > .radio-favourite[aria-pressed="true"] {

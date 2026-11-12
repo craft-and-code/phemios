@@ -135,7 +135,7 @@ main {
   grid-column: 2;
 }
 .page {
-  padding: 24px var(--page-inline-padding) var(--page-bottom-padding);
+  padding: 24px var(--page-inline-padding) var(--page-end-gap);
 }
 .page-heading,
 .section-heading {
@@ -162,9 +162,11 @@ main {
   margin-bottom: 0;
 }
 .catalog-tools > span {
-  margin-right: auto;
   font-size: 11px;
   color: var(--muted);
+}
+.catalog-tools > span:empty {
+  display: none;
 }
 .player-bar {
   grid-column: 1 / -1;

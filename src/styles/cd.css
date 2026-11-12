@@ -1,3 +1,6 @@
+.cd-page {
+  container: cd-page / inline-size;
+}
 .cd-workspace {
   display: grid;
   grid-template-columns: minmax(180px, 280px) minmax(0, 1fr);
@@ -43,6 +46,7 @@
 }
 .cd-heading h1 {
   margin: 8px 0;
+  overflow-wrap: anywhere;
 }
 .cd-heading p {
   margin: 6px 0;
@@ -90,7 +94,7 @@
   width: var(--row-action-icon-size);
   height: var(--row-action-icon-size);
 }
-@media (max-width: 840px) {
+@container cd-page (max-width: 680px) {
   .cd-workspace {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
@@ -102,10 +106,18 @@
   }
 }
 
+.cd-header-heading {
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+}
 .cd-header-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: var(--control-gap);
+  min-inline-size: 0;
+  margin-inline-start: auto;
 }
 
 /* Centre the visible Lucide Play triangle, one viewBox unit right of the canvas centre. */

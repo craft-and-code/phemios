@@ -121,3 +121,22 @@ export const Narrow: Story = {
     ),
   ],
 };
+
+export const SidebarCoverFlow: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ width: "200px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Cover Flow" }));
+    const stage = canvasElement.querySelector(".cover-flow-stage")!.getBoundingClientRect();
+    const cover = canvasElement.querySelector(".cover-flow-card.central")!.getBoundingClientRect();
+    expect(cover.width).toBeGreaterThan(stage.width / 2);
+    expect(cover.left).toBeGreaterThanOrEqual(stage.left - 1);
+    expect(cover.right).toBeLessThanOrEqual(stage.right + 1);
+    canvasElement.dataset.sidebarCoverFlowChecked = "passed";
+  },
+};

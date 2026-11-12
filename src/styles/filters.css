@@ -2,6 +2,7 @@
   padding: 18px 36px;
   border-bottom: 1px solid var(--border);
   background: #161819;
+  container: catalogue-filters / inline-size;
 }
 .filter-options {
   --filter-control-height: 30px;
@@ -31,6 +32,7 @@
 }
 .range-rail {
   margin: 20px 2px 0;
+  container: range-rail / inline-size;
 }
 .rail-heading {
   display: flex;
@@ -166,6 +168,21 @@
 .rail-ticks .rail-edge-end {
   transform: translateX(-100%);
 }
+@container range-rail (max-width: 580px) {
+  .rail-ticks:has(> button:nth-child(11))
+    > button:not(
+      .rail-edge-start,
+      .rail-edge-end,
+      :nth-child(5n + 1):not(:nth-last-child(-n + 3))
+    ) {
+    display: none;
+  }
+}
+@container range-rail (max-width: 210px) {
+  .rail-ticks > button:not(.rail-edge-start, .rail-edge-end) {
+    display: none;
+  }
+}
 @media (max-width: 1000px) {
   .filters {
     padding-left: 24px;
@@ -291,6 +308,22 @@
 }
 .filter-options > .result-count {
   justify-self: center;
+}
+@container catalogue-filters (max-width: 320px) {
+  .filter-options,
+  .filter-options:has(> .result-count),
+  .filter-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--control-gap);
+  }
+  .filter-details {
+    max-inline-size: 100%;
+    justify-content: flex-end;
+  }
+  .filter-options label {
+    white-space: normal;
+  }
 }
 .globe-help summary {
   list-style: none;

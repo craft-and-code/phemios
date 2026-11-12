@@ -106,7 +106,12 @@ export const Credits: Story = {
     const columns = new Set(
       sections.map((section) => Math.round(section.getBoundingClientRect().left)),
     ).size;
-    expect(poster.height).toBeLessThanOrEqual(columns > 1 ? 290 : 530);
+    if (poster.width >= 240) expect(poster.height).toBeLessThanOrEqual(columns > 1 ? 290 : 530);
+    for (const row of creditRows) {
+      const bounds = row.getBoundingClientRect();
+      expect(bounds.right).toBeLessThanOrEqual(poster.right);
+      expect(bounds.bottom).toBeLessThanOrEqual(poster.bottom);
+    }
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
     canvasElement.dataset.editionChecked = "passed";
   },

@@ -432,6 +432,23 @@ main:has(> .artist-featured-library) > :not(.library-page) {
     font-size: 19px;
   }
 }
+@container artist-list (max-width: 270px) {
+  .artist-presentation-editorial {
+    --artist-row-height: 144px;
+    grid-template-columns: 36% minmax(0, 1fr);
+  }
+  .artist-presentation-editorial .artist-presentation-name {
+    padding-inline: var(--control-gap);
+    overflow-wrap: anywhere;
+  }
+}
+.artist-content .section-heading {
+  flex-wrap: wrap;
+  row-gap: var(--control-gap);
+}
+.artist-content .section-heading > [role="status"] {
+  margin-inline-start: auto;
+}
 @media (hover: none) {
   .artist-album-preview > .cover-play {
     opacity: 1;
@@ -634,5 +651,14 @@ main:has(> .artist-featured-library) > :not(.library-page) {
   }
   .artist-facts-card dl > div {
     grid-template-columns: 75px minmax(0, 1fr);
+  }
+}
+@container artist-details (max-width: 250px) {
+  .artist-facts-card {
+    padding: var(--control-gap);
+  }
+  .artist-facts-card dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--compact-control-gap);
   }
 }

@@ -256,3 +256,31 @@ export const FilteredPositions: Story = {
     canvasElement.dataset.queueNumberingChecked = "passed";
   },
 };
+
+export const CompactQueue: Story = {
+  args: { count: 3 },
+  decorators: [
+    (Story) => (
+      <div style={{ width: "160px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const row = canvasElement.querySelector<HTMLElement>("[data-queue-index='0']")!;
+    const count = canvasElement.querySelector(".queue-workspace-header .result-count")!;
+    const browse = c.getByRole("button", { name: "Parcourir les fichiers M3U" });
+    expect(browse.getBoundingClientRect().top).toBeGreaterThan(
+      count.getBoundingClientRect().bottom,
+    );
+    const rect = row.getBoundingClientRect();
+    const title = row.querySelector("strong")!.getBoundingClientRect();
+    expect(title.width).toBeGreaterThan(40);
+    expect(title.right).toBeLessThanOrEqual(rect.right + 1);
+    expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
+    await userEvent.click(within(row).getByRole("button", { name: /^Track 1/ }));
+    expect(c.getByLabelText("Starts")).toHaveTextContent("1");
+    canvasElement.dataset.queueCompactChecked = "passed";
+  },
+};

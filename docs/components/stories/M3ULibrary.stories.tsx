@@ -4,6 +4,7 @@ import { expect, userEvent, within } from "storybook/test";
 import { M3UGallery } from "../../../src/components/M3UGallery";
 import { M3UPreview } from "../../../src/components/M3UPreview";
 import { M3UToolbar } from "../../../src/components/M3UToolbar";
+import { SearchInput } from "../../../src/components/SearchField";
 import { CoverPlayView } from "../../../src/components/CoverPlayView";
 import { QueueAppendView } from "../../../src/components/QueueAppendView";
 import { DownloadButton } from "../../../src/components/DownloadButton";
@@ -63,8 +64,7 @@ function Scene() {
         />
         <Show when={!selected()}>
           <form class="m3u-filter">
-            <input
-              type="search"
+            <SearchInput
               aria-label="Rechercher les listes M3U"
               placeholder="Rechercher les listes M3U"
             />
@@ -160,4 +160,36 @@ export const Narrow: Story = {
       </div>
     ),
   ],
+};
+export const Compact: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ width: "200px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const results = canvasElement.querySelector<HTMLElement>(".m3u-results")!;
+    const form = canvasElement.querySelector<HTMLFormElement>(".m3u-filter")!;
+    expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth + 1);
+    const checkActions = (parent: HTMLElement) => {
+      const { left, right } = parent.getBoundingClientRect();
+      const actions = parent.querySelectorAll(".m3u-gallery-actions button");
+      expect(actions).toHaveLength(3);
+      for (const action of actions) {
+        const rect = action.getBoundingClientRect();
+        expect(rect.left).toBeGreaterThanOrEqual(left - 1);
+        expect(rect.right).toBeLessThanOrEqual(right + 1);
+      }
+      expect(results.scrollWidth).toBeLessThanOrEqual(results.clientWidth + 1);
+    };
+    checkActions(results.querySelector<HTMLElement>(".m3u-gallery-card")!);
+    await userEvent.click(c.getByRole("button", { name: "Consulter Horizons" }));
+    checkActions(results.querySelector<HTMLElement>(".m3u-detail-summary")!);
+    await userEvent.click(c.getByRole("button", { name: "Lire Horizons" }));
+    expect(c.getByLabelText("Played")).toHaveTextContent("0");
+    canvasElement.dataset.m3uCompactChecked = "passed";
+  },
 };

@@ -389,7 +389,7 @@ export function MoodsPage(props: { query: string }) {
       <Show when={rule()}>
         {(row) => (
           <>
-            <div class="page-heading">
+            <div class="page-heading mood-selection-heading">
               <div>
                 <h2>{moodName(row())}</h2>
                 <p class="muted">{[...row().tags, ...row().genres].join(" · ")}</p>

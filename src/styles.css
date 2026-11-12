@@ -32,7 +32,6 @@
   --pagination-gap: 16px;
   --page-end-gap: 24px;
   --page-inline-padding: 36px;
-  --page-bottom-padding: 36px;
   --detail-heading-offset: 6px;
   --detail-panel-width: 60rem;
   --unplayed-color: #d54646;
@@ -398,7 +397,7 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
 
 .mood-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
   gap: 12px;
   margin-block: 24px;
 }
@@ -410,6 +409,7 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
   background: var(--surface);
   border-radius: 12px;
   text-align: left;
+  overflow-wrap: anywhere;
 }
 .mood-card svg {
   width: 24px;
@@ -752,7 +752,11 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
 
 .advanced-search-fields {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
+}
+.advanced-search-page {
+  overflow-wrap: anywhere;
 }
 .advanced-search-fields fieldset {
   min-width: 0;
@@ -779,6 +783,7 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
 }
 .advanced-search-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: 10px;
@@ -1591,6 +1596,7 @@ body {
 .concerts-list {
   list-style: none;
   padding: 0;
+  container: concert-results / inline-size;
 }
 .concerts-list > li {
   display: grid;
@@ -1598,6 +1604,7 @@ body {
   gap: 20px;
   padding: 20px 0;
   border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
 }
 .concerts-list time {
   color: var(--accent);
@@ -1625,9 +1632,9 @@ body {
 .concerts-list details {
   margin-top: 10px;
 }
-@media (max-width: 700px) {
+@container concert-results (max-width: 560px) {
   .concerts-list > li {
-    grid-template-columns: 1fr 36px;
+    grid-template-columns: minmax(0, 1fr) 36px;
     gap: 10px;
   }
   .concerts-list time {
@@ -1683,6 +1690,11 @@ textarea,
 }
 .catalog-header:empty {
   display: none;
+}
+/* Expanded rails remain reachable without occupying the entire results viewport. */
+:is(.catalog-header, .tracks-page > .page-sticky-header):has(.range-rail) {
+  max-block-size: max(120px, calc(var(--content-height, 100dvh) - 220px));
+  overflow-y: auto;
 }
 .page-sticky-header {
   margin-inline: -12px;
@@ -1849,7 +1861,7 @@ textarea,
 }
 .personal-list .history-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content 36px;
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
   gap: 16px;
 }
 .history-row > :is(a, .history-title) {
@@ -1859,7 +1871,7 @@ textarea,
   text-overflow: ellipsis;
 }
 .history-visit {
-  max-width: min(38vw, 32rem);
+  max-width: min(38cqi, 32rem);
   overflow-wrap: anywhere;
   text-align: right;
   justify-items: end;
@@ -1915,9 +1927,9 @@ textarea,
 .floating-lyrics .lyric-composition-2 .lyric-emphasis {
   text-transform: uppercase;
 }
-@media (max-width: 700px) {
+@container history (max-width: 38rem) {
   .personal-list .history-row {
-    grid-template-columns: minmax(0, 1fr) 36px;
+    grid-template-columns: minmax(0, 1fr) max-content;
     gap: 6px 12px;
   }
   .history-row > :is(a, .history-title) {
@@ -1930,10 +1942,22 @@ textarea,
     grid-column: 1;
     grid-row: 2;
   }
-  .history-row > .history-play {
+  .history-row > :is(.history-play, .media-actions) {
     grid-column: 2;
     grid-row: 1 / span 2;
   }
+}
+@container history (max-width: 16rem) {
+  .personal-list .history-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .history-row > :is(.history-play, .media-actions) {
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: end;
+  }
+}
+@media (max-width: 700px) {
   .menu-settings li {
     grid-template-columns: 24px 44px minmax(0, 1fr) 30px 30px;
     gap: 4px;
@@ -2110,7 +2134,7 @@ main:has(> .library-page .cover-flow) > :not(.library-page) {
   perspective: 1200px;
 }
 .cover-flow-card {
-  --cover-size: clamp(180px, min(36cqw, calc(100cqh - 48px)), 560px);
+  --cover-size: min(84cqw, clamp(180px, min(36cqw, calc(100cqh - 48px)), 560px));
   top: 50%;
   transform: translateX(calc(-50% + var(--offset) * var(--cover-size) * 0.6)) translateY(-50%)
     translateZ(calc(var(--depth) * -110px)) rotateY(calc(clamp(-1, var(--offset), 1) * -48deg));
@@ -2158,7 +2182,7 @@ main:has(> .library-page .cover-flow) > :not(.library-page) {
   place-items: center;
 }
 
-/* Result pages share one remaining-height contract, including nested saved-article content. */
+/* Scroll whole results pages through their trailing padding unless they own a nested scroller. */
 main:has(> .result-page) {
   display: flex;
   flex-direction: column;
@@ -2167,13 +2191,21 @@ main:has(> .result-page) > * {
   flex-shrink: 0;
 }
 .page.result-page {
-  flex: 1;
+  flex: 1 0 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.page.relations-page {
-  flex: 1 0 auto;
+.page.result-page:is(
+    .tracks-page,
+    .history-page,
+    .m3u-page,
+    .podcasts-page,
+    .cd-page,
+    .doctor-index,
+    :has(> .personal-flow, > .collection-album-results[data-cover-flow="true"])
+  ) {
+  flex: 1;
 }
 .result-page
   > :not(.empty-state):not(.wikipedia-panel):not(.podcast-listing):not(
@@ -2311,6 +2343,14 @@ main:has(> .result-page) > * {
   align-items: center;
   gap: var(--control-gap);
 }
+.catalog-tools,
+.catalog-tools > .catalog-actions {
+  flex-wrap: wrap;
+}
+.catalog-tools > .catalog-actions {
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
 .collection-row {
   gap: var(--compact-control-gap) !important;
 }
@@ -2416,10 +2456,17 @@ main:has(> .tracks-page) {
   display: flex;
   align-items: center;
   gap: var(--control-gap);
+  flex-wrap: wrap;
+  max-inline-size: 100%;
 }
 .tracks-header-controls .track-page-size {
   margin: 0;
   gap: var(--control-gap);
+  max-inline-size: 100%;
+}
+.track-page-size > span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 .tracks-header-controls .choice-select {
   width: 90px;
@@ -2434,6 +2481,18 @@ main:has(> .tracks-page) {
 .page-sticky-header > .label-toolbar {
   margin-block: 0;
 }
+:is(.mood-features > .page-heading, .mood-selection-heading) {
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+  overflow-wrap: anywhere;
+}
+:is(.mood-features > .page-heading, .mood-selection-heading) > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.mood-selection-heading > .choices {
+  flex-wrap: wrap;
+}
 .mood-features > .page-heading {
   margin-bottom: 0;
 }
@@ -2443,15 +2502,10 @@ main:has(> .tracks-page) {
 .album-hero {
   align-items: flex-start;
 }
-@media (max-width: 600px) {
-  .tracks-heading {
-    flex-wrap: wrap;
-  }
+.tracks-heading {
+  flex-wrap: wrap;
 }
 
-.page:is(.doctor-page, .analysis-page, .m3u-page, .tracks-page) {
-  padding-bottom: var(--page-end-gap);
-}
 .doctor-issues {
   margin-bottom: 0;
 }

@@ -126,6 +126,10 @@ export const Narrow: Story = {
   render: () => render("310px"),
   play: ({ canvasElement }) => geometry(canvasElement, true),
 };
+export const Compact: Story = {
+  render: () => render("158px"),
+  play: ({ canvasElement }) => geometry(canvasElement, true),
+};
 export const HeaderAndRanges: Story = {
   render: () => render("800px", false, true),
   play: ({ canvasElement }) => {

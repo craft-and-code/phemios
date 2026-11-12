@@ -377,6 +377,26 @@ export const CompactEditorial: Story = {
   },
 };
 
+export const SidebarEditorial: Story = {
+  args: { view: "editorial" },
+  decorators: [
+    (Story) => (
+      <ul class="artist-presentations artist-presentations-editorial" style={{ width: "152px" }}>
+        <li>
+          <Story />
+        </li>
+      </ul>
+    ),
+  ],
+  play: ({ canvasElement }) => {
+    const card = canvasElement.querySelector(".artist-presentation")!;
+    const title = card.querySelector("h2")!.getBoundingClientRect();
+    expect(title.width).toBeGreaterThan(64);
+    expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
+    canvasElement.dataset.sidebarEditorialChecked = "passed";
+  },
+};
+
 export const SingleAlbum: Story = {
   args: { albumCount: 1 },
   play: ({ canvasElement }) => {

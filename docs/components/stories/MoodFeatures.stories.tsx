@@ -25,6 +25,24 @@ export const Ready: Story = {
     expect(canvasElement.querySelector(".page-heading p")).toBeNull();
   },
 };
+export const Compact: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ width: "180px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: ({ canvasElement }) => {
+    const card = canvasElement.querySelector<HTMLElement>(".mood-features")!;
+    const heading = card.querySelector("h2")!.getBoundingClientRect();
+    const action = within(card).getByRole("button", { name: "Analyser en arrière-plan" });
+    expect(action).toBeEnabled();
+    expect(action.getBoundingClientRect().top).toBeGreaterThan(heading.bottom);
+    expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
+    canvasElement.dataset.moodCompactChecked = "passed";
+  },
+};
 export const WaitingForPlayback: Story = {
   render: (args) => {
     const [stopped, setStopped] = createSignal(false);

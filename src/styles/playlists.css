@@ -23,6 +23,7 @@ main > .playlist-page {
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+  container: queue / inline-size;
 }
 .standalone-queue > .queue-workspace-header {
   flex-shrink: 0;
@@ -32,6 +33,8 @@ main > .playlist-page {
 }
 .standalone-queue .queue-workspace-header .page-heading {
   margin: 0 0 var(--control-gap);
+  flex-wrap: wrap;
+  gap: var(--control-gap);
 }
 .standalone-queue .queue-workspace-header .queue-actions {
   margin: 0;
@@ -75,10 +78,47 @@ main > .playlist-page {
   object-fit: cover;
 }
 
+@container queue (max-width: 250px) {
+  .playlist-page .playback-queue li,
+  .playlist-page .playback-queue li.queue-row-with-cover {
+    grid-template-columns: 24px minmax(0, 1fr) 24px;
+  }
+  .playlist-page .playback-queue .queue-track {
+    grid-area: 2 / 1 / auto / -1;
+  }
+  .playlist-page .playback-queue .queue-row-with-cover .queue-track {
+    grid-column-start: 2;
+  }
+  .playlist-page .playback-queue .queue-track-cover {
+    grid-area: 2 / 1;
+    --queue-cover-size: 24px;
+  }
+  .playlist-page .playback-queue .queue-grip {
+    grid-area: 1 / 1;
+  }
+  .playlist-page .playback-queue .queue-track-leading {
+    grid-area: 1 / 2;
+    justify-self: start;
+  }
+  .playlist-page .playback-queue .queue-remove {
+    grid-area: 1 / 3;
+  }
+  .playlist-page .playback-queue li:not(.current) .queue-track {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .playlist-page .playback-queue li:not(.current) .queue-track-state {
+    display: none;
+  }
+}
+
 .playlist-files-toggle.metadata-link {
   display: inline-flex;
   align-items: center;
   gap: var(--control-gap);
+  max-width: 100%;
+}
+.playlist-files-toggle > svg {
+  flex-shrink: 0;
 }
 .collection-album-results {
   display: flex;
@@ -103,6 +143,7 @@ main:has(> .history-page) {
   min-height: 0;
   overflow-y: auto;
   scrollbar-gutter: stable;
+  container: history / inline-size;
 }
 .history-page > .pagination-controls {
   flex-shrink: 0;
@@ -134,10 +175,6 @@ main:has(> .history-page) {
   }
 }
 
-/* The disconnected empty result shares the other account pages' centring area. */
-main > .playlist-page:has(> .standalone-queue > .account-notice) {
-  padding-bottom: var(--page-bottom-padding);
-}
 .standalone-queue:has(> .account-notice) > .empty-state {
   min-height: 220px;
 }

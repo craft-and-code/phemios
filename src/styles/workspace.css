@@ -280,10 +280,12 @@ main:has(.m3u-page) > .library-source {
 }
 .m3u-toolbar-end {
   margin-left: auto;
+  max-width: 100%;
   flex-shrink: 0;
 }
 .m3u-list-count {
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .subtle-range {
   height: 3px;
@@ -361,7 +363,13 @@ main > .playback-page:not(.playlist-page) {
   padding-right: 10px;
 }
 .playback-page .playback-queue .queue-track-description {
+  min-width: 0;
   gap: 2px;
+}
+.playback-queue .queue-track-description > :is(strong, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .playback-page .playback-queue .queue-lyrics-track {
   width: 26px;

@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect } from "storybook/test";
 import { TracksHeader } from "../../../src/components/TracksHeader";
 import { Pagination } from "../../../src/components/Pagination";
+import { FilterBar } from "../../../src/components/FilterBar";
+import { filters } from "../fixtures/filters";
 const meta = {
   title: "Foundation/TracksHeader",
   component: TracksHeader,
@@ -59,5 +61,59 @@ export const FixedWhileScrolling: Story = {
       header.querySelectorAll("button[title='Précédentes'], button[title='Suivantes']").length,
     ).toBe(0);
     expect(parseFloat(getComputedStyle(scroller).paddingRight)).toBeGreaterThanOrEqual(12);
+  },
+};
+
+export const CompactControls: Story = {
+  render: (args) => (
+    <main
+      class="component-sticky"
+      style={{ width: "200px", height: "460px", "--content-height": "460px" }}
+    >
+      <section class="page result-page tracks-page">
+        <TracksHeader
+          {...args}
+          filters={
+            <FilterBar
+              yearDomain={[1990, 2020]}
+              value={{ ...filters, mode: "both" }}
+              setValue={() => {}}
+              histogram={{ years: [], alphabet: [] }}
+              countLabel="pistes"
+              resultCount={args.total}
+              hasUnknownYear
+            />
+          }
+        >
+          <div class="catalog-actions">
+            <button class="icon-button" type="button" aria-label="Inverser l’ordre des pistes" />
+            <button class="icon-button" type="button" aria-label="Créer une collection" />
+          </div>
+        </TracksHeader>
+        <div class="tracks-results">
+          {Array.from({ length: 25 }, (_, i) => (
+            <p>Example track {i + 1}</p>
+          ))}
+        </div>
+      </section>
+    </main>
+  ),
+  play: ({ canvasElement }) => {
+    const heading = canvasElement.querySelector<HTMLElement>(".tracks-heading")!;
+    const bounds = heading.getBoundingClientRect();
+    for (const control of heading.querySelectorAll("button")) {
+      const rect = control.getBoundingClientRect();
+      expect(rect.width).toBeGreaterThanOrEqual(24);
+      expect(rect.left).toBeGreaterThanOrEqual(bounds.left - 1);
+      expect(rect.right).toBeLessThanOrEqual(bounds.right + 1);
+    }
+    expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth + 1);
+    const header = canvasElement.querySelector<HTMLElement>(".page-sticky-header")!;
+    const results = canvasElement.querySelector<HTMLElement>(".tracks-results")!;
+    expect(header.scrollHeight).toBeGreaterThan(header.clientHeight);
+    expect(results.clientHeight).toBeGreaterThan(100);
+    header.scrollTop = header.scrollHeight;
+    expect(header.scrollTop).toBeGreaterThan(0);
+    canvasElement.dataset.compactTracksChecked = "passed";
   },
 };

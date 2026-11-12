@@ -294,7 +294,9 @@ export const MemberParticipations: Story = {
     const source = c.getByRole("link", { name: "MusicBrainz" });
     expect(source).toBeVisible();
     const relation = c.getByRole("link", { name: "Explorer dans Relations" });
-    expect(relation.nextSibling?.textContent).toBe(" ");
+    expect(source.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      relation.getBoundingClientRect().bottom,
+    );
     expect(c.getByRole("link", { name: "Horizons" })).toHaveAttribute(
       "href",
       "#/album/release%3Acomplete",

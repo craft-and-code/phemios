@@ -83,6 +83,28 @@ export const NoDrive: Story = {
     expect(within(canvasElement).getByRole("button", { name: t("Éjecter le CD") })).toBeDisabled();
   },
 };
+export const NarrowControls: Story = {
+  render: (args) => (
+    <div style={{ "max-inline-size": "200px" }}>
+      <CdScenario {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = canvasElement.querySelector<HTMLElement>(".cd-page")!;
+    const header = page.querySelector(".page-sticky-header")!;
+    const bounds = header.getBoundingClientRect();
+    const controls = within(header as HTMLElement).getAllByRole("button");
+    expect(controls).toHaveLength(3);
+    for (const control of controls) {
+      const rect = control.getBoundingClientRect();
+      expect(rect.left).toBeGreaterThanOrEqual(bounds.left);
+      expect(rect.right).toBeLessThanOrEqual(bounds.right + 1);
+      expect(rect.height).toBeGreaterThanOrEqual(24);
+    }
+    expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth + 1);
+    canvasElement.dataset.cdControlsChecked = "passed";
+  },
+};
 export const Detecting: Story = { args: { busy: true } };
 export const BrowserPreview: Story = { args: { drives: [], native: false } };
 export const TrackSelection: Story = {

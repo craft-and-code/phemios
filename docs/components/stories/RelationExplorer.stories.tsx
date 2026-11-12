@@ -161,7 +161,7 @@ export const BottomSpace: Story = {
       const contentBottom = content.getBoundingClientRect().bottom;
       expect(
         main.scrollHeight - (contentBottom - main.getBoundingClientRect().top + main.scrollTop),
-      ).toBeCloseTo(36, 0);
+      ).toBeCloseTo(24, 0);
     };
     expect(canvas.getByRole("heading", { name: "Marée haute" })).toBeVisible();
     check();

@@ -1,6 +1,7 @@
 import { StickyHeader } from "../components/StickyHeader";
 import { AccountNotice } from "../components/AccountNotice";
 import { ConcertResults } from "../components/ConcertResults";
+import { SourceBadge } from "../components/SourceBadge";
 import { createMemo, createResource, createSignal, onCleanup, For, Show } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
@@ -191,7 +192,10 @@ export function ConcertsPage(props: { query: string }) {
           </EmptyState>
         }
       >
-        <ConcertResults rows={rows()} />
+        <ConcertResults
+          rows={rows()}
+          sourceBadge={(reference) => <SourceBadge reference={reference} />}
+        />
       </Show>
     </section>
   );

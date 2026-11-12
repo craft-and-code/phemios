@@ -25,7 +25,7 @@ export function CdHeader(props: {
   const ejectLabel = () => (props.drive?.image ? t("Fermer l’image CD") : t("Éjecter le CD"));
   return (
     <StickyHeader>
-      <div class="page-heading">
+      <div class="page-heading cd-header-heading">
         <span>{t("Lecteurs CD audio")}</span>
         <div class="cd-header-actions">
           <ActionButton

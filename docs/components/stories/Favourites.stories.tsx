@@ -111,6 +111,28 @@ export const AllKinds: Story = {
     canvasElement.dataset.favouritesChecked = "passed";
   },
 };
+export const EndSpacing: Story = {
+  decorators: [
+    (Story) => (
+      <main style={{ height: "340px", width: "240px", "max-width": "100%" }}>
+        <section class="page result-page personal-selection-page favourites-page">
+          <Story />
+        </section>
+      </main>
+    ),
+  ],
+  play: ({ canvasElement }) => {
+    const scroller = canvasElement.querySelector<HTMLElement>("main")!;
+    const last = scroller.querySelector<HTMLElement>(".rated-section:last-of-type")!;
+    scroller.scrollTop = scroller.scrollHeight;
+    expect(scroller.scrollTop).toBeGreaterThan(0);
+    expect(
+      scroller.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom,
+    ).toBeCloseTo(24, 0);
+    canvasElement.dataset.endSpacingChecked = "passed";
+  },
+};
+
 export const FailedTracksKeepOtherKinds: Story = {
   render: () => (
     <PersonalResults

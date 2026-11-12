@@ -34,10 +34,11 @@
 .credit-poster {
   max-width: var(--detail-panel-width);
   margin-block: 12px;
-  padding: 12px 14px;
+  padding: 12px clamp(8px, 3%, 14px);
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
+  container: credit-poster / inline-size;
 }
 .credit-poster > .eyebrow {
   margin: 0 0 8px;
@@ -73,6 +74,14 @@
 }
 .credit-poster .track-credit-list > li > small {
   flex-basis: 100%;
+}
+@container credit-poster (max-width: 160px) {
+  .credit-billings {
+    gap: var(--control-gap);
+  }
+  .credit-poster .track-credit-list > li {
+    padding-block: 2px;
+  }
 }
 .credit-local {
   margin-block-start: 8px;

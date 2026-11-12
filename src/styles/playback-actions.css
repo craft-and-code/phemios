@@ -57,15 +57,6 @@
   opacity: 1;
 }
 
-.personal-list .history-row:has(> .media-actions) {
-  grid-template-columns: minmax(0, 1fr) max-content max-content;
-}
-@media (max-width: 700px) {
-  .personal-list .history-row:has(> .media-actions) {
-    grid-template-columns: minmax(0, 1fr) max-content;
-  }
-}
-
 .track-actions .cover-play.icon-button {
   border-radius: 8px;
 }

@@ -186,7 +186,9 @@ export const Editorial: Story = {
     await userEvent.type(field, "Example Broadcasting");
     await userEvent.click(submit);
     const result = await c.findByRole("button", { name: "Page vide" });
-    expect(result.getBoundingClientRect().top - bounds.bottom).toBeGreaterThanOrEqual(8);
+    expect(
+      result.getBoundingClientRect().top - form.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(8);
     await userEvent.click(result);
     expect(
       await c.findByText("Cet article ne contient pas de présentation lisible."),

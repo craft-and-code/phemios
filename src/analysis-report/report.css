@@ -486,12 +486,18 @@
   }
 }
 
+.analysis-page .page-sticky-header > .page-heading {
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+}
 .analysis-page-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: var(--control-gap, 8px);
   flex-wrap: wrap;
+  margin-inline-start: auto;
+  min-inline-size: 0;
 }
 .analysis-page-actions .analysis-import-back {
   margin: 0;

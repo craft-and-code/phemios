@@ -169,6 +169,24 @@ main > .playback-page.queue-open {
   }
 }
 
+.playback-page:not(.playlist-page) {
+  container: playback-layout / inline-size;
+}
+@container playback-layout (max-width: 340px) {
+  main > .playback-page > .playback-queue {
+    inset-inline: var(--control-gap);
+    width: auto;
+    padding: var(--control-gap);
+  }
+  .playback-queue > .page-heading {
+    gap: var(--control-gap);
+    margin-block-end: var(--control-gap);
+  }
+  .playback-queue > .page-heading h2 {
+    font-size: 1rem;
+  }
+}
+
 .playback-page .playback-queue li .queue-remove {
   width: 24px;
   height: 24px;

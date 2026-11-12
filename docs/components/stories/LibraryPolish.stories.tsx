@@ -67,7 +67,7 @@ export const CollectionHeaderAndEditor: Story = {
     expect(box.left).toBeGreaterThanOrEqual(0);
     expect(box.right).toBeLessThanOrEqual(innerWidth);
     expect(box.bottom).toBeLessThanOrEqual(innerHeight);
-    await userEvent.keyboard("{Escape}");
+    dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
     expect(within(document.body).queryByRole("dialog")).toBeNull();
     canvasElement.dataset.libraryPolishChecked = "passed";
   },

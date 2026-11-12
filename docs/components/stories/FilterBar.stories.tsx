@@ -1,6 +1,9 @@
 import { expect, userEvent, within } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { FilterBar } from "../../../src/components/FilterBar";
+import { CatalogActions } from "../../../src/components/CatalogActions";
+import { CoverSize } from "../../../src/components/CoverSize";
+import { RecentAlbumsFilter } from "../../../src/components/RecentAlbumsFilter";
 import { controlledValue } from "../fixtures/controlled";
 import { filters } from "../fixtures/filters";
 const meta = {
@@ -102,4 +105,62 @@ export const NarrowToggle: Story = {
       </div>
     ),
   ],
+};
+
+export const CompactCatalogue: Story = {
+  args: { value: { ...filters, mode: "none" } },
+  decorators: [
+    (Story) => (
+      <main style={{ width: "200px", "max-width": "100%" }}>
+        <Story />
+        <div class="catalog-tools">
+          <RecentAlbumsFilter active={false} onToggle={() => {}} />
+          <CoverSize value={150} disabled={false} onChange={() => {}} />
+          <span />
+          <CatalogActions
+            reverse={false}
+            compact={false}
+            onCompact={() => {}}
+            onReverse={() => {}}
+            onGrid={() => {}}
+            onCoverFlow={() => {}}
+          >
+            <button type="button" class="icon-button" aria-label="Créer une collection" />
+          </CatalogActions>
+        </div>
+      </main>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const host = canvasElement.querySelector("main")!;
+    const bounds = host.getBoundingClientRect();
+    const check = () => {
+      for (const control of host.querySelectorAll(
+        ".filter-options :is(button, label), .catalog-tools :is(button, input)",
+      )) {
+        const rect = control.getBoundingClientRect();
+        expect(rect.width).toBeGreaterThan(0);
+        expect(rect.left).toBeGreaterThanOrEqual(bounds.left - 1);
+        expect(rect.right).toBeLessThanOrEqual(bounds.right + 1);
+      }
+      expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth + 1);
+    };
+    check();
+    await userEvent.click(canvas.getByRole("button", { name: "Réglette des années" }));
+    expect(canvas.getByRole("checkbox", { name: "Inclure les dates inconnues" })).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Réglette alphabétique" }));
+    check();
+    for (const rail of host.querySelectorAll(".range-rail")) {
+      const ticks = [...rail.querySelectorAll(".rail-ticks button")]
+        .map((button) => button.getBoundingClientRect())
+        .filter((rect) => rect.width > 0);
+      expect(ticks.length).toBeGreaterThanOrEqual(2);
+      for (const [index, tick] of ticks.entries()) {
+        const next = ticks[index + 1];
+        if (next) expect(tick.right).toBeLessThanOrEqual(next.left + 1);
+      }
+    }
+    canvasElement.dataset.compactCatalogueChecked = "passed";
+  },
 };

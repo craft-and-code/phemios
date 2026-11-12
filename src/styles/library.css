@@ -7,7 +7,8 @@
   gap: 22px;
 }
 .artist-grid {
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  container: artist-grid / inline-size;
 }
 .artist-card {
   display: flex;
@@ -1610,6 +1611,20 @@ button.metadata-link:hover {
   opacity: 1;
   pointer-events: auto;
 }
+@container artist-grid (max-width: 280px) {
+  :is(.artist-grid, .density-compact .artist-grid) .artist-card {
+    flex-wrap: wrap;
+    gap: var(--control-gap);
+    padding: var(--control-gap);
+  }
+  .artist-card-link {
+    flex-basis: 90px;
+    overflow-wrap: anywhere;
+  }
+  .density-compact .artist-card > .artist-list-play {
+    margin-inline-start: auto;
+  }
+}
 .density-compact .tagged-playable .album-card {
   display: flex;
   padding-right: 54px;
@@ -2531,7 +2546,10 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   gap: 16px;
 }
 .global-search-group {
-  padding-bottom: var(--page-bottom-padding);
+  padding-bottom: var(--page-end-gap);
+}
+.global-search-group:last-child {
+  padding-bottom: 0;
 }
 .global-search-group > .page-loader {
   min-height: 180px;
@@ -2701,11 +2719,12 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
 /* M3U gallery reuses the source-owned album mosaics at catalogue size. */
 .m3u-filter {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--control-gap);
   margin-block: 16px 24px;
 }
 .m3u-filter > input {
-  flex: 1;
+  flex: 1 1 min(12rem, 100%);
   min-width: 0;
 }
 .result-page.m3u-page > .m3u-results {
@@ -2718,6 +2737,7 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   padding-inline-end: var(--control-gap);
+  container: m3u-results / inline-size;
 }
 .m3u-results > :not(.empty-state) {
   flex-shrink: 0;
@@ -2726,7 +2746,6 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
   gap: 28px 20px;
-  padding-bottom: var(--page-bottom-padding);
 }
 .m3u-gallery-card {
   min-width: 0;
@@ -2783,6 +2802,7 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   gap: var(--control-gap);
 }
 .m3u-gallery-actions {
+  flex-wrap: wrap;
   justify-content: flex-end;
   margin-top: 12px;
 }
@@ -2808,7 +2828,7 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
 }
 .m3u-detail-tracks {
   padding: 0;
-  margin: 24px 0 var(--page-bottom-padding);
+  margin: 24px 0 0;
   list-style-position: inside;
 }
 .m3u-detail-tracks > li {
@@ -2816,7 +2836,7 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   border-bottom: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
-@media (max-width: 560px) {
+@container m3u-results (max-width: 28rem) {
   .m3u-detail-summary {
     grid-template-columns: minmax(0, 1fr);
   }
