@@ -11,7 +11,9 @@ export interface RadioMedia {
   prepare?: () => void;
   /** Pre-output samples from this radio only; false means no readable signal. */
   sample?: (target: Float32Array<ArrayBuffer>) => boolean;
-  source: (url: string) => void;
+  /** Elapsed decoded playback, excluding buffering and gaps on the stream timeline. */
+  playedMs: () => number;
+  source: (url: string, direct?: boolean) => void;
   volume: (value: number) => void;
   play: () => Promise<void>;
   release: () => void;
@@ -108,7 +110,7 @@ export function createRadioPlayback(
       const admit = typeof authorize === "function" ? authorize : authorize?.capture(visit?.source);
       const audio = createMedia();
       media = audio;
-      audio.prepare?.();
+      if (!fadeIn) audio.prepare?.();
       await beforePlay();
       if (held !== epoch) return;
       if (inheritVolume && initialVolume) {
@@ -131,18 +133,12 @@ export function createRadioPlayback(
         }, 20000);
       };
       watch();
-      // Count playback time only. A live stream may buffer again just after its first frames.
-      let playedMs = 0;
-      let playingSince: number | undefined;
-      const playbackClock = () =>
-        playedMs + (playingSince === undefined ? 0 : performance.now() - playingSince);
       audio.callbacks(
         () => {
           if (held === epoch) {
             clearTimeout(stall);
             stall = undefined;
             setStatus("playing");
-            playingSince ??= performance.now();
             if (wakeLevel < 1 && !intro) {
               const controller = (intro = new AbortController());
               const identity = volumeRevision;
@@ -157,15 +153,13 @@ export function createRadioPlayback(
                   },
                 },
                 true,
-                playbackClock,
+                audio.playedMs,
               ).catch(() => {});
             }
           }
         },
         () => {
           if (held === epoch) {
-            playedMs = playbackClock();
-            playingSince = undefined;
             setStatus("connecting");
             watch();
           }
@@ -185,7 +179,7 @@ export function createRadioPlayback(
         },
       );
       applyVolume();
-      audio.source(url);
+      audio.source(url, fadeIn);
       if (admit) await admit({ kind: "radio" });
       if (held !== epoch || !alive) return;
       if (visit && !visit.current()) return stop();

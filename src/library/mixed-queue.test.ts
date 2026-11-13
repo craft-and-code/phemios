@@ -719,6 +719,7 @@ it.each(["radio footer", "suspended queue"] as const)(
               }),
               async () => {},
               () => ({
+                playedMs: () => 0,
                 source: () => {},
                 volume: () => {},
                 play: async () => playing(),

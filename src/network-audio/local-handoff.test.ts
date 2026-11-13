@@ -242,6 +242,7 @@ it("resumes the interrupted album position after a radio is stopped", async () =
       () => prepareNetworkPlayback(player, "Pause failed", "pause"),
       () => ({
         prepare: () => {},
+        playedMs: () => 0,
         source: () => {},
         volume: () => {},
         release: () => {},

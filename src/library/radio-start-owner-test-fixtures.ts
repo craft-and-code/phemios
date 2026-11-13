@@ -113,6 +113,7 @@ export async function radioOwners(serverAllowed = true, localAllowed = true): Pr
 function makeMedia(): FixtureRadioMedia {
   let playing = () => {};
   return {
+    playedMs: () => 0,
     source: vi.fn(),
     volume: vi.fn(),
     play: vi.fn(async () => {
@@ -125,6 +126,7 @@ function makeMedia(): FixtureRadioMedia {
   };
 }
 export interface FixtureRadioMedia {
+  playedMs: RadioMedia["playedMs"];
   source: Mock<RadioMedia["source"]>;
   volume: Mock<RadioMedia["volume"]>;
   play: Mock<RadioMedia["play"]>;

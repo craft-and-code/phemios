@@ -34,6 +34,7 @@ vi.mock("../podcasts/playback", async (original) => ({
 }));
 function mockMedia() {
   const media = {
+    playedMs: () => 0,
     source: vi.fn(),
     play: vi.fn(async () => {}),
     pause: vi.fn(),

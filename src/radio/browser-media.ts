@@ -94,9 +94,16 @@ export function browserRadioMedia(
   bind();
   return {
     prepare,
-    source(value) {
+    playedMs() {
+      const ranges = audio.played;
+      let seconds = 0;
+      for (let i = 0; i < ranges.length; i++) seconds += ranges.end(i) - ranges.start(i);
+      return seconds * 1000;
+    },
+    source(value, direct = false) {
       url = value;
-      plain = /\.m3u8(?:$|[?#])/i.test(value);
+      // Alarm URLs may redirect to HLS. Keep their gain on the audible system player.
+      plain = direct || /\.m3u8(?:$|[?#])/i.test(value);
       if (plain && context && !source) {
         void context.close().catch(() => {});
         context = undefined;

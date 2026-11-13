@@ -88,6 +88,63 @@ it("puts native cleanup inside playback admission so a later Stop retires its se
   expect(alarms.items()[0]?.status).toBe("failed");
 });
 
+it("starts a scheduled radio with the wake envelope on its owning source", async () => {
+  const radio = {
+    uuid: "12345678-1234-4234-8234-123456789abc",
+    name: "Example Radio",
+    country: "France",
+    tags: "",
+    codec: "MP3",
+    bitrate: 128,
+  };
+  const readSelection = vi.fn(
+    async (...args: Parameters<ReturnType<typeof createPlayback>["readSelection"]>) => {
+      expect(args.slice(1)).toEqual(["local", undefined, true]);
+      expect(await args[0](() => true)).toEqual({
+        items: [{ radio, reference: "radio:@phemios/local/" + radio.uuid }],
+      });
+    },
+  );
+  const cancelSleep = vi.fn();
+  const alarms = createRoot((end) => {
+    dispose = end;
+    return createAlarmPlayback({
+      session: () => owner,
+      sessionFor: () => owner,
+      source: () => "local",
+      chooseSource: () => {},
+      albums: () => [],
+      scannedAt: () => 1,
+      player: {
+        busy: () => false,
+        canStart: () => true,
+        error: () => "",
+        readSelection,
+      } as unknown as ReturnType<typeof createPlayback>,
+      cancelSleep,
+    });
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(
+    await alarms.add(
+      Date.now() + 61_000,
+      {
+        key: radio.uuid,
+        title: radio.name,
+        detail: "",
+        source: "local",
+        radio,
+      },
+      false,
+    ),
+  ).toBe(true);
+  await vi.advanceTimersByTimeAsync(61_000);
+  expect(cancelSleep).toHaveBeenCalledOnce();
+  expect(readSelection).toHaveBeenCalledOnce();
+  expect(readLibrarySelection).not.toHaveBeenCalled();
+  expect(alarms.items()[0]?.status).toBe("started");
+});
+
 it("restores only the authenticated source whose retained alarm matches the OS wake id", async () => {
   const id = "01234567-89ab-cdef-0123-456789abcdef";
   const local = {

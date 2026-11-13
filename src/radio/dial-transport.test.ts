@@ -18,6 +18,7 @@ function setup(
 ) {
   let playing = () => {};
   const audio: RadioMedia = {
+    playedMs: () => 0,
     source: vi.fn(),
     volume: vi.fn(),
     release: vi.fn(),

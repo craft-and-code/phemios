@@ -11,7 +11,14 @@ const station = {
   bitrate: 128,
 };
 function media(play: () => Promise<void>): RadioMedia {
-  return { source: vi.fn(), volume: vi.fn(), release: vi.fn(), callbacks: vi.fn(), play };
+  return {
+    playedMs: () => 0,
+    source: vi.fn(),
+    volume: vi.fn(),
+    release: vi.fn(),
+    callbacks: vi.fn(),
+    play,
+  };
 }
 it.each([
   [

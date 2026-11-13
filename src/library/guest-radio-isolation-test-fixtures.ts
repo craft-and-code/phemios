@@ -27,6 +27,7 @@ export const guestStation = {
   bitrate: 128,
 };
 export interface IsolationRadioMedia {
+  playedMs: RadioMedia["playedMs"];
   source: Mock<RadioMedia["source"]>;
   volume: Mock<RadioMedia["volume"]>;
   play: Mock<RadioMedia["play"]>;
@@ -54,6 +55,7 @@ export function isolationDeferred<T>(): IsolationDeferred<T> {
 function isolationMedia(): IsolationRadioMedia {
   let playing = () => {};
   return {
+    playedMs: () => 0,
     source: vi.fn(),
     volume: vi.fn(),
     play: vi.fn(async () => {

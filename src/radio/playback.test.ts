@@ -12,6 +12,7 @@ const station = {
 function media() {
   let playing = () => {};
   const value: RadioMedia = {
+    playedMs: () => 0,
     source: vi.fn(),
     volume: vi.fn(),
     play: vi.fn(async () => {
@@ -447,7 +448,8 @@ it("keeps a radio alarm silent until playback and excludes buffering from its ga
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
   try {
     await createRoot(async (dispose) => {
-      const audio = media();
+      let playedMs = 0;
+      const audio = { ...media(), playedMs: () => playedMs };
       let playing!: () => void;
       let waiting!: () => void;
       audio.callbacks = (ready, stalled) => {
@@ -470,19 +472,26 @@ it("keeps a radio alarm silent until playback and excludes buffering from its ga
         expect(audio.volume).toHaveBeenLastCalledWith(0);
         await vi.advanceTimersByTimeAsync(2_000);
         await pending;
+        expect(audio.source).toHaveBeenCalledWith("https://radio.example.org/live.mp3", true);
         expect(audio.volume).toHaveBeenLastCalledWith(0);
-        await vi.advanceTimersByTimeAsync(2_000);
+        // Some streams report playing before the output media clock advances.
+        await vi.advanceTimersByTimeAsync(5_000);
+        expect(audio.volume).toHaveBeenLastCalledWith(0);
+        playedMs = 2_000;
+        await vi.advanceTimersByTimeAsync(25);
         expect(vi.mocked(audio.volume).mock.lastCall?.[0]).toBeCloseTo(0.12);
         waiting();
         await vi.advanceTimersByTimeAsync(12_000);
         expect(vi.mocked(audio.volume).mock.lastCall?.[0]).toBeCloseTo(0.12);
         playing();
-        await vi.advanceTimersByTimeAsync(3_000);
+        playedMs = 5_000;
+        await vi.advanceTimersByTimeAsync(25);
         expect(vi.mocked(audio.volume).mock.lastCall?.[0]).toBeCloseTo(0.3);
         player.sleepGain(0.5);
         expect(vi.mocked(audio.volume).mock.lastCall?.[0]).toBeCloseTo(0.15);
         player.sleepGain(1);
-        await vi.advanceTimersByTimeAsync(5_000);
+        playedMs = 10_000;
+        await vi.advanceTimersByTimeAsync(25);
         expect(audio.volume).toHaveBeenLastCalledWith(0.6);
         expect(player.volume()).toBe(0.6);
       } finally {

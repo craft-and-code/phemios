@@ -209,6 +209,7 @@ it("hands only the final dial choice to the real stream controller after explici
       () => {
         let ready = () => {};
         return {
+          playedMs: () => 0,
           source: () => {},
           volume: () => {},
           release: released,

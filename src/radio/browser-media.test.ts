@@ -25,6 +25,11 @@ function fixture(fails = false) {
       src: "",
       preload: "",
       crossOrigin: null,
+      played: {
+        length: 2,
+        start: (index: number) => (index === 0 ? 40 : 80),
+        end: (index: number) => (index === 0 ? 41 : 82),
+      },
       volume: 0.5,
       muted: false,
       onplaying: null,
@@ -142,3 +147,20 @@ it.each(["native HLS", "CORS retry"])(
     media.release();
   },
 );
+
+it("keeps an alarm stream on direct media even when HLS is hidden behind its URL", async () => {
+  const f = fixture(),
+    factory = vi.fn(() => f.context as unknown as AudioContext),
+    media = browserRadioMedia({ audio: f.factory, context: factory });
+  media.volume(0);
+  media.source("https://radio.example.org/listen", true);
+  await media.play();
+  expect(factory).not.toHaveBeenCalled();
+  expect(f.audios[0]?.crossOrigin).toBeNull();
+  expect(f.mutedAtPlay).toEqual([true]);
+  expect(media.playedMs()).toBe(3000);
+  media.volume(0.15);
+  expect(f.audios[0]?.volume).toBe(0.15);
+  expect(f.audios[0]?.muted).toBe(false);
+  media.release();
+});
