@@ -1,4 +1,4 @@
-import { batch, createMemo, Show } from "solid-js";
+import { batch, createEffect, createMemo, onCleanup, Show } from "solid-js";
 import { useViewSession } from "../navigation/ViewSession";
 import { useLibrary } from "../library/context";
 import { createPersonalSelection } from "../library/personal-selection";
@@ -12,6 +12,9 @@ import { sourceCapabilities } from "../library/album-visibility";
 import { PersonalSortSelect } from "../components/PersonalSortSelect";
 import { PersonalFilters } from "../components/PersonalFilters";
 import { PersonalResults } from "../components/PersonalResults";
+import { Feedback } from "../components/Feedback";
+import { Button } from "../../packages/ui/Button";
+import { PageLoader } from "../components/PageLoader";
 import { CatalogActions } from "../components/CatalogActions";
 import { SelectionCollection } from "../components/SelectionCollection";
 import { StickyHeader } from "../components/StickyHeader";
@@ -22,6 +25,9 @@ import { SourceBadge } from "../components/SourceBadge";
 import { CoverPlay } from "../components/CoverPlay";
 import { Pagination } from "../components/Pagination";
 import { CoverFlow } from "../components/CoverFlow";
+import { PersonalArtwork } from "../components/PersonalArtwork";
+import { createArtistLogoRecovery } from "../library/artist-logo-recovery";
+import type { Album } from "../library/types";
 import { createCoverPosition } from "../visualizer/cover-position";
 /** Route adapters keep their own controls while catalogue, reads and rendering stay shared. */
 export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; query: string }) {
@@ -74,33 +80,87 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
   const flowAvailable = () => !rated && kind() === "albums";
   const flowing = () => flowAvailable() && flow() && !compact() && selection.albums().length > 0;
   const albumIndex = createMemo(
-    () => new Map(library.albums().map((album) => [album.reference, album])),
+    () =>
+      new Map(
+        [...library.albums(), ...selection.albums()].map((album) => [album.reference, album]),
+      ),
   );
+  const missingCount = () => selection.catalogueRows.pending() || !!selection.catalogueRows.error();
+  const catalogueActivity = (group: "artists" | "albums") => {
+    const read = selection.catalogueRows[group];
+    return read.pending() || !!read.error();
+  };
   const trackIndex = createMemo(
     () => new Map(selection.tracks.items().map((track) => [track.reference, track])),
   );
+  const artistIndex = createMemo(
+    () => new Map(selection.artistRows().map((artist) => [artist.reference, artist])),
+  );
+  function imageKind(reference: string) {
+    if (albumIndex().get(reference)?.cover) return "cover";
+    const media = artistIndex().get(reference)?.media;
+    return artistPresentationImage("discography", (kind) => (media?.[kind] ? kind : undefined));
+  }
+  const imageScope = createMemo(() => {
+    const owner = library.session(),
+      snapshot = library.publicSnapshot(library.source());
+    return owner && snapshot?.catalogueOnDemand ? { owner, snapshot } : undefined;
+  });
+  const recovery = createArtistLogoRecovery({
+    enabled: () => !!imageScope(),
+    scope: () => imageScope(),
+    cached: (reference) => {
+      const kind = imageKind(reference);
+      return !kind || !!(library.image(reference, kind) || library.imageError(reference, kind));
+    },
+    load: async (reference) => {
+      const kind = imageKind(reference);
+      if (kind) await library.warmImage(reference, kind);
+    },
+    failed: () => {}, // Artwork failures are displayed through the library cache.
+  });
+  createEffect(() => {
+    imageScope();
+    recovery.refresh();
+  });
+  onCleanup(recovery.dispose);
+  function albumArtwork(album: Album) {
+    return (
+      <PersonalArtwork
+        reference={album.reference}
+        observe={imageScope() ? recovery.visibility : undefined}
+      >
+        <Artwork album={album} />
+      </PersonalArtwork>
+    );
+  }
   function artwork(item: PersonalItem) {
     const release =
       item.kind === "album" ? item.reference : trackIndex().get(item.reference)?.release;
     const album = albumIndex().get(release ?? "");
-    if (album) return <Artwork album={album} />;
+    if (album) return item.kind === "album" ? albumArtwork(album) : <Artwork album={album} />;
     const image = () =>
       item.kind === "artist"
         ? artistPresentationImage("discography", (kind) => library.image(item.reference, kind))
         : undefined;
     return (
-      <div class="artwork real-art" role="img" aria-label={item.title}>
-        <Show
-          when={image()}
-          fallback={
-            <span class="cover-fallback">
-              <Icon name={item.kind === "artist" ? "users" : "playlist"} />
-            </span>
-          }
-        >
-          {(url) => <img src={url()} alt="" loading="lazy" decoding="async" />}
-        </Show>
-      </div>
+      <PersonalArtwork
+        reference={item.reference}
+        observe={item.kind === "artist" && imageScope() ? recovery.visibility : undefined}
+      >
+        <div class="artwork real-art" role="img" aria-label={item.title}>
+          <Show
+            when={image()}
+            fallback={
+              <span class="cover-fallback">
+                <Icon name={item.kind === "artist" ? "users" : "playlist"} />
+              </span>
+            }
+          >
+            {(url) => <img src={url()} alt="" loading="lazy" decoding="async" />}
+          </Show>
+        </div>
+      </PersonalArtwork>
     );
   }
   return (
@@ -114,7 +174,8 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
           kind={kind()}
           onKind={setKind}
           count={
-            selection.includesTracks() && (selection.tracks.pending() || selection.tracks.error())
+            missingCount() ||
+            (selection.includesTracks() && (selection.tracks.pending() || selection.tracks.error()))
               ? undefined
               : selection.count()
           }
@@ -172,6 +233,13 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
       </StickyHeader>
       <AccountNotice />
       <Show when={library.session()}>
+        <Show when={selection.catalogueRows.pending()}>
+          <PageLoader inline />
+        </Show>
+        <Show when={selection.catalogueRows.error()}>
+          <Feedback error persistent message={selection.catalogueRows.error()} />
+          <Button onClick={selection.catalogueRows.retry}>{t("Réessayer")}</Button>
+        </Show>
         <Show when={trackSort.current() === false}>
           <p class="notice">{t("Mettez à jour Aède pour appliquer ce tri aux pistes.")}</p>
         </Show>
@@ -184,6 +252,7 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
               albums={selection.albumItems()}
               artists={selection.artists()}
               tracks={selection.trackItems()}
+              catalogueActivity={catalogueActivity}
               tracksPending={selection.tracks.pending()}
               tracksError={selection.tracks.error()}
               onRetry={() => void selection.tracks.refresh()}
@@ -207,7 +276,12 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
           }
         >
           <div class="personal-albums personal-flow">
-            <CoverFlow albums={selection.albums()} position={position} reverse={reverse()} />
+            <CoverFlow
+              albums={selection.albums()}
+              position={position}
+              reverse={reverse()}
+              albumArtwork={albumArtwork}
+            />
           </div>
         </Show>
       </Show>

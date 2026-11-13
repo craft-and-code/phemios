@@ -13,6 +13,7 @@ export interface Snapshot {
   albums: Album[];
   /** Absent in legacy caches; an empty array means a complete synchronized empty projection. */
   tracks?: CatalogTrack[];
+  catalogueOnDemand?: CatalogueDemand;
   labels?: CachedLabel[];
   server: string;
   accountId: string;
@@ -91,92 +92,155 @@ function relations(value: unknown): NonNullable<Artist["relations"]> {
     };
   });
 }
+export interface CatalogueDemand {
+  artists: number;
+  albums: number;
+  labels: number;
+  tracks: number;
+  revision: string;
+  years?: readonly [number, number];
+}
+export function parseCatalogueDemand(value: unknown): CatalogueDemand {
+  const row = object(value);
+  const count = (key: string) => {
+    const value = row[key];
+    if (
+      typeof value !== "number" ||
+      !Number.isSafeInteger(value) ||
+      value < 0 ||
+      value > 0xffffffff
+    )
+      throw new Error(t("Catalogue Aède invalide."));
+    return value;
+  };
+  if (
+    Object.keys(row).length !== (row.years === undefined ? 5 : 6) ||
+    typeof row.revision !== "string" ||
+    !/^\d{1,20}$/.test(row.revision)
+  )
+    throw new Error(t("Catalogue Aède invalide."));
+  let years: CatalogueDemand["years"];
+  if (row.years !== undefined && row.years !== null) {
+    const range = row.years;
+    if (
+      !Array.isArray(range) ||
+      range.length !== 2 ||
+      !range.every(Number.isInteger) ||
+      range[0] < 1 ||
+      range[1] > 9999 ||
+      range[0] > range[1]
+    )
+      throw new Error(t("Catalogue Aède invalide."));
+    years = [range[0], range[1]];
+  }
+  return {
+    artists: count("artists"),
+    albums: count("albums"),
+    labels: count("labels"),
+    tracks: count("tracks"),
+    revision: row.revision,
+    ...(years ? { years } : {}),
+  };
+}
+export function parseArtist(value: unknown): Artist {
+  const row = object(value);
+  const code =
+    typeof row.country_code === "string" && /^[A-Z]{2}$/.test(row.country_code)
+      ? row.country_code
+      : undefined;
+  const media = object(row.media ?? {});
+  const credit = row.biography_credit ? object(row.biography_credit) : undefined;
+  const artist: Artist = {
+    ...(typeof row.sort_name === "string" ? { sortName: row.sort_name } : {}),
+    reference: string(row.reference),
+    name: string(row.name),
+    genre: string(row.genre),
+    genres: strings(row.genres ?? []),
+    country: code ? (regions.of(code) ?? code) : row.country === null ? null : string(row.country),
+    biography: string(row.biography),
+    artwork: false,
+    releaseRefs: strings(row.release_refs ?? []),
+    searchFields: strings(row.search_fields ?? []),
+    media: {
+      banner: media.banner === true,
+      background: media.background === true,
+      portrait: media.portrait === true,
+      ...(typeof media.logo === "boolean" ? { logo: media.logo } : {}),
+    },
+    relations: relations(row.relations ?? []),
+  };
+  const activity = parseArtistActivity(row.activity);
+  if (activity) artist.activity = activity;
+  if (code) artist.countryCode = code;
+  const origin = object(row.origin ?? {});
+  if (typeof origin.area === "string" && origin.area.trim()) artist.originArea = origin.area.trim();
+  if (credit)
+    artist.biographyCredit = {
+      url: string(credit.url),
+      lang: string(credit.lang),
+      licence: string(credit.licence),
+    };
+  return artist;
+}
+
+export function parseAlbum(value: unknown): Album {
+  const row = object(value);
+  if (
+    row.year !== null &&
+    (!Number.isInteger(row.year) || Number(row.year) < 1 || Number(row.year) > 9999)
+  )
+    throw new Error(t("Année Aède invalide."));
+  if (row.added_at != null && (!Number.isSafeInteger(row.added_at) || Number(row.added_at) < 0))
+    throw new Error(t("Date d’ajout Aède invalide."));
+  if (
+    row.disc_count !== undefined &&
+    (!Number.isSafeInteger(row.disc_count) || Number(row.disc_count) < 0)
+  )
+    throw new Error(t("Champ Aède invalide."));
+  return {
+    ...(row.release_category === undefined
+      ? {}
+      : { releaseCategory: parseReleaseCategory(row.release_category) }),
+    ...(row.disc_count === undefined ? {} : { discCount: Number(row.disc_count) }),
+    ...(row.audio_formats === undefined
+      ? {}
+      : { audioFormats: parseAlbumFormats(row.audio_formats) }),
+    addedAt: row.added_at == null ? null : Number(row.added_at),
+    reference: string(row.reference),
+    artist: row.artist === null ? null : string(row.artist),
+    title: string(row.title),
+    year: row.year as number | null,
+    compilation: row.compilation === true,
+    tags: strings(row.tags),
+    contributors: strings(row.contributors ?? []),
+    ...(row.composers === undefined ? {} : { composers: composerReferences(row.composers) }),
+    cover: row.cover === true,
+    trackCount: Number(row.track_count),
+    searchFields: strings(row.search_fields ?? []),
+  } satisfies Album;
+}
+
 /** Reject malformed snapshots instead of silently hiding entities or inventing origins. */
 export function parseSnapshot(value: unknown): Snapshot {
   const snapshot = object(value);
   if (!Array.isArray(snapshot.artists) || !Array.isArray(snapshot.albums))
     throw new Error(t("Catalogue Aède invalide."));
-  const artists = snapshot.artists.map((value) => {
-    const row = object(value);
-    const code =
-      typeof row.country_code === "string" && /^[A-Z]{2}$/.test(row.country_code)
-        ? row.country_code
-        : undefined;
-    const media = object(row.media ?? {});
-    const credit = row.biography_credit ? object(row.biography_credit) : undefined;
-    const artist: Artist = {
-      ...(typeof row.sort_name === "string" ? { sortName: row.sort_name } : {}),
-      reference: string(row.reference),
-      name: string(row.name),
-      genre: string(row.genre),
-      genres: strings(row.genres ?? []),
-      country: code
-        ? (regions.of(code) ?? code)
-        : row.country === null
-          ? null
-          : string(row.country),
-      biography: string(row.biography),
-      artwork: false,
-      releaseRefs: strings(row.release_refs ?? []),
-      searchFields: strings(row.search_fields ?? []),
-      media: {
-        banner: media.banner === true,
-        background: media.background === true,
-        portrait: media.portrait === true,
-        ...(typeof media.logo === "boolean" ? { logo: media.logo } : {}),
-      },
-      relations: relations(row.relations ?? []),
-    };
-    const activity = parseArtistActivity(row.activity);
-    if (activity) artist.activity = activity;
-    if (code) artist.countryCode = code;
-    const origin = object(row.origin ?? {});
-    if (typeof origin.area === "string" && origin.area.trim())
-      artist.originArea = origin.area.trim();
-    if (credit)
-      artist.biographyCredit = {
-        url: string(credit.url),
-        lang: string(credit.lang),
-        licence: string(credit.licence),
-      };
-    return artist;
-  });
-  const albums = snapshot.albums.map((value) => {
-    const row = object(value);
-    if (
-      row.year !== null &&
-      (!Number.isInteger(row.year) || Number(row.year) < 1 || Number(row.year) > 9999)
-    )
-      throw new Error(t("Année Aède invalide."));
-    if (row.added_at != null && (!Number.isSafeInteger(row.added_at) || Number(row.added_at) < 0))
-      throw new Error(t("Date d’ajout Aède invalide."));
-    if (
-      row.disc_count !== undefined &&
-      (!Number.isSafeInteger(row.disc_count) || Number(row.disc_count) < 0)
-    )
-      throw new Error(t("Champ Aède invalide."));
-    return {
-      ...(row.release_category === undefined
-        ? {}
-        : { releaseCategory: parseReleaseCategory(row.release_category) }),
-      ...(row.disc_count === undefined ? {} : { discCount: Number(row.disc_count) }),
-      ...(row.audio_formats === undefined
-        ? {}
-        : { audioFormats: parseAlbumFormats(row.audio_formats) }),
-      addedAt: row.added_at == null ? null : Number(row.added_at),
-      reference: string(row.reference),
-      artist: row.artist === null ? null : string(row.artist),
-      title: string(row.title),
-      year: row.year as number | null,
-      compilation: row.compilation === true,
-      tags: strings(row.tags),
-      contributors: strings(row.contributors ?? []),
-      ...(row.composers === undefined ? {} : { composers: composerReferences(row.composers) }),
-      cover: row.cover === true,
-      trackCount: Number(row.track_count),
-      searchFields: strings(row.search_fields ?? []),
-    } satisfies Album;
-  });
+  const artists = snapshot.artists.map(parseArtist),
+    albums = snapshot.albums.map(parseAlbum);
+  const catalogueOnDemand =
+    snapshot.catalogueOnDemand === undefined
+      ? undefined
+      : parseCatalogueDemand(snapshot.catalogueOnDemand);
+  if (
+    catalogueOnDemand &&
+    (artists.length ||
+      albums.length ||
+      snapshot.labels !== undefined ||
+      snapshot.tracksOnDemand !== true ||
+      !Number.isSafeInteger(snapshot.scannedAt) ||
+      Number(snapshot.scannedAt) < 0)
+  )
+    throw new Error(t("Catalogue Aède invalide."));
   const tracks =
     snapshot.tracks === undefined
       ? undefined
@@ -223,6 +287,7 @@ export function parseSnapshot(value: unknown): Snapshot {
     artists,
     albums,
     ...(tracks ? { tracks } : {}),
+    ...(catalogueOnDemand ? { catalogueOnDemand } : {}),
     ...(labels ? { labels } : {}),
     server: string(snapshot.server),
     accountId: string(snapshot.accountId),

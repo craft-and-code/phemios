@@ -26,6 +26,7 @@ import { createQueueLyrics } from "./queue-lyrics-controller";
 import { createCatalogWatch } from "./catalog-watch";
 import { createCatalogBootstrap } from "./catalog-bootstrap";
 import { annotateAlbum } from "./album-annotation";
+import { annotateArtist } from "./artist-annotation";
 import { createAnnotationLoader, parseAnnotation } from "./annotation-loading";
 import { createSavedSettings } from "./saved-settings";
 import { createTagPreferences } from "./tag-preferences";
@@ -597,21 +598,9 @@ export function LibraryProvider(props: ParentProps) {
     resident = new Map<string, HTMLImageElement>();
   let generation = 0;
   const artists = createMemo(() =>
-    (snapshot()?.artists ?? (demo ? demoArtists : [])).map((artist) => {
-      const personal = annotations[artist.reference];
-      return personal
-        ? {
-            ...artist,
-            searchFields: [
-              ...(artist.searchFields ?? []),
-              ...personal.tags,
-              personal.note ?? "",
-              personal.rating ? String(personal.rating) : "",
-              personal.loved ? "favori" : "",
-            ],
-          }
-        : artist;
-    }),
+    (snapshot()?.artists ?? (demo ? demoArtists : [])).map((artist) =>
+      annotateArtist(artist, annotations[artist.reference]),
+    ),
   );
   const albums = createMemo(() =>
     (snapshot()?.albums ?? (demo ? demoAlbums : [])).map((album) =>

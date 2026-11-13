@@ -14,6 +14,7 @@ export interface PersonalResultsProps {
   albums: readonly PersonalItem[];
   tracks: readonly PersonalItem[];
   artists: readonly PersonalItem[];
+  catalogueActivity?: (group: "artists" | "albums") => boolean;
   tracksPending: boolean;
   tracksError: string;
   onRetry: () => void;
@@ -28,7 +29,7 @@ export function PersonalResults(props: PersonalResultsProps) {
   // Stable group identities preserve existing cards and keyboard focus during track replies.
   const sections = [
     {
-      kind: "artists",
+      kind: "artists" as const,
       get title() {
         return t("Artistes");
       },
@@ -42,7 +43,7 @@ export function PersonalResults(props: PersonalResultsProps) {
       },
     },
     {
-      kind: "albums",
+      kind: "albums" as const,
       get title() {
         return t("Albums");
       },
@@ -56,7 +57,7 @@ export function PersonalResults(props: PersonalResultsProps) {
       },
     },
     {
-      kind: "tracks",
+      kind: "tracks" as const,
       get title() {
         return t("Titres");
       },
@@ -71,8 +72,9 @@ export function PersonalResults(props: PersonalResultsProps) {
     },
   ];
   const trackActivity = () => props.tracksPending || !!props.tracksError;
-  const any = () =>
-    props.albums.length || props.tracks.length || props.artists.length || trackActivity();
+  const activity = (kind: "albums" | "artists" | "tracks") =>
+    kind === "tracks" ? trackActivity() : props.catalogueActivity?.(kind);
+  const any = () => sections.some((section) => section.items.length || activity(section.kind));
   return (
     <>
       <Show
@@ -89,8 +91,7 @@ export function PersonalResults(props: PersonalResultsProps) {
           each={sections.filter(
             (section) =>
               props.kind === section.kind ||
-              (props.kind === "all" &&
-                (section.items.length || (section.kind === "tracks" && trackActivity()))),
+              (props.kind === "all" && (section.items.length || activity(section.kind))),
           )}
         >
           {(section) => (
@@ -111,7 +112,7 @@ export function PersonalResults(props: PersonalResultsProps) {
                 <Feedback error message={props.tracksError} durationMs={0} />
                 <Button onClick={props.onRetry}>{t("Réessayer")}</Button>
               </Show>
-              <Show when={section.kind !== "tracks" || !trackActivity()}>
+              <Show when={!activity(section.kind)}>
                 <Show
                   when={section.items.length}
                   fallback={

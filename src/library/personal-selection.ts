@@ -2,7 +2,7 @@ import { albumFormatLabel } from "./album-format";
 import { createMemo, type Accessor } from "solid-js";
 import { t } from "../i18n";
 import type { Album, Artist } from "./types";
-import type { AccountSession, Annotation } from "./server";
+import type { AccountSession, Annotation, Snapshot } from "./server";
 import type { TrackSource } from "./combined-tracks";
 import { referenceSource, type SourceId } from "./sources";
 import { ratedAlbums, ratedArtists, ratedTrackExpression, albumRating } from "./rated";
@@ -11,7 +11,10 @@ import { searchAlbum, searchArtist } from "./filtering";
 import { personalTrackOrder, sortedPersonalRows, type PersonalSortMode } from "./personal-sort";
 import { createPersonalTracks, type PersonalTrackScope } from "./personal-tracks";
 import type { PersonalItem, PersonalKind, PersonalSelectionMode } from "./personal-items";
-/** Only resident catalogue data and the exact current login enter a personal selection. */
+import { createPersonalCatalogue } from "./personal-catalogue";
+import { annotateAlbum } from "./album-annotation";
+import { annotateArtist } from "./artist-annotation";
+/** Personal results follow the catalogue and annotations of the exact current login. */
 export interface PersonalSelectionSource {
   albums: Accessor<readonly Album[]>;
   artists: Accessor<readonly Artist[]>;
@@ -19,6 +22,7 @@ export interface PersonalSelectionSource {
   source: Accessor<SourceId>;
   session: Accessor<AccountSession | undefined>;
   trackSources: Accessor<readonly TrackSource[]>;
+  publicSnapshot?: (source: SourceId) => Snapshot | undefined;
 }
 /** Aède owns query semantics; both views share scoping, page admission and presentation metadata. */
 export function createPersonalSelection(
@@ -49,13 +53,29 @@ export function createPersonalSelection(
       (row) => row.title,
       (row) => library.annotations[row.reference]?.created_at,
     );
+  const catalogueRows = createPersonalCatalogue(library, { rated, kind, minimum, maximum });
+  const artistRows = createMemo(() =>
+    catalogueRows.active()
+      ? (catalogueRows.artists.current() ?? []).map((row) =>
+          annotateArtist(row, library.annotations[row.reference]),
+        )
+      : library.artists(),
+  );
+  const albumRows = createMemo(() =>
+    catalogueRows.active()
+      ? (catalogueRows.albums.current() ?? []).map((row) =>
+          annotateAlbum(row, library.annotations[row.reference]),
+        )
+      : library.albums(),
+  );
   const artistIndex = createMemo(
-    () => new Map(library.artists().map((artist) => [artist.reference, artist])),
+    () =>
+      new Map(
+        (catalogueRows.active() ? [] : artistRows()).map((artist) => [artist.reference, artist]),
+      ),
   );
   const matchedAlbums = createMemo(() => {
-    const source = library
-      .albums()
-      .filter((row) => referenceSource(row.reference) === library.source());
+    const source = albumRows().filter((row) => referenceSource(row.reference) === library.source());
     return (
       rated
         ? ratedAlbums(source, library.annotations, minimum(), maximum())
@@ -74,9 +94,9 @@ export function createPersonalSelection(
     })),
   );
   const artistCards = createMemo<PersonalItem[]>(() => {
-    const source = library
-      .artists()
-      .filter((row) => referenceSource(row.reference) === library.source());
+    const source = artistRows().filter(
+      (row) => referenceSource(row.reference) === library.source(),
+    );
     return (
       rated
         ? ratedArtists(source, library.annotations, minimum(), maximum())
@@ -150,5 +170,16 @@ export function createPersonalSelection(
         : kind() === "albums"
           ? albums().length
           : tracks.total();
-  return { albums, albumItems, artists, tracks, trackItems, count, includesTracks, expression };
+  return {
+    albums,
+    albumItems,
+    artists,
+    tracks,
+    trackItems,
+    count,
+    includesTracks,
+    expression,
+    catalogueRows,
+    artistRows,
+  };
 }
