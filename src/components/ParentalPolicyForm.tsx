@@ -41,6 +41,7 @@ export function ParentalPolicyForm(props: {
   }
   return (
     <form
+      method="post"
       class="parental-policy"
       onSubmit={(event) => {
         event.preventDefault();

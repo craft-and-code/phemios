@@ -16,15 +16,19 @@ export function JamBaseSettingsView(props: {
     <section class="jambase-settings">
       <h3>JamBase · {props.status?.ready ? t("configurée") : t("absente")}</h3>
       <form
+        method="post"
+        aria-label={t("Clé API JamBase")}
         onSubmit={(event) => {
           event.preventDefault();
-          props.onSave(false);
+          if (props.native && !props.busy && props.key.trim()) props.onSave(false);
         }}
       >
         <label>
           {t("Clé API JamBase")}
           <input
+            name="jambase-key"
             type="password"
+            required
             autocomplete="off"
             value={props.key}
             disabled={props.busy}
@@ -32,12 +36,7 @@ export function JamBaseSettingsView(props: {
           />
         </label>
         <div class="settings-actions">
-          <ActionButton
-            type="submit"
-            icon="check"
-            busy={props.busy}
-            disabled={!props.native || !props.key.trim()}
-          >
+          <ActionButton type="submit" icon="check" busy={props.busy} disabled={!props.native}>
             {t("Enregistrer")}
           </ActionButton>
           <ActionButton

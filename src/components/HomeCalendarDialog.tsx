@@ -59,8 +59,11 @@ export function HomeCalendarDialog(props: {
           </For>
         </ul>
         <form
+          method="post"
+          aria-label={t("Ajouter le calendrier")}
           onSubmit={(event) => {
             event.preventDefault();
+            if (props.busy || !props.canEdit || !name().trim() || !url().trim()) return;
             const link = url(),
               label = name();
             setUrl("");
@@ -70,6 +73,8 @@ export function HomeCalendarDialog(props: {
           <label>
             {t("Nom du calendrier")}
             <input
+              name="calendarName"
+              required
               value={name()}
               maxlength={120}
               disabled={props.busy || !props.canEdit}
@@ -79,6 +84,8 @@ export function HomeCalendarDialog(props: {
           <label>
             {t("Lien d’abonnement ICS")}
             <input
+              name="calendarUrl"
+              required
               type="password"
               autocomplete="off"
               spellcheck={false}
@@ -92,10 +99,7 @@ export function HomeCalendarDialog(props: {
             <p role="alert">{props.error}</p>
           </Show>
           <div class="confirmation-actions">
-            <Button
-              type="submit"
-              disabled={props.busy || !props.canEdit || !name().trim() || !url().trim()}
-            >
+            <Button type="submit" disabled={props.busy || !props.canEdit}>
               {t("Ajouter le calendrier")}
             </Button>
             <Button class="quiet" onClick={props.onClose}>

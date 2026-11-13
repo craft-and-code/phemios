@@ -21,7 +21,7 @@ const meta = {
     onOpen: () => {},
     onPlay: () => {},
     onAvatarFile: () => {},
-    onAvatarUrl: () => {},
+    onAvatarUrl: () => true,
     onAvatarClear: () => {},
     onWeatherConfigure: () => {},
     onWeatherLocate: () => {},
@@ -45,7 +45,10 @@ const meta = {
           onOpen={(item) => setIntent(`open:${item.id}`)}
           onPlay={(item) => setIntent(`play:${item.id}`)}
           onAvatarFile={(file) => setIntent(`file:${file.name}`)}
-          onAvatarUrl={(url) => setIntent(`url:${url}`)}
+          onAvatarUrl={(url) => {
+            setIntent(`url:${url}`);
+            return true;
+          }}
           onAvatarClear={() => setIntent("clear")}
           onWeatherConfigure={() => setIntent("weather")}
           onWeatherLocate={() => setIntent("locate")}
@@ -246,10 +249,14 @@ export const AvatarIntent: Story = {
     expect(
       canvasElement.querySelector(".home-widget-profile")!.getBoundingClientRect().height,
     ).toBe(initial);
-    await userEvent.type(
-      body.getByRole("textbox", { name: "Adresse de l’image" }),
-      "https://images.example/avatar.png",
-    );
+    const address = body.getByRole("textbox", { name: "Adresse de l’image" });
+    await userEvent.type(address, "http://images.example/avatar.png");
+    await userEvent.click(body.getByRole("button", { name: "Utiliser cette image" }));
+    expect(dialog).toHaveAttribute("open");
+    expect(address).toBeInvalid();
+    expect(address).toHaveFocus();
+    await userEvent.clear(address);
+    await userEvent.type(address, "https://images.example/avatar.png");
     await userEvent.click(body.getByRole("button", { name: "Utiliser cette image" }));
     expect(c.getByLabelText("Action demandée")).toHaveTextContent(
       "url:https://images.example/avatar.png",

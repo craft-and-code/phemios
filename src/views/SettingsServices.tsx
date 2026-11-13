@@ -148,6 +148,7 @@ export function SettingsServices() {
       </p>
       <form
         method="post"
+        aria-label={t("Enregistrer les clés communes")}
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -171,6 +172,7 @@ export function SettingsServices() {
           </div>
           <input
             id="fanart-key"
+            name="fanart-key"
             type="password"
             autocomplete="off"
             value={fanart()}
@@ -195,6 +197,7 @@ export function SettingsServices() {
           </div>
           <input
             id="acoustid-key"
+            name="acoustid-key"
             type="password"
             autocomplete="off"
             value={acoustid()}

@@ -24,13 +24,15 @@ export function CollectionEditView(props: {
       <div class="collection-editor-body">
         <form
           id={formId}
+          method="post"
+          aria-labelledby={`${formId}-heading`}
           onSubmit={(event) => {
             event.preventDefault();
             props.onSave();
           }}
         >
           <div class="section-heading">
-            <h3>{t("Modifier la collection")}</h3>
+            <h3 id={`${formId}-heading`}>{t("Modifier la collection")}</h3>
             <button
               type="button"
               class="icon-button quiet"
@@ -45,6 +47,7 @@ export function CollectionEditView(props: {
           <label>
             {t("Nom de la collection")}
             <input
+              name="name"
               required
               maxlength="256"
               value={props.name}
@@ -56,6 +59,7 @@ export function CollectionEditView(props: {
             <label>
               {t("Règle Aède")}
               <textarea
+                name="expression"
                 required
                 rows="4"
                 value={props.expression}

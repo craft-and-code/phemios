@@ -115,6 +115,8 @@ export function CreditEditorView(props: {
             </Show>
             <form
               class="library-tools-form"
+              method="post"
+              aria-label={t("Corriger les crédits")}
               onSubmit={(event) => {
                 event.preventDefault();
                 props.onAdd();

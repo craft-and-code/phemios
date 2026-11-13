@@ -102,6 +102,7 @@ export function ConnectionPanel() {
               aria-label={t("Connexion Aède")}
               onSubmit={async (event) => {
                 event.preventDefault();
+                if (library.busy() || importing() || disconnecting() || library.demo) return;
                 const secret = password();
                 setPassword("");
                 await library.connect(
@@ -144,6 +145,8 @@ export function ConnectionPanel() {
                   required
                   name="server"
                   type="url"
+                  autocomplete="url"
+                  spellcheck={false}
                   value={server()}
                   onInput={(event) => {
                     setServer(event.currentTarget.value);
@@ -157,6 +160,9 @@ export function ConnectionPanel() {
                   required
                   name="username"
                   autocomplete="username"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck={false}
                   value={username()}
                   onInput={(event) => setUsername(event.currentTarget.value)}
                 />
@@ -165,7 +171,9 @@ export function ConnectionPanel() {
                 {t("Mot de passe")}{" "}
                 <input
                   required
+                  name="password"
                   type="password"
+                  enterkeyhint="go"
                   autocomplete="current-password"
                   value={password()}
                   onInput={(event) => setPassword(event.currentTarget.value)}
@@ -174,7 +182,7 @@ export function ConnectionPanel() {
               <button
                 type="submit"
                 class="primary"
-                disabled={library.busy() || library.demo || disconnecting()}
+                disabled={library.busy() || library.demo || importing() || disconnecting()}
               >
                 {library.busy() ? t("Connexion et synchronisation…") : t("Se connecter")}
               </button>

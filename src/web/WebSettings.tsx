@@ -88,8 +88,10 @@ export function WebSettings() {
               <form
                 method="post"
                 class="web-login"
+                aria-label={t("Connexion à votre serveur Aède")}
                 onSubmit={async (event) => {
                   event.preventDefault();
+                  if (busy() || library.busy()) return;
                   setBusy(true);
                   try {
                     await library.connect(location.origin, username(), password());
@@ -106,6 +108,10 @@ export function WebSettings() {
                 <label>
                   {t("Identifiant")}
                   <input
+                    name="username"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck={false}
                     value={username()}
                     onInput={(event) => setUsername(event.currentTarget.value)}
                     autocomplete="username"
@@ -115,7 +121,9 @@ export function WebSettings() {
                 <label>
                   {t("Mot de passe")}
                   <input
+                    name="password"
                     type="password"
+                    enterkeyhint="go"
                     value={password()}
                     onInput={(event) => setPassword(event.currentTarget.value)}
                     autocomplete="current-password"
@@ -123,9 +131,10 @@ export function WebSettings() {
                   />
                 </label>
                 <ActionButton
+                  type="submit"
                   icon="users"
                   busy={busy()}
-                  disabled={busy() || library.busy() || !username().trim() || !password()}
+                  disabled={busy() || library.busy()}
                 >
                   {t("Se connecter")}
                 </ActionButton>

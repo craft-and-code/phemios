@@ -129,6 +129,7 @@ export function AlarmDialog(props: {
         </p>
         <form
           id={form}
+          method="post"
           aria-labelledby={heading}
           novalidate
           onSubmit={async (event) => {

@@ -129,7 +129,7 @@ export interface HomeDashboardProps {
   onOpen: (item: HomeMediaItem) => void;
   onPlay?: ((item: HomeMediaItem) => void) | undefined;
   onAvatarFile: (file: File) => void;
-  onAvatarUrl: (url: string) => void;
+  onAvatarUrl: (url: string) => boolean;
   onAvatarClear: () => void;
   onWeatherConfigure: () => void;
   weatherLocating?: boolean | undefined;

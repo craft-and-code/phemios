@@ -8,13 +8,15 @@ import type { HomeDashboardProps } from "./types";
 import { ResourceView } from "./ResourceView";
 import { MediaList } from "./MediaList";
 import { dailyHomeQuote } from "./quotes";
-import { homeAvatarMaximumMiB } from "../../home/settings";
+import { homeAvatarMaximumMiB, homeAvatarUrl } from "../../home/settings";
+import { errorMessage } from "../../library/aede-availability";
 /** Picking an avatar is an explicit host intent; this editor never fetches a typed URL or saves data. */
 export function ProfileWidget(props: { host: HomeDashboardProps }) {
   const [editing, setEditing] = createSignal(false),
     [url, setUrl] = createSignal("");
   const quote = createMemo(() => dailyHomeQuote(props.host.clockNow ?? Date.now()));
   let chooser!: HTMLInputElement,
+    urlField!: HTMLInputElement,
     trigger!: HTMLButtonElement,
     fileOwner: unknown,
     editorOwner: unknown,
@@ -169,26 +171,39 @@ export function ProfileWidget(props: { host: HomeDashboardProps }) {
             )}
           </p>
           <form
+            method="post"
+            aria-label={t("Adresse de l’image")}
             onSubmit={(event) => {
               event.preventDefault();
               if (url().trim() && editorOwner === props.host.identity && !props.host.busy) {
-                props.host.onAvatarUrl(url().trim());
-                close();
+                try {
+                  if (props.host.onAvatarUrl(homeAvatarUrl(url().trim()))) close();
+                } catch (failure) {
+                  urlField.setCustomValidity(errorMessage(failure));
+                  urlField.reportValidity();
+                }
               }
             }}
           >
             <label>
               {t("Adresse de l’image")}
               <input
+                ref={(element) => {
+                  urlField = element;
+                }}
+                name="avatarUrl"
                 type="url"
                 required
                 value={url()}
                 placeholder="https://…"
                 disabled={props.host.busy}
-                onInput={(event) => setUrl(event.currentTarget.value)}
+                onInput={(event) => {
+                  event.currentTarget.setCustomValidity("");
+                  setUrl(event.currentTarget.value);
+                }}
               />
             </label>
-            <Button type="submit" disabled={props.host.busy || !url().trim()}>
+            <Button type="submit" disabled={props.host.busy}>
               {t("Utiliser cette image")}
             </Button>
           </form>

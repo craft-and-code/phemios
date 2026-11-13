@@ -273,6 +273,8 @@ export function PersonalPage(props: {
           <form
             id="collection-editor"
             class="collection-form"
+            method="post"
+            aria-label={t("Créer une collection")}
             onSubmit={(event) => {
               event.preventDefault();
               void save();
@@ -326,6 +328,7 @@ export function PersonalPage(props: {
             </Show>
             <div class="annotation-edit-actions">
               <button
+                type="submit"
                 class="primary"
                 disabled={
                   !library.session() || library.session()?.account.role === "auditor" || saving()

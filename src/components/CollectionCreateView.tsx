@@ -26,6 +26,8 @@ export function CollectionCreateView(props: {
   return (
     <form
       class="collection-create-form"
+      method="post"
+      aria-label={t("Créer une collection")}
       onSubmit={(event) => {
         event.preventDefault();
         props.onSave();
@@ -50,6 +52,7 @@ export function CollectionCreateView(props: {
         {t("Nom")}
         <input
           autofocus
+          name="name"
           required
           maxlength="128"
           value={props.name}

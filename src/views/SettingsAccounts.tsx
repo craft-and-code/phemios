@@ -162,11 +162,14 @@ export function SettingsAccounts() {
                     <summary>{t("Modifier ce compte")}</summary>
                     <form
                       method="post"
+                      aria-label={t("Modifier ce compte")}
                       onSubmit={(e) => {
                         e.preventDefault();
+                        if (busy()) return;
                         const form = new FormData(e.currentTarget);
                         const newName = String(form.get("username") ?? "");
                         const secret = String(form.get("password") ?? "");
+                        if (!newName.trim() && !secret) return;
                         e.currentTarget.reset();
                         void patch(account, {
                           ...(newName ? { username: newName } : {}),
@@ -176,7 +179,13 @@ export function SettingsAccounts() {
                     >
                       <label>
                         {t("Nom d’utilisateur")}{" "}
-                        <input name="username" placeholder={account.username} />
+                        <input
+                          name="username"
+                          autocapitalize="none"
+                          autocorrect="off"
+                          spellcheck={false}
+                          placeholder={account.username}
+                        />
                       </label>
                       <label>
                         {t("Nouveau mot de passe")}{" "}
@@ -195,8 +204,10 @@ export function SettingsAccounts() {
         <form
           method="post"
           class="account-form"
+          aria-labelledby="create-aede-account"
           onSubmit={(e) => {
             e.preventDefault();
+            if (busy()) return;
             const secret = password();
             setPassword("");
             void perform(() =>
@@ -210,11 +221,15 @@ export function SettingsAccounts() {
             );
           }}
         >
-          <h3>{t("Créer un compte")}</h3>
+          <h3 id="create-aede-account">{t("Créer un compte")}</h3>
           <label>
             {t("Nom d’utilisateur")}{" "}
             <input
               required
+              name="username"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck={false}
               value={username()}
               onInput={(e) => setUsername(e.currentTarget.value)}
             />
@@ -225,6 +240,7 @@ export function SettingsAccounts() {
               required
               type="password"
               autocomplete="new-password"
+              name="password"
               value={password()}
               onInput={(e) => setPassword(e.currentTarget.value)}
             />
@@ -253,8 +269,10 @@ export function SettingsAccounts() {
         <form
           method="post"
           class="account-form"
+          aria-labelledby="change-aede-password"
           onSubmit={(e) => {
             e.preventDefault();
+            if (busy()) return;
             const body = { current_password: currentPassword(), new_password: newPassword() };
             setCurrentPassword("");
             setNewPassword("");
@@ -268,13 +286,14 @@ export function SettingsAccounts() {
             );
           }}
         >
-          <h3>{t("Changer mon mot de passe")}</h3>
+          <h3 id="change-aede-password">{t("Changer mon mot de passe")}</h3>
           <label>
             {t("Mot de passe actuel")}{" "}
             <input
               required
               type="password"
               autocomplete="current-password"
+              name="current-password"
               value={currentPassword()}
               onInput={(e) => setCurrentPassword(e.currentTarget.value)}
             />
@@ -285,6 +304,7 @@ export function SettingsAccounts() {
               required
               type="password"
               autocomplete="new-password"
+              name="new-password"
               value={newPassword()}
               onInput={(e) => setNewPassword(e.currentTarget.value)}
             />

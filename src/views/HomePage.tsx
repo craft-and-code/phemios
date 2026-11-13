@@ -421,9 +421,7 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
         onOpen={media.open}
         onPlay={media.play}
         onAvatarFile={(file) => void profile.avatar(file)}
-        onAvatarUrl={(avatarUrl) => {
-          profile.update((value) => ({ ...value, avatarUrl }));
-        }}
+        onAvatarUrl={(avatarUrl) => profile.update((value) => ({ ...value, avatarUrl }))}
         onAvatarClear={() => {
           profile.update((value) => {
             const next = { ...value };
