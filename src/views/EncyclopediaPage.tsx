@@ -2,7 +2,8 @@ import { useViewSession } from "../navigation/ViewSession";
 import { StickyHeader } from "../components/StickyHeader";
 import { Icon } from "../components/Icon";
 import { ReferenceCategories } from "../encyclopedia/ReferenceCategories";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { ReferenceGrid } from "../encyclopedia/ReferenceGrid";
+import { createMemo, createSignal, Show } from "solid-js";
 import { t, locale } from "../i18n";
 import { encyclopediaRows } from "../encyclopedia/catalog";
 import { WikipediaPanel } from "../encyclopedia/WikipediaPanel";
@@ -72,19 +73,7 @@ export function EncyclopediaPage(props: { query: string }) {
                 <EmptyState icon="book">{t("Aucun article dans cette sélection.")}</EmptyState>
               }
             >
-              <div class="encyclopedia-grid">
-                <For each={rows()}>
-                  {(row) => (
-                    <article class="settings-card">
-                      <h2>{row.title[locale()]}</h2>
-                      <p>{row.body[locale()]}</p>
-                      <a href={row.source.url} target="_blank" rel="noreferrer">
-                        {row.source.title}
-                      </a>
-                    </article>
-                  )}
-                </For>
-              </div>
+              <ReferenceGrid rows={rows()} />
             </Show>
           </div>
         </div>
