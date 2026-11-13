@@ -8,7 +8,6 @@ import { useViewSession } from "../navigation/ViewSession";
 import { Feedback } from "../components/Feedback";
 import { Pagination } from "../components/Pagination";
 import { RefreshButton } from "../components/RefreshButton";
-import { StickyHeader } from "../components/StickyHeader";
 import { AccountNotice } from "../components/AccountNotice";
 import { EmptyState } from "../components/EmptyState";
 import { t } from "../i18n";
@@ -16,7 +15,7 @@ import { createSignal, For, Show } from "solid-js";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
-import { issueLabels, parseDoctor, severityLabels } from "../library/doctor";
+import { doctorIssueAdvice, issueLabels, parseDoctor, severityLabels } from "../library/doctor";
 import { numberLabel } from "../library/statistics";
 /** Read the existing Aède Doctor contract with severity filters and bounded pagination. */
 export function DoctorPage(props: {
@@ -54,7 +53,10 @@ export function DoctorPage(props: {
       ),
   );
   return (
-    <section class="page result-page doctor-page" classList={{ "doctor-index": !props.report }}>
+    <section
+      class="page result-page doctor-page"
+      classList={{ "doctor-index": !props.report, "doctor-report": !!props.report }}
+    >
       <Show when={props.report} fallback={<DoctorOverview />}>
         {(reportName) => (
           <header class="doctor-report-heading">
@@ -62,7 +64,7 @@ export function DoctorPage(props: {
               <Icon name="back" />
               {t("Retour au diagnostic")}
             </a>
-            <h1>
+            <h1 class="page-title">
               {t(
                 reportName() === "reattachments"
                   ? "Données à réassocier"
@@ -99,8 +101,8 @@ export function DoctorPage(props: {
         </Show>
       </Show>
       <Show when={props.report === "health"}>
-        <StickyHeader visible={!!library.session()}>
-          <div class="doctor-toolbar">
+        <Show when={library.session()}>
+          <header class="sticky-header doctor-report-toolbar">
             <div class="choices" aria-label={t("Sévérité des diagnostics")}>
               <button
                 aria-pressed={!severity()}
@@ -133,8 +135,8 @@ export function DoctorPage(props: {
               onCancel={report.cancel}
               onRefresh={report.refetch}
             />
-          </div>
-        </StickyHeader>
+          </header>
+        </Show>
         <AccountNotice />
         <Show when={!library.session()}>
           <EmptyState icon="doctor">{t("Aucun diagnostic dans cette sélection.")}</EmptyState>
@@ -150,10 +152,10 @@ export function DoctorPage(props: {
         <Show when={report.current()}>
           {(ready) => (
             <>
-              <div class="doctor-summary">
+              <div class="doctor-report-metrics">
                 <For each={["error", "warning", "info"] as const}>
                   {(value) => (
-                    <div class={`doctor-count ${value}`}>
+                    <div class={`doctor-report-card doctor-count ${value}`}>
                       <strong>{numberLabel(ready().summary[value])}</strong>
                       <span>{t(severityLabels[value])}</span>
                     </div>
@@ -174,13 +176,25 @@ export function DoctorPage(props: {
                   </EmptyState>
                 }
               >
-                <ul class="doctor-issues">
+                <ul class="doctor-issues doctor-report-stack">
                   <For each={ready().items}>
                     {(issue) => (
-                      <li class={issue.severity}>
+                      <li class={`doctor-report-card ${issue.severity}`}>
                         <span class="doctor-severity">{t(severityLabels[issue.severity])}</span>
-                        <h2>{t(issueLabels[issue.type] ?? issue.label)}</h2>
-                        <p>{issue.detail}</p>
+                        <h2>
+                          {t(
+                            Object.hasOwn(issueLabels, issue.type)
+                              ? issueLabels[issue.type]!
+                              : "Diagnostic de la bibliothèque",
+                          )}
+                        </h2>
+                        <p>{doctorIssueAdvice(issue)}</p>
+                        <Show when={doctorIssueAdvice(issue) !== issue.detail && issue.detail}>
+                          <details class="catalogue-relation doctor-technical-detail">
+                            <summary>{t("Détail technique fourni par Aède")}</summary>
+                            <p lang="en">{issue.detail}</p>
+                          </details>
+                        </Show>
                         <Show when={issue.file_count}>
                           <details>
                             <summary>

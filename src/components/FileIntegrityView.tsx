@@ -1,4 +1,4 @@
-import { For, Show, type JSX } from "solid-js";
+import { createRenderEffect, For, Show, type JSX } from "solid-js";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { ActionButton } from "./ActionButton";
 import { ChoiceSelect } from "./ChoiceSelect";
@@ -81,13 +81,13 @@ export function FileIntegrityView(props: {
   onOffset: (n: number) => void;
 }) {
   return (
-    <div class="file-integrity">
+    <div class="doctor-report-stack file-integrity">
       <p class="muted">
         {t(
-          "La première mesure crée une référence, sans prouver que le fichier est sain. Les contrôles suivants relisent les fichiers et comparent leurs empreintes. Une différence ne remplace jamais la référence.",
+          "Aède calcule une empreinte SHA-256 de chaque fichier et conserve la première comme référence. Cette première mesure ne permet pas de savoir si le fichier était déjà abîmé.",
         )}
       </p>
-      <div class="file-integrity-toolbar">
+      <div class="doctor-report-toolbar file-integrity-toolbar">
         <ActionButton
           icon="integrity"
           disabled={props.busy || !props.page?.library_total}
@@ -114,6 +114,11 @@ export function FileIntegrityView(props: {
         </Show>
         {props.refresh}
       </div>
+      <p class="muted">
+        {t(
+          "Créer les références manquantes saute les fichiers déjà référencés. Vérifier tous les fichiers relit chaque fichier, compare son empreinte à la référence ou crée celle qui manque. Une différence ne remplace jamais la référence.",
+        )}
+      </p>
       <CheckboxRow
         checked={props.audio}
         disabled={props.busy}
@@ -122,35 +127,35 @@ export function FileIntegrityView(props: {
         {t("Comparer aussi l’audio PCM original — FLAC/WAV entiers, 16/24/32 bits, mono/stéréo")}
       </CheckboxRow>
       <Show when={props.running || props.progress}>
-        <Show when={!props.progress}>
-          <div class="file-integrity-progress" role="status">
-            <span>{t("Contrôle en attente…")}</span>
-            <ActionButton icon="stop" onClick={props.onCancel}>
-              {t("Arrêter")}
-            </ActionButton>
-          </div>
-        </Show>
-        <Show when={props.progress}>
-          {(p) => (
-            <div class="file-integrity-progress" role="status">
-              <progress value={p().done} max={Math.max(1, p().total)} />
-              <span>
-                {p().done} / {p().total}
-              </span>
-              <ActionButton icon="stop" onClick={props.onCancel}>
-                {t("Arrêter")}
-              </ActionButton>
-            </div>
-          )}
-        </Show>
+        <div class="doctor-report-toolbar file-integrity-progress">
+          <progress
+            aria-label={t("Progression du contrôle des fichiers")}
+            ref={(bar) =>
+              createRenderEffect(() => {
+                const progress = props.progress;
+                if (progress) bar.value = progress.done;
+                else bar.removeAttribute("value");
+              })
+            }
+            max={Math.max(1, props.progress?.total ?? 1)}
+          />
+          <span role="status">
+            {props.progress
+              ? `${props.progress.done} / ${props.progress.total}`
+              : t("Contrôle en attente…")}
+          </span>
+          <ActionButton icon="stop" onClick={props.onCancel}>
+            {t("Arrêter")}
+          </ActionButton>
+        </div>
       </Show>
       <Show when={props.page}>
         {(page) => (
           <>
-            <dl class="file-integrity-counts">
+            <dl class="doctor-report-metrics file-integrity-counts">
               <For each={Object.entries(page().counts)}>
                 {([key, n]) => (
-                  <div>
+                  <div class="doctor-report-card">
                     <dt>{t(integrityLabels[key as keyof typeof integrityLabels])}</dt>
                     <dd>{n}</dd>
                   </div>
@@ -216,13 +221,13 @@ export function DuplicateFilesView(props: {
   onOffset: (n: number) => void;
 }) {
   return (
-    <div class="file-integrity">
+    <div class="doctor-report-stack file-integrity">
       <p class="muted">
         {t(
           "Résultats issus des mesures conservées. Vérifiez leur date et leur actualité avant toute décision. Aucun fichier audio n’est supprimé.",
         )}
       </p>
-      <div class="file-integrity-toolbar">
+      <div class="doctor-report-toolbar file-integrity-toolbar">
         <ChoiceSelect
           value={props.kind}
           label={t("Preuve de doublon")}
@@ -251,7 +256,7 @@ export function DuplicateFilesView(props: {
             </p>
             <For each={page().items}>
               {(group) => (
-                <section class="file-duplicate-group">
+                <section class="doctor-report-card">
                   <h2>
                     {group.total} {t("fichiers")}
                   </h2>

@@ -3,7 +3,7 @@ import { Feedback } from "../components/Feedback";
 import { createTransferMonitor } from "../library/transfer-monitor";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { RefreshButton } from "../components/RefreshButton";
-import { StickyHeader } from "../components/StickyHeader";
+import { PlayersHeading } from "../components/PlayersHeading";
 import { TransferDestination } from "../components/TransferDestination";
 import { TransferSelection } from "../components/TransferSelection";
 import { TransferPanel } from "../components/TransferPanel";
@@ -192,23 +192,20 @@ export function PlayersPage() {
   }
   return (
     <section class="page result-page players-page">
-      <StickyHeader>
-        <div class="page-heading">
-          <span>{t("Lecteurs externes")}</span>
-          <RefreshButton
-            identity={library.session()}
-            busy={read.loading()}
-            pending={read.pending()}
-            disabled={!isNative() || status().running || preparing() || destinationBusy()}
-            onRefresh={() => {
-              reset();
-              setSelected("");
-              void read.refetch();
-            }}
-            onCancel={read.cancel}
-          />
-        </div>
-      </StickyHeader>
+      <PlayersHeading>
+        <RefreshButton
+          identity={library.session()}
+          busy={read.loading()}
+          pending={read.pending()}
+          disabled={!isNative() || status().running || preparing() || destinationBusy()}
+          onRefresh={() => {
+            reset();
+            setSelected("");
+            void read.refetch();
+          }}
+          onCancel={read.cancel}
+        />
+      </PlayersHeading>
       <div class="transfer-workspace">
         <QueueAdd
           disabled={status().running || preparing() || destinationBusy()}

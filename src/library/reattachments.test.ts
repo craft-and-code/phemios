@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { recoveryPage, recoveryPreview } from "./reattachments";
+import { recoveryForgetAll, recoveryPage, recoveryPreview } from "./reattachments";
 const summary = { annotations: 1, plays: 0, counts: 0, relations: 0, playlists: 0, scrobbles: 0 };
 const from = "track:@phemios/local/old",
   to = "track:@phemios/local/new";
@@ -59,4 +59,19 @@ it("binds confirmations to exact intent and distinguishes preview from saved wri
   expect(() =>
     recoveryPreview({ ...preview, summary: { ...summary, plays: -1 } }, { from, to }),
   ).toThrow();
+});
+
+it("requires a bulk deletion acknowledgement to match the confirmed inventory", () => {
+  const raw = { total: 51, applied: false, revision: "0123456789abcdef", summary };
+  const preview = recoveryForgetAll(raw);
+  const saved = { ...raw, applied: true };
+  expect(recoveryForgetAll(saved, preview)).toEqual(preview);
+  expect(() => recoveryForgetAll(saved)).toThrow();
+  expect(() => recoveryForgetAll(raw, preview)).toThrow();
+  expect(() => recoveryForgetAll({ ...saved, total: 50 }, preview)).toThrow();
+  expect(() => recoveryForgetAll({ ...saved, revision: "abcdef0123456789" }, preview)).toThrow();
+  expect(() =>
+    recoveryForgetAll({ ...saved, summary: { ...summary, plays: 1 } }, preview),
+  ).toThrow();
+  expect(recoveryForgetAll({ ...raw, total: 0 }).total).toBe(0);
 });

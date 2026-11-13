@@ -111,6 +111,19 @@ export const Playing: Story = {
     const canvas = within(canvasElement),
       sections = [...canvasElement.querySelectorAll(".playback-diagnostic-section")];
     expect(sections).toHaveLength(4);
+    const cards = [...sections, canvas.getByRole("region", { name: t("Dernier refus technique") })];
+    for (const [index, card] of cards.entries()) {
+      const bounds = card.getBoundingClientRect();
+      const title = card.querySelector("h2")!.getBoundingClientRect();
+      const first = card.firstElementChild!.getBoundingClientRect();
+      const description = card.querySelector(":scope > p")!.getBoundingClientRect();
+      expect(title.top - bounds.top).toBeCloseTo(17);
+      expect(title.left - bounds.left).toBeCloseTo(17);
+      expect(description.top - first.bottom).toBeCloseTo(8);
+      if (index > 0)
+        expect(bounds.top - cards[index - 1]!.getBoundingClientRect().bottom).toBeCloseTo(16);
+    }
+
     expect(canvas.getByRole("region", { name: t("Connexion à Aède") })).toHaveTextContent(
       t("Serveur joignable, session confirmée et bibliothèque chargée."),
     );

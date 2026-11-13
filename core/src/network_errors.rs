@@ -22,7 +22,8 @@ pub(super) fn request_failure(
     }
     match code {
         Some("reattachment_refused") => return "Réassociation refusée : vérifiez la destination. Elle doit correspondre au même type d’élément et ne pas contenir de données personnelles incompatibles.".into(),
-        Some("reattachment_changed") => return "Les données ont changé. Prévisualisez de nouveau la réassociation avant de confirmer.".into(),
+        Some("reattachment_forget_refused") => return "Ces données ne peuvent plus être supprimées depuis ce rapport. Actualisez la liste.".into(),
+        Some("reattachment_changed") => return "Les données ont changé. Demandez une nouvelle confirmation avant de continuer.".into(),
         Some("reattachment_filtered") => return "La réassociation n’est pas disponible avec un filtrage parental des artistes.".into(),
         Some("analysis_archive_scope") => return "Ce rapport ne peut pas être copié pour cet album. Vérifiez que ses fichiers correspondent aux albums du même dossier d’artiste.".into(),
         Some("analysis_archive_failed") => return "Impossible de copier le rapport dans le dossier musical. Vérifiez les droits d’accès et les fichiers déjà présents.".into(),

@@ -235,7 +235,9 @@
 .biography p {
   color: #c0c5c1;
 }
-.page:is(.album-page, .track-page, .doctor-page, .global-search-page) {
+.page:is(.album-page, .track-page, .doctor-report, .global-search-page) {
+  inline-size: 100%;
+  margin-inline: auto;
   max-inline-size: calc(var(--detail-panel-width) + 2 * var(--page-inline-padding));
 }
 .album-hero {
@@ -821,7 +823,7 @@ pre {
   display: grid;
   gap: var(--control-gap);
   max-inline-size: 560px;
-  margin-block-end: 12px;
+  margin-block: 12px;
 }
 .relation-picker .search {
   width: 100%;

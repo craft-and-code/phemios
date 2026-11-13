@@ -1,42 +1,14 @@
-.playback-diagnostic {
-  inline-size: 100%;
-  max-inline-size: var(--detail-panel-width);
-  display: grid;
-  gap: 16px;
-  overflow-wrap: anywhere;
-}
-.playback-diagnostic :is(h2, p, dl) {
+.playback-diagnostic :is(p, dl) {
   margin: 0;
 }
-.playback-diagnostic-toolbar,
-.playback-diagnostic-section > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.playback-diagnostic-toolbar {
-  flex-wrap: wrap;
-}
-.playback-diagnostic-toolbar > p {
-  flex: 1 1 320px;
+.playback-diagnostic-toolbar > div {
+  display: grid;
+  gap: var(--space-1, 4px);
+  flex: 1 1 20rem;
   min-inline-size: 0;
 }
-.playback-diagnostic-toolbar > button {
-  margin-inline-start: auto;
-}
 .playback-diagnostic-steps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  gap: 12px;
-}
-.playback-diagnostic-steps > a {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
+  --doctor-metric-min: 9rem;
 }
 .playback-diagnostic-steps a:hover {
   border-color: var(--accent);
@@ -44,12 +16,19 @@
 .playback-diagnostic-section {
   scroll-margin-block-start: 100px;
 }
+.playback-diagnostic-action {
+  margin-block-start: 8px;
+}
 .playback-diagnostic-section > header {
+  display: flex;
   flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-2, 8px);
 }
 .playback-diagnostic .playback-diagnostic-section dl {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: 12px 24px;
 }
 .playback-diagnostic .playback-diagnostic-section dl > div {
@@ -79,25 +58,10 @@
   border-inline-start: 2px solid var(--accent);
   padding-inline-start: 12px;
 }
-@media (max-width: 640px) {
-  .playback-diagnostic .playback-diagnostic-section dl {
-    grid-template-columns: 1fr;
-  }
-}
-
 .connection-probe {
-  display: grid;
-  gap: 12px;
+  gap: var(--space-3, 12px);
   border-block-start: 1px solid var(--border);
-  margin-block-start: 12px;
-  padding-block-start: 16px;
-}
-.connection-probe-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  padding-block-start: var(--space-3, 12px);
 }
 .connection-probe-heading h3 {
   margin: 0;

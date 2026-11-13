@@ -1,4 +1,4 @@
-import { t } from "../i18n";
+import { locale, t } from "../i18n";
 import { parseDiagnosis, type Page } from "./statistics";
 export type Severity = "error" | "warning" | "info";
 export interface DoctorIssue {
@@ -67,27 +67,80 @@ export const severityLabels: Record<Severity, string> = {
   info: "Informations",
 };
 export const issueLabels: Record<string, string> = {
-  missing_title: t("Titre manquant"),
-  missing_artist: t("Artiste manquant"),
-  missing_album: t("Album manquant"),
-  missing_date: t("Année manquante"),
-  missing_track_number: t("Numéro de piste manquant"),
-  missing_duration: t("Durée manquante"),
-  duplicate_track: t("Pistes potentiellement en double"),
-  same_audio: t("Audio identique"),
-  duplicate_album: t("Albums potentiellement en double"),
-  other_edition: t("Autre édition"),
-  md5_mismatch: t("MD5 audio différent"),
-  incomplete_album: t("Album incomplet"),
-  mixed_quality: t("Formats hétérogènes"),
-  missing_cover: t("Pochette manquante"),
-  suspicious_year: t("Année suspecte"),
-  damaged_audio: t("Audio endommagé"),
-  same_artist_maybe: t("Artistes potentiellement identiques"),
-  source_disagrees: t("Désaccord avec les données locales"),
-  sources_disagree: t("Désaccord entre sources"),
-  source_needs_review: t("Source à examiner"),
-  source_identity_conflict: t("Identité de source en conflit"),
-  incomplete_source_credits: t("Crédits de source incomplets"),
-  orphaned_relation_annotation: t("Annotation de relation sans correspondance"),
+  missing_title: "Titre manquant",
+  missing_artist: "Artiste manquant",
+  missing_album: "Album manquant",
+  missing_date: "Année manquante",
+  missing_track_number: "Numéro de piste manquant",
+  missing_duration: "Durée manquante",
+  duplicate_track: "Pistes potentiellement en double",
+  same_audio: "Audio identique",
+  duplicate_album: "Albums potentiellement en double",
+  other_edition: "Autre édition",
+  md5_mismatch: "MD5 audio différent",
+  incomplete_album: "Album incomplet",
+  mixed_quality: "Formats hétérogènes",
+  missing_cover: "Pochette manquante",
+  suspicious_year: "Année suspecte",
+  damaged_audio: "Audio endommagé",
+  same_artist_maybe: "Artistes potentiellement identiques",
+  source_disagrees: "Désaccord avec les données locales",
+  sources_disagree: "Désaccord entre sources",
+  source_needs_review: "Source à examiner",
+  source_identity_conflict: "Identité de source en conflit",
+  incomplete_source_credits: "Crédits de source incomplets",
+  orphaned_relation_annotation: "Annotation de relation sans correspondance",
 };
+
+const issueAdvice: Record<string, string> = {
+  missing_title:
+    "Aède utilise le nom du fichier comme titre. Renseignez le titre dans ses métadonnées.",
+  missing_artist: "Renseignez l’artiste dans les métadonnées du fichier.",
+  missing_album: "Renseignez l’album dans les métadonnées pour y rattacher cette piste.",
+  missing_date: "Aucune année exploitable dans les métadonnées du fichier.",
+  missing_track_number:
+    "Renseignez le numéro de piste pour rétablir l’ordre de lecture de l’album.",
+  missing_duration:
+    "Aède n’a pas pu déterminer la durée. Vérifiez que le fichier se lit et contrôlez son intégrité.",
+  duplicate_track:
+    "Le titre, l’artiste et la durée sont proches. Comparez les fichiers avant de conclure à un doublon.",
+  same_audio: "Aède a relevé la même empreinte audio pour ces fichiers.",
+  duplicate_album:
+    "Plusieurs copies de cet album ont une qualité comparable. Comparez les éditions avant d’en retirer une.",
+  other_edition:
+    "La bibliothèque contient une autre version de cet album avec un encodage ou une qualité différente.",
+  md5_mismatch:
+    "L’empreinte MD5 de l’audio décodé diffère de celle inscrite dans le fichier. Contrôlez son intégrité.",
+  incomplete_album:
+    "Il manque des pistes ou des disques d’après la numérotation. Vérifiez le coffret et ses métadonnées.",
+  mixed_quality: "Les fichiers de cet album n’ont pas tous les mêmes caractéristiques audio.",
+  missing_cover: "Aède n’a trouvé aucune pochette pour cet album.",
+  suspicious_year: "Vérifiez l’année indiquée dans les métadonnées du fichier.",
+  damaged_audio:
+    "Un contrôle a signalé un fichier endommagé. Vérifiez-le et restaurez une copie saine si nécessaire.",
+  same_artist_maybe:
+    "Deux noms semblent désigner le même artiste. Vérifiez son identité avant de regrouper les noms.",
+  source_disagrees:
+    "Une source externe et les métadonnées locales divergent. Vérifiez la fiche et sa provenance.",
+  sources_disagree:
+    "Des sources externes se contredisent. Consultez leur provenance pour comparer les valeurs.",
+  source_needs_review:
+    "Vérifiez la source dans la fiche avant de retenir les informations proposées.",
+  source_identity_conflict:
+    "L’identité de la source ne concorde pas avec celle de la fiche. Vérifiez la correspondance.",
+  incomplete_source_credits:
+    "La recherche des crédits est incomplète. Ouvrez Couverture des crédits pour repérer les recherches à lancer.",
+  orphaned_relation_annotation:
+    "Aède conserve l’annotation, mais le lien correspondant a disparu. Consultez vos liens annotés dans Relations.",
+};
+
+/** Present actionable text by stable issue code. Keep the raw detail available separately. */
+export function doctorIssueAdvice(issue: DoctorIssue): string {
+  const advice = Object.hasOwn(issueAdvice, issue.type) ? issueAdvice[issue.type] : undefined;
+  if (locale() === "en") return issue.detail;
+  if (issue.type === "suspicious_year") {
+    const year = /^year announced: (\d+)$/.exec(issue.detail)?.[1];
+    if (year) return t("Année indiquée : {0}. Vérifiez les métadonnées du fichier.", year);
+  }
+  return advice ? t(advice) : t("Consultez le détail technique fourni par Aède.");
+}

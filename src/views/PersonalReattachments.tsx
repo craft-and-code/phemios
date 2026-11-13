@@ -6,6 +6,10 @@ import {
   reattachmentPath,
   recoveryPage,
   recoveryPreview,
+  recoveryForget,
+  recoveryForgetAll,
+  type RecoveryForgetAll,
+  type RecoveryForget,
   type RecoveryRow,
   type RecoveryCandidate,
   type RecoveryEvent,
@@ -31,14 +35,23 @@ export function PersonalReattachments() {
     [query, setQuery] = createSignal(""),
     [submitted, setSubmitted] = createSignal(""),
     [preview, setPreview] = createSignal<RecoveryPreview>(),
+    [forgetting, setForgetting] = createSignal<string>(),
+    [forgetPreview, setForgetPreview] = createSignal<RecoveryForget>(),
+    [forgetAllPreview, setForgetAllPreview] = createSignal<RecoveryForgetAll>(),
     [intent, setIntent] = createSignal<RecoveryIntent>(),
     [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal(""),
     [message, setMessage] = createSignal(""),
-    [historyOpen, setHistoryOpen] = createSignal(false),
     [offsets, setOffsets] = createSignal({ waiting: 0, history: 0, candidates: 0 });
   let alive = true,
     ticket = 0;
+  let reads: Promise<unknown> = Promise.resolve();
+  function serialize<T>(operation: () => Promise<T>): Promise<T> {
+    // Recovery requests share Aède's non-waiting personal-store lock.
+    const next = reads.then(operation);
+    reads = next.catch(() => undefined);
+    return next;
+  }
   onCleanup(() => {
     alive = false;
     ticket++;
@@ -49,6 +62,9 @@ export function PersonalReattachments() {
     setSelected(undefined);
     setTarget(undefined);
     setPreview(undefined);
+    setForgetting(undefined);
+    setForgetPreview(undefined);
+    setForgetAllPreview(undefined);
     setIntent(undefined);
     setQuery("");
     setSubmitted("");
@@ -70,54 +86,76 @@ export function PersonalReattachments() {
       );
       if (!info.capabilities?.includes("personal_reattachments_v1"))
         throw Error(t("Mettez à jour Aède et Phémios pour réassocier vos données."));
-      return true;
+      return info.capabilities;
     },
   );
   function reader<T>(view: "waiting" | "history" | "candidates") {
+    const offset = createMemo(() => offsets()[view]);
     return createDiagnosticRead(
       () => {
         const held = scope();
         return held &&
           capability.current() &&
-          (view !== "history" || historyOpen()) &&
           (view !== "candidates" || (selected() && submitted()))
           ? {
               held,
-              offset: offsets()[view],
+              offset: offset(),
               from: view === "candidates" ? selected()?.reference : undefined,
               q: view === "candidates" ? submitted() : "",
             }
           : false;
       },
-      async ({ held, offset, from, q }) =>
-        recoveryPage<T>(
-          await requestAede(
-            reattachmentPath,
-            { view, offset: String(offset), ...(view === "candidates" ? { from: from!, q } : {}) },
-            "GET",
-            null,
+      ({ held, offset, from, q }, admission) =>
+        serialize(async () => {
+          if (!admission.current()) throw new Error("Retired recovery read");
+          return recoveryPage<T>(
+            await requestAede(
+              reattachmentPath,
+              {
+                view,
+                offset: String(offset),
+                ...(view === "candidates" ? { from: from!, q } : {}),
+              },
+              "GET",
+              null,
+              held.source,
+              held.owner,
+            ),
+            view,
+            offset,
             held.source,
-            held.owner,
-          ),
-          view,
-          offset,
-          held.source,
-          view === "candidates" ? from : undefined,
-        ),
+            view === "candidates" ? from : undefined,
+          );
+        }),
+      { retainOnError: true },
     );
   }
   const waiting = reader<RecoveryRow>("waiting"),
     history = reader<RecoveryEvent>("history"),
     candidates = reader<RecoveryCandidate>("candidates");
+  const canForget = () =>
+    capability.current()?.includes("personal_reattachment_forget_v1") === true;
+  const canForgetAll = () =>
+    capability.current()?.includes("personal_reattachment_forget_all_v1") === true;
   function clear() {
     ticket++;
     setSelected(undefined);
     setTarget(undefined);
     setPreview(undefined);
+    setForgetting(undefined);
+    setForgetPreview(undefined);
+    setForgetAllPreview(undefined);
     setIntent(undefined);
     setSubmitted("");
     setQuery("");
     setError("");
+  }
+  function post(held: NonNullable<ReturnType<typeof scope>>, body: object, valid: () => boolean) {
+    return serialize(() =>
+      valid()
+        ? requestAede<unknown>(reattachmentPath, {}, "POST", body, held.source, held.owner)
+        : Promise.resolve(undefined),
+    );
   }
   async function run(value: RecoveryIntent, apply = false) {
     const held = scope(),
@@ -137,19 +175,13 @@ export function PersonalReattachments() {
     try {
       const action =
         "id" in value ? (apply ? "undo" : "preview_undo") : apply ? "apply" : "preview";
-      const reply = recoveryPreview(
-        await requestAede(
-          reattachmentPath,
-          {},
-          "POST",
-          { action, ...value, ...(apply ? { revision: shown!.revision } : {}) },
-          held.source,
-          held.owner,
-        ),
-        value,
-        apply,
+      const raw = await post(
+        held,
+        { action, ...value, ...(apply ? { revision: shown!.revision } : {}) },
+        valid,
       );
       if (!valid()) return;
+      const reply = recoveryPreview(raw, value, apply);
       if (apply) {
         setPreview(undefined);
         setIntent(undefined);
@@ -157,33 +189,137 @@ export function PersonalReattachments() {
         setTarget(undefined);
         setSubmitted("");
         setMessage(t("Modification enregistrée dans Aède."));
-        await Promise.all([
-          waiting.refetchAfterWrite(),
-          history.refetchAfterWrite(),
-          library.sync(held.source),
-        ]);
+        await Promise.all([waiting.refetchAfterWrite(), history.refetchAfterWrite()]);
+        if (valid()) void library.sync(held.source);
       } else {
         setIntent(value);
         setPreview(reply);
       }
     } catch (failure) {
-      if (valid()) setError(String(failure));
+      if (valid()) setError(t(failure instanceof Error ? failure.message : String(failure)));
+    } finally {
+      if (valid()) setBusy(false);
+    }
+  }
+  async function forget(row: RecoveryRow, apply = false) {
+    const held = scope();
+    const confirmed = forgetPreview();
+    if (
+      !held ||
+      !canForget() ||
+      held.owner.account.role === "auditor" ||
+      busy() ||
+      (apply && confirmed?.reference !== row.reference)
+    )
+      return;
+    if (!apply) clear();
+    const current = ++ticket;
+    const valid = () => alive && scope() === held && ticket === current;
+    setForgetting(row.reference);
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const raw = await post(
+        held,
+        {
+          action: apply ? "forget" : "preview_forget",
+          from: row.reference,
+          ...(apply ? { revision: confirmed!.revision } : {}),
+        },
+        valid,
+      );
+      if (!valid()) return;
+      const result = recoveryForget(raw, row.reference, apply);
+      if (!apply) {
+        setForgetPreview(result);
+        return;
+      }
+      setForgetPreview(undefined);
+      setForgetting(undefined);
+      setMessage(t("Données personnelles supprimées."));
+      const currentPage = waiting.current();
+      if (currentPage?.items.length === 1 && currentPage.offset > 0)
+        setOffsets((value) => ({
+          ...value,
+          waiting: Math.max(0, value.waiting - currentPage.limit),
+        }));
+      await Promise.all([waiting.refetchAfterWrite(), history.refetchAfterWrite()]);
+      if (valid()) void library.sync(held.source);
+    } catch (failure) {
+      if (valid()) {
+        setError(t(failure instanceof Error ? failure.message : String(failure)));
+        setForgetPreview(undefined);
+        setForgetting(undefined);
+      }
+    } finally {
+      if (valid()) setBusy(false);
+    }
+  }
+  async function forgetAll(apply = false) {
+    const held = scope();
+    const confirmed = forgetAllPreview();
+    if (
+      !held ||
+      !canForgetAll() ||
+      held.owner.account.role === "auditor" ||
+      busy() ||
+      (apply && !confirmed)
+    )
+      return;
+    clear();
+    const current = ticket;
+    const valid = () => alive && scope() === held && ticket === current;
+    setBusy(true);
+    setMessage("");
+    try {
+      const raw = await post(
+        held,
+        confirmed && apply
+          ? { action: "forget_all", revision: confirmed.revision }
+          : { action: "preview_forget_all" },
+        valid,
+      );
+      if (!valid()) return;
+      const result = recoveryForgetAll(raw, apply ? confirmed : undefined);
+      if (apply) {
+        setMessage(t("Données personnelles supprimées."));
+        if (offsets().waiting) setOffsets((value) => ({ ...value, waiting: 0 }));
+        await Promise.all([waiting.refetchAfterWrite(), history.refetchAfterWrite()]);
+        if (valid()) void library.sync(held.source);
+      } else if (result.total) setForgetAllPreview(result);
+      else await waiting.refetchAfterWrite();
+    } catch (failure) {
+      if (valid()) setError(t(failure instanceof Error ? failure.message : String(failure)));
     } finally {
       if (valid()) setBusy(false);
     }
   }
   return (
     <>
-      <RefreshButton
-        identity={scope()}
-        busy={busy() || waiting.pending()}
-        onRefresh={() => waiting.refetch()}
-      />
       <Show when={waiting.loading() && !waiting.current()}>
         <PageLoader result />
       </Show>
       <ReattachmentView
+        refresh={
+          <RefreshButton
+            identity={scope()}
+            busy={busy() || waiting.pending()}
+            disabled={busy()}
+            onRefresh={() => Promise.allSettled([waiting.refetch(), history.refetch()])}
+          />
+        }
         waiting={waiting.current()}
+        canForget={canForget()}
+        canForgetAll={canForgetAll()}
+        forgetAllPreview={forgetAllPreview()}
+        onForgetAll={() => void forgetAll()}
+        onConfirmForgetAll={() => void forgetAll(true)}
+        forgetting={forgetting()}
+        forgetPreview={forgetPreview()}
+        onForget={(row) => void forget(row)}
+        onConfirmForget={(row) => void forget(row, true)}
+        onCancelForget={clear}
         history={history.current()}
         candidates={candidates.current()}
         selected={selected()}
@@ -192,7 +328,7 @@ export function PersonalReattachments() {
         query={query()}
         busy={busy()}
         loading={waiting.loading() || candidates.loading()}
-        writable={scope()?.owner.account.role !== "auditor"}
+        writable={!!scope() && scope()?.owner.account.role !== "auditor"}
         error={
           error() || capability.error() || waiting.error() || history.error() || candidates.error()
         }
@@ -238,7 +374,6 @@ export function PersonalReattachments() {
           if (value) void run(value, true);
         }}
         onCancel={clear}
-        onHistory={setHistoryOpen}
       />
     </>
   );

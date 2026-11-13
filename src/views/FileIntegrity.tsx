@@ -1,5 +1,5 @@
 import { requireLibraryTools } from "../library/library-tools";
-import { createEffect, createSignal, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js";
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import {
@@ -38,32 +38,33 @@ export function FileIntegrity(props: { duplicates?: boolean }) {
     setError("");
     setPending(false);
   });
-  const job = () =>
+  const job = createMemo(() =>
     library.tasks
       .jobs()
       .filter((j) => j.source === library.source() && j.kind === "integrity_check")
-      .at(-1);
+      .at(-1),
+  );
   const active = () => {
     const j = job();
     return j && ["queued", "running"].includes(j.status) ? j : undefined;
   };
+  const scope = createMemo(() => {
+    const owner = library.session(),
+      source = library.source();
+    return owner?.account.role === "admin" && library.parental.available(source)
+      ? {
+          owner,
+          source,
+          offset: offset(),
+          status: status(),
+          kind: kind(),
+          duplicates: props.duplicates,
+          policy: library.parental.viewScope(),
+        }
+      : false;
+  });
   const read = createDiagnosticRead(
-    () => {
-      const owner = library.session(),
-        source = library.source();
-      return owner?.account.role === "admin" && library.parental.available(source)
-        ? {
-            owner,
-            source,
-            offset: offset(),
-            status: status(),
-            kind: kind(),
-            duplicates: props.duplicates,
-            settled: job()?.status,
-            policy: library.parental.viewScope(),
-          }
-        : false;
-    },
+    scope,
     async (key, admission) => {
       await requireLibraryTools(key.source, key.owner, "library_integrity_v1");
       if (!admission.current()) return undefined;
@@ -84,6 +85,20 @@ export function FileIntegrity(props: { duplicates?: boolean }) {
         ? { duplicates: parseDuplicatePage(raw, key.source, key.kind, key.offset) }
         : { integrity: parseIntegrityPage(raw, key.source, key.offset) };
     },
+    { retainOnError: true },
+  );
+  const settledRun = createMemo(() => {
+    const row = job();
+    return row && !active() ? `${row.source}:${row.task_id}:${row.status}` : undefined;
+  });
+  createEffect(
+    on(
+      settledRun,
+      (run) => {
+        if (run) void read.refetchAfterWrite();
+      },
+      { defer: true },
+    ),
   );
   async function act(mode?: IntegrityMode) {
     if (pending()) return;

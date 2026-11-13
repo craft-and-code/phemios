@@ -8,6 +8,7 @@ export interface ReadAdmission {
 export function createDiagnosticRead<Scope extends object, Value>(
   scope: () => Scope | false,
   request: (scope: Scope, admission: ReadAdmission) => Promise<Value>,
+  options?: { retainOnError?: boolean },
 ) {
   const heldScope = createMemo(scope);
   type Answer = { scope: Scope; data: Value | undefined; error: string };
@@ -32,7 +33,8 @@ export function createDiagnosticRead<Scope extends object, Value>(
       if (current())
         setConfirmed({
           scope: held,
-          data: undefined,
+          data:
+            options?.retainOnError && confirmed()?.scope === held ? confirmed()?.data : undefined,
           error: failure instanceof Error ? failure.message : String(failure),
         });
     } finally {

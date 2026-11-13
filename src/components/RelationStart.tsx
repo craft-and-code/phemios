@@ -21,7 +21,7 @@ export function RelationStart(props: {
   const field = createUniqueId();
   return (
     <>
-      <h1>{t("Relations")}</h1>
+      <h1 class="page-title">{t("Relations")}</h1>
       <div class="relation-picker">
         <label for={field}>{t("Point de départ")}</label>
         <SearchField

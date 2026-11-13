@@ -16,8 +16,8 @@ export function ConnectionProbeView(props: {
   const ms = (value: number) =>
     `${value.toLocaleString(locale(), { maximumFractionDigits: 1 })} ms`;
   return (
-    <div class="connection-probe">
-      <div class="connection-probe-heading">
+    <div class="doctor-report-stack connection-probe">
+      <div class="doctor-report-toolbar connection-probe-heading">
         <h3>{t("Test de la connexion réseau")}</h3>
         <ActionButton
           icon={props.running ? "stop" : "graph"}

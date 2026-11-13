@@ -1,0 +1,141 @@
+.page.doctor-report {
+  gap: var(--space-4, 16px);
+  overflow-wrap: anywhere;
+}
+.doctor-report-heading,
+.doctor-report-stack,
+.doctor-report-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.doctor-report-heading,
+.doctor-report-card {
+  gap: var(--space-2, 8px);
+}
+.doctor-report-stack {
+  gap: var(--space-4, 16px);
+}
+.doctor-report-heading > a,
+.doctor-report-card > a {
+  justify-self: start;
+}
+.doctor-report > :is(p, details, .feedback, .pagination-controls),
+.doctor-report-heading > .back,
+.doctor-report-stack > :is(p, dl, ul, details, .feedback, .pagination-controls),
+.doctor-report-card > :is(h2, p, dl, ul, .settings-actions),
+.doctor-report-card > header > h2 {
+  margin-block: 0;
+}
+.doctor-report-card {
+  min-inline-size: 0;
+  padding: var(--space-4, 16px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.doctor-report-card h2 {
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+.doctor-report-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3, 12px);
+}
+.doctor-report-toolbar > .choices {
+  min-inline-size: 0;
+  margin: 0;
+}
+.doctor-report-toolbar > .refresh-button {
+  flex: none;
+  margin-inline-start: auto;
+}
+.doctor-report-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--doctor-metric-min, 10rem)), 1fr));
+  gap: var(--space-3, 12px);
+  margin: 0;
+}
+.doctor-report-metrics dd {
+  margin: 0;
+}
+.doctor-issues {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.doctor-issues > .error {
+  border-inline-start-color: #ef9d9d;
+}
+.doctor-issues > .warning {
+  border-inline-start-color: #e9cc8c;
+}
+.doctor-severity {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.doctor-issues details ul {
+  padding-inline-start: 20px;
+}
+.doctor-count strong {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.doctor-count.error strong {
+  color: #ef9d9d;
+}
+.doctor-count.warning strong {
+  color: #e9cc8c;
+}
+.credit-audit-summary {
+  --doctor-metric-min: 15rem;
+}
+.credit-audit-tile {
+  font-variant-numeric: tabular-nums;
+}
+.credit-audit-title {
+  color: var(--accent);
+}
+.credit-audit-tile span {
+  color: var(--muted);
+}
+.credit-audit-results > li > button {
+  justify-self: start;
+}
+.credit-audit-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3, 12px);
+}
+.credit-audit-row > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+.credit-audit-row :is(h2, p) {
+  margin: 0;
+}
+
+.credit-audit-help {
+  display: grid;
+  gap: 4px;
+  margin-block: 12px 0;
+}
+.credit-audit-help dt {
+  font-weight: 600;
+}
+.credit-audit-help dd {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+.credit-audit-help dd:last-child {
+  margin-block-end: 0;
+}
+.doctor-technical-detail {
+  margin: 0;
+}
+.doctor-technical-detail p {
+  margin-block: 8px 0;
+}

@@ -304,3 +304,35 @@ it("keeps the acknowledged write if a preceding read fails or the login changes"
     dispose();
   }
 });
+
+it("retains a confirmed integrity report during a failed refresh for the same owner only", async () => {
+  const refresh = deferred();
+  const first = { owner: "alice", kind: "file" },
+    next = { owner: "bob", kind: "file" };
+  const [scope, setScope] = createSignal(first);
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce("old report")
+    .mockReturnValueOnce(refresh.promise)
+    .mockRejectedValueOnce(new Error("not available"));
+  let dispose!: () => void;
+  const read = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createDiagnosticRead(scope, request, { retainOnError: true });
+  });
+  try {
+    await settle();
+    const retry = read.refetchAfterWrite();
+    expect(read.current()).toBe("old report");
+    refresh.reject(new Error("store busy"));
+    await retry;
+    expect(read.current()).toBe("old report");
+    expect(read.error()).toBe("store busy");
+    setScope(next);
+    expect(read.current()).toBeUndefined();
+    await settle();
+    expect(read.current()).toBeUndefined();
+  } finally {
+    dispose();
+  }
+});

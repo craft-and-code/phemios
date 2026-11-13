@@ -156,6 +156,13 @@ export const Duplicates: Story = {
       expect(
         Math.abs(selector.y + selector.height / 2 - refresh.y - refresh.height / 2),
       ).toBeLessThan(1);
+    const heading = c.getByRole("heading", { name: "2 fichiers" });
+    const card = heading.parentElement!.getBoundingClientRect();
+    expect(heading.getBoundingClientRect().top - card.top).toBeCloseTo(17);
+    const firstRow = within(heading.parentElement!).getAllByRole("listitem")[0]!;
+    expect(
+      firstRow.getBoundingClientRect().top - heading.getBoundingClientRect().bottom,
+    ).toBeCloseTo(8);
     canvasElement.dataset.integrityChecked = "passed";
   },
 };
@@ -200,27 +207,44 @@ export const ForgetPreview: Story = {
 
 export const Queued: Story = {
   render: () => {
-    const [running, setRunning] = createSignal(true);
+    const [running, setRunning] = createSignal(true),
+      [progress, setProgress] = createSignal<{ done: number; total: number }>();
     return (
-      <FileIntegrityView
-        page={page}
-        status=""
-        audio={false}
-        busy={running()}
-        running={running()}
-        refresh={<RefreshButton busy={false} onRefresh={() => {}} />}
-        onStatus={() => {}}
-        onAudio={() => {}}
-        onStart={() => setRunning(true)}
-        onCancel={() => setRunning(false)}
-        onOffset={() => {}}
-      />
+      <>
+        <button type="button" onClick={() => setProgress({ done: 2, total: 3 })}>
+          Simuler la progression
+        </button>
+        <FileIntegrityView
+          page={page}
+          status=""
+          audio={false}
+          busy={running()}
+          running={running()}
+          progress={progress()}
+          refresh={<RefreshButton busy={false} onRefresh={() => {}} />}
+          onStatus={() => {}}
+          onAudio={() => {}}
+          onStart={() => setRunning(true)}
+          onCancel={() => {
+            setRunning(false);
+            setProgress(undefined);
+          }}
+          onOffset={() => {}}
+        />
+      </>
     );
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     expect(c.getByText("Contrôle en attente…")).toBeVisible();
-    expect(c.queryByRole("progressbar")).toBeNull();
+    const bar = c.getByRole("progressbar", { name: "Progression du contrôle des fichiers" });
+    expect(bar).not.toHaveAttribute("value");
+    const result = c.getByText(page.items[0]!.title);
+    await userEvent.click(c.getByRole("button", { name: "Simuler la progression" }));
+    expect(c.getByRole("progressbar")).toBe(bar);
+    expect(bar).toHaveAttribute("value", "2");
+    expect(getComputedStyle(bar).accentColor).not.toBe("auto");
+    expect(c.getByText(page.items[0]!.title)).toBe(result);
     await userEvent.click(c.getByRole("button", { name: "Arrêter" }));
     expect(c.queryByText("Contrôle en attente…")).toBeNull();
     canvasElement.dataset.integrityChecked = "passed";

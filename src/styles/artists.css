@@ -491,7 +491,7 @@ main:has(> .artist-featured-library) > :not(.library-page) {
 /* The complete artist workspace has one readable right edge on large displays. */
 .page.artist-content {
   max-width: 1180px;
-  margin-inline: 0;
+  margin-inline: auto;
   container-type: inline-size;
   container-name: artist-details;
 }

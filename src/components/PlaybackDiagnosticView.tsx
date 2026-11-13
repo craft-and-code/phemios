@@ -18,22 +18,25 @@ export function PlaybackDiagnosticView(props: {
   journalNotice?: string | undefined;
 }) {
   return (
-    <div class="playback-diagnostic">
-      <div class="playback-diagnostic-toolbar">
-        <p class="muted">
-          {t(
-            "Les mesures du lecteur se mettent à jour pendant la lecture. Actualiser vérifie la connexion sans interrompre le son.",
-          )}
-        </p>
+    <div class="doctor-report-stack playback-diagnostic">
+      <div class="doctor-report-toolbar playback-diagnostic-toolbar">
+        <div>
+          <p class="muted">
+            {t(
+              "Les mesures du lecteur se mettent à jour pendant la lecture. Actualiser vérifie la connexion sans interrompre le son.",
+            )}
+          </p>
+          <Show when={props.runtimeLabel}>
+            <p class="muted">{props.runtimeLabel}</p>
+          </Show>
+        </div>
         {props.controls}
       </div>
-      <Show when={props.runtimeLabel}>
-        <p class="muted">{props.runtimeLabel}</p>
-      </Show>
-      <div class="playback-diagnostic-steps" aria-label={t("Parcours audio")}>
+      <nav class="doctor-report-metrics playback-diagnostic-steps" aria-label={t("Parcours audio")}>
         <Index each={props.sections}>
           {(section) => (
             <a
+              class="doctor-report-card"
               href={`#playback-diagnostic-${section().id}`}
               onClick={(event) => {
                 event.preventDefault();
@@ -49,12 +52,12 @@ export function PlaybackDiagnosticView(props: {
             </a>
           )}
         </Index>
-      </div>
+      </nav>
       <Index each={props.sections}>
         {(section) => (
           <section
             id={`playback-diagnostic-${section().id}`}
-            class="doctor-overview-card playback-diagnostic-section"
+            class="doctor-report-card playback-diagnostic-section"
             aria-label={section().title}
           >
             <header>
@@ -81,12 +84,19 @@ export function PlaybackDiagnosticView(props: {
               <p class="playback-diagnostic-advice">{section().advice}</p>
             </Show>
             <Show when={section().action}>
-              {(action) => <a href={action().href}>{action().label}</a>}
+              {(action) => (
+                <a
+                  class="phemios-button phemios-button-secondary playback-diagnostic-action"
+                  href={action().href}
+                >
+                  {action().label}
+                </a>
+              )}
             </Show>
           </section>
         )}
       </Index>
-      <section class="doctor-overview-card" aria-label={t("Dernier refus technique")}>
+      <section class="doctor-report-card" aria-label={t("Dernier refus technique")}>
         <h2>{t("Dernier refus technique")}</h2>
         <p>
           {t(

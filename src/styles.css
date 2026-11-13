@@ -22,6 +22,7 @@
 @import "./styles/notes.css";
 @import "./styles/statistics.css";
 @import "./styles/doctor-overview.css";
+@import "./styles/doctor-reports.css";
 @import "./styles/radio.css";
 
 :root {
@@ -136,6 +137,9 @@ h1 {
   font-weight: 500;
   letter-spacing: -1.5px;
   margin: 5px 0 12px;
+}
+.page-title {
+  margin: 0;
 }
 h2 {
   font-weight: 500;
@@ -2241,7 +2245,6 @@ main:has(> .result-page) > * {
 .page-sticky-header
   > :is(
     .section-heading,
-    .doctor-toolbar,
     .statistics-heading,
     .concerts-toolbar,
     .personal-selection-actions,
@@ -2507,12 +2510,6 @@ main:has(> .tracks-page) {
   flex-wrap: wrap;
 }
 
-.doctor-issues {
-  margin-bottom: 0;
-}
-.doctor-issues > li:last-child {
-  margin-bottom: 0;
-}
 .album-hero > .detail-hero-text {
   padding-top: var(--detail-heading-offset);
 }

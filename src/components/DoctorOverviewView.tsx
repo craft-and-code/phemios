@@ -83,7 +83,7 @@ export function DoctorOverviewView(props: {
         root = element;
       }}
     >
-      <h1>{t("Diagnostic")}</h1>
+      <h1 class="page-title">{t("Diagnostic")}</h1>
       {props.notice}
       <div
         class="doctor-overview-scroll"

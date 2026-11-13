@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal } from "solid-js";
 import { expect, userEvent, within } from "storybook/test";
+import { RefreshButton } from "../../../src/components/RefreshButton";
 import { ReattachmentView } from "../../../src/components/ReattachmentView";
 import type {
   RecoveryPreview,
@@ -28,9 +29,11 @@ export const PreviewAndConfirm: Story = {
       [preview, setPreview] = createSignal<RecoveryPreview>(),
       [query, setQuery] = createSignal(""),
       [searched, search] = createSignal(false),
-      [saved, save] = createSignal(false);
+      [saved, save] = createSignal(false),
+      [forget, confirmForget] = createSignal(false),
+      [forgetAll, confirmForgetAll] = createSignal(false);
     return (
-      <section class="page doctor-page">
+      <section class="page result-page doctor-page doctor-report">
         <ReattachmentView
           waiting={{
             view: "waiting",
@@ -39,7 +42,31 @@ export const PreviewAndConfirm: Story = {
             total: saved() ? 0 : 1,
             items: saved() ? [] : [row],
           }}
+          refresh={<RefreshButton busy={false} onRefresh={() => {}} />}
+          history={{ view: "history", offset: 0, limit: 50, total: 0, items: [] }}
+          canForgetAll
+          forgetAllPreview={
+            forgetAll() ? { total: 51, summary, revision: "0123456789abcdef" } : undefined
+          }
+          onForgetAll={() => confirmForgetAll(true)}
+          onConfirmForgetAll={() => {
+            confirmForgetAll(false);
+            save(true);
+          }}
           selected={selected()}
+          canForget
+          forgetting={forget() ? row.reference : undefined}
+          forgetPreview={
+            forget()
+              ? { reference: row.reference, summary, revision: "0123456789abcdef" }
+              : undefined
+          }
+          onForget={() => confirmForget(true)}
+          onCancelForget={() => confirmForget(false)}
+          onConfirmForget={() => {
+            confirmForget(false);
+            save(true);
+          }}
           target={destination()}
           preview={preview()}
           query={query()}
@@ -75,11 +102,11 @@ export const PreviewAndConfirm: Story = {
             select(undefined);
           }}
           onCancel={() => {
+            confirmForgetAll(false);
             select(undefined);
             setPreview(undefined);
           }}
           onUndo={() => {}}
-          onHistory={() => {}}
         />
       </section>
     );
@@ -88,11 +115,19 @@ export const PreviewAndConfirm: Story = {
     const c = within(canvasElement);
     expect(c.queryByRole("button", { name: "Confirmer la réassociation" })).toBeNull();
     await userEvent.click(c.getByRole("button", { name: "Choisir un remplaçant" }));
-    await userEvent.type(c.getByRole("searchbox"), "Current");
+    const search = c.getByRole("searchbox");
+    const waiting = c.getByText(row.title).closest("li")!;
+    expect(waiting).toContainElement(search);
+    expect(search).toHaveFocus();
+    await userEvent.type(search, "Current");
     await userEvent.click(c.getByRole("button", { name: "Rechercher" }));
     await userEvent.click(c.getByRole("button", { name: "Sélectionner" }));
     await userEvent.click(c.getByRole("button", { name: "Prévisualiser la réassociation" }));
     const preview = c.getByRole("region", { name: "Aperçu de la réassociation" });
+    const previewTitle = within(preview).getByRole("heading");
+    expect(
+      previewTitle.getBoundingClientRect().top - preview.getBoundingClientRect().top,
+    ).toBeCloseTo(17);
     const buttons = within(preview).getAllByRole("button");
     const first = buttons[0]!.getBoundingClientRect(),
       second = buttons[1]!.getBoundingClientRect();
@@ -100,6 +135,62 @@ export const PreviewAndConfirm: Story = {
     expect(preview.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
     await userEvent.click(c.getByRole("button", { name: "Confirmer la réassociation" }));
     expect(c.getByText("Aucune donnée personnelle à réassocier.")).toBeVisible();
+    canvasElement.dataset.recoveryChecked = "passed";
+  },
+};
+
+export const ForgetInline: Story = {
+  render: PreviewAndConfirm.render!,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const line = c.getByText(row.title).closest("li")!;
+    const actions = within(line);
+    const trash = actions.getByRole("button", { name: "Supprimer les données en attente" });
+    expect(trash.getBoundingClientRect().left).toBeLessThan(
+      actions.getByRole("button", { name: "Choisir un remplaçant" }).getBoundingClientRect().left,
+    );
+    await userEvent.click(trash);
+    expect(actions.getByRole("status")).toHaveTextContent("Annotations : 1");
+    await userEvent.click(actions.getByRole("button", { name: "Annuler" }));
+    expect(c.getByText(row.title)).toBeVisible();
+    await userEvent.click(
+      actions.getByRole("button", { name: "Supprimer les données en attente" }),
+    );
+    await userEvent.click(actions.getByRole("button", { name: /Confirmer la suppression de/ }));
+    expect(c.getByText("Aucune donnée personnelle à réassocier.")).toBeVisible();
+    canvasElement.dataset.recoveryChecked = "passed";
+  },
+};
+
+export const ForgetAll: Story = {
+  render: PreviewAndConfirm.render!,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.queryByText("Réassociations précédentes")).toBeNull();
+    const refresh = canvas.getByRole("button", { name: "Actualiser" }).getBoundingClientRect();
+    const trash = canvas.getByRole("button", { name: "Supprimer toutes les données en attente" });
+    expect(trash.getBoundingClientRect().left).toBeGreaterThan(refresh.right);
+    expect(trash.getBoundingClientRect().top).toBeCloseTo(refresh.top);
+    const dialog = () =>
+      within(document.body).findByRole("alertdialog", {
+        name: "Supprimer toutes les données en attente",
+      });
+    await userEvent.click(trash);
+    let modal = within(await dialog());
+    expect(modal.getByText(/51 références/)).toBeVisible();
+    const cancel = modal.getByRole("button", { name: "Annuler" });
+    expect(cancel).toHaveFocus();
+    await userEvent.click(cancel);
+    expect(canvas.getByText(row.title)).toBeVisible();
+    await userEvent.click(trash);
+    modal = within(await dialog());
+    await userEvent.click(modal.getByRole("button", { name: "Tout supprimer" }));
+    expect(canvas.getByText("Aucune donnée personnelle à réassocier.")).toBeVisible();
+    expect(trash).toBeVisible();
+    expect(trash).toHaveAttribute("aria-disabled", "true");
+    expect(trash).toHaveAttribute("title", "Aucune donnée personnelle à réassocier.");
+    await userEvent.click(trash);
+    expect(within(document.body).queryByRole("alertdialog")).toBeNull();
     canvasElement.dataset.recoveryChecked = "passed";
   },
 };

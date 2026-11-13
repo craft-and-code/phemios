@@ -43,7 +43,7 @@ export function CreditAudit() {
   }
   return (
     <>
-      <div class="doctor-toolbar">
+      <div class="doctor-report-toolbar">
         <div class="choices" aria-label={t("Filtrer la couverture des crédits")}>
           <For each={["", ...statuses] as const}>
             {(key) => (
@@ -67,14 +67,43 @@ export function CreditAudit() {
           onRefresh={read.refetch}
         />
       </div>
-      <Show when={read.loading()}>
+      <details class="catalogue-relation">
+        <summary>{t("Comprendre les statuts et savoir quoi faire")}</summary>
+        <dl class="credit-audit-help">
+          <dt>{t(labels.unidentified)}</dt>
+          <dd>
+            {t(
+              "Aède n’a pas d’identifiant MusicBrainz utilisable pour cette édition ou cet enregistrement. Identifiez la bonne édition et ses pistes dans MusicBrainz Picard, enregistrez les métadonnées, puis rescanez le dossier.",
+            )}
+          </dd>
+          <dt>{t(labels.empty)}</dt>
+          <dd>
+            {t(
+              "MusicBrainz a répondu, mais ne fournit aucun crédit pour cette édition ou cet enregistrement. Vérifiez la fiche MusicBrainz. Si vous avez une source fiable, vous pouvez ajouter les crédits dans MusicBrainz ou les corriger manuellement dans la fiche correspondante.",
+            )}
+          </dd>
+          <dt>{t(labels.waiting)}</dt>
+          <dd>
+            {t(
+              "L’identifiant est disponible. Utilisez Gérer les crédits pour lancer la recherche.",
+            )}
+          </dd>
+          <dt>{t(labels.untrusted)}</dt>
+          <dd>
+            {t(
+              "Une réponse existe. Vérifiez l’identité de la source dans la fiche avant de retenir ses crédits.",
+            )}
+          </dd>
+        </dl>
+      </details>
+      <Show when={read.loading() && !read.current()}>
         <PageLoader result />
       </Show>
       <Feedback error persistent message={read.error()} />
       <Show when={read.current()}>
         {(audit) => (
           <>
-            <div class="credit-audit-summary">
+            <div class="doctor-report-metrics credit-audit-summary">
               <For
                 each={
                   [
@@ -84,10 +113,10 @@ export function CreditAudit() {
                 }
               >
                 {([name, counts]) => (
-                  <div class="credit-audit-tile">
-                    <strong>
+                  <div class="doctor-report-card credit-audit-tile">
+                    <h2 class="credit-audit-title">
                       {t(name)} · {counts.total}
-                    </strong>
+                    </h2>
                     <For each={statuses}>
                       {(key) => (
                         <span>
@@ -101,12 +130,12 @@ export function CreditAudit() {
             </div>
             <Show
               when={audit().items.length}
-              fallback={<p>{t("Aucun album dans cette sélection.")}</p>}
+              fallback={<p class="muted">{t("Aucun album dans cette sélection.")}</p>}
             >
-              <ul class="doctor-issues credit-audit-results">
+              <ul class="doctor-issues doctor-report-stack credit-audit-results">
                 <For each={audit().items}>
                   {(row) => (
-                    <li>
+                    <li class="doctor-report-card">
                       <div class="credit-audit-row">
                         <div>
                           <h2>

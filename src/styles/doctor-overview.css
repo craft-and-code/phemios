@@ -17,7 +17,7 @@ main:has(> .doctor-index) {
   min-height: 0;
   gap: 20px;
 }
-.doctor-overview :is(h1, h2, p, dl) {
+.doctor-overview :is(h2, p, dl) {
   margin: 0;
 }
 .doctor-overview-scroll {

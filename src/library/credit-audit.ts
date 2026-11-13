@@ -6,8 +6,8 @@ import { referenceSource, type SourceId } from "./sources";
 export const creditAuditLabels = {
   credited: "Avec crédits",
   waiting: "Recherche à faire",
-  unidentified: "Identifiant manquant",
-  empty: "Recherche sans résultat",
+  unidentified: "Identifiant MusicBrainz manquant",
+  empty: "Aucun crédit trouvé sur MusicBrainz",
   untrusted: "Source à vérifier",
 } as const;
 export type CreditStatus = keyof typeof creditAuditLabels;

@@ -3,7 +3,9 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within, waitFor } from "storybook/test";
 import { PlayersContent } from "../../../src/components/PlayersContent";
 import { RefreshButton } from "../../../src/components/RefreshButton";
-import { StickyHeader } from "../../../src/components/StickyHeader";
+import { PlayersHeading } from "../../../src/components/PlayersHeading";
+import { DoctorOverviewView } from "../../../src/components/DoctorOverviewView";
+import { RelationStart } from "../../../src/components/RelationStart";
 import { TransferSelection } from "../../../src/components/TransferSelection";
 import { t } from "../../../src/i18n";
 const volume = {
@@ -35,16 +37,13 @@ export const Refresh: Story = {
       [selected, setSelected] = createSignal("");
     return (
       <section class="page result-page players-page" style={{ height: "480px" }}>
-        <StickyHeader>
-          <div class="page-heading">
-            <span>Mounted volumes</span>
-            <RefreshButton
-              busy={busy()}
-              onRefresh={() => setBusy(true)}
-              onCancel={() => setBusy(false)}
-            />
-          </div>
-        </StickyHeader>
+        <PlayersHeading>
+          <RefreshButton
+            busy={busy()}
+            onRefresh={() => setBusy(true)}
+            onCancel={() => setBusy(false)}
+          />
+        </PlayersHeading>
         <div class="transfer-workspace">
           <TransferSelection rows={[]} disabled={false} onRemove={() => {}} />
         </div>
@@ -73,6 +72,59 @@ export const Refresh: Story = {
       "aria-pressed",
       "true",
     );
+  },
+};
+
+export const HeadingParity: Story = {
+  render: () => (
+    <main>
+      <section class="page result-page players-page">
+        <PlayersHeading>
+          <RefreshButton busy={false} onRefresh={() => {}} />
+        </PlayersHeading>
+      </section>
+      <section class="page result-page doctor-page doctor-index" style={{ height: "140px" }}>
+        <DoctorOverviewView admin={false} />
+      </section>
+      <section class="page result-page relations-page">
+        <RelationStart
+          query=""
+          onInput={() => {}}
+          onSearch={() => {}}
+          points={[]}
+          results={[]}
+          loading={false}
+          error=""
+          truncated={false}
+        />
+      </section>
+    </main>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const title = (name: string) => canvas.getByRole("heading", { name, level: 1 });
+    const metrics = (heading: HTMLElement) => {
+      const page = heading.closest(".page")!.getBoundingClientRect();
+      const box = heading.getBoundingClientRect();
+      const { fontSize, fontWeight, letterSpacing, color } = getComputedStyle(heading);
+      return {
+        x: box.left - page.left,
+        y: box.top - page.top,
+        fontSize,
+        fontWeight,
+        letterSpacing,
+        color,
+      };
+    };
+    const players = title("Lecteurs externes");
+    const diagnostic = title("Diagnostic");
+    expect(metrics(players)).toEqual(metrics(diagnostic));
+    expect(metrics(title("Relations"))).toEqual(metrics(diagnostic));
+    const refresh = canvas.getByRole("button", { name: "Actualiser" }).getBoundingClientRect();
+    const row = players.parentElement!.getBoundingClientRect();
+    expect(refresh.left).toBeGreaterThan(players.getBoundingClientRect().right);
+    expect(Math.abs(refresh.right - row.right)).toBeLessThan(1);
+    canvasElement.dataset.playersHeadingChecked = "passed";
   },
 };
 

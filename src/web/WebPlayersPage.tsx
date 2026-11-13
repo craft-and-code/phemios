@@ -6,7 +6,7 @@ import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-j
 import { useLibrary } from "../library/context";
 import { QueueAdd } from "../components/QueueAdd";
 import { TransferSelection } from "../components/TransferSelection";
-import { StickyHeader } from "../components/StickyHeader";
+import { PlayersHeading } from "../components/PlayersHeading";
 import { Feedback } from "../components/Feedback";
 import { ActionButton } from "../components/ActionButton";
 import { addTransferSelection } from "../library/transfers";
@@ -115,11 +115,7 @@ export function WebPlayersPage() {
   }
   return (
     <section class="page result-page players-page">
-      <StickyHeader>
-        <div class="page-heading">
-          <span>{t("Lecteurs externes")}</span>
-        </div>
-      </StickyHeader>
+      <PlayersHeading />
       <div class="transfer-workspace">
         <QueueAdd
           disabled={busy()}

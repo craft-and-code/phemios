@@ -138,6 +138,44 @@ export function recoveryPreview(
     throw fail();
   return { ...row, summary: summary(row.summary) } as unknown as RecoveryPreview;
 }
+export function recoveryForget(raw: unknown, from: string, applied: boolean) {
+  const row = object(raw);
+  if (
+    row.from !== from ||
+    !reference(row.from, referenceSource(from)) ||
+    row.applied !== applied ||
+    typeof row.revision !== "string" ||
+    !/^[a-f0-9]{16}$/.test(row.revision)
+  )
+    throw fail();
+  return { reference: from, revision: row.revision, summary: summary(row.summary) };
+}
+export type RecoveryForget = ReturnType<typeof recoveryForget>;
+export interface RecoveryForgetAll {
+  total: number;
+  revision: string;
+  summary: RecoverySummary;
+}
+export function recoveryForgetAll(raw: unknown, confirmed?: RecoveryForgetAll): RecoveryForgetAll {
+  const row = object(raw);
+  if (
+    !integer(row.total) ||
+    row.applied !== !!confirmed ||
+    typeof row.revision !== "string" ||
+    !/^[a-f0-9]{16}$/.test(row.revision)
+  )
+    throw fail();
+  const counts = summary(row.summary);
+  if (
+    confirmed &&
+    (!confirmed.total ||
+      row.total !== confirmed.total ||
+      row.revision !== confirmed.revision ||
+      fields.some((key) => counts[key] !== confirmed.summary[key]))
+  )
+    throw fail();
+  return { total: row.total, revision: row.revision, summary: counts };
+}
 export const recoveryLabels: Record<keyof RecoverySummary, string> = {
   annotations: "Annotations",
   plays: "Écoutes",

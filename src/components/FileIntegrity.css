@@ -1,44 +1,41 @@
-.file-integrity {
-  max-width: var(--detail-panel-width);
-  padding-bottom: var(--space-6, 32px);
-  min-width: 0;
+.file-integrity-progress progress {
+  flex: 1 1 8rem;
+  accent-color: var(--accent);
 }
-.file-integrity-toolbar,
-.file-integrity-progress {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3, 12px);
-  margin-block: var(--space-4, 16px);
+.file-integrity-progress progress:not(:indeterminate) {
+  appearance: none;
+  block-size: 8px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--border);
+  overflow: hidden;
 }
-.file-integrity-toolbar .refresh-button {
-  margin-left: auto;
+.file-integrity-progress progress::-webkit-progress-bar {
+  background: var(--border);
 }
-.file-integrity-counts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
-  gap: var(--space-4, 16px);
-  margin-block: var(--space-5, 24px);
+.file-integrity-progress progress::-webkit-progress-value {
+  background: var(--accent);
 }
-.file-integrity-counts div {
-  padding: var(--space-3, 12px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 8px);
+.file-integrity-progress progress::-moz-progress-bar {
+  background: var(--accent);
 }
 .file-integrity-counts dd {
-  margin: var(--space-2, 8px) 0 0;
   font-size: 1.4em;
 }
 .file-integrity-list {
   padding: 0;
   list-style: none;
-  margin-block: var(--space-4, 16px);
+  margin: 0;
 }
 .file-integrity-list > li {
   padding-block: var(--space-4, 16px);
   border-bottom: 1px solid var(--border);
 }
+.file-integrity-list > li:first-child {
+  padding-block-start: 0;
+}
 .file-integrity-list > li:last-child {
+  padding-block-end: 0;
   border-bottom: 0;
 }
 .file-evidence {
@@ -62,12 +59,6 @@
 .file-evidence details {
   grid-column: 1/-1;
   margin: 0;
-}
-.file-duplicate-group {
-  margin-block: var(--space-5, 24px);
-  padding: var(--space-4, 16px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 8px);
 }
 @media (max-width: 600px) {
   .file-evidence {

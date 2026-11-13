@@ -1,3 +1,16 @@
+.players-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+}
+.players-heading > .page-title {
+  align-self: start;
+}
+.players-heading > .refresh-button {
+  flex: none;
+  margin-inline-start: auto;
+}
+
 /* Both permanent music panes share a bounded height and independent result scrollers. */
 .transfer-workspace {
   --transfer-pane-height: 560px;
