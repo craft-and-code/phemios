@@ -1,5 +1,5 @@
-/** Only these non-secret interface settings participate in owner profiles and portable backups. */
-export const accountSettingKeys = [
+/** These interface settings can also be transferred in a portable backup. */
+export const portableAccountSettingKeys = [
   "phemios.appearance",
   "phemios.home.v1",
   "phemios.window.v1",
@@ -13,3 +13,7 @@ export const accountSettingKeys = [
   "phemios.shortcuts.v1",
   "phemios.audio.v1",
 ] as const;
+
+export const accountNameKey = "phemios.account-name.v1";
+export const accountNameMaximumLength = 80;
+export const accountSettingKeys = [...portableAccountSettingKeys, accountNameKey] as const;

@@ -601,6 +601,19 @@
 .account-form > button {
   justify-self: start;
 }
+.settings-accounts .account-name-form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+.account-name-form input {
+  width: min(100%, 22rem);
+}
+.account-name-form .settings-actions {
+  align-items: center;
+}
+.settings-accounts :is(.active-account, .account-name-form) {
+  overflow-wrap: anywhere;
+}
 .account-rows:empty {
   display: none;
 }

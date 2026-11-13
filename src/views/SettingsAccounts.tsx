@@ -5,6 +5,7 @@ import { RoleHelp } from "../components/RoleHelp";
 import { SubsonicAccess } from "./SubsonicAccess";
 import { Feedback } from "../components/Feedback";
 import { ChoiceSelect } from "../components/ChoiceSelect";
+import { AccountDisplayNameForm } from "../components/AccountDisplayNameForm";
 import { t } from "../i18n";
 import { createSignal, For, Show } from "solid-js";
 import { useLibrary } from "../library/context";
@@ -30,6 +31,7 @@ export function SettingsAccounts() {
   const administrative = () => library.session()?.account.role === "admin";
   const accounts = createAccountList(library.session, library.source);
   const managed = (account: Account) => managedLocalAccount(account, library.source());
+  const localOwner = library.savedSettings.localAccount;
   const locked = (account: Account) =>
     !!account.parental_locked_by && account.parental_locked_by !== library.session()?.account.id;
   async function perform(work: () => Promise<unknown>) {
@@ -84,10 +86,18 @@ export function SettingsAccounts() {
         <p class="notice">{t("Activez le moteur local ou connectez un serveur.")}</p>
       </Show>
       <Show when={library.session()}>
-        <p>
-          {t("Compte actif :")} {library.session()?.account.username} ·{" "}
+        <p class="active-account">
+          {t("Compte actif :")} {library.savedSettings.accountName()} ·{" "}
           {library.session()?.account.role}
         </p>
+      </Show>
+      <Show when={localOwner()} keyed>
+        {(owner) => (
+          <AccountDisplayNameForm
+            value={library.savedSettings.localAccountName()}
+            save={(name) => library.savedSettings.saveAccountName(owner, name)}
+          />
+        )}
       </Show>
       <Show
         when={administrative()}
@@ -105,7 +115,9 @@ export function SettingsAccounts() {
             {(account) => (
               <div class="account-row">
                 <strong>
-                  {account.username}
+                  {account.id === localOwner()?.account.id
+                    ? library.savedSettings.accountName()
+                    : account.username}
                   <Show when={locked(account)}> · {t("Verrouillé")}</Show>
                 </strong>
                 <div class="account-role">

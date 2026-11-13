@@ -80,15 +80,13 @@ export function SettingsBackup() {
           </p>
         }
       >
-        {(account) => (
-          <p class="muted">
-            {t(
-              "Compte sauvegardé : {0} · {1}",
-              account().account.username,
-              sourceLabel(library.source()),
-            )}
-          </p>
-        )}
+        <p class="muted">
+          {t(
+            "Compte sauvegardé : {0} · {1}",
+            library.savedSettings.accountName(),
+            sourceLabel(library.source()),
+          )}
+        </p>
       </Show>
       <div class="settings-actions">
         <ActionButton
@@ -142,7 +140,7 @@ export function SettingsBackup() {
                   {library.session()
                     ? t(
                         "Destination : {0} · {1}",
-                        library.session()!.account.username,
+                        library.savedSettings.accountName(),
                         library.source() === "local" ? t("Local") : library.session()!.server,
                       )
                     : t(

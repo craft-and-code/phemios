@@ -42,7 +42,7 @@ export function HomeHeaderAvatar(props: { active?: boolean | undefined }) {
   });
   return (
     <HomeHeaderAvatarView
-      name={library.session()?.account.username ?? ""}
+      name={library.savedSettings.accountName() ?? ""}
       avatarUrl={profile()?.avatarUrl}
       identity={profile()?.identity ?? identity()}
       active={props.active}

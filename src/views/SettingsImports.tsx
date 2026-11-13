@@ -196,15 +196,13 @@ export function SettingsImports() {
           <p class="notice">{t("Connectez-vous pour accéder aux données de votre compte.")}</p>
         }
       >
-        {(account) => (
-          <p class="muted">
-            {t(
-              "Destination : {0} · {1}",
-              account().account.username,
-              sourceLabel(library.source()),
-            )}
-          </p>
-        )}
+        <p class="muted">
+          {t(
+            "Destination : {0} · {1}",
+            library.savedSettings.accountName(),
+            sourceLabel(library.source()),
+          )}
+        </p>
       </Show>
       <div class="settings-actions">
         <ActionButton

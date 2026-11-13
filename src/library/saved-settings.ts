@@ -12,8 +12,12 @@ import { t } from "../i18n";
 import { requestAede } from "../platform/desktop";
 import type { AccountSession } from "./server";
 import type { SourceId } from "./sources";
-import { accountSettingKeys } from "./account-preference-keys";
-export { accountSettingKeys } from "./account-preference-keys";
+import {
+  accountNameKey,
+  accountNameMaximumLength,
+  accountSettingKeys,
+} from "./account-preference-keys";
+import { managedLocalAccount } from "./account-list";
 import {
   accountPreferenceOwner,
   activateInterfaceProfile,
@@ -22,6 +26,15 @@ import {
   interfaceProfileOwner,
   interfaceProfileIdentity,
 } from "./account-preferences";
+function parseAccountName(value: unknown): string {
+  if (
+    typeof value !== "string" ||
+    value.length > accountNameMaximumLength ||
+    /[\p{Cc}\u2028\u2029]/u.test(value)
+  )
+    throw new Error(t("Saisissez un nom affiché de 80 caractères maximum, sur une seule ligne."));
+  return value.trim();
+}
 /** Publish only explicitly supported non-secret settings after a successful local write. */
 export function announceSetting(key: string, raw: string) {
   if (typeof window !== "undefined" && accountSettingKeys.some((value) => value === key))
@@ -59,7 +72,7 @@ export function parseAccountSettings(raw: unknown): Record<string, unknown> {
         throw new Error(t("Préférences de compte invalides."));
       if (key === "phemios.spectrum-style" && !["gradient", "terminal"].includes(String(value)))
         throw new Error(t("Préférences de compte invalides."));
-      result[key] = value;
+      result[key] = key === accountNameKey ? parseAccountName(value) : value;
     }
   return result;
 }
@@ -71,6 +84,8 @@ export function createSavedSettings(
   const [ready, setReady] = createSignal(false);
   const [error, setError] = createSignal(""),
     [status, setStatus] = createSignal("");
+  const [nameRevision, setNameRevision] = createSignal(0);
+  const refreshName = () => setNameRevision((revision) => revision + 1);
   let generation = 0,
     loaded = false,
     loading = false,
@@ -96,6 +111,7 @@ export function createSavedSettings(
       } catch (failure) {
         setError(String(failure));
       }
+      refreshName();
       applyPreferences(readPreferences(interfacePreferences));
       window.dispatchEvent(new Event("phemios-settings-loaded"));
       window.dispatchEvent(new Event("phemios-preferences"));
@@ -122,6 +138,7 @@ export function createSavedSettings(
           if (epoch !== generation || session() !== identity) return;
           const next = { ...values, ...Object.fromEntries(edited) };
           if (!replaceInterfaceProfile(projection, next)) return;
+          refreshName();
           applyPreferences(readPreferences(interfacePreferences));
           loaded = true;
           setReady(true);
@@ -217,6 +234,32 @@ export function createSavedSettings(
         }
       }
     });
+    return queue;
+  }
+  const localAccount = () => {
+    const identity = session();
+    return identity && managedLocalAccount(identity.account, source()) ? identity : undefined;
+  };
+  function localAccountName(): string {
+    nameRevision();
+    const identity = localAccount();
+    if (!identity || interfaceProfileOwner() !== accountPreferenceOwner(identity, "local"))
+      return "";
+    const raw = interfacePreferences.getItem(accountNameKey);
+    return raw === null ? "" : (JSON.parse(raw) as string);
+  }
+  async function saveAccountName(identity: AccountSession, raw: string) {
+    if (!loaded || identity !== localAccount())
+      throw Error(t("Synchronisation des préférences indisponible."));
+    const epoch = generation;
+    const value = parseAccountName(raw);
+    await enqueue(accountNameKey, value, identity, "local", epoch);
+    if (epoch !== generation || identity !== localAccount())
+      throw Error(t("Synchronisation des préférences indisponible."));
+    const failure = failed.get(accountNameKey);
+    if (failure) throw Error(failure);
+    interfacePreferences.setItem(accountNameKey, JSON.stringify(value));
+    refreshName();
   }
   window.addEventListener("phemios-setting-save", save);
   onCleanup(() => {
@@ -235,6 +278,11 @@ export function createSavedSettings(
     error,
     status,
     ready,
+    localAccount,
+    localAccountName,
+    accountName: () =>
+      localAccount() ? localAccountName() || t("Compte local") : session()?.account.username,
+    saveAccountName,
     async flush() {
       await queue;
       if (session() && (!loaded || error()))

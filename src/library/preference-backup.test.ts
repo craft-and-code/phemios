@@ -7,6 +7,7 @@ import {
   applyPreferenceBackup,
 } from "./preference-backup";
 import { defaultMenuOrder } from "../navigation/menu-preferences";
+import { accountNameKey } from "./account-preference-keys";
 function store() {
   const values = new Map<string, string>();
   return {
@@ -20,6 +21,14 @@ function store() {
     },
   };
 }
+it("excludes the account name from portable settings and refuses an injected name", () => {
+  const source = store();
+  source.setItem(accountNameKey, JSON.stringify("Élodie"));
+  const snapshot = JSON.parse(exportPreferenceBackup(source));
+  expect(snapshot.values).not.toHaveProperty([accountNameKey]);
+  snapshot.values[accountNameKey] = "Camille";
+  expect(() => parsePreferenceBackup(JSON.stringify(snapshot))).toThrow();
+});
 it("round-trips renamed menus, hidden order, shortcuts and language without native credentials", () => {
   const from = store(),
     to = store();

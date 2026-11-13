@@ -384,7 +384,7 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
         onCalendarConfigure={() => setCalendarOpen(true)}
         identity={identity()}
         profile={{
-          name: library.session()?.account.username ?? t("Mon espace"),
+          name: library.savedSettings.accountName() ?? t("Mon espace"),
           subtitle: sourceLabel(library.source()),
           avatarUrl: profile.value().avatarUrl,
         }}

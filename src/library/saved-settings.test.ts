@@ -2,7 +2,9 @@ import { createRoot, createSignal } from "solid-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { requestAede } from "../platform/desktop";
 import { announceSetting, createSavedSettings, parseAccountSettings } from "./saved-settings";
+import { accountNameKey } from "./account-preference-keys";
 import type { AccountSession } from "./server";
+import type { SourceId } from "./sources";
 import {
   interfacePreferences,
   accountPreferenceOwner,
@@ -44,6 +46,89 @@ it("refuses malformed account settings and excludes credentials from the project
   ).toEqual({ "phemios.duration": true });
   expect(() => parseAccountSettings({ values: { "phemios.duration": "remaining" } })).toThrow();
   expect(() => parseAccountSettings({ values: { "phemios.visualizer": "unknown" } })).toThrow();
+  for (const invalid of [42, "É".repeat(81), "Deux\nlignes"])
+    expect(() => parseAccountSettings({ values: { [accountNameKey]: invalid } })).toThrow();
+});
+it("persists a local display name without changing the principal, restores it and can reset it", async () => {
+  const owner = account("phemios-local");
+  const stored: Record<string, unknown> = {};
+  const [source, setSource] = createSignal<SourceId>("local");
+  let refuse = false;
+  vi.mocked(requestAede).mockImplementation(
+    async (path, _query, method, body, origin, identity) => {
+      if (path === "/api/v1/status") return { capabilities: ["account_preferences"] };
+      if (method === "PATCH") {
+        expect(origin).toBe("local");
+        expect(identity).toBe(owner);
+        if (refuse) throw Error("Write refused");
+        Object.assign(stored, (body as { values: Record<string, unknown> }).values);
+      }
+      return { values: { ...stored } };
+    },
+  );
+  const mount = () =>
+    createRoot((dispose) => ({
+      settings: createSavedSettings(() => owner, source),
+      dispose,
+    }));
+  let { settings, dispose } = mount();
+  try {
+    await settle();
+    expect(settings.accountName()).toBe("Compte local");
+    refuse = true;
+    await expect(settings.saveAccountName(owner, "Alice")).rejects.toThrow("Write refused");
+    expect(settings.accountName()).toBe("Compte local");
+    refuse = false;
+    await settings.saveAccountName(owner, "  Élodie  ");
+    expect(settings.accountName()).toBe("Élodie");
+    expect(owner.account.username).toBe("phemios-local");
+    expect(stored).toEqual({ [accountNameKey]: "Élodie" });
+    setSource("server");
+    expect(settings.accountName()).toBe("phemios-local");
+    await expect(settings.saveAccountName(owner, "Camille")).rejects.toThrow();
+    dispose();
+    values.clear();
+    setSource("local");
+    ({ settings, dispose } = mount());
+    await settle();
+    expect(settings.accountName()).toBe("Élodie");
+    await settings.saveAccountName(owner, " ");
+    expect(settings.accountName()).toBe("Compte local");
+    expect(stored).toEqual({ [accountNameKey]: "" });
+  } finally {
+    dispose();
+  }
+});
+it("never publishes a pending display name into a replacement local account", async () => {
+  const owner = account("phemios-local");
+  const replacement = { ...owner, account: { ...owner.account, id: "replacement" } };
+  const [session, setSession] = createSignal(owner);
+  let complete!: (value: unknown) => void;
+  vi.mocked(requestAede).mockImplementation(async (path, _query, method) => {
+    if (path === "/api/v1/status") return { capabilities: ["account_preferences"] };
+    if (method === "GET") return { values: {} };
+    return new Promise((resolve) => {
+      complete = resolve;
+    });
+  });
+  const { settings, dispose } = createRoot((dispose) => ({
+    settings: createSavedSettings(session, () => "local"),
+    dispose,
+  }));
+  try {
+    await settle();
+    const pending = settings.saveAccountName(owner, "Élodie");
+    const rejected = expect(pending).rejects.toThrow();
+    await settle();
+    setSession(replacement);
+    await settle();
+    complete({ values: { [accountNameKey]: "Élodie" } });
+    await rejected;
+    expect(settings.accountName()).toBe("Compte local");
+    expect(interfacePreferences.getItem(accountNameKey)).toBeNull();
+  } finally {
+    dispose();
+  }
 });
 it("ignores a late response from a replaced account and preserves corrupt device stores", async () => {
   let finish!: (value: unknown) => void;

@@ -1,7 +1,8 @@
 import { defaultHomeSettings } from "../home/settings";
 import { t } from "../i18n";
 import { writePreferenceEntries } from "./preference-storage";
-import { accountSettingKeys, parseAccountSettings } from "./saved-settings";
+import { portableAccountSettingKeys } from "./account-preference-keys";
+import { parseAccountSettings } from "./saved-settings";
 import { readMenuPreferences } from "../navigation/menu-preferences";
 import { parseShortcuts } from "../navigation/shortcuts-policy";
 import { parseAudioPreferences } from "./audio-preferences";
@@ -26,7 +27,7 @@ export function exportPreferenceBackup(storage: Pick<Storage, "getItem">): strin
     "phemios.spectrum-style": "gradient",
   };
   const values = Object.fromEntries(
-    accountSettingKeys.flatMap((key) => {
+    portableAccountSettingKeys.flatMap((key) => {
       const raw = storage.getItem(key);
       const value = raw === null ? defaults[key] : JSON.parse(raw);
       return value === undefined ? [] : [[key, value]];
@@ -52,12 +53,12 @@ export function parsePreferenceBackup(raw: string): PreferenceBackup {
     !values ||
     typeof values !== "object" ||
     Array.isArray(values) ||
-    accountSettingKeys
+    portableAccountSettingKeys
       .filter(
         (key) => !["phemios.keep-awake", "phemios.home.v1", "phemios.window.v1"].includes(key),
       )
       .some((key) => !Object.hasOwn(values, key)) ||
-    Object.keys(values).some((key) => !accountSettingKeys.some((known) => known === key))
+    Object.keys(values).some((key) => !portableAccountSettingKeys.some((known) => known === key))
   )
     throw new Error(t("Sauvegarde des préférences invalide."));
   const parsed = parseAccountSettings({ values: { "phemios.keep-awake": true, ...values } });

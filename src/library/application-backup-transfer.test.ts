@@ -1,4 +1,4 @@
-import { accountSettingKeys } from "./account-preference-keys";
+import { portableAccountSettingKeys } from "./account-preference-keys";
 import { createRoot } from "solid-js";
 import { expect, it, vi } from "vitest";
 import type { AccountSession } from "./server";
@@ -156,7 +156,7 @@ it("keeps the review after failed restore and applies preferences only after suc
   expect(view.personalRestored).toHaveBeenCalledTimes(1);
   expect(view.preferencesApplied).toHaveBeenCalledTimes(1);
   expect([...view.storage.values.keys()].sort()).toEqual(
-    accountSettingKeys.filter((key) => key !== "phemios.window.v1").sort(),
+    portableAccountSettingKeys.filter((key) => key !== "phemios.window.v1").sort(),
   );
   view.transfer.dispose();
 });
