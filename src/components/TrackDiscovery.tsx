@@ -1,4 +1,4 @@
-import { createMemo, createSignal, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js";
 import { t } from "../i18n";
 import { sourceCapabilities } from "../library/album-visibility";
 import { createCatalogDetail } from "../library/catalog-detail";
@@ -7,15 +7,15 @@ import { queueAppendReason } from "../library/queue-append-policy";
 import type { AccountSession } from "../library/server";
 import { referenceSource } from "../library/sources";
 import { confirmedDiscoveryTracks, readTrackDiscovery } from "../library/track-discovery";
-import { ActionButton } from "./ActionButton";
 import { Icon } from "./Icon";
-import { TrackDiscoveryDialog } from "./TrackDiscoveryDialog";
+import { TrackDiscoveryDialog, TrackDiscoveryLink } from "./TrackDiscoveryDialog";
 
 export function TrackDiscovery(props: {
   reference: string;
   title: string;
   subtitle: string;
   release: string | null;
+  requested?: boolean | undefined;
 }) {
   const library = useLibrary();
   const scope = createMemo(() => {
@@ -30,19 +30,17 @@ export function TrackDiscovery(props: {
     async (reference, owner) =>
       (await sourceCapabilities(referenceSource(reference), owner)).includes("track_discovery"),
   );
+  createEffect(
+    on(
+      () => (props.requested && available.current() ? scope() : undefined),
+      (target) => {
+        if (target) setOpened(target);
+      },
+    ),
+  );
   return (
     <Show when={available.current()}>
-      <ActionButton
-        type="button"
-        icon="compass"
-        aria-haspopup="dialog"
-        onClick={(event) => {
-          event.currentTarget.focus();
-          setOpened(scope());
-        }}
-      >
-        {t("Découvrir depuis ce titre")}
-      </ActionButton>
+      <TrackDiscoveryLink reference={props.reference} onOpen={() => setOpened(scope())} />
       <Show when={scope() === opened() ? opened() : undefined} keyed>
         {(held) => (
           <DiscoverySession

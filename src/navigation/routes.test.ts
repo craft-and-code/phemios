@@ -191,3 +191,13 @@ it("opens an album correction and private recovery without starting playback", (
     doctorReport: "reattachments",
   });
 });
+
+it("opens discovery on a track detail without accepting unrelated parameters", () => {
+  expect(parseRoute("#/track/track%3Aone?discover=1")).toEqual({
+    kind: "track",
+    reference: "track:one",
+    discover: true,
+  });
+  expect(parseRoute("#/album/release%3Aone?discover=1")).toEqual({ kind: "not-found" });
+  expect(parseRoute("#/track/track%3Aone?discover=1&discover=1")).toEqual({ kind: "not-found" });
+});

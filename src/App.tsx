@@ -1074,6 +1074,7 @@ function AppContent() {
                 <Show when={route.kind === "track"}>
                   <TrackPage
                     reference={(route as { reference: string }).reference}
+                    discover={(route as Extract<Route, { kind: "track" }>).discover}
                     onNavigate={(hash) => navigation.navigate(hash)}
                     onBrowse={(target) => {
                       scopedFilters.select(target.section, {

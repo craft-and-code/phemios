@@ -2,6 +2,7 @@ import { AlbumPreferredEdition } from "../components/AlbumPreferredEdition";
 import { AlbumDspIndicator } from "../components/AlbumDspIndicator";
 import { AlbumEac } from "./AlbumEac";
 import { CreditEditor } from "./CreditEditor";
+import { DetailTitle } from "../components/DetailTitle";
 import { RelationsEntry } from "../components/RelationsEntry";
 import { AlbumEditionDetails } from "../components/AlbumEditionDetails";
 import { AlbumFormatBadges } from "../components/AlbumFormatBadges";
@@ -166,10 +167,9 @@ export function AlbumPage(props: {
               placement="header"
             />
           </div>
-          <div class="detail-title">
-            <h1>{props.album.title}</h1>
+          <DetailTitle title={props.album.title}>
             <RelationsEntry reference={props.album.reference} />
-          </div>
+          </DetailTitle>
           <div class="detail-badges">
             <SourceBadge reference={props.album.reference} />
             <AlbumFormatBadges formats={props.album.audioFormats} />

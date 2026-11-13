@@ -109,19 +109,8 @@
 .track-discovery-meta small + small {
   color: var(--accent);
 }
-.track-detail-links .action-button {
-  max-width: 100%;
-  white-space: normal;
-}
 @media (pointer: coarse) {
   .track-discovery-filters .action-button {
     min-height: 44px;
   }
-}
-.track-discovery-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--control-gap);
 }

@@ -55,7 +55,8 @@ export type Route =
       tab?: "services" | "playback" | "excluded-tracks" | "diagnostics" | "aede";
       collectionMenu?: CollectionMenuId;
     }
-  | { kind: "artist" | "album" | "track" | "label"; reference: string }
+  | { kind: "artist" | "album" | "label"; reference: string }
+  | { kind: "track"; reference: string; discover?: true }
   | { kind: MusicEntityKind; reference: string; trackReference?: string }
   | { kind: "not-found" };
 
@@ -203,6 +204,14 @@ export function parseRoute(hash: string): Route {
       const reference = decodeURIComponent(match[2]);
       if (match[3] !== undefined) {
         const params = new URLSearchParams(match[3]);
+        if (
+          match[1] === "track" &&
+          params.size === 1 &&
+          params.get("discover") === "1" &&
+          reference.startsWith("track:") &&
+          isRelationReference(reference)
+        )
+          return { kind: "track", reference, discover: true };
         const trackReference = params.get("track");
         return match[1] === "recording" &&
           params.size === 1 &&

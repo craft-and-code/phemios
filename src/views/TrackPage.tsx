@@ -3,6 +3,7 @@ import { TrackAuthenticityBadges } from "../components/TrackAuthenticityBadges";
 import { shortcutTargetIsEditing } from "../navigation/shortcut-target";
 import { TrackPosition } from "../components/TrackPosition";
 import { TrackAnalysisActions } from "../components/TrackAnalysisActions";
+import { DetailTitle } from "../components/DetailTitle";
 import { TrackDiscovery } from "../components/TrackDiscovery";
 import { RelationsEntry } from "../components/RelationsEntry";
 import { musicEntityLink } from "../library/music-entity";
@@ -33,6 +34,7 @@ import { albumTracks, hasMultipleDiscs } from "../library/album-tracks";
 /** Track facts, credits, annotations and retained results share the catalog detail conventions. */
 export function TrackPage(props: {
   reference: string;
+  discover?: boolean | undefined;
   onBrowse: (target: MetadataBrowse) => void;
   onNavigate: (hash: string) => void;
 }) {
@@ -130,58 +132,23 @@ export function TrackPage(props: {
                   </div>
                 )}
               </Show>
-              <div class="detail-hero-text track-hero-text">
-                <div class="track-hero-summary">
-                  <p class="eyebrow">{t("PISTE")}</p>
-                  <div class="detail-title">
-                    <h1>{row().title}</h1>
-                  </div>
-                  <div class="detail-badges">
-                    <SourceBadge reference={props.reference} />
-                    <AlbumFormatBadges formats={[row().properties]}>
-                      <TrackAuthenticityBadges analyses={row().analyses} />
-                    </AlbumFormatBadges>
-                  </div>
-                  <Show when={album()} fallback={<p>{t("Sans album")}</p>}>
-                    {(a) => (
-                      <TrackPosition
-                        album={a()}
-                        track={row().track_no}
-                        disc={hasMultipleDiscs(siblings() ?? []) ? row().disc_no : undefined}
-                        previous={neighbor(-1)}
-                        next={neighbor(1)}
-                      />
-                    )}
-                  </Show>
-                  <Show when={siblingRead.error()}>
-                    <small role="alert">
-                      {t("Pistes indisponibles :")} {String(siblingRead.error())}
-                    </small>
-                  </Show>
-                  <CoverPlay
-                    detail
-                    append="badge"
+              <div class="detail-hero-text">
+                <p class="eyebrow">{t("PISTE")}</p>
+                <DetailTitle title={row().title}>
+                  <RelationsEntry reference={props.reference} />
+                  <TrackDiscovery
                     reference={props.reference}
                     title={row().title}
-                    label={t("Lire uniquement ce titre")}
+                    release={row().release}
+                    requested={props.discover}
+                    subtitle={[
+                      library.artists().find((artist) => artist.reference === album()?.artist)
+                        ?.name,
+                      album()?.title,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   />
-                </div>
-                <div class="track-detail-links">
-                  <div class="track-discovery-actions">
-                    <RelationsEntry reference={props.reference} />
-                    <TrackDiscovery
-                      reference={props.reference}
-                      title={row().title}
-                      release={row().release}
-                      subtitle={[
-                        library.artists().find((artist) => artist.reference === album()?.artist)
-                          ?.name,
-                        album()?.title,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    />
-                  </div>
                   <Show when={row().recording}>
                     {(ref) => (
                       <a
@@ -192,7 +159,36 @@ export function TrackPage(props: {
                       </a>
                     )}
                   </Show>
+                </DetailTitle>
+                <div class="detail-badges">
+                  <SourceBadge reference={props.reference} />
+                  <AlbumFormatBadges formats={[row().properties]}>
+                    <TrackAuthenticityBadges analyses={row().analyses} />
+                  </AlbumFormatBadges>
                 </div>
+                <Show when={album()} fallback={<p>{t("Sans album")}</p>}>
+                  {(a) => (
+                    <TrackPosition
+                      album={a()}
+                      track={row().track_no}
+                      disc={hasMultipleDiscs(siblings() ?? []) ? row().disc_no : undefined}
+                      previous={neighbor(-1)}
+                      next={neighbor(1)}
+                    />
+                  )}
+                </Show>
+                <Show when={siblingRead.error()}>
+                  <small role="alert">
+                    {t("Pistes indisponibles :")} {String(siblingRead.error())}
+                  </small>
+                </Show>
+                <CoverPlay
+                  detail
+                  append="badge"
+                  reference={props.reference}
+                  title={row().title}
+                  label={t("Lire uniquement ce titre")}
+                />
               </div>
             </div>
             <AnnotationPanel reference={props.reference} kind="track" />

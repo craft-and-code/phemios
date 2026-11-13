@@ -11,6 +11,7 @@ import {
 import { Portal } from "solid-js/web";
 import { CheckboxRow } from "../../packages/ui";
 import { locale, t } from "../i18n";
+import { musicEntityLink } from "../library/music-entity";
 import { trackDuration } from "../library/detail-format";
 import type { DiscoveryReason, DiscoveryTrack } from "../library/track-discovery";
 import { trackCreditDescription } from "../library/track-detail";
@@ -18,6 +19,26 @@ import { ActionButton } from "./ActionButton";
 import { Feedback } from "./Feedback";
 import { Icon } from "./Icon";
 import "./TrackDiscovery.css";
+
+/** A normal click opens the dialog, and the URL also works in a new tab. */
+export function TrackDiscoveryLink(props: { reference: string; onOpen: () => void }) {
+  return (
+    <a
+      class="metadata-link"
+      href={musicEntityLink(props.reference) + "?discover=1"}
+      aria-haspopup="dialog"
+      onClick={(event) => {
+        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+          return;
+        event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
+        props.onOpen();
+      }}
+    >
+      {t("Découvrir depuis ce titre")}
+    </a>
+  );
+}
 
 const filters = [
   ["all", "Tous"],
