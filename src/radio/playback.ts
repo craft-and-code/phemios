@@ -57,7 +57,10 @@ export function createRadioPlayback(
     volumeRevision = 0,
     inheritingVolume = false,
     stall: ReturnType<typeof setTimeout> | undefined,
-    intro: AbortController | undefined;
+    intro: AbortController | undefined,
+    wakeLevel = 1,
+    sleepLevel = 1;
+  const applyVolume = () => media?.volume(volume() * wakeLevel * sleepLevel);
   function release() {
     epoch++;
     intro?.abort();
@@ -76,10 +79,9 @@ export function createRadioPlayback(
     setStatus("idle");
     setError("");
   }
-  let sleepLevel = 1;
   const sleepGain = (factor: number) => {
     sleepLevel = Math.max(0, Math.min(1, factor));
-    media?.volume(volume() * sleepLevel);
+    applyVolume();
   };
   function pause() {
     sleepLevel = 1;
@@ -91,7 +93,8 @@ export function createRadioPlayback(
   async function start(selected: Station, visit?: QueuedVisit, fadeIn = false) {
     if (!alive || (visit && !visit.current())) return;
     queuedVisit = visit;
-    sleepLevel = fadeIn ? 0 : 1;
+    sleepLevel = 1;
+    wakeLevel = fadeIn ? 0 : 1;
     setRevision((value) => value + 1);
     const inheritVolume = status() === "idle" || volumeRevision === 0 || inheritingVolume,
       volumeTicket = volumeRevision;
@@ -128,13 +131,19 @@ export function createRadioPlayback(
         }, 20000);
       };
       watch();
+      // Count playback time only. A live stream may buffer again just after its first frames.
+      let playedMs = 0;
+      let playingSince: number | undefined;
+      const playbackClock = () =>
+        playedMs + (playingSince === undefined ? 0 : performance.now() - playingSince);
       audio.callbacks(
         () => {
           if (held === epoch) {
             clearTimeout(stall);
             stall = undefined;
             setStatus("playing");
-            if (fadeIn && !intro && sleepLevel < 1) {
+            playingSince ??= performance.now();
+            if (wakeLevel < 1 && !intro) {
               const controller = (intro = new AbortController());
               const identity = volumeRevision;
               void mediaGainFade(
@@ -142,15 +151,21 @@ export function createRadioPlayback(
                 controller.signal,
                 {
                   current: () => held === epoch && identity === volumeRevision,
-                  gain: sleepGain,
+                  gain: (factor) => {
+                    wakeLevel = factor;
+                    applyVolume();
+                  },
                 },
                 true,
+                playbackClock,
               ).catch(() => {});
             }
           }
         },
         () => {
           if (held === epoch) {
+            playedMs = playbackClock();
+            playingSince = undefined;
             setStatus("connecting");
             watch();
           }
@@ -169,7 +184,7 @@ export function createRadioPlayback(
           if (held === epoch && alive) pause();
         },
       );
-      audio.volume(volume() * sleepLevel);
+      applyVolume();
       audio.source(url);
       if (admit) await admit({ kind: "radio" });
       if (held !== epoch || !alive) return;
@@ -202,12 +217,13 @@ export function createRadioPlayback(
     if (!Number.isFinite(value) || value < 0 || value > 1) return;
     if (remember) {
       intro?.abort();
+      wakeLevel = 1;
       sleepLevel = 1;
     }
     volumeRevision++;
     inheritingVolume = false;
     setVolume(value);
-    media?.volume(value * sleepLevel);
+    applyVolume();
     if (value > 0) audible = value;
     if (remember) rememberVolume?.(value);
   }

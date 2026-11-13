@@ -23,11 +23,12 @@ export async function mediaGainFade(
   signal: AbortSignal,
   port: { current: () => boolean; gain: (factor: number) => void },
   fadeIn: boolean,
+  now = () => performance.now(),
 ) {
-  const start = performance.now();
+  const start = now();
   while (true) {
     if (signal.aborted || !port.current()) throw new DOMException("Cancelled", "AbortError");
-    const progress = Math.min(1, (performance.now() - start) / duration);
+    const progress = Math.min(1, (now() - start) / duration);
     port.gain(fadeIn ? progress : 1 - progress);
     if (progress === 1) return;
     await new Promise<void>((resolve, reject) => {
