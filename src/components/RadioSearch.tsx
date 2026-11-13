@@ -3,7 +3,7 @@ import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { For } from "solid-js";
 import { t } from "../i18n";
 import { radioEnterSearch, type RadioCriteria } from "../radio/search";
-/** All three text fields share explicit native Enter submission; HTTPS is below the fields. */
+/** Search fields share explicit native Enter submission; HTTPS is below the fields. */
 export function RadioSearch(props: {
   value: RadioCriteria;
   change: (value: Partial<RadioCriteria>) => void;
@@ -21,13 +21,10 @@ export function RadioSearch(props: {
       }}
       onKeyDown={(event) => {
         const input = event.target;
-        if (
-          input instanceof HTMLInputElement &&
-          radioEnterSearch(event.key, event.isComposing || event.keyCode === 229, input.type)
-        ) {
-          event.preventDefault();
-          event.currentTarget.requestSubmit();
-        }
+        if (!(input instanceof HTMLInputElement) || !radioEnterSearch(event.key, input.type))
+          return;
+        event.preventDefault();
+        if (!event.isComposing && event.keyCode !== 229) event.currentTarget.requestSubmit();
       }}
     >
       <div class="radio-search-fields">

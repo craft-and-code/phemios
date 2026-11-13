@@ -39,10 +39,21 @@ export const Busy: Story = { args: { busy: true } };
 export const EnterSubmission: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.type(
-      canvas.getByRole("searchbox", { name: t("Station") }),
-      "Example FM{Enter}",
-    );
+    const input = canvas.getByRole("searchbox", { name: t("Station") });
+    await userEvent.type(input, "Example FM");
+    for (const composition of [{ isComposing: true }, { keyCode: 229 }]) {
+      const enter = new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+        ...composition,
+      });
+      input.dispatchEvent(enter);
+      expect(enter.defaultPrevented).toBe(true);
+      expect(canvas.getByTestId("search-count")).toHaveTextContent("0");
+    }
+    await userEvent.keyboard("{Enter}");
     await expect(canvas.getByTestId("search-count")).toHaveTextContent("1");
+    canvasElement.dataset.radioSearchChecked = "passed";
   },
 };
