@@ -202,7 +202,7 @@ export const ProductionButtons: Story = {
     canvasElement.dataset.alarmChecked = "passed";
   },
 };
-export const DateAndMusicRequired: Story = {
+export const TimeAndMusicRequired: Story = {
   args: { osSupported: true },
   render: (args) => {
     const [open, setOpen] = createSignal(true),
@@ -238,13 +238,13 @@ export const DateAndMusicRequired: Story = {
     const submit = dialog.getByRole("button", { name: "Programmer le réveil" });
     expect(submit).not.toBeDisabled();
     expect(field).toHaveAttribute("aria-invalid", "false");
-    const neutral = getComputedStyle(field).borderTopColor;
+    const neutral = getComputedStyle(time).borderTopColor;
     await userEvent.click(submit);
-    expect(field).toHaveFocus();
-    expect(field).toHaveAttribute("aria-invalid", "true");
-    expect(field).toHaveAccessibleDescription("Choisissez une date.");
+    expect(time).toHaveFocus();
+    expect(field).toHaveAttribute("aria-invalid", "false");
+    expect(time).toHaveAttribute("aria-invalid", "true");
     expect(time).toHaveAccessibleDescription("Choisissez une heure.");
-    await waitFor(() => expect(getComputedStyle(field).borderTopColor).not.toBe(neutral));
+    await waitFor(() => expect(getComputedStyle(time).borderTopColor).not.toBe(neutral));
     const systemLaunch = dialog.getByRole("checkbox", { name: /Lancer Phémios/ });
     await userEvent.click(systemLaunch);
     setDateTime(dialog, alarmDateInput(Date.now() + 363 * 86400000));
@@ -265,6 +265,55 @@ export const DateAndMusicRequired: Story = {
     await userEvent.click(submit);
     await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
     expect(within(canvasElement).getByLabelText("Réveils créés")).toHaveTextContent("1");
+    canvasElement.dataset.alarmChecked = "passed";
+  },
+};
+export const TodayWithoutDate: Story = {
+  render: (args) => {
+    const [scheduled, setScheduled] = createSignal<number>();
+    return (
+      <>
+        <AlarmDialog
+          {...args}
+          onSave={async (at) => {
+            setScheduled(at);
+            return true;
+          }}
+        />
+        <output aria-label="Date enregistrée">
+          {scheduled() === undefined ? "" : alarmDateInput(scheduled()!)}
+        </output>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = within(await within(document.body).findByRole("dialog"));
+    const field = dialog.getByLabelText("Date");
+    const time = dialog.getByLabelText("Heure");
+    const submit = dialog.getByRole("button", { name: "Programmer le réveil" });
+    const saved = within(canvasElement).getByLabelText("Date enregistrée");
+    const submitAtNine = () => {
+      const realNow = Date.now;
+      Date.now = () => new Date(2026, 10, 13, 9, 0).getTime();
+      try {
+        submit.click();
+      } finally {
+        Date.now = realNow;
+      }
+    };
+    expect(field).toHaveValue("");
+    expect(field).not.toBeRequired();
+    expect(field).toHaveAccessibleDescription("Date du jour si le champ est vide.");
+    await userEvent.click(dialog.getByRole("button", { name: "Choisir Album de démonstration" }));
+    setField(time, "08:00");
+    submitAtNine();
+    expect(time).toHaveFocus();
+    expect(time).toHaveAccessibleDescription("Choisissez une heure à venir ou une autre date.");
+    expect(field).toHaveAttribute("aria-invalid", "false");
+    expect(saved).toBeEmptyDOMElement();
+    setField(time, "10:30");
+    submitAtNine();
+    expect(saved).toHaveTextContent("2026-11-13T10:30");
     canvasElement.dataset.alarmChecked = "passed";
   },
 };

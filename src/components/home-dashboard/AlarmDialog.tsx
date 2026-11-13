@@ -43,6 +43,7 @@ export function AlarmDialog(props: {
     form = createUniqueId(),
     dateField = createUniqueId(),
     dateMessage = createUniqueId(),
+    dateHint = createUniqueId(),
     timeField = createUniqueId(),
     timeMessage = createUniqueId(),
     musicHeading = createUniqueId(),
@@ -53,13 +54,15 @@ export function AlarmDialog(props: {
     musicTitle!: HTMLHeadingElement;
   const recurring = () => weekdays().length > 0;
   function schedule() {
-    const date = dateInput.value,
+    const now = Date.now(),
+      today = alarmDateInput(now).slice(0, 10),
+      date = dateInput.value || today,
       time = timeInput.value;
-    let dateIssue = !recurring() && !date ? t("Choisissez une date.") : "";
+    let dateIssue =
+      !recurring() && dateInput.validity.badInput ? t("Date de réveil invalide.") : "";
     let timeIssue = !time ? t("Choisissez une heure.") : "";
     let at: number | undefined;
     if (!recurring() && !dateIssue && !timeIssue) {
-      const now = Date.now();
       try {
         at = alarmDate(`${date}T${time}`);
       } catch (failure) {
@@ -70,7 +73,8 @@ export function AlarmDialog(props: {
           validateAlarmDeadline(at, now, os() && (!previous?.os || previous.at !== at));
         } catch (failure) {
           const message = failure instanceof Error ? failure.message : String(failure);
-          if (date === alarmDateInput(now).slice(0, 10)) timeIssue = message;
+          if (date === today)
+            timeIssue = at <= now ? t("Choisissez une heure à venir ou une autre date.") : message;
           else dateIssue = message;
         }
       }
@@ -192,9 +196,8 @@ export function AlarmDialog(props: {
                 name="date"
                 type="date"
                 value={initialDate}
-                required={!recurring()}
                 aria-invalid={!!dateError()}
-                aria-describedby={dateError() ? dateMessage : undefined}
+                aria-describedby={dateError() ? dateMessage : dateHint}
                 disabled={recurring() || busy()}
                 onInput={clearResolvedErrors}
                 onChange={clearResolvedErrors}
@@ -202,6 +205,11 @@ export function AlarmDialog(props: {
               <Show when={dateError()}>
                 <small id={dateMessage} class="home-alarm-field-error">
                   {dateError()}
+                </small>
+              </Show>
+              <Show when={!dateError()}>
+                <small id={dateHint} class="muted">
+                  {t("Date du jour si le champ est vide.")}
                 </small>
               </Show>
             </div>
