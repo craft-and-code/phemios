@@ -1,13 +1,19 @@
+import { RadioDialTicker } from "../components/RadioDialTicker";
+import { createHeadlineRead } from "../radio/headline-read";
+import { fetchRadioHeadlines, headlineLanguage } from "../radio/headlines";
 import { RadioEditorial } from "../components/RadioEditorial";
 import type { Station } from "../radio/directory";
 import { RadioStationDetail } from "../components/RadioStationDetail";
+import { RadioStreamChips } from "../components/RadioStreamChips";
+import { stationsByStream, type StreamFilters } from "../radio/stream-filters";
+import { createRadioNowPlaying } from "../radio/now-playing";
 import { RadioGenreChips } from "../components/RadioGenreChips";
 import { radioGenres, radiosInGenre } from "../radio/genres";
 import { loadRadioLogo } from "../radio/logo-provider";
 import { RadioStationDisplay } from "../components/RadioStationDisplay";
 import { RadioStationGallery } from "../components/RadioStationGallery";
 import { webEnabled } from "../web/runtime";
-import { createRadioDialTransport } from "../radio/dial-transport";
+import { activeRadioStation, createRadioDialTransport } from "../radio/dial-transport";
 import { RadioWave } from "../components/RadioWave";
 import { radioBrowseSession } from "../radio/browse-session";
 import { createRadioTuner, radioTuningKey } from "../radio/tuner";
@@ -44,12 +50,15 @@ import {
 import { Icon } from "../components/Icon";
 import { useLibrary } from "../library/context";
 import {
+  getRuntimeInfo,
   hasWebServices,
   isNative,
   searchEncyclopedia,
   readEncyclopediaTitle,
   readCachedBiography,
   radioStatistics,
+  readRadioNowPlaying,
+  readRadioHeadlines,
   searchRadio,
   requestAede,
 } from "../platform/desktop";
@@ -93,6 +102,8 @@ export function RadioPage(props: { query: string }) {
     [tag, setTag] = createSignal(retained?.draft.tag ?? "");
   const [secureOnly, setSecureOnly] = createSignal(retained?.draft.secureOnly ?? true);
   const [preferenceError, setPreferenceError] = createSignal("");
+  const [visible, setVisible] = createSignal(false);
+  const [newsAvailable, setNewsAvailable] = createSignal<boolean>();
   const counter = createDirectoryCount(radioStatistics),
     count = counter.value,
     countError = counter.error;
@@ -128,10 +139,48 @@ export function RadioPage(props: { query: string }) {
     const held = genre();
     if (held && !genres().some((row) => row.id === held && row.count > 1)) setGenre(undefined);
   });
-  const stations = createMemo(() => radiosInGenre(pageStations(), genre()));
-  createEffect(on(pageStations, () => setGenre(undefined), { defer: true }));
+  const [streamFilters, setStreamFilters] = createSignal<StreamFilters>(retained?.stream ?? {});
+  const genreStations = createMemo(() => radiosInGenre(pageStations(), genre()));
+  const stations = createMemo(() => stationsByStream(genreStations(), streamFilters()));
+  createEffect(
+    on(
+      pageStations,
+      () =>
+        batch(() => {
+          setGenre(undefined);
+          setStreamFilters({});
+        }),
+      { defer: true },
+    ),
+  );
   const chosen = () => stations()[selected()];
-  const dialTransport = createRadioDialTransport(chosen, radio, busy);
+  const liveStation = () => activeRadioStation(radio.station(), radio.status());
+  const displayed = () => liveStation() ?? chosen();
+  const dialVisit = createMemo<string | undefined>((previous) => {
+    const uuid = radio.station()?.uuid;
+    if (!isNative() || !visible() || inspected() || !uuid) return;
+    const visit = `${uuid}:${radio.revision()}`;
+    return radio.status() === "playing" || (radio.status() === "connecting" && previous === visit)
+      ? visit
+      : undefined;
+  });
+  const streamTitle = createRadioNowPlaying(dialVisit, (visit) =>
+    readRadioNowPlaying(visit.split(":")[0]!),
+  );
+  const newsCountry = () => (/^[A-Z]{2}$/.test(country()) ? country() : undefined);
+  const edition = createMemo(() => {
+    const code = newsCountry();
+    if (!visible() || inspected() || !newsAvailable() || !code) return false;
+    const interfaceLanguage = locale();
+    return { code, language: headlineLanguage(code, interfaceLanguage), interfaceLanguage };
+  });
+  const news = createHeadlineRead(
+    edition,
+    ({ code, language, interfaceLanguage }, signal) =>
+      fetchRadioHeadlines(code, language, signal, readRadioHeadlines, interfaceLanguage),
+    () => radio.status() === "playing",
+  );
+  const dialTransport = createRadioDialTransport(displayed, radio, busy);
   const tuner = createRadioTuner({
     stations,
     selected,
@@ -192,6 +241,7 @@ export function RadioPage(props: { query: string }) {
       { name: name(), country: country(), tag: tag(), secureOnly: secureOnly() },
       directory.snapshot(),
       genre(),
+      streamFilters(),
     ),
   );
   createEffect(() => {
@@ -204,13 +254,28 @@ export function RadioPage(props: { query: string }) {
     window.addEventListener("pointerup", releaseSound);
     window.addEventListener("pointercancel", cancelPointer);
     window.addEventListener("blur", cancelTuning);
-    document.addEventListener("visibilitychange", hideTuning);
+    const updateVisibility = () => {
+      setVisible(!document.hidden);
+      hideTuning();
+    };
+    document.addEventListener("visibilitychange", updateVisibility);
+    updateVisibility();
+    let mounted = true;
+    void getRuntimeInfo().then(
+      (info) => {
+        if (mounted) setNewsAvailable(info.capabilities?.includes("radio_headlines") ?? false);
+      },
+      () => {
+        if (mounted) setNewsAvailable(false);
+      },
+    );
     onCleanup(() => {
+      mounted = false;
       window.removeEventListener("pointermove", moveSound);
       window.removeEventListener("pointerup", releaseSound);
       window.removeEventListener("pointercancel", cancelPointer);
       window.removeEventListener("blur", cancelTuning);
-      document.removeEventListener("visibilitychange", hideTuning);
+      document.removeEventListener("visibilitychange", updateVisibility);
     });
     if (retained) return;
     try {
@@ -314,107 +379,144 @@ export function RadioPage(props: { query: string }) {
             <Show when={countError()}>
               <Feedback error durationMs={5000} pauseOnInteraction={false} message={countError()} />
             </Show>
-            <Show when={pageStations().length}>
+            <Show
+              when={pageStations().length || liveStation() || (hasWebServices() && newsCountry())}
+            >
               <div class="radio-tuner">
-                <RadioStationDisplay
-                  station={chosen()}
-                  position={offset() + selected() + 1}
-                  loadLogo={loadRadioLogo}
-                >
-                  <Show when={chosen()}>
-                    {(station) => (
-                      <button
-                        type="button"
-                        class="icon-button quiet radio-favourite"
-                        aria-label={
-                          favourites.has(station().uuid)
-                            ? t("Retirer {0} des radios favorites", station().name)
-                            : t("Ajouter {0} aux radios favorites", station().name)
-                        }
-                        aria-pressed={favourites.has(station().uuid)}
-                        disabled={!writable()}
-                        onClick={() => void favourites.toggle(station())}
-                      >
-                        <Icon name="heart" />
-                      </button>
-                    )}
-                  </Show>
-                  <button
-                    class="play-button"
-                    aria-label={
-                      dialTransport.stopping()
-                        ? t("Arrêter la radio")
-                        : t("Écouter la station sélectionnée")
+                <Show when={displayed()}>
+                  <RadioStationDisplay
+                    station={displayed()}
+                    position={
+                      displayed()?.uuid === chosen()?.uuid && chosen()
+                        ? offset() + selected() + 1
+                        : undefined
                     }
-                    disabled={dialTransport.disabled()}
-                    onClick={dialTransport.activate}
+                    status={liveStation() ? radio.status() : undefined}
+                    loadLogo={loadRadioLogo}
                   >
-                    <Icon name={dialTransport.stopping() ? "stop" : "play"} />
-                  </button>
-                </RadioStationDisplay>
-                <div class="radio-dial">
-                  <svg class="radio-scale" viewBox="0 0 900 120" aria-hidden="true">
-                    <RadioWave
-                      sample={(target) => tuningAudio.sample?.(target) || radio.sample(target)}
-                    />
-                    <For each={Array.from({ length: stations().length }, (_, i) => i)}>
-                      {(i) => {
-                        const x = () => 20 + (i / Math.max(1, stations().length - 1)) * 860;
-                        return (
-                          <g>
-                            <line x1={x()} x2={x()} y1={i % 5 === 0 ? 40 : 54} y2="90" />
-                            <Show when={i % 5 === 0}>
-                              <text x={x()} y="110" text-anchor="middle">
-                                {String(offset() + i + 1).padStart(2, "0")}
-                              </text>
-                            </Show>
-                          </g>
-                        );
-                      }}
-                    </For>
-                    <line
-                      class="radio-needle"
-                      x1={20 + (selected() / Math.max(1, stations().length - 1)) * 860}
-                      x2={20 + (selected() / Math.max(1, stations().length - 1)) * 860}
-                      y1="10"
-                      y2="92"
-                    />
-                  </svg>
-                  <input
-                    class="radio-dial-input"
-                    type="range"
-                    min="0"
-                    max={stations().length - 1}
-                    step="1"
-                    value={selected()}
-                    aria-label={t("Sélectionner une station sur le cadran")}
-                    aria-valuetext={chosen()?.name ?? ""}
-                    onPointerDown={(event) => {
-                      if (event.button !== 0 || !event.isPrimary) return;
-                      tuningPointer = event.pointerId;
-                      tuner.begin();
-                      if (stations().length > 1)
-                        tuningSound.begin({ id: event.pointerId, x: event.clientX });
-                    }}
-                    onInput={(e) => tuner.preview(Number(e.currentTarget.value))}
-                    onChange={() => tuner.change()}
-                    onPointerUp={releaseSound}
-                    onPointerCancel={cancelPointer}
-                    onLostPointerCapture={cancelPointer}
-                    onKeyDown={(event) => {
-                      if (radioTuningKey(event.key)) tuner.begin();
-                    }}
-                    onKeyUp={(event) => {
-                      if (radioTuningKey(event.key)) tuner.finish();
-                    }}
-                    onBlur={cancelTuning}
+                    <Show when={displayed()}>
+                      {(station) => (
+                        <button
+                          type="button"
+                          class="icon-button quiet radio-favourite"
+                          aria-label={
+                            favourites.has(station().uuid)
+                              ? t("Retirer {0} des radios favorites", station().name)
+                              : t("Ajouter {0} aux radios favorites", station().name)
+                          }
+                          aria-pressed={favourites.has(station().uuid)}
+                          disabled={!writable()}
+                          onClick={() => void favourites.toggle(station())}
+                        >
+                          <Icon name="heart" />
+                        </button>
+                      )}
+                    </Show>
+                    <button
+                      class="play-button"
+                      aria-label={
+                        dialTransport.stopping()
+                          ? t("Arrêter la radio")
+                          : t("Écouter la station sélectionnée")
+                      }
+                      disabled={dialTransport.disabled()}
+                      onClick={dialTransport.activate}
+                    >
+                      <Icon name={dialTransport.stopping() ? "stop" : "play"} />
+                    </button>
+                  </RadioStationDisplay>
+                </Show>
+                <div class="radio-dial radio-dial-fixed">
+                  <RadioDialTicker
+                    track={streamTitle()}
+                    country={newsCountry()}
+                    available={newsAvailable()}
+                    headlines={news.value()}
+                    failed={news.failed()}
                   />
+                  <div class="radio-dial-tuning">
+                    <Show when={stations().length}>
+                      <svg
+                        class="radio-scale"
+                        viewBox="0 0 900 120"
+                        preserveAspectRatio="none"
+                        aria-hidden="true"
+                      >
+                        <RadioWave
+                          sample={(target) => tuningAudio.sample?.(target) || radio.sample(target)}
+                        />
+                        <For each={Array.from({ length: stations().length }, (_, i) => i)}>
+                          {(i) => {
+                            const x = () => 20 + (i / Math.max(1, stations().length - 1)) * 860;
+                            return (
+                              <g>
+                                <line x1={x()} x2={x()} y1={i % 5 === 0 ? 40 : 54} y2="90" />
+                                <Show when={i % 5 === 0}>
+                                  <text x={x()} y="110" text-anchor="middle">
+                                    {String(offset() + i + 1).padStart(2, "0")}
+                                  </text>
+                                </Show>
+                              </g>
+                            );
+                          }}
+                        </For>
+                        <line
+                          class="radio-needle"
+                          x1={20 + (selected() / Math.max(1, stations().length - 1)) * 860}
+                          x2={20 + (selected() / Math.max(1, stations().length - 1)) * 860}
+                          y1="21"
+                          y2="88"
+                        />
+                      </svg>
+                      <input
+                        class="radio-dial-input"
+                        type="range"
+                        min="0"
+                        max={stations().length - 1}
+                        step="1"
+                        value={selected()}
+                        aria-label={t("Sélectionner une station sur le cadran")}
+                        aria-valuetext={chosen()?.name ?? ""}
+                        onPointerDown={(event) => {
+                          if (event.button !== 0 || !event.isPrimary) return;
+                          tuningPointer = event.pointerId;
+                          tuner.begin();
+                          if (stations().length > 1)
+                            tuningSound.begin({ id: event.pointerId, x: event.clientX });
+                        }}
+                        onInput={(e) => tuner.preview(Number(e.currentTarget.value))}
+                        onChange={() => tuner.change()}
+                        onPointerUp={releaseSound}
+                        onPointerCancel={cancelPointer}
+                        onLostPointerCapture={cancelPointer}
+                        onKeyDown={(event) => {
+                          if (radioTuningKey(event.key)) tuner.begin();
+                        }}
+                        onKeyUp={(event) => {
+                          if (radioTuningKey(event.key)) tuner.finish();
+                        }}
+                        onBlur={cancelTuning}
+                      />
+                    </Show>
+                  </div>
                 </div>
-                <p class="muted">
-                  {t(
-                    "Glissez le cadran : l’écoute démarre sur la station choisie quand vous relâchez. Le bouton Play lance l’écoute ; la pochette ouvre la fiche de la radio.",
-                  )}{" "}
-                </p>
+                <Show when={stations().length}>
+                  <p class="muted">
+                    {t(
+                      "Glissez le cadran : l’écoute démarre sur la station choisie quand vous relâchez. Le bouton Play lance l’écoute ; la pochette ouvre la fiche de la radio.",
+                    )}{" "}
+                  </p>
+                </Show>
+                <RadioStreamChips
+                  stations={genreStations()}
+                  filters={streamFilters()}
+                  onSelect={(value) =>
+                    batch(() => {
+                      setStreamFilters(value);
+                      setSelected(0);
+                    })
+                  }
+                />
                 <RadioGenreChips
                   genres={genres()}
                   total={pageStations().length}
@@ -422,11 +524,14 @@ export function RadioPage(props: { query: string }) {
                   onSelect={(value) =>
                     batch(() => {
                       setGenre(value);
+                      setStreamFilters({});
                       setSelected(0);
                     })
                   }
                 />
               </div>
+            </Show>
+            <Show when={pageStations().length}>
               <RadioStationGallery
                 queueScope={library.session()}
                 onAppend={(station) => library.player.appendRadio(station)}

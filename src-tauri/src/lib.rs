@@ -123,9 +123,7 @@ pub fn run() -> Result<(), tauri::Error> {
                 app.path().app_data_dir()?.join("public-biographies"),
             ));
             app.manage(concerts::Concerts::default());
-            app.manage(radio::Radio(std::sync::Arc::new(std::sync::Mutex::new(
-                phemios_core::radio::Directory::default(),
-            ))));
+            app.manage(radio::Radio::default());
             app.manage(podcast::Podcasts {
                 feeds: std::sync::Arc::new(std::sync::Mutex::new(
                     phemios_core::podcast::FeedClient::default(),
@@ -208,6 +206,8 @@ pub fn run() -> Result<(), tauri::Error> {
             radio::radio_image,
             radio::radio_statistics,
             radio::radio_resolve,
+            radio::radio_now_playing,
+            radio::radio_headlines,
             playback::playback_devices,
             playback::playback_state,
             playback_close::playback_close_listen,

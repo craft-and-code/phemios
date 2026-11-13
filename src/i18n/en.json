@@ -4331,5 +4331,18 @@
   "Cet article ne contient pas de présentation lisible.": "This article has no readable introduction.",
   "Aucune piste copiable dans la liste de lecture.": "The queue has no tracks available to copy.",
   "Certaines entrées de la liste ne peuvent pas être copiées.": "Some queue entries cannot be copied.",
-  "Ajouter les pistes de la liste": "Add tracks from the queue"
+  "Ajouter les pistes de la liste": "Add tracks from the queue",
+  "Radio Internet": "Internet radio",
+  "Format du flux": "Stream format",
+  "Débit du flux": "Stream bitrate",
+  "Tous · {0}": "All · {0}",
+  "{0} kbit/s": "{0} kbit/s",
+  "Édition d’actualité invalide.": "Invalid news edition.",
+  "Les actualités sont déjà en cours de chargement.": "Headlines are already loading.",
+  "Actualités · {0}": "Headlines · {0}",
+  "Suspendre le défilement du cadran": "Pause the scrolling dial",
+  "Fil d’actualité indisponible dans cette version.": "The news feed is unavailable in this version.",
+  "Les actualités sont indisponibles pour le moment.": "Headlines are currently unavailable.",
+  "Aucun titre disponible pour ce pays.": "No headlines available for this country.",
+  "Chargement des actualités…": "Loading headlines…"
 }

@@ -305,6 +305,24 @@ export const searchRadio = (
 export const radioImage = (uuid: string) => nativeCall<ArrayBuffer>("radio_image", { uuid });
 export const radioStatistics = () => nativeCall<unknown>("radio_statistics");
 export const resolveRadio = (uuid: string) => nativeCall<unknown>("radio_resolve", { uuid });
+export async function readRadioNowPlaying(uuid: string): Promise<string | null> {
+  if (!isNative() || !(await getRuntimeInfo()).capabilities?.includes("radio_now_playing"))
+    return null;
+  return nativeCall<string | null>("radio_now_playing", { uuid });
+}
+
+/** Public RSS is read through the desktop bridge because the provider does not expose CORS. */
+export async function readRadioHeadlines(
+  country: string,
+  language: string,
+  query?: string,
+): Promise<string> {
+  if (!isNative()) return "";
+  const capabilities = (await getRuntimeInfo()).capabilities;
+  if (!capabilities?.includes(query === undefined ? "radio_headlines" : "radio_headlines_search"))
+    return "";
+  return nativeCall<string>("radio_headlines", { country, language, query });
+}
 
 let requestSource: SourceId = "server";
 /** Only ownerless requests use the explicitly selected personal-library scope. */

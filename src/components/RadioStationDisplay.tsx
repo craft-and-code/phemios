@@ -6,7 +6,8 @@ import { StationLogo } from "./StationLogo";
 /** The tuner label and logo share the same selected station; the host owns network and transport actions. */
 export function RadioStationDisplay(props: {
   station: Station | undefined;
-  position: number;
+  position?: number | undefined;
+  status?: string | undefined;
   loadLogo?: ((uuid: string) => Promise<ArrayBuffer>) | undefined;
   children?: JSX.Element;
 }) {
@@ -19,7 +20,15 @@ export function RadioStationDisplay(props: {
       </Show>
       <div>
         <small>
-          {t("RADIO INTERNET · STATION")} {String(props.position).padStart(2, "0")}
+          {props.status === "playing"
+            ? t("EN ÉCOUTE")
+            : props.status === "connecting"
+              ? t("Connexion du flux audio…")
+              : props.status === "paused"
+                ? t("En pause")
+                : props.position === undefined
+                  ? t("Radio Internet")
+                  : `${t("RADIO INTERNET · STATION")} ${String(props.position).padStart(2, "0")}`}
         </small>
         <strong>{props.station?.name}</strong>
         <span>

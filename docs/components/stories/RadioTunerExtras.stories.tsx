@@ -1,0 +1,271 @@
+import { createSignal } from "solid-js";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { expect, userEvent, waitFor, within } from "storybook/test";
+import { RadioDialTicker } from "../../../src/components/RadioDialTicker";
+import { fetchRadioHeadlines, parseRadioHeadlines } from "../../../src/radio/headlines";
+import { RadioGenreChips } from "../../../src/components/RadioGenreChips";
+import { RadioStationDisplay } from "../../../src/components/RadioStationDisplay";
+import { activeRadioStation } from "../../../src/radio/dial-transport";
+import { RadioStreamChips } from "../../../src/components/RadioStreamChips";
+import { radioGenres } from "../../../src/radio/genres";
+import { stationsByStream, type StreamFilters } from "../../../src/radio/stream-filters";
+
+import { stationLogoBytes } from "../fixtures/station-logo";
+
+const meta = { title: "Media/RadioTunerExtras" } satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+const stations = [
+  { codec: "mp3", bitrate: 128 },
+  { codec: "MP3", bitrate: 320 },
+  { codec: "AAC", bitrate: 128 },
+  { codec: "AAC", bitrate: 192 },
+  { codec: "", bitrate: 0 },
+].map((stream, i) => ({
+  ...stream,
+  uuid: String(i),
+  name: `Station ${i}`,
+  country: "France",
+  tags: i < 2 ? "rock" : "jazz",
+}));
+
+export const Narrow: Story = {
+  render: () => {
+    const [filters, setFilters] = createSignal<StreamFilters>({});
+    const [title, setTitle] = createSignal<string>();
+    const [available, setAvailable] = createSignal(true);
+    const [country, setCountry] = createSignal("FR");
+    const [fallback, setFallback] = createSignal<string[]>();
+    const selectMadagascar = async () => {
+      setAvailable(true);
+      setCountry("MG");
+      const titles = await fetchRadioHeadlines(
+        "MG",
+        "mg",
+        new AbortController().signal,
+        async (region, _language, query) => {
+          const actualQuery = new URLSearchParams({ q: query ?? "" }).toString();
+          if (query && region === "FR")
+            return `<rss><channel><link>https://news.google.com/search?q=wrong&amp;gl=FR&amp;ceid=FR:fr</link>
+              <item><title>Actualité du mauvais pays</title><source>Autre source</source></item>
+            </channel></rss>`;
+          if (query)
+            return `<rss><channel><link>https://news.google.com/search?${actualQuery}&amp;gl=US&amp;ceid=US:en</link>
+              <item><title>Madagascar coastal restoration</title><source>Le Journal</source></item>
+            </channel></rss>`;
+          return `<rss><channel><link>https://news.google.com/?gl=FR&amp;ceid=FR:fr</link>
+            <item><title>Actualité française</title><source>Autre source</source></item>
+          </channel></rss>`;
+        },
+        "fr",
+      );
+      setFallback(titles);
+    };
+    const headlines = () =>
+      country() === "MG"
+        ? fallback()
+        : parseRadioHeadlines(
+            `<rss><channel><link>https://news.google.com/?gl=FR&amp;ceid=FR:fr</link>
+        <item><title>Un nouveau festival - Le Journal</title><source>Le Journal</source></item>
+        <item><title>Réouverture du musée</title><source>La Gazette</source></item>
+        <item><title>Un train de nuit</title><source>Le Quotidien</source></item>
+        <item><title>Une quatrième actualité</title><source>Le Quotidien</source></item>
+      </channel></rss>`,
+            country(),
+          );
+    const live = activeRadioStation(stations[2], "playing");
+    return (
+      <div class="radio-tuner" style={{ "max-inline-size": "360px" }}>
+        <RadioStationDisplay station={live} status="playing" loadLogo={() => stationLogoBytes()} />
+        <button type="button" onClick={() => setTitle("Les Heures Bleues — Minuit")}>
+          Titre court
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            setTitle("Les Heures Bleues — Un titre très long pour le cadran de la radio")
+          }
+        >
+          Titre long
+        </button>
+        <button type="button" onClick={() => setTitle(undefined)}>
+          Retirer le titre
+        </button>
+        <button type="button" onClick={() => setCountry("GB")}>
+          Choisir le Royaume-Uni
+        </button>
+        <button type="button" onClick={() => void selectMadagascar()}>
+          Choisir Madagascar
+        </button>
+        <button type="button" onClick={() => setAvailable(false)}>
+          Simuler un ancien pont
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setTitle("FM");
+            setCountry("");
+          }}
+        >
+          Titre très court sans actualités
+        </button>
+        <div class="radio-dial radio-dial-fixed">
+          <RadioDialTicker
+            track={title()}
+            country={country()}
+            available={available()}
+            headlines={available() ? headlines() : undefined}
+            failed={false}
+          />
+          <div class="radio-dial-tuning">
+            <svg
+              class="radio-scale"
+              viewBox="0 0 900 120"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              {stations.map((_, i) => (
+                <line x1={20 + i * 215} x2={20 + i * 215} y1="25" y2="90" />
+              ))}
+            </svg>
+            <input class="radio-dial-input" type="range" aria-label="Cadran des stations" />
+          </div>
+        </div>
+        <RadioStreamChips stations={stations} filters={filters()} onSelect={setFilters} />
+        <RadioGenreChips
+          genres={radioGenres(stations)}
+          total={stations.length}
+          selected={undefined}
+          onSelect={() => {}}
+        />
+        <output aria-label="Flux affichés">{stationsByStream(stations, filters()).length}</output>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const formatGroup = canvas.getByRole("group", { name: "Format du flux" });
+    const rateGroup = canvas.getByRole("group", { name: "Débit du flux" });
+    const genreGroup = canvas.getByRole("group", { name: "Genres des radios" });
+    const formats = within(formatGroup);
+    const rates = within(rateGroup);
+    expect(formatGroup.getBoundingClientRect().bottom).toBeLessThan(
+      rateGroup.getBoundingClientRect().top,
+    );
+    expect(rateGroup.getBoundingClientRect().bottom).toBeLessThan(
+      genreGroup.getBoundingClientRect().top,
+    );
+    expect(getComputedStyle(genreGroup.closest(".radio-genre-filter")!).borderTopStyle).toBe(
+      "dashed",
+    );
+    const dial = canvasElement.querySelector(".radio-dial")!;
+    const height = dial.getBoundingClientRect().height;
+    const tuner = dial.closest(".radio-tuner")!;
+    expect(dial.getBoundingClientRect().right).toBeLessThan(tuner.getBoundingClientRect().right);
+    const ratesTop = rateGroup.getBoundingClientRect().top;
+    const stable = () => {
+      expect(dial.getBoundingClientRect().height).toBeCloseTo(height);
+      expect(rateGroup.getBoundingClientRect().top).toBeCloseTo(ratesTop);
+    };
+    const ticker = dial.querySelector<HTMLDivElement>(".radio-now-playing")!;
+    const viewport = ticker.querySelector<HTMLDivElement>(".radio-now-playing-viewport")!;
+    const line = () => viewport.querySelector("span:not([aria-hidden])")?.textContent ?? "";
+    expect(line()).toMatch(/^Actualités · France/);
+    expect(line()).toContain("Un nouveau festival — Le Journal");
+    expect(line()).toContain("Un train de nuit — Le Quotidien");
+    expect(line()).not.toContain("Une quatrième actualité");
+    await userEvent.click(canvas.getByRole("button", { name: "Titre court" }));
+    expect(line()).toMatch(/^Les Heures Bleues — Minuit +• +Actualités · France/);
+    expect(line()).toContain("Le Journal");
+    expect(dial.querySelectorAll(".radio-now-playing")).toHaveLength(1);
+    stable();
+    expect(ticker.getBoundingClientRect().width).toBeCloseTo(
+      dial.getBoundingClientRect().width - 2,
+    );
+    expect(canvas.getByRole("slider").getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      ticker.getBoundingClientRect().bottom,
+    );
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      await waitFor(() => {
+        expect(viewport.querySelector('[aria-hidden="true"]')).toBeInTheDocument();
+        expect(viewport.getAnimations({ subtree: true })).toHaveLength(1);
+      });
+      const first = viewport.querySelector("span:not([aria-hidden])")!;
+      const copy = viewport.querySelector('[aria-hidden="true"]')!;
+      const animation = viewport.getAnimations({ subtree: true })[0]!;
+      const duration = Number(animation.effect!.getComputedTiming().duration);
+      animation.pause();
+      animation.currentTime = 0;
+      const start = first.getBoundingClientRect();
+      const gap = copy.getBoundingClientRect().left - start.right;
+      expect(gap).toBeGreaterThan(0);
+      expect(gap).toBeLessThan(48);
+      animation.currentTime = duration - 1;
+      expect(copy.getBoundingClientRect().left).toBeCloseTo(start.left, 1);
+      expect(first.getBoundingClientRect().right).toBeCloseTo(start.left - gap, 1);
+      animation.currentTime = duration;
+      expect(first.getBoundingClientRect().left).toBeCloseTo(start.left, 1);
+      animation.play();
+      const pause = canvas.getByRole("button", { name: "Suspendre le défilement du cadran" });
+      const dialBounds = dial.getBoundingClientRect();
+      const pauseIcon = pause.querySelector("svg")!.getBoundingClientRect();
+      expect(pauseIcon.top - dialBounds.top).toBeCloseTo(dialBounds.right - pauseIcon.right);
+      expect(getComputedStyle(pause).borderTopWidth).toBe("0px");
+      expect(pause.getBoundingClientRect().width).toBeGreaterThanOrEqual(24);
+      expect(pause.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
+      await userEvent.click(pause);
+      expect(pause).toHaveAttribute("aria-pressed", "true");
+      expect(viewport.getAnimations({ subtree: true })).toHaveLength(0);
+      expect(viewport.querySelector('[aria-hidden="true"]')).toBeNull();
+      expect(viewport).toHaveAttribute("tabindex", "0");
+      stable();
+      await userEvent.click(pause);
+    } else {
+      expect(viewport.getAnimations({ subtree: true })).toHaveLength(0);
+      expect(viewport.querySelector('[aria-hidden="true"]')).toBeNull();
+    }
+    await userEvent.click(canvas.getByRole("button", { name: "Titre long" }));
+    expect(line()).toMatch(/^Les Heures Bleues — Un titre très long/);
+    expect(line()).toContain("Le Journal");
+    stable();
+    await userEvent.click(canvas.getByRole("button", { name: "Retirer le titre" }));
+    expect(line()).toMatch(/^Actualités · France/);
+    stable();
+    await userEvent.click(canvas.getByRole("button", { name: "Titre court" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Choisir le Royaume-Uni" }));
+    expect(line()).toBe("Les Heures Bleues — Minuit  •  Aucun titre disponible pour ce pays.");
+    await userEvent.click(canvas.getByRole("button", { name: "Choisir Madagascar" }));
+    await waitFor(() =>
+      expect(line()).toBe(
+        "Les Heures Bleues — Minuit  •  Actualités · Madagascar  •  Madagascar coastal restoration — Le Journal",
+      ),
+    );
+    stable();
+    await userEvent.click(canvas.getByRole("button", { name: "Simuler un ancien pont" }));
+    expect(line()).toBe(
+      "Les Heures Bleues — Minuit  •  Fil d’actualité indisponible dans cette version.",
+    );
+    stable();
+    await userEvent.click(canvas.getByRole("button", { name: "Titre très court sans actualités" }));
+    expect(line()).toBe("FM");
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      await waitFor(() => {
+        const copies = viewport.querySelectorAll('[aria-hidden="true"]');
+        expect(copies.length).toBeGreaterThan(1);
+        expect(copies[copies.length - 1]!.getBoundingClientRect().right).toBeGreaterThan(
+          viewport.getBoundingClientRect().right,
+        );
+      });
+    stable();
+    await userEvent.click(formats.getByRole("button", { name: "MP3 · 2" }));
+    expect(canvas.getByText("EN ÉCOUTE")).toBeVisible();
+    expect(canvas.getByText("Station 2")).toBeVisible();
+    await waitFor(() => expect(canvasElement.querySelector(".radio-display img")).toBeVisible());
+    expect(rates.queryByRole("button", { name: "192 kbit/s · 1" })).toBeNull();
+    await userEvent.click(rates.getByRole("button", { name: "128 kbit/s · 1" }));
+    expect(canvas.getByLabelText("Flux affichés")).toHaveTextContent("1");
+    await userEvent.click(formats.getByRole("button", { name: "Tous · 2" }));
+    expect(canvas.getByLabelText("Flux affichés")).toHaveTextContent("2");
+    canvasElement.dataset.radioExtrasChecked = "passed";
+  },
+};

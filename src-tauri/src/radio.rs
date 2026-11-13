@@ -2,7 +2,13 @@
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 use tauri::State;
-pub(crate) struct Radio(pub(crate) Arc<Mutex<phemios_core::radio::Directory>>);
+#[derive(Default)]
+pub(crate) struct Radio {
+    directory: Arc<Mutex<phemios_core::radio::Directory>>,
+    resolved: Mutex<std::collections::VecDeque<(String, String)>>,
+    probing: Arc<Mutex<()>>,
+    headlines: Arc<Mutex<()>>,
+}
 async fn run(
     state: &Radio,
     version: u32,
@@ -11,7 +17,7 @@ async fn run(
     + 'static,
 ) -> Result<Value, String> {
     crate::aede::bridge(version)?;
-    let directory = state.0.clone();
+    let directory = state.directory.clone();
     crate::aede::blocking(move || {
         // Network requests own a clone; statistics cannot block station resolution or search.
         let mut client = directory
@@ -54,7 +60,23 @@ pub(crate) async fn radio_resolve(
     uuid: String,
     state: State<'_, Radio>,
 ) -> Result<Value, String> {
-    run(&state, version, move |directory| directory.resolve(&uuid)).await
+    let reply = run(&state, version, {
+        let uuid = uuid.clone();
+        move |directory| directory.resolve(&uuid)
+    })
+    .await?;
+    if let Some(address) = reply["url"].as_str() {
+        let mut resolved = state
+            .resolved
+            .lock()
+            .map_err(|_| "Annuaire radio indisponible.")?;
+        resolved.retain(|(id, _)| *id != uuid);
+        resolved.push_back((uuid, address.to_owned()));
+        if resolved.len() > 8 {
+            resolved.pop_front();
+        }
+    }
+    Ok(reply)
 }
 
 #[tauri::command]
@@ -64,13 +86,61 @@ pub(crate) async fn radio_image(
     state: State<'_, Radio>,
 ) -> Result<tauri::ipc::Response, String> {
     crate::aede::bridge(version)?;
-    let directory = state.0.clone();
+    let directory = state.directory.clone();
     crate::aede::blocking(move || {
         let mut client = directory
             .lock()
             .map_err(|_| "Annuaire radio indisponible.")?
             .clone();
         client.image(&uuid).map(tauri::ipc::Response::new)
+    })
+    .await
+}
+
+/// Sample the title only for a station already resolved by the public directory.
+#[tauri::command]
+pub(crate) async fn radio_now_playing(
+    version: u32,
+    uuid: String,
+    state: State<'_, Radio>,
+) -> Result<Option<String>, String> {
+    crate::aede::bridge(version)?;
+    let address = state
+        .resolved
+        .lock()
+        .map_err(|_| "Annuaire radio indisponible.")?
+        .iter()
+        .find(|(id, _)| *id == uuid)
+        .map(|(_, address)| address.clone());
+    let Some(address) = address else {
+        return Ok(None);
+    };
+    let probing = state.probing.clone();
+    crate::aede::blocking(move || {
+        let Ok(_slot) = probing.try_lock() else {
+            return Ok(None);
+        };
+        Ok(phemios_core::radio::radio_stream_title(&address))
+    })
+    .await
+}
+
+/// Read a fixed headline feed on a worker independent of station resolution and podcasts.
+#[tauri::command]
+pub(crate) async fn radio_headlines(
+    version: u32,
+    country: String,
+    language: String,
+    query: Option<String>,
+    state: State<'_, Radio>,
+) -> Result<String, String> {
+    crate::aede::bridge(version)?;
+    let gate = state.headlines.clone();
+    crate::aede::blocking(move || {
+        let _slot = gate
+            .try_lock()
+            .map_err(|_| "Les actualités sont déjà en cours de chargement.")?;
+        phemios_core::radio::radio_headlines_feed(&country, &language, query.as_deref())
     })
     .await
 }

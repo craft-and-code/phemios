@@ -3,8 +3,12 @@ use crate::podcast::PublicResolver;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use ureq::unversioned::transport::DefaultConnector;
+mod headlines;
 mod logos;
+mod now_playing;
 mod policy;
+pub use headlines::radio_headlines_feed;
+pub use now_playing::radio_stream_title;
 use policy::*;
 const LIMIT: u64 = 1024 * 1024;
 

@@ -1,14 +1,17 @@
+import type { StreamFilters } from "./stream-filters";
 import type { Station } from "./directory";
 import type { DirectorySnapshot } from "./directory-search";
 import type { RadioCriteria } from "./search";
 interface BrowseSnapshot {
   draft: RadioCriteria;
   genre?: string;
+  stream?: StreamFilters;
   directory: DirectorySnapshot;
 }
 function copy(value: BrowseSnapshot): BrowseSnapshot {
   return {
     ...(value.genre ? { genre: value.genre } : {}),
+    ...(value.stream ? { stream: { ...value.stream } } : {}),
     draft: { ...value.draft },
     directory: {
       ...value.directory,
@@ -32,9 +35,19 @@ export function createRadioBrowseSession() {
       return value;
     },
     read: () => (snapshot ? copy(snapshot) : undefined),
-    remember(draft: RadioCriteria, directory: DirectorySnapshot, genre?: string) {
+    remember(
+      draft: RadioCriteria,
+      directory: DirectorySnapshot,
+      genre?: string,
+      stream?: StreamFilters,
+    ) {
       if (directory.stations.length > 50) throw new Error("Radio browse page exceeds its bound");
-      snapshot = copy({ draft, directory, ...(genre ? { genre } : {}) });
+      snapshot = copy({
+        draft,
+        directory,
+        ...(genre ? { genre } : {}),
+        ...(stream ? { stream } : {}),
+      });
     },
   };
 }

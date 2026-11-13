@@ -97,32 +97,50 @@ impl Default for FeedClient {
 impl FeedClient {
     /// Read at most eight MiB of UTF-8 XML after explicit subscribe/refresh, with bounded public redirects.
     pub fn read(&self, url: &str) -> Result<String, String> {
+        let response = self.request_rss(url, 3, Duration::from_secs(15))?;
+        read_rss_body(response, 8 * 1024 * 1024)
+    }
+
+    pub(crate) fn request_rss(
+        &self,
+        url: &str,
+        redirects: u32,
+        timeout: Duration,
+    ) -> Result<ureq::http::Response<ureq::Body>, String> {
         let uri = feed_address(url)?;
-        let mut response = self
-            .agent
+        self.agent
             .get(uri.to_string())
+            .config()
+            .max_redirects(redirects)
+            .timeout_global(Some(timeout))
+            .build()
             .header(
                 "User-Agent",
-                concat!(
-                    "Phemios/",
-                    env!("CARGO_PKG_VERSION"),
-                    " (Podcast RSS client)"
-                ),
+                concat!("Phemios/", env!("CARGO_PKG_VERSION"), " (RSS client)"),
             )
             .header(
                 "Accept",
                 "application/rss+xml, application/atom+xml, application/xml, text/xml",
             )
             .call()
-            .map_err(|_| "Flux RSS indisponible ou adresse non publique.")?;
-        let bytes = response
-            .body_mut()
-            .with_config()
-            .limit(8 * 1024 * 1024)
-            .read_to_vec()
-            .map_err(|_| "Flux RSS trop grand ou interrompu.")?;
-        String::from_utf8(bytes).map_err(|_| "Le flux RSS doit utiliser UTF-8.".into())
+            .map_err(|_| "Flux RSS indisponible ou adresse non publique.".into())
     }
+}
+
+pub(crate) fn read_rss_body(
+    mut response: ureq::http::Response<ureq::Body>,
+    limit: u64,
+) -> Result<String, String> {
+    if !response.status().is_success() {
+        return Err("Flux RSS indisponible ou adresse non publique.".into());
+    }
+    let bytes = response
+        .body_mut()
+        .with_config()
+        .limit(limit)
+        .read_to_vec()
+        .map_err(|_| "Flux RSS trop grand ou interrompu.")?;
+    String::from_utf8(bytes).map_err(|_| "Le flux RSS doit utiliser UTF-8.".into())
 }
 #[cfg(test)]
 #[path = "podcast_tests.rs"]

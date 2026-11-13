@@ -1,6 +1,12 @@
 import type { Station } from "./directory";
 import type { createRadioPlayback } from "./playback";
-/** The dial controls its selected station, sharing Stop and cancellation with the footer. */
+/** Keep the playing station in the tuner when directory results change. */
+export function activeRadioStation(station: Station | undefined, status: string) {
+  return status === "playing" || status === "connecting" || status === "paused"
+    ? station
+    : undefined;
+}
+/** The dial controls the displayed station, sharing Stop and cancellation with the footer. */
 export function createRadioDialTransport(
   selected: () => Station | undefined,
   radio: Pick<ReturnType<typeof createRadioPlayback>, "station" | "status" | "start" | "stop">,
