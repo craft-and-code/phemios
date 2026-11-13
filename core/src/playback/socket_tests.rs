@@ -224,7 +224,8 @@ fn a_busy_handshake_can_recover_before_sending_one_start() {
     if let Ok(mut socket) = result {
         socket.send(Message::Text("start".into())).unwrap();
     }
-    stop.send(()).unwrap();
+    // The peer can exit immediately after receiving Start, before this cleanup signal.
+    let _ = stop.send(());
     let (attempts, starts) = peer.join().unwrap();
     assert!(success, "one Play must wait for bounded handshake capacity");
     assert_eq!((attempts, starts), (3, 1));
