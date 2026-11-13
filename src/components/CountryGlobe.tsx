@@ -36,7 +36,7 @@ export function CountryGlobe(props: {
   onReset?: () => string;
   /** Optional local geometry loader; the app defaults to its bundled HTTP asset. */
   loadCountries?: (() => Promise<readonly Country[]>) | undefined;
-  artists: readonly Artist[];
+  artists: readonly Pick<Artist, "country" | "countryCode">[];
   selected: readonly (string | null)[];
   onSelect: (value: string | undefined, additive?: boolean) => void;
 }) {
@@ -61,7 +61,7 @@ export function CountryGlobe(props: {
     }
   };
   onCleanup(motion.stop);
-  const codeFor = (artist: Artist) =>
+  const codeFor = (artist: Pick<Artist, "country" | "countryCode">) =>
     artist.countryCode ??
     countries()?.find((c) => c.name === artist.country || countryName(c.code) === artist.country)
       ?.code;

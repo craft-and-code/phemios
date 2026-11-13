@@ -40,6 +40,8 @@ export function publicCatalogSources(
 }
 /** Cached search matches only retained track/album titles, never invented raw-tag or credit facts. */
 export function cachedTrackPage(snapshot: Snapshot | undefined, query: string, offset: number) {
+  if (snapshot?.tracksOnDemand)
+    throw new Error(t("Reconnectez Aède pour consulter les pistes de cette bibliothèque."));
   if (!snapshot?.tracks)
     throw new Error(
       t("Les pistes ne sont pas encore enregistrées dans ce cache. Synchronisez la bibliothèque."),
@@ -68,6 +70,8 @@ export function cachedLabelPage(
   sort: "name" | "albums",
   descending: boolean,
 ) {
+  if (snapshot?.catalogueOnDemand)
+    throw new Error(t("Reconnectez Aède pour consulter les labels de cette bibliothèque."));
   if (!snapshot?.labels)
     throw new Error(
       t("Les labels ne sont pas encore enregistrés dans ce cache. Synchronisez la bibliothèque."),

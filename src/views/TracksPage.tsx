@@ -59,7 +59,11 @@ export function TracksPage(props: {
         connected: !!(key.source === "local" ? library.localSession() : library.serverSession()),
         connectLocal: library.enableLocal,
         sync: library.sync,
-        hasTracks: (source) => !!library.publicSnapshot(source)?.tracks,
+        hasTracks: (source) => {
+          const snapshot = library.publicSnapshot(source);
+          const connected = source === "local" ? library.localSession() : library.serverSession();
+          return !!(snapshot?.tracks || (connected && snapshot?.tracksOnDemand));
+        },
         failure: library.error,
       },
       admission.current,
@@ -84,7 +88,13 @@ export function TracksPage(props: {
     const owners = { local: library.localSession(), server: library.serverSession() };
     const cached = new Set<string>();
     const capabilities = new Map<SourceId, Promise<boolean>>();
-    const read = combinedTrackReader(choices, async (source, at, admitted) => {
+    const stamps = choices.map((choice) => {
+      const revision = choice.snapshot?.catalogueOnDemand?.revision;
+      // The indexed public route supplies a publication revision. Advanced search uses its
+      // own private snapshot; its response currently has only the scan date.
+      return !restricted && revision ? { ...choice, catalogueRevision: revision } : choice;
+    });
+    const read = combinedTrackReader(stamps, async (source, at, admitted) => {
       const owner = owners[source];
       const current = () =>
         admitted() &&

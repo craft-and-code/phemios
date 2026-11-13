@@ -24,6 +24,35 @@ impl SnapshotBudget {
         serde_json::to_writer(self, value).map_err(|_| "Catalogue trop grand pour ce cache.".into())
     }
 }
+// Older servers supply only the scan date. SQLite supplies a revision on
+// every projection so two publications in the same second cannot be mixed.
+#[derive(PartialEq, Eq)]
+struct CatalogStamp {
+    scanned_at: u64,
+    revision: Option<String>,
+}
+impl CatalogStamp {
+    fn read(page: &Value) -> Result<Self, String> {
+        let revision = match page.get("catalog_revision") {
+            None => None,
+            Some(Value::String(value))
+                if !value.is_empty()
+                    && value.len() <= 20
+                    && value.bytes().all(|byte| byte.is_ascii_digit()) =>
+            {
+                Some(value.clone())
+            }
+            _ => return Err("Pagination Aède invalide.".into()),
+        };
+        Ok(Self {
+            scanned_at: page["scanned_at"]
+                .as_u64()
+                .ok_or("Pagination Aède invalide.")?,
+            revision,
+        })
+    }
+}
+
 /// Admission holds no network lock and also discards a reply retired during its request.
 fn admitted<T>(
     current: &impl Fn() -> Result<(), String>,
@@ -49,7 +78,7 @@ impl Client {
         for _ in 0..3 {
             let policy = admitted(&current, || self.parental_status_admitted(&current))?;
             let mut budget = SnapshotBudget {
-                remaining: crate::cache::MAX_CATALOG,
+                remaining: crate::cache::MAX_LEGACY_CATALOG,
             };
             // Reserve the fixed wrapper first; page-array overhead is deliberately conservative.
             budget.reserve(&json!({"artists":[],"albums":[],"tracks":[],"labels":[],"scannedAt":u64::MAX,"server":self.server,"accountId":self.account["id"]}))?;
@@ -59,9 +88,43 @@ impl Client {
             {
                 budget.reserve(&json!({"parentalEnabled": true, "parentalRevision":status["revision"], "parentalPolicy":status["policy"]}))?;
             }
-            let artists = self.pages("/api/v1/presentation/artists", &mut budget, &current)?;
-            let albums = self.pages("/api/v1/presentation/albums", &mut budget, &current)?;
-            let mut tracks = self.pages("/api/v1/presentation/tracks", &mut budget, &current)?;
+            let supervised = policy
+                .as_ref()
+                .is_some_and(|v| v["policy"]["enabled"] == true);
+            let artists = self.pages(
+                "/api/v1/presentation/artists",
+                &mut budget,
+                &current,
+                !supervised,
+            )?;
+            if let Some(demand) = artists.3 {
+                if admitted(&current, || self.parental_status_admitted(&current))?
+                    .as_ref()
+                    .map(|v| (&v["revision"], &v["policy"]))
+                    != policy.as_ref().map(|v| (&v["revision"], &v["policy"]))
+                {
+                    continue;
+                }
+                return Ok(json!({
+                    "artists": [], "albums": [], "tracksOnDemand": true, "catalogueOnDemand": demand,
+                    "scannedAt": artists.1.scanned_at, "server": self.server, "accountId": self.account["id"],
+                }));
+            }
+            let indexed = artists.1.revision.is_some() && !supervised;
+            if indexed {
+                budget.remaining +=
+                    crate::cache::MAX_INDEXED_CATALOG - crate::cache::MAX_LEGACY_CATALOG;
+            }
+            let albums = self.pages("/api/v1/presentation/albums", &mut budget, &current, false)?;
+            let mut tracks = self.pages(
+                "/api/v1/presentation/tracks",
+                &mut budget,
+                &current,
+                !supervised,
+            )?;
+            if indexed && !tracks.2 {
+                return Err("Pagination Aède incohérente.".into());
+            }
             for track in &mut tracks.0 {
                 let fields = track.as_object_mut().ok_or("Piste Aède invalide.")?;
                 fields.retain(|key, _| {
@@ -81,7 +144,7 @@ impl Client {
                     )
                 });
             }
-            let summaries = self.pages("/api/v1/labels", &mut budget, &current)?;
+            let summaries = self.pages("/api/v1/labels", &mut budget, &current, false)?;
             if artists.1 == albums.1 && artists.1 == tracks.1 && artists.1 == summaries.1 {
                 let labels = self.label_details(summaries.0, &mut budget, &current)?;
                 if !labels.is_empty() {
@@ -95,7 +158,7 @@ impl Client {
                             &current,
                         )
                     })?;
-                    if probe["scanned_at"].as_u64() != Some(artists.1)
+                    if CatalogStamp::read(&probe)? != artists.1
                         || probe["total"].as_u64() != Some(labels.len() as u64)
                     {
                         continue;
@@ -108,7 +171,12 @@ impl Client {
                 {
                     continue;
                 }
-                let mut snapshot = json!({"artists":artists.0,"albums":albums.0,"tracks":tracks.0,"labels":labels,"scannedAt":artists.1,"server":self.server,"accountId":self.account["id"]});
+                let mut snapshot = json!({"artists":artists.0,"albums":albums.0,"tracks":tracks.0,"labels":labels,"scannedAt":artists.1.scanned_at,"server":self.server,"accountId":self.account["id"]});
+                if tracks.2 {
+                    let fields = snapshot.as_object_mut().ok_or("Catalogue Aède invalide.")?;
+                    fields.remove("tracks");
+                    fields.insert("tracksOnDemand".into(), Value::Bool(true));
+                }
                 if let Some(policy) = policy.filter(|policy| policy["policy"]["enabled"] == true) {
                     snapshot["parentalEnabled"] = Value::Bool(true);
                     snapshot["parentalRevision"] = policy["revision"].clone();
@@ -170,17 +238,25 @@ impl Client {
         path: &str,
         budget: &mut SnapshotBudget,
         current: &impl Fn() -> Result<(), String>,
-    ) -> Result<(Vec<Value>, u64), String> {
+        allow_deferred: bool,
+    ) -> Result<(Vec<Value>, CatalogStamp, bool, Option<Value>), String> {
         let mut items = Vec::new();
         let mut stamp = None;
         let mut total = None;
         loop {
             let offset = items.len().to_string();
+            let limit =
+                if path == "/api/v1/presentation/artists" && items.is_empty() && allow_deferred {
+                    1
+                } else {
+                    200
+                };
+            let limit_arg = limit.to_string();
             let mut page = admitted(current, || {
                 self.request_admitted(
                     "GET",
                     path,
-                    &[("offset", &offset), ("limit", "200")],
+                    &[("offset", &offset), ("limit", &limit_arg)],
                     None,
                     current,
                 )
@@ -190,25 +266,44 @@ impl Client {
                 .and_then(|count| usize::try_from(count).ok())
                 .filter(|count| *count <= 1_000_000)
                 .ok_or("Pagination Aède invalide.")?;
-            let at = page["scanned_at"]
-                .as_u64()
-                .ok_or("Pagination Aède invalide.")?;
-            if stamp.is_some_and(|previous| previous != at)
+            let at = CatalogStamp::read(&page)?;
+            if stamp.as_ref().is_some_and(|previous| previous != &at)
                 || total.is_some_and(|previous| previous != count)
             {
                 return Err("Le catalogue a changé. Relancez la synchronisation.".into());
             }
-            stamp = Some(at);
             total = Some(count);
             let rows = page["items"]
                 .as_array()
                 .ok_or("Pagination Aède invalide.")?;
-            if rows.len() > 200
+            if rows.len() > limit
                 || page["offset"].as_u64() != Some(items.len() as u64)
                 || items.len() + rows.len() > count
                 || rows.is_empty() && items.len() < count
             {
                 return Err("Pagination Aède incohérente.".into());
+            }
+            if allow_deferred
+                && items.is_empty()
+                && path == "/api/v1/presentation/artists"
+                && let Some(demand) = page.get("catalogue_on_demand")
+            {
+                if !crate::cache::valid_demand(demand)
+                    || demand["artists"] != count as u64
+                    || at.revision.as_deref() != demand["revision"].as_str()
+                    || rows.len() != count.min(limit)
+                {
+                    return Err("Pagination Aède incohérente.".into());
+                }
+                return Ok((Vec::new(), at, false, Some(demand.clone())));
+            }
+            if allow_deferred
+                && items.is_empty()
+                && path == "/api/v1/presentation/tracks"
+                && page["tracks_on_demand"] == true
+                && rows.len() == count.min(200)
+            {
+                return Ok((Vec::new(), at, true, None));
             }
             budget.reserve(&page["items"])?;
             items.append(
@@ -217,8 +312,9 @@ impl Client {
                     .ok_or("Pagination Aède invalide.")?,
             );
             if items.len() == count {
-                return Ok((items, at));
+                return Ok((items, at, false, None));
             }
+            stamp = Some(at);
         }
     }
 }

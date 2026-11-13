@@ -27,7 +27,7 @@ export function composerAlbumNames(
       album.reference,
       (album.composers ?? [])
         .filter((reference) => !selected.length || selected.includes(reference))
-        .map((reference) => names.get(reference) ?? reference)
+        .map((reference) => album.composerNames?.[reference] ?? names.get(reference) ?? reference)
         .sort((a, b) => a.localeCompare(b))[0] ?? "",
     ]),
   );

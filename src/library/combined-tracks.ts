@@ -6,7 +6,9 @@ export interface TrackSource {
   source: SourceId;
   identity: string;
   scannedAt?: number;
+  catalogueRevision?: string;
 }
+const MAX_CACHED_WINDOWS = 16;
 /** Stable source order and bounded windows keep both catalogs navigable without downloading all tracks. */
 export function combinedTrackReader(
   sources: readonly TrackSource[],
@@ -24,6 +26,7 @@ export function combinedTrackReader(
     if (!current()) throw new Error(t("Chargement annulé."));
   };
   const epochs = new Map<SourceId, number>();
+  const revisions = new Map<SourceId, string | undefined>();
   function page(source: TrackSource, offset: number, current: () => boolean) {
     admit(current);
     const key = `${source.source}:${offset}`;
@@ -34,11 +37,23 @@ export function combinedTrackReader(
         admit(current);
         const parsed = parseTrackPage(raw, offset);
         const expected = epochs.get(source.source) ?? source.scannedAt;
-        if (expected !== undefined && expected !== parsed.scannedAt)
+        if (
+          (expected !== undefined && expected !== parsed.scannedAt) ||
+          (source.catalogueRevision !== undefined &&
+            source.catalogueRevision !== parsed.revision) ||
+          (revisions.has(source.source) && revisions.get(source.source) !== parsed.revision)
+        )
           throw new Error(t("Le catalogue a changé ; resynchronisez la bibliothèque."));
         epochs.set(source.source, parsed.scannedAt);
+        revisions.set(source.source, parsed.revision);
         entry.complete = true;
         entry.current = () => true;
+        if (cache.size > MAX_CACHED_WINDOWS) {
+          for (const [heldKey, held] of cache) {
+            if (heldKey !== key && !heldKey.endsWith(":0") && held.complete) cache.delete(heldKey);
+            if (cache.size <= MAX_CACHED_WINDOWS) break;
+          }
+        }
         return parsed;
       })
       .catch((error: unknown) => {

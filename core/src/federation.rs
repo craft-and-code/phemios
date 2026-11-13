@@ -84,6 +84,7 @@ fn identity_key(key: &str) -> bool {
             | "label"
             | "labels"
             | "release_refs"
+            | "cover_release"
             | "contributors"
             | "tracks"
             | "albums"
@@ -150,10 +151,12 @@ pub fn request_origin(
         .map(resolve)
         .transpose()?
         .map_or(fallback, |value| value.0);
-    for key in ["ref", "reference", "track", "artist", "edition"] {
+    for key in ["ref", "reference", "track", "artist", "edition", "label"] {
         if let Some(reference) = query.get_mut(key) {
             // Album browsing may use a literal artist name instead of an identity.
-            if key == "artist" && !reference.starts_with("artist:") {
+            if (key == "artist" && !reference.starts_with("artist:"))
+                || (key == "label" && !reference.starts_with("label:"))
+            {
                 continue;
             }
             let (owner, raw) = resolve(reference)?;

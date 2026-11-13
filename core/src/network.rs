@@ -418,6 +418,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/me/v1/presentation/track-discovery"
                     | "/api/v1/presentation/analysis"
                     | "/api/v1/presentation/artists"
+                    | "/api/v1/presentation/facets"
                     | "/api/v1/presentation/albums"
                     | "/api/v1/presentation/playback"
                     | "/api/me/v1/presentation/playback"

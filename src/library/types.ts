@@ -13,6 +13,7 @@ export interface Artist {
   artwork: boolean;
   genres?: readonly string[];
   releaseRefs?: readonly string[];
+  coverRelease?: string;
   searchFields?: readonly string[];
   biographyCredit?: { url: string; lang: string; licence: string };
   media?: { banner: boolean; background: boolean; portrait: boolean; logo?: boolean };
@@ -42,6 +43,7 @@ export interface Album {
   contributors?: readonly string[];
   /** Exact composer credit identities projected by Aède; absent in older caches. */
   composers?: readonly string[];
+  composerNames?: Readonly<Record<string, string>>;
   searchFields?: readonly string[];
   cover?: boolean;
   trackCount?: number;

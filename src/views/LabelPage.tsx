@@ -1,3 +1,5 @@
+import { Pagination } from "../components/Pagination";
+import { CATALOGUE_PAGE_SIZE, createDemandCatalogue } from "../library/demand-catalogue";
 import { AnnotationPanel } from "../components/AnnotationPanel";
 import { CatalogueProvenance } from "../components/CatalogueEvidence";
 import { createBiographyLinker } from "../library/biography-catalog";
@@ -71,7 +73,10 @@ export function LabelPage(props: {
           try {
             raw = await requestAede(
               "/api/v1/label",
-              { ref: key.reference },
+              {
+                ref: key.reference,
+                ...(key.snapshot?.catalogueOnDemand ? { metadata_only: "true" } : {}),
+              },
               "GET",
               null,
               referenceSource(key.reference),
@@ -125,19 +130,25 @@ export function LabelPage(props: {
     ),
   );
   onCleanup(() => props.onBiographyNavigation(undefined));
+  const deferred = createDemandCatalogue("albums", () => ({
+    source: source(),
+    query: { label: props.reference },
+  }));
   const albums = () =>
-    library.albums().filter((album) => detail()?.releases.includes(album.reference));
+    deferred.active()
+      ? (deferred.current()?.items ?? [])
+      : library.albums().filter((album) => detail()?.releases.includes(album.reference));
   return (
     <Show
       when={biography.reading()}
       fallback={
         <LabelAlbumsView
-          loading={result.loading}
-          error={current()?.error ?? ""}
+          loading={result.loading || deferred.loading()}
+          error={current()?.error || deferred.current()?.error || deferred.error()}
           ready={!!detail()}
           reference={props.reference}
           technical={<CatalogueProvenance reference={props.reference} />}
-          incomplete={(detail()?.releases.length ?? 0) > albums().length}
+          incomplete={!deferred.active() && (detail()?.releases.length ?? 0) > albums().length}
           header={
             <Show when={detail()}>
               {(row) => (
@@ -214,6 +225,16 @@ export function LabelPage(props: {
         >
           <AnnotationPanel reference={props.reference} kind="label" />
           <AlbumGrid albums={albums()} chronological emptyIcon="label" />
+          <Show when={deferred.active() && (deferred.offset() || deferred.current()?.more)}>
+            <Pagination
+              offset={deferred.offset()}
+              size={CATALOGUE_PAGE_SIZE}
+              count={albums().length}
+              more={deferred.current()?.more ?? false}
+              busy={deferred.loading()}
+              onOffset={deferred.setOffset}
+            />
+          </Show>
         </LabelAlbumsView>
       }
     >

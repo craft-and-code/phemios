@@ -109,7 +109,14 @@ fn server(pause_at: usize, held_status: u16, policy: Option<bool>) -> CatalogSer
                     continue;
                 }
                 let artists = target.starts_with("/api/v1/presentation/artists?");
-                let offset = if target.contains("offset=200") { 200 } else { 0 };
+                let paging = |key: &str, default| {
+                    target.split_once('?').into_iter().flat_map(|(_, query)| query.split('&'))
+                        .filter_map(|pair| pair.split_once('='))
+                        .find(|(name, _)| *name == key)
+                        .map_or(default, |(_, value)| value.parse::<usize>().unwrap())
+                };
+                let offset = paging("offset", 0);
+                let limit = paging("limit", 200);
                 let labels = target.starts_with("/api/v1/labels?");
                 let detail = target.starts_with("/api/v1/label?");
                 if detail {
@@ -119,9 +126,10 @@ fn server(pause_at: usize, held_status: u16, policy: Option<bool>) -> CatalogSer
                     continue;
                 }
                 let rows = if labels {
-                    ["first", "second"].map(|name| json!({"reference":format!("label:{name}"),"name":name,"release_count":0})).to_vec()
+                    ["first", "second"].into_iter().skip(offset).take(limit)
+                        .map(|name| json!({"reference":format!("label:{name}"),"name":name,"release_count":0})).collect()
                 } else if artists {
-                    (offset..std::cmp::min(offset + 200, 201))
+                    (offset..std::cmp::min(offset + limit, 201))
                         .map(|index| json!({"reference":format!("artist:{index}"),"name":format!("Artist {index}")})).collect()
                 } else { Vec::new() };
                 json!({"items":rows,"total":if artists {201} else if labels {2} else {0},"offset":offset,"scanned_at":1})

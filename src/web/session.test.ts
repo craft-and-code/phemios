@@ -202,3 +202,77 @@ it("keeps only bounded client-declared listening writes alive during page dismis
   await session.request("/api/v1/status");
   expect(fetcher.mock.calls[2]?.[1]?.keepalive).toBeUndefined();
 });
+
+it("keeps a million-track SQLite source out of the Web snapshot", async () => {
+  const origin = "https://aede.example";
+  let trackRevision = "7";
+  const fetch = vi.fn(async (address: string) => {
+    const url = new URL(address);
+    if (url.pathname === "/api/auth/v1/session") {
+      return Response.json({
+        token: "a".repeat(64),
+        account: { id: "fixture", username: "fixture", role: "user" },
+      });
+    }
+    const tracks = url.pathname.endsWith("/tracks");
+    return Response.json({
+      offset: 0,
+      scanned_at: 42,
+      catalog_revision: tracks ? trackRevision : "7",
+      total: tracks ? 1_000_000 : 0,
+      items: tracks ? Array.from({ length: 200 }, (_, id) => ({ reference: `track:${id}` })) : [],
+      ...(tracks ? { tracks_on_demand: true } : {}),
+    });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const client = new WebSession(origin, () => {});
+  await client.login(origin, "fixture", "fixture");
+  const snapshot = await client.snapshot();
+  expect(snapshot).toMatchObject({ artists: [], albums: [], scannedAt: 42, tracksOnDemand: true });
+  expect(snapshot).not.toHaveProperty("tracks");
+  const requests = fetch.mock.calls.map(([address]) => new URL(address));
+  expect(
+    requests
+      .filter((url) => url.pathname.endsWith("/tracks"))
+      .map((url) => url.searchParams.get("offset")),
+  ).toEqual(["0"]);
+  trackRevision = "8";
+  await expect(client.snapshot()).rejects.toThrow(/catalogue a changé/);
+});
+
+it("uses the catalogue summary without requesting album, label or track pages", async () => {
+  const origin = "https://aede.example";
+  const manifest = {
+    artists: 8334,
+    albums: 83334,
+    tracks: 1000000,
+    labels: 20,
+    revision: "7",
+    years: [1970, 2024],
+  };
+  const fetcher = vi.fn(async (address: string) => {
+    const url = new URL(address);
+    if (url.pathname === "/api/auth/v1/session") return login("first");
+    expect(url.pathname).toBe("/api/v1/presentation/artists");
+    expect(url.searchParams.get("limit")).toBe("1");
+    return Response.json({
+      scanned_at: 42,
+      offset: 0,
+      limit: 1,
+      total: 8334,
+      catalog_revision: "7",
+      items: [{ reference: "artist:first" }],
+      catalogue_on_demand: manifest,
+    });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const client = new WebSession(origin, () => {});
+  await client.login(origin, "first", "password");
+  expect(await client.snapshot()).toMatchObject({
+    artists: [],
+    albums: [],
+    tracksOnDemand: true,
+    catalogueOnDemand: manifest,
+  });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});

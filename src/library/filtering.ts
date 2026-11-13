@@ -107,7 +107,9 @@ export function searchArtist(artist: Artist, query: string): boolean {
 export function matchesFacets(artist: Artist, filters: Filters): boolean {
   const genres = selectedGenres(filters);
   return (
-    (!filters.countries?.length || filters.countries.includes(artist.country)) &&
+    (!filters.countries?.length ||
+      filters.countries.includes(artist.country) ||
+      (artist.countryCode !== undefined && filters.countries.includes(artist.countryCode))) &&
     (!genres.length ||
       genres.some((genre) => artist.genre === genre || artist.genres?.includes(genre) === true))
   );

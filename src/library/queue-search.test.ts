@@ -408,6 +408,69 @@ it("retires a combined public/private result when its captured owner changes dur
   expect(await pending).toEqual({ items: [], more: false, errors: [] });
 });
 
+it.each([
+  ["albums", { reference: "release:last", artist: null, title: "Last", year: null, tags: [] }],
+  ["artists", { reference: "artist:last", name: "Last", genre: "", country: null, biography: "" }],
+] as const)(
+  "reads a SQLite %s window even when no catalogue rows are cached",
+  async (category, row) => {
+    const request = vi.fn().mockResolvedValueOnce({
+      scanned_at: 42,
+      catalog_revision: "7",
+      offset: 50,
+      limit: 50,
+      total: 51,
+      items: [row],
+    });
+    const page = await searchQueue(
+      {
+        ...scope,
+        category,
+        query: "làst",
+        offset: 50,
+        owners: [
+          {
+            source: "server",
+            session: owner,
+            snapshot: {
+              server: owner.server,
+              accountId: owner.account.id,
+              scannedAt: 42,
+              artists: [],
+              albums: [],
+              catalogueOnDemand: {
+                artists: 51,
+                albums: 51,
+                labels: 1,
+                tracks: 1000000,
+                revision: "7",
+              },
+            },
+          },
+        ],
+        albums: [],
+      },
+      request,
+      () => true,
+    );
+    expect(page.errors).toEqual([]);
+    expect(page.more).toBe(false);
+    expect(page.items.map((item) => item.reference)).toEqual([row.reference]);
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      `/api/v1/presentation/${category}`,
+      {
+        sort: "name",
+        q: "LAST",
+        ...(category === "artists" ? { view: "artists" } : {}),
+        offset: "50",
+        limit: "50",
+      },
+      "server",
+      owner,
+    );
+  },
+);
+
 it("shows Aède’s exact collection counts, including empty and legacy collections", async () => {
   const page = await searchQueue(
     { ...scope, category: "collections", query: "" },

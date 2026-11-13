@@ -32,7 +32,7 @@ export function QueueAdd(props: {
   const owners = createMemo(() =>
     (["local", "server"] as const).flatMap((source) => {
       const session = source === "local" ? library.localSession() : library.serverSession();
-      return session ? [{ source, session }] : [];
+      return session ? [{ source, session, snapshot: library.publicSnapshot(source) }] : [];
     }),
   );
   createEffect(() => {

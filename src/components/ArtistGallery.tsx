@@ -96,7 +96,11 @@ export function ArtistGallery(props: { artists: readonly Artist[]; view: ArtistV
                   metadata={[artist.genre, countryName(artist.countryCode, artist.country)]
                     .filter(Boolean)
                     .join(" · ")}
-                  albumCount={albums().length}
+                  albumCount={
+                    library.publicSnapshot(referenceSource(artist.reference))?.catalogueOnDemand
+                      ? (artist.releaseRefs?.length ?? 0)
+                      : albums().length
+                  }
                   image={image()}
                   logo={library.image(artist.reference, "logo")}
                   badge={<SourceBadge reference={artist.reference} />}

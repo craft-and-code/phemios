@@ -572,6 +572,59 @@ fn snapshot_rejects_cumulative_artist_and_album_pages_before_caching() {
 }
 
 #[test]
+fn sqlite_track_snapshot_keeps_only_other_entities() {
+    use std::io::{BufRead, BufReader, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let server = format!("http://{}", listener.local_addr().unwrap());
+    let worker = std::thread::spawn(move || {
+        for kind in ["artists", "albums", "tracks", "labels"] {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            let request = BufReader::new(&mut stream).lines().next().unwrap().unwrap();
+            let path = if kind == "labels" {
+                "/api/v1/labels".into()
+            } else {
+                format!("/api/v1/presentation/{kind}")
+            };
+            assert!(request.starts_with(&format!("GET {path}?")));
+            assert!(request.contains("offset=0"));
+            let body = if kind == "tracks" {
+                json!({"total":1_000_000,"scanned_at":42,"catalog_revision":"7","offset":0,"tracks_on_demand":true,
+                    "items":vec![json!({"reference":"track:fixture"}); 200]})
+            } else {
+                json!({"total":0,"scanned_at":42,"catalog_revision":"7","offset":0,"items":[]})
+            }
+            .to_string();
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            )
+            .unwrap();
+        }
+    });
+    let client = Client {
+        artwork_parental: Arc::default(),
+        album_dsp: false,
+        native_album_normalization: false,
+        native_album_normalization_reuse: false,
+        agent: agent(),
+        playback_tls: None,
+        server,
+        token: "fictional".into(),
+        account: json!({"id":"fixture"}),
+    };
+    let snapshot = client.snapshot().unwrap();
+    worker.join().unwrap();
+    assert!(snapshot.get("tracks").is_none());
+    assert_eq!(snapshot["tracksOnDemand"], true);
+    assert_eq!(snapshot["scannedAt"], 42);
+    assert_eq!(snapshot["albums"], json!([]));
+}
+
+#[test]
 fn snapshot_preserves_complete_same_epoch_projections_and_raw_metadata() {
     use std::io::{Read, Write};
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -1200,4 +1253,44 @@ fn graphical_query_failures_explain_known_validation_errors_without_echoing_unkn
         assert!(result.contains(expected), "{result}");
         assert!(!result.contains("private server text"));
     }
+}
+
+#[test]
+fn indexed_snapshot_keeps_the_summary_and_never_downloads_other_projections() {
+    use std::io::{BufRead, BufReader, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let authority = format!("http://{}", listener.local_addr().unwrap());
+    let worker = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        let request = BufReader::new(&mut stream).lines().next().unwrap().unwrap();
+        assert!(
+            request.starts_with("GET /api/v1/presentation/artists?") && request.contains("limit=1")
+        );
+        let body = json!({
+            "scanned_at":42,"catalog_revision":"7","total":8334,"offset":0,"limit":1,
+            "items":[{"reference":"artist:first"}],
+            "catalogue_on_demand":{"artists":8334,"albums":83334,"labels":20,
+                "tracks":1000000,"revision":"7","years":[1970,2024]}
+        })
+        .to_string();
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+    });
+    let mut client = test_support::client(authority);
+    client.account["id"] = json!("fixture");
+    let snapshot = client.snapshot().unwrap();
+    worker.join().unwrap();
+    assert_eq!(snapshot["albums"], json!([]));
+    assert_eq!(snapshot["artists"], json!([]));
+    assert!(snapshot.get("labels").is_none() && snapshot.get("tracks").is_none());
+    assert_eq!(snapshot["catalogueOnDemand"]["tracks"], 1000000);
+    assert_eq!(snapshot["catalogueOnDemand"]["years"], json!([1970, 2024]));
+    assert!(crate::cache::validate(&snapshot).is_ok());
 }

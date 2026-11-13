@@ -3,6 +3,7 @@ import type { Track } from "./server";
 export interface CatalogTrack extends Track {
   release: string | null;
   album_title: string | null;
+  album?: { reference: string; track_count: number };
   disc_no: number | null;
   track_no: number | null;
   album_position: number | null;
@@ -22,6 +23,8 @@ export function parseTrackPage(value: unknown, offset: number) {
     !nonnegative(p.scanned_at) ||
     p.offset !== offset ||
     p.limit !== 50 ||
+    (p.tracks_revision !== undefined &&
+      (typeof p.tracks_revision !== "string" || !/^\d{1,20}$/.test(p.tracks_revision))) ||
     !Array.isArray(p.items) ||
     p.items.length !== Math.max(0, Math.min(50, p.total - offset))
   )
@@ -29,7 +32,7 @@ export function parseTrackPage(value: unknown, offset: number) {
   const items = p.items.map(parseCatalogTrack);
   if (new Set(items.map((r) => r.reference)).size !== items.length)
     throw new Error(t("Pistes Aède dupliquées."));
-  return { items, total: p.total, scannedAt: p.scanned_at };
+  return { items, total: p.total, scannedAt: p.scanned_at, revision: p.tracks_revision };
 }
 /** Shared lightweight row validation; full analysis payloads are fetched separately. */
 export function parseCatalogTrack(value: unknown): CatalogTrack {
@@ -49,7 +52,17 @@ export function parseCatalogTrack(value: unknown): CatalogTrack {
     typeof r.spectrum_available !== "boolean"
   )
     throw new Error(t("Piste Aède invalide ; mettez à jour puis redémarrez le serveur."));
+  const album = r.album == null ? undefined : record(r.album);
+  if (
+    album &&
+    (album.reference !== r.release ||
+      typeof r.release !== "string" ||
+      !nonnegative(album.track_count) ||
+      album.track_count < 1)
+  )
+    throw Error(t("Piste Aède invalide."));
   return {
+    ...(album ? { album: album as { reference: string; track_count: number } } : {}),
     reference: r.reference,
     title: r.title,
     release: r.release as string | null,

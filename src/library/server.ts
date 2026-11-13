@@ -13,6 +13,8 @@ export interface Snapshot {
   albums: Album[];
   /** Absent in legacy caches; an empty array means a complete synchronized empty projection. */
   tracks?: CatalogTrack[];
+  /** The catalogue exposes tracks online without a complete track cache. */
+  tracksOnDemand?: true;
   catalogueOnDemand?: CatalogueDemand;
   labels?: CachedLabel[];
   server: string;
@@ -68,14 +70,18 @@ function strings(value: unknown): string[] {
   return value as string[];
 }
 /** Nested reference slots reuse native federation mapping, including already installed bridges. */
-function composerReferences(value: unknown): string[] {
+function parseComposers(value: unknown): Pick<Album, "composers" | "composerNames"> {
   if (!Array.isArray(value)) throw new Error(t("Liste Aède invalide."));
-  return value.map((row) => {
-    const reference = string(object(row).reference);
+  const names: [string, string][] = [];
+  const composers = value.map((value) => {
+    const row = object(value);
+    const reference = string(row.reference);
     if (!reference.startsWith("artist:") || reference === "artist:")
       throw new Error(t("Champ Aède invalide."));
+    if (row.name !== undefined && row.name !== null) names.push([reference, string(row.name)]);
     return reference;
   });
+  return { composers, ...(names.length ? { composerNames: Object.fromEntries(names) } : {}) };
 }
 function relations(value: unknown): NonNullable<Artist["relations"]> {
   if (!Array.isArray(value)) throw new Error(t("Relations Aède invalides."));
@@ -160,6 +166,9 @@ export function parseArtist(value: unknown): Artist {
     biography: string(row.biography),
     artwork: false,
     releaseRefs: strings(row.release_refs ?? []),
+    ...(typeof row.cover_release === "string" && row.cover_release.startsWith("release:")
+      ? { coverRelease: row.cover_release }
+      : {}),
     searchFields: strings(row.search_fields ?? []),
     media: {
       banner: media.banner === true,
@@ -213,7 +222,7 @@ export function parseAlbum(value: unknown): Album {
     compilation: row.compilation === true,
     tags: strings(row.tags),
     contributors: strings(row.contributors ?? []),
-    ...(row.composers === undefined ? {} : { composers: composerReferences(row.composers) }),
+    ...(row.composers === undefined ? {} : parseComposers(row.composers)),
     cover: row.cover === true,
     trackCount: Number(row.track_count),
     searchFields: strings(row.search_fields ?? []),
@@ -248,6 +257,11 @@ export function parseSnapshot(value: unknown): Snapshot {
           if (!Array.isArray(snapshot.tracks)) throw new Error(t("Catalogue Aède invalide."));
           return snapshot.tracks.map(parseCatalogTrack);
         })();
+  if (
+    snapshot.tracksOnDemand !== undefined &&
+    (snapshot.tracksOnDemand !== true || tracks !== undefined || snapshot.parentalEnabled === true)
+  )
+    throw new Error(t("Catalogue Aède invalide."));
   const labels =
     snapshot.labels === undefined
       ? undefined
@@ -287,6 +301,7 @@ export function parseSnapshot(value: unknown): Snapshot {
     artists,
     albums,
     ...(tracks ? { tracks } : {}),
+    ...(snapshot.tracksOnDemand === true ? { tracksOnDemand: true } : {}),
     ...(catalogueOnDemand ? { catalogueOnDemand } : {}),
     ...(labels ? { labels } : {}),
     server: string(snapshot.server),

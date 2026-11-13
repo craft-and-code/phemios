@@ -110,6 +110,34 @@ it("honours display sizes without changing the bounded fifty-row wire pages", as
   await expect(reader(0, 10000)).rejects.toThrow();
 });
 
+it("loads a deep SQLite window directly and evicts old windows from the bounded cache", async () => {
+  const read = vi.fn(async (source: SourceId, at: number) => ({
+    ...page(source, 1_000_000, at),
+    tracks_revision: "1700000000000000000",
+  }));
+  const reader = combinedTrackReader([{ source: "server", identity: "one" }], read);
+  const last = await reader(999_950);
+  expect(last.total).toBe(1_000_000);
+  expect(last.items.at(-1)?.reference).toBe("track:@phemios/server/999999");
+  expect(read.mock.calls.map(([, offset]) => offset)).toEqual([0, 999_950]);
+  for (let at = 50; at <= 800; at += 50) await reader(at);
+  await reader(999_950);
+  expect(read.mock.calls.filter(([, offset]) => offset === 999_950)).toHaveLength(2);
+  expect(read.mock.calls.filter(([, offset]) => offset === 0)).toHaveLength(1);
+});
+
+it("rejects a republished SQLite projection even when the scan second is the same", async () => {
+  const reader = combinedTrackReader(
+    [{ source: "server", identity: "one" }],
+    async (source, at) => ({
+      ...page(source, 100, at),
+      tracks_revision: at ? "1700000000000000001" : "1700000000000000000",
+    }),
+  );
+  await reader(0);
+  await expect(reader(50)).rejects.toThrow("catalogue a changé");
+});
+
 it("does not fetch further windows after the catalog read is retired", async () => {
   let current = true,
     finish!: (raw: unknown) => void;
@@ -149,4 +177,14 @@ it("starts no requests for an already cancelled window", async () => {
   const reader = combinedTrackReader([{ source: "server", identity: "one" }], read);
   await expect(reader(0, 50, () => false)).rejects.toThrow();
   expect(read).not.toHaveBeenCalled();
+});
+
+it("refuses a first track page from a different publication than the synchronized catalogue", async () => {
+  const reader = combinedTrackReader(
+    [{ source: "server", identity: "one", catalogueRevision: "7" }],
+    async (source, at) => ({ ...page(source, 100, at), tracks_revision: "8" }),
+  );
+  const result = await reader(0);
+  expect(result.items).toEqual([]);
+  expect(result.unavailable[0]?.error).toContain("catalogue a changé");
 });

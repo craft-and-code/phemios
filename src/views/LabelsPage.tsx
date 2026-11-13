@@ -61,7 +61,13 @@ export function LabelsPage(props: { query: string }) {
                 page = cached();
               }
               if (page === undefined)
-                page = parseLabelPage(raw, key.offset, source.source, source.scannedAt);
+                page = parseLabelPage(
+                  raw,
+                  key.offset,
+                  source.source,
+                  source.scannedAt,
+                  source.snapshot?.catalogueOnDemand?.revision,
+                );
             } else page = cached();
             return {
               ...page,

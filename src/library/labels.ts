@@ -76,8 +76,20 @@ export function parseLabelDetail(raw: unknown, reference: string): LabelDetail {
   };
 }
 /** One bounded list window per source; invalid epochs and duplicate identities fail explicitly. */
-export function parseLabelPage(raw: unknown, offset: number, source: SourceId, epoch?: number) {
-  const page = raw as { items: unknown[]; total: number; offset: number; scanned_at: number };
+export function parseLabelPage(
+  raw: unknown,
+  offset: number,
+  source: SourceId,
+  epoch?: number,
+  revision?: string,
+) {
+  const page = raw as {
+    items: unknown[];
+    total: number;
+    offset: number;
+    scanned_at: number;
+    catalog_revision?: unknown;
+  };
   if (
     !page ||
     !Array.isArray(page.items) ||
@@ -88,7 +100,8 @@ export function parseLabelPage(raw: unknown, offset: number, source: SourceId, e
     page.scanned_at < 0 ||
     (page.total < offset + page.items.length && page.items.length > 0) ||
     page.offset !== offset ||
-    (epoch !== undefined && page.scanned_at !== epoch)
+    (epoch !== undefined && page.scanned_at !== epoch) ||
+    (revision !== undefined && page.catalog_revision !== revision)
   )
     throw new Error(t("Page de labels Aède invalide."));
   const items = page.items.map(parseLabel);

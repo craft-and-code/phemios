@@ -23,7 +23,8 @@ export function LibrarySelectionPicker(props: {
   const library = useLibrary(),
     owners = createMemo(() => {
       const session = props.owner ?? library.session();
-      return session ? [{ session, source: props.source ?? library.source() }] : [];
+      const source = props.source ?? library.source();
+      return session ? [{ session, source, snapshot: library.publicSnapshot(source) }] : [];
     });
   const [radio, setRadio] = createSignal(false);
   const search = createQueueSearch(

@@ -1,7 +1,8 @@
+import { readCataloguePage } from "./catalogue-page";
 import { matchesQueueMetadata } from "./queue-search-text";
 import { locale, t } from "../i18n";
 import type { Album, Artist } from "./types";
-import type { AccountSession } from "./server";
+import type { AccountSession, Snapshot } from "./server";
 import type { SourceId } from "./sources";
 import { catalogOrigins, referenceSource } from "./sources";
 import { normalizeName } from "./filtering";
@@ -32,7 +33,7 @@ export interface QueueSearchScope {
   category: QueueCategory;
   query: string;
   offset: number;
-  owners: readonly { source: SourceId; session: AccountSession }[];
+  owners: readonly { source: SourceId; session: AccountSession; snapshot?: Snapshot | undefined }[];
   albums: readonly Album[];
   artists: readonly Artist[];
 }
@@ -93,13 +94,16 @@ export async function searchQueue(
     errors: string[] = [];
   let more = false;
   // Public cached catalogue visibility is independent of permission to append or read private lists.
+  const retained = catalogOrigins(scope.albums.map((album) => album.reference));
   const sources = ["albums", "artists"].includes(scope.category)
-    ? catalogOrigins(scope.albums.map((album) => album.reference)).map((source) => ({
-        source,
-        session: scope.owners.find((owner) => owner.source === source)?.session,
-      }))
+    ? (["local", "server"] as const).flatMap((source) => {
+        const owner = scope.owners.find((entry) => entry.source === source);
+        return retained.includes(source) || owner?.snapshot?.catalogueOnDemand
+          ? [{ source, ...owner }]
+          : [];
+      })
     : scope.owners;
-  for (const { source, session } of sources) {
+  for (const { source, session, snapshot } of sources) {
     if (!current()) return { items: [], more: false, errors: [] };
     const failed = (error: unknown) => {
       if (current())
@@ -108,7 +112,42 @@ export async function searchQueue(
         );
     };
     try {
-      if (scope.category === "albums" || scope.category === "artists") {
+      if (
+        (scope.category === "albums" || scope.category === "artists") &&
+        session &&
+        snapshot?.catalogueOnDemand
+      ) {
+        const kind = scope.category;
+        const page = await readCataloguePage(
+          kind,
+          source,
+          snapshot,
+          {
+            sort: "name",
+            ...(query ? { q: query } : {}),
+            ...(kind === "artists" ? { view: "artists" } : {}),
+          },
+          scope.offset,
+          50,
+          (path, query) => request(path, query, source, session),
+        );
+        if (!current()) return { items: [], more: false, errors: [] };
+        more ||= page.total > scope.offset + 50;
+        items.push(
+          ...page.items.map((row) => ({
+            key: row.reference,
+            reference: row.reference,
+            source,
+            ...("title" in row
+              ? {
+                  title: row.title,
+                  album: row.reference,
+                  detail: [artistNames.get(row.artist ?? ""), row.year].filter(Boolean).join(" · "),
+                }
+              : { title: row.name, detail: t("Discographie") }),
+          })),
+        );
+      } else if (scope.category === "albums" || scope.category === "artists") {
         const rows =
           scope.category === "albums"
             ? scope.albums

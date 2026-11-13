@@ -104,6 +104,22 @@ fn optional_public_track_and_label_arrays_refuse_corruption_without_replacing_ca
 }
 
 #[test]
+fn a_deferred_track_snapshot_cannot_replace_the_cache_with_a_conflicting_track_list() {
+    let cache = fixture();
+    let saved = cache
+        .save(json!({
+            "artists": [], "albums": [], "tracksOnDemand": true,
+            "server": "http://localhost:1", "accountId": "fictional"
+        }))
+        .unwrap();
+    let mut conflicting = saved.clone();
+    conflicting["tracks"] = json!([]);
+    assert!(cache.save(conflicting).is_err());
+    assert_eq!(cache.load().unwrap(), Some(saved));
+    fs::remove_dir_all(cache.root).unwrap();
+}
+
+#[test]
 fn a_supervised_projection_cannot_replace_the_shared_public_cache() {
     let cache = fixture();
     let public = cache
@@ -388,4 +404,27 @@ fn booklet_cache_preserves_pdf_bytes_isolates_owners_and_retires_clears() {
             )
             .is_err()
     );
+}
+
+#[test]
+fn a_sqlite_publication_in_the_same_second_does_not_reuse_stale_artwork() {
+    let cache = fixture();
+    let mut snapshot = json!({"server":"https://example.invalid","accountId":"test","scannedAt":7,"catalogueOnDemand":{"revision":"11"}});
+    cache
+        .save_image(&snapshot, "release:album", "cover", b"before")
+        .unwrap();
+    assert!(
+        cache
+            .image(&snapshot, "release:album", "cover")
+            .unwrap()
+            .is_some()
+    );
+    snapshot["catalogueOnDemand"]["revision"] = json!("12");
+    assert!(
+        cache
+            .image(&snapshot, "release:album", "cover")
+            .unwrap()
+            .is_none()
+    );
+    fs::remove_dir_all(cache.root).unwrap();
 }

@@ -68,11 +68,12 @@ export function ConnectionPanel() {
     setSyncMessage("");
     try {
       await library.sync("server", signal);
+      const snapshot = library.publicSnapshot("server");
       if (current() && !library.error())
         setSyncMessage(
           t(
             "Catalogue connu rechargé : {0} albums. Pour découvrir des fichiers déplacés ou ajoutés, lancez un scan des dossiers.",
-            library.publicSnapshot("server")?.albums.length ?? 0,
+            snapshot?.catalogueOnDemand?.albums ?? snapshot?.albums.length ?? 0,
           ),
         );
     } finally {

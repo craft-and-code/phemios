@@ -6,7 +6,16 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-pub(crate) const MAX_CATALOG: u64 = 100 * 1024 * 1024;
+pub(crate) const MAX_LEGACY_CATALOG: u64 = 100 * 1024 * 1024;
+// Indexed sources retain album and artist metadata without a full track list.
+pub(crate) const MAX_INDEXED_CATALOG: u64 = 192 * 1024 * 1024;
+fn catalog_limit(snapshot: &Value) -> u64 {
+    if snapshot["tracksOnDemand"] == true {
+        MAX_INDEXED_CATALOG
+    } else {
+        MAX_LEGACY_CATALOG
+    }
+}
 pub(crate) const MAX_BOOKLET: u64 = 64 * 1024 * 1024;
 const MAX_IMAGE: u64 = 32 * 1024 * 1024;
 /// Application-owned paths. No path supplied by the webview is accepted.
@@ -133,7 +142,7 @@ impl Cache {
             .lock()
             .map_err(|_| "Cache du catalogue indisponible.")?;
         let path = self.root.join("catalog.json");
-        let Some(bytes) = read(&path, MAX_CATALOG)? else {
+        let Some(bytes) = read(&path, MAX_INDEXED_CATALOG)? else {
             return Ok(None);
         };
         let mut snapshot: Value = serde_json::from_slice(&bytes).map_err(|_| {
@@ -141,6 +150,9 @@ impl Cache {
                 .to_string()
         })?;
         validate(&snapshot)?;
+        if bytes.len() as u64 > catalog_limit(&snapshot) {
+            return Err("Catalogue trop grand pour ce cache.".into());
+        }
         if snapshot["parentalEnabled"] == true {
             return Err(
                 "Un catalogue supervisé ne peut pas être lu depuis le cache public.".into(),
@@ -173,7 +185,7 @@ impl Cache {
         );
         let bytes = serde_json::to_vec(&snapshot)
             .map_err(|_| "Catalogue impossible à enregistrer.".to_string())?;
-        if bytes.len() as u64 > MAX_CATALOG {
+        if bytes.len() as u64 > catalog_limit(&snapshot) {
             return Err("Catalogue trop grand pour ce cache.".into());
         }
         write_atomic(&self.root.join("catalog.json"), &bytes)?;
@@ -226,6 +238,9 @@ impl Cache {
         ] {
             value.hash(&mut hash);
         }
+        if let Some(revision) = snapshot["catalogueOnDemand"]["revision"].as_str() {
+            revision.hash(&mut hash);
+        }
         self.root
             .join("artwork")
             .join(format!("{:016x}.image", hash.finish()))
@@ -240,11 +255,49 @@ fn strip_parental_metadata(snapshot: &mut Value) -> bool {
     }
     removed
 }
+pub(crate) fn valid_demand(value: &Value) -> bool {
+    value
+        .as_object()
+        .is_some_and(|fields| fields.len() == 5 + usize::from(fields.contains_key("years")))
+        && ["artists", "albums", "labels", "tracks"].iter().all(|key| {
+            value[key]
+                .as_u64()
+                .is_some_and(|count| count <= u64::from(u32::MAX))
+        })
+        && match value.get("years") {
+            None | Some(Value::Null) => true,
+            Some(Value::Array(range)) if range.len() == 2 => range[0]
+                .as_u64()
+                .zip(range[1].as_u64())
+                .is_some_and(|(low, high)| {
+                    (1..=9999).contains(&low) && low <= high && high <= 9999
+                }),
+            _ => false,
+        }
+        && value["revision"].as_str().is_some_and(|revision| {
+            !revision.is_empty()
+                && revision.len() <= 20
+                && revision.bytes().all(|byte| byte.is_ascii_digit())
+        })
+}
+
 /// Validate a bounded projection before process-only retention or public-cache publication.
 pub fn validate(snapshot: &Value) -> Result<(), String> {
-    if ["tracks", "labels"]
+    if snapshot.get("catalogueOnDemand").is_some_and(|value| {
+        !valid_demand(value)
+            || snapshot["tracksOnDemand"] != true
+            || snapshot.get("labels").is_some()
+            || !["artists", "albums"]
+                .iter()
+                .all(|key| snapshot[key].as_array().is_some_and(Vec::is_empty))
+    }) || ["tracks", "labels"]
         .iter()
         .any(|key| snapshot.get(key).is_some_and(|value| !value.is_array()))
+        || snapshot.get("tracksOnDemand").is_some_and(|value| {
+            value != &Value::Bool(true)
+                || snapshot.get("tracks").is_some()
+                || snapshot["parentalEnabled"] == true
+        })
         || !snapshot["artists"].is_array()
         || !snapshot["albums"].is_array()
         || snapshot["server"].as_str().is_none()

@@ -48,7 +48,15 @@ export function ManualCollectionDialog(props: {
   );
   const search = createQueueSearch(
     () => ({
-      owners: current() ? [{ source: props.source, session: props.owner }] : [],
+      owners: current()
+        ? [
+            {
+              source: props.source,
+              session: props.owner,
+              snapshot: library.publicSnapshot(props.source),
+            },
+          ]
+        : [],
       albums: library.albums().filter((r) => referenceSource(r.reference) === props.source),
       artists: library.artists(),
     }),

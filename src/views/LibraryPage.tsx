@@ -1,3 +1,13 @@
+import { createCatalogueFacets } from "../library/catalogue-facets";
+import { Pagination } from "../components/Pagination";
+import { PageLoader } from "../components/PageLoader";
+import {
+  CATALOGUE_PAGE_SIZE,
+  catalogueFilters,
+  createDemandCatalogue,
+} from "../library/demand-catalogue";
+import { referenceSource } from "../library/sources";
+import { annotateAlbum } from "../library/album-annotation";
 import { scrollToAlbum } from "../library/alphabet";
 import { AlphabetRail } from "../components/AlphabetRail";
 import { albumInitial, alphabetVisible, albumAlphabetTitle } from "../library/alphabet";
@@ -18,7 +28,7 @@ import { EmptyState } from "../components/EmptyState";
 import { locale } from "../i18n";
 import { t, countryName } from "../i18n";
 import { SourceBadge } from "../components/SourceBadge";
-import { createMemo, For, Show } from "solid-js";
+import { createEffect, createMemo, onCleanup, For, Show } from "solid-js";
 import { CountryExplorer } from "../components/CountryExplorer";
 import { AlbumGrid } from "../components/AlbumGrid";
 import { CoverPlay } from "../components/CoverPlay";
@@ -49,11 +59,71 @@ export interface LibraryPageProps {
   coverPosition: CoverPosition;
   baseAlbums?: readonly Album[] | undefined;
   label?: string | undefined;
+  onDemandCount?: (count: number | undefined) => void;
 }
 /** Shared rendering keeps an admitted collection inside the same album presentations. */
 export function LibraryPage(props: LibraryPageProps) {
   const library = useLibrary();
   const baseAlbums = () => props.baseAlbums ?? library.albums();
+  const facets = createCatalogueFacets(() => props.section);
+  const frenchRegions = new Intl.DisplayNames(["fr"], { type: "region" });
+  const countryKey = (value: string | null) => {
+    if (!value) return value;
+    return (
+      facets
+        .current()
+        ?.keys.find(
+          (key) =>
+            key === value ||
+            (!!key &&
+              /^[A-Z]{2}$/.test(key) &&
+              (countryName(key, key) === value || frenchRegions.of(key) === value)),
+        ) ?? value
+    );
+  };
+  const deferredAlbums = createDemandCatalogue("albums", () =>
+    props.baseAlbums === undefined &&
+    ["albums", "compilations", "boxsets", "composers"].includes(props.section)
+      ? {
+          query: {
+            ...catalogueFilters(props.filters, props.reverse, props.now),
+            ...(props.section === "compilations" ? { compilation: "true" } : {}),
+            ...(props.section === "boxsets" ? { boxset: "true" } : {}),
+            ...(props.section === "composers" ? { view: "composers" } : {}),
+          },
+          ...(props.section === "composers" && props.filters.composers
+            ? { composers: props.filters.composers }
+            : {}),
+        }
+      : false,
+  );
+  const deferredArtists = createDemandCatalogue("artists", () =>
+    artistCatalog(props.section)
+      ? {
+          query: {
+            ...catalogueFilters(props.filters, props.reverse),
+            ...(props.section === "artists" ? { view: "artists" } : {}),
+            ...(props.section === "countries"
+              ? {
+                  view: "countries",
+                  countries: JSON.stringify((props.filters.countries ?? []).map(countryKey)),
+                }
+              : {}),
+            ...(props.section === "genres"
+              ? {
+                  view: "genres",
+                  genres: JSON.stringify(selectedGenres(props.filters)),
+                }
+              : {}),
+          },
+        }
+      : false,
+  );
+  const deferred = () => (artistCatalog(props.section) ? deferredArtists : deferredAlbums);
+  onCleanup(() => props.onDemandCount?.(undefined));
+  const cachedOnly = (reference: string) =>
+    !library.publicSnapshot(referenceSource(reference))?.catalogueOnDemand;
+
   const listening = createAlbumListening({
     enabled: () => !webEnabled() && !library.demo && albumListeningCatalog(props.section),
     session: (source) => (source === "local" ? library.localSession() : library.serverSession()),
@@ -72,13 +142,31 @@ export function LibraryPage(props: LibraryPageProps) {
     albumListeningCatalog(props.section) && listening.completed(album.reference) === false;
   const index = createMemo(() => catalogIndex(library.artists(), library.albums()));
   const principals = createMemo(() => browseArtists(library.artists(), library.albums()));
-  const countries = () => props.filters.countries ?? [];
+  const countries = () => (props.filters.countries ?? []).map(countryKey);
   const setCountry = (value: string | null | undefined, additive = false) =>
     props.setFilters({
       ...props.filters,
       countries: selectCountries(countries(), value, additive),
     });
   const genres = () => selectedGenres(props.filters);
+  const countryOrigins = createMemo(() => {
+    if (!deferredArtists.active()) return principals();
+    const origins = new Map<
+      string | null,
+      Pick<import("../library/types").Artist, "country" | "countryCode">
+    >();
+    for (const artist of principals().filter((row) => cachedOnly(row.reference))) {
+      const key = artist.countryCode ?? artist.country;
+      origins.set(key, { ...artist, country: key });
+    }
+    for (const country of facets.current()?.keys ?? [])
+      origins.set(country, {
+        country,
+        ...(country && /^[A-Z]{2}$/.test(country) ? { countryCode: country } : {}),
+      });
+    return [...origins.values()];
+  });
+
   const setGenre = (genre: string | undefined) =>
     props.setFilters({
       ...props.filters,
@@ -93,27 +181,55 @@ export function LibraryPage(props: LibraryPageProps) {
   const compare = (a: string, b: string) =>
     normalizeName(a).localeCompare(normalizeName(b), locale()) * (props.reverse ? -1 : 1);
   const artists = createMemo(() => {
-    const matched = filterArtists(principals(), library.albums(), props.filters);
-    return [...matched].sort(
+    const matched = filterArtists(
+      deferredArtists.active()
+        ? principals().filter((artist) => cachedOnly(artist.reference))
+        : principals(),
+      library.albums(),
+      props.filters,
+    );
+    return [...matched, ...(deferredArtists.current()?.items ?? [])].sort(
       (a, b) => compare(a.sortName || a.name, b.sortName || b.name) || compare(a.name, b.name),
     );
   });
-  const composerNames = createMemo(() =>
-    props.section === "composers"
-      ? composerAlbumNames(library.albums(), library.artists(), props.filters.composers)
-      : undefined,
-  );
   const catalogueAlbums = createMemo(() => catalogAlbumsForView(baseAlbums(), props.section));
   const albums = createMemo(() => {
-    const matched = filterAlbums(catalogueAlbums(), library.artists(), props.filters, props.now);
+    const matched = filterAlbums(
+      deferredAlbums.active()
+        ? catalogueAlbums().filter((album) => cachedOnly(album.reference))
+        : catalogueAlbums(),
+      library.artists(),
+      props.filters,
+      props.now,
+    );
+    for (const album of deferredAlbums.current()?.items ?? [])
+      matched.push(annotateAlbum(album, library.annotations[album.reference]));
     return props.section === "composers"
       ? composerAlbumOrder(matched, library.artists(), props.filters.composers, props.reverse)
       : [...matched].sort((a, b) => compare(a.title, b.title));
   });
+  const composerNames = createMemo(() =>
+    props.section === "composers"
+      ? composerAlbumNames(
+          deferredAlbums.active() ? albums() : library.albums(),
+          library.artists(),
+          props.filters.composers,
+        )
+      : undefined,
+  );
   const artistView = () => artistCatalog(props.section);
+  createEffect(() => {
+    const page = deferred().current();
+    if (!page) return props.onDemandCount?.(undefined);
+    const cached = (artistCatalog(props.section) ? artists() : albums()).filter((row) =>
+      cachedOnly(row.reference),
+    ).length;
+    props.onDemandCount?.(page.resultCount + cached);
+  });
   const tools = createToolPreferences();
   let results: HTMLDivElement | undefined;
   const hasAlphabet = () =>
+    !deferred().active() &&
     alphabetVisible(
       props.section === "artists" ? principals().length : baseAlbums().length,
       props.section === "artists"
@@ -177,7 +293,11 @@ export function LibraryPage(props: LibraryPageProps) {
           />
         </Show>
         <Show when={props.section === "countries"}>
-          <CountryExplorer artists={principals()} selected={countries()} onSelect={setCountry} />
+          <CountryExplorer
+            artists={countryOrigins()}
+            selected={countries()}
+            onSelect={setCountry}
+          />
         </Show>
         <div
           class="library-results"
@@ -189,6 +309,11 @@ export function LibraryPage(props: LibraryPageProps) {
           }
         >
           <Feedback error persistent message={listening.error()} />
+          <Feedback error persistent message={deferred().current()?.error || deferred().error()} />
+          <Feedback error persistent message={facets.current()?.error || facets.error()} />
+          <Show when={deferred().active() && deferred().loading()}>
+            <PageLoader />
+          </Show>
           <Show
             when={
               props.section === "boxsets" &&
@@ -218,8 +343,15 @@ export function LibraryPage(props: LibraryPageProps) {
               showSingleChoice={principals().some(
                 (artist) => !artist.genre && !artist.genres?.some(Boolean),
               )}
-              choices={[...new Set(principals().flatMap((item) => item.genres ?? [item.genre]))]
-                .filter(Boolean)
+              choices={[
+                ...new Set([
+                  ...principals()
+                    .filter((row) => !deferredArtists.active() || cachedOnly(row.reference))
+                    .flatMap((item) => item.genres ?? [item.genre]),
+                  ...(facets.current()?.keys ?? []),
+                ]),
+              ]
+                .filter((value): value is string => !!value)
                 .map((value) => ({ id: value, label: value }))}
             />
           </Show>
@@ -278,12 +410,29 @@ export function LibraryPage(props: LibraryPageProps) {
                                     <Show
                                       when={cover}
                                       fallback={
-                                        <div
-                                          class="artwork missing-art"
-                                          aria-label={t("Pas de pochette disponible")}
+                                        <Show
+                                          when={
+                                            artist.coverRelease &&
+                                            library.image(artist.coverRelease, "cover")
+                                          }
+                                          fallback={
+                                            <div
+                                              class="artwork missing-art"
+                                              aria-label={t("Pas de pochette disponible")}
+                                            >
+                                              ♪
+                                            </div>
+                                          }
                                         >
-                                          ♪
-                                        </div>
+                                          {(url) => (
+                                            <div class="artwork real-art">
+                                              <img
+                                                src={url()}
+                                                alt={t("Pochette : {0}", artist.name)}
+                                              />
+                                            </div>
+                                          )}
+                                        </Show>
                                       }
                                     >
                                       {(album) => <Artwork album={album()} />}
@@ -311,7 +460,13 @@ export function LibraryPage(props: LibraryPageProps) {
                                   {artist.genre} · {countryName(artist.countryCode, artist.country)}
                                 </p>
                                 <small>
-                                  <AlbumCount value={releases.length} />
+                                  <AlbumCount
+                                    value={
+                                      deferredArtists.active() && !cachedOnly(artist.reference)
+                                        ? (artist.releaseRefs?.length ?? 0)
+                                        : releases.length
+                                    }
+                                  />
                                 </small>
                               </div>
                             </a>
@@ -336,6 +491,19 @@ export function LibraryPage(props: LibraryPageProps) {
                 {t("Aucun artiste dans cette sélection.")}{" "}
               </EmptyState>
             </Show>
+          </Show>
+          <Show when={deferred().active() && (deferred().offset() || deferred().current()?.more)}>
+            <Pagination
+              offset={deferred().offset()}
+              size={CATALOGUE_PAGE_SIZE}
+              count={deferred().current()?.items.length ?? 0}
+              more={deferred().current()?.more ?? false}
+              {...(deferred().current()?.total === undefined
+                ? {}
+                : { total: deferred().current()!.total! })}
+              busy={deferred().loading()}
+              onOffset={deferred().setOffset}
+            />
           </Show>
           <Show when={library.demo}>
             <p class="demo-note">

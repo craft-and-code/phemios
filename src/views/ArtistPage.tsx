@@ -1,3 +1,5 @@
+import { Pagination } from "../components/Pagination";
+import { CATALOGUE_PAGE_SIZE, createDemandCatalogue } from "../library/demand-catalogue";
 import { ArtistRelationsView } from "../components/CatalogueRelations";
 import { parseArtistRelations } from "../library/catalogue-relations";
 import { createCatalogDetail } from "../library/catalog-detail";
@@ -150,10 +152,14 @@ export function ArtistPage(props: {
       return galleryImages();
     },
   });
+  const deferred = createDemandCatalogue("albums", () => ({
+    source: referenceSource(props.artist.reference),
+    query: { artist: props.artist.reference },
+  }));
   const catalogue = createMemo(() =>
     artistDiscography(
       props.artist,
-      library.albums(),
+      deferred.active() ? (deferred.current()?.items ?? []) : library.albums(),
       library.missing.rows(),
       preferences.value().showMissingAlbums,
       grouped() ? undefined : releaseCategory(),
@@ -345,6 +351,17 @@ export function ArtistPage(props: {
                     "Mettez à jour et redémarrez Aède, puis synchronisez Phémios pour afficher les types de publication.",
                   )}
                 </p>
+              </Show>
+              <Feedback error persistent message={deferred.current()?.error || deferred.error()} />
+              <Show when={deferred.active() && (deferred.offset() || deferred.current()?.more)}>
+                <Pagination
+                  offset={deferred.offset()}
+                  size={CATALOGUE_PAGE_SIZE}
+                  count={deferred.current()?.items.length ?? 0}
+                  more={deferred.current()?.more ?? false}
+                  busy={deferred.loading()}
+                  onOffset={deferred.setOffset}
+                />
               </Show>
               <ArtistContributions
                 participations={participations()}

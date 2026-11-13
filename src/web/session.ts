@@ -1,3 +1,4 @@
+import { parseCatalogueDemand, type CatalogueDemand } from "../library/server";
 import { t } from "../i18n";
 import { apiUrl, boundedBody, sameOriginServer } from "./http";
 import type { AccountSession } from "../library/server";
@@ -171,51 +172,84 @@ export class WebSession {
   async snapshot() {
     const owner = this.account;
     if (!owner) throw new Error("Connectez-vous à Aède.");
-    let stamp: number | undefined,
+    let stamp: { scannedAt: number; revision: string | undefined } | undefined,
       bytes = 0;
-    const pages = async (path: string) => {
+    let catalogueOnDemand: CatalogueDemand | undefined;
+    const pages = async (path: string, allowDeferredTracks = false) => {
       const rows: unknown[] = [];
       let total: number | undefined;
       do {
-        const page = (await this.request(path, { offset: String(rows.length), limit: "200" })) as {
+        const limit = path === "/api/v1/presentation/artists" && !rows.length ? 1 : 200;
+        const page = (await this.request(path, {
+          offset: String(rows.length),
+          limit: String(limit),
+        })) as {
           total: number;
           scanned_at: number;
           offset: number;
           items: unknown[];
+          tracks_on_demand?: boolean;
+          catalog_revision?: string;
+          catalogue_on_demand?: unknown;
         };
-        bytes += JSON.stringify(page).length;
+        const deferred = allowDeferredTracks && !rows.length && page.tracks_on_demand === true;
+        const demand =
+          path === "/api/v1/presentation/artists" &&
+          !rows.length &&
+          page.catalogue_on_demand !== undefined
+            ? parseCatalogueDemand(page.catalogue_on_demand)
+            : undefined;
+        if (!deferred && !demand) bytes += JSON.stringify(page).length;
         if (
           owner !== this.account ||
           bytes > 16 * 1024 * 1024 ||
           !Number.isSafeInteger(page.total) ||
           page.total < 0 ||
-          page.total > 100000 ||
+          page.total > (deferred || demand ? 1000000 : 100000) ||
           !Number.isSafeInteger(page.scanned_at) ||
-          (stamp !== undefined && stamp !== page.scanned_at) ||
+          (page.catalog_revision !== undefined &&
+            (typeof page.catalog_revision !== "string" ||
+              !/^\d{1,20}$/.test(page.catalog_revision))) ||
+          (stamp !== undefined &&
+            (stamp.scannedAt !== page.scanned_at || stamp.revision !== page.catalog_revision)) ||
           (total !== undefined && total !== page.total) ||
+          (demand &&
+            (demand.artists !== page.total || demand.revision !== page.catalog_revision)) ||
           page.offset !== rows.length ||
           !Array.isArray(page.items) ||
-          page.items.length !== Math.min(200, page.total - rows.length)
+          page.items.length !== Math.min(limit, page.total - rows.length)
         )
           throw new Error(
             "Le catalogue a changé ou dépasse la limite Web. Relancez la synchronisation.",
           );
-        stamp = page.scanned_at;
+        stamp = { scannedAt: page.scanned_at, revision: page.catalog_revision };
+        if (demand) catalogueOnDemand = demand;
+        if (deferred || demand) return;
         total = page.total;
         rows.push(...page.items);
       } while (rows.length < total);
       return rows;
     };
-    const artists = await pages("/api/v1/presentation/artists"),
-      albums = await pages("/api/v1/presentation/albums"),
-      tracks = await pages("/api/v1/presentation/tracks");
+    const artists = await pages("/api/v1/presentation/artists");
+    if (catalogueOnDemand)
+      return {
+        server: owner.server,
+        accountId: owner.account.id,
+        scannedAt: stamp?.scannedAt,
+        artists: [],
+        albums: [],
+        tracksOnDemand: true,
+        catalogueOnDemand,
+      };
+    const albums = await pages("/api/v1/presentation/albums"),
+      tracks = await pages("/api/v1/presentation/tracks", true);
     return {
       server: owner.server,
       accountId: owner.account.id,
-      scannedAt: stamp,
+      scannedAt: stamp?.scannedAt,
       artists,
       albums,
-      tracks,
+      ...(tracks === undefined ? { tracksOnDemand: true } : { tracks }),
     };
   }
   async original(reference: string, signal: AbortSignal, omitHidden = false) {

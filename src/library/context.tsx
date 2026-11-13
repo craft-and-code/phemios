@@ -104,6 +104,12 @@ interface Library {
   scans: ReturnType<typeof createLibraryScan>;
   artists: Accessor<readonly Artist[]>;
   albums: Accessor<readonly Album[]>;
+  rememberCatalogue: <K extends "albums" | "artists">(
+    source: SourceId,
+    snapshot: Snapshot,
+    kind: K,
+    rows: readonly Snapshot[K][number][],
+  ) => void;
   demo: boolean;
   session: Accessor<AccountSession | undefined>;
   serverSession: Accessor<AccountSession | undefined>;
@@ -597,14 +603,55 @@ export function LibraryProvider(props: ParentProps) {
   const pending = new Map<string, Promise<void>>(),
     resident = new Map<string, HTMLImageElement>();
   let generation = 0;
+  const [demandRows, setDemandRows] = createSignal<
+    Partial<
+      Record<
+        SourceId,
+        {
+          snapshot: Snapshot;
+          artists: readonly Artist[];
+          albums: readonly Album[];
+        }
+      >
+    >
+  >({});
+  function rememberCatalogue<K extends "artists" | "albums">(
+    owner: SourceId,
+    snapshot: Snapshot,
+    kind: K,
+    rows: readonly Snapshot[K][number][],
+  ) {
+    if (admittedSnapshot(owner) !== snapshot || !rows.length) return;
+    setDemandRows((all) => {
+      const held = all[owner];
+      const previous = held?.snapshot === snapshot ? held : { artists: [], albums: [] };
+      const fresh = new Set(rows.map((row) => row.reference));
+      return {
+        ...all,
+        [owner]: {
+          ...previous,
+          snapshot,
+          [kind]: [...previous[kind].filter((row) => !fresh.has(row.reference)), ...rows].slice(
+            -300,
+          ),
+        },
+      };
+    });
+    void warmCovers();
+  }
+  const retainedDemand = <K extends "artists" | "albums">(kind: K) =>
+    (["local", "server"] as const).flatMap((owner): readonly Snapshot[K][number][] => {
+      const held = demandRows()[owner];
+      return held && held.snapshot === admittedSnapshot(owner) ? held[kind] : [];
+    });
   const artists = createMemo(() =>
-    (snapshot()?.artists ?? (demo ? demoArtists : [])).map((artist) =>
-      annotateArtist(artist, annotations[artist.reference]),
+    [...(snapshot()?.artists ?? (demo ? demoArtists : [])), ...retainedDemand("artists")].map(
+      (artist) => annotateArtist(artist, annotations[artist.reference]),
     ),
   );
   const albums = createMemo(() =>
-    (snapshot()?.albums ?? (demo ? demoAlbums : [])).map((album) =>
-      annotateAlbum(album, annotations[album.reference]),
+    [...(snapshot()?.albums ?? (demo ? demoAlbums : [])), ...retainedDemand("albums")].map(
+      (album) => annotateAlbum(album, annotations[album.reference]),
     ),
   );
   const key = (ref: string, kind: string) => `${kind}:${ref}`;
@@ -715,6 +762,7 @@ export function LibraryProvider(props: ParentProps) {
       ...artists()
         .filter((a) => a.media?.portrait)
         .map((a) => ({ ref: a.reference, kind: "portrait" })),
+      ...artists().flatMap((a) => (a.coverRelease ? [{ ref: a.coverRelease, kind: "cover" }] : [])),
       ...artists()
         .filter((a) => a.media?.banner)
         .map((a) => ({ ref: a.reference, kind: "banner" })),
@@ -1092,6 +1140,7 @@ export function LibraryProvider(props: ParentProps) {
     globalRadioSearch,
     globalPodcastSearch,
     trackSources,
+    rememberCatalogue,
     chooseSource,
     sessionFor,
     enableLocal,

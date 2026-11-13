@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { cachedLabelPage, cachedTrackPage, publicCatalogSources } from "./offline-catalog";
+import { parseSnapshot } from "./server";
 import type { Snapshot } from "./server";
 const snapshot = (): Snapshot => ({
   artists: [],
@@ -79,6 +80,10 @@ it("distinguishes a complete empty projection from old caches requiring explicit
   expect(() => cachedLabelPage(old, "", 0, "name", false)).toThrow(/Synchronisez/);
   expect(cachedTrackPage({ ...old, tracks: [] }, "", 0).total).toBe(0);
   expect(cachedLabelPage({ ...old, labels: [] }, "", 0, "name", false).total).toBe(0);
+  const onDemand = parseSnapshot({ ...old, tracksOnDemand: true });
+  expect(onDemand.tracksOnDemand).toBe(true);
+  expect(() => cachedTrackPage(onDemand, "", 0)).toThrow(/Reconnectez Aède/);
+  expect(() => parseSnapshot({ ...old, tracksOnDemand: true, tracks: [] })).toThrow();
 });
 
 it("does not use an earlier public cache as fallback for a replacing live authority or owner", () => {

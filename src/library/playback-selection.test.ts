@@ -114,3 +114,34 @@ it("validates saved public radio rows separately from catalogue tracks", () => {
     playbackSelection({ items: [{ ...row, reference: "radio:@phemios/local/other" }] }, [], []),
   ).toThrow();
 });
+
+it("uses the server's matching album projection when the paginated client has no cached row", () => {
+  const row = {
+    reference: "track:second",
+    title: "Second",
+    release: album.reference,
+    number: 2,
+    album_total: 3,
+    album: { ...album, artist_name: "Artiste Exemple", track_count: 3 },
+  };
+  expect(playbackSelection({ items: [row] }, [], [])[0]).toMatchObject({
+    number: 2,
+    albumTotal: 3,
+    album: { reference: album.reference, title: album.title },
+    artist: "Artiste Exemple",
+  });
+  expect(() =>
+    playbackSelection(
+      {
+        items: [
+          {
+            ...row,
+            album: { ...row.album, reference: "release:other" },
+          },
+        ],
+      },
+      [],
+      [],
+    ),
+  ).toThrow(/resynchronisez/);
+});

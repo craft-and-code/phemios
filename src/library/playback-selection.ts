@@ -1,3 +1,5 @@
+import { parseAlbum } from "./server";
+import { referenceSource } from "./sources";
 import { parseRetainedStation } from "../radio/favourites";
 import { t } from "../i18n";
 import type { Album, Artist } from "./types";
@@ -47,7 +49,18 @@ export function playbackSelection(
         albumTotal: 1,
       };
     }
-    const album = r.release === null ? null : releases.get(String(r.release));
+    const projected = r.album as { reference?: unknown; artist_name?: unknown } | undefined;
+    const album =
+      r.release === null
+        ? null
+        : (releases.get(String(r.release)) ??
+          (typeof r.release === "string" &&
+          r.release.startsWith("release:") &&
+          projected?.reference === r.release &&
+          typeof r.reference === "string" &&
+          referenceSource(r.release) === referenceSource(r.reference)
+            ? parseAlbum(projected)
+            : undefined));
     if (
       album === undefined ||
       typeof r.reference !== "string" ||
@@ -65,6 +78,11 @@ export function playbackSelection(
       album,
       artist:
         artistNames.get(album?.artist ?? "") ??
+        (album &&
+        projected?.reference === album.reference &&
+        typeof projected?.artist_name === "string"
+          ? projected.artist_name
+          : undefined) ??
         (album ? t("Artistes divers") : t("Titre sans album")),
       number: Number(r.number),
       albumTotal: Number(r.album_total),

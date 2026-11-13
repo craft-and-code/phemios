@@ -51,6 +51,7 @@ export async function readCollectionPlayback(
     release: string | null;
     number: number;
     album_total: number;
+    album?: unknown;
   }[] = [];
   const seen = new Set<string>();
   let count: number | undefined,
@@ -86,7 +87,7 @@ export async function readCollectionPlayback(
     for (const row of page.items) {
       const album = row.release === null ? undefined : releases.get(row.release);
       const number = row.release === null ? 1 : row.album_position,
-        total = row.release === null ? 1 : album?.trackCount;
+        total = row.release === null ? 1 : (row.album?.track_count ?? album?.trackCount);
       if (
         seen.has(row.reference) ||
         referenceSource(row.reference) !== source ||
@@ -104,6 +105,7 @@ export async function readCollectionPlayback(
         release: row.release,
         number,
         album_total: total,
+        ...(row.album ? { album: row.album } : {}),
       });
     }
   }

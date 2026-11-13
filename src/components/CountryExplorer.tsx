@@ -9,7 +9,7 @@ import { CountryGlobe } from "./CountryGlobe";
 export function CountryExplorer(props: {
   /** Local geometry injection makes isolated presentation independent of asset serving. */
   loadCountries?: (() => Promise<readonly Country[]>) | undefined;
-  artists: readonly Artist[];
+  artists: readonly Pick<Artist, "country" | "countryCode">[];
   selected: readonly (string | null)[];
   onSelect: (country: string | null | undefined, additive?: boolean) => void;
 }) {

@@ -1,3 +1,5 @@
+import { createDemandEntity } from "./library/demand-catalogue";
+import { PageLoader } from "./components/PageLoader";
 import { suppressContentSelection } from "./navigation/content-selection";
 import { collectionSearchInput } from "./library/search-input";
 import { MusicEntityPage } from "./views/MusicEntityPage";
@@ -156,6 +158,13 @@ function AppContent() {
         low = Math.min(low, album.year);
         high = Math.max(high, album.year);
       }
+    for (const source of ["local", "server"] as const) {
+      const years = library.publicSnapshot(source)?.catalogueOnDemand?.years;
+      if (years) {
+        low = Math.min(low, years[0]);
+        high = Math.max(high, years[1]);
+      }
+    }
     return Number.isFinite(low) ? ([low, high] as const) : ([0, 0] as const);
   });
   const filterOwner = createMemo(() => ({ session: library.session(), source: library.source() }));
@@ -238,6 +247,16 @@ function AppContent() {
   const activePage = (page: "settings" | "playback") =>
     current().kind === "section" && section() === page;
   const catalogSection = () => (navigation.collectionMenu() ? "albums" : section());
+  const pagedCatalog = () =>
+    !navigation.collectionMenu() &&
+    ["albums", "artists", "boxsets", "compilations", "countries", "genres", "composers"].includes(
+      section(),
+    ) &&
+    (["local", "server"] as const).some(
+      (source) => !!library.publicSnapshot(source)?.catalogueOnDemand,
+    );
+  const hasCatalogue = () => library.artists().length > 0 || pagedCatalog();
+  const [demandCount, setDemandCount] = createSignal<number>();
   const collectionTarget = createMemo(() => {
     const route = current();
     return route.kind === "section" && route.collectionMenu
@@ -290,6 +309,7 @@ function AppContent() {
       return browsing.value().coverSizes.albums ?? browsing.value().coverSize;
     },
     coverPosition,
+    onDemandCount: setDemandCount,
   };
   const footer = createMemo(() =>
     footerTransport({
@@ -321,18 +341,29 @@ function AppContent() {
         before.route === after.route && before.visibility === after.visibility,
     },
   );
+  const demandArtist = createDemandEntity("artists", () => {
+    const route = current();
+    return route.kind === "artist" ? route.reference : undefined;
+  });
+  const demandAlbum = createDemandEntity("albums", () => {
+    const route = current();
+    return route.kind === "album" ? route.reference : undefined;
+  });
   const selectedArtist = createMemo(() => {
     const value = current();
     return value.kind === "artist"
-      ? library.artists().find((item) => item.reference === value.reference)
+      ? (library.artists().find((item) => item.reference === value.reference) ??
+          demandArtist.current())
       : undefined;
   });
   const selectedAlbum = createMemo(() => {
     const value = current();
     return value.kind === "album"
-      ? library.albums().find((item) => item.reference === value.reference)
+      ? (library.albums().find((item) => item.reference === value.reference) ??
+          demandAlbum.current())
       : undefined;
   });
+  createDemandEntity("artists", () => selectedAlbum()?.artist ?? undefined);
   createEffect(() => {
     library.player.setTarget(
       selectedAlbum()?.reference ??
@@ -590,31 +621,37 @@ function AppContent() {
           </div>
         </Show>
         <StickyHeader shell>
-          <Show when={hasFilters() && (library.artists().length || !!collectionTarget())}>
+          <Show when={hasFilters() && (hasCatalogue() || !!collectionTarget())}>
             <FilterBar
               resultCount={
-                artistCatalog(catalogSection())
-                  ? filterArtists(principalArtists(), library.albums(), filters()).length
-                  : filterAlbums(
-                      browseAlbums(),
-                      library.artists(),
-                      filters(),
-                      filters().recentOnly ? recentNow() : 0,
-                    ).length
+                pagedCatalog()
+                  ? (demandCount() ?? 0)
+                  : artistCatalog(catalogSection())
+                    ? filterArtists(principalArtists(), library.albums(), filters()).length
+                    : filterAlbums(
+                        browseAlbums(),
+                        library.artists(),
+                        filters(),
+                        filters().recentOnly ? recentNow() : 0,
+                      ).length
               }
               value={filters()}
               setValue={setFilters}
               yearDomain={scopedFilters.yearDomain()}
               hasUnknownYear={browseAlbums().some((album) => album.year === null)}
-              histogram={distributions(
-                current().kind === "section" && artistCatalog(catalogSection())
-                  ? principalArtists()
-                  : library.artists(),
-                browseAlbums(),
-                filters(),
-                current().kind === "section" && artistCatalog(catalogSection()),
-                filters().recentOnly ? recentNow() : 0,
-              )}
+              histogram={
+                pagedCatalog()
+                  ? { years: [], alphabet: [] }
+                  : distributions(
+                      current().kind === "section" && artistCatalog(catalogSection())
+                        ? principalArtists()
+                        : library.artists(),
+                      browseAlbums(),
+                      filters(),
+                      current().kind === "section" && artistCatalog(catalogSection()),
+                      filters().recentOnly ? recentNow() : 0,
+                    )
+              }
               countLabel={
                 current().kind === "section" && artistCatalog(catalogSection())
                   ? t("artistes")
@@ -625,7 +662,7 @@ function AppContent() {
           <Show
             when={
               (hasFilters() || backLink() || biographyReturn()) &&
-              (library.artists().length || !!collectionTarget() || relationsDetail())
+              (hasCatalogue() || !!collectionTarget() || relationsDetail())
             }
           >
             <div class="catalog-tools">
@@ -934,6 +971,7 @@ function AppContent() {
                       when={section() === "albums"}
                       fallback={
                         <LibraryPage
+                          onDemandCount={setDemandCount}
                           artistView={browsing.value().artistView}
                           now={filters().recentOnly ? recentNow() : 0}
                           compact={compact()}
@@ -959,7 +997,16 @@ function AppContent() {
                 <Show when={route.kind === "artist"}>
                   <Show
                     when={selectedArtist()}
-                    fallback={<p class="empty">{t("Artiste introuvable.")}</p>}
+                    fallback={
+                      <Show
+                        when={demandArtist.loading()}
+                        fallback={
+                          <p class="empty">{demandArtist.error() || t("Artiste introuvable.")}</p>
+                        }
+                      >
+                        <PageLoader />
+                      </Show>
+                    }
                   >
                     {(artist) => (
                       <ArtistPage
@@ -985,7 +1032,16 @@ function AppContent() {
                 <Show when={route.kind === "album"}>
                   <Show
                     when={selectedAlbum()}
-                    fallback={<p class="empty">{t("Album introuvable.")}</p>}
+                    fallback={
+                      <Show
+                        when={demandAlbum.loading()}
+                        fallback={
+                          <p class="empty">{demandAlbum.error() || t("Album introuvable.")}</p>
+                        }
+                      >
+                        <PageLoader />
+                      </Show>
+                    }
                   >
                     {(album) => (
                       <AlbumPage
