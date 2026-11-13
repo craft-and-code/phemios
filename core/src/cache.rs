@@ -6,6 +6,9 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+#[path = "cache_images.rs"]
+mod images;
+pub use images::ImageCacheUsage;
 pub(crate) const MAX_LEGACY_CATALOG: u64 = 100 * 1024 * 1024;
 // Indexed sources retain album and artist metadata without a full track list.
 pub(crate) const MAX_INDEXED_CATALOG: u64 = 192 * 1024 * 1024;
@@ -25,15 +28,40 @@ pub struct Cache {
     // Catalog migration is a read/write transaction; image IO never takes this lock.
     catalog_io: Arc<Mutex<()>>,
     revision: Arc<AtomicU64>,
+    images: Arc<images::Images>,
 }
 impl Cache {
     /// Construct an isolated cache location without modifying existing files.
     pub fn new(root: PathBuf) -> Self {
+        Self::with_images(root.clone(), Arc::new(images::Images::new(root)))
+    }
+    /// Use the embedded library's cache under the same device-wide image budget.
+    pub fn local(&self) -> Self {
+        Self::with_images(self.root.join("local"), self.images.clone())
+    }
+    fn with_images(root: PathBuf, images: Arc<images::Images>) -> Self {
         Self {
             root,
             catalog_io: Arc::default(),
             revision: Arc::default(),
+            images,
         }
+    }
+    /// Read image usage and enforce the current device quota, including existing images.
+    pub fn image_usage(&self) -> Result<ImageCacheUsage, String> {
+        self.images.usage(None, false)
+    }
+    /// Persist a whole-MiB device quota and evict older images to fit.
+    pub fn set_image_limit(&self, mib: u32) -> Result<ImageCacheUsage, String> {
+        self.images.usage(Some(mib), false)
+    }
+    /// Remove cached local and server images while keeping catalogue and personal files.
+    pub fn clear_images(&self) -> Result<ImageCacheUsage, String> {
+        self.images.usage(None, true)
+    }
+    /// Capture before starting an image download so a clear retires its publication.
+    pub fn image_revision(&self) -> Result<u64, String> {
+        self.images.revision()
     }
     /// Retire disk reads captured before an explicit cache removal.
     pub fn revision(&self) -> u64 {
@@ -116,8 +144,8 @@ impl Cache {
                 Err(_) => return Err("Cache inaccessible.".into()),
             }
         }
+        self.images.clear_source(&self.root.join("artwork"))?;
         for (path, directory) in [
-            (self.root.join("artwork"), true),
             (self.root.join("booklets"), true),
             (self.root.join("catalog.json"), false),
         ] {
@@ -198,16 +226,10 @@ impl Cache {
         reference: &str,
         kind: &str,
     ) -> Result<Option<Vec<u8>>, String> {
-        let shared = self.image_path(snapshot, reference, kind, false);
-        if let Some(bytes) = read(&shared, MAX_IMAGE)? {
-            return Ok(Some(bytes));
-        }
-        // Reuse the current account's old cache without treating its presence as access authority.
-        let legacy = read(&self.image_path(snapshot, reference, kind, true), MAX_IMAGE)?;
-        if let Some(bytes) = &legacy {
-            write_atomic(&shared, bytes)?;
-        }
-        Ok(legacy)
+        self.images.read(
+            &self.image_path(snapshot, reference, kind, false),
+            &self.image_path(snapshot, reference, kind, true),
+        )
     }
     /// Share immutable catalogue art across accounts of the same authority and catalogue version.
     /// The native caller must separately admit the reference through the active account projection.
@@ -218,10 +240,25 @@ impl Cache {
         kind: &str,
         bytes: &[u8],
     ) -> Result<(), String> {
+        self.save_image_at(snapshot, reference, kind, bytes, self.image_revision()?)
+    }
+    /// Publish only if the caller's captured image revision survived a concurrent clear.
+    pub fn save_image_at(
+        &self,
+        snapshot: &Value,
+        reference: &str,
+        kind: &str,
+        bytes: &[u8],
+        revision: u64,
+    ) -> Result<(), String> {
         if bytes.len() as u64 > MAX_IMAGE {
             return Err("Image trop grande pour le cache.".into());
         }
-        write_atomic(&self.image_path(snapshot, reference, kind, false), bytes)
+        self.images.save(
+            &self.image_path(snapshot, reference, kind, false),
+            bytes,
+            revision,
+        )
     }
     fn image_path(&self, snapshot: &Value, reference: &str, kind: &str, legacy: bool) -> PathBuf {
         let mut hash = std::collections::hash_map::DefaultHasher::new();

@@ -4,6 +4,7 @@ import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { ExcludedFolders } from "../components/ExcludedFolders";
 import { Icon } from "../components/Icon";
 import { ActionButton } from "../components/ActionButton";
+import { ImageCacheSettings } from "../components/ImageCacheSettings";
 import { ServerCacheSettings } from "../components/ServerCacheSettings";
 import { CoverSize } from "../components/CoverSize";
 import { ServerRoots } from "../components/ServerRoots";
@@ -14,6 +15,8 @@ import { createResource, createSignal, For, Show } from "solid-js";
 import { useLibrary } from "../library/context";
 import { ConnectionPanel } from "../components/ConnectionPanel";
 import {
+  isNative,
+  manageImageCache,
   localStatus,
   pickLocalRoots,
   scanLocal,
@@ -366,6 +369,9 @@ export function SettingsLibraries() {
           />
         </Show>
       </div>
+      <Show when={isNative()}>
+        <ImageCacheSettings request={manageImageCache} />
+      </Show>
       <Show when={task()}>
         {(current) => (
           <div class="settings-card">

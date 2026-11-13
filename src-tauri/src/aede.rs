@@ -204,6 +204,36 @@ pub(crate) async fn aede_clear_server_cache(
     })
     .await
 }
+#[derive(serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub(crate) enum ImageCacheAction {
+    Status,
+    Limit { mib: u32 },
+    Clear,
+}
+
+/// Device-wide controls are confined to the application-owned image cache.
+#[tauri::command]
+pub(crate) async fn aede_image_cache(
+    version: u32,
+    action: ImageCacheAction,
+    state: State<'_, Aede>,
+) -> Result<Value, String> {
+    bridge(version)?;
+    let cache = state.server.cache.clone();
+    let usage = blocking(move || match action {
+        ImageCacheAction::Status => cache.image_usage(),
+        ImageCacheAction::Limit { mib } => cache.set_image_limit(mib),
+        ImageCacheAction::Clear => cache.clear_images(),
+    })
+    .await?;
+    Ok(serde_json::json!({
+        "usedBytes": usage.used_bytes,
+        "limitMib": usage.limit_mib,
+        "maxMib": usage.max_mib,
+    }))
+}
+
 #[tauri::command]
 pub(crate) async fn aede_cache(
     version: u32,
@@ -432,6 +462,7 @@ pub(crate) async fn aede_artwork(
         .clone()
         .ok_or("Synchronisez le catalogue avant les images.")?;
     let bytes = blocking(move || {
+        let image_revision = cache.image_revision()?;
         crate::sessions::generation_dispatch(&sessions, &generation, ticket, || {
             let current =
                 || crate::sessions::with_generation(&sessions, &generation, ticket, || Ok(()));
@@ -455,7 +486,7 @@ pub(crate) async fn aede_artwork(
             }
             let bytes = client.artwork_admitted(&reference, &kind, current)?;
             crate::sessions::with_generation(&sessions, &generation, ticket, || {
-                cache.save_image(&snapshot, &reference, &kind, &bytes)
+                cache.save_image_at(&snapshot, &reference, &kind, &bytes, image_revision)
             })?;
             Ok(bytes)
         })
@@ -493,6 +524,7 @@ pub(crate) async fn aede_missing_cover(
         .clone()
         .ok_or("Synchronisez le catalogue avant les images.")?;
     let bytes = blocking(move || {
+        let image_revision = cache.image_revision()?;
         crate::sessions::generation_dispatch(&sessions, &generation, ticket, || {
             let current =
                 || crate::sessions::with_generation(&sessions, &generation, ticket, || Ok(()));
@@ -529,7 +561,7 @@ pub(crate) async fn aede_missing_cover(
             let bytes = client.missing_cover(&artist, &group, download)?;
             if !bytes.is_empty() {
                 crate::sessions::with_generation(&sessions, &generation, ticket, || {
-                    cache.save_image(&snapshot, &artist, &kind, &bytes)
+                    cache.save_image_at(&snapshot, &artist, &kind, &bytes, image_revision)
                 })?;
             }
             Ok(bytes)

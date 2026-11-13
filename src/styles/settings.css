@@ -80,6 +80,18 @@
   gap: 12px;
   margin-block: 16px;
 }
+.settings-card .image-cache-form {
+  gap: 0;
+}
+.image-cache-form label {
+  margin-bottom: 0;
+}
+.image-cache-form input {
+  width: min(100%, 12rem);
+}
+.image-cache-form .settings-actions {
+  margin-bottom: 0;
+}
 .settings-connection .connection-panel {
   position: static;
   width: auto;

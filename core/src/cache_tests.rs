@@ -297,6 +297,7 @@ fn cache_removal_refuses_redirected_artwork_without_touching_its_target() {
     fs::create_dir(&target).unwrap();
     fs::write(target.join("keep"), b"keep").unwrap();
     std::os::unix::fs::symlink(&target, cache.root.join("artwork")).unwrap();
+    assert!(cache.clear_images().is_err());
     assert!(cache.clear().is_err());
     assert_eq!(fs::read(target.join("keep")).unwrap(), b"keep");
     fs::remove_dir_all(cache.root).unwrap();
@@ -404,6 +405,123 @@ fn booklet_cache_preserves_pdf_bytes_isolates_owners_and_retires_clears() {
             )
             .is_err()
     );
+}
+
+#[test]
+fn image_quota_counts_both_sources_and_evicts_the_oldest_after_restart() {
+    let server = fixture();
+    let local = server.local();
+    let snapshot = json!({"server":"https://example.invalid","accountId":"test","scannedAt":7});
+    let image = vec![7; 600_000];
+    server
+        .save_image(&snapshot, "release:recent", "cover", &image)
+        .unwrap();
+    local
+        .save_image(&snapshot, "release:old", "cover", &image)
+        .unwrap();
+    let old = local.image_path(&snapshot, "release:old", "cover", false);
+    let old_time = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(100);
+    fs::OpenOptions::new()
+        .write(true)
+        .open(old)
+        .unwrap()
+        .set_modified(old_time)
+        .unwrap();
+    assert_eq!(server.image_usage().unwrap().used_bytes, 1_200_000);
+
+    let reopened = Cache::new(server.root.clone());
+    assert_eq!(
+        reopened
+            .local()
+            .image(&snapshot, "release:old", "cover")
+            .unwrap(),
+        Some(image.clone())
+    );
+    let reopened = Cache::new(server.root.clone());
+    let kept = reopened.set_image_limit(1).unwrap();
+    assert_eq!((kept.used_bytes, kept.limit_mib), (600_000, 1));
+    assert!(
+        reopened
+            .image(&snapshot, "release:recent", "cover")
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        reopened
+            .local()
+            .image(&snapshot, "release:old", "cover")
+            .unwrap(),
+        Some(image.clone())
+    );
+    assert_eq!(server.image_usage().unwrap().limit_mib, 1);
+    local
+        .save_image(&snapshot, "release:next", "cover", &image)
+        .unwrap();
+    assert!(
+        reopened
+            .local()
+            .image(&snapshot, "release:old", "cover")
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(reopened.image_usage().unwrap().used_bytes, 600_000);
+    assert!(reopened.set_image_limit(65_537).is_err());
+    assert_eq!(reopened.image_usage().unwrap().limit_mib, 1);
+    fs::remove_dir_all(server.root).unwrap();
+}
+
+#[test]
+fn clear_images_keeps_catalogues_booklets_and_the_quota_and_retires_active_downloads() {
+    let server = fixture();
+    let local = server.local();
+    let snapshot = json!({"artists":[], "albums":[], "server":"https://example.invalid","accountId":"test","scannedAt":7});
+    let saved = server.save(snapshot.clone()).unwrap();
+    let local_saved = local.save(snapshot.clone()).unwrap();
+    server.set_image_limit(2).unwrap();
+    server
+        .save_image(&snapshot, "release:cover", "cover", b"art")
+        .unwrap();
+    local
+        .save_image(&snapshot, "artist:portrait", "portrait", b"picture")
+        .unwrap();
+    let unrelated = server.root.join("artwork/keep.txt");
+    fs::write(&unrelated, b"keep").unwrap();
+    let booklet = server
+        .publish_booklet(
+            &snapshot,
+            "release:cover",
+            "1234567890abcdef",
+            b"%PDF-fixture",
+            server.revision(),
+        )
+        .unwrap();
+    let other_instance = Cache::new(server.root.clone()).local();
+    let revision = other_instance.image_revision().unwrap();
+
+    let cleared = local.clear_images().unwrap();
+    assert_eq!((cleared.used_bytes, cleared.limit_mib), (0, 2));
+    other_instance
+        .save_image_at(&snapshot, "artist:portrait", "portrait", b"late", revision)
+        .unwrap();
+    assert!(
+        local
+            .image(&snapshot, "artist:portrait", "portrait")
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(server.load().unwrap(), Some(saved));
+    assert_eq!(local.load().unwrap(), Some(local_saved));
+    assert_eq!(fs::read(booklet).unwrap(), b"%PDF-fixture");
+    assert_eq!(fs::read(unrelated).unwrap(), b"keep");
+
+    server.set_image_limit(0).unwrap();
+    local
+        .save_image(&snapshot, "artist:portrait", "portrait", b"fresh")
+        .unwrap();
+    let reopened = Cache::new(server.root.clone());
+    assert_eq!(reopened.image_usage().unwrap().limit_mib, 0);
+    assert_eq!(reopened.image_usage().unwrap().used_bytes, 0);
+    fs::remove_dir_all(server.root).unwrap();
 }
 
 #[test]

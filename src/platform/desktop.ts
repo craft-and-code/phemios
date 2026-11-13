@@ -197,6 +197,19 @@ export async function clearServerCache(current: () => boolean = () => true) {
   if (!current()) throw new Error(t("Effacement annulé : la connexion au serveur a changé."));
   return nativeCall<void>("aede_clear_server_cache");
 }
+export type ImageCacheAction =
+  { kind: "status" } | { kind: "limit"; mib: number } | { kind: "clear" };
+export interface ImageCacheUsage {
+  usedBytes: number;
+  limitMib: number;
+  maxMib: number;
+}
+/** Device-local controls require the additive native bridge capability. */
+export async function manageImageCache(action: ImageCacheAction): Promise<ImageCacheUsage> {
+  if (!(await getRuntimeInfo()).capabilities?.includes("image_cache_v1"))
+    throw new Error(t("Mettez à jour puis redémarrez Phémios pour gérer le cache des images."));
+  return nativeCall<ImageCacheUsage>("aede_image_cache", { action });
+}
 export const cachedAede = (source: SourceId = "server") =>
   nativeCall<unknown | null>("aede_cache", { source });
 export const artworkAede = (reference: string, kind: string, expectedSession?: string) =>

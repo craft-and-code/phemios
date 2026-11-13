@@ -41,6 +41,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "native_dsd_dop",
             "native_integer_pcm",
             "server_cache_clear",
+            "image_cache_v1",
             "local_exclusion_picker",
             "library_folder_actions",
             "library_folder_download",

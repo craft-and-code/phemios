@@ -72,11 +72,12 @@ pub fn run() -> Result<(), tauri::Error> {
                 phemios_core::os_alarms::Store::new(app.path().app_data_dir()?.join("private")),
             ))));
             let root = app.path().app_data_dir()?.join("cache");
-            let source = |path| aede::SourceState {
+            let cache = phemios_core::cache::Cache::new(root);
+            let source = |cache| aede::SourceState {
                 session: std::sync::Arc::new(std::sync::Mutex::new(None)),
                 generation: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
                 snapshot: std::sync::Arc::new(std::sync::Mutex::new(None)),
-                cache: phemios_core::cache::Cache::new(path),
+                cache,
             };
             let executable = std::env::current_exe()?
                 .parent()
@@ -87,8 +88,8 @@ pub fn run() -> Result<(), tauri::Error> {
                     "phemios-aede"
                 });
             app.manage(aede::Aede {
-                server: source(root.clone()),
-                local: source(root.join("local")),
+                server: source(cache.clone()),
+                local: source(cache.local()),
                 engine: std::sync::Arc::new(std::sync::Mutex::new(
                     phemios_core::local::Engine::new(
                         app.path().app_data_dir()?.join("local-engine"),
@@ -224,6 +225,7 @@ pub fn run() -> Result<(), tauri::Error> {
             aede::aede_sync,
             aede::aede_cache,
             aede::aede_clear_server_cache,
+            aede::aede_image_cache,
             aede::aede_request,
             aede::aede_artwork,
             aede::aede_missing_cover,
