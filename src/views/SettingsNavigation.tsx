@@ -264,6 +264,35 @@ export function SettingsNavigation(props: {
                         </span>
                       </Show>
                       <Show
+                        when={
+                          editing() !== id &&
+                          (id.startsWith("separator:") || item().kind === "collection")
+                        }
+                      >
+                        <button
+                          class="icon-button quiet menu-remove"
+                          title={
+                            item().kind === "collection"
+                              ? t("Retirer ce menu de collection")
+                              : t("Supprimer l’espacement")
+                          }
+                          aria-label={
+                            item().kind === "collection"
+                              ? t("Retirer le menu {0}", menuLabel(id, props.menu.value()))
+                              : t("Supprimer l’espacement")
+                          }
+                          onClick={() =>
+                            props.menu.update(
+                              isCollectionMenuId(id)
+                                ? removeCollectionMenu(props.menu.value(), id)
+                                : removeMenuSpacer(props.menu.value(), id as `separator:${string}`),
+                            )
+                          }
+                        >
+                          <Icon name="trash" />
+                        </button>
+                      </Show>
+                      <Show
                         when={editing() === id}
                         fallback={
                           <button
@@ -332,30 +361,6 @@ export function SettingsNavigation(props: {
                             <Icon name="close" />
                           </button>
                         </form>
-                      </Show>
-                      <Show when={id.startsWith("separator:") || item().kind === "collection"}>
-                        <button
-                          class="icon-button quiet menu-remove"
-                          title={
-                            item().kind === "collection"
-                              ? t("Retirer ce menu de collection")
-                              : t("Supprimer l’espacement")
-                          }
-                          aria-label={
-                            item().kind === "collection"
-                              ? t("Retirer le menu {0}", menuLabel(id, props.menu.value()))
-                              : t("Supprimer l’espacement")
-                          }
-                          onClick={() =>
-                            props.menu.update(
-                              isCollectionMenuId(id)
-                                ? removeCollectionMenu(props.menu.value(), id)
-                                : removeMenuSpacer(props.menu.value(), id as `separator:${string}`),
-                            )
-                          }
-                        >
-                          <Icon name="trash" />
-                        </button>
                       </Show>
                     </div>
                     <button

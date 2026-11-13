@@ -77,15 +77,37 @@
   border-right: 1px solid var(--border);
   background: var(--sidebar);
 }
-.nav-label {
+.nav-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 3px;
+  margin: 15px 5px 4px;
+  border-radius: 6px;
+  color: var(--muted);
   text-transform: uppercase;
   font-size: 9px;
   letter-spacing: 1.8px;
-  color: var(--muted);
-  margin: 20px 12px 9px;
+  list-style: none;
+  cursor: pointer;
 }
-.sidebar > .nav-label {
-  margin-top: 4px;
+.nav-group > summary::-webkit-details-marker {
+  display: none;
+}
+.nav-group > summary:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
+.nav-group > summary svg {
+  inline-size: 13px;
+  block-size: 13px;
+}
+.nav-group[open] > summary svg {
+  rotate: 90deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nav-group > summary svg {
+    transition: rotate 160ms ease;
+  }
 }
 .sidebar nav a {
   display: flex;

@@ -18,7 +18,6 @@ import {
 } from "./navigation/catalog-presentation";
 import {
   isCollectionMenuId,
-  collectionMenuHref,
   collectionMenuName,
   reconcileCollectionMenus,
 } from "./navigation/collection-menu";
@@ -39,6 +38,7 @@ import { ArtistViewActions } from "./components/ArtistViewActions";
 import { CatalogActions } from "./components/CatalogActions";
 import { CoverSize } from "./components/CoverSize";
 import { StickyHeader } from "./components/StickyHeader";
+import { SidebarNavigation } from "./components/SidebarNavigation";
 import { createCoverPosition } from "./visualizer/cover-position";
 import {
   contextualReference,
@@ -528,33 +528,10 @@ function AppContent() {
       </header>
       <Show when={sidebar()}>
         <aside class="sidebar" aria-label={t("Navigation principale")}>
-          <nav>
-            <For each={visibleMenus()}>
-              {(item) => (
-                <>
-                  <Show when={item.kind === "heading"}>
-                    <p class="nav-label">{item.label}</p>
-                  </Show>
-                  <Show when={item.kind === "separator"}>
-                    <div class="nav-spacer" aria-hidden="true" />
-                  </Show>
-                  <Show when={item.kind === "section" || item.kind === "collection"}>
-                    <a
-                      href={
-                        isCollectionMenuId(item.id) ? collectionMenuHref(item.id) : `#/${item.id}`
-                      }
-                      aria-current={
-                        (navigation.collectionMenu() ?? section()) === item.id ? "page" : undefined
-                      }
-                    >
-                      <Icon name={item.symbol} />
-                      <span>{item.label}</span>
-                    </a>
-                  </Show>
-                </>
-              )}
-            </For>
-          </nav>
+          <SidebarNavigation
+            items={visibleMenus()}
+            current={navigation.collectionMenu() ?? section()}
+          />
           <div class="connection">
             <Show when={webEnabled()}>
               <WebStatus />
