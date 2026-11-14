@@ -1,6 +1,6 @@
 import "./DiagnosticControls.css";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
-import { createEffect, Show } from "solid-js";
+import { createEffect, createUniqueId, Show } from "solid-js";
 import { ActionButton } from "./ActionButton";
 import { Feedback } from "./Feedback";
 import { t } from "../i18n";
@@ -19,6 +19,7 @@ export function DiagnosticControls(props: {
   onExport: () => void;
   onClear: () => void;
 }) {
+  const heading = createUniqueId();
   let consoleElement: HTMLPreElement | undefined;
   let follow = true;
   createEffect(() => {
@@ -29,8 +30,8 @@ export function DiagnosticControls(props: {
       });
   });
   return (
-    <section class="settings-card" aria-label={t("Diagnostic de l’application")}>
-      <h2>{t("Diagnostic de l’application")}</h2>
+    <section class="settings-card" aria-labelledby={heading}>
+      <h2 id={heading}>{t("Journaux de l’application")}</h2>
       <p>
         {t(
           "Journal local des appels Aède et de la lecture, conservé après redémarrage. Trois fichiers de 512 Kio maximum, sans envoi automatique.",

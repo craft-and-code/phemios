@@ -117,6 +117,7 @@ impl Client {
                 ("POST", "/api/admin/v1/library-tools/documents") => {
                     2 * crate::library_documents::MAX_DOCUMENT + 1024
                 }
+                ("POST", "/api/admin/v1/label-logo") => 4 * 1024 * 1024 + 16 * 1024,
                 ("POST", "/api/admin/v1/analysis/import") => 2 * 16 * 1024 * 1024 + 1024,
                 ("POST", "/api/admin/v1/check") => 64 * 1024,
                 ("PATCH", "/api/me/v1/collection") => 512 * 1024,

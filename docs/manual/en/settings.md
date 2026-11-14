@@ -68,12 +68,6 @@ Native library DSP offers 1–32 selectable bands, with six initially configured
 
 Controls take effect when the native output next opens; restart playback to apply a new profile. Active frequencies must fit below half the output sample rate. Positive corrections and transient reserves can reduce the applied gain; the final true-peak protector is a separate option. These listening controls never change files or source analyses and remain unavailable for without-effects, DoP, CDs and external output.
 
-## Application diagnostics
-
-The Diagnostics tab, immediately before About, shows the latest 200 technical events live. Turn off Show live to freeze the text while recording continues. Copy text copies the visible journal. Export diagnostics opens a save dialog for the retained JSON report. Clear the journal removes only diagnostic records.
-
-The journal stays on this computer across restarts, bounded to three 512 KiB files. Nothing is uploaded automatically. Credentials, titles, private paths and request contents are excluded. Warnings identify incomplete records or another instance owning the journal. An older Phémios build needs rebuilding and restarting to provide these commands.
-
 The Albums alphabet index appears in list/grid at 1000 albums by default. Change the threshold in Libraries (0 hides it). Click or scrub the letters; the current letter enlarges on touch.
 
 Bass, Treble and Preamp show their value while dragging and update ongoing DSP playback through a short transition. Double-click resets to zero. The EQ curve uses Aède’s calculated response: move points or Q handles, and double-click the curve (or use Add band) to add a parametric point. Rotary controls present the same bands as dials. EQ drafts still require Apply to playback. Normalization, protection and output changes retain their reopening lifecycle.

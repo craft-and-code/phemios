@@ -3,12 +3,12 @@ import { Dynamic } from "solid-js/web";
 import { resolveIcon } from "./icon-symbols";
 import ShieldCheck from "lucide-solid/icons/shield-check";
 
-export type DoctorTopic =
-  "health" | "credits" | "integrity" | "duplicates" | "reattachments" | "playback";
-const symbols: Record<DoctorTopic, string> = {
+import type { DoctorReport } from "../navigation/routes";
+
+export type DoctorTopic = DoctorReport;
+const symbols: Record<Exclude<DoctorTopic, "artwork" | "application" | "integrity">, string> = {
   health: "doctor",
   credits: "users",
-  integrity: "integrity",
   duplicates: "copy",
   reattachments: "graph",
   playback: "volume",
@@ -17,6 +17,12 @@ const symbols: Record<DoctorTopic, string> = {
 /** Decorative diagrams illustrate a report, never a live measurement or a repair. */
 export function DoctorCardArt(props: { topic: DoctorTopic }) {
   const scanClip = `doctor-scan-${createUniqueId()}`;
+  const symbol = () => {
+    const topic = props.topic;
+    return topic === "integrity" || topic === "artwork" || topic === "application"
+      ? undefined
+      : symbols[topic];
+  };
   return (
     <div class={`doctor-card-art doctor-art-${props.topic}`} aria-hidden="true">
       <svg viewBox="0 0 280 220" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -120,16 +126,59 @@ export function DoctorCardArt(props: { topic: DoctorTopic }) {
             <circle class="doctor-art-pulse" cx="40" cy="72" r="7" />
             <circle class="doctor-art-pulse" cx="240" cy="72" r="7" />
           </Match>
+          <Match when={props.topic === "artwork"}>
+            <g class="doctor-art-scene" stroke-linecap="round" stroke-linejoin="round">
+              <g class="doctor-art-gallery-left">
+                <rect class="doctor-art-frame" x="38" y="64" width="96" height="110" rx="8" />
+                <circle cx="78" cy="100" r="12" />
+                <path d="M54 149c3-22 45-22 48 0" />
+              </g>
+              <g class="doctor-art-gallery-right">
+                <rect class="doctor-art-frame" x="151" y="54" width="91" height="110" rx="8" />
+                <path d="m216 75 6 11 12 2-8 9 2 12-12-6-11 6 2-12-9-9 12-2z" />
+              </g>
+              <g class="doctor-art-gallery-front">
+                <rect class="doctor-art-frame" x="75" y="74" width="130" height="100" rx="8" />
+                <circle cx="171" cy="106" r="9" />
+                <path d="m76 150 36-33a6 6 0 0 1 8 0l25 24 11-10a6 6 0 0 1 8 0l40 32" />
+              </g>
+            </g>
+          </Match>
+          <Match when={props.topic === "application"}>
+            <g class="doctor-art-scene" stroke-linecap="round" stroke-linejoin="round">
+              <rect class="doctor-art-frame" x="42" y="49" width="196" height="108" rx="10" />
+              <path d="M42 76h196m-151-13h45" opacity="0.45" />
+              <circle cx="56" cy="63" r="2" fill="currentColor" stroke="none" />
+              <circle cx="65" cy="63" r="2" fill="currentColor" stroke="none" opacity="0.55" />
+              <circle cx="74" cy="63" r="2" fill="currentColor" stroke="none" opacity="0.35" />
+              <g class="doctor-art-log" stroke-width="2">
+                <path d="m59 92 5 5-5 5m10 0h6m13-5h39m8 0h28" />
+              </g>
+              <g class="doctor-art-log" stroke-width="2">
+                <path d="M59 119h9m20 0h24m8 0h42m8 0h24" />
+              </g>
+              <g class="doctor-art-log" stroke-width="2">
+                <path d="M59 140h9m20 0h44m8 0h19" />
+              </g>
+              <circle cx="211" cy="120" r="13" opacity="0.55" />
+              <path class="doctor-art-status-mark" d="m205 120 4 4 7-8" stroke-width="2" />
+              <path d="M96 177h88m-44 0v-20" opacity="0.45" />
+              <circle cx="96" cy="177" r="3" class="doctor-art-frame" />
+              <circle cx="184" cy="177" r="3" class="doctor-art-frame" />
+            </g>
+          </Match>
         </Switch>
-        <Show when={props.topic !== "integrity"}>
-          <g class="doctor-art-symbol" transform="translate(114 84)">
-            <Dynamic
-              component={resolveIcon(symbols[props.topic])}
-              size={52}
-              strokeWidth={1.3}
-              aria-hidden="true"
-            />
-          </g>
+        <Show when={symbol()}>
+          {(name) => (
+            <g class="doctor-art-symbol" transform="translate(114 84)">
+              <Dynamic
+                component={resolveIcon(name())}
+                size={52}
+                strokeWidth={1.3}
+                aria-hidden="true"
+              />
+            </g>
+          )}
         </Show>
       </svg>
     </div>

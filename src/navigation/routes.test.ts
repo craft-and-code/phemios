@@ -166,11 +166,12 @@ it("preserves the recording's exact opening track without admitting another sour
 });
 
 it("opens the existing diagnostic journal from the playback report", () => {
-  expect(parseRoute("#/settings/diagnostics")).toEqual({
-    kind: "section",
-    section: "settings",
-    tab: "diagnostics",
-  });
+  for (const [path, doctorReport] of [
+    ["#/doctor/artwork", "artwork"],
+    ["#/doctor/application", "application"],
+    ["#/settings/diagnostics", "application"],
+  ] as const)
+    expect(parseRoute(path)).toEqual({ kind: "section", section: "doctor", doctorReport });
 });
 
 it("opens an album correction and private recovery without starting playback", () => {
@@ -200,4 +201,17 @@ it("opens discovery on a track detail without accepting unrelated parameters", (
   });
   expect(parseRoute("#/album/release%3Aone?discover=1")).toEqual({ kind: "not-found" });
   expect(parseRoute("#/track/track%3Aone?discover=1&discover=1")).toEqual({ kind: "not-found" });
+});
+
+it("opens a MusicBrainz draft only from a valid album reference", () => {
+  const album = "release:@phemios/local/fictional";
+  expect(parseRoute(`#/album/${encodeURIComponent(album)}?contribute=1`)).toEqual({
+    kind: "album",
+    reference: album,
+    contribute: true,
+  });
+  expect(parseRoute("#/album/artist%3Afictional?contribute=1").kind).toBe("not-found");
+  expect(parseRoute("#/album/release%3Afictional?contribute=1&contribute=1").kind).toBe(
+    "not-found",
+  );
 });

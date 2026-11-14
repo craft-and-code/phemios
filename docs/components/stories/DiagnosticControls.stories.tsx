@@ -48,6 +48,7 @@ export const Available: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    expect(canvas.getByRole("region", { name: t("Journaux de l’application") })).toBeVisible();
     const download = canvas.getByRole("button", { name: t("Exporter le diagnostic") }),
       clear = canvas.getByRole("button", { name: t("Effacer le journal") });
     const first = download.getBoundingClientRect(),

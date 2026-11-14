@@ -282,13 +282,16 @@ export function PersonalReattachments() {
       );
       if (!valid()) return;
       const result = recoveryForgetAll(raw, apply ? confirmed : undefined);
+      if (!apply && result.total) {
+        setForgetAllPreview(result);
+        return;
+      }
+      if (offsets().waiting) setOffsets((value) => ({ ...value, waiting: 0 }));
       if (apply) {
         setMessage(t("Données personnelles supprimées."));
-        if (offsets().waiting) setOffsets((value) => ({ ...value, waiting: 0 }));
         await Promise.all([waiting.refetchAfterWrite(), history.refetchAfterWrite()]);
         if (valid()) void library.sync(held.source);
-      } else if (result.total) setForgetAllPreview(result);
-      else await waiting.refetchAfterWrite();
+      } else await waiting.refetchAfterWrite();
     } catch (failure) {
       if (valid()) setError(t(failure instanceof Error ? failure.message : String(failure)));
     } finally {

@@ -160,6 +160,20 @@ export function CreditAudit() {
                       </div>
                       <Show
                         when={
+                          row.edition_status === "empty" ||
+                          row.edition_status === "credited" ||
+                          row.edition_status === "waiting"
+                        }
+                      >
+                        <a
+                          class="metadata-link"
+                          href={musicEntityLink(row.reference) + "?contribute=1"}
+                        >
+                          {t("Contribuer à MusicBrainz")}
+                        </a>
+                      </Show>
+                      <Show
+                        when={
                           library.session()?.account.role === "admin" &&
                           (row.edition_status === "waiting" || row.recordings.waiting > 0)
                         }

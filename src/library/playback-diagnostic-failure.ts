@@ -65,7 +65,7 @@ export function lastPlaybackDiagnosticFailure(entries: DiagnosticTail["entries"]
                   "Le DoP nécessite une source DSD et une sortie compatible ; choisissez Sans DSP ou DSP pour une source PCM.",
                 )
               : t(
-                  "Consultez le journal dans Préférences → Diagnostic pour le détail technique de ce refus.",
+                  "Consultez le journal dans Diagnostic → État de l’application pour le détail technique de ce refus.",
                 );
   return { at: row.at, code, advice };
 }

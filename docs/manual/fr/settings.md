@@ -68,12 +68,6 @@ Le DSP natif de la bibliothèque propose de 1 à 32 bandes sélectionnables, ave
 
 Les réglages prennent effet à la prochaine ouverture de sortie : relancer la lecture pour appliquer le nouveau profil. Les fréquences actives doivent rester sous la moitié de la fréquence de sortie. Les corrections positives et les réserves pour les transitoires peuvent réduire le gain appliqué ; la protection true peak finale est une option distincte. Ces réglages d’écoute ne modifient ni fichiers ni analyses source et restent indisponibles sans effets, en DoP, pour les CD et les sorties externes.
 
-## Diagnostic de l’application
-
-L’onglet Diagnostic, juste avant À propos, affiche en direct les 200 derniers événements techniques. Décochez Afficher en direct pour figer le texte ; l’enregistrement continue. Copier le texte copie ce qui est affiché. Exporter le diagnostic ouvre une boîte de sauvegarde pour conserver les journaux dans un fichier JSON. Effacer le journal retire seulement les journaux de diagnostic.
-
-Les journaux restent sur cet ordinateur et sont conservés après redémarrage, dans la limite de trois fichiers de 512 Kio. Aucun envoi automatique n’a lieu. Les identifiants, titres, chemins privés et contenus des requêtes sont exclus. Un avertissement signale les données incomplètes ou une autre instance utilisant déjà le journal. Une ancienne version de Phémios doit être reconstruite et relancée pour disposer de ces commandes.
-
 L’index alphabétique de la vue Albums apparaît en liste/grille à partir de 1000 albums. Dans Bibliothèques, changez ce seuil (0 le masque). Cliquez ou glissez sur les lettres ; la lettre courante s’agrandit au toucher.
 
 Les tirettes Graves, Aigus et Préamplification affichent leur valeur pendant le déplacement et modifient la lecture DSP en cours par une courte transition. Un double-clic remet la valeur à zéro. La courbe EQ utilise la réponse calculée dans Aède : déplacez les points ou les poignées de Q, et double-cliquez sur la courbe (ou utilisez Ajouter une bande) pour ajouter un point paramétrique. Potentiomètres propose les mêmes bandes sous forme de cadrans. Le brouillon EQ doit toujours être appliqué à la lecture. Les changements de normalisation, de protection et de sortie suivent leur cycle de réouverture.

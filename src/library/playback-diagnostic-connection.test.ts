@@ -7,6 +7,7 @@ const status = {
   api_version: 1,
   catalog_loaded: true,
   versions: { aede: "0.7.5", flaccompagnon: "0.10.0" },
+  capabilities: ["missing_label_logos_v1"],
 };
 it("confirms the captured login before accepting public server metadata", async () => {
   const request = vi
@@ -16,7 +17,12 @@ it("confirms the captured login before accepting public server metadata", async 
   const owner = diagnosticOwner("fixture");
   expect(
     await readPlaybackConnection(owner, "local", () => true, request as typeof requestAede),
-  ).toMatchObject({ api: 1, catalogLoaded: true, versions: status.versions });
+  ).toMatchObject({
+    api: 1,
+    catalogLoaded: true,
+    versions: status.versions,
+    capabilities: status.capabilities,
+  });
   expect(request.mock.calls.map((row) => row[0])).toEqual([
     "/api/auth/v1/session",
     "/api/v1/status",

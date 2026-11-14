@@ -24,7 +24,7 @@ import { PlaylistsPage } from "./PlaylistsPage";
 const MoodsPage = lazy(() =>
   import("./MoodsPage").then((module) => ({ default: module.MoodsPage })),
 );
-import { type Section } from "../navigation/routes";
+import { type DoctorReport, type Section } from "../navigation/routes";
 import { RatedPage } from "./RatedPage";
 import { StreamingPage } from "./StreamingPage";
 import { PodcastsPage } from "./PodcastsPage";
@@ -53,8 +53,7 @@ export function WorkspacePage(props: {
   searchSource?: "local" | "server" | undefined;
   podcastShow?: string | undefined;
   dspAlbum?: string | undefined;
-  doctorReport?:
-    "health" | "credits" | "playback" | "integrity" | "duplicates" | "reattachments" | undefined;
+  doctorReport?: DoctorReport | undefined;
   relationReference?: string | undefined;
   targetCollection?: string | undefined;
   targetSource?: "local" | "server" | undefined;

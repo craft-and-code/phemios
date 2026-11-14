@@ -17,24 +17,17 @@ import {
 } from "../platform/desktop";
 import { Feedback } from "../components/Feedback";
 import { BiographyText } from "../components/BiographyText";
-import { createResource, createEffect, on, onCleanup, Show } from "solid-js";
+import { createMemo, createEffect, on, onCleanup, Show } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
+import { createDiagnosticRead } from "../library/diagnostic-read";
 import { parseLabelDetail, type LabelDetail } from "../library/labels";
-import { sourceLink, type AccountSession, type Snapshot } from "../library/server";
+import { sourceLink } from "../library/server";
 import { referenceSource } from "../library/sources";
 import { LabelAlbumsView } from "../components/LabelAlbumsView";
 import { AlbumGrid } from "../components/AlbumGrid";
 import { SourceBadge } from "../components/SourceBadge";
-interface LabelResult {
-  reference: string;
-  session: AccountSession | undefined;
-  snapshot: Snapshot | undefined;
-  detail?: LabelDetail;
-  error?: string;
-}
-
 /** Attributed label biography precedes its owned albums, with explicit missing-cache feedback. */
 export function LabelPage(props: {
   reference: string;
@@ -45,69 +38,54 @@ export function LabelPage(props: {
 }) {
   const library = useLibrary();
   const linker = createBiographyLinker(() => props.reference);
-  let alive = true;
-  onCleanup(() => {
-    alive = false;
-  });
   const source = () => referenceSource(props.reference);
-  const [result] = createResource(
-    () => ({
-      reference: props.reference,
-      session: library.sessionFor(props.reference),
-      snapshot: library.publicSnapshot(source()),
-    }),
-    async (key): Promise<LabelResult> => {
-      const cached =
-        !key.session || key.session.server === key.snapshot?.server
-          ? key.snapshot?.labels?.find((row) => row.reference === key.reference)
-          : undefined;
-      const current = () =>
-        alive &&
-        key.reference === props.reference &&
-        key.session === library.sessionFor(key.reference) &&
-        key.snapshot === library.publicSnapshot(referenceSource(key.reference));
-      try {
-        let detail: LabelDetail | undefined = cached;
-        if (key.session) {
-          let raw: unknown;
-          try {
-            raw = await requestAede(
-              "/api/v1/label",
-              {
-                ref: key.reference,
-                ...(key.snapshot?.catalogueOnDemand ? { metadata_only: "true" } : {}),
-              },
-              "GET",
-              null,
-              referenceSource(key.reference),
-              key.session,
-            );
-          } catch (failure) {
-            if (!cached) throw failure;
-          }
-          if (raw !== undefined) detail = parseLabelDetail(raw, key.reference);
-        }
-        if (!detail)
-          throw new Error(
-            t("Ce label n’est pas encore enregistré dans ce cache. Synchronisez la bibliothèque."),
-          );
-        if (!current()) return { ...key };
-        props.onTitle(detail.name);
-        return { ...key, detail };
-      } catch (failure) {
-        return { ...key, error: String(failure) };
-      }
-    },
+  const snapshot = () => library.publicSnapshot(source());
+  const authority = createMemo(() =>
+    JSON.stringify([snapshot()?.server, snapshot()?.accountId, library.parental.viewScope()]),
   );
-  const current = () => {
-    const value = result();
-    return value?.reference === props.reference &&
-      value.session === library.sessionFor(props.reference) &&
-      value.snapshot === library.publicSnapshot(source())
-      ? value
-      : undefined;
-  };
-  const detail = () => current()?.detail;
+  const window = createMemo(() => ({
+    reference: props.reference,
+    session: library.sessionFor(props.reference),
+    authority: authority(),
+  }));
+  const result = createDiagnosticRead(
+    () => ({ window: window(), snapshot: snapshot() }),
+    async ({ window, snapshot }, admission): Promise<LabelDetail> => {
+      const { reference, session } = window;
+      const cached =
+        !session || session.server === snapshot?.server
+          ? snapshot?.labels?.find((row) => row.reference === reference)
+          : undefined;
+      let detail: LabelDetail | undefined = cached;
+      if (session) {
+        let raw: unknown;
+        try {
+          raw = await requestAede(
+            "/api/v1/label",
+            {
+              ref: reference,
+              ...(snapshot?.catalogueOnDemand ? { metadata_only: "true" } : {}),
+            },
+            "GET",
+            null,
+            referenceSource(reference),
+            session,
+          );
+        } catch (failure) {
+          if (!cached) throw failure;
+        }
+        if (raw !== undefined) detail = parseLabelDetail(raw, reference);
+      }
+      if (!detail)
+        throw new Error(
+          t("Ce label n’est pas encore enregistré dans ce cache. Synchronisez la bibliothèque."),
+        );
+      if (admission.current()) props.onTitle(detail.name);
+      return detail;
+    },
+    { retainWithin: (key) => key.window },
+  );
+  const detail = result.current;
   const biography = createBiographyReading(
     () => {
       const credit = detail()?.biography;
@@ -143,8 +121,8 @@ export function LabelPage(props: {
       when={biography.reading()}
       fallback={
         <LabelAlbumsView
-          loading={result.loading || deferred.loading()}
-          error={current()?.error || deferred.current()?.error || deferred.error()}
+          loading={(result.loading() && !detail()) || (deferred.loading() && !deferred.current())}
+          error={result.error() || deferred.error()}
           ready={!!detail()}
           reference={props.reference}
           technical={<CatalogueProvenance reference={props.reference} />}
@@ -165,6 +143,21 @@ export function LabelPage(props: {
                       <h1>{row().name}</h1>
                       <SourceBadge reference={props.reference} />
                     </div>
+                    <Show when={row().logoCredit}>
+                      {(credit) => (
+                        <p class="muted">
+                          <a href={credit().source} target="_blank" rel="noreferrer">
+                            Wikimedia Commons
+                          </a>
+                          {" · "}
+                          {credit().author}
+                          {" · "}
+                          <a href={credit().licenceUrl} target="_blank" rel="noreferrer">
+                            {credit().licence}
+                          </a>
+                        </p>
+                      )}
+                    </Show>
                   </div>
                 </header>
               )}

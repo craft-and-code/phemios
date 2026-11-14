@@ -661,9 +661,6 @@
 .subsonic-keys li {
   justify-content: space-between;
 }
-.diagnostics-library p {
-  margin-block: 0 12px;
-}
 .account-row details {
   grid-column: 1 / -1;
 }
@@ -897,6 +894,25 @@
 }
 .settings-credits .product-version a {
   overflow-wrap: anywhere;
+}
+
+.application-status .section-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.application-status .product-versions {
+  margin: 0;
+}
+.application-status .product-version {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.application-status .product-version dd {
+  margin: 0;
+  color: var(--muted);
+}
+.application-status ul {
+  padding-inline-start: 20px;
 }
 
 .enrichment-actions {

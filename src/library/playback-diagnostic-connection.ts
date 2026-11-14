@@ -7,6 +7,7 @@ import type { SourceId } from "./sources";
 export interface PlaybackConnection {
   api: number;
   catalogLoaded: boolean;
+  capabilities?: readonly string[];
   versions: ReturnType<typeof engineVersions>;
   checkedAt: number;
 }
@@ -28,13 +29,17 @@ export async function readPlaybackConnection(
     row.status !== "ok" ||
     !Number.isSafeInteger(row.api_version) ||
     Number(row.api_version) < 0 ||
-    typeof row.catalog_loaded !== "boolean"
+    typeof row.catalog_loaded !== "boolean" ||
+    (row.capabilities !== undefined &&
+      (!Array.isArray(row.capabilities) ||
+        row.capabilities.some((value) => typeof value !== "string")))
   )
     throw new Error(t("Réponse Aède invalide."));
   return {
     api: Number(row.api_version),
     catalogLoaded: row.catalog_loaded,
     versions: engineVersions(row.versions),
+    ...(Array.isArray(row.capabilities) ? { capabilities: row.capabilities } : {}),
     checkedAt: Date.now(),
   };
 }

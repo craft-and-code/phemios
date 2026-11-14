@@ -31,3 +31,11 @@ Les articles comportant plusieurs sections disposent d’un sommaire. Une flèch
 ## Rapports de diagnostic de la bibliothèque
 
 **Diagnostic** ouvre un aperçu avec **État de la bibliothèque** et **Couverture des crédits**. Le lien **Voir le rapport** ouvre le rapport choisi ; son lien Retour mène à l’aperçu. Chaque rapport conserve ses propres filtres et sa pagination. La couverture distingue les identifiants manquants, recherches à faire, réponses vides, résultats avec crédits et sources à vérifier. Un ancien moteur peut nécessiter une mise à jour et un redémarrage.
+
+**Visuels de la bibliothèque** recense les logos de labels et les logos, arrière-plans, bannières et photos d’artistes qui manquent dans la bibliothèque sélectionnée. Le rapport vérifie les fichiers déjà présents. Un administrateur peut rechercher ou importer un logo de label depuis ce rapport.
+
+## Diagnostic de l’application
+
+**Diagnostic → État de l’application** affiche les versions de Phémios et d’Aède, la dernière synchronisation et les 200 derniers événements techniques. Décochez Afficher en direct pour figer le texte ; l’enregistrement continue. Copier le texte copie ce qui est affiché. Exporter le diagnostic ouvre une boîte de sauvegarde pour conserver les journaux dans un fichier JSON. Effacer le journal retire seulement les journaux de diagnostic.
+
+Les journaux restent sur cet ordinateur et sont conservés après redémarrage, dans la limite de trois fichiers de 512 Kio. Aucun envoi automatique n’a lieu. Les identifiants, titres, chemins privés et contenus des requêtes sont exclus. Un avertissement signale les données incomplètes ou une autre instance utilisant déjà le journal. Une ancienne version de Phémios doit être reconstruite et relancée pour disposer de ces commandes.

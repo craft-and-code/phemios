@@ -58,7 +58,7 @@ export function ReattachmentView(props: {
       : !props.writable
         ? t("Ce compte est en lecture seule.")
         : !props.canForgetAll
-          ? t("Cette version d’Aède ne prend pas en charge la suppression groupée.")
+          ? t("Mettez à jour puis redémarrez Aède pour supprimer toutes les données en attente.")
           : !props.waiting.total
             ? t("Aucune donnée personnelle à réassocier.")
             : undefined;
@@ -191,7 +191,6 @@ export function ReattachmentView(props: {
           {t("Choisissez explicitement son remplaçant ; aucun fichier audio n’est déplacé.")}
         </p>
         <div class="reattachment-intro-actions">
-          {props.refresh}
           <button
             class="icon-button quiet"
             type="button"
@@ -204,8 +203,12 @@ export function ReattachmentView(props: {
           >
             <Icon name="trash" />
           </button>
+          {props.refresh}
         </div>
       </div>
+      <Show when={props.waiting?.total && !props.canForgetAll && props.writable}>
+        <p class="muted">{deleteAllUnavailable()}</p>
+      </Show>
       <Show when={props.waiting}>
         {(value) => (
           <>

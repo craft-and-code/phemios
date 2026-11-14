@@ -136,7 +136,7 @@ export const Playing: Story = {
     expect(row).toHaveTextContent(t("Des interruptions ont été observées sur ce flux."));
     expect(canvas.getByRole("link", { name: t("Ouvrir le journal technique") })).toHaveAttribute(
       "href",
-      "#/settings/diagnostics",
+      "#/doctor/application",
     );
     for (const section of sections) {
       expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth + 1);

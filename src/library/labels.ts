@@ -11,6 +11,7 @@ export interface LabelDetail {
   name: string;
   releases: string[];
   logo?: boolean;
+  logoCredit?: { author: string; licence: string; source: string; licenceUrl: string };
   biography?: { text: string; url: string; lang: string; licence: string; source: string };
 }
 /** Labels retain their exact source-qualified identity and their known album count. */
@@ -67,9 +68,29 @@ export function parseLabelDetail(raw: unknown, reference: string): LabelDetail {
       throw new Error(t("Biographie Aède invalide."));
     biography = prose;
   }
+  const logoOrigin = row.logo_origin as
+    { provider?: unknown; attribution?: Record<string, unknown> } | undefined;
+  const credit = logoOrigin?.provider === "commons" ? logoOrigin.attribution : undefined;
+  const logoCredit =
+    credit &&
+    typeof credit.author === "string" &&
+    typeof credit.license === "string" &&
+    typeof credit.source === "string" &&
+    credit.source.startsWith("https://commons.wikimedia.org/wiki/File:") &&
+    typeof credit.license_url === "string" &&
+    (credit.license_url.startsWith("https://creativecommons.org/") ||
+      credit.license_url === credit.source + "#Licensing")
+      ? {
+          author: credit.author,
+          licence: credit.license,
+          source: credit.source,
+          licenceUrl: credit.license_url,
+        }
+      : undefined;
   return {
     reference,
     name: row.name,
+    ...(logoCredit ? { logoCredit } : {}),
     releases: row.releases as string[],
     ...logoPresence(row as Record<string, unknown>),
     ...(biography ? { biography } : {}),

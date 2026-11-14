@@ -57,10 +57,11 @@ main:has(> .doctor-index) {
   min-height: 0;
   color: var(--accent);
   background: radial-gradient(
-    ellipse at center,
-    color-mix(in srgb, var(--accent) 8%, transparent),
-    transparent 65%
-  );
+      circle closest-side,
+      color-mix(in oklab, var(--accent) 8%, transparent),
+      transparent 65%
+    )
+    center / 300px 300px no-repeat;
 }
 .doctor-card-art > svg {
   width: 100%;
@@ -161,6 +162,79 @@ main:has(> .doctor-index) {
 .doctor-art-meter {
   transform-origin: center 176px;
   animation: doctor-meter 1.7s ease-in-out infinite alternate;
+}
+.doctor-art-scene {
+  transform-origin: 140px 110px;
+  scale: 0.66;
+}
+.doctor-art-frame {
+  fill: var(--surface);
+}
+.doctor-art-gallery-left {
+  --gallery-offset: 26px;
+  opacity: 0.52;
+}
+.doctor-art-gallery-right {
+  --gallery-offset: -26px;
+  opacity: 0.7;
+}
+.doctor-art-gallery-front {
+  transform-origin: 140px 124px;
+}
+.doctor-art-application .doctor-art-log {
+  opacity: 0.72;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .doctor-art-gallery-left,
+  .doctor-art-gallery-right {
+    animation: doctor-gallery-spread 3.2s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  }
+  .doctor-art-gallery-front {
+    animation: doctor-gallery-front 3.2s ease-out both;
+  }
+  .doctor-art-log {
+    animation: doctor-log-line 0.75s ease-out 0.55s both;
+  }
+  .doctor-art-log + .doctor-art-log {
+    animation-delay: 1.15s;
+  }
+  .doctor-art-log + .doctor-art-log + .doctor-art-log {
+    animation-delay: 1.75s;
+  }
+  .doctor-art-status-mark {
+    animation: doctor-log-line 0.75s ease-out 2.35s both;
+  }
+}
+@keyframes doctor-gallery-spread {
+  from {
+    transform: translateX(var(--gallery-offset)) translateY(8px);
+  }
+  55% {
+    transform: translateY(-4px);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes doctor-gallery-front {
+  from {
+    transform: translateY(10px) scale(0.92);
+  }
+  52% {
+    transform: translateY(-4px) scale(1.03);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes doctor-log-line {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    transform: none;
+  }
 }
 .doctor-card-art svg * {
   animation-play-state: paused;

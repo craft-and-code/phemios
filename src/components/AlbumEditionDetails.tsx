@@ -5,6 +5,7 @@ import { parseAlbumEdition } from "../library/album-edition";
 import { AlbumEditionCard } from "./AlbumEditionCard";
 import { TrackCreditsView } from "./TrackCreditsView";
 import { Feedback } from "./Feedback";
+import { MusicBrainzContribution } from "./MusicBrainzContribution";
 
 /** Reuse the Album page's detail response; a malformed edition never hides its label links. */
 export function AlbumEditionDetails(props: {
@@ -13,6 +14,7 @@ export function AlbumEditionDetails(props: {
   title: string;
   artist: string;
   onYear: (year: number) => void;
+  contribute?: boolean | undefined;
 }) {
   const parsed = createMemo(() => {
     if (props.detail === undefined) return {};
@@ -43,6 +45,13 @@ export function AlbumEditionDetails(props: {
               title={props.title}
               artist={props.artist}
               onYear={props.onYear}
+            />
+            <MusicBrainzContribution
+              kind="release"
+              title={props.title}
+              mbid={edition().credit_status === "untrusted" ? null : edition().release_mbid}
+              credits={[...edition().credits, ...(edition().external_credits ?? [])]}
+              initiallyOpen={props.contribute}
             />
             <Show when={edition().external_credits?.length}>
               <TrackCreditsView

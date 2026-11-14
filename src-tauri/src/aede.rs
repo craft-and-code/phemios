@@ -360,14 +360,26 @@ async fn aede_request_inner(
                         || Ok(()),
                     )
                 };
-                if method == "POST" && path == "/api/admin/v1/fetch" {
+                let logo_update = path == "/api/admin/v1/label-logo";
+                let logo_search =
+                    logo_update && body.as_ref().is_some_and(|body| body["bytes"].is_null());
+                if method == "POST" && (path == "/api/admin/v1/fetch" || logo_update) {
                     if client.account()["account"]["role"] != "admin" {
                         return Err("Un administrateur Aède est nécessaire.".into());
                     }
-                    let keys = engine
-                        .lock()
-                        .map_err(|_| "Moteur local occupé.")?
-                        .fetch_keys()?;
+                    let mut keys = if logo_update
+                        && (!logo_search || origin != phemios_core::federation::Source::Local)
+                    {
+                        serde_json::json!({})
+                    } else {
+                        engine
+                            .lock()
+                            .map_err(|_| "Moteur local occupé.")?
+                            .fetch_keys()?
+                    };
+                    if logo_search && let Some(keys) = keys.as_object_mut() {
+                        keys.remove("acoustid");
+                    }
                     let status = if keys.as_object().is_some_and(|rows| !rows.is_empty()) {
                         client.request_admitted("GET", "/api/v1/status", &[], None, current)?
                     } else {

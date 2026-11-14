@@ -39,6 +39,18 @@ export type Section =
   | "statistics"
   | "settings"
   | "advanced-search";
+const doctorReports = [
+  "health",
+  "credits",
+  "playback",
+  "integrity",
+  "duplicates",
+  "reattachments",
+  "artwork",
+  "application",
+] as const;
+export type DoctorReport = (typeof doctorReports)[number];
+
 export type Route =
   | {
       kind: "section";
@@ -47,15 +59,15 @@ export type Route =
       searchSource?: "local" | "server";
       podcastShow?: string;
       dspAlbum?: string;
-      doctorReport?:
-        "health" | "credits" | "playback" | "integrity" | "duplicates" | "reattachments";
+      doctorReport?: DoctorReport;
       relationReference?: string;
       targetCollection?: string;
       targetSource?: "local" | "server";
-      tab?: "services" | "playback" | "excluded-tracks" | "diagnostics" | "aede";
+      tab?: "services" | "playback" | "excluded-tracks" | "aede";
       collectionMenu?: CollectionMenuId;
     }
-  | { kind: "artist" | "album" | "label"; reference: string }
+  | { kind: "artist" | "label"; reference: string }
+  | { kind: "album"; reference: string; contribute?: true }
   | { kind: "track"; reference: string; discover?: true }
   | { kind: MusicEntityKind; reference: string; trackReference?: string }
   | { kind: "not-found" };
@@ -159,17 +171,8 @@ export function parseRoute(hash: string): Route {
   if (path === "achievements") return { kind: "section", section: "home" };
   if (path === "home") return { kind: "section", section: "home" };
   if (path === "recent") return { kind: "section", section: "albums" };
-  if (
-    ["health", "credits", "playback", "integrity", "duplicates", "reattachments"].some(
-      (k) => path === `doctor/${k}`,
-    )
-  )
-    return {
-      kind: "section",
-      section: "doctor",
-      doctorReport: path.slice(7) as
-        "health" | "credits" | "playback" | "integrity" | "duplicates" | "reattachments",
-    };
+  const doctorReport = doctorReports.find((kind) => path === `doctor/${kind}`);
+  if (doctorReport) return { kind: "section", section: "doctor", doctorReport };
   if (path.startsWith("playback?")) {
     const params = new URLSearchParams(path.slice(9));
     const reference = params.get("dsp");
@@ -187,7 +190,7 @@ export function parseRoute(hash: string): Route {
   if (path === "settings/services")
     return { kind: "section", section: "settings", tab: "services" };
   if (path === "settings/diagnostics")
-    return { kind: "section", section: "settings", tab: "diagnostics" };
+    return { kind: "section", section: "doctor", doctorReport: "application" };
   if (path === "settings/playback")
     return { kind: "section", section: "settings", tab: "playback" };
   if (path === "settings/excluded-tracks")
@@ -212,6 +215,14 @@ export function parseRoute(hash: string): Route {
           isRelationReference(reference)
         )
           return { kind: "track", reference, discover: true };
+        if (
+          match[1] === "album" &&
+          params.size === 1 &&
+          params.get("contribute") === "1" &&
+          reference.startsWith("release:") &&
+          isRelationReference(reference)
+        )
+          return { kind: "album", reference, contribute: true };
         const trackReference = params.get("track");
         return match[1] === "recording" &&
           params.size === 1 &&

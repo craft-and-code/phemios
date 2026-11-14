@@ -1023,6 +1023,7 @@ function AppContent() {
                     {(album) => (
                       <AlbumPage
                         album={album()}
+                        contribute={route.kind === "album" ? route.contribute : undefined}
                         onGenres={browseGenres}
                         onCountry={(country) => {
                           scopedFilters.select("countries", {

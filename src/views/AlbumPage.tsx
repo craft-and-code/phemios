@@ -44,6 +44,7 @@ import type { Album } from "../library/types";
 /** Read/edit current-account annotations; save failure never discards the draft. */
 export function AlbumPage(props: {
   album: Album;
+  contribute?: boolean | undefined;
   onYear: (year: number) => void;
   onGenres: (genres: readonly string[]) => void;
   onCountry: (country: string) => void;
@@ -223,6 +224,7 @@ export function AlbumPage(props: {
       <AlbumEditionDetails
         reference={props.album.reference}
         detail={albumRead.current()}
+        contribute={props.contribute}
         title={props.album.title}
         artist={artist()?.name ?? ""}
         onYear={props.onYear}

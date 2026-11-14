@@ -66,11 +66,22 @@
   padding: 0;
   margin: 0;
 }
-.doctor-issues > .error {
-  border-inline-start-color: #ef9d9d;
+.doctor-report {
+  --doctor-info: #9abded;
 }
-.doctor-issues > .warning {
-  border-inline-start-color: #e9cc8c;
+.doctor-report .error {
+  --doctor-severity-color: #ef9d9d;
+}
+.doctor-report .warning {
+  --doctor-severity-color: #e9cc8c;
+}
+.doctor-report .info {
+  --doctor-severity-color: var(--doctor-info);
+}
+.doctor-issues > li {
+  box-shadow:
+    -2px 0 var(--doctor-severity-color),
+    -5px 0 10px -5px var(--doctor-severity-color);
 }
 .doctor-severity {
   color: var(--muted);
@@ -82,12 +93,7 @@
 .doctor-count strong {
   font-size: 26px;
   font-variant-numeric: tabular-nums;
-}
-.doctor-count.error strong {
-  color: #ef9d9d;
-}
-.doctor-count.warning strong {
-  color: #e9cc8c;
+  color: var(--doctor-severity-color, var(--text));
 }
 .credit-audit-summary {
   --doctor-metric-min: 15rem;
@@ -138,4 +144,113 @@
 }
 .doctor-technical-detail p {
   margin-block: 8px 0;
+}
+
+.label-logo-report {
+  container: label-logos / inline-size;
+}
+
+.doctor-artwork-categories {
+  margin: 0;
+}
+
+.doctor-artwork-list,
+.label-logo-list {
+  padding-inline: 0;
+  list-style: none;
+}
+
+.label-logo-list > li {
+  display: grid;
+  gap: var(--space-3, 12px);
+  padding-block: var(--space-3, 12px);
+  overflow-wrap: anywhere;
+}
+
+.doctor-artwork-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-1, 4px) var(--space-3, 12px);
+  padding-block: var(--space-3, 12px);
+}
+
+.doctor-artwork-list > li + li,
+.label-logo-list > li + li {
+  border-block-start: 1px solid var(--border);
+}
+
+.label-logo-row,
+.label-logo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 8px) var(--space-3, 12px);
+}
+
+.label-logo-name {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+
+.label-logo-list small {
+  display: block;
+  color: var(--muted);
+}
+
+.label-logo-actions {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+  min-inline-size: 0;
+}
+
+.label-logo-import,
+.label-logo-import-controls {
+  display: grid;
+  gap: var(--space-2, 8px);
+  min-inline-size: 0;
+}
+
+.label-logo-import-controls {
+  justify-items: end;
+  align-items: center;
+}
+
+.label-logo-import .label-logo-import-controls input[type="file"] {
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: var(--form-control-height);
+  padding-block: var(--space-1, 4px);
+}
+
+.label-logo-import-controls input::file-selector-button {
+  box-sizing: border-box;
+  block-size: 100%;
+  margin-inline-end: var(--space-2, 8px);
+  padding-block: 0;
+  padding-inline: var(--space-2, 8px);
+  vertical-align: middle;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.label-logo-import-controls input:disabled::file-selector-button {
+  cursor: default;
+}
+
+@container label-logos (inline-size >= 400px) {
+  .label-logo-import-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.doctor-application > .settings-card {
+  margin: 0;
+  padding: var(--space-4, 16px);
+  border-radius: var(--radius-lg);
 }

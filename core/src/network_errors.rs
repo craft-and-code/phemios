@@ -36,6 +36,22 @@ pub(super) fn request_failure(
         return "Les journaux EAC ou leurs fichiers ne sont plus accessibles. Actualisez l’album."
             .into();
     }
+    if path == "/api/admin/v1/label-logo" {
+        match code {
+            Some("label_logo_invalid_image") => {
+                return "Choisissez une image PNG ou JPEG de 1 Mio maximum.".into();
+            }
+            Some("label_logo_lookup") => {
+                return "La recherche de logo n’a pas abouti. Réessayez ou importez une image."
+                    .into();
+            }
+            Some("label_logo_changed" | "label_not_found") => {
+                return "Ce label a changé dans Aède. Actualisez le diagnostic.".into();
+            }
+            Some("label_logo_storage") => return "Aède n’a pas pu enregistrer le logo.".into(),
+            _ => {}
+        }
+    }
     if path.starts_with("/api/admin/v1/library-tools/") {
         match code {
             Some("integrity_unavailable") => return "Les références d’intégrité sont illisibles ou indisponibles. Actualisez le rapport et consultez le diagnostic ; aucune référence ne doit être remplacée.".into(),

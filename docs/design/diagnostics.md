@@ -1,6 +1,6 @@
 # Local application diagnostics
 
-The native application automatically starts a local journal when its OS application-log directory is writable. Preferences opens a dedicated **Diagnostic** tab, immediately before About in the tab list. It shows the latest 200 sanitized events, polls at most once per second while mounted and supports freezing the display, copying its plain text, exporting the retained journal as `phemios-diagnostic.json` through a native save dialog, and clearing the journal. Pausing or leaving this view does not stop native recording.
+The native application automatically starts a local journal when its OS application-log directory is writable. **Diagnostic → Application status** opens the app and engine versions, synchronization status and device-wide journal. It shows the latest 200 sanitized events, polls at most once per second while mounted and supports freezing the display, copying its plain text, exporting the retained journal as `phemios-diagnostic.json` through a native save dialog, and clearing the journal. Pausing or leaving this view does not stop native recording.
 
 ## Scope and privacy
 
@@ -24,13 +24,17 @@ The native adapters are type-checked and linted separately from the source-only 
 
 Native JSON bridge refusals emit a separate `request` event with fixed method/route/stage/code labels, including the catalogue publication probe. Arbitrary error strings, query values, bodies and credentials are excluded. This separates pre-HTTP admission failures from server HTTP errors.
 
+## Library artwork report
+
+**Diagnostic → Library artwork** lists missing label logos and four types of artist artwork: logos, backgrounds, banners and portraits. The report starts with all missing artwork for the same principal album artists as the Artists view. Each artist has one row with all their missing artwork, and a category filter can narrow the list. The Label logos category follows Artist photos and opens the label list and its actions in the same position. Aède checks its local artwork locations and returns the counts and links. Opening or refreshing the report does not start a scan or query an artwork provider. Administrators can request a provider search or import a file for a missing label logo from the same report.
+
 ## Playback and connection report
 
 The Diagnostic overview links to `#/doctor/playback` alongside the existing library-health and credit reports. It is read-only: opening it never starts playback, changes DSP/output settings, discovers devices, scans the library or acquires enrichment. The selected library's captured login is checked through the existing authenticated session endpoint before public API/version/catalogue metadata is accepted. Source/account replacement and unmount retire late replies through the shared diagnostic reader. Refresh rechecks the connection explicitly; it does not replay a refused playback operation.
 
 The four stages distinguish connection, source/decoding, processing/transport and output buffers. Selected mode and normalization intent are labelled separately from the opened stream's optional policy/transport/processing observations. The existing native player poll supplies evidence; no second audio poll or DSP calculation is introduced. Counter snapshots apply only to the open local music/CD route. Radio, podcast, HQPlayer and active network-player routes cannot inherit local PCM measurements. Original integer/DoP transport never inherits the stored PCM volume; actual DoP muting remains explicit. Missing legacy measurements stay unavailable. An empty ring alone is not classified as an underrun, and counters from a closed stream do not imply a current fault. Report and field nodes remain stable through live updates.
 
-The last classified HTTP/native-bridge refusal comes from the existing sanitized bounded journal; a subsequent generic IPC error cannot overwrite its cause. It is labelled process-wide history across libraries, remains separate from current stage health and exposes only an allowlisted code, time and explanation. Unknown event text is never echoed. Journal acquisition failure/unavailability is explicit. `#/settings/diagnostics` opens the existing console and its copy/export controls; this report creates no second journal or export format. Optional technical details reuse the shared Aède evidence/DSP feedback presentation. Software buffers and driver estimates do not qualify DAC analogue output.
+The last classified HTTP/native-bridge refusal comes from the existing sanitized bounded journal; a subsequent generic IPC error cannot overwrite its cause. It is labelled process-wide history across libraries, remains separate from current stage health and exposes only an allowlisted code, time and explanation. Unknown event text is never echoed. Journal acquisition failure/unavailability is explicit. `#/doctor/application` opens the existing console and its copy/export controls; this report creates no second journal or export format. Optional technical details reuse the shared Aède evidence/DSP feedback presentation. Software buffers and driver estimates do not qualify DAC analogue output.
 
 ### Explicit network response test
 

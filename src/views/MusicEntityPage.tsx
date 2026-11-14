@@ -12,6 +12,7 @@ import { PageLoader } from "../components/PageLoader";
 import { ContributorPortrait } from "./ContributorPortrait";
 import { parseTrackDetail } from "../library/track-detail";
 import { CreditEnrichment } from "../components/CreditEnrichment";
+import { MusicBrainzContribution } from "../components/MusicBrainzContribution";
 
 /** Read from the engine that owns the reference and keep stale replies out of navigation. */
 export function MusicEntityPage(props: {
@@ -183,15 +184,32 @@ export function MusicEntityPage(props: {
               </Show>
             }
             corrections={
-              <Show when={["recording", "work"].includes(props.kind)}>
-                <CreditEditor
-                  reference={props.reference}
-                  onSaved={() => {
-                    void read.refetchAfterWrite();
-                    void credits.refetchAfterWrite();
-                  }}
-                />
-              </Show>
+              <>
+                <Show when={props.kind === "recording"}>
+                  <MusicBrainzContribution
+                    kind="recording"
+                    title={entity().title}
+                    mbid={credits.current()?.credit_status === "untrusted" ? null : entity().mbid}
+                    credits={[
+                      ...(credits.current()?.credits ?? []),
+                      ...(
+                        credits.current()?.external_credits ??
+                        entity().external_credits ??
+                        []
+                      ).filter((credit) => !credit.work),
+                    ]}
+                  />
+                </Show>
+                <Show when={["recording", "work"].includes(props.kind)}>
+                  <CreditEditor
+                    reference={props.reference}
+                    onSaved={() => {
+                      void read.refetchAfterWrite();
+                      void credits.refetchAfterWrite();
+                    }}
+                  />
+                </Show>
+              </>
             }
             portrait={
               <Show when={entity().portrait}>

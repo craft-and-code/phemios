@@ -31,3 +31,11 @@ Articles with multiple sections include a contents list. A floating up arrow ret
 ## Library diagnostic reports
 
 **Diagnostic** opens an overview with **Library health** and **Credit coverage**. Follow **View report** to open either report, then use its return link to reach the overview. Each report retains its own filters/paging; no top-level buttons switch the content in place. Credit coverage distinguishes missing identity, work to perform, completed empty answers, credited results and sources requiring review. Updating and restarting an older engine may be necessary.
+
+**Library artwork** lists missing label logos and missing artist logos, backgrounds, banners and portraits for the selected library. The report checks files already present. An administrator can search for or import a label logo from this report.
+
+## Application diagnostics
+
+**Diagnostic → Application status** shows the Phémios and Aède versions, the latest synchronization and the latest 200 technical events. Turn off Show live to freeze the text while recording continues. Copy text copies the visible journal. Export diagnostics opens a save dialog for the retained JSON report. Clear the journal removes only diagnostic records.
+
+The journal stays on this computer across restarts, bounded to three 512 KiB files. Nothing is uploaded automatically. Credentials, titles, private paths and request contents are excluded. Warnings identify incomplete records or another instance owning the journal. An older Phémios build needs rebuilding and restarting to provide these commands.

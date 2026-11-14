@@ -69,7 +69,7 @@ export const severityLabels: Record<Severity, string> = {
 export const issueLabels: Record<string, string> = {
   missing_title: "Titre manquant",
   missing_artist: "Artiste manquant",
-  missing_album: "Album manquant",
+  missing_album: "Piste sans album renseigné",
   missing_date: "Année manquante",
   missing_track_number: "Numéro de piste manquant",
   missing_duration: "Durée manquante",

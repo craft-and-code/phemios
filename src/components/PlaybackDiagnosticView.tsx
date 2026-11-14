@@ -127,7 +127,7 @@ export function PlaybackDiagnosticView(props: {
             </>
           )}
         </Show>
-        <a href="#/settings/diagnostics">{t("Ouvrir le journal technique")}</a>
+        <a href="#/doctor/application">{t("Ouvrir le journal technique")}</a>
       </section>
       <Show when={props.details}>
         <details class="catalogue-relation">

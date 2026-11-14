@@ -1,0 +1,40 @@
+.musicbrainz-contribution {
+  overflow-wrap: anywhere;
+}
+.musicbrainz-contribution fieldset {
+  min-inline-size: 0;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.musicbrainz-credit-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+  cursor: pointer;
+}
+.musicbrainz-credit-choice input {
+  flex: none;
+}
+.musicbrainz-note-field {
+  display: grid;
+  gap: 6px;
+  margin-block: 12px;
+}
+.musicbrainz-note-field textarea {
+  user-select: text;
+}
+.musicbrainz-contribution .confirmation-actions {
+  align-items: center;
+}
+.musicbrainz-contribution .confirmation-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.musicbrainz-contribution .confirmation-actions a svg {
+  inline-size: 14px;
+  block-size: 14px;
+}

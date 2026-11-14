@@ -26,13 +26,30 @@ type Story = StoryObj<typeof meta>;
 export const Cards: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getAllByRole("link")).toHaveLength(6);
+    expect(canvas.getAllByRole("link")).toHaveLength(8);
+    expect(
+      canvas.getByRole("region", { name: "Visuels de la bibliothèque" }).querySelector("a"),
+    ).toHaveAttribute("href", "#/doctor/artwork");
+    expect(
+      canvas.getByRole("region", { name: "État de l’application" }).querySelector("a"),
+    ).toHaveAttribute("href", "#/doctor/application");
+    const artwork = canvas.getByRole("region", { name: "Visuels de la bibliothèque" });
+    const library = canvas.getByRole("region", { name: "État de la bibliothèque" });
+    const cardGradient = getComputedStyle(library).backgroundImage;
+    expect(cardGradient).toContain("linear-gradient");
+    expect(getComputedStyle(artwork).backgroundImage).toBe(cardGradient);
+    const light = getComputedStyle(artwork.querySelector(".doctor-card-art")!);
+    expect(light.backgroundImage).toContain("radial-gradient(circle closest-side");
+    expect(light.backgroundSize).toMatch(/^(\d+px) \1$/);
     const scroller = canvasElement.querySelector(".doctor-overview-scroll") as HTMLElement;
     const cards = [...canvasElement.querySelectorAll<HTMLElement>(".doctor-overview-card")];
     const frame = scroller.getBoundingClientRect();
     const first = cards[0]!.getBoundingClientRect();
     expect(Math.abs(first.height - scroller.clientHeight)).toBeLessThan(2);
     for (const card of cards) {
+      const art = getComputedStyle(card.querySelector(".doctor-card-art")!);
+      expect(art.backgroundImage).toBe(light.backgroundImage);
+      expect(art.backgroundSize).toBe(light.backgroundSize);
       const box = card.getBoundingClientRect();
       expect(box.left).toBeGreaterThanOrEqual(frame.left);
       expect(box.right).toBeLessThanOrEqual(frame.right + 1);
@@ -66,7 +83,9 @@ export const Cards: Story = {
         ),
       ).toBeLessThan(1);
     }
-    const creditLabel = cards[1]!.querySelector("dt")!;
+    const creditLabel = canvas
+      .getByRole("region", { name: "Couverture des crédits" })
+      .querySelector("dt")!;
     expect(parseFloat(getComputedStyle(creditLabel).lineHeight)).toBeGreaterThanOrEqual(
       parseFloat(getComputedStyle(creditLabel).fontSize) * 1.45,
     );
@@ -92,11 +111,16 @@ export const Cards: Story = {
     canvasElement.dataset.doctorChecked = "passed";
   },
 };
+export const TallWindow: Story = {
+  ...Cards,
+  parameters: { panelHeight: 1040 },
+};
+
 export const Listener: Story = {
   args: { admin: false },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getAllByRole("link")).toHaveLength(4);
+    expect(canvas.getAllByRole("link")).toHaveLength(6);
     expect(canvas.queryByRole("region", { name: "Intégrité des fichiers" })).toBeNull();
     expect(canvas.queryByRole("region", { name: "Doublons de la bibliothèque" })).toBeNull();
     canvasElement.dataset.doctorChecked = "passed";
@@ -106,7 +130,7 @@ export const Pending: Story = {
   args: { health: undefined, credits: undefined },
   play: async ({ canvasElement }) => {
     expect(canvasElement.querySelectorAll("dd")).toHaveLength(0);
-    expect(within(canvasElement).getAllByRole("link")).toHaveLength(6);
+    expect(within(canvasElement).getAllByRole("link")).toHaveLength(8);
     canvasElement.dataset.doctorChecked = "passed";
   },
 };
@@ -140,14 +164,14 @@ export const RoleChange: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getAllByRole("link")).toHaveLength(4);
-    await userEvent.click(canvas.getByRole("button", { name: "Changer le rôle de test" }));
     expect(canvas.getAllByRole("link")).toHaveLength(6);
+    await userEvent.click(canvas.getByRole("button", { name: "Changer le rôle de test" }));
+    expect(canvas.getAllByRole("link")).toHaveLength(8);
     const card = canvas.getByRole("region", { name: "Intégrité des fichiers" });
     card.scrollIntoView({ block: "start", behavior: "instant" });
     await waitFor(() => expect(card.dataset.visible).toBe("true"));
     await userEvent.click(canvas.getByRole("button", { name: "Changer le rôle de test" }));
-    expect(canvas.getAllByRole("link")).toHaveLength(4);
+    expect(canvas.getAllByRole("link")).toHaveLength(6);
     canvasElement.dataset.doctorChecked = "passed";
   },
 };

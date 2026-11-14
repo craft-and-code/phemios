@@ -3,7 +3,6 @@ import { WebSettings } from "../web/WebSettings";
 import { useLibrary } from "../library/context";
 import type { createCollectionMenuChoices } from "../library/collection-menu-choices";
 import { SettingsParental } from "./SettingsParental";
-import { SettingsDiagnostics } from "./SettingsDiagnostics";
 import { SettingsSharing } from "./SettingsSharing";
 import { SettingsAbout } from "./SettingsAbout";
 import { SettingsAede } from "./SettingsAede";
@@ -71,7 +70,6 @@ export function SettingsPage(props: {
     { icon: "download", id: "backup", label: t("Sauvegarde") },
     { icon: "upload", id: "imports", label: t("Imports") },
     { icon: "share", id: "sharing", label: t("Réseaux sociaux") },
-    { icon: "diagnostic", id: "diagnostics", label: t("Diagnostic") },
     { icon: "help", id: "about", label: t("À propos") },
   ].filter(
     (item) =>
@@ -180,9 +178,6 @@ export function SettingsPage(props: {
         </Show>
         <Show when={tab() === "appearance"}>
           <SettingsAppearance />
-        </Show>
-        <Show when={tab() === "diagnostics"}>
-          <SettingsDiagnostics />
         </Show>
         <Show when={tab() === "sharing"}>
           <SettingsSharing />

@@ -44,6 +44,12 @@ export function DoctorOverviewView(props: {
         "Consultez les problèmes détectés, les fichiers à vérifier et les analyses en attente.",
     },
     {
+      topic: "artwork",
+      title: "Visuels de la bibliothèque",
+      description:
+        "Repérez les logos, photos, bannières et arrière-plans manquants dans la bibliothèque.",
+    },
+    {
       topic: "credits",
       title: "Couverture des crédits",
       description:
@@ -74,6 +80,12 @@ export function DoctorOverviewView(props: {
       title: "Lecture et connexions",
       description:
         "Vérifiez la connexion à Aède, le parcours audio, les tampons et les derniers refus techniques.",
+    },
+    {
+      topic: "application",
+      title: "État de l’application",
+      description:
+        "Consultez les versions, la dernière synchronisation et les journaux de Phémios.",
     },
   ];
   return (

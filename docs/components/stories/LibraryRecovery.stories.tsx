@@ -167,10 +167,14 @@ export const ForgetAll: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     expect(canvas.queryByText("Réassociations précédentes")).toBeNull();
-    const refresh = canvas.getByRole("button", { name: "Actualiser" }).getBoundingClientRect();
+    const refresh = canvas.getByRole("button", { name: "Actualiser" });
     const trash = canvas.getByRole("button", { name: "Supprimer toutes les données en attente" });
-    expect(trash.getBoundingClientRect().left).toBeGreaterThan(refresh.right);
-    expect(trash.getBoundingClientRect().top).toBeCloseTo(refresh.top);
+    expect(trash).toHaveAttribute("aria-disabled", "false");
+    expect(trash.getBoundingClientRect().right).toBeLessThan(refresh.getBoundingClientRect().left);
+    expect(trash.getBoundingClientRect().top).toBeCloseTo(refresh.getBoundingClientRect().top);
+    trash.focus();
+    await userEvent.tab();
+    expect(refresh).toHaveFocus();
     const dialog = () =>
       within(document.body).findByRole("alertdialog", {
         name: "Supprimer toutes les données en attente",
@@ -193,4 +197,15 @@ export const ForgetAll: Story = {
     expect(within(document.body).queryByRole("alertdialog")).toBeNull();
     canvasElement.dataset.recoveryChecked = "passed";
   },
+};
+
+export const ForgetAllNarrow: Story = {
+  ...ForgetAll,
+  decorators: [
+    (Story) => (
+      <div style={{ width: "356px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
 };

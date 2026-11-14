@@ -1,9 +1,13 @@
 import { PersonalReattachments } from "./PersonalReattachments";
 import { FileIntegrity } from "./FileIntegrity";
 import { PlaybackDiagnostic } from "./PlaybackDiagnostic";
+import { ArtworkDiagnostic } from "./ArtworkDiagnostic";
+import { ApplicationDiagnostic } from "./ApplicationDiagnostic";
+import type { DoctorReport } from "../navigation/routes";
 import { DoctorOverview } from "./DoctorOverview";
 import { Icon } from "../components/Icon";
 import { CreditAudit } from "./CreditAudit";
+import { DoctorIssuesList, DoctorSeverityToolbar } from "../components/DoctorIssuesList";
 import { useViewSession } from "../navigation/ViewSession";
 import { Feedback } from "../components/Feedback";
 import { Pagination } from "../components/Pagination";
@@ -15,13 +19,20 @@ import { createSignal, For, Show } from "solid-js";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
-import { doctorIssueAdvice, issueLabels, parseDoctor, severityLabels } from "../library/doctor";
+import { parseDoctor, severityLabels } from "../library/doctor";
 import { numberLabel } from "../library/statistics";
 /** Read the existing Aède Doctor contract with severity filters and bounded pagination. */
-export function DoctorPage(props: {
-  report:
-    "health" | "credits" | "playback" | "integrity" | "duplicates" | "reattachments" | undefined;
-}) {
+const reportTitles: Record<DoctorReport, string> = {
+  health: "État de la bibliothèque",
+  credits: "Couverture des crédits",
+  integrity: "Intégrité des fichiers",
+  duplicates: "Doublons de la bibliothèque",
+  reattachments: "Données à réassocier",
+  playback: "Lecture et connexions",
+  artwork: "Visuels de la bibliothèque",
+  application: "État de l’application",
+};
+export function DoctorPage(props: { report: DoctorReport | undefined }) {
   const library = useLibrary(),
     [severity, setSeverity] = useViewSession().control("doctorSeverity"),
     [offset, setOffset] = createSignal(0);
@@ -64,21 +75,7 @@ export function DoctorPage(props: {
               <Icon name="back" />
               {t("Retour au diagnostic")}
             </a>
-            <h1 class="page-title">
-              {t(
-                reportName() === "reattachments"
-                  ? "Données à réassocier"
-                  : reportName() === "health"
-                    ? "État de la bibliothèque"
-                    : reportName() === "credits"
-                      ? "Couverture des crédits"
-                      : reportName() === "integrity"
-                        ? "Intégrité des fichiers"
-                        : reportName() === "duplicates"
-                          ? "Doublons de la bibliothèque"
-                          : "Lecture et connexions",
-              )}
-            </h1>
+            <h1 class="page-title">{t(reportTitles[reportName()])}</h1>
           </header>
         )}
       </Show>
@@ -91,6 +88,13 @@ export function DoctorPage(props: {
           <PersonalReattachments />
         </Show>
       </Show>
+      <Show when={props.report === "artwork"}>
+        <AccountNotice />
+        <ArtworkDiagnostic />
+      </Show>
+      <Show when={props.report === "application"}>
+        <ApplicationDiagnostic />
+      </Show>
       <Show when={props.report === "playback"}>
         <PlaybackDiagnostic />
       </Show>
@@ -102,40 +106,23 @@ export function DoctorPage(props: {
       </Show>
       <Show when={props.report === "health"}>
         <Show when={library.session()}>
-          <header class="sticky-header doctor-report-toolbar">
-            <div class="choices" aria-label={t("Sévérité des diagnostics")}>
-              <button
-                aria-pressed={!severity()}
-                onClick={() => {
-                  setOffset(0);
-                  setSeverity("");
-                }}
-              >
-                {t("Tous")}
-              </button>
-              <For each={["error", "warning", "info"] as const}>
-                {(value) => (
-                  <button
-                    aria-pressed={severity() === value}
-                    onClick={() => {
-                      setOffset(0);
-                      setSeverity(value);
-                    }}
-                  >
-                    {t(severityLabels[value])}
-                  </button>
-                )}
-              </For>
-            </div>
-            <RefreshButton
-              identity={library.session()}
-              label={t("Actualiser le diagnostic")}
-              busy={report.loading()}
-              disabled={!library.session() || (report.pending() && !report.loading())}
-              onCancel={report.cancel}
-              onRefresh={report.refetch}
-            />
-          </header>
+          <DoctorSeverityToolbar
+            severity={severity()}
+            onSeverity={(value) => {
+              setOffset(0);
+              setSeverity(value);
+            }}
+            refresh={
+              <RefreshButton
+                identity={library.session()}
+                label={t("Actualiser le diagnostic")}
+                busy={report.loading()}
+                disabled={!library.session() || (report.pending() && !report.loading())}
+                onCancel={report.cancel}
+                onRefresh={report.refetch}
+              />
+            }
+          />
         </Show>
         <AccountNotice />
         <Show when={!library.session()}>
@@ -176,48 +163,7 @@ export function DoctorPage(props: {
                   </EmptyState>
                 }
               >
-                <ul class="doctor-issues doctor-report-stack">
-                  <For each={ready().items}>
-                    {(issue) => (
-                      <li class={`doctor-report-card ${issue.severity}`}>
-                        <span class="doctor-severity">{t(severityLabels[issue.severity])}</span>
-                        <h2>
-                          {t(
-                            Object.hasOwn(issueLabels, issue.type)
-                              ? issueLabels[issue.type]!
-                              : "Diagnostic de la bibliothèque",
-                          )}
-                        </h2>
-                        <p>{doctorIssueAdvice(issue)}</p>
-                        <Show when={doctorIssueAdvice(issue) !== issue.detail && issue.detail}>
-                          <details class="catalogue-relation doctor-technical-detail">
-                            <summary>{t("Détail technique fourni par Aède")}</summary>
-                            <p lang="en">{issue.detail}</p>
-                          </details>
-                        </Show>
-                        <Show when={issue.file_count}>
-                          <details>
-                            <summary>
-                              {numberLabel(issue.file_count)} {t("fichier(s) concerné(s)")}
-                            </summary>
-                            <ul>
-                              <For each={issue.files}>
-                                {(file) => (
-                                  <li>
-                                    <code>{file}</code>
-                                  </li>
-                                )}
-                              </For>
-                            </ul>
-                            <Show when={issue.files_truncated}>
-                              <small>{t("Aède limite cet aperçu aux 20 premiers chemins.")}</small>
-                            </Show>
-                          </details>
-                        </Show>
-                      </li>
-                    )}
-                  </For>
-                </ul>
+                <DoctorIssuesList issues={ready().items} />
                 <Pagination
                   offset={offset()}
                   size={50}

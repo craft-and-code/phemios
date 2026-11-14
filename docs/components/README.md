@@ -143,6 +143,8 @@ ArtistCard gallery sizing scenarios preserve the 1000×580 reference and 1600×9
 
 `Settings/DiagnosticControls` uses production Preferences styles to check the live journal, freeze/copy/export/clear actions, equal action heights and gaps, contained narrow wrapping and independent pending actions. It uses fictional logs and never accesses native journals or the system clipboard.
 
+`Diagnostic/Reports` checks the three 2 px severity shadows and the artist artwork categories, counters and links. `Diagnostic/ApplicationStatus` checks synchronization and journal placement in the dedicated report. `Library/MissingLabelLogos` covers explicit lookup and file import controls. These scenarios do not read the real catalogue or contact artwork providers.
+
 `Diagnostic/Playback` exercises the production read-only report with fictional observations: Playing, Narrow, Offline, Legacy, Radio, LateHostStyles, English and PartialJournal. Assertions cover stable nodes during updates, field alignment/containment, unavailable measurements, isolated external routes, the existing journal link and a partial-journal warning beside historical refusals. NetworkTest, NetworkNarrow and NetworkEnglish exercise the actual timed-test controller through an injected fictional transport, including running/result controls, field geometry and containment. No native journal, real account, device or audio route is accessed.
 
 `Media/PodcastDirectory` uses production podcast styles and controls to verify square covers, bounded long titles, aligned fields/actions, narrow wrapping and explicit cover selection with fictional provider metadata. No RSS or directory request is made by these stories.

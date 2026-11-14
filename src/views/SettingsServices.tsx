@@ -300,7 +300,7 @@ export function SettingsServices() {
       <h3>Chromaprint</h3>
       <p class="muted">
         {t(
-          "Aède calcule les empreintes manquantes sur la machine qui héberge chaque bibliothèque sélectionnée. Aucun envoi vers AcoustID.",
+          "Aède utilise fpcalc pour calculer les empreintes manquantes sur la machine qui héberge chaque bibliothèque. Aucun envoi vers AcoustID.",
         )}
       </p>
       <ActionButton

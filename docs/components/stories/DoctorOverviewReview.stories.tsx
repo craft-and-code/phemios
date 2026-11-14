@@ -86,3 +86,65 @@ export const Lifecycle: Story = {
     canvasElement.dataset.doctorChecked = "passed";
   },
 };
+
+export const ArtworkAndApplication: Story = {
+  play: async ({ canvasElement }) => {
+    const artwork = canvasElement.querySelector(".doctor-art-artwork")!;
+    const application = canvasElement.querySelector(".doctor-art-application")!;
+    const gallery = [...artwork.querySelectorAll(".doctor-art-frame")];
+    const log = [...application.querySelectorAll(".doctor-art-log")];
+    const status = application.querySelector(".doctor-art-status-mark")!;
+    expect(gallery).toHaveLength(3);
+    expect(log).toHaveLength(3);
+    const cards = [artwork, application];
+    const scroller = canvasElement.querySelector<HTMLElement>(".doctor-overview-scroll")!;
+    for (const illustration of cards) {
+      illustration.closest("section")!.scrollIntoView({ block: "start", behavior: "instant" });
+      await waitFor(() =>
+        expect(illustration.closest<HTMLElement>("section")!.dataset.visible).toBe("true"),
+      );
+      const frame = illustration.getBoundingClientRect();
+      const orbit = illustration.querySelector(".doctor-art-orbit");
+      const halo = illustration.querySelector(".doctor-art-halo");
+      expect(orbit).toBeVisible();
+      expect(halo).toBeVisible();
+      expect(orbit!.getBoundingClientRect().width).toBeGreaterThan(
+        halo!.getBoundingClientRect().width,
+      );
+      const scene = illustration.querySelector(".doctor-art-scene")!.getBoundingClientRect();
+      expect(scene.width).toBeLessThanOrEqual(halo!.getBoundingClientRect().width * 1.15);
+      for (const shape of illustration.querySelectorAll(".doctor-art-frame")) {
+        const rect = shape.getBoundingClientRect();
+        expect(rect.left).toBeGreaterThanOrEqual(frame.left);
+        expect(rect.right).toBeLessThanOrEqual(frame.right);
+        expect(rect.top).toBeGreaterThanOrEqual(frame.top);
+        expect(rect.bottom).toBeLessThanOrEqual(frame.bottom);
+      }
+    }
+    const left = gallery[0]!.parentElement!;
+    const mark = (node: Element) => Number(getComputedStyle(node).opacity);
+    if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+      const animations = cards.flatMap((card) => card.getAnimations({ subtree: true }));
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+      const stacked = left.getBoundingClientRect().left;
+      expect(log.map(mark)).toEqual([0, 0, 0]);
+      expect(mark(status)).toBe(0);
+      for (const animation of animations) animation.currentTime = 1400;
+      expect(mark(log[0]!)).toBeGreaterThan(mark(log[1]!));
+      expect(mark(log[2]!)).toBe(0);
+      for (const animation of animations) animation.currentTime = 3210;
+      expect(left.getBoundingClientRect().left).toBeLessThan(stacked - 5);
+      expect(log.map(mark)).toEqual([0.72, 0.72, 0.72]);
+      expect(mark(status)).toBe(1);
+    } else {
+      expect(cards.flatMap((card) => card.getAnimations({ subtree: true }))).toHaveLength(0);
+      expect(log.map(mark)).toEqual([0.72, 0.72, 0.72]);
+      expect(mark(status)).toBe(1);
+    }
+    scroller.scrollTo({ top: 0, behavior: "instant" });
+    canvasElement.dataset.doctorChecked = "passed";
+  },
+};
