@@ -18,7 +18,7 @@ Headline reads use an independent RSS connection while the radio view is visible
 
 ## Genres within the tuner
 
-The bottom of the tuner reuses ChoiceChips for styles declared by the current Radio Browser page. Comma-separated tags are trimmed and deduplicated case-insensitively for each station before counting; missing tags do not invent a style. Each capsule shows its matching station count, and All shows the complete page count, including untagged stations. A station with several styles can contribute to several counts. The choices continue to describe the unfiltered page so another style can be selected directly.
+The bottom of the tuner reuses ChoiceChips for styles declared by the current Radio Browser page. Comma-separated tags are trimmed and deduplicated case-insensitively for each station before counting; missing tags do not invent a style. Each capsule shows its matching station count, and All shows the complete page count, including untagged stations. A station with several styles can contribute to several counts. The choices continue to describe the unfiltered page so another style can be selected directly. When they wrap, an inline chevron expands the remaining styles inside the tuner. The first row and the chevron stay in place while the section changes height. Reduced motion skips the animation. Collapsing preserves the current filter.
 
 Selection filters the visible gallery and dial locally, without a provider request or playback command. Changing the directory page or submitting a fresh search clears that local selection. Ordinary navigation retains it alongside the full page and its visible dial index. Country, manual Style/name fields and provider pagination retain their existing meanings.
 

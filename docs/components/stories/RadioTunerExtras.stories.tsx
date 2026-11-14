@@ -269,3 +269,112 @@ export const Narrow: Story = {
     canvasElement.dataset.radioExtrasChecked = "passed";
   },
 };
+
+export const GenreOverflow: Story = {
+  render: () => {
+    const [wide, setWide] = createSignal(false);
+    const [selected, setSelected] = createSignal<string>();
+    return (
+      <>
+        <button type="button" onClick={() => setWide(!wide())}>
+          Changer la largeur
+        </button>
+        <div class="radio-tuner" style={{ "inline-size": wide() ? "min(100%, 860px)" : "300px" }}>
+          <RadioGenreChips
+            genres={radioGenres(
+              stations.map((station) => ({
+                ...station,
+                tags: "blues, classique, jazz, metal, pop, rock, soul",
+              })),
+            )}
+            total={stations.length}
+            selected={selected()}
+            onSelect={setSelected}
+          />
+        </div>
+        <output aria-label="Genre sélectionné">{selected()}</output>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const group = canvas.getByRole("group", { name: "Genres des radios" });
+    const expand = () => canvas.getByRole("button", { name: "Afficher tous les genres" });
+    const collapse = () => canvas.getByRole("button", { name: "Replier les genres" });
+    const visibleChips = () => Array.from(group.querySelectorAll("button:not([inert])"));
+    const firstRow = () => {
+      const chips = visibleChips();
+      const rowTop = chips[0]!.getBoundingClientRect().top;
+      expect(chips.every((chip) => Math.abs(chip.getBoundingClientRect().top - rowTop) < 1)).toBe(
+        true,
+      );
+    };
+    await waitFor(() => expect(expand()).toBeVisible());
+    expect(expand()).toHaveAttribute("aria-expanded", "false");
+    expect(visibleChips().length).toBeLessThan(8);
+    firstRow();
+    const first = visibleChips().map((chip) => chip.getBoundingClientRect());
+    const chevron = expand().getBoundingClientRect();
+    const sameRow = () => {
+      first.forEach((position, index) => {
+        const current = visibleChips()[index]!.getBoundingClientRect();
+        expect(current.x).toBeCloseTo(position.x);
+        expect(current.y).toBeCloseTo(position.y);
+      });
+      const toggle = canvas.getByRole("button", {
+        name: /^(Afficher tous les|Replier les) genres$/,
+      });
+      expect(toggle.getBoundingClientRect().x).toBeCloseTo(chevron.x);
+      expect(toggle.getBoundingClientRect().y).toBeCloseTo(chevron.y);
+    };
+    const panel = group.parentElement!;
+    const foldedHeight = panel.getBoundingClientRect().height;
+    expand().focus();
+    await userEvent.keyboard("{Enter}");
+    expect(collapse()).toHaveAttribute("aria-expanded", "true");
+    await waitFor(() => expect(visibleChips()).toHaveLength(8));
+    sameRow();
+    const duration = parseFloat(getComputedStyle(panel).transitionDuration);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) expect(duration).toBe(0);
+    else expect(duration).toBeGreaterThan(0);
+    await waitFor(() => {
+      expect(panel.getBoundingClientRect().height).toBeCloseTo(
+        group.getBoundingClientRect().height,
+      );
+      expect(panel.getBoundingClientRect().height).toBeGreaterThan(foldedHeight);
+      expect(getComputedStyle(collapse().querySelector("svg")!).getPropertyValue("rotate")).toBe(
+        "90deg",
+      );
+    });
+    sameRow();
+    const soul = within(group).getByRole("button", { name: "Soul · 5" });
+    await userEvent.click(soul);
+    expect(soul).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(collapse());
+    await waitFor(() => {
+      firstRow();
+      sameRow();
+      expect(panel.getBoundingClientRect().height).toBeCloseTo(foldedHeight);
+      expect(getComputedStyle(expand().querySelector("svg")!).getPropertyValue("rotate")).toBe(
+        "0deg",
+      );
+    });
+    expect(canvas.getByLabelText("Genre sélectionné")).toHaveTextContent("soul");
+    const held = group.querySelector('button[aria-pressed="true"]')!;
+    expect(held).toHaveTextContent("Soul · 5");
+    expect(held).toHaveAttribute("inert");
+    expect(held).toHaveAttribute("aria-hidden", "true");
+    await userEvent.click(canvas.getByRole("button", { name: "Changer la largeur" }));
+    if (window.innerWidth > 900) {
+      await waitFor(() =>
+        expect(canvas.queryByRole("button", { name: "Afficher tous les genres" })).toBeNull(),
+      );
+      expect(within(group).getByRole("button", { name: "Soul · 5" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      firstRow();
+    }
+    canvasElement.dataset.radioGenreOverflowChecked = "passed";
+  },
+};

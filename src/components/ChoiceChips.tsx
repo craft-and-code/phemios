@@ -12,6 +12,8 @@ type ChoiceChipsProps = {
       onSelect: (value: string | null | undefined, additive: boolean) => void;
       showSingleChoice?: boolean;
       allLabel?: string;
+      groupId?: string;
+      groupRef?: (group: HTMLDivElement) => void;
     }
 );
 
@@ -32,7 +34,13 @@ export function ChoiceChips(props: ChoiceChipsProps) {
         props.selected.some((value) => !props.choices.some(({ id }) => id === value))
       }
     >
-      <div class="choice-chips" role="group" aria-label={props.label}>
+      <div
+        class="choice-chips"
+        role="group"
+        aria-label={props.label}
+        id={props.groupId}
+        ref={props.groupRef}
+      >
         <button
           type="button"
           aria-pressed={!props.selected.length}
