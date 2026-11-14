@@ -1,0 +1,31 @@
+.support-page {
+  width: min(100%, 52rem);
+  margin-inline: auto;
+  box-sizing: border-box;
+}
+.support-form {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+}
+.support-form > :is(input, textarea) {
+  width: 100%;
+  margin-block-end: var(--space-2, 0.5rem);
+  box-sizing: border-box;
+}
+.support-form :is(input, textarea):user-invalid {
+  border-color: var(--danger, #e77);
+}
+.support-form fieldset {
+  min-inline-size: 0;
+}
+.support-form pre {
+  max-height: 20rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.support-actions {
+  margin-block-start: var(--space-3, 0.75rem);
+  flex-wrap: wrap;
+}

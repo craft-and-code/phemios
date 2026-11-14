@@ -50,6 +50,7 @@ export function menuHeading(id: Section): MenuItem {
       "encyclopedia",
       "folders",
       "players",
+      "support",
     ].includes(id)
   )
     return "heading:tools";
@@ -171,7 +172,7 @@ function validate(raw: unknown): MenuPreferences {
   )
     saved.splice(saved.indexOf("podcasts") + 1, 0, "concerts");
   const legacyDefault = defaultMenuOrder().filter(
-    (id) => !["encyclopedia", "achievements"].includes(id),
+    (id) => !["encyclopedia", "achievements", "support"].includes(id),
   );
   legacyDefault.splice(legacyDefault.indexOf("history"), 0, "achievements");
   legacyDefault.splice(legacyDefault.indexOf("podcasts") + 1, 0, "encyclopedia");
@@ -183,7 +184,7 @@ function validate(raw: unknown): MenuPreferences {
     value.version !== 7 &&
     value.version !== 8 &&
     value.version !== 9 &&
-    saved.join(",") === legacyDefault.join(",")
+    saved.filter((id) => id !== "support").join(",") === legacyDefault.join(",")
   ) {
     for (const id of ["achievements", "encyclopedia"] as const) saved.splice(saved.indexOf(id), 1);
     saved.splice(saved.indexOf("players"), 0, "achievements", "encyclopedia");
@@ -191,6 +192,7 @@ function validate(raw: unknown): MenuPreferences {
   const priorTools = saved.filter(
     (id) =>
       id !== "folders" &&
+      id !== "support" &&
       (id === "achievements" || ids().includes(id as Section)) &&
       menuHeading(id as Section) === "heading:tools",
   );

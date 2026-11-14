@@ -1,0 +1,123 @@
+// A fixed destination, bounded anonymous submissions, no ticket storage or logging.
+const ceiling = 256 * 1024;
+const json = (status, body, origin) =>
+  Response.json(body, {
+    status,
+    headers: origin
+      ? { "Access-Control-Allow-Origin": origin, Vary: "Origin", "Cache-Control": "no-store" }
+      : { "Cache-Control": "no-store" },
+  });
+
+async function readTicket(request) {
+  let size = 0;
+  const parts = [];
+  if (!request.body) throw new Error("missing");
+  const reader = request.body.getReader();
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > ceiling) {
+      void reader.cancel().catch(() => {});
+      throw new Error("size");
+    }
+    parts.push(value);
+  }
+  return new Response(new Blob(parts)).json();
+}
+
+export default {
+  async fetch(request, env) {
+    if (new URL(request.url).pathname !== "/ticket") return json(404, { error: "not_found" });
+    const requestOrigin = request.headers.get("Origin");
+    const origin = requestOrigin && requestOrigin === env.SUPPORT_WEB_ORIGIN ? requestOrigin : "";
+    if (requestOrigin && !origin) return json(403, { error: "origin" });
+    if (request.method === "OPTIONS" && origin)
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": origin,
+          "Access-Control-Allow-Methods": "POST",
+          "Access-Control-Allow-Headers": "Content-Type",
+          Vary: "Origin",
+        },
+      });
+    if (request.method !== "POST") return json(405, { error: "method" }, origin);
+    if (!/^application\/json(?:;|$)/i.test(request.headers.get("Content-Type") ?? ""))
+      return json(415, { error: "type" }, origin);
+    if (
+      !env.SUPPORT_TO ||
+      !env.SUPPORT_FROM ||
+      !env.RESEND_API_KEY ||
+      !env.SUPPORT_LIMIT ||
+      !env.SUPPORT_BUDGET
+    )
+      return json(503, { error: "unavailable" }, origin);
+    const ip = request.headers.get("CF-Connecting-IP");
+    if (!ip || !(await env.SUPPORT_LIMIT.limit({ key: ip })).success)
+      return json(429, { error: "rate_limit" }, origin);
+    let ticket;
+    try {
+      ticket = await readTicket(request);
+      if (
+        !ticket ||
+        typeof ticket !== "object" ||
+        Array.isArray(ticket) ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+          ticket.id ?? "",
+        ) ||
+        typeof ticket.subject !== "string" ||
+        !ticket.subject.trim() ||
+        ticket.subject.length > 120 ||
+        /[\p{Cc}\p{Cf}]/u.test(ticket.subject) ||
+        typeof ticket.description !== "string" ||
+        !ticket.description.trim() ||
+        ticket.description.length > 8000 ||
+        typeof ticket.replyTo !== "string" ||
+        (ticket.replyTo &&
+          (ticket.replyTo.length > 254 ||
+            !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(ticket.replyTo))) ||
+        (ticket.diagnostic !== undefined &&
+          (ticket.diagnostic?.schema !== 1 || Array.isArray(ticket.diagnostic)))
+      )
+        return json(400, { error: "ticket" }, origin);
+    } catch (error) {
+      return json(error.message === "size" ? 413 : 400, { error: "body" }, origin);
+    }
+    if (!(await env.SUPPORT_BUDGET.limit({ key: "tickets" })).success)
+      return json(429, { error: "rate_limit" }, origin);
+    const attachment =
+      ticket.diagnostic === undefined
+        ? undefined
+        : {
+            filename: "phemios-support.json",
+            content: new TextEncoder()
+              .encode(JSON.stringify(ticket.diagnostic, null, 2))
+              .toBase64(),
+          };
+    try {
+      const delivery = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(15_000),
+        headers: {
+          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+          "Idempotency-Key": `phemios-support/${ticket.id}`,
+        },
+        body: JSON.stringify({
+          from: env.SUPPORT_FROM,
+          to: [env.SUPPORT_TO],
+          subject: `[Phémios] ${ticket.subject}`,
+          text: `Ticket: ${ticket.id}\n\n${ticket.description}`,
+          ...(attachment ? { attachments: [attachment] } : {}),
+          ...(ticket.replyTo ? { reply_to: ticket.replyTo } : {}),
+        }),
+      });
+      if (!delivery.ok) return json(502, { error: "delivery" }, origin);
+      return json(200, { id: ticket.id }, origin);
+    } catch {
+      return json(502, { error: "delivery" }, origin);
+    }
+  },
+};

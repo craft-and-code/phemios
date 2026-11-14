@@ -37,6 +37,7 @@ mod server_profile;
 mod sessions;
 mod share_card;
 mod snapshots;
+mod support;
 mod themes;
 mod transfer;
 mod transfer_folder;
@@ -169,6 +170,9 @@ pub fn run() -> Result<(), tauri::Error> {
             exports::statistics_export,
             diagnostics::diagnostic_status,
             diagnostics::diagnostic_tail,
+            support::support_host,
+            support::support_send,
+            support::support_save,
             diagnostics::diagnostic_event,
             diagnostics::diagnostic_export,
             diagnostics::diagnostic_clear,

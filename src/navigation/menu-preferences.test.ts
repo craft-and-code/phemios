@@ -358,3 +358,15 @@ it("inserts Streaming beside Podcasts in an existing grouped menu", () => {
   expect(value.order[value.order.indexOf("podcasts") + 1]).toBe("streaming");
   expect(value.order.indexOf("streaming")).toBeLessThan(value.order.indexOf("heading:tools"));
 });
+
+it("offers Support as the last default tools item and appends it to an existing menu", () => {
+  expect(defaultMenuOrder().at(-1)).toBe("support");
+  const previous = {
+    version: 9,
+    order: defaultMenuOrder().filter((id) => id !== "support"),
+    hidden: [],
+  };
+  expect(readMenuPreferences({ getItem: () => JSON.stringify(previous) }).order.at(-1)).toBe(
+    "support",
+  );
+});

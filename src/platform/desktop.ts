@@ -16,6 +16,7 @@ export interface RuntimeInfo {
   version: string;
   native: boolean;
   capabilities?: readonly string[];
+  supportAvailable?: boolean;
   osAlarms?: { supported: boolean; wakeId: string | null; wakeSource?: SourceId | null };
   embedded?: { aede: string; flaccompagnon: string };
 }
@@ -753,6 +754,9 @@ export const diagnosticExport = () => nativeCall<boolean>("diagnostic_export");
 export const diagnosticClear = () => nativeCall<void>("diagnostic_clear");
 
 export const diagnosticTail = () => nativeCall<unknown>("diagnostic_tail");
+export const saveSupportReport = (body: string) => nativeCall<boolean>("support_save", { body });
+export const supportHost = () => nativeCall<unknown>("support_host");
+export const sendSupportTicket = (body: string) => nativeCall<void>("support_send", { body });
 
 /** Explicit public directory discovery; RSS acquisition remains a separate user action. */
 export const browsePodcastDirectory = (country: string, term: string, refresh = false) =>

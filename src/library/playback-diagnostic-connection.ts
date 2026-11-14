@@ -7,6 +7,7 @@ import type { SourceId } from "./sources";
 export interface PlaybackConnection {
   api: number;
   catalogLoaded: boolean;
+  storage?: "sqlite" | "json" | "none";
   capabilities?: readonly string[];
   versions: ReturnType<typeof engineVersions>;
   checkedAt: number;
@@ -38,6 +39,11 @@ export async function readPlaybackConnection(
   return {
     api: Number(row.api_version),
     catalogLoaded: row.catalog_loaded,
+    ...(row.catalog_storage === "sqlite" ||
+    row.catalog_storage === "json" ||
+    row.catalog_storage === "none"
+      ? { storage: row.catalog_storage }
+      : {}),
     versions: engineVersions(row.versions),
     ...(Array.isArray(row.capabilities) ? { capabilities: row.capabilities } : {}),
     checkedAt: Date.now(),

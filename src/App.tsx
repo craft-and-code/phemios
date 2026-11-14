@@ -789,6 +789,7 @@ function AppContent() {
               "settings",
               "relations",
               "players",
+              "support",
             ].includes(section()) &&
             library.trackSources().length > 1
           }

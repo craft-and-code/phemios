@@ -9,6 +9,7 @@ pub(crate) struct RuntimeInfo {
     native: bool,
     os_alarms: serde_json::Value,
     embedded: serde_json::Value,
+    support_available: bool,
     capabilities: &'static [&'static str],
 }
 
@@ -20,9 +21,11 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
         version: env!("CARGO_PKG_VERSION"),
         native: true,
         os_alarms: serde_json::json!({"supported":phemios_core::os_alarms::supported(),"wakeId":phemios_core::os_alarms::wake_id(std::env::args_os()),"wakeSource":phemios_core::os_alarms::wake_source(std::env::args_os())}),
+        support_available: phemios_core::support::available(),
         capabilities: &[
             "native_session_read",
             "diagnostic_export",
+            "support_host_v1",
             "library_tools_v1",
             "library_integrity_v1",
             "library_maintenance_v1",

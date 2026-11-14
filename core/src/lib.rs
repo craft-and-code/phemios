@@ -4,6 +4,8 @@ pub mod cache;
 pub mod diagnostics;
 pub mod download;
 pub mod network;
+/// Explicit delivery of a reviewed support ticket to the configured relay.
+pub mod support;
 
 /// Current typed IPC contract understood by the web frontend.
 pub const BRIDGE_VERSION: u32 = 1;
