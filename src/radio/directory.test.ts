@@ -96,3 +96,23 @@ it("keeps only public logo metadata and leaves stations without a logo usable", 
   ])
     expect(parseStations([{ ...station, favicon }]).stations[0]!.image).toBeUndefined();
 });
+
+it("keeps an optional public station homepage separate from the stream address", () => {
+  const homepage = "https://radio.example.org/programmes?source=directory";
+  expect(
+    parseStations([{ ...station, homepage, url: "https://radio.example.org/stream" }]).stations[0]
+      ?.website,
+  ).toBe(homepage);
+  for (const invalid of [
+    "",
+    null,
+    "javascript:alert(1)",
+    "https://user:password@radio.example.org/",
+    "http://127.0.0.1/",
+    "https://radio.example.org:8443/",
+  ]) {
+    const [row] = parseStations([{ ...station, homepage: invalid }]).stations;
+    expect(row?.name).toBe(station.name);
+    expect(row?.website).toBeUndefined();
+  }
+});

@@ -104,6 +104,41 @@ pub(crate) async fn radio_now_playing(
     uuid: String,
     state: State<'_, Radio>,
 ) -> Result<Option<String>, String> {
+    probe_station(
+        version,
+        uuid,
+        state,
+        phemios_core::radio::radio_stream_title,
+    )
+    .await
+}
+
+/// Read current broadcast facts independently of the audio connection.
+#[tauri::command]
+pub(crate) async fn radio_current_track(
+    version: u32,
+    uuid: String,
+    state: State<'_, Radio>,
+) -> Result<Option<Value>, String> {
+    probe_station(version, uuid, state, |address| {
+        let track = phemios_core::radio::radio_current_track(address)?;
+        Some(serde_json::json!({
+            "title": track.title,
+            "artist": track.artist,
+            "album": track.album,
+            "durationSeconds": track.duration_seconds,
+            "source": track.source,
+        }))
+    })
+    .await
+}
+
+async fn probe_station<T: Send + 'static>(
+    version: u32,
+    uuid: String,
+    state: State<'_, Radio>,
+    read: fn(&str) -> Option<T>,
+) -> Result<Option<T>, String> {
     crate::aede::bridge(version)?;
     let address = state
         .resolved
@@ -120,7 +155,7 @@ pub(crate) async fn radio_now_playing(
         let Ok(_slot) = probing.try_lock() else {
             return Ok(None);
         };
-        Ok(phemios_core::radio::radio_stream_title(&address))
+        Ok(read(&address))
     })
     .await
 }

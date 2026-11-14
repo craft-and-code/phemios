@@ -141,6 +141,11 @@ export async function editCollectionContent(
     if (!status.capabilities?.includes("manual_collection_radios_v1"))
       throw Error(t("Mettez à jour puis redémarrez Aède pour les radios dans les collections."));
   }
+  const radioMembers = radios.map((radio) => {
+    // The existing Aède contract accepts only the station snapshot fields it uses.
+    const { website: _website, ...member } = parseRetainedStation(radio);
+    return member;
+  });
   const response = await requestAede(
     "/api/me/v1/collection",
     { id: row.id },
@@ -149,7 +154,7 @@ export async function editCollectionContent(
       action,
       revision: row.revision,
       references: [...references],
-      ...(radios.length ? { radios: radios.map(parseRetainedStation) } : {}),
+      ...(radioMembers.length ? { radios: radioMembers } : {}),
     },
     source,
     owner,

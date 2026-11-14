@@ -4,6 +4,7 @@ import { For, Show } from "solid-js";
 import { t, countryName } from "../i18n";
 import { Icon } from "./Icon";
 import type { Station } from "../radio/directory";
+import { createRadioDialTransport } from "../radio/dial-transport";
 import type { createAccountRadioFavourites } from "../radio/account-favourites";
 /** Saved stations play by UUID without searching the directory first. */
 export function RadioFavourites(props: {
@@ -11,9 +12,8 @@ export function RadioFavourites(props: {
     ReturnType<typeof createAccountRadioFavourites>,
     "error" | "stations" | "toggle"
   >;
-  play: (station: Station) => void;
+  radio: Parameters<typeof createRadioDialTransport>[1];
   onInspect?: ((station: Station) => void) | undefined;
-  busy: boolean;
   loadLogo?: ((uuid: string) => Promise<ArrayBuffer>) | undefined;
   writable: boolean;
 }) {
@@ -29,50 +29,58 @@ export function RadioFavourites(props: {
       >
         <ul class="radio-stations">
           <For each={props.favourites.stations()}>
-            {(station) => (
-              <li>
-                <button
-                  type="button"
-                  class="radio-station"
-                  disabled={props.busy}
-                  onClick={() => (props.onInspect ? props.onInspect(station) : props.play(station))}
-                  aria-label={
-                    props.onInspect
-                      ? t("Voir la radio {0}", station.name)
-                      : t("Écouter {0}", station.name)
-                  }
-                >
-                  <StationLogo uuid={station.uuid} image={station.image} load={props.loadLogo} />
-                  <span>
-                    <strong>{station.name}</strong>
-                    <small>{countryName(station.countryCode, station.country)}</small>
-                  </span>
-                </button>
-                <div class="radio-favourite-actions">
+            {(station) => {
+              const transport = createRadioDialTransport(
+                () => station,
+                props.radio,
+                () => props.radio.status() === "connecting",
+              );
+              const action = () =>
+                transport.stopping() ? t("Arrêter la radio") : t("Écouter {0}", station.name);
+              return (
+                <li>
                   <button
                     type="button"
-                    class="icon-button quiet radio-favourite"
-                    aria-pressed="true"
-                    aria-label={t("Retirer {0} des radios favorites", station.name)}
-                    disabled={!props.writable}
-                    onClick={() => void props.favourites.toggle(station)}
+                    class="radio-station"
+                    disabled={!props.onInspect && transport.disabled()}
+                    onClick={() =>
+                      props.onInspect ? props.onInspect(station) : transport.activate()
+                    }
+                    aria-label={props.onInspect ? t("Voir la radio {0}", station.name) : action()}
                   >
-                    <Icon name="heart" />
+                    <StationLogo uuid={station.uuid} image={station.image} load={props.loadLogo} />
+                    <span>
+                      <strong>{station.name}</strong>
+                      <small>{countryName(station.countryCode, station.country)}</small>
+                    </span>
                   </button>
-                  <Show when={props.onInspect}>
+                  <div class="radio-favourite-actions">
                     <button
                       type="button"
-                      class="icon-button quiet"
-                      disabled={props.busy}
-                      aria-label={t("Écouter {0}", station.name)}
-                      onClick={() => props.play(station)}
+                      class="icon-button quiet radio-favourite"
+                      aria-pressed="true"
+                      aria-label={t("Retirer {0} des radios favorites", station.name)}
+                      disabled={!props.writable}
+                      onClick={() => void props.favourites.toggle(station)}
                     >
-                      <Icon name="play" />
+                      <Icon name="heart" />
                     </button>
-                  </Show>
-                </div>
-              </li>
-            )}
+                    <Show when={props.onInspect}>
+                      <button
+                        type="button"
+                        class="icon-button quiet"
+                        classList={{ "radio-favourite-stop": transport.stopping() }}
+                        disabled={transport.disabled()}
+                        aria-label={action()}
+                        onClick={transport.activate}
+                      >
+                        <Icon name={transport.stopping() ? "stop" : "play"} />
+                      </button>
+                    </Show>
+                  </div>
+                </li>
+              );
+            }}
           </For>
         </ul>
       </Show>

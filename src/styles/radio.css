@@ -119,13 +119,18 @@
     Menlo,
     monospace;
   letter-spacing: 0.065em;
+  font-size: clamp(0.55rem, 3cqi, 0.875rem);
 }
 .radio-now-playing-viewport {
+  color: #fff;
   flex: 1;
   min-inline-size: 0;
   min-block-size: 1.45em;
   overflow: clip;
   white-space: nowrap;
+}
+.radio-ticker-music {
+  color: var(--accent);
 }
 .radio-now-playing-track {
   display: inline-flex;
@@ -140,8 +145,9 @@
   margin-inline-end: 10px;
 }
 .radio-now-playing > button.icon-button {
-  inline-size: var(--radio-title-height);
-  block-size: var(--radio-title-height);
+  inline-size: 2rem;
+  block-size: 2rem;
+  align-self: flex-start;
   flex: none;
   border: 0;
   border-radius: 50%;
@@ -210,7 +216,8 @@
   color: var(--muted);
 }
 .radio-dial {
-  --radio-title-height: 2rem;
+  --radio-title-height: min(2rem, 34%);
+  container-type: inline-size;
   position: relative;
   border: 1px solid #444b38;
   border-radius: 8px;
@@ -221,17 +228,12 @@
 .radio-tuner > .radio-dial:first-child {
   margin-block-start: 0;
 }
-.radio-dial-fixed {
-  inline-size: 100%;
-  aspect-ratio: 900 / 120;
-  min-block-size: 3.75rem;
-}
-.radio-dial-tuning {
-  position: absolute;
-  inset: var(--radio-title-height) 0 0;
-}
 .radio-dial-tuning .radio-scale {
-  block-size: 100%;
+  clip-path: inset(var(--radio-title-height) 0 0);
+}
+.radio-dial-tuning .radio-dial-input {
+  inset-block-start: var(--radio-title-height);
+  height: calc(100% - var(--radio-title-height));
 }
 .radio-scale {
   display: block;
@@ -553,6 +555,20 @@
   gap: 32px;
   margin-block: 24px;
 }
+.radio-current-track {
+  margin-block: 0 24px;
+}
+.radio-current-track :is(h2, p) {
+  margin-block: 0 6px;
+}
+.radio-detail-facts a {
+  color: var(--accent);
+  min-block-size: 24px;
+  align-content: center;
+}
+.radio-detail-facts a:hover {
+  text-decoration: underline;
+}
 .radio-detail-logo {
   aspect-ratio: 1;
   border-radius: 12px;
@@ -606,6 +622,9 @@
   margin-bottom: 12px;
 }
 
+.radio-favourite-actions .radio-favourite-stop {
+  color: var(--accent);
+}
 .radio-favourite-actions {
   display: flex;
   align-items: center;

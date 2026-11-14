@@ -1,3 +1,5 @@
+import { createEffect, on } from "solid-js";
+import type { Station } from "./directory";
 import { t } from "../i18n";
 /** Use only an explicit system region; language alone is not location evidence. */
 export function systemRadioCountry(languages: readonly string[]): string {
@@ -28,4 +30,24 @@ export function radioCountryPreference(
 /** Returning home discards station text filters but preserves the transport preference. */
 export function resetRadioCriteria(languages: readonly string[], secureOnly: boolean) {
   return { country: systemRadioCountry(languages), name: "", tag: "", secureOnly };
+}
+
+/** Follow each new audible visit once. Buffering and later manual globe browsing leave it alone. */
+export function followRadioCountry(
+  radio: { station: () => Station | undefined; status: () => string; revision: () => number },
+  select: (country: string) => void,
+) {
+  let followed: number | undefined;
+  createEffect(
+    on(
+      () => [radio.station(), radio.status(), radio.revision()] as const,
+      ([station, status, revision]) => {
+        const code = station?.countryCode;
+        if (status !== "playing" || followed === revision || !code || !/^[A-Z]{2}$/.test(code))
+          return;
+        followed = revision;
+        select(code);
+      },
+    ),
+  );
 }

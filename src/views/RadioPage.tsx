@@ -6,7 +6,7 @@ import type { Station } from "../radio/directory";
 import { RadioStationDetail } from "../components/RadioStationDetail";
 import { RadioStreamChips } from "../components/RadioStreamChips";
 import { stationsByStream, type StreamFilters } from "../radio/stream-filters";
-import { createRadioNowPlaying } from "../radio/now-playing";
+import { createRadioNowPlaying, radioTrackTitle } from "../radio/now-playing";
 import { RadioGenreChips } from "../components/RadioGenreChips";
 import { radioGenres, radiosInGenre } from "../radio/genres";
 import { loadRadioLogo } from "../radio/logo-provider";
@@ -28,6 +28,7 @@ import {
   radioCountryPreference,
   radioCountryKey,
   resetRadioCriteria,
+  followRadioCountry,
 } from "../radio/location";
 import { EmptyState } from "../components/EmptyState";
 import { RadioSearch } from "../components/RadioSearch";
@@ -158,15 +159,21 @@ export function RadioPage(props: { query: string }) {
   const displayed = () => liveStation() ?? chosen();
   const dialVisit = createMemo<string | undefined>((previous) => {
     const uuid = radio.station()?.uuid;
-    if (!isNative() || !visible() || inspected() || !uuid) return;
+    if (!isNative() || !visible() || !uuid) return;
+    const detail = inspected();
+    if (detail && detail.uuid !== uuid) return;
     const visit = `${uuid}:${radio.revision()}`;
     return radio.status() === "playing" || (radio.status() === "connecting" && previous === visit)
       ? visit
       : undefined;
   });
-  const streamTitle = createRadioNowPlaying(dialVisit, (visit) =>
+  const streamTrack = createRadioNowPlaying(dialVisit, (visit) =>
     readRadioNowPlaying(visit.split(":")[0]!),
   );
+  const streamTitle = () => {
+    const track = streamTrack();
+    return track && radioTrackTitle(track);
+  };
   const newsCountry = () => (/^[A-Z]{2}$/.test(country()) ? country() : undefined);
   const edition = createMemo(() => {
     const code = newsCountry();
@@ -278,12 +285,21 @@ export function RadioPage(props: { query: string }) {
       document.removeEventListener("visibilitychange", updateVisibility);
     });
     if (retained) return;
-    try {
-      setCountry(radioCountryPreference(localStorage, navigator.languages));
-    } catch (failure) {
-      setCountry(systemRadioCountry(navigator.languages));
-      setPreferenceError(String(failure));
+    const playingCountry = radio.status() === "playing" && radio.station()?.countryCode;
+    if (playingCountry) setCountry(playingCountry);
+    else {
+      try {
+        setCountry(radioCountryPreference(localStorage, navigator.languages));
+      } catch (failure) {
+        setCountry(systemRadioCountry(navigator.languages));
+        setPreferenceError(String(failure));
+      }
     }
+    if (hasWebServices()) void search(0, true, false);
+  });
+  followRadioCountry(radio, (code) => {
+    if (code === country()) return;
+    setCountry(code);
     if (hasWebServices()) void search(0, true, false);
   });
   return (
@@ -313,11 +329,12 @@ export function RadioPage(props: { query: string }) {
             />
             <Show when={library.session()}>
               <RadioFavourites
-                onInspect={setInspected}
+                onInspect={(station) =>
+                  setInspected(pageStations().find((row) => row.uuid === station.uuid) ?? station)
+                }
                 loadLogo={loadRadioLogo}
                 favourites={favourites}
-                play={(station) => void radio.start(station)}
-                busy={radio.status() === "connecting"}
+                radio={radio}
                 writable={writable()}
               />
             </Show>
@@ -426,7 +443,7 @@ export function RadioPage(props: { query: string }) {
                     </button>
                   </RadioStationDisplay>
                 </Show>
-                <div class="radio-dial radio-dial-fixed">
+                <div class="radio-dial">
                   <RadioDialTicker
                     track={streamTitle()}
                     country={newsCountry()}
@@ -435,13 +452,8 @@ export function RadioPage(props: { query: string }) {
                     failed={news.failed()}
                   />
                   <div class="radio-dial-tuning">
-                    <Show when={stations().length}>
-                      <svg
-                        class="radio-scale"
-                        viewBox="0 0 900 120"
-                        preserveAspectRatio="none"
-                        aria-hidden="true"
-                      >
+                    <svg class="radio-scale" viewBox="0 0 900 120" aria-hidden="true">
+                      <Show when={stations().length}>
                         <RadioWave
                           sample={(target) => tuningAudio.sample?.(target) || radio.sample(target)}
                         />
@@ -467,7 +479,9 @@ export function RadioPage(props: { query: string }) {
                           y1="21"
                           y2="88"
                         />
-                      </svg>
+                      </Show>
+                    </svg>
+                    <Show when={stations().length}>
                       <input
                         class="radio-dial-input"
                         type="range"
@@ -578,6 +592,7 @@ export function RadioPage(props: { query: string }) {
       {(station) => (
         <RadioStationDetail
           station={station()}
+          track={streamTrack()}
           presentation={
             isNative() ? (
               <RadioEditorial station={station()} services={radioEditorialServices} />

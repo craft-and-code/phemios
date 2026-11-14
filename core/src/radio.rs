@@ -8,7 +8,7 @@ mod logos;
 mod now_playing;
 mod policy;
 pub use headlines::radio_headlines_feed;
-pub use now_playing::radio_stream_title;
+pub use now_playing::{radio_current_track, radio_stream_title};
 use policy::*;
 const LIMIT: u64 = 1024 * 1024;
 

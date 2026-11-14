@@ -1,29 +1,44 @@
 import { createEffect, createSignal, onCleanup } from "solid-js";
 
+export interface RadioTrack {
+  title: string;
+  artist?: string | null;
+  album?: string | null;
+  durationSeconds?: number | null;
+  source: "icy" | "azuracast";
+}
+
+/** Preserve the stream label verbatim and combine only the separately supplied fields. */
+export function radioTrackTitle(track: RadioTrack): string {
+  return track.artist ? `${track.artist} — ${track.title}` : track.title;
+}
+
 /** Fetch only while the selected station is playing and the tuner is visible. */
 export function createRadioNowPlaying(
   station: () => string | undefined,
-  read: (uuid: string) => Promise<string | null>,
+  read: (uuid: string) => Promise<RadioTrack | null>,
 ) {
-  const [title, setTitle] = createSignal<{ visit: string; text: string }>();
+  const [title, setTitle] = createSignal<{ visit: string; track: RadioTrack }>();
   createEffect(() => {
     const uuid = station();
     setTitle(undefined);
     if (!uuid) return;
     const selected = uuid;
-    let active = true;
+    let active = true,
+      emptyReads = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     async function check() {
-      let value: string | null = null;
+      let value: RadioTrack | null = null;
       try {
         value = await read(selected);
       } catch {
         // Metadata is optional. A failed probe cannot interrupt playback.
       }
       if (!active) return;
-      const text = value?.trim();
-      setTitle(text ? { visit: selected, text } : undefined);
-      timer = setTimeout(check, text ? 20000 : 45000);
+      setTitle(value ? { visit: selected, track: value } : undefined);
+      emptyReads = value ? 0 : emptyReads + 1;
+      // A station switch can leave the preceding native probe occupying its worker briefly.
+      timer = setTimeout(check, value ? 20_000 : emptyReads <= 2 ? 5_000 : 45_000);
     }
     void check();
     onCleanup(() => {
@@ -33,6 +48,6 @@ export function createRadioNowPlaying(
   });
   return () => {
     const current = title();
-    return current && current.visit === station() ? current.text : undefined;
+    return current && current.visit === station() ? current.track : undefined;
   };
 }

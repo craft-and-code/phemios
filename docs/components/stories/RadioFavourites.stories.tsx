@@ -1,5 +1,7 @@
+import { createSignal } from "solid-js";
+import type { Station } from "../../../src/radio/directory";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { RadioFavourites } from "../../../src/components/RadioFavourites";
 import { CountryGlobe } from "../../../src/components/CountryGlobe";
 import { artists, loadCountries } from "../fixtures/countries";
@@ -17,8 +19,12 @@ const meta = {
   component: RadioFavourites,
   args: {
     favourites: { stations: () => stations, error: () => "", toggle: async () => {} },
-    play: () => {},
-    busy: false,
+    radio: {
+      station: () => undefined,
+      status: () => "idle",
+      start: async () => {},
+      stop: () => {},
+    },
     writable: true,
   },
   render: (args) => (
@@ -55,18 +61,45 @@ export const WholeColumnScroll: Story = {
 
 export const InspectActions: Story = {
   args: {
-    favourites: { stations: () => stations.slice(0, 1), error: () => "", toggle: async () => {} },
+    favourites: { stations: () => stations.slice(0, 2), error: () => "", toggle: async () => {} },
     onInspect: () => {},
   },
-  render: (args) => <RadioFavourites {...args} />,
-  play: ({ canvasElement }) => {
+  render: (args) => {
+    const [station, setStation] = createSignal<Station>();
+    return (
+      <RadioFavourites
+        {...args}
+        radio={{
+          station,
+          status: () => (station() ? "playing" : "idle"),
+          start: async (value) => {
+            setStation(value);
+          },
+          stop: () => setStation(undefined),
+        }}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    const heart = c.getByRole("button", { name: /Retirer.*favorites/ }).getBoundingClientRect();
-    const play = c.getByRole("button", { name: /Écouter/ }).getBoundingClientRect();
+    const heart = c
+      .getByRole("button", { name: "Retirer Example station 1 des radios favorites" })
+      .getBoundingClientRect();
+    const play = c
+      .getByRole("button", { name: "Écouter Example station 1" })
+      .getBoundingClientRect();
     expect(play.left - heart.right).toBe(4);
     expect(play.width).toBe(heart.width);
     expect(play.height).toBe(heart.height);
     expect(Math.abs((heart.top + heart.bottom) / 2 - (play.top + play.bottom) / 2)).toBeLessThan(1);
+    await userEvent.click(c.getByRole("button", { name: "Écouter Example station 1" }));
+    const stop = c.getByRole("button", { name: "Arrêter la radio" });
+    expect(stop).toBeEnabled();
+    expect(c.getByRole("button", { name: "Écouter Example station 2" })).toBeEnabled();
+    expect(stop.querySelector("svg")).toHaveClass("lucide-square");
+    expect(stop.getBoundingClientRect().right).toBeCloseTo(play.right);
+    await userEvent.click(stop);
+    expect(c.getByRole("button", { name: "Écouter Example station 1" })).toBeEnabled();
     canvasElement.dataset.radioFavouriteActionsChecked = "passed";
   },
 };

@@ -1,3 +1,4 @@
+import type { RadioTrack } from "../radio/now-playing";
 import { webEnabled } from "../web/runtime";
 import { aedeAvailability } from "../library/aede-availability";
 import { aedeDiagnostics } from "../library/aede-diagnostics";
@@ -306,10 +307,15 @@ export const searchRadio = (
 export const radioImage = (uuid: string) => nativeCall<ArrayBuffer>("radio_image", { uuid });
 export const radioStatistics = () => nativeCall<unknown>("radio_statistics");
 export const resolveRadio = (uuid: string) => nativeCall<unknown>("radio_resolve", { uuid });
-export async function readRadioNowPlaying(uuid: string): Promise<string | null> {
-  if (!isNative() || !(await getRuntimeInfo()).capabilities?.includes("radio_now_playing"))
-    return null;
-  return nativeCall<string | null>("radio_now_playing", { uuid });
+/** Prefer structured broadcast facts and retain compatibility with the previous native probe. */
+export async function readRadioNowPlaying(uuid: string): Promise<RadioTrack | null> {
+  if (!isNative()) return null;
+  const capabilities = (await getRuntimeInfo()).capabilities;
+  if (capabilities?.includes("radio_current_track"))
+    return nativeCall<RadioTrack | null>("radio_current_track", { uuid });
+  if (!capabilities?.includes("radio_now_playing")) return null;
+  const title = (await nativeCall<string | null>("radio_now_playing", { uuid }))?.trim();
+  return title ? { title, source: "icy" } : null;
 }
 
 /** Public RSS is read through the desktop bridge because the provider does not expose CORS. */

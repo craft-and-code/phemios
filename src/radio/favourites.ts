@@ -11,6 +11,7 @@ export function parseRetainedStation(value: unknown): Station {
     {
       stationuuid: row.uuid,
       favicon: row.image,
+      homepage: row.website,
       name: row.name,
       country: row.country,
       countrycode: row.countryCode,

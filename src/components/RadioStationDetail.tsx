@@ -1,5 +1,7 @@
 import { Show, type JSX } from "solid-js";
 import type { Station } from "../radio/directory";
+import { radioTrackTitle, type RadioTrack } from "../radio/now-playing";
+import { trackDuration } from "../library/detail-format";
 import { StationLogo } from "./StationLogo";
 import { Feedback } from "./Feedback";
 import { ActionButton } from "./ActionButton";
@@ -7,6 +9,7 @@ import { countryName, t } from "../i18n";
 /** Public directory facts stay distinct from observed stream playback. */
 export function RadioStationDetail(props: {
   station: Station;
+  track?: RadioTrack | undefined;
   presentation?: JSX.Element;
   loadLogo: (uuid: string) => Promise<ArrayBuffer>;
   onBack: () => void;
@@ -49,6 +52,16 @@ export function RadioStationDetail(props: {
                 <Show when={props.station.bitrate}>{props.station.bitrate} kbit/s</Show>
               </p>
             </Show>
+            <Show when={props.station.website}>
+              {(website) => (
+                <p class="album-edition-line">
+                  <span>{t("Site Internet")}</span>
+                  <a href={website()} target="_blank" rel="noopener noreferrer">
+                    {new URL(website()).hostname}
+                  </a>
+                </p>
+              )}
+            </Show>
           </div>
           <div class="settings-actions">
             <ActionButton icon="play" busy={props.busy ?? false} onClick={props.onPlay}>
@@ -63,6 +76,28 @@ export function RadioStationDetail(props: {
           </div>
         </div>
       </div>
+      <Show when={props.track}>
+        {(track) => {
+          const facts = () => {
+            const { album, durationSeconds } = track();
+            return [album, durationSeconds && trackDuration(durationSeconds * 1000)]
+              .filter(Boolean)
+              .join(" · ");
+          };
+          return (
+            <section class="radio-current-track">
+              <h2>{t("À l’antenne")}</h2>
+              <p>
+                <strong>{radioTrackTitle(track())}</strong>
+              </p>
+              <Show when={facts()}>{(value) => <p class="muted">{value()}</p>}</Show>
+              <p class="muted">
+                {t("Source :")} {track().source === "azuracast" ? "AzuraCast" : "ICY"}
+              </p>
+            </section>
+          );
+        }}
+      </Show>
       {props.presentation}
       <Feedback error persistent message={props.error ?? ""} />
       <p class="muted">

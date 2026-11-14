@@ -242,7 +242,9 @@ it("edits music and radio snapshots atomically only on capable engines", async (
       .mockResolvedValueOnce({ capabilities: ["manual_collection_radios_v1"] })
       .mockResolvedValueOnce(manual);
     const references = ["track:@phemios/local/one"];
-    await editCollectionContent(manual, action, references, "local", owner, () => true, [station]);
+    await editCollectionContent(manual, action, references, "local", owner, () => true, [
+      { ...station, website: "https://radio.example.org/" },
+    ]);
     expect(requestAede).toHaveBeenLastCalledWith(
       "/api/me/v1/collection",
       { id: manual.id },

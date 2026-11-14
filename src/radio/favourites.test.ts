@@ -17,10 +17,15 @@ it("restores stations without resolving a stream and removes only the selected f
     },
   };
   const fav = createRadioFavourites(storage);
-  fav.toggle({ ...selected, url: "https://do-not-store.test", token: "secret" } as typeof selected);
+  const withWebsite = { ...selected, website: "https://radio.example.org/" };
+  fav.toggle({
+    ...withWebsite,
+    url: "https://do-not-store.test",
+    token: "secret",
+  } as typeof selected);
   expect(raw).not.toContain("do-not-store");
   expect(raw).not.toContain("secret");
-  expect(readRadioFavourites(storage)).toEqual([selected]);
+  expect(readRadioFavourites(storage)).toEqual([withWebsite]);
   const restored = createRadioFavourites(storage);
   expect(restored.has(selected.uuid)).toBe(true);
   restored.toggle(selected);

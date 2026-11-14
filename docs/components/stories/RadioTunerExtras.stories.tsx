@@ -109,7 +109,7 @@ export const Narrow: Story = {
         >
           Titre très court sans actualités
         </button>
-        <div class="radio-dial radio-dial-fixed">
+        <div class="radio-dial">
           <RadioDialTicker
             track={title()}
             country={country()}
@@ -118,12 +118,7 @@ export const Narrow: Story = {
             failed={false}
           />
           <div class="radio-dial-tuning">
-            <svg
-              class="radio-scale"
-              viewBox="0 0 900 120"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
+            <svg class="radio-scale" viewBox="0 0 900 120" aria-hidden="true">
               {stations.map((_, i) => (
                 <line x1={20 + i * 215} x2={20 + i * 215} y1="25" y2="90" />
               ))}
@@ -159,7 +154,8 @@ export const Narrow: Story = {
       "dashed",
     );
     const dial = canvasElement.querySelector(".radio-dial")!;
-    const height = dial.getBoundingClientRect().height;
+    const { width, height } = dial.getBoundingClientRect();
+    expect(height).toBeCloseTo(2 + ((width - 2) * 120) / 900, 1);
     const tuner = dial.closest(".radio-tuner")!;
     expect(dial.getBoundingClientRect().right).toBeLessThan(tuner.getBoundingClientRect().right);
     const ratesTop = rateGroup.getBoundingClientRect().top;
@@ -169,14 +165,35 @@ export const Narrow: Story = {
     };
     const ticker = dial.querySelector<HTMLDivElement>(".radio-now-playing")!;
     const viewport = ticker.querySelector<HTMLDivElement>(".radio-now-playing-viewport")!;
-    const line = () => viewport.querySelector("span:not([aria-hidden])")?.textContent ?? "";
+    const original = () => viewport.querySelector(".radio-now-playing-track > span")!;
+    const line = () => original().textContent ?? "";
+    const copies = () => viewport.querySelectorAll(".radio-now-playing-track > span + span");
     expect(line()).toMatch(/^Actualités · France/);
     expect(line()).toContain("Un nouveau festival — Le Journal");
     expect(line()).toContain("Un train de nuit — Le Quotidien");
     expect(line()).not.toContain("Une quatrième actualité");
     await userEvent.click(canvas.getByRole("button", { name: "Titre court" }));
-    expect(line()).toMatch(/^Les Heures Bleues — Minuit +• +Actualités · France/);
-    expect(line()).toContain("Le Journal");
+    expect(line().split("  •  ")).toEqual([
+      "Les Heures Bleues — Minuit",
+      "Actualités · France",
+      "Un nouveau festival — Le Journal",
+      "Les Heures Bleues — Minuit",
+      "Réouverture du musée — La Gazette",
+      "Les Heures Bleues — Minuit",
+      "Un train de nuit — Le Quotidien",
+    ]);
+    const accent = [...original().querySelectorAll(".radio-ticker-music")];
+    expect(accent.map((part) => part.textContent)).toEqual(
+      Array(3).fill("Les Heures Bleues — Minuit"),
+    );
+    expect(getComputedStyle(accent[0]!).color).toBe("rgb(216, 243, 106)");
+    expect(getComputedStyle(original().querySelector("span:not(.radio-ticker-music)")!).color).toBe(
+      "rgb(255, 255, 255)",
+    );
+    expect(original()).toHaveAttribute("aria-hidden", "true");
+    expect(
+      viewport.querySelector(".sr-only")?.textContent?.split("Les Heures Bleues — Minuit"),
+    ).toHaveLength(2);
     expect(dial.querySelectorAll(".radio-now-playing")).toHaveLength(1);
     stable();
     expect(ticker.getBoundingClientRect().width).toBeCloseTo(
@@ -187,11 +204,16 @@ export const Narrow: Story = {
     );
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
       await waitFor(() => {
-        expect(viewport.querySelector('[aria-hidden="true"]')).toBeInTheDocument();
+        expect(copies()[0]).toHaveAttribute("aria-hidden", "true");
+        const track = original().parentElement!;
+        const distance = parseFloat(track.style.getPropertyValue("--radio-title-distance"));
+        const first = original().getBoundingClientRect();
+        const next = copies()[0]!.getBoundingClientRect();
+        expect(-distance).toBeCloseTo(next.left - first.left, 1);
         expect(viewport.getAnimations({ subtree: true })).toHaveLength(1);
       });
-      const first = viewport.querySelector("span:not([aria-hidden])")!;
-      const copy = viewport.querySelector('[aria-hidden="true"]')!;
+      const first = original();
+      const copy = copies()[0]!;
       const animation = viewport.getAnimations({ subtree: true })[0]!;
       const duration = Number(animation.effect!.getComputedTiming().duration);
       animation.pause();
@@ -213,16 +235,17 @@ export const Narrow: Story = {
       expect(getComputedStyle(pause).borderTopWidth).toBe("0px");
       expect(pause.getBoundingClientRect().width).toBeGreaterThanOrEqual(24);
       expect(pause.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
+      expect(pause.getBoundingClientRect().bottom).toBeLessThanOrEqual(dialBounds.bottom);
       await userEvent.click(pause);
       expect(pause).toHaveAttribute("aria-pressed", "true");
       expect(viewport.getAnimations({ subtree: true })).toHaveLength(0);
-      expect(viewport.querySelector('[aria-hidden="true"]')).toBeNull();
+      expect(copies()).toHaveLength(0);
       expect(viewport).toHaveAttribute("tabindex", "0");
       stable();
       await userEvent.click(pause);
     } else {
       expect(viewport.getAnimations({ subtree: true })).toHaveLength(0);
-      expect(viewport.querySelector('[aria-hidden="true"]')).toBeNull();
+      expect(copies()).toHaveLength(0);
     }
     await userEvent.click(canvas.getByRole("button", { name: "Titre long" }));
     expect(line()).toMatch(/^Les Heures Bleues — Un titre très long/);
@@ -230,6 +253,8 @@ export const Narrow: Story = {
     stable();
     await userEvent.click(canvas.getByRole("button", { name: "Retirer le titre" }));
     expect(line()).toMatch(/^Actualités · France/);
+    expect(line()).not.toContain("Les Heures Bleues");
+    expect(original().querySelector(".radio-ticker-music")).toBeNull();
     stable();
     await userEvent.click(canvas.getByRole("button", { name: "Titre court" }));
     await userEvent.click(canvas.getByRole("button", { name: "Choisir le Royaume-Uni" }));
@@ -250,9 +275,9 @@ export const Narrow: Story = {
     expect(line()).toBe("FM");
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
       await waitFor(() => {
-        const copies = viewport.querySelectorAll('[aria-hidden="true"]');
-        expect(copies.length).toBeGreaterThan(1);
-        expect(copies[copies.length - 1]!.getBoundingClientRect().right).toBeGreaterThan(
+        const repeated = copies();
+        expect(repeated.length).toBeGreaterThan(1);
+        expect(repeated[repeated.length - 1]!.getBoundingClientRect().right).toBeGreaterThan(
           viewport.getBoundingClientRect().right,
         );
       });

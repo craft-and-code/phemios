@@ -20,8 +20,16 @@ export const Station: Story = {
             country: "France",
             countryCode: "FR",
             tags: "rock, metal",
+            website: "https://radio.example.org/programmes",
             codec: "FLAC",
             bitrate: 1411,
+          }}
+          track={{
+            title: "Morning Song",
+            artist: "Example Artist",
+            album: "First Album",
+            durationSeconds: 210,
+            source: "azuracast",
           }}
           loadLogo={() => stationLogoBytes()}
           favourite={false}
@@ -49,6 +57,14 @@ export const Station: Story = {
     expect(actions.getBoundingClientRect().top).toBeGreaterThan(
       facts.getBoundingClientRect().bottom,
     );
+    const website = c.getByRole("link", { name: "radio.example.org" });
+    expect(website).toHaveAttribute("href", "https://radio.example.org/programmes");
+    expect(website).toHaveAttribute("target", "_blank");
+    expect(getComputedStyle(website, "::after").maskImage).not.toBe("none");
+    const broadcast = c.getByRole("heading", { name: "À l’antenne" }).parentElement!;
+    expect(within(broadcast).getByText("Example Artist — Morning Song")).toBeVisible();
+    expect(within(broadcast).getByText("First Album · 3:30")).toBeVisible();
+    expect(within(broadcast).getByText("Source : AzuraCast")).toBeVisible();
     expect(c.getByTestId("plays")).toHaveTextContent("0");
     await userEvent.click(c.getByRole("button", { name: "Ajouter à la liste de lecture" }));
     expect(c.getByTestId("added")).toHaveTextContent("1");
@@ -89,6 +105,8 @@ export const FailedPlayback: Story = {
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
+    expect(c.queryByText("Site Internet")).toBeNull();
+    expect(c.queryByRole("heading", { name: "À l’antenne" })).toBeNull();
     await userEvent.click(c.getByRole("button", { name: "Écouter" }));
     expect(c.getByRole("alert")).toHaveTextContent("Le flux de la radio est indisponible.");
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);

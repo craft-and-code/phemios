@@ -3,6 +3,7 @@ import { publicMediaAddress } from "../platform/public-media-address";
 export interface Station {
   uuid: string;
   image?: string;
+  website?: string;
   name: string;
   country: string;
   countryCode?: string;
@@ -34,11 +35,12 @@ export function parseStations(value: unknown) {
       row.bitrate < 0
     )
       throw new Error(t("Station radio invalide."));
+    const image = publicMediaAddress(row.favicon, 2048);
+    const website = publicMediaAddress(row.homepage, 2048);
     return {
       uuid,
-      ...(publicMediaAddress(row.favicon, 2048)
-        ? { image: publicMediaAddress(row.favicon, 2048)!.href }
-        : {}),
+      ...(image ? { image: image.href } : {}),
+      ...(website && !website.port ? { website: website.href } : {}),
       name: text("name"),
       ...(typeof row.countrycode === "string" && /^[A-Z]{2}$/.test(row.countrycode)
         ? { countryCode: row.countrycode }

@@ -4,7 +4,7 @@ import type { SourceId } from "../library/sources";
 import { browserRadioMedia } from "./browser-media";
 export { browserRadioMedia } from "./browser-media";
 import { t } from "../i18n";
-import { createSignal, onCleanup } from "solid-js";
+import { batch, createSignal, onCleanup } from "solid-js";
 import { parseResolved, type Station } from "./directory";
 export interface RadioMedia {
   /** Prepare a silent optional measurement context while explicit user activation is available. */
@@ -75,11 +75,13 @@ export function createRadioPlayback(
   function stop() {
     queuedVisit = undefined;
     sleepLevel = 1;
-    setRevision((value) => value + 1);
     release();
-    setStation(undefined);
-    setStatus("idle");
-    setError("");
+    batch(() => {
+      setRevision((value) => value + 1);
+      setStation(undefined);
+      setStatus("idle");
+      setError("");
+    });
   }
   const sleepGain = (factor: number) => {
     sleepLevel = Math.max(0, Math.min(1, factor));
@@ -88,24 +90,28 @@ export function createRadioPlayback(
   function pause() {
     sleepLevel = 1;
     if (!station()) return;
-    setRevision((value) => value + 1);
     release();
-    setStatus("paused");
+    batch(() => {
+      setRevision((value) => value + 1);
+      setStatus("paused");
+    });
   }
   async function start(selected: Station, visit?: QueuedVisit, fadeIn = false) {
     if (!alive || (visit && !visit.current())) return;
     queuedVisit = visit;
     sleepLevel = 1;
     wakeLevel = fadeIn ? 0 : 1;
-    setRevision((value) => value + 1);
     const inheritVolume = status() === "idle" || volumeRevision === 0 || inheritingVolume,
       volumeTicket = volumeRevision;
     inheritingVolume = inheritVolume && !!initialVolume;
     release();
     const held = epoch;
-    setStation(selected);
-    setStatus("connecting");
-    setError("");
+    batch(() => {
+      setRevision((value) => value + 1);
+      setStation(selected);
+      setStatus("connecting");
+      setError("");
+    });
     try {
       const admit = typeof authorize === "function" ? authorize : authorize?.capture(visit?.source);
       const audio = createMedia();
