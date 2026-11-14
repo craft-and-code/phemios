@@ -13,7 +13,8 @@ const hit = (source: string) => ({
 });
 function Scene() {
   const [kind, setKind] = createSignal<GlobalKind | "all">("all"),
-    [plays, setPlays] = createSignal("");
+    [plays, setPlays] = createSignal(""),
+    [publication, setPublication] = createSignal(false);
   const data = createMemo<GlobalReply>(() => ({
     errors: [],
     sources: [
@@ -25,6 +26,7 @@ function Scene() {
               ...hit("local"),
               reference: `artist:@phemios/local/horizons-${n}`,
               title: n ? `Les horizons ${n}` : "Les horizons",
+              detail: publication() ? "France · Discographie" : "France",
             })),
             total: 60,
             offset: 0,
@@ -47,27 +49,34 @@ function Scene() {
   }));
   return (
     <section class="global-search-page">
-      <GlobalSearchResults
-        reply={data()}
-        kind={kind()}
-        busy={false}
-        onKind={setKind}
-        onPage={() => {}}
-        artwork={(_, item) => (
-          <div class="artwork">
-            <span>{item.title}</span>
-          </div>
-        )}
-        actions={(_, item) => (
-          <CoverPlayView
-            title={item.title}
-            reference={item.reference!}
-            onPlay={async () => {
-              setPlays(item.reference!);
-            }}
-          />
-        )}
-      />
+      <button onClick={() => setPublication(true)}>Simuler une actualisation</button>
+      <div
+        id="story-search-viewport"
+        tabindex="0"
+        style={{ "overflow-y": "auto", height: "420px" }}
+      >
+        <GlobalSearchResults
+          reply={data()}
+          kind={kind()}
+          busy={false}
+          onKind={setKind}
+          onPage={() => {}}
+          artwork={(_, item) => (
+            <div class="artwork">
+              <span>{item.title}</span>
+            </div>
+          )}
+          actions={(_, item) => (
+            <CoverPlayView
+              title={item.title}
+              reference={item.reference!}
+              onPlay={async () => {
+                setPlays(item.reference!);
+              }}
+            />
+          )}
+        />
+      </div>
       <output aria-label="Played">{plays()}</output>
     </section>
   );
@@ -90,6 +99,16 @@ export const Sources: Story = {
     expect(c.getByLabelText("Played")).toHaveTextContent("artist:@phemios/server/horizons");
     await userEvent.click(c.getByRole("button", { name: t("Voir tous les résultats") }));
     expect(c.getByRole("heading", { name: t("Artistes") })).toBeVisible();
+    const viewport = canvasElement.querySelector<HTMLElement>("#story-search-viewport")!;
+    const row = c.getAllByRole("link", { name: "Les horizons 20" })[0]!;
+    row.focus();
+    const before = viewport.scrollTop;
+    expect(before).toBeGreaterThan(100);
+    c.getByRole("button", { name: "Simuler une actualisation" }).click();
+    expect(c.getAllByRole("link", { name: "Les horizons 20" })[0]).toBe(row);
+    expect(document.activeElement).toBe(row);
+    expect(viewport.scrollTop).toBe(before);
+    expect(c.getAllByText("France · Discographie")[0]).toBeVisible();
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
     canvasElement.dataset.globalResultsChecked = "passed";
   },

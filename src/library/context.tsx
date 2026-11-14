@@ -146,6 +146,8 @@ interface Library {
     certificate?: number[],
   ) => Promise<void>;
   sync: (source?: SourceId, signal?: AbortSignal) => Promise<void>;
+  /** Last confirmed catalogue publication for the current login, in milliseconds. */
+  lastSynchronizedAt: (source: SourceId) => number | undefined;
   disconnect: () => Promise<void>;
   image: (reference: string, kind: string) => string | undefined;
   imageError: (reference: string, kind: string) => string | undefined;
@@ -278,17 +280,14 @@ export function LibraryProvider(props: ParentProps) {
         : [];
     }),
   );
-  const advancedSearch = createRetainedSearch(
-    () =>
-      parental.viewScope() +
-      JSON.stringify(
-        trackSources().map((row) => [
-          row.source,
-          row.identity,
-          row.scannedAt,
-          (row.source === "local" ? localSession() : serverSession())?.nativeSession,
-        ]),
-      ),
+  const advancedSearch = createRetainedSearch(parental.viewScope, () =>
+    JSON.stringify(
+      trackSources().map((row) => [
+        row.source,
+        row.scannedAt,
+        admittedSnapshot(row.source)?.catalogueOnDemand?.revision,
+      ]),
+    ),
   );
   const globalSearch = createGlobalSearchCache(advancedSearch.scope);
   if (typeof window !== "undefined") {
@@ -832,6 +831,13 @@ export function LibraryProvider(props: ParentProps) {
       }
   });
   onCleanup(annotationsLoader.dispose);
+  const [lastSync, setLastSync] = createSignal<
+    Partial<Record<SourceId, { session: AccountSession; at: number }>>
+  >({});
+  function lastSynchronizedAt(owner: SourceId) {
+    const saved = lastSync()[owner];
+    return saved && saved.session === sessionAt(owner) ? saved.at : undefined;
+  }
   let synchronizing = false;
   let synchronizationDone: Promise<void> = Promise.resolve();
   async function sync(owner: SourceId = source(), signal?: AbortSignal) {
@@ -849,6 +855,7 @@ export function LibraryProvider(props: ParentProps) {
     signal?: AbortSignal,
   ): Promise<boolean> {
     if (!bootstrap.active() || busy() || synchronizing) return false;
+    const account = sessionAt(owner);
     synchronizing = true;
     let complete = () => {};
     synchronizationDone = new Promise<void>((resolve) => {
@@ -897,7 +904,11 @@ export function LibraryProvider(props: ParentProps) {
       // Public artwork must not wait for private annotations or strand the other source on logout.
       void warmCovers();
       await annotationsLoader.load(owner);
-      return current() && policyEpochs[owner] === policyEpoch && parental.available(owner);
+      if (!current() || policyEpochs[owner] !== policyEpoch || !parental.available(owner))
+        return false;
+      if (account && sessionAt(owner) === account)
+        setLastSync((previous) => ({ ...previous, [owner]: { session: account, at: Date.now() } }));
+      return true;
     } catch (failure) {
       if (current())
         setError(failure instanceof Error ? failure.message : t("Synchronisation impossible."));
@@ -1156,6 +1167,7 @@ export function LibraryProvider(props: ParentProps) {
     clearServerCache,
     connect,
     sync,
+    lastSynchronizedAt,
     disconnect,
     image: (ref, kind) =>
       admittedSnapshot(referenceSource(ref)) ? images[key(ref, kind)] : undefined,

@@ -25,6 +25,7 @@ import { requestAede } from "../platform/desktop";
 import { publicCatalogSources, cachedTrackPage } from "../library/offline-catalog";
 import { combinedTrackReader } from "../library/combined-tracks";
 import { sourceLabel } from "../library/sources";
+import { createKeyedRows } from "../library/keyed-rows";
 import { TrackResults } from "../components/TrackResults";
 /** All catalog placements, including albumless tracks, use bounded server search pages. */
 export function TracksPage(props: {
@@ -160,11 +161,30 @@ export function TracksPage(props: {
       cached: [...cached],
     });
   });
+  const selection = createMemo(() =>
+    JSON.stringify([
+      library.parental.viewScope(),
+      trackCollectionExpression({ ...props.filters, query: props.query }, props.reverse),
+      sources().map(({ source, snapshot, online, identity }) => [
+        source,
+        online ? identity : [snapshot?.server, snapshot?.accountId],
+      ]),
+      offset(),
+      props.size,
+    ]),
+  );
+  const window = createMemo(() => ({ selection: selection(), owner: refreshIdentity() }));
   const read = createDiagnosticRead(
-    () => (reader() ? { read: reader()!, offset: offset(), size: props.size } : false),
+    () =>
+      reader() ? { read: reader()!, offset: offset(), size: props.size, window: window() } : false,
     (key, admission) => key.read(key.offset, key.size, admission.current),
+    { retainWithin: (key) => key.window, retainOnError: true },
   );
   const page = read.current;
+  const rows = createKeyedRows(
+    () => page()?.items ?? [],
+    (track) => track.reference,
+  );
   const histogram = createMemo(() => {
     const years = new Map<number, number>(),
       letters = new Map<number, number>();
@@ -252,7 +272,7 @@ export function TracksPage(props: {
         <Show when={read.loading() && !page()}>
           <PageLoader inline label={t("Chargement des pistes…")} />
         </Show>
-        <Show when={!read.error() && page()}>
+        <Show when={page()}>
           {(value) => (
             <>
               <For each={value().unavailable}>
@@ -286,36 +306,37 @@ export function TracksPage(props: {
                 <EmptyState icon="list">{t("Aucune piste dans cette recherche.")}</EmptyState>
               </Show>
               <ol class="track-list">
-                <For each={value().items}>
-                  {(track, index) => (
-                    <>
+                <For each={rows.keys()}>
+                  {(reference, index) => {
+                    const track = rows.row(reference);
+                    return (
                       <TrackResults
-                        track={track}
+                        track={track()}
                         number={offset() + index() + 1}
                         origin
-                        onPlay={() => void library.player.startReference(track.reference)}
+                        onPlay={() => void library.player.startReference(reference)}
                         context={
                           <>
-                            <Show when={track.release} fallback={t("Sans album")}>
+                            <Show when={track().release} fallback={t("Sans album")}>
                               {(reference) => (
                                 <a href={`#/album/${encodeURIComponent(reference())}`}>
-                                  {track.album_title}
+                                  {track().album_title}
                                 </a>
                               )}
                             </Show>
-                            <Show when={track.disc_no}>
+                            <Show when={track().disc_no}>
                               {" "}
-                              {t("· CD")} {track.disc_no}
+                              {t("· CD")} {track().disc_no}
                             </Show>
-                            <Show when={track.track_no}>
+                            <Show when={track().track_no}>
                               {" "}
-                              {t("· Piste")} {track.track_no}
+                              {t("· Piste")} {track().track_no}
                             </Show>
                           </>
                         }
                       />
-                    </>
-                  )}
+                    );
+                  }}
                 </For>
               </ol>
             </>

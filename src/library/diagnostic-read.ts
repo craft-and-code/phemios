@@ -8,9 +8,16 @@ export interface ReadAdmission {
 export function createDiagnosticRead<Scope extends object, Value>(
   scope: () => Scope | false,
   request: (scope: Scope, admission: ReadAdmission) => Promise<Value>,
-  options?: { retainOnError?: boolean },
+  options?: {
+    retainOnError?: boolean;
+    /** A stable identity for the displayed page, excluding the publication being fetched. */
+    retainWithin?: (scope: Scope) => unknown;
+  },
 ) {
   const heldScope = createMemo(scope);
+  const sameWindow = (previous: Scope, next: Scope) =>
+    previous === next ||
+    (!!options?.retainWithin && options.retainWithin(previous) === options.retainWithin(next));
   type Answer = { scope: Scope; data: Value | undefined; error: string };
   const [confirmed, setConfirmed] = createSignal<Answer>();
   const [active, setActive] = createSignal<{ scope: Scope; ticket: number }>();
@@ -30,13 +37,17 @@ export function createDiagnosticRead<Scope extends object, Value>(
       const data = await request(held, { current });
       if (current()) setConfirmed({ scope: held, data, error: "" });
     } catch (failure) {
-      if (current())
+      if (current()) {
+        const previous = confirmed();
         setConfirmed({
           scope: held,
           data:
-            options?.retainOnError && confirmed()?.scope === held ? confirmed()?.data : undefined,
+            options?.retainOnError && previous && sameWindow(previous.scope, held)
+              ? previous.data
+              : undefined,
           error: failure instanceof Error ? failure.message : String(failure),
         });
+      }
     } finally {
       if (!disposed && active()?.ticket === ticket) setActive(undefined);
     }
@@ -44,17 +55,21 @@ export function createDiagnosticRead<Scope extends object, Value>(
   const admitted = createMemo(() => {
     const held = heldScope(),
       row = confirmed();
-    return !disposed && held && row?.scope === held ? row : undefined;
+    return !disposed && held && row && sameWindow(row.scope, held) ? row : undefined;
   });
   const retry = () => {
     if (!disposed && !answer.loading && heldScope()) return refetch();
   };
-  retryAedeReadOnRecovery(() => (recoveryAllowed ? admitted()?.error : undefined), retry);
+  const currentError = () => {
+    const row = admitted();
+    return row?.scope === heldScope() ? (row?.error ?? "") : "";
+  };
+  retryAedeReadOnRecovery(() => (recoveryAllowed ? currentError() : undefined), retry);
   return {
     current: () => admitted()?.data,
     loading: () => !disposed && !!heldScope() && active()?.scope === heldScope(),
     pending: () => !disposed && !!heldScope() && answer.loading,
-    error: () => admitted()?.error ?? "",
+    error: currentError,
     cancel() {
       recoveryAllowed = false;
       setActive(undefined);

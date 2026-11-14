@@ -1,3 +1,4 @@
+import { createKeyedRows } from "../library/keyed-rows";
 import { createCatalogueFacets } from "../library/catalogue-facets";
 import { Pagination } from "../components/Pagination";
 import { PageLoader } from "../components/PageLoader";
@@ -192,6 +193,7 @@ export function LibraryPage(props: LibraryPageProps) {
       (a, b) => compare(a.sortName || a.name, b.sortName || b.name) || compare(a.name, b.name),
     );
   });
+  const artistRows = createKeyedRows(artists, (artist) => artist.reference);
   const catalogueAlbums = createMemo(() => catalogAlbumsForView(baseAlbums(), props.section));
   const albums = createMemo(() => {
     const matched = filterAlbums(
@@ -311,7 +313,7 @@ export function LibraryPage(props: LibraryPageProps) {
           <Feedback error persistent message={listening.error()} />
           <Feedback error persistent message={deferred().current()?.error || deferred().error()} />
           <Feedback error persistent message={facets.current()?.error || facets.error()} />
-          <Show when={deferred().active() && deferred().loading()}>
+          <Show when={deferred().active() && deferred().loading() && !deferred().current()}>
             <PageLoader />
           </Show>
           <Show
@@ -391,30 +393,33 @@ export function LibraryPage(props: LibraryPageProps) {
               when={props.section === "artists"}
               fallback={
                 <ul class="artist-grid">
-                  <For each={artists()}>
-                    {(artist) => {
-                      const releases = index().albumsByArtist.get(artist.reference) ?? [];
-                      const selection = artistCardSelection(artist, releases),
-                        cover = selection.cover;
+                  <For each={artistRows.keys()}>
+                    {(reference) => {
+                      const artist = artistRows.row(reference);
+                      const releases = createMemo(
+                        () => index().albumsByArtist.get(reference) ?? [],
+                      );
+                      const selection = createMemo(() => artistCardSelection(artist(), releases()));
+                      const coverImage = () => {
+                        const cover = artist().coverRelease;
+                        return cover ? library.image(cover, "cover") : undefined;
+                      };
                       return (
                         <li>
                           <div class="artist-card">
                             <div class="artist-cover">
                               <a
                                 class="artist-cover-link"
-                                href={`#/artist/${encodeURIComponent(artist.reference)}`}
+                                href={`#/artist/${encodeURIComponent(reference)}`}
                               >
                                 <Show
-                                  when={library.image(artist.reference, "portrait")}
+                                  when={library.image(reference, "portrait")}
                                   fallback={
                                     <Show
-                                      when={cover}
+                                      when={selection().cover}
                                       fallback={
                                         <Show
-                                          when={
-                                            artist.coverRelease &&
-                                            library.image(artist.coverRelease, "cover")
-                                          }
+                                          when={coverImage()}
                                           fallback={
                                             <div
                                               class="artwork missing-art"
@@ -428,7 +433,7 @@ export function LibraryPage(props: LibraryPageProps) {
                                             <div class="artwork real-art">
                                               <img
                                                 src={url()}
-                                                alt={t("Pochette : {0}", artist.name)}
+                                                alt={t("Pochette : {0}", artist().name)}
                                               />
                                             </div>
                                           )}
@@ -441,30 +446,34 @@ export function LibraryPage(props: LibraryPageProps) {
                                 >
                                   {(url) => (
                                     <div class="artwork real-art">
-                                      <img src={url()} alt={t("Portrait de {0}", artist.name)} />
+                                      <img src={url()} alt={t("Portrait de {0}", artist().name)} />
                                     </div>
                                   )}
                                 </Show>
                               </a>
-                              <CoverPlay reference={selection.reference} title={selection.title} />
+                              <CoverPlay
+                                reference={selection().reference}
+                                title={selection().title}
+                              />
                             </div>
                             <a
                               class="artist-card-link"
-                              href={`#/artist/${encodeURIComponent(artist.reference)}`}
+                              href={`#/artist/${encodeURIComponent(reference)}`}
                             >
                               <div>
                                 <h2>
-                                  {artist.name} <SourceBadge reference={artist.reference} />
+                                  {artist().name} <SourceBadge reference={reference} />
                                 </h2>
                                 <p>
-                                  {artist.genre} · {countryName(artist.countryCode, artist.country)}
+                                  {artist().genre} ·{" "}
+                                  {countryName(artist().countryCode, artist().country)}
                                 </p>
                                 <small>
                                   <AlbumCount
                                     value={
-                                      deferredArtists.active() && !cachedOnly(artist.reference)
-                                        ? (artist.releaseRefs?.length ?? 0)
-                                        : releases.length
+                                      deferredArtists.active() && !cachedOnly(reference)
+                                        ? (artist().releaseRefs?.length ?? 0)
+                                        : releases().length
                                     }
                                   />
                                 </small>
@@ -473,8 +482,8 @@ export function LibraryPage(props: LibraryPageProps) {
                             <CoverPlay
                               class="artist-list-play"
                               append
-                              reference={selection.reference}
-                              title={selection.title}
+                              reference={selection().reference}
+                              title={selection().title}
                             />
                           </div>
                         </li>

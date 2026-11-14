@@ -6,8 +6,11 @@ import { blankSearch } from "./advanced-search";
 import { combinedTrackReader } from "./combined-tracks";
 export type SearchResult = Awaited<ReturnType<ReturnType<typeof combinedTrackReader>>>;
 /** One account/session-scoped search survives route disposal; no result enters disk/public cache. */
-export function createRetainedSearch(scope: () => string) {
+export function createRetainedSearch(scope: () => string, publication?: () => string) {
   const identity = createMemo(scope);
+  const generation = createMemo(() =>
+    publication ? JSON.stringify([identity(), publication()]) : identity(),
+  );
   const [criteria, setCriteria] = createSignal(blankSearch());
   const [collection, setCollection] = createSignal<{
     target: CollectionSearchTarget;
@@ -85,7 +88,7 @@ export function createRetainedSearch(scope: () => string) {
       });
     },
     cached(expression: string, at: number) {
-      return stored?.scope === identity() &&
+      return stored?.scope === generation() &&
         stored.expression === expression &&
         stored.offset === at
         ? stored.result
@@ -99,13 +102,13 @@ export function createRetainedSearch(scope: () => string) {
       request = submitted(),
     ) {
       if (
-        held === identity() &&
+        held === generation() &&
         request === submitted() &&
         submitted()?.expression === expression &&
         offset() === at
       )
         stored = { scope: held, expression, offset: at, result };
     },
-    scope: identity,
+    scope: generation,
   };
 }

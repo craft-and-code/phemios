@@ -336,3 +336,34 @@ it("retains a confirmed integrity report during a failed refresh for the same ow
     dispose();
   }
 });
+
+it("keeps the current page through a catalogue publication and clears it when the window changes", async () => {
+  const refresh = deferred();
+  const [scope, setScope] = createSignal({ window: "account:tracks:50", revision: 1 });
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce("page 2")
+    .mockReturnValueOnce(refresh.promise)
+    .mockResolvedValueOnce("another page");
+  let dispose!: () => void;
+  const read = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createDiagnosticRead(scope, request, { retainWithin: (key) => key.window });
+  });
+  try {
+    await settle();
+    expect(read.current()).toBe("page 2");
+    setScope({ ...scope(), revision: 2 });
+    expect(read.loading()).toBe(true);
+    expect(read.current()).toBe("page 2");
+    refresh.resolve("page 2 updated");
+    await settle();
+    expect(read.current()).toBe("page 2 updated");
+    setScope({ window: "another account:tracks:50", revision: 2 });
+    expect(read.current()).toBeUndefined();
+    await settle();
+    expect(read.current()).toBe("another page");
+  } finally {
+    dispose();
+  }
+});

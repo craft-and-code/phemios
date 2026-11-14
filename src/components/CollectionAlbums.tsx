@@ -33,6 +33,7 @@ export function CollectionAlbums(props: {
           session,
           source: library.source(),
           albums: library.albums(),
+          policy: library.parental.viewScope(),
         }
       : false;
   });

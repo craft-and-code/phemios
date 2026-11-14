@@ -1,4 +1,4 @@
-import { createMemo, createSignal } from "solid-js";
+import { createEffect, createMemo, createSignal } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "./context";
 import { createDiagnosticRead } from "./diagnostic-read";
@@ -32,7 +32,7 @@ export function catalogueFilters(filters: Filters, reverse: boolean, now?: numbe
   };
 }
 
-/** A view retains only its current window, scoped to exact source, account and publication. */
+/** A view retains only its current window, scoped to the exact query, source and login across publications. */
 export function createDemandCatalogue<K extends Kind>(
   kind: K,
   options: () =>
@@ -50,12 +50,45 @@ export function createDemandCatalogue<K extends Kind>(
     });
     return sources.length ? { ...input, sources } : false;
   });
-  const [paging, setPaging] = createSignal<{ scope: ReturnType<typeof scope>; offset: number }>();
-  const offset = () => (paging()?.scope === scope() ? paging()!.offset : 0);
+  const selection = createMemo(
+    () => {
+      const current = scope();
+      if (!current) return;
+      return {
+        query: JSON.stringify([current.query, current.composers]),
+        policy: library.parental.viewScope(),
+        sessions: current.sources.map(({ source, session }) => ({ source, session })),
+      };
+    },
+    undefined,
+    {
+      equals: (a, b) =>
+        a === b ||
+        (!!a &&
+          !!b &&
+          a.query === b.query &&
+          a.policy === b.policy &&
+          a.sessions.length === b.sessions.length &&
+          a.sessions.every(
+            (row, index) =>
+              row.source === b.sessions[index]?.source &&
+              row.session === b.sessions[index]?.session,
+          )),
+    },
+  );
+  const [paging, setPaging] = createSignal<{
+    selection: ReturnType<typeof selection>;
+    offset: number;
+  }>();
+  const offset = () => (paging()?.selection === selection() ? (paging()?.offset ?? 0) : 0);
+  const window = createMemo(() => {
+    const selected = selection();
+    return selected && { selected, offset: offset() };
+  });
   const read = createDiagnosticRead(
     () => {
       const current = scope();
-      return current && { ...current, offset: offset() };
+      return current && { ...current, offset: offset(), window: window() };
     },
     async (key, admission) => {
       const pages = await Promise.all(
@@ -98,6 +131,7 @@ export function createDemandCatalogue<K extends Kind>(
         }
       return {
         items,
+        window: key.window,
         more: pages.some((page) => page.total > key.offset + CATALOGUE_PAGE_SIZE),
         total: pages.length === 1 ? pages[0]!.total : undefined,
         resultCount: pages.reduce((total, page) => total + page.total, 0),
@@ -105,24 +139,40 @@ export function createDemandCatalogue<K extends Kind>(
       };
     },
   );
+  const [retained, setRetained] = createSignal<ReturnType<typeof read.current>>();
+  createEffect(() => {
+    const current = read.current();
+    if (current && !current.error) setRetained(current);
+    else if (retained()?.window !== window()) setRetained(undefined);
+  });
   return {
     ...read,
+    current: () => {
+      const current = read.current();
+      const saved = retained();
+      return (!current || current.error) && saved && saved.window === window() ? saved : current;
+    },
+    error: () => read.current()?.error || read.error(),
     active: () => !!scope(),
     offset,
-    setOffset: (offset: number) => setPaging({ scope: scope(), offset }),
+    setOffset: (offset: number) => setPaging({ selection: selection(), offset }),
   };
 }
 
 export function createDemandEntity<K extends Kind>(kind: K, reference: () => string | undefined) {
   const library = useLibrary();
+  const identity = createMemo(() => {
+    const ref = reference();
+    const session = ref ? library.sessionFor(ref) : undefined;
+    return ref && session ? { ref, session, policy: library.parental.viewScope() } : undefined;
+  });
   return createDiagnosticRead(
     () => {
-      const ref = reference();
-      if (!ref) return false;
-      const source = referenceSource(ref);
+      const held = identity();
+      if (!held) return false;
+      const source = referenceSource(held.ref);
       const snapshot = library.publicSnapshot(source);
-      const session = library.sessionFor(ref);
-      return snapshot?.catalogueOnDemand && session ? { ref, source, snapshot, session } : false;
+      return snapshot?.catalogueOnDemand ? { ...held, identity: held, source, snapshot } : false;
     },
     async (key, admission) => {
       const page = await demandPage(
@@ -141,5 +191,6 @@ export function createDemandEntity<K extends Kind>(kind: K, reference: () => str
         library.rememberCatalogue(key.source, key.snapshot, kind, page.items);
       return row;
     },
+    { retainWithin: (key) => key.identity },
   );
 }

@@ -1,6 +1,7 @@
 import { EmptyState } from "./EmptyState";
 import { MissingAlbumCard } from "./MissingAlbumCard";
 import type { MissingAlbum } from "../library/missing";
+import { createKeyedRows } from "../library/keyed-rows";
 import { albumEntries } from "../library/album-order";
 import { t } from "../i18n";
 import { AlbumCard } from "./AlbumCard";
@@ -21,8 +22,10 @@ export function AlbumGrid(props: {
   heading?: ((album: Album) => JSX.Element) | undefined;
   details?: ((album: Album) => JSX.Element) | undefined;
 }) {
-  const entries = () =>
-    albumEntries(props.albums, props.missing, props.chronological, props.reverse);
+  const rows = createKeyedRows(
+    () => albumEntries(props.albums, props.missing, props.chronological, props.reverse),
+    (entry) => entry.album.reference,
+  );
   return (
     <Show
       when={props.albums.length || props.missing?.length}
@@ -36,20 +39,21 @@ export function AlbumGrid(props: {
         class="album-grid"
         style={props.coverSize ? { "--album-cover-min": `${props.coverSize}px` } : undefined}
       >
-        <For each={entries()}>
-          {(entry) => {
-            const album = entry.album;
+        <For each={rows.keys()}>
+          {(reference) => {
+            const entry = rows.row(reference);
+            const album = () => entry().album;
             return (
               <Show
-                when={entry.missing}
+                when={entry().missing}
                 fallback={
                   <AlbumCard
-                    album={album}
-                    heading={props.heading?.(album)}
-                    details={props.details?.(album)}
+                    album={album()}
+                    heading={props.heading?.(album())}
+                    details={props.details?.(album())}
                     compact={props.compact}
-                    unplayed={props.unplayed?.(album)}
-                    rating={props.rating?.(album)}
+                    unplayed={props.unplayed?.(album())}
+                    rating={props.rating?.(album())}
                   />
                 }
               >

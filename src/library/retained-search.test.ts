@@ -206,3 +206,24 @@ it("keeps visual search bound to its engine and retires it when the account chan
     dispose();
   });
 });
+
+it("keeps criteria and pagination while rejecting stale result windows after a catalogue publication", () => {
+  createRoot((dispose) => {
+    const [revision, publish] = createSignal("1");
+    const state = createRetainedSearch(() => "alice", revision);
+    state.setCriteria((criteria) => ({ ...criteria, text: { artist: "Echo" } }));
+    state.submit("artist:Echo");
+    state.setOffset(50);
+    const previous = state.scope();
+    const result = { items: [], total: 55, unavailable: [] };
+    state.remember(previous, "artist:Echo", 50, result);
+    expect(state.cached("artist:Echo", 50)).toBe(result);
+    publish("2");
+    expect(state.criteria().text.artist).toBe("Echo");
+    expect(state.submitted()?.expression).toBe("artist:Echo");
+    expect(state.offset()).toBe(50);
+    state.remember(previous, "artist:Echo", 50, result);
+    expect(state.cached("artist:Echo", 50)).toBeUndefined();
+    dispose();
+  });
+});

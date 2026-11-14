@@ -31,6 +31,9 @@ it.each([
       await library.connect("https://fixture.example", "fixture-admin", "fixture");
     else await library.enableLocal();
     expect(syncAede).toHaveBeenCalledTimes(1);
+    const firstSync = library.lastSynchronizedAt(source);
+    expect(firstSync).toBe(Date.now());
+    expect(library.lastSynchronizedAt(source === "local" ? "server" : "local")).toBeUndefined();
     vi.mocked(syncAede).mockClear();
     let finish!: () => void;
     vi.spyOn(library.parental, "refresh").mockReturnValueOnce(
@@ -46,9 +49,14 @@ it.each([
         if (source === "server") await library.disconnect();
         else await library.disableLocal();
       }
+      vi.setSystemTime(Date.now() + 1000);
       finish();
       await pending;
       expect(syncAede).toHaveBeenCalledTimes(retirement === "continue" ? 1 : 0);
+      if (retirement !== "dispose")
+        expect(library.lastSynchronizedAt(source)).toBe(
+          retirement === "continue" ? Date.now() : undefined,
+        );
       if (retirement !== "dispose") {
         expect(library.busy()).toBe(false);
         vi.mocked(syncAede).mockClear();

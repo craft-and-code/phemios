@@ -47,7 +47,7 @@ export function CollectionAlbumsView(props: {
       </StickyHeader>
       <div class="collection-album-content">
         <Show
-          when={props.loading}
+          when={props.loading && !props.albums}
           fallback={
             <>
               <Feedback error persistent message={props.error} />

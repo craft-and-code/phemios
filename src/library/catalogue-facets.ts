@@ -1,3 +1,4 @@
+import { createMemo } from "solid-js";
 import { t } from "../i18n";
 import { requestAede } from "../platform/desktop";
 import { useLibrary } from "./context";
@@ -65,9 +66,21 @@ export async function readCatalogueFacets(
 
 export function createCatalogueFacets(view: () => string) {
   const library = useLibrary();
+  const availability = createMemo(() =>
+    (["local", "server"] as const)
+      .filter((source) => library.publicSnapshot(source)?.catalogueOnDemand)
+      .join(","),
+  );
+  const window = createMemo(() => ({
+    kind: view(),
+    availability: availability(),
+    policy: library.parental.viewScope(),
+    local: library.localSession(),
+    server: library.serverSession(),
+  }));
   return createDiagnosticRead(
     () => {
-      const name = view();
+      const name = window().kind;
       if (name !== "countries" && name !== "genres") return false;
       const kind: Kind = name;
       const sources = (["local", "server"] as const).flatMap((source) => {
@@ -75,7 +88,7 @@ export function createCatalogueFacets(view: () => string) {
         const session = source === "local" ? library.localSession() : library.serverSession();
         return snapshot?.catalogueOnDemand && session ? [{ source, session, snapshot }] : [];
       });
-      return sources.length ? { kind, sources } : false;
+      return sources.length ? { kind, sources, window: window() } : false;
     },
     async (held, admission) => {
       const pages = await Promise.allSettled(
@@ -83,14 +96,17 @@ export function createCatalogueFacets(view: () => string) {
           readCatalogueFacets(held.kind, source, session, snapshot, admission.current),
         ),
       );
+      const failures = pages.flatMap((page) =>
+        page.status === "rejected" ? [String(page.reason)] : [],
+      );
+      if (failures.length === pages.length) throw new Error(failures.join(" · "));
       return {
         keys: [
           ...new Set(pages.flatMap((page) => (page.status === "fulfilled" ? page.value : []))),
         ],
-        error: pages
-          .flatMap((page) => (page.status === "rejected" ? [String(page.reason)] : []))
-          .join(" · "),
+        error: failures.join(" · "),
       };
     },
+    { retainWithin: (key) => key.window, retainOnError: true },
   );
 }

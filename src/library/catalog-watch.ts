@@ -10,7 +10,10 @@ function marker(value: unknown): string {
   if (row.catalog_revision !== undefined) {
     if (typeof row.catalog_revision !== "string" || !/^\d{1,20}$/.test(row.catalog_revision))
       throw Error("Invalid catalogue revision");
-    return row.catalog_revision;
+    const artwork = row.artwork_revision;
+    if (artwork !== undefined && (typeof artwork !== "string" || !/^\d{1,20}$/.test(artwork)))
+      throw Error("Invalid artwork revision");
+    return JSON.stringify([row.catalog_revision, artwork]);
   }
   const fields = [row.scanned_at, row.files, row.artists, row.releases, row.recordings, row.tracks];
   if (

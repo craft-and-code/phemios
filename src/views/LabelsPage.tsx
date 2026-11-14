@@ -1,5 +1,6 @@
 import { AlbumCardView } from "../components/AlbumCardView";
 import { useViewSession } from "../navigation/ViewSession";
+import { createKeyedRows } from "../library/keyed-rows";
 import { LabelLogo } from "../components/LabelLogo";
 import { Feedback } from "../components/Feedback";
 import { AlbumCount } from "../components/AlbumCount";
@@ -101,17 +102,23 @@ export function LabelsPage(props: { query: string }) {
       () => setOffset(0),
     ),
   );
-  const current = () =>
-    pages()?.filter(
-      (page) =>
-        page.offset === offset() &&
-        page.query === props.query &&
-        page.sort === sort() &&
-        page.descending === descending() &&
-        sources().some(
-          (source) => source.source === page.source && source.identity === page.identity,
-        ),
-    ) ?? [];
+  const current = createMemo(
+    () =>
+      pages()?.filter(
+        (page) =>
+          page.offset === offset() &&
+          page.query === props.query &&
+          page.sort === sort() &&
+          page.descending === descending() &&
+          sources().some(
+            (source) => source.source === page.source && source.identity === page.identity,
+          ),
+      ) ?? [],
+  );
+  const rows = createKeyedRows(
+    () => current().flatMap((page) => page.items),
+    (label) => label.reference,
+  );
   return (
     <section class="page labels-page">
       <StickyHeader>
@@ -157,45 +164,46 @@ export function LabelsPage(props: { query: string }) {
       <Show when={!sources().length}>
         <EmptyState icon="label">{t("Aucun label dans cette sélection.")}</EmptyState>
       </Show>
-      <Show when={pages.loading}>
+      <Show when={pages.loading && !current().length}>
         <PageLoader />
       </Show>
       <div class="album-grid">
         <For each={current()}>
           {(page) => (
-            <>
-              <Show when={"error" in page}>
-                <Feedback
-                  error
-                  persistent
-                  message={"error" in page ? `${sourceLabel(page.source)} · ${page.error}` : ""}
-                />
-              </Show>
-              <For each={page.items}>
-                {(label) => (
-                  <AlbumCardView
-                    reference={label.reference}
-                    href={`#/label/${encodeURIComponent(label.reference)}`}
-                    title={label.name}
-                    year=""
-                    rating={<AlbumCount value={label.releaseCount} />}
-                    source={<SourceBadge reference={label.reference} />}
-                    artwork={
-                      <div class="artwork real-art label-card-artwork">
-                        <LabelLogo
-                          reference={label.reference}
-                          name={label.name}
-                          available={label.logo}
-                          large
-                        />
-                      </div>
-                    }
-                    actions={<CoverPlay reference={label.reference} title={label.name} append />}
-                  />
-                )}
-              </For>
-            </>
+            <Show when={"error" in page}>
+              <Feedback
+                error
+                persistent
+                message={"error" in page ? `${sourceLabel(page.source)} · ${page.error}` : ""}
+              />
+            </Show>
           )}
+        </For>
+        <For each={rows.keys()}>
+          {(reference) => {
+            const label = rows.row(reference);
+            return (
+              <AlbumCardView
+                reference={label().reference}
+                href={`#/label/${encodeURIComponent(label().reference)}`}
+                title={label().name}
+                year=""
+                rating={<AlbumCount value={label().releaseCount} />}
+                source={<SourceBadge reference={label().reference} />}
+                artwork={
+                  <div class="artwork real-art label-card-artwork">
+                    <LabelLogo
+                      reference={label().reference}
+                      name={label().name}
+                      available={label().logo}
+                      large
+                    />
+                  </div>
+                }
+                actions={<CoverPlay reference={label().reference} title={label().name} append />}
+              />
+            );
+          }}
         </For>
       </div>
       <Show

@@ -18,12 +18,23 @@ afterEach(() => {
 function setup() {
   const [session, setSession] = createSignal<AccountSession | undefined>(account);
   const [busy, setBusy] = createSignal(false);
-  const read = vi.fn(async (_source: SourceId, _owner: AccountSession) => ({
-    catalog_revision: "0",
-    scanned_at: 1,
-    releases: 1,
-    tracks: 2,
-  }));
+  const read = vi.fn(
+    async (
+      _source: SourceId,
+      _owner: AccountSession,
+    ): Promise<{
+      catalog_revision: string;
+      scanned_at: number;
+      releases: number;
+      tracks: number;
+      artwork_revision?: string;
+    }> => ({
+      catalog_revision: "0",
+      scanned_at: 1,
+      releases: 1,
+      tracks: 2,
+    }),
+  );
   const refresh = vi.fn(async () => true);
   createRoot((end) => {
     dispose = end;
@@ -44,6 +55,18 @@ it("reloads once per confirmed publication, including equal scan dates and track
   await vi.advanceTimersByTimeAsync(5000);
   expect(test.refresh).toHaveBeenCalledTimes(1);
   test.read.mockResolvedValue({ catalog_revision: "1", scanned_at: 1, releases: 1, tracks: 2 });
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(test.refresh).toHaveBeenCalledTimes(2);
+});
+
+it("refreshes after an artwork-only publication without waiting for a rescan", async () => {
+  const test = setup();
+  const current = { catalog_revision: "0", scanned_at: 1, releases: 1, tracks: 2 };
+  test.read.mockResolvedValue({ ...current, artwork_revision: "0" });
+  await vi.advanceTimersByTimeAsync(5000);
+  test.read.mockResolvedValue({ ...current, artwork_revision: "1" });
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(test.refresh).toHaveBeenCalledTimes(2);
   await vi.advanceTimersByTimeAsync(5000);
   expect(test.refresh).toHaveBeenCalledTimes(2);
 });

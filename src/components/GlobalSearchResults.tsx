@@ -6,6 +6,7 @@ import {
   type GlobalHit,
   type GlobalReply,
 } from "../library/global-search";
+import { createKeyedRows } from "../library/keyed-rows";
 import { sourceLabel, type SourceId } from "../library/sources";
 import { AlbumCardView } from "./AlbumCardView";
 import { Pagination } from "./Pagination";
@@ -36,6 +37,10 @@ export function GlobalSearchResults(props: {
     category === "collections"
       ? `#/collections?source=${source}&id=${encodeURIComponent(item.id ?? "")}`
       : musicEntityLink(item.reference ?? "");
+  const sources = createKeyedRows(
+    () => props.reply?.sources ?? [],
+    (row) => row.source,
+  );
   return (
     <>
       {" "}
@@ -63,46 +68,58 @@ export function GlobalSearchResults(props: {
                 </button>
               </Show>
             </div>
-            <For each={props.reply?.sources ?? []}>
-              {(row) => (
-                <Show when={row.groups[category]}>
-                  {(page) => (
-                    <div class="global-search-source">
-                      <div class="global-search-source-heading">
-                        <span>{sourceLabel(row.source)}</span>
-                        <span class="muted">{t("{0} résultat(s)", page().total)}</span>
+            <For each={sources.keys()}>
+              {(key) => {
+                const row = sources.row(key);
+                const source = row().source;
+                const page = () => row().groups[category];
+                const results = createKeyedRows(
+                  () => page()?.items ?? [],
+                  (item) => (category === "collections" ? item.id! : item.reference!),
+                );
+                return (
+                  <Show when={page()}>
+                    {(admitted) => (
+                      <div class="global-search-source">
+                        <div class="global-search-source-heading">
+                          <span>{sourceLabel(source)}</span>
+                          <span class="muted">{t("{0} résultat(s)", admitted().total)}</span>
+                        </div>
+                        <div class="album-grid">
+                          <For each={results.keys()}>
+                            {(key) => {
+                              const item = results.row(key);
+                              return (
+                                <AlbumCardView
+                                  href={href(category, item(), source)}
+                                  title={item().title}
+                                  year={item().detail}
+                                  artwork={props.artwork(category, item())}
+                                  actions={props.actions(category, item(), source)}
+                                  details={<RelationsEntry reference={item().reference} compact />}
+                                />
+                              );
+                            }}
+                          </For>
+                        </div>
+                        <Show when={props.kind !== "all" && admitted().total > 50}>
+                          <Pagination
+                            offset={admitted().offset}
+                            size={50}
+                            total={admitted().total}
+                            count={admitted().items.length}
+                            busy={props.busy}
+                            onOffset={(value) => props.onPage(source, value)}
+                          />
+                        </Show>
+                        <Show when={!admitted().total}>
+                          <EmptyState icon="search">{t("Aucun résultat.")}</EmptyState>
+                        </Show>
                       </div>
-                      <div class="album-grid">
-                        <For each={page().items}>
-                          {(item) => (
-                            <AlbumCardView
-                              href={href(category, item, row.source)}
-                              title={item.title}
-                              year={item.detail}
-                              artwork={props.artwork(category, item)}
-                              actions={props.actions(category, item, row.source)}
-                              details={<RelationsEntry reference={item.reference} compact />}
-                            />
-                          )}
-                        </For>
-                      </div>
-                      <Show when={props.kind !== "all" && page().total > 50}>
-                        <Pagination
-                          offset={page().offset}
-                          size={50}
-                          total={page().total}
-                          count={page().items.length}
-                          busy={props.busy}
-                          onOffset={(value) => props.onPage(row.source, value)}
-                        />
-                      </Show>
-                      <Show when={!page().total}>
-                        <EmptyState icon="search">{t("Aucun résultat.")}</EmptyState>
-                      </Show>
-                    </div>
-                  )}
-                </Show>
-              )}
+                    )}
+                  </Show>
+                );
+              }}
             </For>
           </section>
         )}

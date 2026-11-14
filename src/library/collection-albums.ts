@@ -1,4 +1,4 @@
-import { createSignal, onCleanup } from "solid-js";
+import { createMemo, createSignal, onCleanup } from "solid-js";
 import { createDiagnosticRead } from "./diagnostic-read";
 import { requestAede } from "../platform/desktop";
 import { t } from "../i18n";
@@ -11,6 +11,7 @@ export interface CollectionAlbumScope {
   session: AccountSession;
   source: SourceId;
   albums: readonly Album[];
+  policy?: string;
 }
 /** Resolve only references admitted by the captured catalog; never substitute the whole library. */
 export function createCollectionAlbums(
@@ -23,10 +24,28 @@ export function createCollectionAlbums(
     window.addEventListener("phemios-collections-changed", changed);
     onCleanup(() => window.removeEventListener("phemios-collections-changed", changed));
   }
+  const current = createMemo(scope);
+  const identity = createMemo(
+    () => {
+      const held = current();
+      return (
+        held &&
+        ([
+          held.id,
+          held.id ? undefined : held.name,
+          held.source,
+          held.session,
+          held.policy,
+        ] as const)
+      );
+    },
+    undefined,
+    { equals: (a, b) => a === b || (!!a && !!b && a.every((field, index) => field === b[index])) },
+  );
   return createDiagnosticRead(
     () => {
-      const current = scope();
-      return current ? { ...current, version: version() } : false;
+      const held = current();
+      return held ? { ...held, version: version(), identity: identity() } : false;
     },
     async (key) => {
       const response = await request<{ items: unknown }>(
@@ -45,5 +64,6 @@ export function createCollectionAlbums(
         throw new Error(t("La collection a changé : resynchronisez la bibliothèque."));
       return albums;
     },
+    { retainWithin: (key) => key.identity },
   );
 }

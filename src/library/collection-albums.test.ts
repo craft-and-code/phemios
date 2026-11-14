@@ -166,6 +166,8 @@ it("refreshes mounted membership after edits and removes its listener on disposa
     await settle();
     expect(read.current()).toEqual([demoAlbums[0]]);
     events.dispatchEvent(new Event("phemios-collections-changed"));
+    expect(read.loading()).toBe(true);
+    expect(read.current()).toEqual([demoAlbums[0]]);
     await settle();
     expect(read.current()).toEqual([]);
     dispose();

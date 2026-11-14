@@ -4,6 +4,7 @@ import { referenceSource } from "../library/sources";
 import { Feedback } from "./Feedback";
 import { For, Show, createMemo, createEffect, createSignal, onMount, onCleanup } from "solid-js";
 import { useLibrary } from "../library/context";
+import { createKeyedRows } from "../library/keyed-rows";
 import { catalogIndex } from "../library/index";
 import {
   artistDiscography,
@@ -21,6 +22,10 @@ import { Icon } from "./Icon";
 /** Resident art and owner-scoped annotated albums feed the two presentation surfaces. */
 export function ArtistGallery(props: { artists: readonly Artist[]; view: ArtistView }) {
   const library = useLibrary();
+  const rows = createKeyedRows(
+    () => props.artists,
+    (artist) => artist.reference,
+  );
   const index = createMemo(() => catalogIndex(library.artists(), library.albums()));
   const scopes = createMemo(() => ({
     local: { session: library.localSession(), snapshot: library.publicSnapshot("local") },
@@ -64,52 +69,56 @@ export function ArtistGallery(props: { artists: readonly Artist[]; view: ArtistV
     <>
       <Feedback error message={recoveryError()} />
       <ul class={`artist-presentations artist-presentations-${props.view}`}>
-        <For each={props.artists}>
-          {(artist) => {
+        <For each={rows.keys()}>
+          {(reference) => {
+            const artist = rows.row(reference);
+            const needsRecovery = createMemo(() => artist().media?.logo === undefined);
             const albums = createMemo(() =>
-              artistDiscography(artist, index().albumsByArtist.get(artist.reference) ?? []),
+              artistDiscography(artist(), index().albumsByArtist.get(reference) ?? []),
             );
             const selected = createMemo(() =>
               props.view === "discography" ? featuredArtistAlbums(albums()) : albums().slice(0, 3),
             );
             const image = () =>
-              artistPresentationImage(props.view, (kind) => library.image(artist.reference, kind));
+              artistPresentationImage(props.view, (kind) => library.image(reference, kind));
             const fallback = () => albums()[0];
             return (
               <li
-                data-artist-reference={artist.reference}
+                data-artist-reference={reference}
                 ref={(element) => {
-                  if (artist.media?.logo !== undefined) return;
-                  elements.set(element, artist.reference);
-                  observer?.observe(element);
-                  onCleanup(() => {
-                    observer?.unobserve(element);
-                    elements.delete(element);
-                    recovery.visibility(artist.reference, false);
+                  createEffect(() => {
+                    if (!needsRecovery()) return;
+                    elements.set(element, reference);
+                    observer?.observe(element);
+                    onCleanup(() => {
+                      observer?.unobserve(element);
+                      elements.delete(element);
+                      recovery.visibility(reference, false);
+                    });
                   });
                 }}
               >
                 <ArtistCard
                   view={props.view}
-                  name={artist.name}
-                  href={`#/artist/${encodeURIComponent(artist.reference)}`}
-                  metadata={[artist.genre, countryName(artist.countryCode, artist.country)]
+                  name={artist().name}
+                  href={`#/artist/${encodeURIComponent(reference)}`}
+                  metadata={[artist().genre, countryName(artist().countryCode, artist().country)]
                     .filter(Boolean)
                     .join(" · ")}
                   albumCount={
-                    library.publicSnapshot(referenceSource(artist.reference))?.catalogueOnDemand
-                      ? (artist.releaseRefs?.length ?? 0)
+                    library.publicSnapshot(referenceSource(reference))?.catalogueOnDemand
+                      ? (artist().releaseRefs?.length ?? 0)
                       : albums().length
                   }
                   image={image()}
-                  logo={library.image(artist.reference, "logo")}
-                  badge={<SourceBadge reference={artist.reference} />}
-                  bookmark={<ListenLaterButton reference={artist.reference} title={artist.name} />}
+                  logo={library.image(reference, "logo")}
+                  badge={<SourceBadge reference={reference} />}
+                  bookmark={<ListenLaterButton reference={reference} title={artist().name} />}
                   play={
                     <CoverPlay
                       bookmark={false}
-                      reference={artist.reference}
-                      title={artist.name}
+                      reference={reference}
+                      title={artist().name}
                       append="badge"
                     />
                   }

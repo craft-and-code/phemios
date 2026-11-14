@@ -11,6 +11,7 @@ import { advancedExpression, type SearchCriteria } from "../library/advanced-sea
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { readAdvancedTrackPage } from "../library/advanced-track-read";
 import { combinedTrackReader } from "../library/combined-tracks";
+import { createKeyedRows } from "../library/keyed-rows";
 import { TrackResults } from "../components/TrackResults";
 import { SelectionCollection } from "../components/SelectionCollection";
 import { StarRating } from "../components/StarRating";
@@ -147,8 +148,20 @@ export function AdvancedSearchPage() {
       ),
     );
   });
+  const viewWindow = createMemo(() => ({
+    offset: offset(),
+    request: submitted(),
+    local: library.localSession(),
+    server: library.serverSession(),
+    policy: library.parental.viewScope(),
+  }));
   const resultRead = createDiagnosticRead(
-    () => (reader() ? { read: reader()!, offset: offset(), request: submitted()! } : false),
+    () => {
+      const read = reader(),
+        window = viewWindow(),
+        request = window.request;
+      return read && request ? { read, offset: window.offset, request, window } : false;
+    },
     async (key, admission) => {
       const scope = library.advancedSearch.scope(),
         request = key.request,
@@ -160,8 +173,13 @@ export function AdvancedSearchPage() {
         library.advancedSearch.remember(scope, expression, key.offset, value, request);
       return value;
     },
+    { retainWithin: (key) => key.window, retainOnError: true },
   );
   const results = resultRead.current;
+  const rows = createKeyedRows(
+    () => results()?.items ?? [],
+    (track) => track.reference,
+  );
 
   const field = (id: string, label: string) => (
     <label>
@@ -449,7 +467,7 @@ export function AdvancedSearchPage() {
       <Show when={resultRead.error()}>
         <Feedback error message={String(resultRead.error())} />
       </Show>
-      <Show when={submitted() && results() && !resultRead.loading()}>
+      <Show when={submitted() && results()}>
         {(_value) => (
           <>
             <div class="section-heading">
@@ -487,16 +505,19 @@ export function AdvancedSearchPage() {
               <EmptyState icon="search">{t("Aucune piste dans cette recherche.")}</EmptyState>
             </Show>
             <ol class="track-list">
-              <For each={results()!.items}>
-                {(track, index) => (
-                  <TrackResults
-                    track={track}
-                    number={offset() + index() + 1}
-                    origin
-                    onPlay={() => void library.player.startReference(track.reference)}
-                    context={<small>{track.album_title ?? t("Sans album")}</small>}
-                  />
-                )}
+              <For each={rows.keys()}>
+                {(reference, index) => {
+                  const track = rows.row(reference);
+                  return (
+                    <TrackResults
+                      track={track()}
+                      number={offset() + index() + 1}
+                      origin
+                      onPlay={() => void library.player.startReference(reference)}
+                      context={<small>{track().album_title ?? t("Sans album")}</small>}
+                    />
+                  );
+                }}
               </For>
             </ol>
           </>

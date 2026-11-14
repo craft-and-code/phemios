@@ -89,7 +89,14 @@ export function GlobalSearchPage(props: {
   };
   const pageKey = () => `${query()}:${kind()}:${source()}`;
   const offset = () => 0;
-  const offsetFor = (source: SourceId) => pages()[`${pageKey()}:${source}`] ?? 0;
+  const offsets = createMemo(
+    () => ({
+      local: pages()[`${pageKey()}:local`] ?? 0,
+      server: pages()[`${pageKey()}:server`] ?? 0,
+    }),
+    undefined,
+    { equals: (a, b) => a.local === b.local && a.server === b.server },
+  );
   const owners = createMemo(
     () =>
       (["local", "server"] as const).flatMap((source) => {
@@ -106,13 +113,18 @@ export function GlobalSearchPage(props: {
   const admitted = createMemo(() =>
     owners().filter((row) => source() === "all" || row.source === source()),
   );
-  const scope = createMemo(() => ({
+  const viewWindow = createMemo(() => ({
     query: query(),
     kind: musicKind(),
     offset: offset(),
-    offsets: { local: offsetFor("local"), server: offsetFor("server") },
+    offsets: offsets(),
     limit: kind() === "all" ? 8 : 50,
     owners: admitted(),
+    policy: library.parental.viewScope(),
+  }));
+  const scope = createMemo(() => ({
+    ...viewWindow(),
+    window: viewWindow(),
     generation: library.advancedSearch.scope(),
     revision: library.globalSearch.generation(),
   }));
@@ -144,6 +156,7 @@ export function GlobalSearchPage(props: {
       if (admission.current() && !reply.errors.length) library.globalSearch.set(key, reply);
       return reply;
     },
+    { retainWithin: (key) => key.window, retainOnError: true },
   );
   const results = () =>
     read.current() ?? (partial()?.scope === scope() ? partial()?.data : undefined);
