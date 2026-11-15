@@ -5,7 +5,7 @@ use tungstenite::Message;
 
 #[test]
 fn obsolete_seek_voices_do_not_block_audio_and_keep_late_history_confirmation_or_failure() {
-    for fail in [false, true] {
+    for (fail, recorded) in [(false, true), (false, false), (true, false), (true, true)] {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let client = crate::network::test_support::client(format!(
             "http://{}",
@@ -27,6 +27,14 @@ fn obsolete_seek_voices_do_not_block_audio_and_keep_late_history_confirmation_or
                     assert_eq!(value["frames"], 80);
                     stopped.send(()).unwrap();
                     released.recv_timeout(Duration::from_secs(3)).unwrap();
+                    if recorded {
+                        ws.send(Message::Text(
+                            json!({"type":"recorded","track":"track:old","ms_played":1})
+                                .to_string()
+                                .into(),
+                        ))
+                        .unwrap();
+                    }
                     let reply = if fail {
                         json!({"type":"error","error":{"message":"history unavailable"}})
                     } else {
@@ -57,19 +65,25 @@ fn obsolete_seek_voices_do_not_block_audio_and_keep_late_history_confirmation_or
         voice.supplied = 80;
         let clock = voice.source.clock.clone();
         clock.consumed.store(80, Ordering::Relaxed);
+        let state = Mutex::new(State {
+            reference: "track:current".into(),
+            history_revision: Some(0),
+            ..State::default()
+        });
         let mut retiring = vec![voice];
-        retire_voices(&mut retiring).unwrap();
+        retire_voices(&mut retiring, &state).unwrap();
         stopped_rx.recv_timeout(Duration::from_secs(3)).unwrap();
-        retire_voices(&mut retiring).unwrap();
+        retire_voices(&mut retiring, &state).unwrap();
         assert_eq!(
             retiring.len(),
             1,
             "pending saved reply must not join the worker"
         );
         assert!(!clock.confirmed.load(Ordering::Acquire));
+        assert_eq!(state.lock().unwrap().history_revision, Some(0));
         release.send(()).unwrap();
         let result = loop {
-            let result = retire_voices(&mut retiring);
+            let result = retire_voices(&mut retiring, &state);
             if result.is_err() || retiring.is_empty() {
                 break result;
             }
@@ -86,5 +100,9 @@ fn obsolete_seek_voices_do_not_block_audio_and_keep_late_history_confirmation_or
             assert!(retiring.is_empty());
             assert!(clock.confirmed.load(Ordering::Acquire));
         }
+        let state = state.lock().unwrap();
+        assert_eq!(state.history_revision, Some(u64::from(recorded)));
+        assert_eq!(state.reference, "track:current");
+        assert!(!state.confirmed);
     }
 }

@@ -43,6 +43,7 @@ pub(super) struct Clock {
     pub seek: Mutex<Option<SeekRequest>>,
     pub stop: AtomicBool,
     pub confirmed: AtomicBool,
+    pub recorded: AtomicBool,
 }
 pub(super) struct Source {
     prepared_at: Cell<Option<Instant>>,
@@ -126,6 +127,7 @@ impl Source {
             seek: Mutex::new(None),
             stop: AtomicBool::new(false),
             confirmed: AtomicBool::new(false),
+            recorded: AtomicBool::new(false),
         });
         let held = clock.clone();
         let handle = std::thread::spawn(move || {
@@ -472,6 +474,9 @@ fn pump(
                         if let Some(frames) = protocol::programme_end(&value, sent, reference)? {
                             clock.programme_frames.store(frames, Ordering::Release);
                         }
+                    }
+                    Some("recorded") if value["track"] == reference => {
+                        clock.recorded.store(true, Ordering::Release);
                     }
                     Some("queue" | "track" | "track_end" | "recorded") => {}
                     Some("eof") if !seeking => {

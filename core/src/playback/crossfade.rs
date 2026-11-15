@@ -54,7 +54,7 @@ impl Mixer<'_> {
         )
     }
     fn tick(&mut self) -> Result<(), String> {
-        retire_voices(&mut self.retiring)?;
+        retire_voices(&mut self.retiring, self.state)?;
         let requested = {
             let state = self.state.lock().map_err(|_| "État audio indisponible.")?;
             if self
@@ -180,7 +180,7 @@ impl Mixer<'_> {
         }
         if let Some(old) = &mut self.retired
             && played(consumed, old.start, old.supplied) == old.supplied
-            && old.retire()?
+            && retire_voice(self.state, old)?
         {
             self.retired = None;
         }
@@ -277,6 +277,7 @@ impl Mixer<'_> {
             if let Err(error) = voice.finish() {
                 failure = Some(error);
             }
+            publish_history(self.state, voice)?;
         }
         if let Some(error) = failure {
             return Err(error);
@@ -312,7 +313,7 @@ impl Mixer<'_> {
         // No successor is opened until this list drains; seek audio need not await history.
         self.retiring.extend(self.next.take());
         self.retiring.extend(self.retired.take());
-        retire_voices(&mut self.retiring)?;
+        retire_voices(&mut self.retiring, self.state)?;
         self.current
             .source
             .seek(position, self.current.native_played(consumed))?;
@@ -753,6 +754,9 @@ pub(super) fn stream(
         seek_ticket: None,
         pending_seek: None,
     };
+    update(state, |s| {
+        s.history_revision.get_or_insert(0);
+    })?;
     let result = mixer.run(ms, commands);
     finish_visit(result, || mixer.finish(), state)
 }
@@ -782,11 +786,31 @@ fn preload_reference(state: &Mutex<State>, index: usize) -> Result<Option<String
     })
 }
 
+// A durable visit can precede confirmation of the current track or even belong to a different one.
+fn publish_history(state: &Mutex<State>, voice: &Voice) -> Result<(), String> {
+    if voice.source.clock.recorded.swap(false, Ordering::AcqRel) {
+        update(state, |s| {
+            let revision = s.history_revision.get_or_insert(0);
+            *revision = revision.saturating_add(1);
+        })?;
+    }
+    Ok(())
+}
+
+// A partial failure can follow a valid recorded message for another segment of this voice.
+fn retire_voice(state: &Mutex<State>, voice: &mut Voice) -> Result<bool, String> {
+    let result = voice.retire();
+    if !matches!(result, Ok(false)) {
+        publish_history(state, voice)?;
+    }
+    result
+}
+
 // Poll only finished workers: history errors stay observable and handles remain bounded.
-fn retire_voices(voices: &mut Vec<Voice>) -> Result<(), String> {
+fn retire_voices(voices: &mut Vec<Voice>, state: &Mutex<State>) -> Result<(), String> {
     let mut index = 0;
     while index < voices.len() {
-        if voices[index].retire()? {
+        if retire_voice(state, &mut voices[index])? {
             voices.swap_remove(index);
         } else {
             index += 1;

@@ -166,6 +166,7 @@ fn format_budget_requires_fresh_preparation_and_cannot_revive_a_stopped_visit() 
             seek: Default::default(),
             stop: AtomicBool::new(stopped),
             confirmed: Default::default(),
+            recorded: Default::default(),
         });
         let source = Source {
             prepared_at: Cell::new(None),

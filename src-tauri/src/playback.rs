@@ -4,6 +4,26 @@ use phemios_core::playback::Player;
 use serde_json::Value;
 use std::sync::Arc;
 use tauri::State;
+fn discover_outputs(
+    policy: &str,
+    connected: impl FnOnce() -> bool,
+    devices: impl FnOnce(&str) -> Result<Value, String>,
+) -> Result<Value, String> {
+    let mut outputs = devices(policy)?;
+    // The virtual entry advertises a change of mode even while listing original-bit DACs.
+    if connected() {
+        outputs
+            .as_array_mut()
+            .ok_or("Sorties audio invalides.")?
+            .push(serde_json::json!({
+                "id": phemios_core::hqplayer::OUTPUT,
+                "name": "HQPlayer",
+                "default": false,
+            }));
+    }
+    Ok(outputs)
+}
+
 #[tauri::command]
 pub(crate) async fn playback_devices(
     version: u32,
@@ -13,9 +33,20 @@ pub(crate) async fn playback_devices(
 ) -> Result<Value, String> {
     bridge(version)?;
     let player = player.inner().clone();
-    let available = hq.controller.connected();
-    blocking(move || {let mut outputs=player.devices_for(policy.as_deref().unwrap_or("without-effects"))?; if available && policy.as_deref()!=Some("dop") {outputs.as_array_mut().ok_or("Sorties audio invalides.")?.push(serde_json::json!({"id":phemios_core::hqplayer::OUTPUT,"name":"HQPlayer","default":false}));} Ok(outputs)}).await
+    let controller = hq.controller.clone();
+    blocking(move || {
+        discover_outputs(
+            policy.as_deref().unwrap_or("without-effects"),
+            || controller.connected(),
+            |policy| player.devices_for(policy),
+        )
+    })
+    .await
 }
+#[cfg(test)]
+#[path = "playback_outputs_tests.rs"]
+mod output_tests;
+
 #[tauri::command]
 pub(crate) async fn playback_state(
     version: u32,
@@ -42,6 +73,18 @@ pub(crate) async fn playback_state(
     phemios_core::diagnostics::playback(&snapshot);
     public_snapshot(snapshot, origin)
 }
+fn validate_hqplayer_start(policy: &str, resumed: bool, fade_in: bool) -> Result<(), String> {
+    if !matches!(policy, "dsp" | "without-effects") {
+        return Err("Cette sortie ne correspond pas au transport DSD/PCM choisi.".into());
+    }
+    if fade_in {
+        return Err("Le fondu de réveil nécessite une sortie avec volume logiciel.".into());
+    }
+    if resumed {
+        return Err("Reprise enregistrée non disponible avec HQPlayer.".into());
+    }
+    Ok(())
+}
 #[tauri::command]
 #[expect(
     clippy::too_many_arguments,
@@ -59,17 +102,14 @@ pub(crate) async fn playback_start(
     player: State<'_, Arc<Player>>,
     state: State<'_, Aede>,
     hq: State<'_, crate::hqplayer::HqPlayer>,
-) -> Result<(), String> {
+) -> Result<Value, String> {
     bridge(version)?;
     let resume = resume
         .map(|value| phemios_core::playback::ResumeStart::parse(value, tracks.len(), index))
         .transpose()?;
     let fade_in = fade_in.unwrap_or(false);
-    if fade_in && device == phemios_core::hqplayer::OUTPUT {
-        return Err("Le fondu de réveil nécessite une sortie avec volume logiciel.".into());
-    }
-    if resume.is_some() && device == phemios_core::hqplayer::OUTPUT {
-        return Err("Reprise enregistrée non disponible avec HQPlayer.".into());
+    if device == phemios_core::hqplayer::OUTPUT {
+        validate_hqplayer_start(&policy, resume.is_some(), fade_in)?;
     }
     let (origin, _) = phemios_core::federation::resolve(tracks.first().ok_or("Sélection vide.")?)?;
     let tracks = tracks
@@ -171,7 +211,14 @@ pub(crate) async fn playback_start(
                     }
                 })
             },
-        )
+        )?;
+        // Native admission already owns routing. The first poll must not be required
+        // to identify the newly accepted visit. HQPlayer polls its external clock separately.
+        Ok(if configured.is_some() {
+            Value::Null
+        } else {
+            acknowledged_snapshot(&player, origin)
+        })
     })
     .await
 }
@@ -232,10 +279,11 @@ pub(crate) async fn playback_control(
                     .map(|ticket| serde_json::json!({"seek_id": ticket}));
             }
             if action == "stop" {
+                let origin = *source.lock().map_err(|_| "État audio indisponible.")?;
                 player.halt()?;
-            } else {
-                player.control(&action, value)?;
+                return Ok(acknowledged_snapshot(&player, origin));
             }
+            player.control(&action, value)?;
             Ok(Value::Null)
         })
     })
@@ -291,6 +339,14 @@ pub(crate) async fn playback_append(
         })
     })
     .await
+}
+
+// A missing snapshot must not turn an accepted transport command into a refusal.
+fn acknowledged_snapshot(player: &Player, origin: phemios_core::federation::Source) -> Value {
+    player
+        .snapshot()
+        .and_then(|value| public_snapshot(value, origin))
+        .unwrap_or(Value::Null)
 }
 
 // CD references belong to an anonymous local source, never the selected Aède authority.

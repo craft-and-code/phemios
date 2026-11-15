@@ -9,6 +9,7 @@ fn clock() -> Clock {
         seek: Default::default(),
         stop: Default::default(),
         confirmed: Default::default(),
+        recorded: Default::default(),
     }
 }
 fn format(sha256: bool, epoch: u64) -> protocol::Format {

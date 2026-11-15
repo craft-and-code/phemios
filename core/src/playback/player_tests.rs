@@ -185,6 +185,16 @@ fn native_preparation_is_only_projected_during_source_connection() {
 }
 
 #[test]
+fn history_revision_is_only_exposed_for_a_continuous_pcm_visit() {
+    let player = Player::default();
+    assert!(player.snapshot().unwrap().get("history_revision").is_none());
+    update(&player.state, |state| state.history_revision = Some(0)).unwrap();
+    assert_eq!(player.snapshot().unwrap()["history_revision"], 0);
+    player.clear().unwrap();
+    assert!(player.snapshot().unwrap().get("history_revision").is_none());
+}
+
+#[test]
 fn changing_crossfade_including_zero_preserves_active_and_paused_output() {
     let player = Player::default();
     let (commands, receiver) = mpsc::sync_channel(32);
