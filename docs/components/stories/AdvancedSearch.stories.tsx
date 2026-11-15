@@ -115,6 +115,15 @@ export const Rules: Story = {
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
+    await expect(c.getByRole("button", { name: "Champ" })).toHaveTextContent("Titre");
+    await expect(c.getByRole("combobox", { name: "Comparaison" })).toHaveTextContent("Contient");
+    await expect(c.getByRole("textbox", { name: "Valeur" })).toHaveValue("");
+    await userEvent.click(c.getByRole("button", { name: "Champ" }));
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(c.getByRole("combobox", { name: "Comparaison" }));
+    await userEvent.keyboard("{Enter}");
+    expect(c.queryByRole("button", { name: "Ajouter une condition" })).toBeNull();
+    expect(canvasElement.querySelector("[data-rule]")).toHaveTextContent('{"kind":"all"}');
     await userEvent.click(c.getByText("Ajouter ou exclure des éléments"));
     for (const name of ["Example Artist", "Other Artist"])
       await userEvent.click(c.getByRole("button", { name: `Choisir ${name}` }));

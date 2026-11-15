@@ -20,6 +20,7 @@ const schema: RuleProjection = {
     { name: "rating", operators: ["eq", "gt", "gte", "lt", "lte", "between"] },
     { name: "title", operators: ["contains", "is"] },
     { name: "genre", operators: ["contains", "is"] },
+    { name: "work", operators: ["contains", "is", "mbid"] },
     { name: "album.rating", operators: ["eq", "lt", "gte", "between"] },
   ],
   browse_views: ["albums", "tracks", "rated", "tags", "composers", "label", "search"],
@@ -256,14 +257,48 @@ export const SingleTrackRating: Story = {
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    await userEvent.click(c.getByRole("combobox", { name: "Champ" }));
-    await userEvent.click(within(document.body).getByRole("option", { name: "Note de la piste" }));
+    const page = within(document.body);
+    const trigger = c.getByRole("button", { name: "Champ" });
+    await userEvent.click(trigger);
+    const filter = page.getByRole("combobox", { name: "Chercher un champ" });
+    await expect(filter).toHaveFocus();
+    await userEvent.type(filter, "oeuvre");
+    await expect(page.getByRole("option", { name: "Œuvre" })).toBeVisible();
+    await userEvent.clear(filter);
+    await userEvent.type(filter, "introuvable");
+    await expect(page.getByText("Aucun champ trouvé")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect(trigger).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    const reopened = page.getByRole("combobox", { name: "Chercher un champ" });
+    await expect(reopened).toHaveValue("");
+    await userEvent.type(reopened, "nôte piste");
+    await expect(page.getAllByRole("option")).toHaveLength(1);
+    await expect(page.getByRole("option", { name: "Note de la piste" })).toBeVisible();
+    await userEvent.keyboard("{Enter}");
+    await expect(trigger).toHaveFocus();
     await userEvent.type(c.getByRole("textbox", { name: "Valeur" }), "1");
+    await userEvent.click(trigger);
+    await userEvent.type(page.getByRole("combobox", { name: "Chercher un champ" }), "note piste");
+    await userEvent.keyboard("{Enter}");
+    await expect(c.getByRole("textbox", { name: "Valeur" })).toHaveValue("1");
     expect(c.getByRole("status")).toHaveTextContent(/^$/);
     await userEvent.click(c.getByRole("button", { name: "Rechercher" }));
     expect(JSON.parse(c.getByRole("status").textContent!)).toEqual({
       version: 1,
       root: { kind: "term", field: "rating", operator: "eq", value: "1" },
+    });
+    await userEvent.click(trigger);
+    await userEvent.type(page.getByRole("combobox", { name: "Chercher un champ" }), "oeuvre");
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(c.getByRole("combobox", { name: "Comparaison" }));
+    await userEvent.click(page.getByRole("option", { name: "Identifiant MusicBrainz exact" }));
+    const id = "11111111-2222-4333-8444-555555555555";
+    await userEvent.type(c.getByRole("textbox", { name: "Valeur" }), id);
+    await userEvent.click(c.getByRole("button", { name: "Rechercher" }));
+    expect(JSON.parse(c.getByRole("status").textContent!)).toEqual({
+      version: 1,
+      root: { kind: "term", field: "work", operator: "mbid", value: id },
     });
     canvasElement.dataset.singleTrackRatingChecked = "passed";
   },

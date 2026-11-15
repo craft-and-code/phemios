@@ -7,6 +7,7 @@ import { t } from "../i18n";
 const operators: Record<string, string> = {
   contains: "Contient",
   is: "Est exactement",
+  mbid: "Identifiant MusicBrainz exact",
   eq: "Égal à",
   gt: "Supérieur à",
   gte: "Supérieur ou égal à",
@@ -87,7 +88,12 @@ export function VisualRuleEditor(props: {
   onRemove?: () => void;
   removeDisabled?: boolean;
 }) {
-  const add = (): RuleNode => ({ kind: "term", field: "title", operator: "contains", value: "" });
+  const add = (): Extract<RuleNode, { kind: "term" }> => ({
+    kind: "term",
+    field: "title",
+    operator: "contains",
+    value: "",
+  });
   const child = (value: () => RuleNode, onChange: (next: RuleNode) => void) => (
     <VisualRuleEditor
       value={value()}
@@ -114,9 +120,10 @@ export function VisualRuleEditor(props: {
         </button>
       </Show>
       <Switch>
-        <Match when={props.value.kind === "term"}>
+        <Match when={props.value.kind === "term" || props.value.kind === "all"}>
           {(() => {
-            const term = () => props.value as Extract<RuleNode, { kind: "term" }>;
+            // Keep match-all intact until the user edits the first condition.
+            const term = () => (props.value.kind === "term" ? props.value : add());
             const allowed = () =>
               props.schema.fields.find((f) => f.name === term().field)?.operators ?? [];
             return (
@@ -126,12 +133,14 @@ export function VisualRuleEditor(props: {
                   <ChoiceSelect
                     disabled={props.disabled}
                     label={t("Champ")}
+                    filter={{ label: t("Chercher un champ"), empty: t("Aucun champ trouvé") }}
                     value={term().field}
                     options={props.schema.fields.map((f) => ({
                       value: f.name,
                       label: t(fields[f.name] ?? f.name),
                     }))}
                     onChange={(field) => {
+                      if (field === term().field) return;
                       const operator =
                         props.schema.fields.find((f) => f.name === field)?.operators[0] ??
                         "contains";
@@ -154,18 +163,20 @@ export function VisualRuleEditor(props: {
                       value,
                       label: t(operators[value] ?? value),
                     }))}
-                    onChange={(operator) =>
+                    onChange={(operator) => {
+                      const current = term();
+                      if (operator === current.operator) return;
                       props.onChange({
                         kind: "term",
-                        field: term().field,
+                        field: current.field,
                         operator,
                         ...(operator === "between"
                           ? { low: "", high: "" }
                           : ["set", "unset"].includes(operator)
                             ? {}
-                            : { value: term().value ?? "" }),
-                      })
-                    }
+                            : { value: current.value ?? "" }),
+                      });
+                    }}
                   />
                 </label>
                 <Show
@@ -328,12 +339,6 @@ export function VisualRuleEditor(props: {
               </>
             );
           })()}
-        </Match>
-        <Match when={props.value.kind === "all"}>
-          <p>{t("Toutes les pistes")}</p>
-          <button type="button" onClick={() => props.onChange(add())}>
-            {t("Ajouter une condition")}
-          </button>
         </Match>
       </Switch>
       <Show when={props.value.kind === "term" || props.value.kind === "not"}>
