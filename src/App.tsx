@@ -528,6 +528,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   const backLink = navigation.backLink;
   const relationsDetail = () => !!relationReference();
   const [biographyReturn, setBiographyReturn] = createSignal<BiographyReturn>();
+  const closeBiography = () => (backLink()?.fromBiography ? biographyReturn() : undefined);
   const hasFilters = () => catalogRails(current());
   return (
     <div
@@ -564,7 +565,10 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
           ) {
             event.preventDefault();
             navigation.toggleSection(toggle);
-          } else if (navigation.navigate(href)) event.preventDefault();
+          } else if (
+            navigation.navigate(href, { fromBiography: anchor.hasAttribute("data-biography-link") })
+          )
+            event.preventDefault();
         }
       }}
     >
@@ -723,7 +727,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
           >
             <div class="catalog-tools">
               <Show
-                when={biographyReturn()}
+                when={!closeBiography() && biographyReturn()}
                 fallback={
                   <Show when={backLink()}>
                     {(link) => (
@@ -758,6 +762,19 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                   >
                     <Icon name="back" />
                     {destination().label}
+                  </button>
+                )}
+              </Show>
+              <Show when={closeBiography()}>
+                {(reader) => (
+                  <button
+                    type="button"
+                    class="icon-button quiet"
+                    aria-label={t("Fermer la biographie")}
+                    title={t("Fermer la biographie")}
+                    onClick={reader().back}
+                  >
+                    <Icon name="close" />
                   </button>
                 )}
               </Show>

@@ -1,7 +1,7 @@
 import { createEffect, on, onCleanup, untrack, type Accessor } from "solid-js";
 import type { createBiographyReading, RetainedBiography } from "./biography-reading-state";
 
-/** A child reader temporarily replaces the shell return action without changing catalogue history. */
+/** Close the child reader without traversing catalogue history. */
 export interface BiographyReturn {
   label: string;
   back: () => void;

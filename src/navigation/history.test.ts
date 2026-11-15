@@ -81,6 +81,37 @@ it.each(["artist", "label"])(
   },
 );
 
+it("keeps the return destination and reading position of each successive biography link", () =>
+  createRoot((dispose) => {
+    try {
+      const label = "#/label/label%3Afirst";
+      const artist = "#/artist/artist%3Asecond";
+      const linkedArtist = "#/artist/artist%3Athird";
+      const { host, top, setTop } = navigationTestHost(label);
+      const nav = createNavigation(host, (hash) => (hash === label ? "Label" : "Artist"));
+      const labelReading = { article, source: "label:first" };
+      const artistReading = { article, source: "artist:second" };
+
+      nav.retainBiography(labelReading);
+      setTop(1840);
+      nav.navigate(artist, { fromBiography: true });
+      nav.retainBiography(artistReading);
+      setTop(3680);
+      nav.navigate(linkedArtist, { fromBiography: true });
+
+      expect(nav.backLink()).toEqual({ href: artist, label: "Artist", fromBiography: true });
+      nav.goBack();
+      expect(nav.retainedBiography()).toBe(artistReading);
+      expect(top()).toBe(3680);
+      expect(nav.backLink()).toEqual({ href: label, label: "Label", fromBiography: true });
+      nav.goBack();
+      expect(nav.retainedBiography()).toBe(labelReading);
+      expect(top()).toBe(1840);
+    } finally {
+      dispose();
+    }
+  }));
+
 it("returns from an album to the opened collection and its scroll position", () =>
   createRoot((dispose) => {
     const { host, top, setTop } = navigationTestHost("#/collections");

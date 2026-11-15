@@ -18,8 +18,9 @@ interface Entry {
   section?: Section;
   collectionMenu?: CollectionMenuId;
   biographyKey?: number;
-  origin?: { href: string; label: string };
+  origin?: { href: string; label: string; fromBiography?: true };
 }
+type NavigationOptions = { resetScroll?: boolean; fromBiography?: boolean };
 /** Host adapter keeps navigation policy testable without a DOM or a second router. */
 export interface NavigationHost {
   current: () => { hash: string; state: unknown };
@@ -60,7 +61,13 @@ function read(hash: string, state: unknown): Entry {
         ? { biographyKey: value.biographyKey }
         : {}),
       ...(safeHash(origin.href) && typeof origin.label === "string"
-        ? { origin: { href: origin.href, label: origin.label } }
+        ? {
+            origin: {
+              href: origin.href,
+              label: origin.label,
+              ...(origin.fromBiography === true ? { fromBiography: true } : {}),
+            },
+          }
         : {}),
     };
   return { hash, top: 0 };
@@ -117,7 +124,7 @@ export function createNavigation(
     host.replace(wrapped(next));
     setEntry(next);
   }
-  let pendingDestination: { hash: string; options: { resetScroll?: boolean } } | undefined;
+  let pendingDestination: { hash: string; options: NavigationOptions } | undefined;
   let alive = true,
     backPending = false,
     restoration = 0,
@@ -199,7 +206,7 @@ export function createNavigation(
     host.cancelRestore?.();
     unlisten();
   });
-  function navigate(hash: string, options: { resetScroll?: boolean } = {}) {
+  function navigate(hash: string, options: NavigationOptions = {}) {
     if (!safeHash(hash)) return false;
     if (backPending) {
       pendingDestination = { hash, options: { ...options } };
@@ -222,14 +229,18 @@ export function createNavigation(
       top: options.resetScroll ? 0 : (positions.get(hash) ?? 0),
       section: activeSection(),
       ...(collectionMenu() ? { collectionMenu: collectionMenu()! } : {}),
-      origin: { href: current.hash, label: labelFor(current.hash) },
+      origin: {
+        href: current.hash,
+        label: labelFor(current.hash),
+        ...(options.fromBiography ? { fromBiography: true } : {}),
+      },
     };
     host.push(hash, wrapped(next));
     setEntry(next);
     restore(next);
     return true;
   }
-  const backLink = () => {
+  const backLink = (): Entry["origin"] => {
     const current = route();
     const kind = current.kind;
     if (kind === "section") {
