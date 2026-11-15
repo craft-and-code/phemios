@@ -1136,6 +1136,8 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                     onGenres={browseGenres}
                     onYear={browseAlbumYear}
                     onBiographyNavigation={(value) => setBiographyReturn(value)}
+                    retainedBiography={navigation.retainedBiography()}
+                    onRetainBiography={navigation.retainBiography}
                   />
                 </Show>
                 <Show when={route.kind === "track"}>

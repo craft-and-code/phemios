@@ -25,7 +25,8 @@ it("reopens the exact retained reader without requesting the article again", () 
         return article;
       };
       const [selected, setSelected] = createSignal(artist);
-      const state = createBiographyReading(selected, load, load, article);
+      const source = `${artist.reference}\0${artist.biographyCredit!.url}`;
+      const state = createBiographyReading(selected, load, load, { article, source });
       expect(state.reading()).toBe(article);
       expect(calls).toBe(0);
       setSelected({ ...artist });
@@ -37,6 +38,25 @@ it("reopens the exact retained reader without requesting the article again", () 
     }
   });
 });
+
+it("keeps a resumed label biography when its attribution arrives and clears a changed source", () =>
+  createRoot((dispose) => {
+    try {
+      const [label, setLabel] = createSignal<Pick<Artist, "reference" | "biographyCredit">>();
+      const source = `label:first\0${artist.biographyCredit!.url}`;
+      const state = createBiographyReading(label, async () => article, undefined, {
+        article,
+        source,
+      });
+      expect(state.reading()).toBe(article);
+      setLabel({ ...artist, reference: "label:first" });
+      expect(state.reading()).toBe(article);
+      setLabel({ reference: "label:first" });
+      expect(state.reading()).toBeUndefined();
+    } finally {
+      dispose();
+    }
+  }));
 
 it("never fetches on navigation, suppresses duplicate clicks and retains exact title provenance", async () => {
   let dispose = () => {},

@@ -220,6 +220,7 @@ it("requests visible album covers on a direct label route with a cold SQLite cat
       onGenres() {},
       onYear() {},
       onBiographyNavigation() {},
+      onRetainBiography() {},
     });
     return dispose;
   });

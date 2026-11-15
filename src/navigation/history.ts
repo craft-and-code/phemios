@@ -1,6 +1,6 @@
 import { isCollectionMenuId, type CollectionMenuId } from "./collection-menu";
 import { t } from "../i18n";
-import type { WikipediaArticle } from "../encyclopedia/wikipedia";
+import type { RetainedBiography } from "../library/biography-reading-state";
 import {
   batch,
   createEffect,
@@ -92,23 +92,24 @@ export function createNavigation(
   };
   const positions = new Map<string, number>();
   // The browser stores only a session key. Keep the exact article that was on screen in memory.
-  const biographies = new Map<number, { hash: string; article: WikipediaArticle }>();
+  const biographies = new Map<number, { hash: string; reading: RetainedBiography }>();
   let nextBiographyKey = 0;
   const retainedBiography = () => {
     const current = entry();
     const reader =
       current.biographyKey === undefined ? undefined : biographies.get(current.biographyKey);
-    return reader?.hash === current.hash ? reader.article : undefined;
+    return reader?.hash === current.hash ? reader.reading : undefined;
   };
-  function retainBiography(article: WikipediaArticle | undefined) {
+  function retainBiography(reading: RetainedBiography | undefined) {
     const current = entry();
-    if (route().kind !== "artist") return;
+    const kind = route().kind;
+    if (kind !== "artist" && kind !== "label") return;
     const { biographyKey, ...other } = current;
-    if (!article && biographyKey === undefined) return;
+    if (!reading && biographyKey === undefined) return;
     if (biographyKey !== undefined) biographies.delete(biographyKey);
-    const key = article && (biographyKey ?? ++nextBiographyKey);
-    if (article && key !== undefined) {
-      biographies.set(key, { hash: current.hash, article });
+    const key = reading && (biographyKey ?? ++nextBiographyKey);
+    if (reading && key !== undefined) {
+      biographies.set(key, { hash: current.hash, reading });
       if (biographies.size > 16) biographies.delete(biographies.keys().next().value!);
     }
     if (key === biographyKey) return;

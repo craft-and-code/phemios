@@ -3,14 +3,29 @@ import type { Artist } from "./types";
 import { biographyTarget } from "./biography-reading";
 import { wikipediaArticle, type WikipediaArticle } from "../encyclopedia/wikipedia";
 import type { Language } from "../i18n";
-/** One explicit attributed-title request; artist replacement/disposal cannot publish stale prose. */
+export interface RetainedBiography {
+  article: WikipediaArticle;
+  source: string;
+}
+/** One explicit attributed-title request; replacement/disposal cannot publish stale prose. */
 export function createBiographyReading(
-  artist: Accessor<Pick<Artist, "reference" | "biographyCredit">>,
+  subject: Accessor<Pick<Artist, "reference" | "biographyCredit"> | undefined>,
   request: (language: Language, title: string) => Promise<unknown>,
   cached?: (language: Language, title: string) => Promise<unknown | null>,
-  retained?: WikipediaArticle,
+  retained?: RetainedBiography,
 ) {
-  const [reading, setReading] = createSignal(retained);
+  const identity = createMemo<string>((previous) => {
+    const entity = subject();
+    // A label can render its retained reader before its asynchronous detail arrives.
+    return entity ? `${entity.reference}\0${entity.biographyCredit?.url ?? ""}` : previous;
+  }, retained?.source ?? "");
+  const [reading, setReading] = createSignal(
+    retained && retained.source === identity() ? retained.article : undefined,
+  );
+  const retainedReading = createMemo(() => {
+    const article = reading();
+    return article ? { article, source: identity() } : undefined;
+  });
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
   let generation = 0;
@@ -20,16 +35,14 @@ export function createBiographyReading(
     setBusy(false);
     setError("");
   };
-  const identity = createMemo(
-    () => `${artist().reference}\0${artist().biographyCredit?.url ?? ""}`,
-  );
   createComputed(on(identity, reset, { defer: true }));
   onCleanup(() => {
     generation++;
   });
-  const target = () => biographyTarget(artist().biographyCredit?.url);
+  const target = () => biographyTarget(subject()?.biographyCredit?.url);
   return {
     reading,
+    retainedReading,
     busy,
     error,
     target,

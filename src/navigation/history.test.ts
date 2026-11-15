@@ -52,27 +52,34 @@ it("returns through actual origin pages and restores their scroll positions", ()
     dispose();
   });
 });
-it("returns from a credited artist to the biography and its reading position", () => {
-  createRoot((dispose) => {
-    try {
-      const { host, top, setTop } = navigationTestHost("#/artist/artist%3Afirst");
-      const nav = createNavigation(host, () => "First");
-      const artistRoute = nav.route();
-      nav.retainBiography(article);
-      expect(nav.route()).toBe(artistRoute);
-      setTop(1840);
-      nav.navigate("#/artist/artist%3Asecond");
-      expect(nav.retainedBiography()).toBeUndefined();
-      nav.goBack();
-      expect(nav.retainedBiography()).toBe(article);
-      expect(top()).toBe(1840);
-      nav.retainBiography(undefined);
-      expect(nav.retainedBiography()).toBeUndefined();
-    } finally {
-      dispose();
-    }
-  });
-});
+it.each(["artist", "label"])(
+  "returns from a credited artist to the %s biography and its reading position",
+  (kind) => {
+    createRoot((dispose) => {
+      try {
+        const reference = `${kind}:first`;
+        const { host, top, setTop } = navigationTestHost(
+          `#/${kind}/${encodeURIComponent(reference)}`,
+        );
+        const nav = createNavigation(host, () => "First");
+        const origin = nav.route();
+        const reading = { article, source: reference + "\0https://fr.wikipedia.org/wiki/First" };
+        nav.retainBiography(reading);
+        expect(nav.route()).toBe(origin);
+        setTop(1840);
+        nav.navigate("#/artist/artist%3Asecond");
+        expect(nav.retainedBiography()).toBeUndefined();
+        nav.goBack();
+        expect(nav.retainedBiography()).toBe(reading);
+        expect(top()).toBe(1840);
+        nav.retainBiography(undefined);
+        expect(nav.retainedBiography()).toBeUndefined();
+      } finally {
+        dispose();
+      }
+    });
+  },
+);
 
 it("returns from an album to the opened collection and its scroll position", () =>
   createRoot((dispose) => {

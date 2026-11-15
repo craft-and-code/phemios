@@ -6,7 +6,10 @@ import { CatalogueProvenance } from "../components/CatalogueEvidence";
 import { BiographyLanguageNotice } from "../components/BiographyLanguageNotice";
 import { LabelLogo } from "../components/LabelLogo";
 import { BiographyMore } from "../components/BiographyMore";
-import type { BiographyNavigation } from "../library/biography-navigation";
+import {
+  bindBiographyNavigation,
+  type BiographyReaderNavigation,
+} from "../library/biography-navigation";
 import { ArtistBiography } from "../components/ArtistBiography";
 import { createBiographyReading } from "../library/biography-reading-state";
 import {
@@ -17,7 +20,7 @@ import {
 } from "../platform/desktop";
 import { Feedback } from "../components/Feedback";
 import { BiographyText } from "../components/BiographyText";
-import { createMemo, createEffect, on, onCleanup, Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
@@ -29,13 +32,14 @@ import { LabelAlbumsView } from "../components/LabelAlbumsView";
 import { AlbumGrid } from "../components/AlbumGrid";
 import { SourceBadge } from "../components/SourceBadge";
 /** Attributed label biography precedes its owned albums, with explicit missing-cache feedback. */
-export function LabelPage(props: {
-  reference: string;
-  onTitle: (name: string) => void;
-  onGenres: (genres: readonly string[]) => void;
-  onYear: (year: number) => void;
-  onBiographyNavigation: BiographyNavigation;
-}) {
+export function LabelPage(
+  props: BiographyReaderNavigation & {
+    reference: string;
+    onTitle: (name: string) => void;
+    onGenres: (genres: readonly string[]) => void;
+    onYear: (year: number) => void;
+  },
+) {
   const library = useLibrary();
   const source = () => referenceSource(props.reference);
   const snapshot = () => library.publicSnapshot(source());
@@ -87,26 +91,16 @@ export function LabelPage(props: {
   const detail = result.current;
   const biography = createBiographyReading(
     () => {
-      const credit = detail()?.biography;
+      const row = detail();
+      if (!row) return;
+      const credit = row.biography;
       return { reference: props.reference, ...(credit ? { biographyCredit: credit } : {}) };
     },
     readEncyclopediaTitle,
     readCachedBiography,
+    props.retainedBiography,
   );
-  createEffect(() =>
-    props.onBiographyNavigation(
-      biography.reading() ? { label: detail()?.name ?? "", back: biography.back } : undefined,
-    ),
-  );
-  createEffect(
-    on(
-      () => !!biography.reading(),
-      (reading) => {
-        if (reading) document.getElementById("content")?.scrollTo({ top: 0 });
-      },
-    ),
-  );
-  onCleanup(() => props.onBiographyNavigation(undefined));
+  bindBiographyNavigation(biography, () => detail()?.name ?? "", props);
   const deferred = createDemandCatalogue("albums", () => ({
     source: source(),
     query: { label: props.reference },

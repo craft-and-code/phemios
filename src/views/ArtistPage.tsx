@@ -19,8 +19,10 @@ import { BiographyLanguageNotice } from "../components/BiographyLanguageNotice";
 import { createAccountSavedArticles } from "../encyclopedia/account-saved";
 import { articleRetained } from "../encyclopedia/saved";
 import { BiographyMore } from "../components/BiographyMore";
-import type { BiographyNavigation } from "../library/biography-navigation";
-import type { WikipediaArticle } from "../encyclopedia/wikipedia";
+import {
+  bindBiographyNavigation,
+  type BiographyReaderNavigation,
+} from "../library/biography-navigation";
 
 import { ArtistBiography } from "../components/ArtistBiography";
 import { createBiographyReading } from "../library/biography-reading-state";
@@ -64,16 +66,15 @@ import { useLibrary } from "../library/context";
 import { sourceLink } from "../library/server";
 import type { Artist } from "../library/types";
 /** Present local editions and contributions without inventing a principal credit. */
-export function ArtistPage(props: {
-  artist: Artist;
-  compact: boolean;
-  onBiographyNavigation: BiographyNavigation;
-  retainedBiography?: WikipediaArticle | undefined;
-  onRetainBiography: (article: WikipediaArticle | undefined) => void;
-  onGenres: (genres: readonly string[]) => void;
-  onYear: (year: number) => void;
-  onCountry: (country: string) => void;
-}) {
+export function ArtistPage(
+  props: BiographyReaderNavigation & {
+    artist: Artist;
+    compact: boolean;
+    onGenres: (genres: readonly string[]) => void;
+    onYear: (year: number) => void;
+    onCountry: (country: string) => void;
+  },
+) {
   const library = useLibrary();
   const relations = createCatalogDetail(
     () => props.artist.reference,
@@ -100,23 +101,7 @@ export function ArtistPage(props: {
     readCachedBiography,
     props.retainedBiography,
   );
-  createEffect(() => {
-    const article = biography.reading();
-    untrack(() => props.onRetainBiography(article));
-    props.onBiographyNavigation(
-      article ? { label: props.artist.name, back: biography.back } : undefined,
-    );
-  });
-  createEffect(
-    on(
-      () => !!biography.reading(),
-      (reading) => {
-        if (reading) document.getElementById("content")?.scrollTo({ top: 0 });
-      },
-      { defer: true },
-    ),
-  );
-  onCleanup(() => props.onBiographyNavigation(undefined));
+  bindBiographyNavigation(biography, () => props.artist.name, props);
   const photos = createMemo(() => [
     ...new Set(
       ["portrait", "background", "banner"]
