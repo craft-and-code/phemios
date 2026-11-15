@@ -94,16 +94,25 @@ it("retains a stopped track cover and never substitutes a prepared album for mis
   expect(playbackDisplay({ ...queue[1]!, album: null }, state, queue)?.album).toBeNull();
 });
 
-it("prioritizes a restored edition before its SQLite album page has been loaded", () => {
+it("looks up the restored edition with a stale missing-cover hint once its source is ready", () => {
   const account: AccountSession = {
-    server: "https://fixture.example",
+    server: "https://127.0.0.1:49002",
     account: { id: "alice", username: "alice", role: "user" },
   };
   const [owner, setOwner] = createSignal<AccountSession>();
   const [image, setImage] = createSignal<string>();
   const release = vi.fn();
   const prioritize = vi.fn(() => release);
-  const album = { ...albums[1]!, reference: "release:@phemios/local/second" };
+  const album = { ...albums[1]!, reference: "release:@phemios/local/second", cover: false };
+  const snapshot = {
+    albums: [],
+    artists: [],
+    server: "https://127.0.0.1:49001",
+    accountId: account.account.id,
+    scannedAt: 1,
+    catalogueOnDemand: { albums: 100, artists: 50, tracks: 1000, labels: 10, revision: "1" },
+  };
+  const [publication, synchronize] = createSignal(snapshot);
   const restored = { ...queue[1]!, album };
   const state = { ...idlePlayback, reference: restored.reference, position_ms: 5000 };
   const host = createRoot((dispose) => ({
@@ -112,15 +121,8 @@ it("prioritizes a restored edition before its SQLite album page has been loaded"
       {
         demo: false,
         sessionFor: owner,
-        publicSnapshot: () => ({
-          albums: [],
-          artists: [],
-          server: account.server,
-          accountId: account.account.id,
-          scannedAt: 1,
-          catalogueOnDemand: { albums: 100, artists: 50, tracks: 1000, labels: 10, revision: "1" },
-        }),
-        prioritizeVisibleArtwork: prioritize,
+        publicSnapshot: publication,
+        prioritizeHomeArtwork: prioritize,
         image,
         imageError: () => undefined,
       },
@@ -130,7 +132,10 @@ it("prioritizes a restored edition before its SQLite album page has been loaded"
   try {
     expect(prioritize).not.toHaveBeenCalled();
     setOwner(account);
-    expect(prioritize).toHaveBeenCalledExactlyOnceWith(album.reference, ["cover"]);
+    expect(prioritize).not.toHaveBeenCalled();
+    expect(host.pending()).toBe(true);
+    synchronize({ ...snapshot, server: account.server });
+    expect(prioritize).toHaveBeenCalledExactlyOnceWith(album.reference, "cover");
     expect(host.pending()).toBe(true);
     setImage("blob:restored-cover");
     expect(host.pending()).toBe(false);

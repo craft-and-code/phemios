@@ -41,25 +41,34 @@ export function playbackDisplay(
 export function createPlaybackArtwork(
   library: Pick<
     ReturnType<typeof useLibrary>,
-    "demo" | "sessionFor" | "publicSnapshot" | "prioritizeVisibleArtwork" | "image" | "imageError"
+    "demo" | "sessionFor" | "publicSnapshot" | "prioritizeHomeArtwork" | "image" | "imageError"
   >,
   cover: () => PlayableSelection["album"] | undefined,
 ) {
-  const admitted = () => {
+  const artwork = () => {
     const album = cover();
-    if (!album || album.cover === false || library.demo) return;
-    const reference = album.reference;
-    if (library.sessionFor(reference) && library.publicSnapshot(referenceSource(reference)))
-      return reference;
+    if (!album || library.demo) return;
+    // Playback projections and older bookmarks may record an unknown cover as absent.
+    const { reference } = album;
+    const owner = library.sessionFor(reference);
+    if (!owner) return;
+    const snapshot = library.publicSnapshot(referenceSource(reference));
+    return {
+      reference,
+      ready: snapshot?.server === owner.server && snapshot.accountId === owner.account.id,
+    };
   };
   createEffect(() => {
-    const reference = admitted();
-    if (reference) onCleanup(untrack(() => library.prioritizeVisibleArtwork(reference, ["cover"])));
+    const current = artwork();
+    if (current?.ready)
+      onCleanup(untrack(() => library.prioritizeHomeArtwork(current.reference, "cover")));
   });
   return () => {
-    const reference = admitted();
+    const current = artwork();
     return (
-      !!reference && !library.image(reference, "cover") && !library.imageError(reference, "cover")
+      !!current &&
+      !library.image(current.reference, "cover") &&
+      (!current.ready || !library.imageError(current.reference, "cover"))
     );
   };
 }
