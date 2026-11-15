@@ -71,7 +71,6 @@ export function ArtistPage(
     artist: Artist;
     compact: boolean;
     onGenres: (genres: readonly string[]) => void;
-    onYear: (year: number) => void;
     onCountry: (country: string) => void;
   },
 ) {
@@ -320,8 +319,8 @@ export function ArtistPage(
                     <BiographyLanguageNotice language={props.artist.biographyCredit?.lang} />
                     <p>
                       <BiographyText
-                        onYear={props.onYear}
-                        onGenre={(genre) => props.onGenres([genre])}
+                        onYear={props.onBiographyYear}
+                        onGenre={props.onBiographyGenre}
                         reference={props.artist.reference}
                         text={props.artist.biography ?? ""}
                       />
@@ -582,11 +581,11 @@ export function ArtistPage(
             onDownload={hasWebServices() ? downloadEncyclopedia : undefined}
             renderText={(text, linker) => (
               <BiographyText
-                onYear={props.onYear}
+                onYear={props.onBiographyYear}
                 reference={props.artist.reference}
                 text={text}
                 linker={linker}
-                onGenre={(genre) => props.onGenres([genre])}
+                onGenre={props.onBiographyGenre}
               />
             )}
             artist={props.artist.name}

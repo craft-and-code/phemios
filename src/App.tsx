@@ -232,7 +232,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   );
   const filters = createMemo(scopedFilters.value),
     setFilters = scopedFilters.set;
-  function browseGenres(genres: readonly string[]) {
+  function browseGenres(genres: readonly string[], fromBiography = false) {
     scopedFilters.select("genres", {
       mode: "none",
       query: "",
@@ -240,12 +240,14 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
       genre: undefined,
       genres,
     });
-    navigation.navigate("#/genres", { resetScroll: true });
+    navigation.navigate("#/genres", { resetScroll: true, fromBiography });
   }
-  function browseAlbumYear(year: number) {
+  function browseAlbumYear(year: number, fromBiography = false) {
     scopedFilters.select("albums", selectAlbumYear(filters(), year), year);
-    navigation.navigate("#/albums", { resetScroll: true });
+    navigation.navigate("#/albums", { resetScroll: true, fromBiography });
   }
+  const browseBiographyGenre = (genre: string) => browseGenres([genre], true);
+  const browseBiographyYear = (year: number) => browseAlbumYear(year, true);
 
   const trackPaging = createTrackPaging(
     () => filters().query,
@@ -1095,7 +1097,8 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                         retainedBiography={navigation.retainedBiography()}
                         onRetainBiography={navigation.retainBiography}
                         artist={artist()}
-                        onYear={browseAlbumYear}
+                        onBiographyGenre={browseBiographyGenre}
+                        onBiographyYear={browseBiographyYear}
                         compact={compact() && section() !== "artists"}
                         onGenres={browseGenres}
                         onCountry={(country) => {
@@ -1150,8 +1153,8 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                   <LabelPage
                     reference={(route as { reference: string }).reference}
                     onTitle={setLabelTitle}
-                    onGenres={browseGenres}
-                    onYear={browseAlbumYear}
+                    onBiographyGenre={browseBiographyGenre}
+                    onBiographyYear={browseBiographyYear}
                     onBiographyNavigation={(value) => setBiographyReturn(value)}
                     retainedBiography={navigation.retainedBiography()}
                     onRetainBiography={navigation.retainBiography}

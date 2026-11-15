@@ -217,8 +217,8 @@ it("requests visible album covers on a direct label route with a cold SQLite cat
     LabelPage({
       reference,
       onTitle() {},
-      onGenres() {},
-      onYear() {},
+      onBiographyGenre() {},
+      onBiographyYear() {},
       onBiographyNavigation() {},
       onRetainBiography() {},
     });

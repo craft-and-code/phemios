@@ -112,6 +112,37 @@ it("keeps the return destination and reading position of each successive biograp
     }
   }));
 
+it.each([
+  ["#/genres", "#/artist/artist%3Afirst"],
+  ["#/albums", "#/label/label%3Afirst"],
+])("returns from %s to the biography that applied its filter", (destination, origin) =>
+  createRoot((dispose) => {
+    try {
+      const { host, top, setTop } = navigationTestHost(origin);
+      const nav = createNavigation(host, () => "Biography subject");
+      const reading = { article, source: origin };
+      nav.retainBiography(reading);
+      setTop(1840);
+
+      nav.navigate(destination, { resetScroll: true, fromBiography: true });
+      expect(top()).toBe(0);
+      expect(nav.backLink()).toEqual({
+        href: origin,
+        label: "Biography subject",
+        fromBiography: true,
+      });
+      nav.goBack();
+      expect(nav.retainedBiography()).toBe(reading);
+      expect(top()).toBe(1840);
+
+      nav.navigate(destination);
+      expect(nav.backLink()).toBeUndefined();
+    } finally {
+      dispose();
+    }
+  }),
+);
+
 it("returns from an album to the opened collection and its scroll position", () =>
   createRoot((dispose) => {
     const { host, top, setTop } = navigationTestHost("#/collections");

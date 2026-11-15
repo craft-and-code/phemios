@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, fireEvent, fn, userEvent, within, waitFor } from "storybook/test";
 import { biographyLinker } from "../../../src/library/biography-links";
@@ -91,6 +91,24 @@ export const CatalogLinks: Story = {
   },
 };
 export const EditionChoice: Story = {
+  render: (args) => {
+    const [destination, setDestination] = createSignal<string>();
+    return (
+      <div
+        onClick={(event) => {
+          const link =
+            event.target instanceof Element && event.target.closest("a[data-biography-link]");
+          if (!link) return;
+          event.preventDefault();
+          setDestination(link.getAttribute("href") ?? undefined);
+        }}
+      >
+        <Show when={!destination()} fallback={<p role="status">{destination()}</p>}>
+          <BiographyTextView {...args} />
+        </Show>
+      </div>
+    );
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement),
       page = within(canvasElement.ownerDocument.body);
@@ -131,6 +149,12 @@ export const EditionChoice: Story = {
     await fireEvent(dialog, new Event("cancel", { cancelable: true }));
     await waitFor(() => expect(page.queryByRole("dialog")).toBeNull());
     expect(trigger).toHaveFocus();
+    await userEvent.click(trigger);
+    const reopened = page.getByRole("dialog", { name: "Choisir une version de Silver Wings" });
+    await userEvent.click(within(reopened).getByRole("link", { name: /On Stage/ }));
+    expect(canvas.getByRole("status")).toHaveTextContent("#/track/track%3Alive");
+    expect(page.queryByRole("dialog")).toBeNull();
+    canvasElement.dataset.biographyEditionNavigationChecked = "passed";
   },
 };
 export const RetiredCatalog: Story = {

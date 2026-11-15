@@ -116,6 +116,7 @@ export function BiographyTextView(props: {
                         <a
                           class="biography-link"
                           href={`#/track/${encodeURIComponent(row.tracks[0]!.reference)}`}
+                          data-biography-link
                           title={row.tracks[0]!.title}
                         >
                           {part.text}

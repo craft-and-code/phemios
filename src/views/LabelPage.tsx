@@ -36,8 +36,6 @@ export function LabelPage(
   props: BiographyReaderNavigation & {
     reference: string;
     onTitle: (name: string) => void;
-    onGenres: (genres: readonly string[]) => void;
-    onYear: (year: number) => void;
   },
 ) {
   const library = useLibrary();
@@ -173,8 +171,8 @@ export function LabelPage(
                   <BiographyLanguageNotice language={row().biography?.lang} />
                   <p class="label-biography">
                     <BiographyText
-                      onYear={props.onYear}
-                      onGenre={(genre) => props.onGenres([genre])}
+                      onYear={props.onBiographyYear}
+                      onGenre={props.onBiographyGenre}
                       reference={props.reference}
                       text={row().biography?.text ?? ""}
                     />
@@ -239,11 +237,11 @@ export function LabelPage(
           artist={detail()?.name ?? ""}
           renderText={(text, linker) => (
             <BiographyText
-              onYear={props.onYear}
+              onYear={props.onBiographyYear}
               reference={props.reference}
               text={text}
               linker={linker}
-              onGenre={(genre) => props.onGenres([genre])}
+              onGenre={props.onBiographyGenre}
             />
           )}
           photos={[]}

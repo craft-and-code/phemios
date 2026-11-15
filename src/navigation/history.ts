@@ -243,14 +243,16 @@ export function createNavigation(
   const backLink = (): Entry["origin"] => {
     const current = route();
     const kind = current.kind;
+    const origin = entry().origin;
     if (kind === "section") {
+      if (origin?.fromBiography) return origin;
       return current.section === "relations" && current.relationReference
-        ? (entry().origin ?? { href: "#/relations", label: t("Relations") })
+        ? (origin ?? { href: "#/relations", label: t("Relations") })
         : undefined;
     }
     if (kind === "not-found") return undefined;
     return (
-      entry().origin ??
+      origin ??
       (route().kind === "label"
         ? { href: "#/labels", label: t("Tous les labels") }
         : ["track", "work", "recording"].includes(kind)

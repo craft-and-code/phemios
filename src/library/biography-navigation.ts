@@ -11,6 +11,8 @@ export interface BiographyReaderNavigation {
   retainedBiography?: RetainedBiography | undefined;
   onRetainBiography: (reading: RetainedBiography | undefined) => void;
   onBiographyNavigation: BiographyNavigation;
+  onBiographyGenre: (genre: string) => void;
+  onBiographyYear: (year: number) => void;
 }
 
 /** Keep reader history separate from the toolbar action that closes it. */

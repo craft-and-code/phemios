@@ -53,7 +53,7 @@ export function BiographyTrackChoices(props: {
         <For each={props.tracks}>
           {(track) => (
             <li>
-              <a href={`#/track/${encodeURIComponent(track.reference)}`} onClick={props.onClose}>
+              <a href={`#/track/${encodeURIComponent(track.reference)}`} data-biography-link>
                 <strong>{track.title}</strong>
                 <span>
                   {[
