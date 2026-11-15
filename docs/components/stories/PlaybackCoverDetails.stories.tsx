@@ -9,6 +9,8 @@ const meta = {
   component: PlaybackCoverDetails,
   args: {
     reference: "track:fictional",
+    artistReference: "artist:@phemios/local/horizon",
+    albumReference: "release:@phemios/local/chemins",
     title: "Une lumière dans la nuit",
     artist: "Ensemble Horizon",
     album: "Les chemins du ciel",
@@ -77,14 +79,33 @@ type Story = StoryObj<typeof meta>;
 export const Stereo: Story = {
   play: async ({ canvasElement, args }) => {
     await document.fonts.ready;
-    const host = canvasElement.querySelector(".playback-cover-details")!;
+    const host = canvasElement.querySelector(".playback-cover-host")!;
+    const info = canvasElement.querySelector(".playback-cover-information")!;
     const cover = canvasElement.querySelector(".playback-cover-perspective")!;
     expect(cover.getBoundingClientRect().width).toBeGreaterThan(200);
+    // The animated artwork can extend into the host padding without creating a scrollbar.
     expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth + 1);
+    expect(info.scrollWidth).toBeLessThanOrEqual(info.clientWidth + 1);
     expect(canvasElement.querySelectorAll('[role="meter"]').length).toBe(args.mono ? 1 : 2);
     expect(within(canvasElement).getByRole("link", { name: "Horizon Records" })).toHaveAttribute(
       "href",
       "#/label/label%3Afictional",
+    );
+    const c = within(canvasElement);
+    expect(getComputedStyle(c.getByText("EN ÉCOUTE")).color).toBe(
+      getComputedStyle(c.getByText("Crédits locaux")).color,
+    );
+    expect(c.getByRole("link", { name: args.title })).toHaveAttribute(
+      "href",
+      "#/track/track%3Afictional",
+    );
+    expect(c.getByRole("link", { name: args.artist })).toHaveAttribute(
+      "href",
+      "#/artist/artist%3A%40phemios%2Flocal%2Fhorizon",
+    );
+    expect(c.getByRole("link", { name: args.album })).toHaveAttribute(
+      "href",
+      "#/album/release%3A%40phemios%2Flocal%2Fchemins",
     );
     const image = canvasElement.querySelector(".playback-large-cover")!.getBoundingClientRect();
     expect(Math.abs(image.width - image.height)).toBeLessThan(2);
@@ -181,6 +202,9 @@ export const PlaybackHost: Story = {
     expect(host.getBoundingClientRect().bottom).toBeLessThanOrEqual(stage.bottom + 1);
     expect(stage.bottom).toBeLessThanOrEqual(page.bottom);
     const c = within(canvasElement);
+    expect(getComputedStyle(c.getByText("EN ÉCOUTE")).color).toBe(
+      getComputedStyle(c.getByText("Crédits locaux")).color,
+    );
     const controls = canvasElement.querySelector(".scene-controls")!;
     const before = controls.getBoundingClientRect();
     await userEvent.click(c.getByRole("button", { name: /^Sphère$/ }));

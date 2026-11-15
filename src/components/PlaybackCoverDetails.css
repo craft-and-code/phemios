@@ -51,6 +51,8 @@
   font-size: clamp(24px, 3vw, 46px);
   line-height: 1.15;
   margin: 12px 0 6px;
+}
+.playback-cover-information :is(h1, h2, .playback-cover-album) {
   overflow-wrap: anywhere;
 }
 .playback-cover-information h2 {

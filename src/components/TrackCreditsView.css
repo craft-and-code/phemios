@@ -14,7 +14,7 @@
   border-bottom: 1px solid var(--border);
 }
 .track-credit-list > li > small {
-  grid-column: 1;
+  grid-column: 1 / -1;
 }
 .track-credit-list :is(a, strong, span, small) {
   min-width: 0;

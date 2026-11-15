@@ -95,7 +95,9 @@ export function PlaybackDetails(props: { onYear: (year: number) => void }) {
       reference={reference()}
       title={player.current()?.title ?? ""}
       artist={player.current()?.artist ?? ""}
-      album={player.current()?.album?.title ?? ""}
+      artistReference={album()?.artist ?? undefined}
+      album={album()?.title ?? ""}
+      albumReference={album()?.reference}
       image={
         player.current()?.album
           ? library.image(player.current()!.album!.reference, "cover")

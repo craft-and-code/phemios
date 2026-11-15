@@ -104,7 +104,7 @@ export const Enriched: Story = {
     canvasElement.dataset.trackCreditsChecked = "passed";
   },
 };
-export const Narrow: Story = {
+export const Narrow = {
   ...Enriched,
   decorators: [
     (Story) => (
@@ -113,6 +113,28 @@ export const Narrow: Story = {
       </div>
     ),
   ],
+} satisfies Story;
+export const CompactWork: Story = {
+  args: { compact: true },
+  play: ({ canvasElement }) => {
+    const work = within(canvasElement).getByText(/Une composition aux horizons lointains/);
+    const row = work.closest("li")!;
+    const bounds = row.getBoundingClientRect();
+    const line = work.getBoundingClientRect();
+    expect(line.left).toBeCloseTo(bounds.left, 0);
+    expect(line.right).toBeCloseTo(bounds.right, 0);
+    const source = within(row).getByRole("link", { name: "MusicBrainz" });
+    const sourceLine = source.closest("small")!.getBoundingClientRect();
+    expect(sourceLine.left).toBeCloseTo(bounds.left, 0);
+    expect(sourceLine.right).toBeCloseTo(bounds.right, 0);
+    expect(sourceLine.top).toBeGreaterThanOrEqual(line.bottom - 1);
+    canvasElement.dataset.compactWorkChecked = "passed";
+  },
+};
+
+export const CompactWorkNarrow: Story = {
+  ...CompactWork,
+  decorators: Narrow.decorators,
 };
 export const NotEnriched: Story = {
   args: { externalCredits: [] },

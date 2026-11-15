@@ -1,5 +1,7 @@
 import { ShareNowPlayingView } from "./ShareNowPlayingView";
 import type { ShareCard } from "../library/share-card";
+import { musicEntityLink } from "../library/music-entity";
+import { cdReference } from "../cd/model";
 import { TrackCreditsView } from "./TrackCreditsView";
 import type { TrackCredit, ExternalTrackCredit, CreditStatus } from "../library/track-detail";
 import {
@@ -22,7 +24,9 @@ export function PlaybackCoverDetails(props: {
   reference: string;
   title: string;
   artist: string;
+  artistReference?: string | undefined;
   album: string;
+  albumReference?: string | undefined;
   artwork: JSX.Element;
   image?: string | undefined;
   renderShare?: (card: ShareCard) => JSX.Element;
@@ -54,6 +58,12 @@ export function PlaybackCoverDetails(props: {
   };
   const [tilt, setTilt] = createSignal({ x: 0, y: 0 });
   const track = createMemo(() => props.reference);
+  const titleHref = () => {
+    const reference = track();
+    if (reference.startsWith("radio:")) return "#/radio";
+    if (cdReference(reference)) return "#/cd";
+    if (reference.startsWith("track:")) return musicEntityLink(reference);
+  };
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   let hovering = false;
   let alive = true,
@@ -174,10 +184,22 @@ export function PlaybackCoverDetails(props: {
           />
         </div>
         <section class="playback-cover-information">
-          <small>{t("EN ÉCOUTE")}</small>
-          <h1>{props.title}</h1>
-          <h2>{props.artist}</h2>
-          <p class="playback-cover-album">{props.album}</p>
+          <p class="eyebrow">{t("EN ÉCOUTE")}</p>
+          <h1>
+            <Show when={props.title && titleHref()} fallback={props.title}>
+              {(href) => <a href={href()}>{props.title}</a>}
+            </Show>
+          </h1>
+          <h2>
+            <Show when={props.artist && props.artistReference} fallback={props.artist}>
+              {(reference) => <a href={musicEntityLink(reference())}>{props.artist}</a>}
+            </Show>
+          </h2>
+          <p class="playback-cover-album">
+            <Show when={props.album && props.albumReference} fallback={props.album}>
+              {(reference) => <a href={musicEntityLink(reference())}>{props.album}</a>}
+            </Show>
+          </p>
           {props.renderShare?.(shareCard) ?? <ShareNowPlayingView {...shareCard} />}
           <Show when={props.loading}>
             <p role="status">{t("Chargement des informations…")}</p>
