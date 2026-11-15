@@ -20,7 +20,7 @@ import { EmptyState } from "../components/EmptyState";
 import { ActionButton } from "../components/ActionButton";
 import { Pagination } from "../components/Pagination";
 /** Explicit submissions share Aède's owner-private evaluator and bounded catalog paging. */
-export function AdvancedSearchPage() {
+export function AdvancedSearchPage(props: { onNavigate: (hash: string) => void }) {
   const library = useLibrary(),
     { criteria, setCriteria, submitted, offset, setOffset } = library.advancedSearch,
     [error, setError] = createSignal(""),
@@ -50,7 +50,7 @@ export function AdvancedSearchPage() {
       const saved = await saveCollectionSearch(held.target, draft.document, current);
       if (saved && current()) {
         library.advancedSearch.reset();
-        window.location.hash = "/collections";
+        props.onNavigate("#/collections");
       }
     } catch (failure) {
       if (current()) setError(failure instanceof Error ? failure.message : String(failure));
@@ -419,7 +419,7 @@ export function AdvancedSearchPage() {
           )}
         </Show>
         <div class="advanced-search-actions">
-          <button
+          <ActionButton
             type="button"
             disabled={editingBusy()}
             onClick={() => {
@@ -429,18 +429,18 @@ export function AdvancedSearchPage() {
             }}
           >
             {t("Réinitialiser")}
-          </button>
+          </ActionButton>
           <Show when={edit()}>
-            <button
+            <ActionButton
               type="button"
               disabled={editingBusy()}
               onClick={() => {
                 library.advancedSearch.reset();
-                window.location.hash = "/collections";
+                props.onNavigate("#/collections");
               }}
             >
               {t("Annuler la modification")}
-            </button>
+            </ActionButton>
             <ActionButton
               type="button"
               class="primary"
@@ -481,7 +481,9 @@ export function AdvancedSearchPage() {
         {(_value) => (
           <>
             <div class="section-heading">
-              <p>{t("{0} résultats", results()!.total)}</p>
+              <p>
+                {t(results()!.total === 1 ? "{0} résultat" : "{0} résultats", results()!.total)}
+              </p>
               <Show when={results()!.total > 50}>
                 <Pagination
                   offset={offset()}

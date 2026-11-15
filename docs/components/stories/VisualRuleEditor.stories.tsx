@@ -187,6 +187,8 @@ export const MusicalSearchRule: Story = {
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
+    expect(c.getByRole("group", { name: "Recherche globale enregistrée" })).toBeVisible();
+    expect(c.getByText(/La recherche porte sur les titres des œuvres/)).toBeVisible();
     expect(c.getByRole("combobox", { name: "Résultats à inclure" })).toHaveTextContent("Œuvres");
     const field = c.getByRole("searchbox", { name: "Recherche" });
     await userEvent.clear(field);
@@ -199,6 +201,7 @@ export const MusicalSearchRule: Story = {
     );
     expect(c.getByRole("status")).toHaveTextContent('"result":"all"');
     expect(c.getByRole("combobox", { name: "Résultats à inclure" })).toHaveTextContent("Tout");
+    expect(c.queryByText(/La recherche porte sur les titres des œuvres/)).toBeNull();
     canvasElement.dataset.musicalRuleChecked = "passed";
   },
 };

@@ -18,6 +18,7 @@ import { t } from "../i18n";
 export function CollectionEditor(props: {
   id: string;
   modal?: boolean;
+  onNavigate: (hash: string) => void;
   onClose: (updated?: CollectionSummary) => void;
 }) {
   const library = useLibrary(),
@@ -94,7 +95,7 @@ export function CollectionEditor(props: {
                 { row: row(), name: name(), source, owner },
                 projection,
               );
-              window.location.hash = "/advanced-search";
+              props.onNavigate("#/advanced-search");
             }
           } catch (failure) {
             if (current()) setError(failure instanceof Error ? failure.message : String(failure));
@@ -134,8 +135,8 @@ export function CollectionEditor(props: {
                 setError(t("Cette recherche dépasse la longueur autorisée."));
                 return;
               }
-              props.onClose(row());
-              window.location.hash = href;
+              props.onClose();
+              props.onNavigate(href);
             }}
             onClose={() => props.onClose(row())}
           >

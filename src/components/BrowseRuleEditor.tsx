@@ -40,7 +40,7 @@ export function BrowseRuleEditor(props: {
   };
   return (
     <fieldset disabled={props.disabled} class="browse-rule-editor">
-      <legend>{t("Filtres de navigation")}</legend>
+      <legend>{t(search() ? "Recherche globale enregistrée" : "Filtres de navigation")}</legend>
       <label>
         {t("Vue")}
         <ChoiceSelect
@@ -100,6 +100,13 @@ export function BrowseRuleEditor(props: {
             onChange={(value) => patch("result", value)}
           />
         </label>
+      </Show>
+      <Show when={search() && props.value.result === "works"}>
+        <small class="muted">
+          {t(
+            "La recherche porte sur les titres des œuvres. La collection retient les pistes de la bibliothèque qui leur sont rattachées.",
+          )}
+        </small>
       </Show>
       <Show when={!search() && props.value.view !== "tags"}>
         <label>

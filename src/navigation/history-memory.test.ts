@@ -2,6 +2,7 @@ import { createRoot, createSignal } from "solid-js";
 import { expect, it } from "vitest";
 import { createNavigation } from "./history";
 import { navigationTestHost } from "./history-test-host";
+import { collectionSearchHash } from "../library/search-input";
 
 it("returns to each section's last viewport after sidebar navigation", () => {
   createRoot((dispose) => {
@@ -163,4 +164,23 @@ it("retires a private global query on owner replacement and when traversing an o
   expect(state.view.host.current().hash).toBe("#/search");
   expect(state.nav.route()).toMatchObject({ section: "search", query: "" });
   state.dispose();
+});
+
+it("retains a collection rule and its source when opening a test from the collections manager", () => {
+  const { dispose, view, nav, setOwner } = createRoot((dispose) => {
+    const [owner, setOwner] = createSignal("first");
+    const view = navigationTestHost("#/collections");
+    const nav = createNavigation(view.host, () => "Collections", owner);
+    return { dispose, view, nav, setOwner };
+  });
+  const query = 'browse-v1:{"view":"search","result":"works","query":"Echo"}';
+  const preview = collectionSearchHash(query, "local");
+  nav.navigate(preview);
+  expect(nav.route()).toMatchObject({ section: "search", query, searchSource: "local" });
+  nav.navigate("#/collections");
+  view.host.back();
+  expect(view.host.current().hash).toBe(preview);
+  setOwner("second");
+  expect(nav.route()).toMatchObject({ section: "search", query: "" });
+  dispose();
 });

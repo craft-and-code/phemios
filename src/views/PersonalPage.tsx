@@ -431,6 +431,7 @@ export function PersonalPage(props: {
           <CollectionEditor
             modal
             id={id()}
+            onNavigate={props.onNavigate}
             onClose={(updated) => {
               setEditedCollection("");
               if (updated) void refreshAfterWrite();

@@ -105,7 +105,7 @@ export function WorkspacePage(props: {
           <AchievementsPage />
         </Match>
         <Match when={props.section === "advanced-search"}>
-          <AdvancedSearchPage />
+          <AdvancedSearchPage onNavigate={(hash) => props.onNavigate?.(hash)} />
         </Match>
         <Match when={props.section === "playlists"}>
           <PlaylistsPage query={props.query} />
