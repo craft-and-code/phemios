@@ -1,5 +1,6 @@
 import { isCollectionMenuId, type CollectionMenuId } from "./collection-menu";
 import { t } from "../i18n";
+import type { WikipediaArticle } from "../encyclopedia/wikipedia";
 import {
   batch,
   createEffect,
@@ -16,6 +17,7 @@ interface Entry {
   top: number;
   section?: Section;
   collectionMenu?: CollectionMenuId;
+  biographyKey?: number;
   origin?: { href: string; label: string };
 }
 /** Host adapter keeps navigation policy testable without a DOM or a second router. */
@@ -54,6 +56,9 @@ function read(hash: string, state: unknown): Entry {
       ...(value.section === "collections" && isCollectionMenuId(value.collectionMenu)
         ? { collectionMenu: value.collectionMenu }
         : {}),
+      ...(typeof value.biographyKey === "number" && Number.isSafeInteger(value.biographyKey)
+        ? { biographyKey: value.biographyKey }
+        : {}),
       ...(safeHash(origin.href) && typeof origin.label === "string"
         ? { origin: { href: origin.href, label: origin.label } }
         : {}),
@@ -71,7 +76,8 @@ export function createNavigation(
   const initial = host.current();
   // A previous frontend lifetime cannot establish ownership of retained private display names.
   const [entry, setEntry] = createSignal<Entry>({ hash: initial.hash || "#/home", top: 0 });
-  const route = createMemo(() => parseRoute(entry().hash));
+  const hash = createMemo(() => entry().hash);
+  const route = createMemo(() => parseRoute(hash()));
   const activeSection = createMemo(() => {
     const current = route();
     return current.kind === "section" ? current.section : (entry().section ?? "artists");
@@ -85,6 +91,31 @@ export function createNavigation(
     return route.kind === "section" && route.section === "search" ? "#/search" : hash;
   };
   const positions = new Map<string, number>();
+  // The browser stores only a session key. Keep the exact article that was on screen in memory.
+  const biographies = new Map<number, { hash: string; article: WikipediaArticle }>();
+  let nextBiographyKey = 0;
+  const retainedBiography = () => {
+    const current = entry();
+    const reader =
+      current.biographyKey === undefined ? undefined : biographies.get(current.biographyKey);
+    return reader?.hash === current.hash ? reader.article : undefined;
+  };
+  function retainBiography(article: WikipediaArticle | undefined) {
+    const current = entry();
+    if (route().kind !== "artist") return;
+    const { biographyKey, ...other } = current;
+    if (!article && biographyKey === undefined) return;
+    if (biographyKey !== undefined) biographies.delete(biographyKey);
+    const key = article && (biographyKey ?? ++nextBiographyKey);
+    if (article && key !== undefined) {
+      biographies.set(key, { hash: current.hash, article });
+      if (biographies.size > 16) biographies.delete(biographies.keys().next().value!);
+    }
+    if (key === biographyKey) return;
+    const next = key === undefined ? other : { ...other, biographyKey: key };
+    host.replace(wrapped(next));
+    setEntry(next);
+  }
   let pendingDestination: { hash: string; options: { resetScroll?: boolean } } | undefined;
   let alive = true,
     backPending = false,
@@ -127,6 +158,7 @@ export function createNavigation(
           positionEpoch = crypto.randomUUID();
           epochResetPending = true;
           positions.clear();
+          biographies.clear();
           pendingDestination = backPending
             ? { hash: retireSearch(entry().hash), options: { resetScroll: true } }
             : undefined;
@@ -161,6 +193,7 @@ export function createNavigation(
     alive = false;
     restoration++;
     positions.clear();
+    biographies.clear();
     pendingDestination = undefined;
     host.cancelRestore?.();
     unlisten();
@@ -242,6 +275,8 @@ export function createNavigation(
     section: activeSection,
     collectionMenu,
     backLink,
+    retainedBiography,
+    retainBiography,
     navigate,
     goBack,
     toggleSection,

@@ -1,4 +1,4 @@
-import { createComputed, createSignal, on, onCleanup, type Accessor } from "solid-js";
+import { createComputed, createMemo, createSignal, on, onCleanup, type Accessor } from "solid-js";
 import type { Artist } from "./types";
 import { biographyTarget } from "./biography-reading";
 import { wikipediaArticle, type WikipediaArticle } from "../encyclopedia/wikipedia";
@@ -8,8 +8,9 @@ export function createBiographyReading(
   artist: Accessor<Pick<Artist, "reference" | "biographyCredit">>,
   request: (language: Language, title: string) => Promise<unknown>,
   cached?: (language: Language, title: string) => Promise<unknown | null>,
+  retained?: WikipediaArticle,
 ) {
-  const [reading, setReading] = createSignal<WikipediaArticle>();
+  const [reading, setReading] = createSignal(retained);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
   let generation = 0;
@@ -19,7 +20,10 @@ export function createBiographyReading(
     setBusy(false);
     setError("");
   };
-  createComputed(on(() => `${artist().reference}\0${artist().biographyCredit?.url ?? ""}`, reset));
+  const identity = createMemo(
+    () => `${artist().reference}\0${artist().biographyCredit?.url ?? ""}`,
+  );
+  createComputed(on(identity, reset, { defer: true }));
   onCleanup(() => {
     generation++;
   });

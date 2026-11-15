@@ -35,6 +35,7 @@ export function ArtistBiography(props: {
         () => props.reference ?? "",
         undefined,
         () => readingTypography(props.article.text, props.article.language),
+        () => props.article,
       )
     : undefined;
   const [downloadError, setDownloadError] = createSignal("");

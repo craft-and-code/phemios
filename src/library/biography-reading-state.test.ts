@@ -16,6 +16,28 @@ const artist: Artist = {
     licence: "CC BY-SA",
   },
 };
+it("reopens the exact retained reader without requesting the article again", () => {
+  createRoot((dispose) => {
+    try {
+      let calls = 0;
+      const load = async () => {
+        calls++;
+        return article;
+      };
+      const [selected, setSelected] = createSignal(artist);
+      const state = createBiographyReading(selected, load, load, article);
+      expect(state.reading()).toBe(article);
+      expect(calls).toBe(0);
+      setSelected({ ...artist });
+      expect(state.reading()).toBe(article);
+      setSelected({ ...artist, reference: "artist:other" });
+      expect(state.reading()).toBeUndefined();
+    } finally {
+      dispose();
+    }
+  });
+});
+
 it("never fetches on navigation, suppresses duplicate clicks and retains exact title provenance", async () => {
   let dispose = () => {},
     calls = 0,

@@ -143,6 +143,61 @@ it("uses on-demand links scoped to the text, source and publication", async () =
   }
 });
 
+it("restores the same article links synchronously within its catalogue and account scope", async () => {
+  const owner = { nativeSession: "42" };
+  const [session, setSession] = createSignal<typeof owner | undefined>(owner);
+  const [revision, setRevision] = createSignal("13");
+  const prose = "Aster Vale appears in the article.";
+  const article = { text: prose };
+  const expected = { kind: "artist", reference: "artist:aster" };
+  vi.mocked(sourceCapabilities).mockResolvedValue(["biography_links_v1"]);
+  vi.mocked(requestAede)
+    .mockClear()
+    .mockResolvedValueOnce({
+      catalog_revision: "13",
+      artists: [{ reference: "artist:aster", name: "Aster Vale", mentioned: true }],
+      albums: [],
+      tracks: [],
+      genres: [],
+      years: [],
+    });
+  vi.mocked(useLibrary).mockReturnValue({
+    artists: () => [],
+    albums: () => [],
+    serverSession: session,
+    parental: { viewScope: () => "open" },
+    publicSnapshot: () => ({ catalogueOnDemand: { revision: revision() } }),
+  } as unknown as ReturnType<typeof useLibrary>);
+  const mount = () =>
+    createRoot((dispose) => ({
+      dispose,
+      link: createBiographyLinker(
+        () => "artist:current",
+        undefined,
+        () => prose,
+        () => article,
+      ),
+    }));
+  const first = mount();
+  try {
+    await vi.waitFor(() => expect(first.link()(prose)[0]?.target).toEqual(expected));
+  } finally {
+    first.dispose();
+  }
+  const returned = mount();
+  try {
+    expect(returned.link()(prose)[0]?.target).toEqual(expected);
+    expect(requestAede).toHaveBeenCalledTimes(1);
+    setRevision("14");
+    expect(returned.link()(prose)).toEqual([{ text: prose }]);
+    setSession(undefined);
+    setRevision("13");
+    expect(returned.link()(prose)).toEqual([{ text: prose }]);
+  } finally {
+    returned.dispose();
+  }
+});
+
 it("preserves names across chunks and stays within the native JSON request budget", () => {
   const budget = 16 * 1024;
   const prose = "x".repeat(budget - 17) + " Trent Reznor " + '山🎶"\\\n\u0001'.repeat(2500);

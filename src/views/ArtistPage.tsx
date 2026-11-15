@@ -20,6 +20,7 @@ import { createAccountSavedArticles } from "../encyclopedia/account-saved";
 import { articleRetained } from "../encyclopedia/saved";
 import { BiographyMore } from "../components/BiographyMore";
 import type { BiographyNavigation } from "../library/biography-navigation";
+import type { WikipediaArticle } from "../encyclopedia/wikipedia";
 
 import { ArtistBiography } from "../components/ArtistBiography";
 import { createBiographyReading } from "../library/biography-reading-state";
@@ -67,6 +68,8 @@ export function ArtistPage(props: {
   artist: Artist;
   compact: boolean;
   onBiographyNavigation: BiographyNavigation;
+  retainedBiography?: WikipediaArticle | undefined;
+  onRetainBiography: (article: WikipediaArticle | undefined) => void;
   onGenres: (genres: readonly string[]) => void;
   onYear: (year: number) => void;
   onCountry: (country: string) => void;
@@ -95,18 +98,22 @@ export function ArtistPage(props: {
     () => props.artist,
     readEncyclopediaTitle,
     readCachedBiography,
+    props.retainedBiography,
   );
-  createEffect(() =>
+  createEffect(() => {
+    const article = biography.reading();
+    untrack(() => props.onRetainBiography(article));
     props.onBiographyNavigation(
-      biography.reading() ? { label: props.artist.name, back: biography.back } : undefined,
-    ),
-  );
+      article ? { label: props.artist.name, back: biography.back } : undefined,
+    );
+  });
   createEffect(
     on(
       () => !!biography.reading(),
       (reading) => {
         if (reading) document.getElementById("content")?.scrollTo({ top: 0 });
       },
+      { defer: true },
     ),
   );
   onCleanup(() => props.onBiographyNavigation(undefined));

@@ -3,6 +3,7 @@ import { it, expect } from "vitest";
 import { createNavigation, type NavigationHost } from "./history";
 import { navigationTestHost } from "./history-test-host";
 import { collectionHref } from "./collection-menu";
+import { article } from "../encyclopedia/wikipedia.test-fixtures";
 it("returns through actual origin pages and restores their scroll positions", () => {
   createRoot((dispose) => {
     const entries = [{ hash: "#/genres", state: {} as unknown }];
@@ -51,6 +52,28 @@ it("returns through actual origin pages and restores their scroll positions", ()
     dispose();
   });
 });
+it("returns from a credited artist to the biography and its reading position", () => {
+  createRoot((dispose) => {
+    try {
+      const { host, top, setTop } = navigationTestHost("#/artist/artist%3Afirst");
+      const nav = createNavigation(host, () => "First");
+      const artistRoute = nav.route();
+      nav.retainBiography(article);
+      expect(nav.route()).toBe(artistRoute);
+      setTop(1840);
+      nav.navigate("#/artist/artist%3Asecond");
+      expect(nav.retainedBiography()).toBeUndefined();
+      nav.goBack();
+      expect(nav.retainedBiography()).toBe(article);
+      expect(top()).toBe(1840);
+      nav.retainBiography(undefined);
+      expect(nav.retainedBiography()).toBeUndefined();
+    } finally {
+      dispose();
+    }
+  });
+});
+
 it("returns from an album to the opened collection and its scroll position", () =>
   createRoot((dispose) => {
     const { host, top, setTop } = navigationTestHost("#/collections");

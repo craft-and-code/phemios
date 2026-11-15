@@ -1,6 +1,7 @@
 import { createMemo, type Accessor } from "solid-js";
 import { useLibrary } from "./context";
-import { referenceSource } from "./sources";
+import { referenceSource, type SourceId } from "./sources";
+import type { AccountSession } from "./server";
 import { biographyLinker, type BiographyCatalog, type BiographyPart } from "./biography-links";
 import { createDiagnosticRead } from "./diagnostic-read";
 import { sourceCapabilities } from "./album-visibility";
@@ -8,7 +9,34 @@ import { requestAede } from "../platform/desktop";
 import { t } from "../i18n";
 
 type Artists = Parameters<typeof biographyLinker>[0];
-type BiographyMatches = Required<BiographyCatalog> & { artists: Artists; catalog_revision: string };
+type LinkedBiography = Required<BiographyCatalog> & { artists: Artists };
+type BiographyMatches = LinkedBiography & { catalog_revision: string };
+type ReadScope = {
+  source: SourceId;
+  owner: AccountSession;
+  entity: string;
+  prose: string;
+  revision: string;
+  scope: unknown;
+  article: object | undefined;
+};
+
+// The retained article already lives in the navigation entry. Its links expire with it.
+const articleMatches = new WeakMap<object, { scope: ReadScope; value: LinkedBiography }>();
+function retainedMatches(held: ReadScope | false | undefined) {
+  if (!held || !held.article) return;
+  const known = articleMatches.get(held.article);
+  if (
+    known &&
+    known.scope.owner === held.owner &&
+    known.scope.source === held.source &&
+    known.scope.entity === held.entity &&
+    known.scope.revision === held.revision &&
+    known.scope.scope === held.scope &&
+    known.scope.prose === held.prose
+  )
+    return known.value;
+}
 
 function matches(raw: BiographyMatches, source: ReturnType<typeof referenceSource>) {
   const owns = (reference: unknown, kind: string) =>
@@ -82,73 +110,80 @@ export function createBiographyLinker(
   reference: Accessor<string>,
   supplied: Accessor<((text: string) => BiographyPart[]) | undefined> = () => undefined,
   text?: Accessor<string>,
+  article?: Accessor<object>,
 ) {
   const library = useLibrary();
-  const lookup =
+  const selection =
     text &&
-    createDiagnosticRead(
-      () => {
-        const prose = text();
-        if (supplied() || !prose.trim() || library.demo) return false;
-        const entity = reference();
-        const source = referenceSource(entity);
-        const owner = source === "local" ? library.localSession() : library.serverSession();
-        const snapshot = library.publicSnapshot(source);
-        return owner && snapshot?.catalogueOnDemand
-          ? {
-              source,
-              owner,
-              entity,
-              prose,
-              revision: snapshot.catalogueOnDemand.revision,
-              scope: library.parental.viewScope(),
-            }
-          : false;
-      },
-      async (held, admission) => {
-        if (!(await sourceCapabilities(held.source, held.owner)).includes("biography_links_v1"))
-          return undefined;
-        const artists = new Map<string, Artists[number]>(),
-          albums = new Map<string, BiographyCatalog["albums"][number]>(),
-          tracks = new Map<string, BiographyCatalog["tracks"][number]>(),
-          genres = new Set<string>(),
-          years = new Set<number>();
-        for (const text of biographyQueries(held.prose)) {
-          if (!admission.current()) return undefined;
-          const rows = matches(
-            await requestAede<BiographyMatches>(
-              "/api/v1/presentation/biography-links",
-              {},
-              "POST",
-              { text },
-              held.source,
-              held.owner,
-            ),
-            held.source,
-          );
-          if (rows.catalog_revision !== held.revision)
-            throw new Error(t("Le catalogue a changé ; resynchronisez la bibliothèque."));
-          for (const row of rows.artists) {
-            if (!artists.get(row.reference)?.mentioned) artists.set(row.reference, row);
+    createMemo<ReadScope | false>(() => {
+      const prose = text();
+      if (supplied() || !prose.trim() || library.demo) return false;
+      const entity = reference();
+      const source = referenceSource(entity);
+      const owner = source === "local" ? library.localSession() : library.serverSession();
+      const snapshot = library.publicSnapshot(source);
+      return owner && snapshot?.catalogueOnDemand
+        ? {
+            source,
+            owner,
+            entity,
+            prose,
+            revision: snapshot.catalogueOnDemand.revision,
+            scope: library.parental.viewScope(),
+            article: article?.(),
           }
-          for (const row of rows.albums) albums.set(row.reference, row);
-          for (const row of rows.tracks) tracks.set(row.reference, row);
-          for (const row of rows.genres) genres.add(row);
-          for (const row of rows.years) years.add(row);
+        : false;
+    });
+  const lookup =
+    selection &&
+    createDiagnosticRead(selection, async (held, admission) => {
+      const retained = retainedMatches(held);
+      if (retained) return retained;
+      if (!(await sourceCapabilities(held.source, held.owner)).includes("biography_links_v1"))
+        return undefined;
+      const artists = new Map<string, Artists[number]>(),
+        albums = new Map<string, BiographyCatalog["albums"][number]>(),
+        tracks = new Map<string, BiographyCatalog["tracks"][number]>(),
+        genres = new Set<string>(),
+        years = new Set<number>();
+      for (const text of biographyQueries(held.prose)) {
+        if (!admission.current()) return undefined;
+        const rows = matches(
+          await requestAede<BiographyMatches>(
+            "/api/v1/presentation/biography-links",
+            {},
+            "POST",
+            { text },
+            held.source,
+            held.owner,
+          ),
+          held.source,
+        );
+        if (rows.catalog_revision !== held.revision)
+          throw new Error(t("Le catalogue a changé ; resynchronisez la bibliothèque."));
+        for (const row of rows.artists) {
+          if (!artists.get(row.reference)?.mentioned) artists.set(row.reference, row);
         }
-        return {
-          artists: [...artists.values()],
-          albums: [...albums.values()],
-          tracks: [...tracks.values()],
-          genres: [...genres],
-          years: [...years],
-        };
-      },
-    );
+        for (const row of rows.albums) albums.set(row.reference, row);
+        for (const row of rows.tracks) tracks.set(row.reference, row);
+        for (const row of rows.genres) genres.add(row);
+        for (const row of rows.years) years.add(row);
+      }
+      const value = {
+        artists: [...artists.values()],
+        albums: [...albums.values()],
+        tracks: [...tracks.values()],
+        genres: [...genres],
+        years: [...years],
+      };
+      if (held.article && admission.current())
+        articleMatches.set(held.article, { scope: held, value });
+      return value;
+    });
   return createMemo(() => {
     const override = supplied();
     if (override) return override;
-    const indexed = lookup?.current();
+    const indexed = retainedMatches(selection?.()) ?? lookup?.current();
     if (indexed)
       return biographyLinker(indexed.artists, reference(), {
         ...indexed,

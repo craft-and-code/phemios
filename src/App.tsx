@@ -1075,6 +1075,8 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                     {(artist) => (
                       <ArtistPage
                         onBiographyNavigation={(value) => setBiographyReturn(value)}
+                        retainedBiography={navigation.retainedBiography()}
+                        onRetainBiography={navigation.retainBiography}
                         artist={artist()}
                         onYear={browseAlbumYear}
                         compact={compact() && section() !== "artists"}
