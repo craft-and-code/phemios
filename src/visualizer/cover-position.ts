@@ -8,6 +8,7 @@ export function createCoverPosition() {
   let reference = "",
     reversed: boolean | undefined;
   return {
+    current: () => reference,
     restore(rows: readonly Cover[], reverse: boolean, complete = true): string {
       if (reversed !== reverse) reference = "";
       reversed = reverse;
@@ -16,8 +17,9 @@ export function createCoverPosition() {
       if (complete || !reference) reference = first;
       return first;
     },
-    select(value: string) {
+    select(value: string, reverse = reversed) {
       reference = value;
+      reversed = reverse;
     },
   };
 }

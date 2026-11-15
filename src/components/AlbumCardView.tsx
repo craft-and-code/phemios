@@ -4,7 +4,7 @@ import { Show, type JSX } from "solid-js";
 /** Shared catalog markup keeps cover actions beside, never inside, the navigation link. */
 export function AlbumCardView(props: {
   href: string;
-  reference?: string;
+  reference?: string | undefined;
   title: string;
   heading?: JSX.Element;
   details?: JSX.Element;

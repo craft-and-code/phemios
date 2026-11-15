@@ -13,11 +13,16 @@ const owner: AccountSession = {
   server: "fixture",
   account: { id: "fixture", username: "fixture", role: "admin" },
 };
-function Contents(props: { waiting?: boolean; navigation?: boolean }) {
+function Contents(props: { waiting?: boolean; navigation?: boolean; longCatalogue?: boolean }) {
   const [waiting, setWaiting] = createSignal(props.waiting ?? false);
   const [detail, setDetail] = createSignal(false);
   const session = createViewSession();
-  const albums = ["Horizons", "Lointains", "Rencontres", "Voyages"].map(
+  const titles = props.longCatalogue
+    ? [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].flatMap((letter) =>
+        Array.from({ length: 6 }, (_, index) => `${letter} ${index + 1}`),
+      )
+    : ["Horizons", "Lointains", "Rencontres", "Voyages"];
+  const albums = titles.map(
     (title, n) => ({ title, reference: `release:fixture-${n}`, year: 2026 }) as Album,
   );
   const artwork = () => (
@@ -69,6 +74,7 @@ function Contents(props: { waiting?: boolean; navigation?: boolean }) {
                     {(row) => (
                       <AlbumCardView
                         href={props.navigation ? `#/album/${row.reference}` : "#"}
+                        reference={row.reference}
                         title={row.title}
                         year="2026"
                         artwork={artwork()}
@@ -174,6 +180,33 @@ export const Presentations: Story = {
       canvasElement.querySelector("main")!.getBoundingClientRect().bottom,
     );
     canvasElement.dataset.collectionContentsChecked = "passed";
+  },
+};
+
+export const RetainedAcrossLayouts: Story = {
+  render: () => <Contents longCatalogue />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const mode = (name: string) => canvas.getByRole("button", { name });
+    const main = canvas.getByRole("main");
+    const target = () => canvas.getByRole("link", { name: /^T 1/ }).closest(".album-card")!;
+    const inView = () => {
+      const row = target().getBoundingClientRect();
+      const header = main.querySelector("header")!.getBoundingClientRect();
+      expect(row.top).toBeGreaterThanOrEqual(header.bottom - 1);
+      expect(row.bottom).toBeLessThanOrEqual(main.getBoundingClientRect().bottom + 1);
+    };
+
+    await userEvent.click(mode("Cover Flow"));
+    await userEvent.click(mode("T · T 1"));
+    await userEvent.click(mode("Liste compacte"));
+    await waitFor(inView);
+
+    await userEvent.click(mode("Cover Flow"));
+    expect(main.querySelector(".cover-flow-title")).toHaveTextContent("T 1");
+    await userEvent.click(mode("Vue en grille"));
+    await waitFor(inView);
+    canvasElement.dataset.catalogueLayoutChecked = "passed";
   },
 };
 

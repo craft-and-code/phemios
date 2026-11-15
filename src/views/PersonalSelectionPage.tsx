@@ -37,6 +37,7 @@ import { PersonalArtwork } from "../components/PersonalArtwork";
 import { createVisibleCardReads } from "../library/visible-card-reads";
 import type { Album } from "../library/types";
 import { createCoverPosition } from "../visualizer/cover-position";
+import { createCardLayoutRetention } from "../navigation/catalog-presentation";
 /** Route adapters keep their own controls while catalogue, reads and rendering stay shared. */
 export function PersonalSelectionPage(props: {
   mode: PersonalSelectionMode;
@@ -89,6 +90,8 @@ export function PersonalSelectionPage(props: {
       ),
   );
   const position = createCoverPosition();
+  let page: HTMLElement | undefined;
+  const changeLayout = createCardLayoutRetention(() => page, ".album-card, .collection-card");
   const flowAvailable = () => !rated && kind() === "albums";
   const flowing = () => flowAvailable() && flow() && !compact() && selection.albums().length > 0;
   const albumIndex = createMemo(
@@ -218,6 +221,9 @@ export function PersonalSelectionPage(props: {
   }
   return (
     <section
+      ref={(element) => {
+        page = element;
+      }}
       class="page personal-item-page result-page personal-selection-page"
       classList={{ "density-compact": compact(), "rated-page": rated, "favourites-page": !rated }}
     >
@@ -253,16 +259,28 @@ export function PersonalSelectionPage(props: {
             compact={compact()}
             coverFlow={flowing()}
             onReverse={() => setReverse(!reverse())}
-            onCompact={() => {
-              if (!rated) setFlow(false);
-              setCompact(!compact());
-            }}
+            onCompact={() =>
+              changeLayout(
+                () =>
+                  batch(() => {
+                    if (!rated) setFlow(false);
+                    setCompact(!compact());
+                  }),
+                flowing() ? position.current() : undefined,
+              )
+            }
             onCoverFlow={
               flowAvailable()
-                ? () => {
-                    setCompact(false);
-                    setFlow(!flow());
-                  }
+                ? () =>
+                    changeLayout(
+                      () =>
+                        batch(() => {
+                          setCompact(false);
+                          setFlow(!flow());
+                        }),
+                      flowing() ? position.current() : undefined,
+                      flowing() ? undefined : (reference) => position.select(reference, reverse()),
+                    )
                 : undefined
             }
           >

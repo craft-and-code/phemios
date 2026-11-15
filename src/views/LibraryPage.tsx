@@ -9,14 +9,14 @@ import {
 } from "../library/demand-catalogue";
 import { referenceSource, type SourceId } from "../library/sources";
 import { annotateAlbum } from "../library/album-annotation";
-import { scrollToAlbum } from "../library/alphabet";
+import { scrollToAlbum, visibleCatalogueRow } from "../library/alphabet";
 import { AlphabetRail } from "../components/AlphabetRail";
 import { albumInitial, alphabetVisible, albumAlphabetTitle } from "../library/alphabet";
 import { createToolPreferences } from "../library/tool-preferences";
 import { catalogAlbumsForView } from "../library/filtering";
 import { webEnabled } from "../web/runtime";
 import { composerAlbumOrder, composerAlbumNames } from "../library/composers";
-import { supportsCoverFlow } from "../navigation/catalog-presentation";
+import { supportsCoverFlow, type CatalogueLayoutChange } from "../navigation/catalog-presentation";
 import { AlbumCount } from "../components/AlbumCount";
 import { ArtistGallery } from "../components/ArtistGallery";
 import type { ArtistView } from "../library/tool-preferences";
@@ -29,7 +29,7 @@ import { EmptyState } from "../components/EmptyState";
 import { locale } from "../i18n";
 import { t, countryName } from "../i18n";
 import { SourceBadge } from "../components/SourceBadge";
-import { createEffect, createMemo, createSignal, onCleanup, For, Show } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, onCleanup, For, Show } from "solid-js";
 import { CountryExplorer } from "../components/CountryExplorer";
 import { AlbumGrid } from "../components/AlbumGrid";
 import { CoverPlay } from "../components/CoverPlay";
@@ -59,6 +59,7 @@ export interface LibraryPageProps {
   coverFlow?: boolean;
   coverSize?: number;
   coverPosition: CoverPosition;
+  bindCatalogueLayout?: (change: CatalogueLayoutChange) => () => void;
   baseAlbums?: readonly Album[] | undefined;
   label?: string | undefined;
   onDemandCount?: (count: number | undefined) => void;
@@ -332,8 +333,7 @@ export function LibraryPage(props: LibraryPageProps) {
       : rows.length;
     return alphabetVisible(count, railThreshold(), false, props.section);
   };
-  const rowSelector = () =>
-    props.section === "artists" ? "[data-artist-reference]" : "[data-album-reference]";
+  const rowSelector = () => (artistView() ? "[data-artist-reference]" : "[data-album-reference]");
   const rowReference = (row: HTMLElement) =>
     row.dataset.artistReference ?? row.dataset.albumReference ?? "";
   const rowFor = (reference: string) =>
@@ -366,6 +366,68 @@ export function LibraryPage(props: LibraryPageProps) {
   const [requested, request] = createSignal<{
     target: NonNullable<ReturnType<ReturnType<typeof deferred>["jumpToLetter"]>>;
   }>();
+  const [layoutLanding, setLayoutLanding] = createSignal<{
+    reference: string;
+    filters: Filters;
+    reverse: boolean;
+  }>();
+  if (props.bindCatalogueLayout) {
+    onCleanup(
+      props.bindCatalogueLayout((apply, next) => {
+        const row = props.coverFlow ? undefined : visibleCatalogueRow(results, rowSelector());
+        const reference = props.coverFlow
+          ? props.coverPosition.current()
+          : (row && rowReference(row)) || layoutLanding()?.reference;
+        const page = props.coverFlow && !continuousAlbums() ? displayedAlbumPage() : undefined;
+        // The selected source's local ordinal identifies its page even in a merged catalogue.
+        const source = reference && referenceSource(reference);
+        const at =
+          reference && page
+            ? page.items
+                .filter((item) => referenceSource(item.reference) === source)
+                .findIndex((item) => item.reference === reference)
+            : -1;
+
+        batch(() => {
+          if (reference && next === "cover-flow")
+            props.coverPosition.select(reference, props.reverse);
+          request(undefined);
+          apply();
+          if (at >= 0 && !props.coverFlow)
+            deferredAlbums.setOffset(Math.floor(at / CATALOGUE_PAGE_SIZE) * CATALOGUE_PAGE_SIZE);
+          setLayoutLanding(
+            reference ? { reference, filters: props.filters, reverse: props.reverse } : undefined,
+          );
+        });
+      }),
+    );
+  }
+  createEffect(() => {
+    const target = layoutLanding();
+    if (!target) return;
+    if (target.filters !== props.filters || target.reverse !== props.reverse) {
+      setLayoutLanding(undefined);
+      return;
+    }
+    const ordered = artistView() ? artists() : albums();
+    const at = ordered.findIndex((row) => row.reference === target.reference);
+    if (props.coverFlow) {
+      if (at >= 0 || !deferredAlbums.loading()) setLayoutLanding(undefined);
+      return;
+    }
+    if (at < 0) {
+      if (!deferred().loading()) setLayoutLanding(undefined);
+      return;
+    }
+    if (continuousAlbums()) setDisplayed((limit) => Math.max(limit, at + 1));
+
+    const frame = requestAnimationFrame(() => {
+      const node = rowFor(target.reference);
+      if (node) scrollToAlbum(node);
+      setLayoutLanding(undefined);
+    });
+    onCleanup(() => cancelAnimationFrame(frame));
+  });
   const jumpIndexed = (letter: string) => {
     const target = deferred().jumpToLetter(letter);
     if (!target) return false;
@@ -567,7 +629,7 @@ export function LibraryPage(props: LibraryPageProps) {
                         };
                         return (
                           <li>
-                            <div class="artist-card">
+                            <div class="artist-card" data-artist-reference={reference}>
                               <div class="artist-cover">
                                 <a
                                   class="artist-cover-link"

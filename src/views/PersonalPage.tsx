@@ -1,6 +1,7 @@
 import { CollectionCardView } from "../components/CollectionCardView";
 import { CatalogueArtwork } from "../components/CatalogueArtwork";
 import { CatalogActions } from "../components/CatalogActions";
+import { createCardLayoutRetention } from "../navigation/catalog-presentation";
 import { HistoryTrackRow } from "../components/HistoryTrackRow";
 import { useViewSession } from "../navigation/ViewSession";
 import { collectionHref, validCollectionId } from "../navigation/collection-menu";
@@ -210,8 +211,13 @@ export function PersonalPage(props: {
         setMessage(failure instanceof Error ? failure.message : t("Téléchargement impossible."));
     }
   }
+  let pageElement: HTMLElement | undefined;
+  const changeLayout = createCardLayoutRetention(() => pageElement, ".collection-card");
   return (
     <section
+      ref={(element) => {
+        pageElement = element;
+      }}
       class="page result-page personal-page"
       classList={{ "history-page": props.section === "history" }}
     >
@@ -222,8 +228,12 @@ export function PersonalPage(props: {
               reverse={collectionsReverse()}
               compact={collectionsCompact()}
               onReverse={() => setCollectionsReverse(!collectionsReverse())}
-              onCompact={() => setCollectionsCompact(true)}
-              onGrid={() => setCollectionsCompact(false)}
+              onCompact={() => {
+                if (!collectionsCompact()) changeLayout(() => setCollectionsCompact(true));
+              }}
+              onGrid={() => {
+                if (collectionsCompact()) changeLayout(() => setCollectionsCompact(false));
+              }}
             />
             <button
               class="icon-button collection-create"

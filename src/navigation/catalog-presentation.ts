@@ -1,8 +1,42 @@
 import type { Route, Section } from "./routes";
-import { createSignal, type Accessor } from "solid-js";
+import { createSignal, onCleanup, type Accessor } from "solid-js";
+import { scrollToAlbum, visibleCatalogueRow } from "../library/alphabet";
 import { isCollectionMenuId } from "./collection-menu";
 import type { FilterScope } from "./scoped-filters";
 export type CatalogPresentation = "list" | "grid" | "cover-flow";
+export type CatalogueLayoutChange = (apply: () => void, next?: CatalogPresentation) => void;
+/** Keep a visible card when a local catalogue changes layout. */
+export function createCardLayoutRetention(
+  content: () => HTMLElement | undefined,
+  selector: string,
+) {
+  let frame: number | undefined;
+  const cancel = () => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
+  };
+  onCleanup(cancel);
+  return (apply: () => void, flowReference?: string, enterFlow?: (reference: string) => void) => {
+    cancel();
+    const row = flowReference === undefined ? visibleCatalogueRow(content(), selector) : undefined;
+    const reference = flowReference || row?.dataset.albumReference;
+    if (enterFlow && reference) enterFlow(reference);
+    apply();
+    if ((!row && !reference) || enterFlow) return;
+
+    frame = requestAnimationFrame(() => {
+      frame = undefined;
+      const target = row?.isConnected
+        ? row
+        : reference &&
+          content()?.querySelector<HTMLElement>(
+            `[data-album-reference="${CSS.escape(reference)}"]`,
+          );
+      if (target) scrollToAlbum(target);
+    });
+  };
+}
+
 /** Only album catalogs expose three presentations; other lists retain list/grid selection. */
 export function supportsCoverFlow(scope: FilterScope): boolean {
   return (

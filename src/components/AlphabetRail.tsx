@@ -1,5 +1,10 @@
 import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { alphabetOrder, catalogueReadingEdge, scrollToAlbum } from "../library/alphabet";
+import {
+  alignedCatalogueRow,
+  alphabetOrder,
+  catalogueReadingEdge,
+  scrollToAlbum,
+} from "../library/alphabet";
 import { navigationViewport } from "../navigation/scroll-position";
 import { t } from "../i18n";
 import "./AlphabetRail.css";
@@ -72,6 +77,11 @@ export function AlphabetRail(props: {
       // At the end of a grid the viewport may clamp a jump to a later letter.
       if (jumpTop !== undefined && Math.abs(jumpTop - scroller.scrollTop) < 1) return;
       jumpTop = undefined;
+      const aligned = alignedCatalogueRow(content, viewport, scroller, selector);
+      if (aligned) {
+        setCurrent(initial(aligned));
+        return;
+      }
       rows ??= content.querySelectorAll<HTMLElement>(selector);
       const edge = catalogueReadingEdge(viewport, scroller);
       const maximum = scroller.scrollHeight - scroller.clientHeight;

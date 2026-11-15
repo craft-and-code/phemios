@@ -2,6 +2,7 @@ import { LabelLogo } from "../components/LabelLogo";
 import { CatalogueArtwork } from "../components/CatalogueArtwork";
 import { TaggedCardPlaceholder, TaggedCardView } from "../components/TaggedCardView";
 import { useViewSession } from "../navigation/ViewSession";
+import { createCardLayoutRetention } from "../navigation/catalog-presentation";
 import { Feedback } from "../components/Feedback";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { CatalogActions } from "../components/CatalogActions";
@@ -46,6 +47,8 @@ export function TagsPage(props: {
     [order, setOrder] = controls.control("tagsSort"),
     [reverse, setReverse] = controls.control("tagsReverse"),
     [compact, setCompact] = controls.control("tagsCompact");
+  let page: HTMLElement | undefined;
+  const changeLayout = createCardLayoutRetention(() => page, ".tagged-card");
   const vocabulary = createMemo(() => tagCatalog(annotations()));
   const cachedTitles = createMemo(
     () =>
@@ -152,7 +155,13 @@ export function TagsPage(props: {
     return cached(reference) ?? (row && "track" in row ? row.track : undefined);
   };
   return (
-    <section class="page result-page tags-page" classList={{ "density-compact": compact() }}>
+    <section
+      ref={(element) => {
+        page = element;
+      }}
+      class="page result-page tags-page"
+      classList={{ "density-compact": compact() }}
+    >
       <StickyHeader visible={connected()}>
         <TagsFilters
           query={props.query}
@@ -183,7 +192,7 @@ export function TagsPage(props: {
                 setReverse(!reverse());
               })
             }
-            onCompact={() => setCompact(!compact())}
+            onCompact={() => changeLayout(() => setCompact(!compact()))}
           >
             <SelectionCollection
               disabled={

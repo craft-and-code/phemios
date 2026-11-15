@@ -18,6 +18,7 @@ export function PersonalItemGrid(props: PersonalItemGridProps) {
         {(item) => (
           <AlbumCardView
             href={`#/${item.kind === "track" ? "track" : item.kind === "album" ? "album" : "artist"}/${encodeURIComponent(item.reference)}`}
+            reference={item.kind === "album" ? item.reference : undefined}
             title={item.title}
             audioFormat={item.audioFormat}
             year={item.metadata}

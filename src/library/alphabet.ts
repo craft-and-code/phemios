@@ -42,14 +42,70 @@ export function catalogueReadingEdge(shell: HTMLElement, viewport: HTMLElement) 
   return Math.max(view.top + viewport.clientTop, headerBottom) + (viewport === shell ? 8 : 0);
 }
 
-/** Align the first matching row below the measured sticky header, without scrolling the shell. */
+function rowReadingEdge(content: HTMLElement, shell: HTMLElement, viewport: HTMLElement) {
+  const header = content
+    .closest(".page,.collection-album-results")
+    ?.querySelector(".page-sticky-header:not([hidden])");
+  return Math.max(
+    catalogueReadingEdge(shell, viewport),
+    header?.getBoundingClientRect().bottom ?? 0,
+  );
+}
+
+const alignedRows = new WeakMap<HTMLElement, { row: WeakRef<HTMLElement>; top: number }>();
+
+/** A clamped or shared grid row can keep the explicit destination visible. */
+export function alignedCatalogueRow(
+  content: HTMLElement,
+  shell: HTMLElement,
+  viewport: HTMLElement,
+  selector: string,
+) {
+  const alignment = alignedRows.get(viewport);
+  if (!alignment || Math.abs(alignment.top - viewport.scrollTop) > 1) return;
+  const row = alignment.row.deref();
+  if (!row || !content.contains(row) || !row.matches(selector)) return;
+  const rect = row.getBoundingClientRect();
+  if (
+    rect.bottom > rowReadingEdge(content, shell, viewport) + 1 &&
+    rect.top < viewport.getBoundingClientRect().bottom
+  )
+    return row;
+}
+
+/** Capture the row at the reading edge before switching layouts. */
+export function visibleCatalogueRow(content: HTMLElement | undefined, selector: string) {
+  const shell = content?.closest<HTMLElement>("main,[data-alphabet-viewport]");
+  const viewport = navigationViewport(shell ?? null);
+  if (!content || !shell || !viewport) return;
+  const aligned = alignedCatalogueRow(content, shell, viewport, selector);
+  if (aligned) return aligned;
+  const edge = rowReadingEdge(content, shell, viewport);
+  const rows = content.querySelectorAll<HTMLElement>(selector);
+  let first = 0,
+    end = rows.length;
+  while (first < end) {
+    const middle = Math.floor((first + end) / 2);
+    if (rows[middle]!.getBoundingClientRect().bottom <= edge + 1) first = middle + 1;
+    else end = middle;
+  }
+  return rows[first];
+}
+
+/** Align the matching row below the measured sticky header. */
 export function scrollToAlbum(node: HTMLElement): void {
   const shell = node.closest<HTMLElement>("main,[data-alphabet-viewport]");
   const viewport = navigationViewport(shell);
   if (!shell || !viewport) return;
-  const edge = catalogueReadingEdge(shell, viewport);
-  viewport.scrollTo({
-    top: viewport.scrollTop + node.getBoundingClientRect().top - edge,
-    behavior: "instant",
-  });
+  const align = (edge: number) =>
+    viewport.scrollTo({
+      top: viewport.scrollTop + node.getBoundingClientRect().top - edge,
+      behavior: "instant",
+    });
+  const edge = rowReadingEdge(node, shell, viewport);
+  align(edge);
+  // A header that was in normal flow may have become sticky during the jump.
+  const pinnedEdge = rowReadingEdge(node, shell, viewport);
+  if (Math.abs(pinnedEdge - edge) > 1) align(pinnedEdge);
+  alignedRows.set(viewport, { row: new WeakRef(node), top: viewport.scrollTop });
 }

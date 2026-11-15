@@ -1,4 +1,8 @@
 import { createMemo, Show, type JSX } from "solid-js";
+import {
+  createCardLayoutRetention,
+  type CatalogPresentation,
+} from "../navigation/catalog-presentation";
 import type { Album } from "../library/types";
 import type { CoverPosition } from "../visualizer/cover-position";
 import type { CollectionDisplay } from "../navigation/view-session";
@@ -23,6 +27,16 @@ export function CollectionAlbumsView(props: {
 }) {
   const { presentation, setPresentation, reverse, setReverse, position } = props.display;
   const waiting = () => props.loading && !props.albums?.length && !props.hasExtra;
+  let content: HTMLDivElement | undefined;
+  const changeLayout = createCardLayoutRetention(() => content, "[data-album-reference]");
+  const changePresentation = (value: CatalogPresentation) => {
+    if (presentation() === value) return;
+    changeLayout(
+      () => setPresentation(value),
+      presentation() === "cover-flow" ? position.current() : undefined,
+      value === "cover-flow" ? (reference) => position.select(reference, reverse()) : undefined,
+    );
+  };
   const rows = createMemo(() =>
     [...(props.albums ?? [])].sort((a, b) => a.title.localeCompare(b.title) * (reverse() ? -1 : 1)),
   );
@@ -41,10 +55,15 @@ export function CollectionAlbumsView(props: {
           reverse={reverse()}
           onBack={() => props.onBack?.()}
           onReverse={() => setReverse(!reverse())}
-          onPresentation={setPresentation}
+          onPresentation={changePresentation}
         />
       </StickyHeader>
-      <div class="collection-album-content">
+      <div
+        class="collection-album-content"
+        ref={(element) => {
+          content = element;
+        }}
+      >
         <Show
           when={waiting()}
           fallback={

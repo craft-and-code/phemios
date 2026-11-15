@@ -15,6 +15,8 @@ import {
   createCatalogPresentation,
   supportsCoverFlow,
   catalogShellCompact,
+  type CatalogueLayoutChange,
+  type CatalogPresentation,
 } from "./navigation/catalog-presentation";
 import {
   isCollectionMenuId,
@@ -228,7 +230,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
     yearDomain,
     filterOwner,
   );
-  const filters = scopedFilters.value,
+  const filters = createMemo(scopedFilters.value),
     setFilters = scopedFilters.set;
   function browseGenres(genres: readonly string[]) {
     scopedFilters.select("genres", {
@@ -268,7 +270,20 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   const coverFlow = () => presentation.value() === "cover-flow";
   const coverPosition = createCoverPosition();
   const compact = () => presentation.value() === "list";
-  const setCompact = (value: boolean) => presentation.select(value ? "list" : "grid");
+  let preserveCatalogueLayout: CatalogueLayoutChange | undefined;
+  const bindCatalogueLayout = (change: CatalogueLayoutChange) => {
+    preserveCatalogueLayout = change;
+    return () => {
+      if (preserveCatalogueLayout === change) preserveCatalogueLayout = undefined;
+    };
+  };
+  const changeCatalogueLayout: CatalogueLayoutChange = (apply, next) => {
+    if (preserveCatalogueLayout) preserveCatalogueLayout(apply, next);
+    else apply();
+  };
+  const selectPresentation = (next: CatalogPresentation) => {
+    if (presentation.value() !== next) changeCatalogueLayout(() => presentation.select(next), next);
+  };
   const current = navigation.route,
     section = navigation.section;
   const [homeReady, setHomeReady] = createSignal(false);
@@ -363,6 +378,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
       return browsing.value().coverSizes.albums ?? browsing.value().coverSize;
     },
     coverPosition,
+    bindCatalogueLayout,
     onDemandCount: setDemandCount,
     onDemandHistogram: setDemandHistogram,
   };
@@ -782,7 +798,10 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                     section() === "artists" ? (
                       <ArtistViewActions
                         value={browsing.value().artistView}
-                        onChange={(artistView) => browsing.update({ artistView })}
+                        onChange={(artistView) => {
+                          if (browsing.value().artistView !== artistView)
+                            changeCatalogueLayout(() => browsing.update({ artistView }));
+                        }}
                       />
                     ) : undefined
                   }
@@ -790,21 +809,19 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                   compact={compact()}
                   coverFlow={coverFlow()}
                   onReverse={() => setReverse(!reverse())}
-                  onCompact={() => {
-                    setCompact(supportsCoverFlow(catalogSection()) || !compact());
-                  }}
+                  onCompact={() =>
+                    selectPresentation(
+                      supportsCoverFlow(catalogSection()) || !compact() ? "list" : "grid",
+                    )
+                  }
                   onGrid={
                     supportsCoverFlow(catalogSection())
-                      ? () => {
-                          presentation.select("grid");
-                        }
+                      ? () => selectPresentation("grid")
                       : undefined
                   }
                   onCoverFlow={
                     current().kind === "section" && supportsCoverFlow(catalogSection())
-                      ? () => {
-                          presentation.select("cover-flow");
-                        }
+                      ? () => selectPresentation("cover-flow")
                       : undefined
                   }
                 >
@@ -1033,6 +1050,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                           reverse={reverse()}
                           coverFlow={coverFlow()}
                           coverPosition={coverPosition}
+                          bindCatalogueLayout={bindCatalogueLayout}
                         />
                       }
                     >
