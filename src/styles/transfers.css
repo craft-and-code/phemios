@@ -212,10 +212,10 @@
 
 .transfer-queue-tracks {
   margin: 0;
-  padding-inline-start: 24px;
+  padding: 0;
+  list-style: none;
 }
 .transfer-queue-tracks > li {
-  padding-block: 6px;
   overflow-wrap: anywhere;
 }
 .transfer-queue-tracks > .transfer-queue-radio {
@@ -224,6 +224,14 @@
 .transfer-queue-tracks small {
   display: block;
   color: var(--muted);
+}
+.transfer-queue-tracks .queue-add-description :is(strong, small) {
+  overflow: visible;
+  white-space: normal;
+}
+.queue-track-position {
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
 }
 .transfer-queue-footer {
   flex-wrap: wrap;

@@ -1,4 +1,4 @@
-import { CatalogueArtwork } from "./CatalogueArtwork";
+import { CatalogueArtwork, queueSearchArtwork } from "./CatalogueArtwork";
 import { RadioQueuePicker } from "./RadioQueuePicker";
 import { loadRadioLogo } from "../radio/logo-provider";
 import type { Station } from "../radio/directory";
@@ -10,6 +10,7 @@ import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { createQueueSearch } from "../library/queue-search-controller";
+import { sourceCapabilities } from "../library/album-visibility";
 import {
   collectionMembers,
   editCollectionContent,
@@ -62,6 +63,7 @@ export function ManualCollectionDialog(props: {
       artists: library.artists(),
     }),
     (path, query, source, owner) => requestAede(path, query, "GET", null, source, owner),
+    sourceCapabilities,
   );
   onMount(() => {
     if (!props.inline) dialog?.showModal();
@@ -200,18 +202,7 @@ export function ManualCollectionDialog(props: {
         more={search.read.current()?.more ?? false}
         offset={search.offset()}
         origins={false}
-        artwork={(row) => {
-          const ref =
-            row.album ?? (row.reference?.startsWith("artist:") ? row.reference : undefined);
-          return ref ? <CatalogueArtwork reference={ref} /> : undefined;
-        }}
-        image={(row) =>
-          row.album
-            ? library.image(row.album, "cover")
-            : row.reference?.startsWith("artist:")
-              ? library.image(row.reference, "portrait")
-              : undefined
-        }
+        artwork={queueSearchArtwork}
         disabled={() =>
           props.disabled || pending() || !members.current() || members.loading()
             ? t("Veuillez patienter…")

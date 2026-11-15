@@ -26,6 +26,7 @@ export interface QueueSearchItem {
   source: SourceId;
   reference?: string;
   album?: string;
+  covers?: readonly string[];
   collection?: string;
   collectionId?: string;
   radio?: import("../radio/directory").Station;
@@ -57,7 +58,10 @@ export async function searchQueue(
   scope: QueueSearchScope,
   request: Request,
   current: () => boolean,
-  pickerAlbumOrder?: (source: SourceId, owner: AccountSession) => Promise<boolean>,
+  options: {
+    pickerAlbumOrder?: (source: SourceId, owner: AccountSession) => Promise<boolean>;
+    m3uArtwork?: (source: SourceId, owner: AccountSession) => Promise<boolean>;
+  } = {},
 ): Promise<QueueSearchPage> {
   if (scope.category === "all") {
     const categories: Exclude<QueueCategory, "all">[] = [
@@ -69,7 +73,7 @@ export async function searchQueue(
     ];
     const pages = await Promise.all(
       categories.map(async (category) => {
-        const page = await searchQueue({ ...scope, category }, request, current, pickerAlbumOrder);
+        const page = await searchQueue({ ...scope, category }, request, current, options);
         return { ...page, items: page.items.map((row) => ({ ...row, category })) };
       }),
     );
@@ -122,7 +126,7 @@ export async function searchQueue(
         snapshot?.catalogueOnDemand
       ) {
         const kind = scope.category;
-        const pickerSort = kind === "albums" && (await pickerAlbumOrder?.(source, session));
+        const pickerSort = kind === "albums" && (await options.pickerAlbumOrder?.(source, session));
         if (!current()) return { items: [], more: false, errors: [] };
         const page = await readCataloguePage(
           kind,
@@ -218,24 +222,26 @@ export async function searchQueue(
           })),
         );
       } else if (scope.category === "m3u") {
+        const artwork = await options.m3uArtwork?.(source, session).catch(() => false);
         for (const kind of ["files", "exports"] as const) {
           if (!current()) break;
           try {
             const path = kind === "files" ? "/api/me/v1/m3u-files" : "/api/me/v1/m3u";
-            const page = parseM3UPage(
-              await request(
-                path,
-                {
-                  offset: String(scope.offset),
-                  limit: "50",
-                  ...(scope.query.trim() ? { q: scope.query.trim() } : {}),
-                },
-                source,
-                session,
-              ),
-              scope.offset,
-              kind,
-            );
+            const query = {
+              offset: String(scope.offset),
+              limit: "50",
+              ...(scope.query.trim() ? { q: scope.query.trim() } : {}),
+            };
+            const read = (parameters: Record<string, string>) =>
+              request(path, parameters, source, session);
+            // The library inventory can still be read while the catalogue needed for artwork is cold.
+            const reply = artwork
+              ? await read({ ...query, artwork: "true" }).catch((failure: unknown) => {
+                  if (!current()) throw failure;
+                  return read(query);
+                })
+              : await read(query);
+            const page = parseM3UPage(reply, scope.offset, kind, source);
             more ||= page.total > scope.offset + 50;
             items.push(
               ...page.items.map((row) => ({
@@ -244,6 +250,7 @@ export async function searchQueue(
                 detail: kind === "files" ? t("Fichier de la bibliothèque") : t("Export enregistré"),
                 source,
                 playlist: { id: row.id, kind },
+                ...(row.artwork ? { covers: row.artwork.albums } : {}),
               })),
             );
           } catch (error) {
@@ -262,7 +269,13 @@ export async function searchQueue(
             source,
             session,
           )) as {
-            items?: { id?: unknown; name?: unknown; expression?: unknown; track_count?: unknown }[];
+            items?: {
+              id?: unknown;
+              name?: unknown;
+              expression?: unknown;
+              track_count?: unknown;
+              release_refs?: unknown;
+            }[];
             total?: unknown;
             offset?: unknown;
           };
@@ -284,7 +297,17 @@ export async function searchQueue(
               (row.id !== undefined && !validCollectionId(row.id))
             )
               throw Error(t("Collection Aède invalide."));
-            if (matches(row.name))
+            if (matches(row.name)) {
+              const covers = Array.isArray(row.release_refs)
+                ? row.release_refs
+                    .filter(
+                      (ref): ref is string =>
+                        typeof ref === "string" &&
+                        ref.startsWith("release:") &&
+                        referenceSource(ref) === source,
+                    )
+                    .slice(0, 4)
+                : [];
               rows.push({
                 key: `${source}:collection:${row.id ?? row.name}`,
                 title: row.name,
@@ -299,8 +322,10 @@ export async function searchQueue(
                     : t("Collection"),
                 source,
                 collection: row.name,
+                ...(covers.length ? { covers } : {}),
                 ...(row.id === undefined ? {} : { collectionId: row.id }),
               });
+            }
           }
         }
         more ||= rows.length > scope.offset + 50;

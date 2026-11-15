@@ -93,7 +93,8 @@ main > .playback-page.queue-open {
   overflow: hidden;
 }
 .queue-add-art > div,
-.queue-add-art .artwork {
+.queue-add-art .artwork,
+.queue-add-art .playlist-artwork {
   width: 100%;
   height: 100%;
 }

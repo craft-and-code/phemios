@@ -1,10 +1,12 @@
 import { AdvancedSelectionView } from "./AdvancedSelectionView";
-import { appendRuleSelection } from "../library/rule-selection";
+import { appendRuleSelection, trackReferenceRule } from "../library/rule-selection";
 import { createSignal, createMemo, createEffect, onCleanup } from "solid-js";
 import { LibrarySelectionPicker } from "./LibrarySelectionPicker";
+import { TrackQueuePicker } from "./TrackQueuePicker";
+import { queueTrackArtwork } from "./CatalogueArtwork";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
-import { engineReference, type SourceId } from "../library/sources";
+import { engineReference, referenceSource, type SourceId } from "../library/sources";
 import type { AccountSession } from "../library/server";
 import { projectRule, type RuleNode } from "../library/query-editor";
 import { readCollectionSummary } from "../library/collection-content";
@@ -36,6 +38,9 @@ export function AdvancedSelectionPicker(props: {
     setBusy(false);
     setError("");
   });
+  function remember(key: string, title: string, node: RuleNode) {
+    setSelected((rows) => [...rows.filter((row) => row.key !== key), { key, title, node }]);
+  }
   async function choose(item: QueueSearchItem) {
     if (busy() || props.disabled) return;
     const held = scope(),
@@ -87,26 +92,12 @@ export function AdvancedSelectionPicker(props: {
             false,
           )) as { items: { reference: string }[] } | undefined;
           if (!current() || !result) return;
-          const references = [
-            ...new Set(result.items.map((row) => engineReference(row.reference, held.source))),
-          ];
+          const references = result.items.map((row) => row.reference);
           if (!references.length) throw Error(t("Cette sélection ne contient aucune piste."));
-          node = {
-            kind: "or",
-            children: references.map((value) => ({
-              kind: "term",
-              field: "ref",
-              operator: "is",
-              value,
-            })),
-          };
+          node = trackReferenceRule(references, held.source);
         }
       }
-      if (current() && node)
-        setSelected((rows) => [
-          ...rows.filter((row) => row.key !== item.key),
-          { key: item.key, title: item.title, node: node! },
-        ]);
+      if (current() && node) remember(item.key, item.title, node);
     } catch (failure) {
       if (current()) setError(String(failure));
     } finally {
@@ -167,6 +158,31 @@ export function AdvancedSelectionPicker(props: {
         source={props.source}
         owner={props.owner}
         onSelect={(item) => void choose(item)}
+        currentQueue={(disabled) => (
+          <TrackQueuePicker
+            search
+            queue={library.player.queue()}
+            canSelect={(reference) =>
+              referenceSource(reference) === props.source &&
+              library.sessionFor(reference) === props.owner
+            }
+            artwork={queueTrackArtwork}
+            disabled={disabled()}
+            error=""
+            onAdd={(rows) => {
+              const rule = trackReferenceRule(
+                rows.map((row) => row.reference),
+                props.source,
+              );
+              setError("");
+              remember(
+                "current-queue",
+                t("Liste de lecture · {0} entrée(s)", rule.children.length),
+                rule,
+              );
+            }}
+          />
+        )}
       />
     </AdvancedSelectionView>
   );

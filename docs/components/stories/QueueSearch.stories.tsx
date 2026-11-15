@@ -1,7 +1,7 @@
 import landscape from "../../../public/demo/landscape.svg";
 import { TransferSelection } from "../../../src/components/TransferSelection";
 import type { PlayableSelection } from "../../../src/library/playback-selection";
-import { TransferQueuePicker } from "../../../src/components/TransferQueuePicker";
+import { TrackQueuePicker } from "../../../src/components/TrackQueuePicker";
 import { addTransferSelection } from "../../../src/library/transfers";
 import { RadioQueuePickerView } from "../../../src/components/RadioQueuePickerView";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -10,6 +10,7 @@ import { expect, userEvent, within, waitFor } from "storybook/test";
 import { createQueueSearch } from "../../../src/library/queue-search-controller";
 import { normalizeName } from "../../../src/library/filtering";
 import { QueueAddView } from "../../../src/components/QueueAddView";
+import { PlaylistArtwork } from "../../../src/components/PlaylistArtwork";
 function Demo(props: { connected: boolean; nestedArtwork?: boolean }) {
   const context = {
     owners: props.connected
@@ -326,6 +327,8 @@ export const RadioGutter: Story = {
   },
 };
 
+const longQueueArtist = "Example Artist and the Rest of the Ensemble ".repeat(5).trim();
+
 export const CurrentQueue: Story = {
   render: () => {
     const [selected, setSelected] = createSignal(false),
@@ -333,7 +336,7 @@ export const CurrentQueue: Story = {
     const first = {
       reference: "track:@phemios/local/one",
       title: "First in the queue",
-      artist: "Example Artist",
+      artist: longQueueArtist,
       album: null,
       number: 1,
       albumTotal: 1,
@@ -349,7 +352,9 @@ export const CurrentQueue: Story = {
           title="Choisir la musique à copier"
           category="all"
           query=""
-          rows={[]}
+          rows={[
+            { key: first.reference, title: first.title, detail: first.artist, source: "local" },
+          ]}
           loading={false}
           pending=""
           added=""
@@ -370,7 +375,7 @@ export const CurrentQueue: Story = {
             selected: selected(),
             onSelect: () => setSelected(true),
             content: (
-              <TransferQueuePicker
+              <TrackQueuePicker
                 queue={[
                   first,
                   { ...first, reference: "radio:one", title: "Example Radio" },
@@ -378,7 +383,10 @@ export const CurrentQueue: Story = {
                   { ...first, reference: "track:cd/0011223344556677/1", title: "Example CD" },
                   first,
                 ]}
-                canCopy={() => true}
+                canSelect={() => true}
+                artwork={(row) =>
+                  row === first ? <img src={landscape} alt="" decoding="async" /> : undefined
+                }
                 disabled={false}
                 error=""
                 onAdd={(rows) => setCopied((current) => addTransferSelection(current, rows))}
@@ -392,8 +400,26 @@ export const CurrentQueue: Story = {
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
+    const libraryArt = canvasElement.querySelector(".queue-add-art")!.getBoundingClientRect();
+    const libraryText = canvasElement
+      .querySelector(".queue-add-description")!
+      .getBoundingClientRect();
     await userEvent.click(c.getByRole("button", { name: "Liste de lecture" }));
     expect(c.queryByRole("searchbox")).toBeNull();
+    const first = c.getAllByRole("listitem")[0]!;
+    const queueArt = first.querySelector(".queue-add-art")!.getBoundingClientRect();
+    const queueText = first.querySelector(".queue-add-description")!.getBoundingClientRect();
+    expect(queueArt.left).toBeCloseTo(libraryArt.left);
+    expect(queueText.left).toBeCloseTo(libraryText.left);
+    expect(first.querySelector(".queue-track-position")).toHaveTextContent(/^1$/);
+    expect(first.querySelector(".queue-add-art img")).toBeVisible();
+    const artist = within(first).getByText(longQueueArtist);
+    const lines = document.createRange();
+    lines.selectNodeContents(artist);
+    expect(lines.getClientRects().length).toBeGreaterThan(1);
+    expect(
+      Array.from(lines.getClientRects()).every((line) => line.right <= queueText.right + 1),
+    ).toBe(true);
     const station = c.getByText("Example Radio");
     const radio = station.closest("li")!;
     expect(station).toBeVisible();
@@ -413,6 +439,108 @@ export const CurrentQueue: Story = {
     ).toEqual(["First in the queue", "Second in the queue"]);
     expect(transfer.queryByText("Example Radio")).toBeNull();
     canvasElement.dataset.transferQueueChecked = "passed";
+  },
+};
+
+export const CurrentQueueForRules: Story = {
+  render: () => {
+    const [selected, setSelected] = createSignal(false);
+    const [references, setReferences] = createSignal<string[]>([]);
+    const first = {
+      reference: "track:@phemios/local/one",
+      title: "Northern Lights",
+      artist: "Example Artist",
+      album: null,
+      number: 1,
+      albumTotal: 1,
+    };
+    return (
+      <>
+        <QueueAddView
+          title="Choisir des éléments pour la recherche"
+          category="all"
+          query=""
+          rows={[
+            { key: "m3u", title: "Mix M3U", category: "m3u", detail: "", source: "local" },
+            {
+              key: "collection",
+              title: "Collection du soir",
+              category: "collections",
+              detail: "",
+              source: "local",
+            },
+          ]}
+          loading={false}
+          pending=""
+          added=""
+          error=""
+          more={false}
+          offset={0}
+          origins={false}
+          image={() => undefined}
+          artwork={(row) => (
+            <PlaylistArtwork covers={row.key === "m3u" ? [landscape] : [landscape, landscape]} />
+          )}
+          disabled={() => ""}
+          onQuery={() => {}}
+          onCategory={() => setSelected(false)}
+          onOffset={() => {}}
+          onAdd={() => {}}
+          onRefresh={() => {}}
+          onCancel={() => {}}
+          extraCategory={{
+            label: "Liste de lecture",
+            selected: selected(),
+            onSelect: () => setSelected(true),
+            content: (
+              <TrackQueuePicker
+                search
+                queue={[
+                  first,
+                  { ...first, reference: "radio:one", title: "Example Radio" },
+                  { ...first, reference: "track:@phemios/server/two", title: "Remote Track" },
+                  { ...first, reference: "track:cd/0011223344556677/1", title: "CD Track" },
+                ]}
+                artwork={(row) =>
+                  row === first ? <img src={landscape} alt="" decoding="async" /> : undefined
+                }
+                canSelect={(reference) => reference === first.reference}
+                disabled={false}
+                error=""
+                onAdd={(rows) => setReferences(rows.map((row) => row.reference))}
+              />
+            ),
+          }}
+        />
+        <output>{references().join(", ")}</output>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const tabs = canvasElement.querySelector(".queue-add-categories")!;
+    const queue = c.getByRole("button", { name: "Liste de lecture" });
+    expect(tabs.querySelector("button:last-child")).toBe(queue);
+    for (const [title, count] of [
+      ["Mix M3U", 1],
+      ["Collection du soir", 2],
+    ] as const) {
+      const row = c.getByText(title).closest(".library-picker-row")!;
+      const mosaic = row.querySelector(".playlist-artwork")!;
+      expect(mosaic.querySelectorAll("img")).toHaveLength(count);
+      expect(mosaic.getBoundingClientRect().width).toBeLessThanOrEqual(
+        row.querySelector(".queue-add-art")!.getBoundingClientRect().width,
+      );
+    }
+    await userEvent.click(queue);
+    const first = c.getByText("Northern Lights").closest(".library-picker-row")!;
+    await expect(first.querySelector(".queue-add-art img")).toBeVisible();
+    expect(c.getByText("Radio · hors recherche musicale")).toBeVisible();
+    expect(c.queryByText("Remote Track")).toBeNull();
+    expect(c.queryByText("CD Track")).toBeNull();
+    await userEvent.click(c.getByRole("button", { name: "Sélectionner les pistes de la liste" }));
+    expect(c.getByRole("status")).toHaveTextContent(/^track:@phemios\/local\/one$/);
+    canvasElement.dataset.searchQueueChecked = "passed";
   },
 };
 

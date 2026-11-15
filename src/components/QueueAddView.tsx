@@ -39,7 +39,7 @@ export function QueueAddView(props: {
   more: boolean;
   offset: number;
   origins: boolean;
-  image: (row: QueueSearchItem) => string | undefined;
+  image?: (row: QueueSearchItem) => string | undefined;
   artwork?: ((row: QueueSearchItem) => JSX.Element) | undefined;
   disabled: (row: QueueSearchItem) => string;
   onQuery: (value: string) => void;
@@ -193,7 +193,7 @@ export function QueueAddView(props: {
                     return (
                       <LibraryPickerRow
                         title={row.title}
-                        image={props.image(row)}
+                        image={props.image?.(row)}
                         artwork={props.artwork?.(row)}
                         icon={
                           row.playlist

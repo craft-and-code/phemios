@@ -474,12 +474,9 @@ it.each([
         total: 1,
         items: [{ ...row, title: "...Zeppelin" }],
       });
-      const first = await searchQueue(
-        { ...input, query: "", offset: 0 },
-        sorted,
-        () => true,
-        async () => true,
-      );
+      const first = await searchQueue({ ...input, query: "", offset: 0 }, sorted, () => true, {
+        pickerAlbumOrder: async () => true,
+      });
       expect(first.items[0]?.title).toBe("...Zeppelin");
       expect(sorted).toHaveBeenCalledExactlyOnceWith(
         "/api/v1/presentation/albums",
@@ -509,4 +506,79 @@ it("shows Aède’s exact collection counts, including empty and legacy collecti
   expect(page.items.map(({ detail }) => detail)).toEqual(["0 pistes", "1 piste", "Collection"]);
   expect(page.items[0]).toMatchObject({ key: `server:collection:${id}`, collectionId: id });
   expect(page.items[2]).toMatchObject({ key: "server:collection:Legacy", collection: "Legacy" });
+});
+
+it("retains source-owned cover references for M3U files and collection rows", async () => {
+  const cover = "release:@phemios/local/one";
+  const input = { ...scope, query: "", owners: [{ source: "local" as const, session: owner }] };
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce({
+      items: [
+        {
+          id: `m3u-file-${"a".repeat(64)}`,
+          name: "Mix",
+          path: "/music/mix.m3u",
+          track_count: null,
+          artwork: { albums: [cover], album_count: 1 },
+        },
+      ],
+      offset: 0,
+      total: 1,
+      unavailable_roots: 0,
+      unreadable_directories: 0,
+    })
+    .mockResolvedValueOnce({ items: [], total: 0, offset: 0 })
+    .mockResolvedValueOnce({
+      items: [
+        {
+          id: `collection-${"a".repeat(64)}`,
+          name: "Collection",
+          expression: "album:one",
+          release_refs: [cover, "release:@phemios/server/foreign"],
+        },
+      ],
+      offset: 0,
+      total: 1,
+    });
+  const m3u = await searchQueue({ ...input, category: "m3u" }, request, () => true, {
+    m3uArtwork: async () => true,
+  });
+  expect(request).toHaveBeenNthCalledWith(
+    1,
+    "/api/me/v1/m3u-files",
+    { offset: "0", limit: "50", artwork: "true" },
+    "local",
+    owner,
+  );
+  expect(m3u.items[0]?.covers).toEqual([cover]);
+  const collection = await searchQueue({ ...input, category: "collections" }, request, () => true);
+  expect(collection.items[0]?.covers).toEqual([cover]);
+});
+
+it("keeps library M3U files selectable when artwork is unavailable on a cold catalogue", async () => {
+  const id = `m3u-file-${"b".repeat(64)}`;
+  const request = vi
+    .fn()
+    .mockRejectedValueOnce(Error("Catalogue unavailable for artwork"))
+    .mockResolvedValueOnce({
+      items: [{ id, name: "Mix", path: "/music/mix.m3u", track_count: null }],
+      offset: 0,
+      total: 1,
+      unavailable_roots: 0,
+      unreadable_directories: 0,
+    })
+    .mockResolvedValueOnce({ items: [], total: 0, offset: 0 });
+  const result = await searchQueue({ ...scope, category: "m3u", query: "" }, request, () => true, {
+    m3uArtwork: async () => true,
+  });
+  expect(request).toHaveBeenNthCalledWith(
+    2,
+    "/api/me/v1/m3u-files",
+    { offset: "0", limit: "50" },
+    "server",
+    owner,
+  );
+  expect(result.items.map((row) => row.playlist)).toEqual([{ kind: "files", id }]);
+  expect(result.errors).toEqual([]);
 });

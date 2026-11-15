@@ -1,16 +1,18 @@
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, For, Show, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { captureAlarmQueue, MAX_ALARM_QUEUE } from "../library/alarm-queue";
 import type { PlayableSelection } from "../library/playback-selection";
 import type { QueueSearchItem } from "../library/queue-search";
 import type { SourceId } from "../library/sources";
 import { ActionButton } from "./ActionButton";
+import { LibraryPickerRow } from "./LibraryPickerRow";
 
 /** Preview the current file and radio order before explicitly saving it in a wake-up. */
 export function AlarmQueuePicker(props: {
   queue: readonly PlayableSelection[];
   source: SourceId;
   disabled: boolean;
+  artwork?: (row: PlayableSelection) => JSX.Element;
   onSelect: (selection: QueueSearchItem) => void;
 }) {
   const queueSelection = createMemo(() => {
@@ -43,12 +45,17 @@ export function AlarmQueuePicker(props: {
     <>
       <div class="queue-add-results">
         <Show when={props.queue.length} fallback={<p class="muted">{queueSelection().reason}</p>}>
-          <ol class="transfer-queue-tracks">
+          <ol class="transfer-queue-tracks" role="list">
             <For each={props.queue}>
-              {(row) => (
+              {(row, index) => (
                 <li>
-                  <strong>{row.title}</strong>
-                  <small>{row.radio ? t("Radio en direct") : row.artist}</small>
+                  <LibraryPickerRow
+                    title={row.title}
+                    detail={row.radio ? t("Radio en direct") : row.artist}
+                    artwork={props.artwork?.(row)}
+                    icon={row.radio ? "radio" : "disc"}
+                    action={<small class="queue-track-position">{index() + 1}</small>}
+                  />
                 </li>
               )}
             </For>

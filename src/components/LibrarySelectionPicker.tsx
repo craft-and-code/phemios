@@ -2,9 +2,11 @@ import { RadioQueuePicker } from "./RadioQueuePicker";
 import { referenceSource, type SourceId } from "../library/sources";
 import type { AccountSession } from "../library/server";
 import type { QueueCategory } from "../library/queue-search";
-import { createMemo, createSignal, Show } from "solid-js";
+import { createMemo, createSignal, Show, type JSX } from "solid-js";
 import { AlarmQueuePicker } from "./AlarmQueuePicker";
 import { QueueAddView } from "./QueueAddView";
+import { queueSearchArtwork, queueTrackArtwork } from "./CatalogueArtwork";
+import { sourceCapabilities } from "../library/album-visibility";
 import { useLibrary } from "../library/context";
 import { createQueueSearch } from "../library/queue-search-controller";
 import { requestAede } from "../platform/desktop";
@@ -20,7 +22,7 @@ export function LibrarySelectionPicker(props: {
   categories?: readonly QueueCategory[];
   disabled?: boolean;
   radios?: boolean;
-  currentQueue?: boolean;
+  currentQueue?: true | ((disabled: () => boolean) => JSX.Element);
 }) {
   const library = useLibrary(),
     owners = createMemo(() => {
@@ -54,6 +56,7 @@ export function LibrarySelectionPicker(props: {
         ),
     }),
     (path, query, source, owner) => requestAede(path, query, "GET", null, source, owner),
+    sourceCapabilities,
   );
   search.chooseCategory(props.categories?.[0] ?? "all");
   return (
@@ -67,12 +70,19 @@ export function LibrarySelectionPicker(props: {
               selected: tab() === "queue",
               onSelect: () => setTab("queue"),
               content: (
-                <AlarmQueuePicker
-                  queue={tab() === "queue" ? library.player.queue() : []}
-                  source={props.source ?? library.source()}
-                  disabled={cannotPick()}
-                  onSelect={props.onSelect}
-                />
+                <Show when={tab() === "queue"}>
+                  {typeof props.currentQueue === "function" ? (
+                    props.currentQueue(cannotPick)
+                  ) : (
+                    <AlarmQueuePicker
+                      queue={library.player.queue()}
+                      artwork={queueTrackArtwork}
+                      source={props.source ?? library.source()}
+                      disabled={cannotPick()}
+                      onSelect={props.onSelect}
+                    />
+                  )}
+                </Show>
               ),
             },
           }
@@ -114,13 +124,7 @@ export function LibrarySelectionPicker(props: {
       more={search.read.current()?.more ?? false}
       offset={search.offset()}
       origins={false}
-      image={(row) =>
-        row.album
-          ? library.image(row.album, "cover")
-          : row.reference?.startsWith("artist:")
-            ? library.image(row.reference, "portrait")
-            : undefined
-      }
+      artwork={queueSearchArtwork}
       disabled={() => (cannotPick() ? t("Lecture indisponible.") : "")}
       onQuery={search.setQuery}
       onSearch={search.submit}

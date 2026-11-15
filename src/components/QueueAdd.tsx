@@ -1,8 +1,8 @@
-import { CatalogueArtwork } from "./CatalogueArtwork";
+import { queueSearchArtwork, queueTrackArtwork } from "./CatalogueArtwork";
 import { RadioQueuePicker } from "./RadioQueuePicker";
 import { radioFavouriteOwner } from "../radio/account-favourites";
 import { referenceSource, type SourceId } from "../library/sources";
-import { TransferQueuePicker } from "./TransferQueuePicker";
+import { TrackQueuePicker } from "./TrackQueuePicker";
 import { queueAppendReason } from "../library/queue-append-policy";
 import { Show, batch, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { t } from "../i18n";
@@ -11,6 +11,7 @@ import { requestAede } from "../platform/desktop";
 import { readLibrarySelection } from "../library/selection-read";
 import { queueAdditionSelection, type PlayableSelection } from "../library/playback-selection";
 import { createQueueSearch } from "../library/queue-search-controller";
+import { sourceCapabilities } from "../library/album-visibility";
 import { type QueueSearchItem } from "../library/queue-search";
 import { QueueAddView } from "./QueueAddView";
 /** Search lifetime is independent of the queue and audio-clock polls. */
@@ -50,6 +51,7 @@ export function QueueAdd(props: {
   const search = createQueueSearch(
     () => ({ owners: owners(), albums: library.albums(), artists: library.artists() }),
     (path, query, source, owner) => requestAede(path, query, "GET", null, source, owner),
+    sourceCapabilities,
   );
   const read = search.read;
   const ownerFor = (source: SourceId) => owners().find((owner) => owner.source === source)?.session;
@@ -137,9 +139,10 @@ export function QueueAdd(props: {
                 setCategory("queue");
               },
               content: (
-                <TransferQueuePicker
+                <TrackQueuePicker
                   queue={transferQueue()}
-                  canCopy={(reference) => !exportReason(referenceSource(reference))}
+                  artwork={queueTrackArtwork}
+                  canSelect={(reference) => !exportReason(referenceSource(reference))}
                   disabled={!!props.disabled || !!pending()}
                   error={error()}
                   onAdd={(rows) => {
@@ -187,17 +190,7 @@ export function QueueAdd(props: {
           ...(read.current()?.items.map((row) => row.source) ?? []),
         ]).size > 1
       }
-      artwork={(row) => {
-        const ref = row.album ?? (row.reference?.startsWith("artist:") ? row.reference : undefined);
-        return ref ? <CatalogueArtwork reference={ref} /> : undefined;
-      }}
-      image={(row) =>
-        row.album
-          ? library.image(row.album, "cover")
-          : row.reference?.startsWith("artist:")
-            ? library.image(row.reference, "portrait")
-            : undefined
-      }
+      artwork={queueSearchArtwork}
       disabled={disabled}
       onQuery={(value) => {
         setError("");
