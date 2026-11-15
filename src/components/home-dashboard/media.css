@@ -49,7 +49,14 @@
 .home-media-art-artist {
   border-radius: 50%;
 }
+.home-catalogue-art {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
 .home-media-art > img,
+.home-catalogue-art > img,
 .home-media-art .artwork,
 .home-media-art .real-art,
 .home-media-art .station-logo {
@@ -319,7 +326,9 @@
 .home-listen-later {
   margin-top: 18px;
   padding: 14px;
-  min-height: 88px;
+  min-block-size: 156px;
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--border);
   border-radius: 8px;
 }
@@ -342,17 +351,21 @@
   font-size: 11px;
 }
 
-.home-listen-later {
-  height: 136px;
+.home-listen-later-heading {
   display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: var(--control-gap);
+  padding-block-end: var(--control-gap);
 }
-.home-listen-later > h3 {
+.home-listen-later-heading > .phemios-button {
+  min-height: var(--row-action-size);
+  padding: 4px 8px;
+  font-size: 11px;
   flex-shrink: 0;
 }
 .home-listen-later .home-media-list {
-  margin-top: 10px;
   margin-right: -10px;
   padding-right: 14px;
   min-height: 0;

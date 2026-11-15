@@ -11,7 +11,7 @@ export function albumInitial(title: string): string {
   const first = normalizeName(title).charAt(0);
   return /^[A-Z]$/.test(first) ? first : "#";
 }
-/** The same library-size threshold applies to each album catalogue; Cover Flow keeps its own navigation. */
+/** Apply the device threshold to an eligible catalogue; Cover Flow keeps its own navigation. */
 export function alphabetVisible(
   count: number,
   threshold: number,
@@ -35,16 +35,19 @@ export function albumAlphabetTitle(
   return section === "composers" ? (composers?.get(album.reference) ?? "") : album.title;
 }
 
+/** Share the reading edge between letter jumps and the live index. */
+export function catalogueReadingEdge(shell: HTMLElement, viewport: HTMLElement) {
+  const view = viewport.getBoundingClientRect();
+  const headerBottom = shell.querySelector(".catalog-header")?.getBoundingClientRect().bottom ?? 0;
+  return Math.max(view.top + viewport.clientTop, headerBottom) + (viewport === shell ? 8 : 0);
+}
+
 /** Align the first matching row below the measured sticky header, without scrolling the shell. */
 export function scrollToAlbum(node: HTMLElement): void {
   const shell = node.closest<HTMLElement>("main,[data-alphabet-viewport]");
   const viewport = navigationViewport(shell);
-  if (!viewport) return;
-  const view = viewport.getBoundingClientRect();
-  const header = viewport.querySelector(".catalog-header")?.getBoundingClientRect();
-  const edge =
-    Math.max(view.top + viewport.clientTop, header?.bottom ?? view.top) +
-    (viewport === shell ? 8 : 0);
+  if (!shell || !viewport) return;
+  const edge = catalogueReadingEdge(shell, viewport);
   viewport.scrollTo({
     top: viewport.scrollTop + node.getBoundingClientRect().top - edge,
     behavior: "instant",

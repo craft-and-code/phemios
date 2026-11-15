@@ -100,6 +100,14 @@ it("opens the audio configuration directly from an unavailable HQPlayer mode", (
   });
 });
 
+it("opens the Language and region preferences from the Home calendar", () => {
+  expect(parseRoute("#/settings/language")).toEqual({
+    kind: "section",
+    section: "settings",
+    tab: "language",
+  });
+});
+
 it("opens the excluded-album-tracks preferences without adding a library menu", () => {
   expect(parseRoute("#/settings/excluded-tracks")).toEqual({
     kind: "section",

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, waitFor } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
+import { createSignal } from "solid-js";
 import { M3UGallery } from "../../../src/components/M3UGallery";
 import { PlaylistArtwork } from "../../../src/components/PlaylistArtwork";
 const covers = ["#2c755f", "#875e94", "#b18a48", "#4b6e9a"].map(
@@ -111,5 +112,40 @@ export const BrokenImage: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector("img")).toBeNull());
     expect(canvasElement.querySelector(".playlist-artwork-tile svg")).not.toBeNull();
+  },
+};
+
+export const Visible: Story = {
+  render: () => {
+    const [active, setActive] = createSignal(false);
+    return (
+      <div data-artwork-scroll style={{ height: "240px", "overflow-y": "auto" }}>
+        <div style={{ height: "1000px" }} />
+        <PlaylistArtwork
+          covers={[active() ? covers[0] : undefined]}
+          observe={() => {
+            setActive(true);
+            return () => setActive(false);
+          }}
+        />
+        <output aria-label="Pochette demandée">{active() ? "oui" : "non"}</output>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const state = within(canvasElement).getByLabelText("Pochette demandée");
+    const scroll = canvasElement.querySelector<HTMLElement>("[data-artwork-scroll]")!;
+    expect(state.textContent).toBe("non");
+    expect(canvasElement.querySelector(".playlist-artwork img")).toBeNull();
+    scroll.scrollTop = scroll.scrollHeight;
+    await waitFor(() => {
+      expect(state.textContent).toBe("oui");
+      expect(
+        canvasElement.querySelector<HTMLImageElement>(".playlist-artwork img")?.naturalWidth,
+      ).toBeGreaterThan(0);
+    });
+    scroll.scrollTop = 0;
+    await waitFor(() => expect(state.textContent).toBe("non"));
+    canvasElement.dataset.playlistArtworkVisibilityChecked = "passed";
   },
 };

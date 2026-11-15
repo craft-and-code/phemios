@@ -7,6 +7,7 @@ it("admits exact-source pending tracks and explicit partial artist selections", 
       {
         reference: "track:/music/a.flac",
         title: "Example",
+        release: "release:example",
         available: true,
         added_at: 1,
         completed_tracks: 0,
@@ -16,7 +17,13 @@ it("admits exact-source pending tracks and explicit partial artist selections", 
     ],
     artists: [{ reference: "artist:example", selected: false, partial: true }],
   };
-  expect(parseListenLater(raw, "server").items).toHaveLength(1);
+  expect(parseListenLater(raw, "server").items[0]?.release).toBe("release:example");
+  expect(() =>
+    parseListenLater(
+      { ...raw, items: [{ ...raw.items[0], release: "release:@phemios/local/other" }] },
+      "server",
+    ),
+  ).toThrow();
   expect(() =>
     parseListenLater({ ...raw, items: [...raw.items, ...raw.items] }, "server"),
   ).toThrow();

@@ -2,6 +2,7 @@ import { createRoot } from "solid-js";
 import { it, expect } from "vitest";
 import { createNavigation, type NavigationHost } from "./history";
 import { navigationTestHost } from "./history-test-host";
+import { collectionHref } from "./collection-menu";
 it("returns through actual origin pages and restores their scroll positions", () => {
   createRoot((dispose) => {
     const entries = [{ hash: "#/genres", state: {} as unknown }];
@@ -50,6 +51,32 @@ it("returns through actual origin pages and restores their scroll positions", ()
     dispose();
   });
 });
+it("returns from an album to the opened collection and its scroll position", () =>
+  createRoot((dispose) => {
+    const { host, top, setTop } = navigationTestHost("#/collections");
+    const nav = createNavigation(host, () => "Collections");
+    const id = "collection-" + "a".repeat(64);
+    const destination = collectionHref(id, "local");
+
+    setTop(120);
+    nav.navigate(destination);
+    setTop(480);
+    nav.navigate("#/album/release%3Afixture");
+    expect(nav.backLink()).toEqual({ href: destination, label: "Collections" });
+    nav.goBack();
+    expect(nav.route()).toEqual({
+      kind: "section",
+      section: "collections",
+      targetCollection: id,
+      targetSource: "local",
+    });
+    expect(top()).toBe(480);
+    nav.goBack();
+    expect(nav.route()).toEqual({ kind: "section", section: "collections" });
+    expect(top()).toBe(120);
+    dispose();
+  }));
+
 it("uses safe catalog fallbacks for deep links and refuses external navigation", () => {
   createRoot((dispose) => {
     const host: NavigationHost = {
@@ -99,6 +126,25 @@ it("offers the Relations starting points when a detail was opened directly", () 
     expect(nav.backLink()).toEqual({ href: "#/relations", label: "Relations" });
     nav.goBack();
     expect(nav.route()).toEqual({ kind: "section", section: "relations" });
+    dispose();
+  });
+});
+
+it("returns from a track to its exact Relations card, rather than the Relations start page", () => {
+  createRoot((dispose) => {
+    const card = "#/relations?ref=track%3Asupernaut";
+    const host = navigationTestHost(card);
+    const nav = createNavigation(host.host, () => "Relations");
+    host.setTop(180);
+    nav.navigate("#/track/track%3Asupernaut");
+    expect(nav.backLink()).toEqual({ href: card, label: "Relations" });
+    nav.goBack();
+    expect(nav.route()).toEqual({
+      kind: "section",
+      section: "relations",
+      relationReference: "track:supernaut",
+    });
+    expect(host.top()).toBe(180);
     dispose();
   });
 });

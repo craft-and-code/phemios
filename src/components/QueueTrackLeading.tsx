@@ -1,8 +1,10 @@
-import { LyricsIcon } from "./LyricsIcon";
-import { Show } from "solid-js";
+import { LyricsIcon, lyricsTimingLabel } from "./LyricsIcon";
+import { createSignal, Show } from "solid-js";
 import { t } from "../i18n";
 import { ActivityGlyph } from "./ActivityGlyph";
 import { Icon } from "./Icon";
+import { LyricsVersionDialog } from "./LyricsVersionDialog";
+import type { LyricsVersion } from "../library/lyrics-versions";
 /** Align the number with the title and optional lyric acquisition underneath it. */
 export function QueueTrackLeading(props: {
   position: number;
@@ -11,10 +13,18 @@ export function QueueTrackLeading(props: {
   synced?: boolean | undefined;
   busy: boolean;
   disabled: boolean;
+  versions?: readonly LyricsVersion[] | undefined;
+  onChoose?: (candidate: number) => void;
   onAction: () => void;
 }) {
+  const [opened, setOpened] = createSignal<readonly LyricsVersion[]>();
+  const choices = () => (props.onChoose && props.versions?.length ? props.versions : undefined);
   const label = () =>
-    props.busy ? t("Arrêter le téléchargement des paroles") : t("Télécharger les paroles");
+    props.busy
+      ? t("Arrêter le téléchargement des paroles")
+      : choices()
+        ? t("Choisir la version des paroles")
+        : t("Télécharger les paroles");
   return (
     <div class="queue-track-leading">
       <small class="queue-track-number">
@@ -27,11 +37,13 @@ export function QueueTrackLeading(props: {
             class="icon-button quiet queue-lyrics-track"
             title={label()}
             aria-label={label()}
+            aria-haspopup={!props.busy && choices() ? "dialog" : undefined}
             disabled={props.disabled}
             onClick={(event) => {
               // Swapping the icon for activity can detach the original SVG target before row delegation.
               event.stopPropagation();
-              props.onAction();
+              if (!props.busy && choices()) setOpened(choices());
+              else props.onAction();
             }}
           >
             <Show when={props.busy} fallback={<Icon name="lyrics-download" />}>
@@ -42,24 +54,29 @@ export function QueueTrackLeading(props: {
       >
         <span
           class="queue-lyrics-track queue-lyrics-retained"
-          title={
-            props.synced === true
-              ? t("Paroles synchronisées")
-              : props.synced === false
-                ? t("Paroles non synchronisées")
-                : t("Paroles disponibles")
-          }
+          title={lyricsTimingLabel(props.synced)}
           role="img"
-          aria-label={
-            props.synced === true
-              ? t("Paroles synchronisées")
-              : props.synced === false
-                ? t("Paroles non synchronisées")
-                : t("Paroles disponibles")
-          }
+          aria-label={lyricsTimingLabel(props.synced)}
         >
           <LyricsIcon synced={props.synced} />
         </span>
+      </Show>
+      <Show
+        when={
+          !props.busy && !props.disabled && !props.available && opened() === choices() && choices()
+        }
+        keyed
+      >
+        {(versions) => (
+          <LyricsVersionDialog
+            versions={versions}
+            onChoose={(candidate) => {
+              setOpened(undefined);
+              props.onChoose?.(candidate);
+            }}
+            onClose={() => setOpened(undefined)}
+          />
+        )}
       </Show>
     </div>
   );

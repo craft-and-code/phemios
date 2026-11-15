@@ -2,9 +2,10 @@ import { createResource } from "solid-js";
 import { SupportForm } from "../components/SupportForm";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
-import { readPlaybackConnection } from "../library/playback-diagnostic-connection";
+import { createDiagnosticRead } from "../library/diagnostic-read";
 import {
-  supportCatalogue,
+  supportActivePlayback,
+  readSupportLibrary,
   supportHostFacts,
   supportJournal,
   supportPlayback,
@@ -41,7 +42,7 @@ export function SupportPage() {
   const library = useLibrary();
   const [runtime] = createResource(getRuntimeInfo);
   const webRelay = relayUrl(import.meta.env.VITE_PHEMIOS_SUPPORT_URL);
-  const [report, { refetch }] = createResource(
+  const report = createDiagnosticRead(
     () =>
       !runtime.loading && {
         runtime: runtime.error ? undefined : runtime.latest,
@@ -49,38 +50,35 @@ export function SupportPage() {
         server: library.serverSession(),
         policy: library.parental.viewScope(),
       },
-    async ({ runtime, local, server, policy }) => {
+    async ({ runtime, local, server }, { current }) => {
       const playback = supportPlayback(library.player.state(), library.player.policy());
+      const activePlayback = supportActivePlayback(
+        playback.status,
+        library.radio.status(),
+        library.podcast.status(),
+      );
       const engines = Promise.all(
         (["local", "server"] as const).map(async (source) => {
           const owner = source === "local" ? local : server;
           if (library.demo || !owner) return { source, connection: "not_connected" };
-          const current = () =>
-            owner === (source === "local" ? library.localSession() : library.serverSession()) &&
-            library.parental.viewScope() === policy;
           try {
-            const connection = await readPlaybackConnection(owner, source, current, requestAede);
-            if (!connection || !current()) return { source, connection: "retired" };
-            const summary = connection.catalogLoaded
-              ? await requestAede("/api/v1/library", {}, "GET", null, source, owner).then(
-                  supportCatalogue,
-                  () => undefined,
-                )
-              : undefined;
-            if (!current()) return { source, connection: "retired" };
+            const health = await readSupportLibrary(owner, source, current, requestAede);
+            if (!health || !current()) return { source, connection: "retired" };
             return {
               source,
               connection: "ok",
-              api: connection.api,
-              versions: connection.versions,
-              catalogLoaded: connection.catalogLoaded,
-              storage: connection.storage,
-              summary,
+              api: health.status.api,
+              versions: health.status.versions,
+              catalogLoaded: health.status.catalogLoaded,
+              storage: health.status.storage,
+              summary: health.summary,
+              database: health.database,
+              analysis: health.analysis,
               indexedBrowse: !!library.publicSnapshot(source)?.catalogueOnDemand,
               lastSync: library.lastSynchronizedAt(source),
             };
           } catch {
-            return { source, connection: "unavailable" };
+            return { source, connection: "unavailable", database: "unavailable" };
           }
         }),
       );
@@ -105,7 +103,7 @@ export function SupportPage() {
           versions: runtime && supportVersions(runtime),
           host: host ?? { logicalCpus: navigator.hardwareConcurrency },
           libraries,
-          playback,
+          playback: { ...playback, active: activePlayback },
           journal,
         },
         undefined,
@@ -115,12 +113,12 @@ export function SupportPage() {
   );
   return (
     <SupportForm
-      ready={!report.loading && !report.error && !!report.latest}
-      reportFailed={!!report.error}
-      report={report.error ? "" : (report.latest ?? "")}
-      refresh={() => void refetch()}
+      ready={!report.pending() && !!report.current()}
+      reportFailed={!!report.error()}
+      report={report.current() ?? ""}
+      refresh={() => void report.refetch()}
       download={async (body) => {
-        if (runtime.latest?.capabilities?.includes("support_host_v1")) {
+        if (!runtime.error && runtime.latest?.capabilities?.includes("support_host_v1")) {
           return saveSupportReport(body);
         }
         webDownload(body, "phemios-support.json", "application/json");

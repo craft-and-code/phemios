@@ -40,6 +40,8 @@ export interface HomeMediaItem {
   playable?: boolean | undefined;
   subtitle?: string | undefined;
   image?: string | undefined;
+  releaseReference?: string | undefined;
+  exactEdition?: boolean | undefined;
   value?: string | undefined;
 }
 export interface HomeMetric {
@@ -115,6 +117,7 @@ export interface HomeDashboardProps {
   limits: HomeDashboardLimits;
   topMaximum?: { albums: number; tracks: number; artists: number } | undefined;
   onListenLaterRemove?: ((item: HomeMediaItem) => void) | undefined;
+  onListenLaterClear?: (() => Promise<boolean>) | undefined;
   listenLaterBusy?: boolean | undefined;
   data: HomeDashboardData;
   busy?: boolean | undefined;
@@ -125,7 +128,7 @@ export interface HomeDashboardProps {
   clockNow?: number | undefined;
   onLayoutChange: (layout: HomeWidgetLayout[]) => void;
   onLimitsChange: (limits: HomeDashboardLimits) => void;
-  artwork?: ((item: HomeMediaItem) => JSX.Element) | undefined;
+  artwork?: ((item: HomeMediaItem, fallbackIcon?: string) => JSX.Element) | undefined;
   onOpen: (item: HomeMediaItem) => void;
   onPlay?: ((item: HomeMediaItem) => void) | undefined;
   onAvatarFile: (file: File) => void;

@@ -19,6 +19,7 @@ export function AlbumGrid(props: {
   chronological?: boolean;
   emptyIcon?: string;
   rating?: (album: Album) => number;
+  visibleArtwork?: boolean | undefined;
   heading?: ((album: Album) => JSX.Element) | undefined;
   details?: ((album: Album) => JSX.Element) | undefined;
 }) {
@@ -52,6 +53,7 @@ export function AlbumGrid(props: {
                     heading={props.heading?.(album())}
                     details={props.details?.(album())}
                     compact={props.compact}
+                    priority={props.visibleArtwork}
                     unplayed={props.unplayed?.(album())}
                     rating={props.rating?.(album())}
                   />

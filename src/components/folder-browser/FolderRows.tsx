@@ -1,11 +1,11 @@
 import { t } from "../../i18n";
-import { createSignal, For, Show, onCleanup } from "solid-js";
+import { createMemo, createSignal, For, Show, onCleanup } from "solid-js";
 import { IconButton } from "../../../packages/ui/IconButton";
 import { Icon } from "../Icon";
 import { entryIcon, entryKindLabel, sizeLabel, type FolderEntry } from "./model";
 export function FolderRows(props: {
   entries: readonly FolderEntry[];
-  selected: readonly string[];
+  selected: ReadonlySet<string>;
   grid: boolean;
   busy: boolean;
   multiple: boolean;
@@ -19,6 +19,10 @@ export function FolderRows(props: {
   download: (entry: FolderEntry) => void;
 }) {
   const [active, setActive] = createSignal<string>();
+  const tabStop = createMemo(() => {
+    const id = active();
+    return id && props.entries.some((entry) => entry.id === id) ? id : props.entries[0]?.id;
+  });
   const refs = new Map<string, HTMLDivElement>();
   function key(event: KeyboardEvent, entry: FolderEntry) {
     const at = props.entries.findIndex((e) => e.id === entry.id);
@@ -65,23 +69,18 @@ export function FolderRows(props: {
       aria-busy={props.busy}
     >
       <For each={props.entries}>
-        {(entry, i) => {
+        {(entry) => {
           onCleanup(() => refs.delete(entry.id));
           return (
             <div
               ref={(el) => refs.set(entry.id, el)}
               role="option"
-              aria-selected={props.selected.includes(entry.id)}
+              aria-selected={props.selected.has(entry.id)}
               aria-disabled={props.busy}
-              tabIndex={
-                active() === entry.id ||
-                (!props.entries.some((e) => e.id === active()) && i() === 0)
-                  ? 0
-                  : -1
-              }
+              tabIndex={tabStop() === entry.id ? 0 : -1}
               class="folder-browser-row"
               classList={{
-                "is-selected": props.selected.includes(entry.id),
+                "is-selected": props.selected.has(entry.id),
                 "is-hidden": entry.hidden === true,
                 "is-unreadable": entry.readable === false,
               }}
@@ -94,8 +93,8 @@ export function FolderRows(props: {
               }
               draggable={!props.busy && entry.readable !== false && entry.kind !== "link"}
               onDragStart={(event) => {
-                const values = props.selected.includes(entry.id)
-                  ? props.entries.filter((e) => props.selected.includes(e.id))
+                const values = props.selected.has(entry.id)
+                  ? props.entries.filter((e) => props.selected.has(e.id))
                   : [entry];
                 if (
                   values.length > 200 ||
@@ -133,7 +132,7 @@ export function FolderRows(props: {
               }}
             >
               <span class="folder-browser-selection" aria-hidden="true">
-                <Show when={props.selected.includes(entry.id) && entry.readable !== false}>
+                <Show when={props.selected.has(entry.id) && entry.readable !== false}>
                   <Icon name="check" />
                 </Show>
               </span>

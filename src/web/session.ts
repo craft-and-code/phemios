@@ -117,37 +117,81 @@ export class WebSession {
       ...(signal ? [signal] : []),
     ]);
     try {
-      const response = await fetch(apiUrl(account.server, path, query), {
-        method,
-        headers: {
-          Authorization: `Bearer ${token}`,
-          ...(body === null ? {} : { "Content-Type": "application/json" }),
-        },
-        ...(body === null ? {} : { body: JSON.stringify(body) }),
-        credentials: "omit",
-        redirect: "error",
-        cache: "no-store",
-        ...(method === "POST" && path === "/api/me/v1/external-listening"
-          ? { keepalive: true }
-          : {}),
-        signal: combined,
-      });
-      combined.throwIfAborted();
-      if (!response.ok) {
-        if (
-          response.status === 403 &&
-          ["/api/me/v1/folders", "/api/me/v1/folders/content"].includes(path)
-        ) {
-          const bytes = await boundedBody(response, 16 * 1024);
-          combined.throwIfAborted();
+      const send = () =>
+        fetch(apiUrl(account.server, path, query), {
+          method,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            ...(body === null ? {} : { "Content-Type": "application/json" }),
+          },
+          ...(body === null ? {} : { body: JSON.stringify(body) }),
+          credentials: "omit",
+          redirect: "error",
+          cache: "no-store",
+          ...(method === "POST" && path === "/api/me/v1/external-listening"
+            ? { keepalive: true }
+            : {}),
+          signal: combined,
+        });
+      let response = await send();
+      // Follow the native client's bounded retry for busy, read-only catalogue requests.
+      for (let wait = 150; ; wait *= 2) {
+        combined.throwIfAborted();
+        if (response.ok) break;
+        const folderRead =
+          method === "GET" && ["/api/me/v1/folders", "/api/me/v1/folders/content"].includes(path);
+        const folderDenied = folderRead && response.status === 403;
+        // Cover art shares the bounded read retry. Audio and downloads retain their timing.
+        const artwork = media && path === "/api/v1/artwork" && method === "GET";
+        const read =
+          method === "GET" ||
+          (method === "POST" && path === "/api/v1/presentation/biography-links");
+        const mayRetry = read && (!media || artwork) && [409, 429, 503].includes(response.status);
+        const noteConflict =
+          response.status === 409 && method === "PUT" && path === "/api/me/v1/radio-note";
+        if (folderDenied || mayRetry || noteConflict) {
           let code: unknown;
           try {
+            const bytes = await boundedBody(response, 16 * 1024);
             code = JSON.parse(new TextDecoder().decode(bytes))?.error?.code;
           } catch {
             /* Unknown errors keep the generic status. */
           }
-          if (code === "library_folder_denied")
-            throw new Error("Accès au dossier ou au fichier refusé. Vérifiez ses droits d’accès.");
+          combined.throwIfAborted();
+          if (noteConflict && code === "radio_note_changed")
+            throw new Error(t("La note a changé. Actualisez-la avant de réessayer."));
+          if (folderDenied && code === "library_folder_denied")
+            throw new Error(
+              t("Accès au dossier ou au fichier refusé. Vérifiez ses droits d’accès."),
+            );
+          if (folderRead && response.status === 409 && code === "library_folders")
+            throw new Error(
+              path === "/api/me/v1/folders/content"
+                ? t("Le fichier a changé. Actualisez le dossier.")
+                : t("Le dossier a changé ; actualisez la vue."),
+            );
+          if (
+            mayRetry &&
+            ((artwork && code === "artwork_busy") ||
+              [
+                "inspection_busy",
+                "store_busy",
+                "personal_busy",
+                "catalog_reloading",
+                "catalog_changed",
+              ].includes(String(code)))
+          ) {
+            if (wait > 2400)
+              throw new Error(
+                t("Aède prépare d’autres demandes. Patientez un instant puis réessayez."),
+              );
+            await new Promise<void>((resolve) => setTimeout(resolve, wait + Math.random() * 100));
+            combined.throwIfAborted();
+            if (generation !== this.generation || account !== this.account)
+              throw new Error("Session remplacée ou déconnectée.");
+            response = await send();
+            continue;
+          }
         }
         throw new Error(`Aède : requête refusée (${response.status}).`);
       }

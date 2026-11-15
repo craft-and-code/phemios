@@ -21,6 +21,12 @@ body {
   border-radius: 10px;
   background: var(--background);
 }
+.component-frame:has(.recording-identity-host) {
+  max-width: 1290px;
+}
+.recording-identity-host {
+  inline-size: 100%;
+}
 .component-controls {
   display: flex;
   align-items: center;

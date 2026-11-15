@@ -274,3 +274,51 @@ export const NavigationRetainsSearch: Story = {
     canvasElement.dataset.directoryChecked = "passed";
   },
 };
+
+export const RetryKeepsSubmittedSearch: Story = {
+  args: { data: undefined },
+  render: (args) => {
+    let requests = 0;
+    const directory = createPodcastDirectory(
+      () => "fixture-account",
+      async (country, term) => {
+        if (!requests++) throw Error("Apple fixture unavailable");
+        return {
+          country,
+          term,
+          skipped: 0,
+          items: items.map((row) => ({
+            ...row,
+            title: requests > 2 ? row.title + " (actualisé)" : row.title,
+            artwork: null,
+          })),
+        };
+      },
+    );
+    void directory.load("fr", "science");
+    return (
+      <PodcastDirectoryView
+        {...args}
+        term={directory.term()}
+        data={directory.data()}
+        busy={directory.busy()}
+        error={directory.error()}
+        onTerm={directory.setTerm}
+        onReload={() => void directory.reload()}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const retry = await c.findByRole("button", { name: t("Réessayer") });
+    await userEvent.click(retry);
+    const first = await c.findByRole("button", { name: t("Consulter {0}", items[0]!.title) });
+    expect(c.getByRole("heading", { name: t("Résultats de recherche") })).toBeVisible();
+    await userEvent.click(c.getByRole("button", { name: t("Actualiser les podcasts") }));
+    const refreshed = await c.findByRole("button", {
+      name: t("Consulter {0}", items[0]!.title + " (actualisé)"),
+    });
+    expect(refreshed).toBe(first);
+    canvasElement.dataset.directoryRetryChecked = "passed";
+  },
+};

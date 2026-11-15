@@ -1,13 +1,19 @@
-import { onMount } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  onMount,
+  Show,
+  untrack,
+} from "solid-js";
 import { Icon } from "../components/Icon";
-import { parsePodcastFeed } from "../podcasts/feed";
-import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { StationLogo } from "../components/StationLogo";
-import { radioImage, readPodcastFeed } from "../platform/desktop";
 import { createDiagnosticRead } from "../library/diagnostic-read";
+import { readPodcastFeed } from "../platform/desktop";
+import { parsePodcastFeed } from "../podcasts/feed";
+import { loadRadioLogo } from "../radio/logo-provider";
 import { podcastArtworkIndex, podcastArtworkKey } from "./podcast-artwork";
-import { createMemo } from "solid-js";
-import { Artwork } from "../components/Artwork";
 import { artistPresentationImage } from "../library/artist-presentation";
 import { referenceSource } from "../library/sources";
 import type { useLibrary } from "../library/context";
@@ -18,6 +24,7 @@ export function createHomeMedia(
   current: () => boolean,
   onGenre: ((genre: string) => void) | undefined,
 ) {
+  const [pendingArtwork, setPendingArtwork] = createSignal(0);
   const albumIndex = createMemo(
     () => new Map(library.albums().map((album) => [album.reference, album])),
   );
@@ -35,34 +42,84 @@ export function createHomeMedia(
   const podcastImages = createDiagnosticRead(podcastScope, (held) =>
     podcastArtworkIndex(held.feeds),
   );
-  function HomeArtistArtwork(props: { id: string }) {
+  const artistIndex = createMemo(
+    () => new Map(library.artists().map((artist) => [artist.reference, artist])),
+  );
+  function HomeCatalogueArtwork(props: {
+    reference: string;
+    artist?: boolean;
+    fallbackIcon?: string | undefined;
+  }) {
+    let root!: HTMLSpanElement;
+    const [visible, setVisible] = createSignal(false);
     onMount(() => {
-      if (!current()) return;
-      const artist = library.artists().find((row) => row.reference === props.id);
-      const kind = artistPresentationImage("discography", (kind) =>
-        artist?.media?.[kind] ? kind : undefined,
+      const observer = new IntersectionObserver(([entry]) =>
+        setVisible(entry?.isIntersecting === true),
       );
-      if (kind) library.prioritizeImage(props.id, kind);
+      observer.observe(root);
+      onCleanup(() => observer.disconnect());
     });
+    const kind = () => {
+      if (!props.artist)
+        return albumIndex().get(props.reference)?.cover === false ? undefined : "cover";
+      const artist = artistIndex().get(props.reference);
+      return artist
+        ? artistPresentationImage("discography", (kind) =>
+            artist.media?.[kind] ? kind : undefined,
+          )
+        : "portrait";
+    };
     const image = () =>
-      artistPresentationImage("discography", (kind) => library.image(props.id, kind));
+      props.artist
+        ? artistPresentationImage("discography", (kind) => library.image(props.reference, kind))
+        : library.image(props.reference, "cover");
+    createEffect(() => {
+      const selected = kind();
+      if (
+        visible() &&
+        current() &&
+        selected &&
+        referenceSource(props.reference) === library.source()
+      ) {
+        const reference = props.reference;
+        if (!image() && !library.imageError(reference, selected)) {
+          setPendingArtwork((count) => count + 1);
+          onCleanup(() => setPendingArtwork((count) => count - 1));
+        }
+        onCleanup(untrack(() => library.prioritizeHomeArtwork(reference, selected)));
+      }
+    });
     return (
-      <Show when={image()} fallback={<Icon name="users" />}>
-        {(url) => <img src={url()} alt="" decoding="async" loading="eager" fetchpriority="high" />}
-      </Show>
+      <span
+        class="home-catalogue-art"
+        ref={(value) => {
+          root = value;
+        }}
+      >
+        <Show
+          when={image()}
+          fallback={<Icon name={props.fallbackIcon ?? (props.artist ? "users" : "disc")} />}
+        >
+          {(url) => <img src={url()} alt="" decoding="async" />}
+        </Show>
+      </span>
     );
   }
-  function artwork(item: HomeMediaItem) {
-    const album = albumIndex().get(
-      item.kind === "album"
-        ? item.id
-        : item.kind === "track"
-          ? (trackIndex().get(item.id)?.release ?? "")
-          : "",
-    );
-    if (album) return <Artwork album={album} thumbnail priority />;
-    if (item.kind === "artist") return <HomeArtistArtwork id={item.id} />;
-    if (item.kind === "radio") return <StationLogo uuid={item.id} load={radioImage} />;
+  function artwork(item: HomeMediaItem, fallbackIcon?: string) {
+    if (item.kind === "artist") return <HomeCatalogueArtwork reference={item.id} artist />;
+    if (item.kind === "album")
+      return <HomeCatalogueArtwork reference={item.id} fallbackIcon={fallbackIcon} />;
+    if (item.kind === "track") {
+      return (
+        <Show
+          when={item.releaseReference ?? trackIndex().get(item.id)?.release}
+          fallback={<Icon name={fallbackIcon ?? "disc"} />}
+        >
+          {(release) => <HomeCatalogueArtwork reference={release()} fallbackIcon={fallbackIcon} />}
+        </Show>
+      );
+    }
+    if (item.kind === "radio") return <StationLogo uuid={item.id} load={loadRadioLogo} />;
     if (item.kind === "podcast") {
       const image = podcastImages.current()?.get(item.id);
       if (image)
@@ -155,7 +212,7 @@ export function createHomeMedia(
       ["album", "track", "artist"].includes(item.kind) &&
       referenceSource(item.id) === library.source()
     )
-      void library.player.startReference(item.id);
+      void library.player.startReference(item.id, undefined, !item.exactEdition);
   }
-  return { artwork, open, play };
+  return { artwork, pendingArtwork, open, play };
 }

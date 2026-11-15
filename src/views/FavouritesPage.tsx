@@ -1,5 +1,7 @@
 import { PersonalSelectionPage } from "./PersonalSelectionPage";
-/** Favourites show only directly loved artists, albums and tracks. */
-export function FavouritesPage(props: { query: string }) {
-  return <PersonalSelectionPage mode="favourites" query={props.query} />;
+/** Favourites show directly loved artists, albums, tracks and collections. */
+export function FavouritesPage(props: { query: string; onNavigate: (hash: string) => void }) {
+  return (
+    <PersonalSelectionPage mode="favourites" query={props.query} onNavigate={props.onNavigate} />
+  );
 }

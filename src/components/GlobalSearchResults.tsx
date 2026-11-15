@@ -12,6 +12,7 @@ import { AlbumCardView } from "./AlbumCardView";
 import { Pagination } from "./Pagination";
 import { EmptyState } from "./EmptyState";
 import { t } from "../i18n";
+import { collectionHref } from "../navigation/collection-menu";
 import { musicEntityLink } from "../library/music-entity";
 import { RelationsEntry } from "./RelationsEntry";
 const labels = {
@@ -35,7 +36,7 @@ export function GlobalSearchResults(props: {
 }) {
   const href = (category: GlobalKind, item: GlobalHit, source: SourceId) =>
     category === "collections"
-      ? `#/collections?source=${source}&id=${encodeURIComponent(item.id ?? "")}`
+      ? collectionHref(item.id ?? "", source)
       : musicEntityLink(item.reference ?? "");
   const sources = createKeyedRows(
     () => props.reply?.sources ?? [],

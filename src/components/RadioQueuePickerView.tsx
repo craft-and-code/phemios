@@ -19,6 +19,8 @@ export function RadioQueuePickerView(props: {
   onQuery: (value: string) => void;
   onSearch: () => void;
   loading: boolean;
+  favourites?: boolean;
+  favouritesLoading?: boolean;
   error: string;
   result: { stations: Station[]; more: boolean } | undefined;
   offset: number;
@@ -61,9 +63,23 @@ export function RadioQueuePickerView(props: {
         submit={{ busy: props.loading }}
       />
       <Feedback error persistent message={props.error} />
-      <div class="queue-add-results">
-        <Show when={props.result && !props.result?.stations.length}>
-          <EmptyState icon="radio">{t("Aucun résultat")}</EmptyState>
+      <div class="queue-add-results" aria-busy={props.loading || props.favouritesLoading}>
+        <Show when={props.favouritesLoading}>
+          <div class="queue-add-loading">
+            <span class="spinner" aria-hidden="true" />
+          </div>
+        </Show>
+        <Show
+          when={
+            props.result &&
+            !props.result.stations.length &&
+            !props.favouritesLoading &&
+            !props.error
+          }
+        >
+          <EmptyState icon="radio">
+            {props.favourites ? t("Aucune radio favorite") : t("Aucun résultat")}
+          </EmptyState>
         </Show>
         <For each={props.result?.stations ?? []}>
           {(station) => (

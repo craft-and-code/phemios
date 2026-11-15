@@ -645,3 +645,90 @@ it("keeps an in-flight task and the following download alive when the invoking d
     vi.useRealTimers();
   }
 });
+
+it("retains pending lyric choices in the queue and submits only the selected version", async () => {
+  let dispose!: () => void;
+  const [jobs, setJobs] = createSignal<Job[]>([]);
+  const versions = [{ id: 27, album: "Edition", duration_secs: 123 }];
+  let written = false;
+  vi.mocked(requestAede).mockImplementation(async (path, query) =>
+    path.endsWith("/status")
+      ? { capabilities: ["fetch_track_lyrics", "lyrics_versions"] }
+      : {
+          track: query?.track,
+          lyrics: written
+            ? {
+                source: "sidecar",
+                synced: true,
+                lines: [{ text: "Fixture", at_ms: 1000 }],
+              }
+            : null,
+        },
+  );
+  const start = vi.fn(async () => {
+    setJobs([
+      {
+        task_id: 1,
+        source: "server",
+        kind: "lyrics",
+        reference: "track:first",
+        status: "completed",
+        result: {
+          exit_code: 0,
+          stderr: "",
+          output_truncated: false,
+          stdout: "AEDE_LYRICS_RESULT " + JSON.stringify({ status: "choose", versions }),
+        },
+      },
+    ]);
+    return 1;
+  });
+  const chooseLyrics = vi.fn(async () => {
+    written = true;
+    setJobs((previous) => [
+      ...previous,
+      {
+        task_id: 2,
+        source: "server",
+        kind: "lyrics",
+        release: "track:first",
+        status: "completed",
+        result: {
+          exit_code: 0,
+          stderr: "",
+          output_truncated: false,
+          stdout: 'AEDE_LYRICS_RESULT {"status":"written","versions":[]}',
+        },
+      },
+    ]);
+    return 2;
+  });
+  const queue = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createQueueLyrics({
+      queue: () => [{ reference: "track:first", title: "First" }],
+      sessionFor: () => owner,
+      tasks: { start, chooseLyrics, jobs },
+    });
+  });
+  try {
+    await queue.acquire();
+    expect(queue.message()).toContain("1 piste avec une version à choisir");
+    const pending = queue.versions("track:first");
+    expect(pending).toEqual(versions);
+    expect(queue.versions("track:first")).toBe(pending);
+    expect(queue.failed()).toBe(false);
+    await queue.acquire();
+    expect(start).toHaveBeenCalledOnce();
+    await queue.acquire("track:first", 999);
+    expect(chooseLyrics).not.toHaveBeenCalled();
+    await queue.acquire("track:first", 27);
+    expect(chooseLyrics).toHaveBeenCalledOnce();
+    expect(chooseLyrics).toHaveBeenCalledWith("track:first", 27);
+    expect(queue.available("track:first")).toBe(true);
+    expect(queue.synced("track:first")).toBe(true);
+    expect(queue.versions("track:first")).toBeUndefined();
+  } finally {
+    dispose();
+  }
+});

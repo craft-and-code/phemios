@@ -27,18 +27,22 @@ export const Services: Story = {
       expect(box.left).toBeGreaterThanOrEqual(card.left);
       expect(box.right).toBeLessThanOrEqual(card.right);
 
-      await userEvent.click(c.getByRole("button", { name: t("Connexion à {0}", name) }));
-      const dialog = body.getByRole("dialog");
+      const trigger = c.getByRole("button", { name: t("Connexion à {0}", name) });
+      await userEvent.click(trigger);
+      const dialog = body.getByRole("dialog") as HTMLDialogElement;
       expect(dialog).toHaveAccessibleName(t("Connexion à {0}", name));
-      expect(within(dialog).getByRole("status")).toHaveTextContent(name);
+      expect(dialog).toHaveAccessibleDescription(new RegExp(name));
       expect(dialog.querySelector("input")).toBeNull();
       const close = within(dialog).getByRole("button", { name: t("Fermer") });
+      expect(close).toHaveFocus();
       const bounds = close.getBoundingClientRect(),
         frame = dialog.getBoundingClientRect();
       expect(bounds.right).toBeLessThan(frame.right);
       expect(bounds.bottom).toBeLessThan(frame.bottom);
-      dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
-      expect(body.queryByRole("dialog")).toBeNull();
+      if (name === "Qobuz") await userEvent.click(close);
+      else dialog.close();
+      await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+      expect(trigger).toHaveFocus();
     }
     expect(Math.max(...logoAreas) / Math.min(...logoAreas)).toBeLessThan(1.5);
     canvasElement.dataset.streamingChecked = "passed";

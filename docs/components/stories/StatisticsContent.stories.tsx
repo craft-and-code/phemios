@@ -56,3 +56,41 @@ export const Reload: Story = {
     expect(canvasElement.querySelectorAll(".spinner").length).toBe(0);
   },
 };
+
+export const KeepConfirmedReport: Story = {
+  render: () => {
+    const [busy, setBusy] = createSignal(false);
+    return (
+      <div style={{ position: "relative", height: "420px" }}>
+        <RefreshButton
+          busy={busy()}
+          onRefresh={() => setBusy(true)}
+          onCancel={() => setBusy(false)}
+        />
+        <StatisticsContent busy={busy()} ready>
+          <StatisticsTable
+            title="Fictional formats"
+            unit="Files"
+            first={statisticsFixture()}
+            read={async (offset) => statisticsFixture(offset)}
+            rows={(r) => ({
+              ...r.top.artists,
+              items: r.top.artists.items.map((a) => ({ label: a.name, count: a.tracks })),
+            })}
+          />
+        </StatisticsContent>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Suivant" }));
+    const confirmed = await canvas.findByText("Example artist 51", { exact: true });
+    await userEvent.click(canvas.getByRole("button", { name: "Actualiser" }));
+    expect(canvasElement.querySelector(".page-loader")).toBeNull();
+    expect(canvas.getByText("Example artist 51", { exact: true })).toBe(confirmed);
+    await userEvent.click(canvas.getByRole("button", { name: "Arrêter" }));
+    expect(canvas.getByText("Example artist 51", { exact: true })).toBe(confirmed);
+    canvasElement.dataset.statisticsRefreshChecked = "passed";
+  },
+};

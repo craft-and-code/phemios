@@ -1,9 +1,13 @@
 //! Local support facts are collected on demand; paths and identifiers are discarded.
-use crate::aede::{blocking, bridge};
+use crate::aede::{Aede, blocking, bridge};
 use serde_json::{Value, json};
 use std::path::Path;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
+
+#[cfg(unix)]
+#[path = "support_storage.rs"]
+mod support_storage;
 
 fn command(program: &str, args: &[&str]) -> Option<String> {
     let out = std::process::Command::new(program)
@@ -58,6 +62,29 @@ fn storage(path: &Path) -> Option<Value> {
     Some(json!({"capacityBytes":capacity,"freeBytes":free}))
 }
 
+fn cpu_model() -> Option<String> {
+    let value = if cfg!(target_os = "macos") {
+        command("/usr/sbin/sysctl", &["-n", "machdep.cpu.brand_string"])?
+    } else if cfg!(target_os = "linux") {
+        std::fs::read_to_string("/proc/cpuinfo")
+            .ok()?
+            .lines()
+            .find_map(|line| {
+                let (key, value) = line.split_once(':')?;
+                (key.trim() == "model name").then(|| value.trim().to_owned())
+            })?
+    } else {
+        return None;
+    };
+    let value = value.trim();
+    (!value.is_empty()
+        && value.len() <= 100
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b" _-.()+@/".contains(&byte)))
+    .then(|| value.to_string())
+}
+
 fn memory_bytes() -> Option<u64> {
     #[cfg(target_os = "macos")]
     return command("/usr/sbin/sysctl", &["-n", "hw.memsize"])?
@@ -91,10 +118,32 @@ fn memory_bytes() -> Option<u64> {
     return None;
 }
 
+fn thermal_state() -> Option<&'static str> {
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
+    let level = command(
+        "/usr/bin/osascript",
+        &[
+            "-l",
+            "JavaScript",
+            "-e",
+            "ObjC.import('Foundation'); $.NSProcessInfo.processInfo.thermalState",
+        ],
+    )?;
+    match level.trim() {
+        "0" => Some("nominal"),
+        "1" => Some("fair"),
+        "2" => Some("serious"),
+        "3" => Some("critical"),
+        _ => None,
+    }
+}
+
 fn local_catalogue(app_dir: &Path) -> Option<Value> {
     let engine = app_dir.join("local-engine/engine");
     for (name, backend) in [("catalog.sqlite3", "sqlite"), ("catalog.json", "json")] {
-        match engine.join(name).metadata() {
+        match engine.join(name).symlink_metadata() {
             Ok(file) if file.is_file() => {
                 return Some(json!({"backend":backend,"sizeBytes":file.len()}));
             }
@@ -106,30 +155,65 @@ fn local_catalogue(app_dir: &Path) -> Option<Value> {
 }
 
 #[tauri::command]
-pub(crate) async fn support_host(version: u32, app: AppHandle) -> Result<Value, String> {
+pub(crate) async fn support_host(
+    version: u32,
+    app: AppHandle,
+    state: State<'_, Aede>,
+) -> Result<Value, String> {
     bridge(version)?;
     let dir = app
         .path()
         .app_data_dir()
         .map_err(|_| "Données locales indisponibles.")?;
+    let engine = state.engine.clone();
     blocking(move || {
         let release = if cfg!(target_os = "macos") {
             command("/usr/bin/sw_vers", &["-productVersion"])
         } else if cfg!(windows) {
-            command("powershell.exe", &["-NoProfile", "-NonInteractive", "-Command", "[Environment]::OSVersion.Version.ToString()"])
+            command(
+                "powershell.exe",
+                &[
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Command",
+                    "[Environment]::OSVersion.Version.ToString()",
+                ],
+            )
         } else {
             command("/bin/uname", &["-r"])
         };
+        let app_storage = std::env::current_exe().ok().and_then(|exe| {
+            let volume = storage(&exe)?;
+            #[cfg(unix)]
+            let volume = {
+                let mut volume = volume;
+                if let Some(bytes) = support_storage::library_bytes(exe, move || {
+                    engine
+                        .try_lock()
+                        .ok()
+                        .and_then(|engine| engine.library_roots().ok())
+                }) {
+                    volume["libraryBytes"] = bytes.into();
+                }
+                volume
+            };
+            #[cfg(not(unix))]
+            let _ = &engine;
+            Some(volume)
+        });
         Ok(json!({
             "os":std::env::consts::OS,
             "osVersion":release.as_deref().and_then(os_version),
             "architecture":std::env::consts::ARCH,
+            "cpuModel":cpu_model(),
             "logicalCpus":std::thread::available_parallelism().ok().map(|n| n.get()),
             "memoryBytes":memory_bytes(),
-            "appStorage":storage(dir.ancestors().find(|ancestor| ancestor.is_dir()).unwrap_or(&dir)),
+            "thermalState":thermal_state(),
+            "appStorage":app_storage,
             "localCatalogue":local_catalogue(&dir),
         }))
-    }).await
+    })
+    .await
 }
 
 #[tauri::command]

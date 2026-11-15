@@ -7,6 +7,7 @@ export function ResourceView<T>(props: {
   resource: HomeResource<T>;
   children: (value: Accessor<T>) => JSX.Element;
   compactLoading?: boolean;
+  unavailableIcon?: string;
 }) {
   return (
     <>
@@ -24,7 +25,15 @@ export function ResourceView<T>(props: {
           >
             <Show
               when={props.resource.status === "loading"}
-              fallback={<Icon name={props.resource.status === "error" ? "missing" : "history"} />}
+              fallback={
+                <Icon
+                  name={
+                    props.resource.status === "error"
+                      ? "missing"
+                      : (props.unavailableIcon ?? "history")
+                  }
+                />
+              }
             >
               <span class="spinner" aria-hidden="true" />
             </Show>

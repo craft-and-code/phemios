@@ -18,18 +18,28 @@ export function createTransferRecipe(
     const ids = destinations(),
       available = volumes();
     if (!pending() && available) {
-      const remaining = ids.filter((key) => available.some((row) => row.id === key));
+      const remaining = ids.filter((key) =>
+        available.some((row) => row.id === key && row.available !== false),
+      );
       if (remaining.length !== ids.length)
         batch(() => {
           setDestinations(remaining);
           setSelected(remaining[0] ?? "");
         });
     }
-    if (!selected()) setOptions({ format: "original", verify: true, replace: false });
+    if (!selected()) resetRecipe(true);
   });
+  function resetRecipe(verify: boolean) {
+    setOptions(({ includeExcluded }) => ({
+      format: "original",
+      verify,
+      replace: false,
+      ...(includeExcluded !== undefined ? { includeExcluded } : {}),
+    }));
+  }
   function adapt(value: string) {
     const adapter = volumes()?.find((row) => row.id === value)?.adapter;
-    if (adapter === "ipod") setOptions({ format: "original", verify: false, replace: false });
+    if (adapter === "ipod") resetRecipe(false);
     else if (adapter === "mtp") setOptions((previous) => ({ ...previous, replace: false }));
   }
   function toggle(value: string) {

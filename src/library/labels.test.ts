@@ -28,14 +28,18 @@ it("keeps label prose attributed and editions on their originating source", () =
     ),
   ).toThrow();
   expect(() =>
-    parseLabelPage({ items: [], total: 0, offset: 0, scanned_at: 3 }, 0, "server", 4),
+    parseLabelPage({ items: [], total: 0, offset: 0, limit: 50, scanned_at: 3 }, 0, "server", 4),
   ).toThrow();
 });
 
 it("rejects invalid empty label page metadata", () => {
   for (const patch of [{ total: -1 }, { scanned_at: -1 }, { scanned_at: undefined }])
     expect(() =>
-      parseLabelPage({ items: [], total: 0, offset: 0, scanned_at: 3, ...patch }, 0, "server"),
+      parseLabelPage(
+        { items: [], total: 0, offset: 0, limit: 50, scanned_at: 3, ...patch },
+        0,
+        "server",
+      ),
     ).toThrow();
 });
 
@@ -50,6 +54,7 @@ it("preserves explicit logo presence in public pages, details and legacy omissio
         items: [{ reference, name: "Fixture", release_count: 0, ...fields }],
         total: 1,
         offset: 0,
+        limit: 50,
         scanned_at: 1,
       },
       0,
@@ -72,6 +77,7 @@ it("rejects malformed logo hints instead of silently treating them as an older s
           items: [{ reference, name: "Fixture", release_count: 0, logo }],
           total: 1,
           offset: 0,
+          limit: 50,
           scanned_at: 1,
         },
         0,
@@ -80,4 +86,21 @@ it("rejects malformed logo hints instead of silently treating them as an older s
       ),
     ).toThrow();
   }
+});
+
+it("rejects truncated and mismatched page windows even when their revisions agree", () => {
+  const page = {
+    total: 51,
+    offset: 50,
+    limit: 50,
+    scanned_at: 3,
+    catalog_revision: "9",
+    items: [{ reference: "label:remaining", name: "Remaining", release_count: 1 }],
+  };
+  expect(parseLabelPage(page, 50, "server", 3, "9").items).toHaveLength(1);
+  expect(() => parseLabelPage({ ...page, items: [] }, 50, "server", 3, "9")).toThrow();
+  expect(() => parseLabelPage({ ...page, limit: 30 }, 50, "server", 3, "9")).toThrow();
+  expect(parseLabelPage({ ...page, offset: 100, items: [] }, 100, "server", 3, "9").items).toEqual(
+    [],
+  );
 });

@@ -3,6 +3,7 @@ import {
   artistDiscography,
   featuredArtistAlbums,
   artistPresentationImage,
+  readArtistPreviewAlbums,
 } from "./artist-presentation";
 import type { Album, Artist } from "./types";
 const artist = { reference: "artist:main" } as Artist;
@@ -81,4 +82,41 @@ it("prefers resident panoramic art for rows while retaining portraits for cards 
     ).toBe("cached-banner");
     expect(artistPresentationImage(view, () => undefined)).toBeUndefined();
   }
+});
+
+it("finds the artist's own albums beyond the first window without reading unrelated cached albums", async () => {
+  const related = [
+    album("new", 2005),
+    { ...album("guest", 1980), artist: "artist:other" },
+    album("old", 1984),
+  ];
+  const offsets: number[] = [];
+  const albums = await readArtistPreviewAlbums(
+    artist.reference,
+    2,
+    async (offset, limit) => {
+      offsets.push(offset);
+      return { items: related.slice(offset, offset + limit), total: related.length };
+    },
+    () => true,
+  );
+  expect(offsets).toEqual([0, 2]);
+  expect(albums?.map(({ reference }) => reference)).toEqual(["old", "new"]);
+});
+
+it("does not fetch another page after the visible card has been retired", async () => {
+  let visible = true;
+  const offsets: number[] = [];
+  const albums = await readArtistPreviewAlbums(
+    artist.reference,
+    2,
+    async (offset) => {
+      offsets.push(offset);
+      visible = false;
+      return { items: [album("partial", 1984)], total: 60 };
+    },
+    () => visible,
+  );
+  expect(albums).toBeUndefined();
+  expect(offsets).toEqual([0]);
 });

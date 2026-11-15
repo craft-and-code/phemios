@@ -145,7 +145,9 @@ it("rescans one committed root batch, skips a cancelled picker and tracks the ta
   const submit = vi.fn(async () => ({ task_id: 8, status: "queued" as const }));
   await scan.change(
     "server",
-    async (changed) => {
+    async (changed, current, owner) => {
+      expect(current()).toBe(true);
+      expect(owner).toBe(admin);
       changed();
       changed();
     },

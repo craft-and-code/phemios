@@ -14,6 +14,7 @@ export function ParentalPolicyForm(props: {
   policy: ParentalPolicy;
   source: SourceId;
   artists: readonly Artist[];
+  catalogueArtists?: readonly Artist[] | undefined;
   albums: readonly Album[];
   image: (reference: string) => string | undefined;
   busy: boolean;
@@ -93,6 +94,7 @@ export function ParentalPolicyForm(props: {
       />
       <ParentalArtistPicker
         artists={props.artists}
+        catalogueArtists={props.catalogueArtists}
         albums={props.albums}
         source={props.source}
         blocked={props.policy.blocked_artists}

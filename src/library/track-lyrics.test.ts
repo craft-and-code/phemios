@@ -8,6 +8,7 @@ import {
 } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { requestAede } from "../platform/desktop";
+import { createLyricsTiming } from "./lyrics-timing";
 import { createTrackLyrics } from "./track-lyrics";
 import type { AccountSession } from "./server";
 import type { Job } from "./jobs";
@@ -133,6 +134,35 @@ it("only probes legacy details, and keeps absent words distinct from malformed a
   await settle();
   expect(words.error()).toContain("invalides");
   dispose();
+});
+
+it("retires catalogue lyrics on radio and CD occurrences without sending a request", async () => {
+  vi.mocked(requestAede).mockResolvedValue(answer);
+  const [reference, setReference] = createSignal("track:one");
+  let dispose!: () => void;
+  const words = createRoot((end) => {
+    dispose = end;
+    return createTrackLyrics({
+      reference,
+      available: () => undefined,
+      session: () => session,
+      jobs: () => [],
+      detail: true,
+    });
+  });
+  try {
+    await settle();
+    expect(words.lyrics()?.lines[0]?.text).toBe("Original control words");
+    for (const next of ["radio:@phemios/local/1234", "track:cd/0123456789abcdef/1"]) {
+      setReference(next);
+      await settle();
+      expect(words.lyrics()).toBeUndefined();
+      expect(words.error()).toBe("");
+      expect(requestAede).toHaveBeenCalledOnce();
+    }
+  } finally {
+    dispose();
+  }
 });
 
 it("keeps loaded playback words stable through same-reference clock polls", async () => {
@@ -319,4 +349,73 @@ it("cancels a lyrics refresh while retaining confirmed words and rejecting its l
   await refresh;
   expect(state.words.lyrics()?.lines[0]?.text).toBe("Original control words");
   state.dispose();
+});
+
+it("shows the confirmed catalogue timing before opening synchronized words", async () => {
+  let dispose!: () => void;
+  vi.mocked(requestAede).mockResolvedValue({
+    track: "track:one",
+    lyrics: { source: "sidecar", synced: true, lines: [{ at_ms: 1250, text: "Fixture" }] },
+  });
+  const words = createRoot((end) => {
+    dispose = end;
+    return createTrackLyrics({
+      reference: () => "track:one",
+      available: () => true,
+      synced: () => true,
+      session: () => session,
+      jobs: () => [],
+    });
+  });
+  try {
+    expect(words.synced()).toBe(true);
+    expect(requestAede).not.toHaveBeenCalled();
+    words.toggle();
+    await settle();
+    expect(words.synced()).toBe(true);
+    expect(words.lyrics()?.lines[0]?.at_ms).toBe(1250);
+    expect(requestAede).toHaveBeenCalledOnce();
+  } finally {
+    dispose();
+  }
+});
+
+it("keeps confirmed timing across view remounts on a legacy engine and scopes it to the login", async () => {
+  vi.mocked(requestAede).mockResolvedValue({
+    track: "track:one",
+    lyrics: { source: "sidecar", synced: true, lines: [{ at_ms: 1000, text: "Fixture" }] },
+  });
+  const timing = createLyricsTiming();
+  const mount = (account: AccountSession, synced?: boolean, available = true) =>
+    createRoot((dispose) => ({
+      dispose,
+      words: createTrackLyrics({
+        reference: () => "track:one",
+        available: () => available,
+        synced: () => synced,
+        timing,
+        session: () => account,
+        jobs: () => [],
+      }),
+    }));
+  const album = mount(session);
+  expect(album.words.synced()).toBeUndefined();
+  album.words.toggle();
+  await settle();
+  expect(album.words.synced()).toBe(true);
+  album.dispose();
+  const reopened = mount(session);
+  expect(reopened.words.synced()).toBe(true);
+  expect(reopened.words.lyrics()).toBeUndefined();
+  expect(requestAede).toHaveBeenCalledOnce();
+  reopened.dispose();
+  const updated = mount(session, false);
+  expect(updated.words.synced()).toBe(false);
+  updated.dispose();
+  const removed = mount(session, undefined, false);
+  expect(removed.words.available()).toBe(false);
+  removed.dispose();
+  const other = mount({ ...session, account: { ...session.account, id: "other" } });
+  expect(other.words.synced()).toBeUndefined();
+  other.dispose();
 });

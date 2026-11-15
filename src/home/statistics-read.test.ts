@@ -1,6 +1,13 @@
+import { createRoot, createSignal } from "solid-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { requestAede } from "../platform/desktop";
-import { readHomeStatistics, homeStatisticsQuery, refreshHomeStatistics } from "./statistics-read";
+import {
+  createHomeStatisticsRead,
+  readHomeStatistics,
+  homeStatisticsQuery,
+  refreshHomeStatistics,
+} from "./statistics-read";
+import { homeStatisticsFixture } from "./projection-test-fixtures";
 import type { AccountSession } from "../library/server";
 vi.mock("../platform/desktop", () => ({ requestAede: vi.fn() }));
 const owner = (): AccountSession => ({
@@ -51,6 +58,51 @@ it("requests only supported limits and a civil timezone under the exact selected
     genres_limit: "20",
   });
 });
+it("retries one transient startup refusal while preserving the captured owner", async () => {
+  vi.useFakeTimers();
+  try {
+    const session = owner();
+    vi.mocked(requestAede)
+      .mockResolvedValueOnce({ capabilities: ["home_statistics_v1"] })
+      .mockRejectedValueOnce(new Error("Aède est occupé. Réessayez dans quelques instants."))
+      .mockResolvedValueOnce({});
+    const pending = expect(readHomeStatistics(session, "local", () => true)).rejects.toThrow(
+      "invalides",
+    );
+    await vi.advanceTimersByTimeAsync(3000);
+    await pending;
+    expect(requestAede).toHaveBeenCalledTimes(3);
+    expect(requestAede).toHaveBeenLastCalledWith(
+      "/api/me/v1/home-statistics",
+      homeStatisticsQuery(false),
+      "GET",
+      null,
+      "local",
+      session,
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("does not retry after the session ends during waiting", async () => {
+  vi.useFakeTimers();
+  try {
+    let current = true;
+    vi.mocked(requestAede)
+      .mockResolvedValueOnce({ capabilities: ["home_statistics_v1"] })
+      .mockRejectedValueOnce(new Error("Les données ont changé ou sont occupées. Réessayez."));
+    const pending = readHomeStatistics(owner(), "local", () => current);
+    await vi.advanceTimersByTimeAsync(0);
+    current = false;
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await pending).toBeUndefined();
+    expect(requestAede).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("does not parse or expose a delayed malformed response after retirement", async () => {
   let finish!: (value: unknown) => void,
     current = true;
@@ -176,4 +228,86 @@ it("retires not-yet-dispatched widget refreshes if the current owner changes dur
     [widget],
   );
   expect(widget).not.toHaveBeenCalled();
+});
+
+it("updates the visible stats on confirmed visits from their source and retains the current report until the reply", async () => {
+  const [checkpoint, confirm] = createSignal<string>();
+  const [remoteCheckpoint, confirmRemote] = createSignal<string>();
+  const [scope, setScope] = createSignal({ owner: owner(), source: "local" as const });
+  const original = homeStatisticsFixture("local");
+  const updated = { ...original, generated_at: original.generated_at + 1 };
+  let finish!: (value: unknown) => void;
+  const request = vi.mocked(requestAede);
+  request
+    .mockResolvedValueOnce({ capabilities: ["home_statistics_v1"] })
+    .mockResolvedValueOnce(original)
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockResolvedValue({ capabilities: ["home_statistics_v1"] });
+  let dispose!: () => void;
+  const statistics = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createHomeStatisticsRead(scope, (source) =>
+      source === "local" ? checkpoint() : remoteCheckpoint(),
+    );
+  });
+  try {
+    await vi.waitFor(() => expect(statistics.current()?.generated_at).toBe(original.generated_at));
+    confirmRemote("unrelated");
+    confirm(undefined);
+    expect(
+      request.mock.calls.filter(([path]) => path === "/api/me/v1/home-statistics"),
+    ).toHaveLength(1);
+    confirm("local-queue:1");
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    expect(statistics.current()?.generated_at).toBe(original.generated_at);
+    finish(updated);
+    await vi.waitFor(() => expect(statistics.current()?.generated_at).toBe(updated.generated_at));
+    confirm(undefined);
+    confirm("local-queue:1");
+    expect(
+      request.mock.calls.filter(([path]) => path === "/api/me/v1/home-statistics"),
+    ).toHaveLength(2);
+
+    setScope({ owner: owner(), source: "local" });
+    expect(statistics.current()).toBeUndefined();
+  } finally {
+    dispose();
+  }
+});
+
+it("reports a failed refresh alongside retained figures, then clears it after recovery", async () => {
+  const original = homeStatisticsFixture("local");
+  const updated = { ...original, generated_at: original.generated_at + 1 };
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({ capabilities: ["home_statistics_v1"] })
+    .mockResolvedValueOnce(original)
+    .mockRejectedValueOnce(new Error("Connexion indisponible."))
+    .mockResolvedValueOnce(updated);
+  const [scope, setScope] = createSignal({ owner: owner(), source: "local" as const });
+  const host = createRoot((dispose) => ({
+    dispose,
+    statistics: createHomeStatisticsRead(scope, () => undefined),
+  }));
+  try {
+    await vi.waitFor(() =>
+      expect(host.statistics.current()?.generated_at).toBe(original.generated_at),
+    );
+    expect(host.statistics.retainedError()).toBe("");
+    await host.statistics.refetch();
+    expect(host.statistics.current()?.generated_at).toBe(original.generated_at);
+    expect(host.statistics.retainedError()).toContain("Dernières données disponibles");
+    expect(host.statistics.retainedError()).toContain("Connexion indisponible.");
+    await host.statistics.refetch();
+    expect(host.statistics.current()?.generated_at).toBe(updated.generated_at);
+    expect(host.statistics.retainedError()).toBe("");
+    setScope({ owner: owner(), source: "local" });
+    expect(host.statistics.retainedError()).toBe("");
+  } finally {
+    host.dispose();
+  }
 });

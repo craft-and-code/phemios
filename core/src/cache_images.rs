@@ -83,7 +83,7 @@ impl Images {
         })
     }
 
-    pub(super) fn read(&self, path: &Path, legacy: &Path) -> Result<Option<Vec<u8>>, String> {
+    pub(super) fn read(&self, path: &Path, older: &[PathBuf]) -> Result<Option<Vec<u8>>, String> {
         self.locked(|index, folders, limit| {
             index.trim(u64::from(limit) * MIB)?;
             index.stamps = Some(stamps(folders)?);
@@ -91,13 +91,15 @@ impl Images {
                 index.touch(path, bytes.len() as u64);
                 return Ok(Some(bytes));
             }
-            let bytes = read(legacy, MAX_IMAGE)?;
-            if let Some(bytes) = &bytes {
-                index.touch(legacy, bytes.len() as u64);
-                index.save(path, bytes, limit)?;
-                index.stamps = Some(stamps(folders)?);
+            for legacy in older {
+                if let Some(bytes) = read(legacy, MAX_IMAGE)? {
+                    index.touch(legacy, bytes.len() as u64);
+                    index.save(path, &bytes, limit)?;
+                    index.stamps = Some(stamps(folders)?);
+                    return Ok(Some(bytes));
+                }
             }
-            Ok(bytes)
+            Ok(None)
         })
     }
 

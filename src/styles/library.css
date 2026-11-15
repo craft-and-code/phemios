@@ -131,6 +131,7 @@
   gap: 1px;
 }
 .density-compact .album-card,
+.density-compact .album-grid > .collection-card,
 .density-compact .artist-card {
   display: flex;
   align-items: center;
@@ -235,7 +236,7 @@
 .biography p {
   color: #c0c5c1;
 }
-.page:is(.album-page, .track-page, .doctor-report, .global-search-page) {
+.page:is(.album-page, .track-page, .music-entity-page, .doctor-report, .global-search-page) {
   inline-size: 100%;
   margin-inline: auto;
   max-inline-size: calc(var(--detail-panel-width) + 2 * var(--page-inline-padding));
@@ -1511,8 +1512,8 @@ button.metadata-link:hover {
   opacity: 0;
   pointer-events: auto;
 }
-.album-card:hover .album-cover > button.cover-play,
-.album-card:focus-within .album-cover > button.cover-play,
+:is(.album-card, .collection-card):hover .album-cover > button.cover-play,
+:is(.album-card, .collection-card):focus-within .album-cover > button.cover-play,
 .tagged-playable:hover > .cover-play,
 .tagged-playable:focus-within > .cover-play {
   opacity: 1;
@@ -1561,9 +1562,12 @@ button.metadata-link:hover {
 .tagged-playable {
   position: relative;
 }
-.density-compact .album-card {
+.density-compact .album-card,
+.density-compact .album-grid > .collection-card {
   display: grid;
-  grid-template-columns: min(var(--album-cover-min, 56px), 35%) minmax(0, 1fr);
+  grid-template-columns:
+    min(var(--album-cover-min, 56px), max(var(--album-cover-floor, 0px), 35%))
+    minmax(0, 1fr);
 }
 .density-compact .album-grid .artwork {
   width: 100%;
@@ -1784,10 +1788,10 @@ button.biography-link {
 }
 .biography-link:hover,
 button.biography-link:hover:not(:disabled) {
-  color: inherit;
-  text-decoration-thickness: 2px;
+  color: var(--accent);
 }
 .biography-link:focus-visible {
+  color: var(--accent);
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -2432,6 +2436,25 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
 .collection-card {
   min-width: 0;
 }
+.collection-cover > button.cover-play {
+  pointer-events: none;
+}
+button.cover-play.cover-favourite {
+  inset: auto auto 8px 8px;
+}
+.cover-favourite[aria-pressed="true"] > svg {
+  color: var(--accent);
+  fill: currentColor;
+}
+.cover-favourite[aria-pressed="true"]:is(:hover, :focus-visible) > svg {
+  color: var(--accent-text);
+}
+@media (hover: none) {
+  .collection-cover > button.cover-play {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
 .collection-mosaic {
   width: 100%;
   aspect-ratio: 1;
@@ -2460,6 +2483,9 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
 .collection-mosaic[data-cover-count="3"] > span:first-child {
   grid-row: span 2;
 }
+.collection-mosaic > span > .personal-artwork {
+  height: 100%;
+}
 .collection-mosaic .artwork {
   width: 100%;
   height: 100%;
@@ -2482,31 +2508,38 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   padding-block: 12px;
   min-width: 0;
 }
+.density-compact .album-grid > .collection-card > .collection-card-information {
+  padding-block: 0;
+}
 .collection-card .collection-name {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   min-width: 0;
   gap: 8px;
 }
-.collection-card .collection-title {
-  flex: 1 1 100%;
+.collection-card .collection-title,
+.collection-card .collection-duration,
+.collection-card .collection-name-editor {
+  grid-column: 1;
   min-width: 0;
+}
+.collection-card .collection-name > [role="alert"] {
+  grid-column: 1 / -1;
+}
+.collection-card .collection-name-actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  margin: 0;
 }
 .collection-card .collection-title strong {
   overflow-wrap: anywhere;
 }
 .collection-card .collection-duration {
-  flex: 1 1 100%;
   margin: 0;
   color: var(--muted);
   font-size: 12px;
-}
-.collection-card-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--control-gap);
-  margin-top: 10px;
 }
 .collection-card-editor {
   grid-column: 1/-1;
@@ -2538,9 +2571,6 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
 .collection-card-editor:empty {
   display: none;
 }
-.collection-card-actions {
-  justify-content: flex-end;
-}
 
 /* Result families share bottom breathing room and row action geometry. */
 .global-search-page {
@@ -2552,7 +2582,8 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
 .global-search-group:last-child {
   padding-bottom: 0;
 }
-.global-search-group > .page-loader {
+.global-search-page > .page-loader-result {
+  flex-grow: 1;
   min-height: 180px;
 }
 .global-search-more {
@@ -2593,10 +2624,6 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   margin-left: auto;
   flex-wrap: wrap;
 }
-.collection-card .collection-name-actions {
-  flex: 1 1 100%;
-  margin-top: 10px;
-}
 .collection-name-actions .icon-button {
   width: 32px;
   height: 32px;
@@ -2606,9 +2633,6 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
 .collection-name-actions .icon-button svg {
   width: 18px;
   height: 18px;
-}
-.collection-name-actions .collection-delete {
-  display: contents;
 }
 .collection-browse-header {
   display: flex;
@@ -2653,7 +2677,7 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   .collection-cards-list .collection-card {
     grid-template-columns: 1fr;
   }
-  .collection-cards-list .collection-mosaic {
+  .collection-cards-list .collection-cover {
     width: 112px;
   }
 }
@@ -2663,7 +2687,7 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
 }
 @container (max-width:480px) {
   .collection-cards-list .collection-card {
-    grid-template-columns: 96px minmax(0, 1fr);
+    grid-template-columns: 112px minmax(0, 1fr);
     gap: 12px;
   }
 }
@@ -2671,7 +2695,7 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   .collection-cards-list .collection-card {
     grid-template-columns: 1fr;
   }
-  .collection-cards-list .collection-mosaic {
+  .collection-cards-list .collection-cover {
     width: 96px;
   }
 }
@@ -2680,24 +2704,29 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
     .collection-cards-list .collection-card {
       grid-template-columns: 1fr;
     }
-    .collection-cards-list .collection-mosaic {
+    .collection-cards-list .collection-cover {
       width: 112px;
     }
   }
 }
 
 /* Open collections use the same available stage as the album catalogue. */
-.result-page.personal-page > .collection-album-results[data-cover-flow="true"] {
+.result-page.personal-page
+  > .collection-album-results:is([data-cover-flow="true"], [data-loading="true"]) {
   flex: 1 1 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.collection-album-results[data-cover-flow="true"] > .collection-album-content {
+.collection-album-results:is([data-cover-flow="true"], [data-loading="true"])
+  > .collection-album-content {
   flex: 1 1 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+.collection-album-results[data-loading="true"] > .collection-album-content {
+  position: relative;
 }
 /* Search activity occupies the result area, just like the empty-result illustration. */
 .page-loader.page-loader-result {
@@ -2710,7 +2739,6 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   width: 38px;
   height: 38px;
 }
-.global-search-page > .global-search-group:has(> .page-loader-result),
 .global-search-page > .global-search-group:has(> .empty-state) {
   flex: 1 1 auto;
   display: flex;
@@ -2846,38 +2874,6 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   }
 }
 
-/* Keep row actions beside the information, centred on the complete shelf. */
-.collection-cards-list .collection-card-information {
-  display: contents;
-}
-.collection-cards-list .collection-card .collection-name {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 16px;
-}
-.collection-cards-list .collection-card .collection-title {
-  grid-column: 1;
-}
-.collection-cards-list .collection-card .collection-duration {
-  grid-column: 1;
-}
-.collection-cards-list .collection-card .collection-name-actions {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: center;
-  margin: 0;
-}
-.collection-cards:not(.collection-cards-list) .collection-edit {
-  margin-right: auto;
-}
-@container (max-width:480px) {
-  .collection-cards-list .collection-card .collection-name {
-    display: flex;
-  }
-  .collection-cards-list .collection-card .collection-name-actions {
-    margin-top: 10px;
-  }
-}
 /* A nested logo fallback must not inherit the decorative album span typography. */
 .label-card-artwork {
   display: grid;

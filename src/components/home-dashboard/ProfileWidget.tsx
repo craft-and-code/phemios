@@ -5,8 +5,7 @@ import { Button } from "../../../packages/ui/Button";
 import { Icon } from "../Icon";
 import { t } from "../../i18n";
 import type { HomeDashboardProps } from "./types";
-import { ResourceView } from "./ResourceView";
-import { MediaList } from "./MediaList";
+import { ListenLaterWidget } from "./ListenLaterWidget";
 import { dailyHomeQuote } from "./quotes";
 import { homeAvatarMaximumMiB, homeAvatarUrl } from "../../home/settings";
 import { errorMessage } from "../../library/aede-availability";
@@ -71,36 +70,7 @@ export function ProfileWidget(props: { host: HomeDashboardProps }) {
           </Show>
         </div>
       </div>
-      <section class="home-listen-later" aria-label={t("À écouter plus tard")}>
-        <h3>
-          <Icon name="listen-later" />
-          {t("À écouter plus tard")}
-        </h3>
-        <ResourceView
-          compactLoading
-          resource={props.host.data.listenLater ?? { status: "ready", value: [] }}
-        >
-          {(items) => (
-            <Show
-              when={items().length}
-              fallback={
-                <p>
-                  {t(
-                    "Ajoutez des artistes, albums ou titres avec l’icône « À écouter plus tard » des pochettes.",
-                  )}
-                </p>
-              }
-            >
-              <MediaList
-                items={items()}
-                actions={props.host}
-                onRemove={props.host.onListenLaterRemove}
-                removeBusy={props.host.listenLaterBusy}
-              />
-            </Show>
-          )}
-        </ResourceView>
-      </section>
+      <ListenLaterWidget host={props.host} />
       <Show when={quote()}>
         {(value) => (
           <figure class="home-daily-quote">

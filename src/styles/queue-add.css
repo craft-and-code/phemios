@@ -48,10 +48,13 @@ main > .playback-page.queue-open {
   margin: 0;
 }
 .queue-add-categories {
+  --queue-category-scroll-gap: 8px;
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
+  padding-block-end: var(--queue-category-scroll-gap);
   overflow-x: auto;
 }
 .queue-add-categories button {
@@ -88,6 +91,11 @@ main > .playback-page.queue-open {
   border: 1px solid var(--border);
   border-radius: 3px;
   overflow: hidden;
+}
+.queue-add-art > div,
+.queue-add-art .artwork {
+  width: 100%;
+  height: 100%;
 }
 .queue-add-art img {
   width: 100%;
@@ -257,13 +265,10 @@ main > .playback-page.queue-open {
   line-height: 1.35;
 }
 
-.queue-add-categories {
-  position: relative;
-}
 .queue-category-indicator {
   position: absolute;
   left: 0;
-  bottom: 0;
+  inset-block-end: var(--queue-category-scroll-gap);
   height: 2px;
   background: var(--accent);
   pointer-events: none;

@@ -123,6 +123,7 @@ export async function albumTrackDetails(
         typeof row.analysis_available !== "boolean" ||
         (row.analysis_current !== undefined && typeof row.analysis_current !== "boolean") ||
         (row.lyrics_available !== undefined && typeof row.lyrics_available !== "boolean") ||
+        (row.lyrics_synced != null && typeof row.lyrics_synced !== "boolean") ||
         typeof row.spectrum_available !== "boolean"
       )
         throw new Error(t("Position ou piste Aède invalide ; resynchronisez la bibliothèque."));
@@ -142,6 +143,9 @@ export async function albumTrackDetails(
         ...(row.lyrics_available === undefined
           ? {}
           : { lyrics_available: row.lyrics_available as boolean }),
+        ...(row.lyrics_synced === undefined
+          ? {}
+          : { lyrics_synced: row.lyrics_synced as boolean | null }),
         analyses: [],
       });
     }

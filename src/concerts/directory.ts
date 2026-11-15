@@ -119,13 +119,17 @@ export function retainConcerts(storage: Store, entry: ConcertCache): ConcertCach
   return rows;
 }
 /** Principal album artists only; two connected origins contribute one provider lookup per name. */
-export function concertArtists(artists: readonly Artist[], albums: readonly Album[]) {
+export function concertArtists(
+  artists: readonly Artist[],
+  albums: readonly Album[],
+  catalogueArtists: readonly Artist[] = [],
+) {
   const grouped = new Map<string, { name: string; references: string[] }>();
-  for (const artist of browseArtists(artists, albums)) {
+  for (const artist of [...browseArtists(artists, albums), ...catalogueArtists]) {
     const id = normalizeName(artist.name),
       row = grouped.get(id);
-    if (row) row.references.push(artist.reference);
-    else grouped.set(id, { name: artist.name, references: [artist.reference] });
+    if (row && !row.references.includes(artist.reference)) row.references.push(artist.reference);
+    else if (!row) grouped.set(id, { name: artist.name, references: [artist.reference] });
   }
   return [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

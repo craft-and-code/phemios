@@ -1,10 +1,12 @@
 import { albumFormatLabel } from "./album-format";
+import { parseLabelDetail } from "./labels";
 import { t } from "../i18n";
 import type { Album, Artist } from "./types";
 export interface TagCard {
   reference: string;
   label: string;
-  kind: "artist" | "album" | "track";
+  kind: "artist" | "album" | "track" | "label";
+  logo?: boolean | undefined;
   cover: string | null;
   audioFormat?: string;
 }
@@ -35,6 +37,10 @@ export function cachedTagCard(
 }
 /** A missing cached target is resolved by its exact owner-qualified identity, never hidden or inferred. */
 export function parseTagCard(value: unknown, reference: string): TagCard {
+  if (reference.startsWith("label:")) {
+    const label = parseLabelDetail(value, reference);
+    return { reference, label: label.name, kind: "label", cover: null, logo: label.logo };
+  }
   const row = value as Record<string, unknown>;
   const kind = reference.startsWith("artist:")
     ? "artist"

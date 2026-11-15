@@ -119,3 +119,47 @@ it("limits parallel selection and keeps iPod and MTP transfers separate", async 
     state.dispose();
   }
 });
+
+it("preserves the source exclusion choice when an iPod replaces a destination", () => {
+  const { recipe, dispose } = createRoot((dispose) => ({
+    dispose,
+    recipe: createTransferRecipe(
+      () => [folder, { ...folder, id: "mount:2", adapter: "ipod" }],
+      () => false,
+    ),
+  }));
+  try {
+    recipe.setOptions({ ...recipe.options(), includeExcluded: true });
+    recipe.select("mount:2");
+    expect(recipe.options()).toEqual({
+      format: "original",
+      verify: false,
+      replace: false,
+      includeExcluded: true,
+    });
+    recipe.select("");
+    expect(recipe.options()).toEqual({
+      format: "original",
+      verify: true,
+      replace: false,
+      includeExcluded: true,
+    });
+  } finally {
+    dispose();
+  }
+});
+
+it("retires a selected destination when discovery still lists it as unavailable", () => {
+  const { recipe, setVolumes, dispose } = createRoot((dispose) => {
+    const [volumes, setVolumes] = createSignal([folder]);
+    return { recipe: createTransferRecipe(volumes, () => false), setVolumes, dispose };
+  });
+  try {
+    recipe.select("mount:1");
+    setVolumes([{ ...folder, available: false }]);
+    expect(recipe.selected()).toBe("");
+    expect(recipe.destinations()).toEqual([]);
+  } finally {
+    dispose();
+  }
+});

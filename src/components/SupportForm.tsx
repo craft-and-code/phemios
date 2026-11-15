@@ -15,7 +15,7 @@ export function SupportForm(props: {
 }) {
   const id = createUniqueId();
   const [attach, setAttach] = createSignal(true),
-    [busy, setBusy] = createSignal(false),
+    [busy, setBusy] = createSignal<"" | "send" | "download">(""),
     [error, setError] = createSignal(""),
     [sent, setSent] = createSignal(""),
     [downloaded, setDownloaded] = createSignal(false);
@@ -33,7 +33,7 @@ export function SupportForm(props: {
       if (field instanceof HTMLElement) field.focus();
       return;
     }
-    setBusy(true);
+    setBusy("send");
     setError("");
     try {
       const payload = {
@@ -49,7 +49,21 @@ export function SupportForm(props: {
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : t("Envoi du ticket indisponible."));
     } finally {
-      setBusy(false);
+      setBusy("");
+    }
+  }
+
+  async function download() {
+    if (busy() || !props.ready) return;
+    setBusy("download");
+    setError("");
+    setDownloaded(false);
+    try {
+      setDownloaded(await props.download(props.report));
+    } catch {
+      setError(t("Téléchargement du rapport indisponible."));
+    } finally {
+      setBusy("");
     }
   }
 
@@ -58,7 +72,11 @@ export function SupportForm(props: {
       <header class="section-heading">
         <h1 class="page-title">{t("Support")}</h1>
       </header>
-      <p>{t("Décrivez le problème, comment le reproduire et ce que vous attendiez.")}</p>
+      <p id={`${id}-purpose`}>
+        {t(
+          "Signalez un problème, proposez une nouvelle fonction ou suggérez une amélioration. Pour un problème, expliquez comment le reproduire. Pour une idée, dites ce qui vous serait utile et dans quelle situation.",
+        )}
+      </p>
       <Show
         when={!sent()}
         fallback={<p role="status">{t("Ticket reçu. Référence : {0}", sent())}</p>}
@@ -66,6 +84,7 @@ export function SupportForm(props: {
         <form
           class="settings-card support-form"
           method="post"
+          aria-describedby={`${id}-purpose`}
           onSubmit={(event) => void submit(event)}
         >
           <label for={`${id}-subject`}>{t("Sujet (obligatoire)")}</label>
@@ -93,7 +112,7 @@ export function SupportForm(props: {
                 name="diagnostic"
                 type="checkbox"
                 checked={attach()}
-                disabled={busy()}
+                disabled={!!busy()}
                 onChange={(e) => setAttach(e.currentTarget.checked)}
               />
               <span>{t("Joindre le diagnostic au ticket")}</span>
@@ -125,22 +144,16 @@ export function SupportForm(props: {
                 type="button"
                 icon="refresh"
                 onClick={props.refresh}
-                disabled={busy() || (!props.ready && !props.reportFailed)}
+                disabled={!!busy() || (!props.ready && !props.reportFailed)}
               >
                 {t("Actualiser")}
               </ActionButton>
               <ActionButton
                 type="button"
                 icon="download"
-                disabled={!props.ready || busy()}
-                onClick={() => {
-                  setError("");
-                  setDownloaded(false);
-                  void props
-                    .download(props.report)
-                    .then(setDownloaded)
-                    .catch(() => setError(t("Téléchargement du rapport indisponible.")));
-                }}
+                disabled={!props.ready || !!busy()}
+                busy={busy() === "download"}
+                onClick={() => void download()}
               >
                 {t("Télécharger le rapport")}
               </ActionButton>
@@ -157,12 +170,12 @@ export function SupportForm(props: {
           <Show when={downloaded()}>
             <p role="status">{t("Rapport téléchargé.")}</p>
           </Show>
-          <div class="settings-actions">
+          <div class="settings-actions support-submit">
             <ActionButton
               class="primary"
               type="submit"
-              busy={busy()}
-              disabled={!props.canSend || (attach() && !props.ready)}
+              busy={busy() === "send"}
+              disabled={busy() === "download" || !props.canSend || (attach() && !props.ready)}
             >
               {t("Envoyer le ticket")}
             </ActionButton>

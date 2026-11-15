@@ -7,6 +7,8 @@ import {
 import { createRoot } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPlayback } from "./playback";
+import { readCollectionPlayback } from "./collection-playback";
+import type { AccountSession } from "./server";
 import { playbackDisplay } from "./playback-display";
 import { createQueueLyrics } from "./queue-lyrics-controller";
 import { referenceSource } from "./sources";
@@ -104,6 +106,61 @@ it("rejects a late native result after logout and leaves no playback poll", asyn
     expect(player.current()).toBeUndefined();
     expect(playbackState).toHaveBeenCalledOnce();
     dispose();
+  });
+});
+it.each(["startup", "active poll"] as const)(
+  "recovers from an unavailable playback snapshot during %s without replaying Start",
+  async (when) => {
+    await createRoot(async (dispose) => {
+      const playing = {
+        ...idlePlayback,
+        status: "playing",
+        reference: "track:one",
+        total: 2,
+        queue: [0, 1],
+        position_ms: 1200,
+      };
+      try {
+        if (when === "active poll") vi.mocked(playbackState).mockResolvedValueOnce(playing);
+        vi.mocked(playbackState)
+          .mockRejectedValueOnce(Error("Temporary playback snapshot failure"))
+          .mockResolvedValue({ ...playing, position_ms: 1400 });
+        const player = createPlayback(() => true);
+        await player.start(tracks, album, "Artist");
+        if (when === "active poll") await vi.advanceTimersByTimeAsync(60);
+        await vi.advanceTimersByTimeAsync(500);
+        expect(player.state().status).toBe("playing");
+        expect(player.state().position_ms).toBe(1400);
+        expect(player.queue().map((row) => row.reference)).toEqual(["track:one", "track:two"]);
+        expect(player.error()).toBe("");
+        expect(playbackStart).toHaveBeenCalledOnce();
+      } finally {
+        dispose();
+      }
+    });
+  },
+);
+it("retires a scheduled playback snapshot retry after a reset", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      vi.mocked(playbackState)
+        .mockResolvedValueOnce({
+          ...idlePlayback,
+          status: "playing",
+          reference: "track:one",
+          total: 2,
+        })
+        .mockRejectedValueOnce(Error("Temporary playback snapshot failure"));
+      const player = createPlayback(() => true);
+      await player.start(tracks, album, "Artist");
+      await vi.advanceTimersByTimeAsync(60);
+      player.reset();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(playbackState).toHaveBeenCalledTimes(2);
+      expect(player.state().status).toBe("idle");
+    } finally {
+      dispose();
+    }
   });
 });
 it("keeps the final volume of a fast drag without replaying every intermediate value", async () => {
@@ -1731,36 +1788,105 @@ it("does not let an auditor source inherit playback permission from another sour
   });
 });
 
-it("appends a captured collection expansion through contextual feedback without starting playback", async () => {
-  vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn() });
-  await createRoot(async (dispose) => {
-    const p = createPlayback(
-      () => true,
-      () => ({ albums: [album], artists: [] }),
-    );
-    const load = vi.fn(async (current: () => boolean) => {
-      expect(current()).toBe(true);
+it.each(["idle", "playing", "play"] as const)(
+  "uses every page of the same collection in %s",
+  async (action) => {
+    const session: AccountSession = {
+      server: "https://fixture.example",
+      account: { id: "fixture", username: "fixture", role: "user" },
+    };
+    const id = "collection-" + "a".repeat(64);
+    const revision = "b".repeat(32);
+    const expected = Array.from({ length: 53 }, (_, index) => `track:collection-${index}`);
+    const rows = expected.map((reference) => ({
+      reference,
+      title: reference,
+      release: null,
+      album_title: null,
+      disc_no: null,
+      track_no: null,
+      album_position: null,
+      duration_ms: 2000,
+      analysis_available: false,
+      spectrum_available: false,
+    }));
+    vi.mocked(requestAede).mockImplementation(async (path, query) => {
+      if (path.endsWith("/collection"))
+        return {
+          id,
+          name: "Collection",
+          kind: "smart",
+          revision,
+          expression: "played:>=0",
+          can_restore_rule: false,
+        };
+      expect(query?.collection_id).toBe(id);
+      expect(query?.revision).toBe(revision);
+      const offset = Number(query?.offset);
       return {
-        items: [
-          {
-            reference: "track:two",
-            title: "Second",
-            release: album.reference,
-            number: 2,
-            album_total: 2,
-          },
-        ],
+        items: rows.slice(offset, offset + 50),
+        total: rows.length,
+        scanned_at: 1,
+        offset,
+        limit: 50,
       };
     });
-    expect(await p.appendReference("track:@phemios/server/queue", load)).toBe(1);
-    expect(p.queue().map((row) => row.reference)).toEqual(["track:two"]);
-    expect(requestAede).not.toHaveBeenCalled();
-    expect(playbackStart).not.toHaveBeenCalled();
-    expect(p.state().status).toBe("idle");
-    dispose();
-  });
-  vi.unstubAllGlobals();
-});
+    await createRoot(async (dispose) => {
+      try {
+        const p = createPlayback(
+          () => true,
+          () => ({ albums: [album], artists: [] }),
+        );
+        const load = (current: () => boolean) =>
+          readCollectionPlayback({ id }, "server", session, [album], 1, current);
+        if (action === "play") {
+          vi.mocked(playbackState).mockResolvedValue({
+            ...idlePlayback,
+            status: "playing",
+            reference: expected[0],
+            queue: expected.map((_, i) => i),
+            total: expected.length,
+          });
+          await p.readSelection(load, "server");
+          expect(vi.mocked(playbackStart).mock.calls[0]?.[0]).toEqual(expected);
+        } else if (action === "playing") {
+          vi.mocked(playbackState)
+            .mockResolvedValueOnce({
+              ...idlePlayback,
+              status: "playing",
+              reference: "track:one",
+              queue: [0],
+              total: 1,
+              queue_id: 7,
+            })
+            .mockResolvedValue({
+              ...idlePlayback,
+              status: "playing",
+              reference: "track:one",
+              queue: [0, ...expected.map((_, i) => i + 1)],
+              total: expected.length + 1,
+              queue_id: 7,
+            });
+          await p.start(tracks.slice(0, 1), album, "Artist");
+          vi.mocked(playbackStart).mockClear();
+          expect(await p.appendReference("track:@phemios/server/queue", load)).toBe(53);
+          expect(playbackAppend).toHaveBeenCalledWith(7, 1, expected);
+          expect(playbackStart).not.toHaveBeenCalled();
+        } else {
+          expect(await p.appendReference("track:@phemios/server/queue", load)).toBe(53);
+          expect(playbackStart).not.toHaveBeenCalled();
+          expect(p.state().status).toBe("idle");
+        }
+        expect(p.queue().map((row) => row.reference)).toEqual(
+          action === "playing" ? ["track:one", ...expected] : expected,
+        );
+        expect(requestAede).toHaveBeenCalledTimes(3);
+      } finally {
+        dispose();
+      }
+    });
+  },
+);
 
 describe("clearing the playback queue", () => {
   beforeEach(() => {
@@ -3265,6 +3391,31 @@ it("cancels output discovery and ignores the old reply without ending its succes
   });
 });
 
+it("replaces a pre-connection device inventory with the confirmed HQPlayer inventory", async () => {
+  await createRoot(async (dispose) => {
+    let finish!: (value: unknown) => void;
+    const player = createPlayback(() => true);
+    vi.mocked(playbackOutputs)
+      .mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+      .mockResolvedValueOnce([{ id: "@hqplayer", name: "HQPlayer", default: false }]);
+    const old = player.discover();
+    try {
+      const connected = player.discover(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      await connected;
+      finish([{ id: "system", name: "System", default: true }]);
+      await old;
+      expect(player.outputs().map((row) => row.id)).toEqual(["@hqplayer"]);
+      expect(playbackControl).not.toHaveBeenCalled();
+      expect(playbackStart).not.toHaveBeenCalled();
+    } finally {
+      finish([]);
+      await old;
+      dispose();
+    }
+  });
+});
+
 it("can restore Sans DSP while disconnected without opening a native output", async () => {
   await createRoot(async (dispose) => {
     try {
@@ -3489,9 +3640,14 @@ it("starts a clicked occurrence inside a narrowed disc and refuses a missing sta
   });
 });
 
-it.each([false, true])(
-  "resolves the account's edition choice before resuming a paused album (changed=%s)",
-  async (changed) => {
+it.each([
+  { changed: false, preferred: true },
+  { changed: true, preferred: true },
+  { changed: true, preferred: false },
+  { changed: true, preferred: false, omitted: true },
+])(
+  "resolves edition and exclusions before resuming a paused album (changed=$changed, preferred=$preferred, omitted=$omitted)",
+  async ({ changed, preferred, omitted }) => {
     await createRoot(async (dispose) => {
       const edition = { ...album, reference: "release:preferred" };
       const owner = {
@@ -3524,7 +3680,7 @@ it.each([false, true])(
                         album_total: 1,
                       },
                     ]
-                  : tracks.map((track, i) => ({
+                  : (omitted && !query?.track ? tracks.slice(0, 1) : tracks).map((track, i) => ({
                       reference: track.reference,
                       title: track.title,
                       release: album.reference,
@@ -3541,11 +3697,19 @@ it.each([false, true])(
       );
       await player.start(tracks, album, "Artist", 1);
       await player.action("pause");
-      await player.startReference(album.reference);
+      await player.startReference(album.reference, undefined, preferred);
       expect(player.error()).toBe("");
-      if (changed) {
+      if (changed && preferred) {
         expect(playbackStart).toHaveBeenLastCalledWith(
           ["track:preferred"],
+          "",
+          0,
+          "without-effects",
+        );
+        expect(playbackStart).toHaveBeenCalledTimes(2);
+      } else if (omitted) {
+        expect(playbackStart).toHaveBeenLastCalledWith(
+          [tracks[0]!.reference],
           "",
           0,
           "without-effects",

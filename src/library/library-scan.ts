@@ -46,7 +46,7 @@ export function createLibraryScan(options: {
     },
     async change(
       source: SourceId,
-      mutate: (changed: () => void, current: () => boolean) => Promise<void>,
+      mutate: (changed: () => void, current: () => boolean, owner: AccountSession) => Promise<void>,
       submit: (owner: AccountSession) => Promise<{ task_id: number; status: "queued" }>,
     ): Promise<boolean> {
       const scope = scopes[source]();
@@ -71,9 +71,13 @@ export function createLibraryScan(options: {
       const failures: unknown[] = [];
       try {
         try {
-          await mutate(() => {
-            changed = true;
-          }, current);
+          await mutate(
+            () => {
+              changed = true;
+            },
+            current,
+            scope.owner,
+          );
         } catch (failure) {
           failures.push(failure);
         }

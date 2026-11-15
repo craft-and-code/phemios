@@ -65,6 +65,24 @@ it("retains the available catalog with an explicit failed source and retries onl
   expect((await reader(0)).items).toHaveLength(4);
   expect(read).toHaveBeenCalledTimes(3);
 });
+it("keeps tracks and their release links within the originating catalogue", async () => {
+  const owners = [{ source: "local" as const, identity: "one" }];
+  const wrongTrack = combinedTrackReader(owners, async () => page("server", 1, 0));
+  const wrongAlbum = combinedTrackReader(owners, async () => ({
+    ...page("local", 1, 0),
+    items: [
+      {
+        ...page("local", 1, 0).items[0],
+        release: "release:@phemios/server/a",
+      },
+    ],
+  }));
+  for (const read of [wrongTrack, wrongAlbum]) {
+    const result = await read(0);
+    expect(result.items).toEqual([]);
+    expect(result.unavailable.map((row) => row.source)).toEqual(["local"]);
+  }
+});
 it("rejects a changed per-source epoch rather than comparing local tracks with the server epoch", async () => {
   const read = vi.fn(async (source: SourceId, at: number) =>
     page(source, 100, at, source === "local" ? (at ? 12 : 11) : 30),
@@ -187,4 +205,17 @@ it("refuses a first track page from a different publication than the synchronize
   const result = await reader(0);
   expect(result.items).toEqual([]);
   expect(result.unavailable[0]?.error).toContain("catalogue a changé");
+});
+
+it("keeps per-source histograms from the first window when opening a later page", async () => {
+  const histogram = { years: [{ value: 1984, count: 77 }], alphabet: [{ value: 8, count: 39 }] };
+  const read = vi.fn(async (source: SourceId, offset: number) => ({
+    ...page(source, 80, offset),
+    ...(offset === 0 ? { histogram } : {}),
+  }));
+  const load = combinedTrackReader([{ source: "server", identity: "one" }], read);
+  const answer = await load(50);
+  expect(answer.histograms?.get("server")).toEqual(histogram);
+  expect(answer.items).toHaveLength(30);
+  expect(read.mock.calls.map(([, offset]) => offset)).toEqual([0, 50]);
 });

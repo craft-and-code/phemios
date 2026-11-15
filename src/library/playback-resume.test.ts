@@ -8,6 +8,7 @@ import {
   playbackStart,
   playbackState,
   playbackControl,
+  playbackOutputs,
   getRuntimeInfo,
   requestAede,
 } from "../platform/desktop";
@@ -74,14 +75,14 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-function setup() {
+function setup(allowLocal = false) {
   return createRoot((cleanup) => {
     dispose = cleanup;
     return createPlayback(
       () => true,
       () => ({ albums: [], artists: [] }),
       () => {},
-      (reference) => (reference.includes("@phemios/local/") ? undefined : session),
+      (reference) => (!allowLocal && reference.includes("@phemios/local/") ? undefined : session),
     );
   });
 }
@@ -205,6 +206,35 @@ it("prepares a restored neighbour without audio and starts that exact queue curs
   );
 });
 
+it("navigates a restored queue silently after its selected output disappears", async () => {
+  const player = setup();
+  const discover = async () => {
+    const pending = player.discover();
+    await vi.advanceTimersByTimeAsync(1000);
+    await pending;
+  };
+  vi.mocked(playbackOutputs).mockResolvedValueOnce([
+    { id: "fixture-dac", name: "Fixture DAC", default: false },
+  ]);
+  await discover();
+  await player.chooseOutput("fixture-dac");
+  vi.mocked(playbackOutputs).mockResolvedValueOnce([]);
+  await discover();
+
+  expect(player.outputUnavailable()).toBe(true);
+  expect(player.canTogglePlayback()).toBe(false);
+  expect(player.canStep(1)).toBe(true);
+  await player.action("next");
+  expect(player.current()?.reference).toBe("track:1");
+  expect(player.seekPosition()).toBe(0);
+  expect(player.canStep(-1)).toBe(true);
+  await player.action("previous");
+  expect(player.current()?.reference).toBe("track:2");
+  expect(player.seekPosition()).toBe(12345);
+  expect(playbackStart).not.toHaveBeenCalled();
+  expect(playbackControl).not.toHaveBeenCalled();
+});
+
 it("keeps only the restored occurrence's offset while browsing silently until another listening starts", async () => {
   const player = setup();
   for (let round = 0; round < 2; round++) {
@@ -288,6 +318,18 @@ it("keeps polling the audible visit after a replacement configuration is refused
   expect(player.state().position_ms).toBe(20000);
 });
 
+it("releases provisional source ownership after a prepared start is refused", async () => {
+  const player = setup(true);
+  await player.togglePlayback();
+  vi.mocked(playbackStart).mockRejectedValueOnce(new Error("Start refused"));
+  await expect(
+    player.startPreparedSelection([{ ...rows[0]!, reference: "track:@phemios/local/new" }]),
+  ).rejects.toThrow("Start refused");
+  expect(player.ownsSource("local")).toBe(false);
+  expect(player.ownsSource("server")).toBe(true);
+  expect(player.current()?.reference).toBe("track:2");
+});
+
 it("moves and persists an idle restored cursor without opening audio", async () => {
   const player = setup();
   await player.seek(45000);
@@ -320,6 +362,69 @@ it("keeps Stop at the current head and reopens that position only on Play", asyn
   await player.togglePlayback();
   expect(vi.mocked(playbackStart).mock.calls.at(-1)?.[4]).toMatchObject({ positionMs: 33000 });
 });
+it("publishes cold-resume metadata from native admission before the first poll", async () => {
+  const player = setup();
+  vi.mocked(playbackStart).mockResolvedValueOnce({ ...active, status: "connecting" });
+  vi.mocked(playbackState)
+    .mockRejectedValueOnce(Error("Snapshot not available"))
+    .mockRejectedValueOnce(Error("Snapshot still unavailable"))
+    .mockResolvedValue({ ...active, position_ms: 14000 });
+  await player.togglePlayback();
+  expect(playbackState).not.toHaveBeenCalled();
+  expect(player.state().status).toBe("connecting");
+  expect(player.seekPosition()).toBe(12345);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(player.state().status).toBe("playing");
+  expect(player.seekPosition()).toBe(14000);
+  expect(player.error()).toBe("");
+  expect(playbackStart).toHaveBeenCalledOnce();
+});
+
+it("resumes the final consumed occurrence and position returned by Stop", async () => {
+  const player = setup();
+  await player.togglePlayback();
+  const stopped = {
+    ...active,
+    status: "idle" as const,
+    reference: "track:1",
+    index: 0,
+    position_ms: 900,
+    history_revision: 2,
+  };
+  vi.mocked(playbackControl).mockResolvedValueOnce(stopped);
+  const readsBeforeStop = vi.mocked(playbackState).mock.calls.length;
+  await player.action("stop");
+  expect(playbackState).toHaveBeenCalledTimes(readsBeforeStop);
+  expect(player.current()?.reference).toBe("track:1");
+  expect(player.seekPosition()).toBe(900);
+  expect(player.state().history_revision).toBe(2);
+  vi.mocked(playbackState).mockResolvedValue({ ...stopped, status: "playing" });
+  await player.togglePlayback();
+  expect(playbackStart).toHaveBeenLastCalledWith(["track:1", "track:2"], "", 0, "without-effects", {
+    positionMs: 900,
+    order: [1, 0],
+    shuffled: false,
+  });
+});
+
+it.each([0, 1])(
+  "preserves a backward seek on Stop using the reported native ticket %d",
+  async (id) => {
+    const player = setup();
+    await player.togglePlayback();
+    vi.mocked(playbackControl).mockResolvedValueOnce({ seek_id: 1 });
+    await player.seek(6000);
+    vi.mocked(playbackControl).mockResolvedValueOnce({
+      ...active,
+      status: "idle",
+      seek_id: id,
+      position_ms: id ? 6100 : 12500,
+    });
+    await player.action("stop");
+    expect(player.seekPosition()).toBe(id ? 6100 : 6000);
+  },
+);
+
 it("persists an acknowledged paused seek before the next native clock snapshot", async () => {
   const player = setup();
   await player.togglePlayback();

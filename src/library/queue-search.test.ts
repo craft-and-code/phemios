@@ -422,37 +422,34 @@ it.each([
       total: 51,
       items: [row],
     });
-    const page = await searchQueue(
-      {
-        ...scope,
-        category,
-        query: "làst",
-        offset: 50,
-        owners: [
-          {
-            source: "server",
-            session: owner,
-            snapshot: {
-              server: owner.server,
-              accountId: owner.account.id,
-              scannedAt: 42,
-              artists: [],
-              albums: [],
-              catalogueOnDemand: {
-                artists: 51,
-                albums: 51,
-                labels: 1,
-                tracks: 1000000,
-                revision: "7",
-              },
+    const input = {
+      ...scope,
+      category,
+      query: "làst",
+      offset: 50,
+      owners: [
+        {
+          source: "server",
+          session: owner,
+          snapshot: {
+            server: owner.server,
+            accountId: owner.account.id,
+            scannedAt: 42,
+            artists: [],
+            albums: [],
+            catalogueOnDemand: {
+              artists: 51,
+              albums: 51,
+              labels: 1,
+              tracks: 1000000,
+              revision: "7",
             },
           },
-        ],
-        albums: [],
-      },
-      request,
-      () => true,
-    );
+        },
+      ],
+      albums: [],
+    } satisfies import("./queue-search").QueueSearchScope;
+    const page = await searchQueue(input, request, () => true);
     expect(page.errors).toEqual([]);
     expect(page.more).toBe(false);
     expect(page.items.map((item) => item.reference)).toEqual([row.reference]);
@@ -468,17 +465,41 @@ it.each([
       "server",
       owner,
     );
+    if (category === "albums") {
+      const sorted = vi.fn().mockResolvedValue({
+        scanned_at: 42,
+        catalog_revision: "7",
+        offset: 0,
+        limit: 50,
+        total: 1,
+        items: [{ ...row, title: "...Zeppelin" }],
+      });
+      const first = await searchQueue(
+        { ...input, query: "", offset: 0 },
+        sorted,
+        () => true,
+        async () => true,
+      );
+      expect(first.items[0]?.title).toBe("...Zeppelin");
+      expect(sorted).toHaveBeenCalledExactlyOnceWith(
+        "/api/v1/presentation/albums",
+        { sort: "picker", offset: "0", limit: "50" },
+        "server",
+        owner,
+      );
+    }
   },
 );
 
 it("shows Aède’s exact collection counts, including empty and legacy collections", async () => {
+  const id = `collection-${"a".repeat(64)}`;
   const page = await searchQueue(
     { ...scope, category: "collections", query: "" },
     vi.fn().mockResolvedValue({
       offset: 0,
       total: 3,
       items: [
-        { name: "Empty", expression: "", track_count: 0 },
+        { id, name: "Empty", expression: "", track_count: 0 },
         { name: "Single", expression: "*", track_count: 1 },
         { name: "Legacy", expression: "*" },
       ],
@@ -486,4 +507,6 @@ it("shows Aède’s exact collection counts, including empty and legacy collecti
     () => true,
   );
   expect(page.items.map(({ detail }) => detail)).toEqual(["0 pistes", "1 piste", "Collection"]);
+  expect(page.items[0]).toMatchObject({ key: `server:collection:${id}`, collectionId: id });
+  expect(page.items[2]).toMatchObject({ key: "server:collection:Legacy", collection: "Legacy" });
 });

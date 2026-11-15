@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   parseTrackDetail,
+  trackMainArtists,
   trackCreditDescription,
   trackCreditLink,
   creditSourceLink,
@@ -176,4 +177,32 @@ it("preserves optional estimated tempo and refuses incoherent or invalid audio f
   ]) {
     expect(() => parseTrackDetail({ ...row, audio_features: invalid }, row.reference)).toThrow();
   }
+});
+
+it("links the track's own principal artists on a compilation and uses the album artist only as a fallback", () => {
+  const various = { reference: "artist:various", name: "Various Artists" };
+  const original = row.credits[0]!;
+  expect(
+    trackMainArtists(
+      [
+        original,
+        { ...original, role: "main", credited_as: " One & Co " },
+        { ...original, role: "main" },
+        { ...original, role: "main", reference: "artist:two", name: "Two" },
+      ],
+      various,
+    ),
+  ).toEqual([
+    { reference: original.reference, name: "One & Co" },
+    { reference: "artist:two", name: "Two" },
+  ]);
+  expect(trackMainArtists([original], various)).toEqual([various]);
+  expect(trackMainArtists([original], undefined)).toEqual([]);
+});
+
+it("refuses an album link that belongs to another source", () => {
+  const reference = "track:@phemios/local/solo";
+  expect(() =>
+    parseTrackDetail({ ...row, reference, release: "release:remote" }, reference),
+  ).toThrow();
 });

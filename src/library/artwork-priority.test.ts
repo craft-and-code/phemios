@@ -1,18 +1,26 @@
-import { expect, it } from "vitest";
-import { nextArtworkIndex } from "./artwork-priority";
-it("promotes newly visible Home artwork after the in-flight item without dropping background work", () => {
-  const rows = ["logo", "other-cover", "home-cover", "portrait"],
-    priority = new Set(["home-cover"]),
-    seen: string[] = [];
-  seen.push(rows[0]!);
-  for (let cursor = 1; cursor < rows.length; cursor++) {
-    const index = nextArtworkIndex(rows, cursor, priority, (row) => row);
-    [rows[cursor], rows[index]] = [rows[index]!, rows[cursor]!];
-    const row = rows[cursor]!;
-    priority.delete(row);
-    seen.push(row);
+import { expect, it, vi } from "vitest";
+import { nextArtworkPriority } from "./artwork-priority";
+
+it("promotes newly visible artwork after the in-flight item without reordering background work", () => {
+  const rows = ["logo", "other-cover", "home-cover", "portrait", "other-logo"];
+  const pending = new Map(rows.map((id) => [id, id]));
+  const background = pending.keys();
+  const visible = new Set(["logo", "portrait", "home-cover"]);
+  const resident = new Set(["portrait"]);
+  const eligible = (id: string) => !resident.has(id);
+  const seen = [background.next().value!];
+  pending.delete(seen[0]!);
+  while (pending.size) {
+    const id = nextArtworkPriority(pending, visible, eligible) ?? background.next().value!;
+    pending.delete(id);
+    seen.push(id);
   }
-  expect(seen).toEqual(["logo", "home-cover", "other-cover", "portrait"]);
-  expect(new Set(seen).size).toBe(rows.length);
-  expect(nextArtworkIndex(rows, 2, new Set(["absent"]), (row) => row)).toBe(2);
+  expect(seen).toEqual(["logo", "home-cover", "other-cover", "portrait", "other-logo"]);
+});
+
+it("checks priority identities without visiting unrelated queued artwork", () => {
+  const pending = new Map(Array.from({ length: 10_000 }, (_, i) => [String(i), i]));
+  const eligible = vi.fn(() => false);
+  expect(nextArtworkPriority(pending, ["absent", "9999"], eligible)).toBeUndefined();
+  expect(eligible.mock.calls).toHaveLength(1);
 });

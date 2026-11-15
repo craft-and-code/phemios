@@ -3,6 +3,7 @@ import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { TaskRecoveryButton, type TaskRecovery } from "../components/TaskRecoveryButton";
 import { SettingsSourceReview } from "./SettingsSourceReview";
 import { errorMessage, isAedeConnectionError } from "../library/aede-availability";
+import { createDiagnosticRead } from "../library/diagnostic-read";
 import { completeServiceKeySave } from "../library/service-key-save";
 import { interfaceProfileIdentity } from "../library/account-preferences";
 import { createServiceCancellation } from "../library/service-cancellation";
@@ -10,7 +11,7 @@ import { SettingsJamBase } from "./SettingsJamBase";
 import { Feedback } from "../components/Feedback";
 import { createToolPreferences } from "../library/tool-preferences";
 import { t } from "../i18n";
-import { createMemo, createResource, createSignal, onCleanup, For, Show } from "solid-js";
+import { createMemo, createSignal, onCleanup, For, Show } from "solid-js";
 import { localStatus, saveLocalKeys } from "../platform/desktop";
 import { useLibrary } from "../library/context";
 import { sourceLabel } from "../library/sources";
@@ -51,7 +52,13 @@ export function SettingsServices() {
   const launching = library.tasks.enrichmentPending;
   const enrichmentActive = () => hasActiveEnrichment(library.tasks.jobs());
   const recentJobs = createMemo(() => visibleEnrichmentJobs(library.tasks.jobs()));
-  const [status, { refetch }] = createResource(() => !library.demo, localStatus);
+  const device = {};
+  const statusRead = createDiagnosticRead(() => (library.demo ? false : device), localStatus);
+  const status = statusRead.current;
+  const keyLabel = (key: "fanart" | "acoustid") => {
+    const configured = status()?.keys[key];
+    return configured === true ? t("configurée") : configured === false ? t("absente") : "—";
+  };
   const targets = createMemo(() =>
     (["local", "server"] as const).filter((source) => {
       const session = source === "local" ? library.localSession() : library.serverSession();
@@ -118,7 +125,10 @@ export function SettingsServices() {
             remove === "fanart",
             remove === "acoustid",
           ),
-        refresh: async () => refetch(),
+        refresh: async () => {
+          await statusRead.refetchAfterWrite();
+          if (statusRead.error()) throw new Error(statusRead.error());
+        },
         commit: () => {
           if ((!remove || remove === "fanart") && fanart() === fanartKey) setFanart("");
           if ((!remove || remove === "acoustid") && acoustid() === acoustidKey) setAcoustid("");
@@ -157,7 +167,7 @@ export function SettingsServices() {
         <div class="service-key">
           <div class="service-key-header">
             <label for="fanart-key">
-              {t("Fanart.tv ·")} {status()?.keys.fanart ? t("configurée") : t("absente")}
+              {t("Fanart.tv ·")} {keyLabel("fanart")}
             </label>
             <button
               type="button"
@@ -182,7 +192,7 @@ export function SettingsServices() {
         <div class="service-key">
           <div class="service-key-header">
             <label for="acoustid-key">
-              {t("AcoustID ·")} {status()?.keys.acoustid ? t("configurée") : t("absente")}
+              {t("AcoustID ·")} {keyLabel("acoustid")}
             </label>
             <button
               type="button"
@@ -209,6 +219,7 @@ export function SettingsServices() {
         </button>
         <small>{t("Un champ vide conserve la clé existante.")}</small>
       </form>
+      <Feedback error persistent message={statusRead.error()} />
       <p class="muted">
         {t(
           "MusicBrainz, Cover Art Archive, Wikipédia, Wikidata et Discogs ne demandent pas de clé API pour les passes utilisées par Aède.",

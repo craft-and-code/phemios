@@ -178,3 +178,131 @@ it("refreshes mounted membership after edits and removes its listener on disposa
     vi.unstubAllGlobals();
   }
 });
+
+it("resolves collection albums outside the SQLite browse cache", async () => {
+  const held: CollectionAlbumScope = {
+    ...scope(),
+    source: "server",
+    albums: [],
+    snapshot: {
+      server: "https://music.example",
+      accountId: "fixture",
+      scannedAt: 7,
+      artists: [],
+      albums: [],
+      catalogueOnDemand: { artists: 1, albums: 1000, tracks: 10000, labels: 0, revision: "12" },
+    },
+  };
+  const refs = ["release:first", "release:second"];
+  vi.mocked(requestAede).mockImplementation(async (path, query) => {
+    if (path === "/api/me/v1/collection/albums") return { items: refs } as never;
+    if (path === "/api/v1/status")
+      return { capabilities: ["catalogue_reference_batches_v1"] } as never;
+    expect(path).toBe("/api/v1/presentation/albums");
+    expect(JSON.parse(query!.refs!)).toEqual(refs);
+    return {
+      scanned_at: 7,
+      catalog_revision: "12",
+      offset: 0,
+      limit: 2,
+      total: 2,
+      items: refs.map((reference) => ({
+        reference,
+        title: reference,
+        artist: null,
+        year: 2000,
+        compilation: false,
+        tags: [],
+      })),
+    } as never;
+  });
+  const host = createRoot((dispose) => ({ read: createCollectionAlbums(() => held), dispose }));
+  try {
+    for (let i = 0; i < 50; i++) await Promise.resolve();
+    expect(host.read.error()).toBe("");
+    expect(host.read.current()?.map((row) => row.reference)).toEqual(refs);
+  } finally {
+    host.dispose();
+  }
+});
+
+it.each(["local", "server"] as const)(
+  "opens off-page %s collection albums with older SQLite engines",
+  async (source) => {
+    const reference = source === "local" ? "release:@phemios/local/first" : "release:first";
+    const held: CollectionAlbumScope = {
+      ...scope(),
+      source,
+      albums: [],
+      snapshot: {
+        server: "https://legacy.example",
+        accountId: "fixture",
+        scannedAt: 7,
+        artists: [],
+        albums: [],
+        catalogueOnDemand: { artists: 1, albums: 1000, tracks: 10000, labels: 0, revision: "12" },
+      },
+    };
+    vi.mocked(requestAede).mockImplementation(async (path, query) => {
+      if (path === "/api/me/v1/collection/albums") return { items: [reference] } as never;
+      if (path === "/api/v1/status") return { capabilities: [] } as never;
+      expect(path).toBe("/api/v1/presentation/albums");
+      expect(query).toEqual({ ref: reference, offset: "0", limit: "1" });
+      return {
+        scanned_at: 7,
+        catalog_revision: "12",
+        offset: 0,
+        limit: 1,
+        total: 1,
+        items: [
+          {
+            reference,
+            title: "Off-page edition",
+            artist: null,
+            year: 2000,
+            compilation: false,
+            tags: [],
+            cover: true,
+          },
+        ],
+      } as never;
+    });
+    const host = createRoot((dispose) => ({ read: createCollectionAlbums(() => held), dispose }));
+    try {
+      await vi.waitFor(() => expect(host.read.loading()).toBe(false));
+      expect(host.read.error()).toBe("");
+      expect(host.read.current()).toMatchObject([{ reference, cover: true }]);
+    } finally {
+      host.dispose();
+    }
+  },
+);
+
+it("does not refetch an indexed collection when the unrelated album cache changes", async () => {
+  const initial: CollectionAlbumScope = {
+    ...scope(),
+    source: "server",
+    albums: [],
+    snapshot: {
+      server: "https://music.example",
+      accountId: "fixture",
+      scannedAt: 7,
+      artists: [],
+      albums: [],
+      catalogueOnDemand: { artists: 1, albums: 1000, tracks: 10000, labels: 0, revision: "12" },
+    },
+  };
+  const [held, setHeld] = createSignal(initial);
+  vi.mocked(requestAede).mockResolvedValue({ items: [] });
+  const host = createRoot((dispose) => ({ read: createCollectionAlbums(held), dispose }));
+  try {
+    await settle();
+    expect(host.read.current()).toEqual([]);
+    setHeld({ ...initial, albums: demoAlbums });
+    await settle();
+    expect(requestAede).toHaveBeenCalledOnce();
+    expect(host.read.current()).toEqual([]);
+  } finally {
+    host.dispose();
+  }
+});

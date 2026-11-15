@@ -1,5 +1,13 @@
-import { expect, it } from "vitest";
-import { playbackDisplay, playbackStatusLabel } from "./playback-display";
+import { expect, it, vi } from "vitest";
+import { createRoot, createSignal } from "solid-js";
+import type { AccountSession } from "./server";
+import {
+  createPlaybackArtwork,
+  observedPlaybackMode,
+  playbackDisplay,
+  playbackModeLabel,
+  playbackStatusLabel,
+} from "./playback-display";
 import { playbackSelection, queueAdditionSelection } from "./playback-selection";
 import { idlePlayback } from "./playback-state";
 import type { PlaybackState } from "./playback-state";
@@ -42,6 +50,15 @@ it("reuses the connecting status label for album preparation and ignores inactiv
   );
 });
 
+it("reports the actual playback transport and leaves missing evidence unknown", () => {
+  expect(observedPlaybackMode({ policy: "without-effects", device: "" })).toBe("without-effects");
+  expect(observedPlaybackMode({ policy: "dsp", device: "" })).toBe("dsp");
+  expect(playbackModeLabel(observedPlaybackMode({ device: "@hqplayer" }))).toBe("HQPlayer");
+  expect(observedPlaybackMode({ transport: "integer", device: "" })).toBe("bit-perfect");
+  expect(observedPlaybackMode({ source: "cd", device: "" })).toBe("without-effects");
+  expect(playbackModeLabel(observedPlaybackMode({ device: "" }))).toBe("Non renseigné");
+});
+
 it("shows the first appended album while leaving the idle playback identity empty", () => {
   expect(playbackDisplay(undefined, idlePlayback, queue)?.album).toBe(albums[0]);
   expect(idlePlayback.reference).toBe("");
@@ -75,6 +92,53 @@ it("retains a stopped track cover and never substitutes a prepared album for mis
   expect(playbackDisplay(queue[1], state, queue)?.album).toBe(albums[1]);
   expect(playbackDisplay(undefined, state, queue)).toBeUndefined();
   expect(playbackDisplay({ ...queue[1]!, album: null }, state, queue)?.album).toBeNull();
+});
+
+it("prioritizes a restored edition before its SQLite album page has been loaded", () => {
+  const account: AccountSession = {
+    server: "https://fixture.example",
+    account: { id: "alice", username: "alice", role: "user" },
+  };
+  const [owner, setOwner] = createSignal<AccountSession>();
+  const [image, setImage] = createSignal<string>();
+  const release = vi.fn();
+  const prioritize = vi.fn(() => release);
+  const album = { ...albums[1]!, reference: "release:@phemios/local/second" };
+  const restored = { ...queue[1]!, album };
+  const state = { ...idlePlayback, reference: restored.reference, position_ms: 5000 };
+  const host = createRoot((dispose) => ({
+    dispose,
+    pending: createPlaybackArtwork(
+      {
+        demo: false,
+        sessionFor: owner,
+        publicSnapshot: () => ({
+          albums: [],
+          artists: [],
+          server: account.server,
+          accountId: account.account.id,
+          scannedAt: 1,
+          catalogueOnDemand: { albums: 100, artists: 50, tracks: 1000, labels: 10, revision: "1" },
+        }),
+        prioritizeVisibleArtwork: prioritize,
+        image,
+        imageError: () => undefined,
+      },
+      () => playbackDisplay(restored, state, queue)?.album,
+    ),
+  }));
+  try {
+    expect(prioritize).not.toHaveBeenCalled();
+    setOwner(account);
+    expect(prioritize).toHaveBeenCalledExactlyOnceWith(album.reference, ["cover"]);
+    expect(host.pending()).toBe(true);
+    setImage("blob:restored-cover");
+    expect(host.pending()).toBe(false);
+    setOwner(undefined);
+    expect(release).toHaveBeenCalledOnce();
+  } finally {
+    host.dispose();
+  }
 });
 
 it("does not borrow a later album cover for a first queued track without an album", () => {

@@ -1,7 +1,11 @@
 import { createRoot, createSignal } from "solid-js";
 import { expect, it, vi } from "vitest";
-import { createBiographyLinker } from "./biography-catalog";
+import { biographyQueries, createBiographyLinker } from "./biography-catalog";
 import { useLibrary } from "./context";
+import { requestAede } from "../platform/desktop";
+import { sourceCapabilities } from "./album-visibility";
+vi.mock("../platform/desktop", () => ({ requestAede: vi.fn() }));
+vi.mock("./album-visibility", () => ({ sourceCapabilities: vi.fn() }));
 vi.mock("./context", () => ({ useLibrary: vi.fn() }));
 
 it("retires retained track links when a source projection disappears or the biography changes source", () => {
@@ -72,4 +76,80 @@ it("updates available year links after the resident album catalogue changes", ()
     expect(link()("En 1970.")).toEqual([{ text: "En 1970." }]);
     dispose();
   });
+});
+
+it("uses on-demand links scoped to the text, source and publication", async () => {
+  const owner = { nativeSession: "safe" };
+  const make = () => ({
+    catalog_revision: "11",
+    artists: [{ reference: "artist:performer", name: "The Performer", mentioned: false }],
+    tracks: [
+      {
+        reference: "track:exact",
+        title: "Silver Wings (live)",
+        release: "release:one",
+        album_title: "One",
+        track_no: 4,
+      },
+    ],
+    albums: [
+      { reference: "release:one", title: "One", artist: "artist:performer", year: 1984, tags: [] },
+    ],
+    genres: ["Heavy Metal"],
+    years: [1984],
+  });
+  vi.mocked(sourceCapabilities).mockResolvedValue(["biography_links_v1"]);
+  vi.mocked(requestAede).mockImplementationOnce(async () => make());
+  const [text, setText] = createSignal("Silver Wings en 1984. Heavy Metal.");
+  const [session, setSession] = createSignal<typeof owner | undefined>(owner);
+  vi.mocked(useLibrary).mockReturnValue({
+    artists: () => [],
+    albums: () => [],
+    serverSession: session,
+    parental: { viewScope: () => "open" },
+    publicSnapshot: () => ({ catalogueOnDemand: { revision: "11" } }),
+  } as unknown as ReturnType<typeof useLibrary>);
+  const { link, dispose } = createRoot((dispose) => ({
+    dispose,
+    link: createBiographyLinker(() => "artist:current", undefined, text),
+  }));
+  try {
+    await vi.waitFor(() => {
+      const parts = link()(text()).flatMap((part) => (part.target ? [part.target] : []));
+      expect(parts).toEqual([
+        {
+          kind: "tracks",
+          tracks: [expect.objectContaining({ reference: "track:exact", artist: "The Performer" })],
+        },
+        { kind: "year", year: 1984 },
+        { kind: "genre", name: "Heavy Metal" },
+      ]);
+    });
+    expect(requestAede).toHaveBeenCalledExactlyOnceWith(
+      "/api/v1/presentation/biography-links",
+      {},
+      "POST",
+      { text: text() },
+      "server",
+      owner,
+    );
+    expect(link()("The Performer")).toEqual([{ text: "The Performer" }]);
+    setSession(undefined);
+    expect(link()("Silver Wings")).toEqual([{ text: "Silver Wings" }]);
+    setText("Different biography");
+    expect(requestAede).toHaveBeenCalledTimes(1);
+  } finally {
+    dispose();
+  }
+});
+
+it("keeps Unicode and overlap inside the server byte budget for long articles", () => {
+  const prose = "山".repeat(19998) + " 🎶 Silver Wings " + "山".repeat(1000);
+  const chunks = biographyQueries(prose);
+  expect(chunks).toHaveLength(2);
+  expect(chunks[1]).toContain("🎶 Silver Wings");
+  for (const text of chunks) {
+    expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(65_536);
+    expect(text).not.toMatch(/[\uD800-\uDFFF]/u);
+  }
 });

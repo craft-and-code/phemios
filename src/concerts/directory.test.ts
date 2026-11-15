@@ -116,3 +116,18 @@ it("retires a pending result without requesting another metered page after cance
   expect(await collectConcerts("Artist", () => current, request)).toBeUndefined();
   expect(request).toHaveBeenCalledTimes(1);
 });
+
+it("includes canonical SQLite album artists before any album page has been loaded", () => {
+  const artist = {
+    reference: "artist:fixture",
+    name: "Northern Ensemble",
+    genre: "",
+    country: null,
+    biography: "",
+    artwork: false,
+  };
+  expect(concertArtists([], [], [artist, artist])).toEqual([
+    { name: artist.name, references: [artist.reference] },
+  ]);
+  expect(concertArtists([artist], [])).toEqual([]);
+});

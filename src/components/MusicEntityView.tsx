@@ -62,7 +62,7 @@ export function MusicEntityView(props: {
       : undefined;
   };
   return (
-    <article class="page">
+    <article class="page music-entity-page">
       <p class="eyebrow">{t(titles[props.kind])}</p>
       <h1>{props.entity.title}</h1>
       {props.portrait}

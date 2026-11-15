@@ -5,6 +5,7 @@ import type { PlayableSelection } from "../library/playback-selection";
 import type { QueueDrag } from "./queue-drag";
 import { Icon } from "./Icon";
 import { QueueRemoveButton } from "./QueueRemoveButton";
+import type { LyricsVersion } from "../library/lyrics-versions";
 import { QueueTrackLeading } from "./QueueTrackLeading";
 /** Queue occurrence presentation keeps remove, lyric acquisition and transport independent. */
 export function QueueTrackRow(props: {
@@ -29,11 +30,17 @@ export function QueueTrackRow(props: {
     available: boolean;
     busy: boolean;
     disabled: boolean;
+    versions?: readonly LyricsVersion[] | undefined;
+    onChoose?: (candidate: number) => void;
     onAction: () => void;
   };
 }) {
   // JSX-valued props are getters; resolve once so layout probes do not mount hidden artwork copies.
   const cover = children(() => props.cover);
+  const description = () =>
+    props.row.radio
+      ? t("Radio en direct")
+      : [props.row.artist, props.row.album?.title].filter(Boolean).join(" · ");
   return (
     <li
       data-queue-index={props.row.index}
@@ -83,22 +90,14 @@ export function QueueTrackRow(props: {
         onRemove={props.onRemove}
       />
       <Show when={cover()}>
-        <span class="queue-track-cover" aria-hidden="true">
+        <div class="queue-track-cover" aria-hidden="true">
           {cover()}
-        </span>
+        </div>
       </Show>
       <button class="queue-track" disabled={!props.playable} onClick={props.onPlay}>
         <span class="queue-track-description">
           <strong>{props.row.title}</strong>
-          <small>
-            {props.row.radio ? (
-              t("Radio en direct")
-            ) : (
-              <>
-                {props.row.artist} · {props.row.album?.title}
-              </>
-            )}
-          </small>
+          <Show when={description()}>{(value) => <small>{value()}</small>}</Show>
         </span>
         <span class="queue-track-state" onClick={(event) => event.stopPropagation()}>
           <Show when={props.status}>

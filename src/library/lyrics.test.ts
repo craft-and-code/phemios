@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseLyrics, activeLyricTime, currentLyricText } from "./lyrics";
+import { parseLyrics, activeLyricIndex, timedLyricCues } from "./lyrics";
 it("retains untimed and blank cues and follows seek/pause clock without guessed timing", () => {
   const value = parseLyrics(
     {
@@ -17,10 +17,13 @@ it("retains untimed and blank cues and follows seek/pause clock without guessed 
     },
     "track:one",
   );
-  expect(activeLyricTime(value, 500)).toBeNull();
-  expect(activeLyricTime(value, 1000)).toBe(1000);
-  expect(activeLyricTime(value, 2500)).toBe(2000);
-  expect(activeLyricTime(value, 1200)).toBe(1000);
+  const cues = timedLyricCues(value);
+  const time = (position: number) => cues[activeLyricIndex(cues, position)]?.time ?? null;
+  expect(time(500)).toBeNull();
+  expect(time(1000)).toBe(1000);
+  expect(time(2500)).toBe(2000);
+  expect(time(1200)).toBe(1000);
+  expect(cues.map((cue) => cue.text)).toEqual(["Words\nSame cue", ""]);
   expect(() => parseLyrics({ track: "track:other", lyrics: null }, "track:one")).toThrow();
 });
 
@@ -35,9 +38,11 @@ it("shows only the current timed group and clears at empty cues without guessing
       { at_ms: 3000, text: "Last" },
     ],
   };
-  expect(currentLyricText(lyrics, 500)).toBe("");
-  expect(currentLyricText(lyrics, 1500)).toBe("First\nSame moment");
-  expect(currentLyricText(lyrics, 2500)).toBe("");
-  expect(currentLyricText(lyrics, 3500)).toBe("Last");
-  expect(currentLyricText({ ...lyrics, synced: false }, 3500)).toBe("");
+  const cues = timedLyricCues(lyrics);
+  const text = (position: number) => cues[activeLyricIndex(cues, position)]?.text ?? "";
+  expect(text(500)).toBe("");
+  expect(text(1500)).toBe("First\nSame moment");
+  expect(text(2500)).toBe("");
+  expect(text(3500)).toBe("Last");
+  expect(timedLyricCues({ ...lyrics, synced: false })).toEqual([]);
 });

@@ -1,3 +1,5 @@
+import MessageSquare from "lucide-solid/icons/message-square";
+import Thermometer from "lucide-solid/icons/thermometer";
 import Share2 from "lucide-solid/icons/share-2";
 import CircleGauge from "lucide-solid/icons/circle-gauge";
 import CodeXml from "lucide-solid/icons/code-xml";
@@ -40,6 +42,7 @@ import ExternalLink from "lucide-solid/icons/external-link";
 import Eye from "lucide-solid/icons/eye";
 import EyeOff from "lucide-solid/icons/eye-off";
 import FileClock from "lucide-solid/icons/file-clock";
+import FileQuestionMark from "lucide-solid/icons/file-question-mark";
 import FileDown from "lucide-solid/icons/file-down";
 import FileMusic from "lucide-solid/icons/file-music";
 import FileText from "lucide-solid/icons/file-text";
@@ -155,12 +158,15 @@ const symbols = new Map<string, LucideIcon>(
     reverse: ArrowDownUp,
     playlist: FileMusic,
     help: CircleHelp,
+    support: MessageSquare,
+    thermometer: Thermometer,
     moods: Waves,
     visualizer: MonitorPlay,
     "lyrics-download": FileDown,
     disconnect: Unplug,
     landscape: Mountain,
     "lyrics-timed": FileClock,
+    "lyrics-unknown": FileQuestionMark,
     lyrics: FileText,
     document: FileText,
     diagnostic: FileText,

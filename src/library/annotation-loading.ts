@@ -1,3 +1,5 @@
+import { batch } from "solid-js";
+import { createStore } from "solid-js/store";
 import { t } from "../i18n";
 import type { AccountSession, Annotation } from "./server";
 import { referenceSource, type SourceId } from "./sources";
@@ -5,10 +7,9 @@ const annotationReference =
   /^(artist|release|track|recording|work|release_group|label|genre):[\s\S]+$/;
 interface Options {
   session: (source: SourceId) => AccountSession | undefined;
-  request: (source: SourceId, offset: number) => Promise<unknown>;
+  request: (source: SourceId, offset: number, session: AccountSession) => Promise<unknown>;
   clear: (source: SourceId) => void;
   publish: (source: SourceId, rows: readonly Annotation[]) => void;
-  error: (failure: string) => void;
 }
 /** Accept all canonical Aède entity kinds, even without a dedicated detail view.
  * Validate private values without interpreting note markup or fabricating absent ratings.
@@ -72,6 +73,11 @@ export function createAnnotationLoader(options: Options) {
       local: undefined,
       server: undefined,
     };
+  const idle = { pending: false, error: "" };
+  const [status, setStatus] = createStore<Record<SourceId, typeof idle>>({
+    local: { ...idle },
+    server: { ...idle },
+  });
   let disposed = false;
   async function load(source: SourceId): Promise<void> {
     const session = options.session(source),
@@ -81,13 +87,15 @@ export function createAnnotationLoader(options: Options) {
     const rows = new Map<string, Annotation>(),
       edited = new Map<string, Annotation | null>();
     edits[source] = edited;
+    setStatus(source, { pending: true, error: "" });
     let offset = 0,
       total: number | undefined,
       scannedAt: number | undefined,
+      revision: string | undefined,
       bytes = 0;
     try {
       while (current()) {
-        const raw = await options.request(source, offset);
+        const raw = await options.request(source, offset, session);
         if (!current()) return;
         const page = raw as {
           items: unknown[];
@@ -95,6 +103,7 @@ export function createAnnotationLoader(options: Options) {
           offset: number;
           limit: number;
           scanned_at: number;
+          annotation_revision?: string;
         };
         if (
           !page ||
@@ -107,12 +116,17 @@ export function createAnnotationLoader(options: Options) {
           page.limit !== 200 ||
           !Number.isSafeInteger(page.scanned_at) ||
           page.scanned_at < 0 ||
-          (total !== undefined && page.total !== total) ||
+          (page.annotation_revision !== undefined &&
+            (typeof page.annotation_revision !== "string" ||
+              !/^[0-9a-f]{16}$/.test(page.annotation_revision))) ||
+          (total !== undefined &&
+            (page.total !== total || page.annotation_revision !== revision)) ||
           (scannedAt !== undefined && page.scanned_at !== scannedAt)
         )
           throw new Error(t("Pagination des annotations incohérente."));
         total = page.total;
         scannedAt = page.scanned_at;
+        revision = page.annotation_revision;
         bytes += new TextEncoder().encode(JSON.stringify(page.items)).byteLength;
         if (bytes > 100 * 1024 * 1024)
           throw new Error(t("Les annotations dépassent la limite de lecture de 100 Mio."));
@@ -128,25 +142,35 @@ export function createAnnotationLoader(options: Options) {
             if (row === null) rows.delete(reference);
             else rows.set(reference, row);
           }
-          options.clear(source);
-          options.publish(source, [...rows.values()]);
+          batch(() => {
+            options.clear(source);
+            options.publish(source, [...rows.values()]);
+            setStatus(source, idle);
+          });
           return;
         }
         if (!page.items.length) throw new Error(t("Pagination des annotations incohérente."));
       }
     } catch (failure) {
-      if (current())
-        options.error(failure instanceof Error ? failure.message : t("Annotations indisponibles."));
+      if (current()) {
+        const message =
+          failure instanceof Error ? failure.message : t("Annotations indisponibles.");
+        setStatus(source, { pending: false, error: message });
+      }
     } finally {
       if (epochs[source] === ticket) edits[source] = undefined;
     }
   }
   return {
     load,
+    status: (source: SourceId) => status[source],
     reset(source: SourceId) {
       epochs[source]++;
       edits[source] = undefined;
-      options.clear(source);
+      batch(() => {
+        setStatus(source, idle);
+        options.clear(source);
+      });
     },
     updated(reference: string, row: Annotation | null) {
       edits[referenceSource(reference)]?.set(reference, row);

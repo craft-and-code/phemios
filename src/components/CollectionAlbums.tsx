@@ -15,6 +15,8 @@ import { filterAlbums } from "../library/filtering";
 import { createCollectionAlbums } from "../library/collection-albums";
 import { useLibrary } from "../library/context";
 import { CollectionAlbumsView } from "./CollectionAlbumsView";
+import { useViewSession } from "../navigation/ViewSession";
+import { createCollectionDisplay } from "../navigation/view-session";
 /** Owner-bound data acquisition delegates every presentation to the same content view. */
 export function CollectionAlbums(props: {
   name: string;
@@ -24,15 +26,26 @@ export function CollectionAlbums(props: {
   query?: string | undefined;
 }) {
   const library = useLibrary();
+  const { collectionDisplay } = useViewSession();
+  const transientDisplay = createCollectionDisplay(props.compact);
+  const display = createMemo(() => {
+    const owner = library.session();
+    return owner && props.id
+      ? collectionDisplay(owner, library.source(), props.id, props.compact)
+      : transientDisplay;
+  });
   const read = createCollectionAlbums(() => {
     const session = library.session();
+    const source = library.source();
+    const snapshot = library.publicSnapshot(source);
     return session
       ? {
           name: props.name,
           id: props.id,
           session,
-          source: library.source(),
-          albums: library.albums(),
+          source,
+          albums: snapshot?.catalogueOnDemand ? [] : library.albums(),
+          snapshot,
           policy: library.parental.viewScope(),
         }
       : false;
@@ -46,6 +59,7 @@ export function CollectionAlbums(props: {
       library.session()
         ? {
             name: props.name,
+            id: props.id,
             source: library.source(),
             owner: library.session()!,
             revision: revision(),
@@ -54,7 +68,7 @@ export function CollectionAlbums(props: {
     async (key) => {
       const raw = await requestAede<{ radio_count?: unknown }>(
         "/api/me/v1/collection",
-        { name: key.name },
+        key.id ? { id: key.id } : { name: key.name },
         "GET",
         null,
         key.source,
@@ -70,7 +84,7 @@ export function CollectionAlbums(props: {
           () =>
             library.session() === key.owner &&
             library.source() === key.source &&
-            props.name === key.name &&
+            (key.id ? props.id === key.id : props.name === key.name) &&
             revision() === key.revision,
         )) ?? []
       );
@@ -89,54 +103,62 @@ export function CollectionAlbums(props: {
       : undefined;
   });
   return (
-    <CollectionAlbumsView
-      extra={
-        <Show when={radioRead.current()?.length}>
-          <section class="collection-radios">
-            <h2>{t("Radios")}</h2>
-            <For each={radioRead.current()}>
-              {(station) => (
-                <LibraryPickerRow
-                  title={station.name}
-                  detail={station.country}
-                  artwork={
-                    <StationLogo uuid={station.uuid} image={station.image} load={loadRadioLogo} />
-                  }
-                  action={
-                    <div class="settings-actions">
-                      <ActionButton
-                        icon="play"
-                        type="button"
-                        disabled={library.player.busy()}
-                        onClick={() => void library.radio.start(station)}
-                      >
-                        {t("Lire")}
-                      </ActionButton>
-                      <QueueAppendView
-                        reference={station.uuid}
-                        title={station.name}
-                        scope={library.session()}
-                        onAppend={() => library.player.appendRadio(station)}
-                      />
-                    </div>
-                  }
-                />
-              )}
-            </For>
-          </section>
-        </Show>
-      }
-      hasExtra={!!radioRead.current()?.length}
-      name={props.name}
-      albums={filtered()}
-      loading={read.loading() || radioRead.loading()}
-      error={read.error() || radioRead.error()}
-      grid={(albums, compact) => <AlbumGrid albums={albums} compact={compact} />}
-      flow={(albums, position, reverse) => (
-        <CoverFlow albums={albums} position={position} reverse={reverse} />
+    <Show when={display()} keyed>
+      {(state) => (
+        <CollectionAlbumsView
+          extra={
+            <Show when={radioRead.current()?.length}>
+              <section class="collection-radios">
+                <h2>{t("Radios")}</h2>
+                <For each={radioRead.current()}>
+                  {(station) => (
+                    <LibraryPickerRow
+                      title={station.name}
+                      detail={station.country}
+                      artwork={
+                        <StationLogo
+                          uuid={station.uuid}
+                          image={station.image}
+                          load={loadRadioLogo}
+                        />
+                      }
+                      action={
+                        <div class="settings-actions">
+                          <ActionButton
+                            icon="play"
+                            type="button"
+                            disabled={library.player.busy()}
+                            onClick={() => void library.radio.start(station)}
+                          >
+                            {t("Lire")}
+                          </ActionButton>
+                          <QueueAppendView
+                            reference={station.uuid}
+                            title={station.name}
+                            scope={library.session()}
+                            onAppend={() => library.player.appendRadio(station)}
+                          />
+                        </div>
+                      }
+                    />
+                  )}
+                </For>
+              </section>
+            </Show>
+          }
+          hasExtra={!!radioRead.current()?.length}
+          name={props.name}
+          albums={filtered()}
+          loading={read.loading() || radioRead.loading()}
+          error={read.error() || radioRead.error()}
+          grid={(albums, compact) => <AlbumGrid albums={albums} compact={compact} visibleArtwork />}
+          flow={(albums, position, reverse) => (
+            <CoverFlow albums={albums} position={position} reverse={reverse} visibleArtwork />
+          )}
+          display={state}
+          onBack={() => props.onBack?.()}
+        />
       )}
-      compact={props.compact}
-      onBack={() => props.onBack?.()}
-    />
+    </Show>
   );
 }

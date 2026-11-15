@@ -63,6 +63,10 @@ export function ArtistSlideshow(props: {
     const start = Math.max(0, Math.min(index() - 2, props.slides.length - 5));
     return props.slides.slice(start, start + 5);
   });
+  function close() {
+    dialog?.close();
+    props.onClose();
+  }
   function move(step: number) {
     const size = props.slides.length;
     if (size) select(props.slides[(index() + step + size) % size]?.id);
@@ -133,12 +137,24 @@ export function ArtistSlideshow(props: {
         aria-label={label()}
         onCancel={(event) => {
           event.preventDefault();
-          props.onClose();
+          close();
         }}
-        onKeyDown={(event) => {
+        on:keydown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
           event.preventDefault();
           move(event.key === "ArrowLeft" ? -1 : 1);
+        }}
+        on:keyup={(event) => {
+          if (event.key !== "Escape") return;
+          // Keep the dialog mounted until WebKit has delivered the entire fullscreen shortcut.
+          event.preventDefault();
+          event.stopPropagation();
+          close();
         }}
       >
         <header>
@@ -154,7 +170,7 @@ export function ArtistSlideshow(props: {
             class="icon-button quiet icon-close"
             type="button"
             aria-label={t(props.cover ? "Fermer la pochette" : "Fermer")}
-            onClick={props.onClose}
+            onClick={close}
           >
             <Icon name="close" />
           </button>

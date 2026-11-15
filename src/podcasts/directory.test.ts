@@ -193,3 +193,114 @@ it("clears search text, mode and retained results when the exact owner changes",
     state.dispose();
   }
 });
+
+it("retries the last submitted country and search after the first acquisition fails", async () => {
+  const read = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("Provider unavailable"))
+    .mockResolvedValueOnce({ ...data(), country: "gb", term: "science" });
+  const state = createRoot((dispose) => ({
+    dispose,
+    directory: createPodcastDirectory(() => "owner", read),
+  }));
+  try {
+    await state.directory.load("gb", "science");
+    state.directory.setTerm("draft");
+    await state.directory.reload();
+    expect(read).toHaveBeenLastCalledWith("gb", "science", true);
+    expect(state.directory.data()?.term).toBe("science");
+    expect(state.directory.term()).toBe("draft");
+  } finally {
+    state.dispose();
+  }
+});
+
+it("refuses a directory reply that belongs to a different country or query", async () => {
+  const read = vi
+    .fn()
+    .mockResolvedValueOnce({ ...data(), country: "us", term: "science" })
+    .mockResolvedValueOnce({ ...data(), country: "gb", term: "weather" });
+  const state = createRoot((dispose) => ({
+    dispose,
+    directory: createPodcastDirectory(() => "owner", read),
+  }));
+  try {
+    await state.directory.load("gb", "science");
+    expect(state.directory.data()).toBeUndefined();
+    expect(state.directory.error()).not.toBe("");
+    await state.directory.load("gb", "science");
+    expect(state.directory.data()).toBeUndefined();
+    expect(state.directory.error()).not.toBe("");
+  } finally {
+    state.dispose();
+  }
+});
+
+it("reattaches to the in-flight lookup after navigation without replacing a newer draft", async () => {
+  let finish!: (value: unknown) => void;
+  const answer = { ...data(), country: "gb", term: "science" };
+  const read = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockRejectedValue(new Error("Une demande podcast est déjà en cours. Réessayez."));
+  const state = createRoot((dispose) => ({
+    dispose,
+    directory: createPodcastDirectory(() => "owner", read),
+  }));
+  try {
+    const pending = state.directory.load("gb", "science");
+    state.directory.setTerm("newer draft");
+    state.directory.cancel();
+    const resumed = state.directory.resume();
+    finish(answer);
+    await Promise.all([pending, resumed]);
+    await state.directory.resume();
+    expect(read.mock.calls).toEqual([["gb", "science", false]]);
+    expect(state.directory.term()).toBe("newer draft");
+    expect(state.directory.data()).toEqual(answer);
+    expect(state.directory.error()).toBe("");
+  } finally {
+    state.dispose();
+  }
+});
+
+it("waits for the previous account's native lookup before starting a new one", async () => {
+  const [owner, setOwner] = createSignal("first-owner");
+  let finish!: (value: unknown) => void;
+  const answer = { ...data(), country: "fr", term: "music" };
+  const oldAnswer = { ...data(), country: "gb", term: "science" };
+  const read = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockResolvedValueOnce(answer);
+  const state = createRoot((dispose) => ({
+    dispose,
+    directory: createPodcastDirectory(owner, read),
+  }));
+  try {
+    const previousRequest = state.directory.load("gb", "science");
+    setOwner("second-owner");
+    const currentRequest = state.directory.load("fr", "music");
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(state.directory.data()).toBeUndefined();
+    finish(oldAnswer);
+    await Promise.all([previousRequest, currentRequest]);
+    expect(read.mock.calls).toEqual([
+      ["gb", "science", false],
+      ["fr", "music", false],
+    ]);
+    expect(state.directory.data()).toEqual(answer);
+  } finally {
+    state.dispose();
+  }
+});

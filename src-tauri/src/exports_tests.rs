@@ -79,8 +79,7 @@ fn exported_private_document_has_owner_only_permissions() {
 }
 
 #[test]
-fn private_backup_publication_refuses_replaced_generation_or_same_account_client() {
-    use std::sync::{Mutex, atomic::AtomicU64};
+fn scoped_export_publication_refuses_replaced_generation_or_same_account_client() {
     let (alice, relogged) = crate::account_test_support::sessions();
     let folder = std::env::temp_dir().join(format!(
         "phemios-private-export-ticket-{}",
@@ -90,36 +89,23 @@ fn private_backup_publication_refuses_replaced_generation_or_same_account_client
     let path = folder.join("backup.json");
     std::fs::write(&path, "existing").unwrap();
     for (client, epoch) in [(Some(alice.clone()), 1), (Some(relogged), 0), (None, 0)] {
-        let held = Mutex::new(client);
-        let generation = AtomicU64::new(epoch);
-        assert!(
-            write_private_preferences(
-                &path,
-                "private Alice backup",
-                &held,
-                &generation,
-                "0",
-                &alice
-            )
-            .is_err()
-        );
+        let owner = DocumentOwner {
+            session: Arc::new(Mutex::new(client)),
+            generation: Arc::new(AtomicU64::new(epoch)),
+            ticket: "0".into(),
+            client: alice.clone(),
+        };
+        assert!(publish_document(Some(owner), &path, "Alice's report").is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "existing");
     }
-    let held = Mutex::new(Some(alice.clone()));
-    let generation = AtomicU64::new(0);
-    write_private_preferences(
-        &path,
-        "private Alice backup",
-        &held,
-        &generation,
-        "0",
-        &alice,
-    )
-    .unwrap();
-    assert_eq!(
-        std::fs::read_to_string(&path).unwrap(),
-        "private Alice backup"
-    );
+    let owner = DocumentOwner {
+        session: Arc::new(Mutex::new(Some(alice.clone()))),
+        generation: Arc::new(AtomicU64::new(0)),
+        ticket: "0".into(),
+        client: alice,
+    };
+    publish_document(Some(owner), &path, "Alice's report").unwrap();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "Alice's report");
     std::fs::remove_dir_all(folder).unwrap();
 }
 

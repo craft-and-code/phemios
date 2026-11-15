@@ -243,7 +243,7 @@ fn catalog_migration_and_new_publication_share_one_clone_transaction() {
 fn legacy_artwork_is_promoted_to_the_shared_cache_without_another_account_read() {
     let cache = fixture();
     let snapshot = json!({"artists":[],"albums":[],"server":"https://example.invalid","accountId":"first","scannedAt":7});
-    let old = cache.image_path(&snapshot, "release:one", "cover", true);
+    let old = cache.image_path(&snapshot, "release:one", "cover", ImageKey::Account);
     write_atomic(&old, b"retained-picture").unwrap();
     assert_eq!(
         cache.image(&snapshot, "release:one", "cover").unwrap(),
@@ -419,7 +419,7 @@ fn image_quota_counts_both_sources_and_evicts_the_oldest_after_restart() {
     local
         .save_image(&snapshot, "release:old", "cover", &image)
         .unwrap();
-    let old = local.image_path(&snapshot, "release:old", "cover", false);
+    let old = local.image_path(&snapshot, "release:old", "cover", ImageKey::Shared);
     let old_time = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(100);
     fs::OpenOptions::new()
         .write(true)
@@ -541,6 +541,54 @@ fn a_sqlite_publication_in_the_same_second_does_not_reuse_stale_artwork() {
     assert!(
         cache
             .image(&snapshot, "release:album", "cover")
+            .unwrap()
+            .is_none()
+    );
+    fs::remove_dir_all(cache.root).unwrap();
+}
+
+#[test]
+fn managed_local_images_survive_a_new_loopback_port_at_the_same_catalogue_revision() {
+    let cache = fixture();
+    let local = cache.local();
+    let snapshot = local.save(json!({
+        "server": "https://127.0.0.1:40001", "accountId": "fictional", "scannedAt": 7,
+        "artists": [], "albums": [], "tracksOnDemand": true,
+        "catalogueOnDemand": { "revision": "1", "artists": 1, "albums": 1, "labels": 0, "tracks": 1 }
+    })).unwrap();
+    let artwork = [
+        ("artist:one", "portrait", b"portrait".as_slice()),
+        ("artist:one", "background", b"background".as_slice()),
+        ("release:one", "cover", b"cover".as_slice()),
+    ];
+    for (reference, kind, bytes) in artwork {
+        let old = local.image_path(&snapshot, reference, kind, ImageKey::Shared);
+        write_atomic(&old, bytes).unwrap();
+        assert_eq!(
+            local.image(&snapshot, reference, kind).unwrap().as_deref(),
+            Some(bytes)
+        );
+        fs::remove_file(old).unwrap();
+        cache.save_image(&snapshot, reference, kind, bytes).unwrap();
+    }
+    let reopened = Cache::new(cache.root.clone());
+    let local = reopened.local();
+    let mut held = local.load().unwrap().unwrap();
+    held["server"] = json!("https://127.0.0.1:40002");
+    let held = local.save(held).unwrap();
+
+    for (reference, kind, bytes) in artwork {
+        assert_eq!(
+            local.image(&held, reference, kind).unwrap().as_deref(),
+            Some(bytes)
+        );
+        assert!(reopened.image(&held, reference, kind).unwrap().is_none());
+    }
+    let mut next = held;
+    next["catalogueOnDemand"]["revision"] = json!("2");
+    assert!(
+        local
+            .image(&next, "release:one", "cover")
             .unwrap()
             .is_none()
     );

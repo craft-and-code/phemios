@@ -17,18 +17,20 @@ export function HistoryReset(props: { onReset: () => void }) {
   const writable = () =>
     library.connected() && ["user", "admin"].includes(library.session()?.account.role ?? "");
   async function reset() {
-    if (!writable() || busy()) return;
-    const account = library.session();
+    const account = library.session(),
+      source = library.source();
+    if (!account || !writable() || busy()) return;
+    const current = () => account === library.session() && source === library.source();
     setBusy(true);
     setMessage("");
     try {
-      await requestAede("/api/me/v1/history", {}, "DELETE", { confirm: true });
-      if (account !== library.session()) return;
+      await requestAede("/api/me/v1/history", {}, "DELETE", { confirm: true }, source, account);
+      if (!current()) return;
       setConfirm(false);
       setMessage(t("Écoutes et compteurs réinitialisés."));
       props.onReset();
     } catch (e) {
-      if (account === library.session()) setMessage(e instanceof Error ? e.message : String(e));
+      if (current()) setMessage(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }

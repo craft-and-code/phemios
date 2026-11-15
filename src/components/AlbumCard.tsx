@@ -13,6 +13,7 @@ export function AlbumCard(props: {
   compact?: boolean | undefined;
   unplayed?: boolean | undefined;
   rating?: number | undefined;
+  priority?: boolean | undefined;
   heading?: JSX.Element;
   details?: JSX.Element;
 }) {
@@ -28,7 +29,9 @@ export function AlbumCard(props: {
       year={props.album.year ?? t("Année inconnue")}
       discCount={props.album.discCount}
       releaseCategory={props.album.releaseCategory}
-      artwork={<Artwork album={props.album} unplayed={props.unplayed} />}
+      artwork={
+        <Artwork album={props.album} unplayed={props.unplayed} priority={!!props.priority} />
+      }
       source={<SourceBadge reference={props.album.reference} />}
       rating={
         <Show when={props.rating !== undefined}>

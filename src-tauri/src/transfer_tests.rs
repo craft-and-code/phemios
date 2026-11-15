@@ -11,6 +11,24 @@ fn destination_mutations_refuse_running_jobs_and_simultaneous_operations() {
     assert!(state.idle_destinations().is_ok());
 }
 
+#[test]
+fn a_retired_start_does_not_consume_a_newer_preview() {
+    let state = Transfers::default();
+    let path = std::env::temp_dir().canonicalize().unwrap();
+    *state.preview.lock().unwrap() = Some(Preview {
+        id: "current".into(),
+        target: Target::Mounted(Mounted::capture_folder(path).unwrap()),
+        additional: Vec::new(),
+        protection: None,
+        items: Vec::new(),
+        options: Value::Null,
+        bytes: 0,
+    });
+    assert!(state.take_preview("retired").is_err());
+    assert!(state.take_preview("current").is_ok());
+    assert!(state.take_preview("current").is_err());
+}
+
 #[cfg(unix)]
 #[test]
 fn alias_paths_cannot_bypass_parallel_destination_overlap_checks() {

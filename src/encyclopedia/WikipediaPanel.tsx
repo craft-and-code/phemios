@@ -51,7 +51,7 @@ export function WikipediaPanel(props: {
     on(
       language,
       () => {
-        void state.changeEdition(term()).then((changed) => {
+        void state.changeEdition().then((changed) => {
           const article = state.article();
           if (alive && !changed && article) props.onLanguageUnavailable(article.language);
         });
@@ -78,7 +78,7 @@ export function WikipediaPanel(props: {
       .filter(
         (row) =>
           row.language === language() &&
-          `${row.title} ${row.text}`.toLocaleLowerCase(locale()).includes(needle),
+          (!needle || `${row.title} ${row.text}`.toLocaleLowerCase(locale()).includes(needle)),
       );
   });
   return (

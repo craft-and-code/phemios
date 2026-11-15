@@ -137,13 +137,19 @@ export function createM3UBrowser(scope: Accessor<M3UScope | undefined>, request:
     );
     return { ...file, source: input.source };
   }
+  const actions = createMemo(() => ({
+    scope: scope(),
+    page: currentPage()?.data,
+    selection: activeSelection(),
+  }));
   const captureRow = (input: M3UScope, row: M3URow) => {
-    const page = currentPage()?.data;
+    const held = actions();
     return () =>
       !disposed &&
-      input === scope() &&
-      page === currentPage()?.data &&
-      page?.items.includes(row) === true;
+      input === held.scope &&
+      held === actions() &&
+      held.page?.items.includes(row) === true &&
+      (!held.selection || held.selection.id === row.id);
   };
   const details = createDiagnosticRead(
     () => activeSelection() ?? false,
@@ -159,6 +165,14 @@ export function createM3UBrowser(scope: Accessor<M3UScope | undefined>, request:
     details.current()?.input === activeSelection() ? details.current() : undefined;
   return {
     page: () => currentPage()?.data,
+    recoveryOffset: () => {
+      const page = currentPage();
+      const data = page?.data,
+        offset = page?.input.offset ?? 0;
+      if (data && offset > 0 && offset >= data.total)
+        return Math.floor(Math.max(0, data.total - 1) / 50) * 50;
+      return undefined;
+    },
     artworkSupported: () => currentPage()?.artworkSupported,
     error: () => currentPage()?.error ?? "",
     loading: () => !disposed && !!scope() && pages.loading() && !currentPage()?.data,
@@ -171,11 +185,15 @@ export function createM3UBrowser(scope: Accessor<M3UScope | undefined>, request:
     },
     clearSelection: () => setSelection(undefined),
     selectedRow: () => currentPage()?.data?.items.find((row) => row.id === activeSelection()?.id),
+    actions,
     captureRow,
-    async readFile(input: M3UScope, row: M3URow) {
+    /** Native publication fetches the original itself. Web can reuse a confirmed preview. */
+    async fileForDownload(input: M3UScope, row: M3URow, native: boolean) {
       const current = captureRow(input, row);
       if (!current()) return undefined;
-      const file = await loadFile(input, row.id);
+      if (native) return { id: row.id, source: input.source };
+      const preview = currentDetail()?.file;
+      const file = preview?.id === row.id ? preview : await loadFile(input, row.id);
       return current() ? file : undefined;
     },
     detail: () => currentDetail()?.file,

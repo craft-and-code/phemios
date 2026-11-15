@@ -1,5 +1,6 @@
 import { batch, createEffect, createMemo, createSignal, on, onCleanup, untrack } from "solid-js";
 import { createDiagnosticRead } from "./diagnostic-read";
+import { sourceCapabilities } from "./album-visibility";
 import { searchQueue, type QueueCategory, type QueueSearchScope } from "./queue-search";
 /** Search owns a debounced scope independently of playback polling and admitted additions. */
 export function createQueueSearch(
@@ -64,7 +65,10 @@ export function createQueueSearch(
       query().trim() === term()
         ? scope()
         : false,
-    (input, admission) => searchQueue(input, request, admission.current),
+    (input, admission) =>
+      searchQueue(input, request, admission.current, async (source, owner) =>
+        (await sourceCapabilities(source, owner)).includes("album_picker_sort_v1"),
+      ),
   );
   return {
     query: () => (owner() === owners() ? query() : ""),

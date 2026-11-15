@@ -4,6 +4,8 @@ import { createMemo, createSignal, createEffect, onCleanup, type Accessor } from
 import { accountPreferenceOwner } from "./account-preferences";
 import { createPlaybackAlarms } from "./playback-alarms";
 import { readLibrarySelection } from "./selection-read";
+import { resolveAlarmQueue } from "./alarm-queue";
+import { afterAedeReadContention } from "./aede-read-contention";
 import type { AccountSession } from "./server";
 import type { SourceId } from "./sources";
 import type { Album } from "./types";
@@ -110,22 +112,37 @@ export function createAlarmPlayback(options: {
           // Keep OS cleanup under the same generation as the canonical selection read.
           if (item.os) await removeJob(held, item.id);
           if (!valid() || !admitted()) return;
-          const value = selection.radio
-            ? {
-                items: [
-                  {
-                    radio: selection.radio,
-                    reference: `radio:@phemios/${held.source}/${selection.radio.uuid}`,
-                  },
-                ],
-              }
-            : await readLibrarySelection(
-                selection,
-                owner,
-                options.albums(),
-                options.scannedAt(),
-                () => valid() && admitted(),
-              );
+          const stillCurrent = () => valid() && admitted();
+          const read = (row: QueueSearchItem) =>
+            readLibrarySelection(row, owner, options.albums(), options.scannedAt(), stillCurrent);
+          const value = selection.alarmQueue
+            ? await resolveAlarmQueue(
+                selection.alarmQueue,
+                held.source,
+                (reference) =>
+                  afterAedeReadContention(
+                    () =>
+                      read({
+                        key: reference,
+                        reference,
+                        title: "",
+                        detail: "",
+                        source: held.source,
+                      }),
+                    stillCurrent,
+                  ),
+                stillCurrent,
+              )
+            : selection.radio
+              ? {
+                  items: [
+                    {
+                      radio: selection.radio,
+                      reference: `radio:@phemios/${held.source}/${selection.radio.uuid}`,
+                    },
+                  ],
+                }
+              : await read(selection);
           resolved = value !== undefined && valid() && admitted();
           return resolved ? value : undefined;
         },
@@ -214,7 +231,9 @@ export function createAlarmPlayback(options: {
             alarms.report(
               country
                 ? t("Calendrier des jours fériés indisponible pour ce pays.")
-                : t("Calendrier indisponible. Choisissez votre pays dans Préférences → Lecture."),
+                : t(
+                    "Calendrier indisponible. Choisissez votre pays dans Préférences → Langue et région.",
+                  ),
             );
           return false;
         }

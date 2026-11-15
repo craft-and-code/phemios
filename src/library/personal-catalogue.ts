@@ -1,33 +1,10 @@
 import { createMemo, type Accessor } from "solid-js";
-import { t } from "../i18n";
-import { demandPage, type Kind } from "./catalogue-page";
+import type { Kind } from "./catalogue-page";
+import { readCatalogueReferences } from "./catalogue-references";
 import { createDiagnosticRead } from "./diagnostic-read";
-import { sourceCapabilities } from "./album-visibility";
 import type { PersonalKind } from "./personal-items";
-import type { AccountSession, Snapshot } from "./server";
 import type { PersonalSelectionSource } from "./personal-selection";
-import { engineReference, referenceSource, type SourceId } from "./sources";
-
-interface CatalogueScope {
-  source: SourceId;
-  owner: AccountSession;
-  snapshot: Snapshot;
-}
-
-const readReferences = <K extends Kind>(
-  kind: K,
-  scope: CatalogueScope,
-  references: readonly string[],
-) =>
-  demandPage(
-    kind,
-    scope.source,
-    scope.owner,
-    scope.snapshot,
-    { refs: JSON.stringify(references) },
-    0,
-    references.length,
-  );
+import { engineReference, referenceSource } from "./sources";
 
 /** Personal views retain their own matches instead of relying on the bounded browse cache. */
 export function createPersonalCatalogue(
@@ -81,44 +58,7 @@ export function createPersonalCatalogue(
         return held && keys ? { held, keys } : false;
       },
       async ({ held, keys }, admission) => {
-        const refs: string[] = JSON.parse(keys);
-        const batched = (await sourceCapabilities(held.source, held.owner)).includes(
-          "catalogue_reference_batches_v1",
-        );
-        const expected = new Set(refs);
-        const rows: Awaited<ReturnType<typeof demandPage<K>>>["items"] = [];
-        for (let offset = 0; offset < refs.length;) {
-          if (!admission.current()) return [];
-          // Bound both row count and encoded URL size. A single long path remains admissible.
-          let end = offset + 1;
-          let size = encodeURIComponent(JSON.stringify(refs[offset])).length;
-          while (batched && end < refs.length && end - offset < 50) {
-            const next = encodeURIComponent(JSON.stringify(refs[end])).length + 3;
-            if (size + next > 7000) break;
-            size += next;
-            end++;
-          }
-          const batch = refs.slice(offset, end);
-          const page = await readNext(async () => {
-            if (!admission.current()) return;
-            return batched
-              ? readReferences(kind, held, batch)
-              : demandPage(kind, held.source, held.owner, held.snapshot, { ref: batch[0]! }, 0, 1);
-          });
-          if (!page || !admission.current()) return [];
-          for (const row of page.items) {
-            const key = engineReference(row.reference, held.source);
-            if (
-              !expected.delete(key) ||
-              !batch.includes(key) ||
-              referenceSource(row.reference) !== held.source
-            )
-              throw new Error(t("Catalogue Aède invalide."));
-            rows.push(row);
-          }
-          offset = end;
-        }
-        return rows;
+        return readCatalogueReferences(kind, held, JSON.parse(keys), admission.current, readNext);
       },
     );
   }

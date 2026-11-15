@@ -1,10 +1,11 @@
+import { SystemStatusView } from "../components/SystemStatusView";
+import { readSupportLibrary, supportHostFacts, supportPlayback } from "../library/support-report";
 import { createResource } from "solid-js";
 import { DiagnosticControls } from "../components/DiagnosticControls";
 import { ApplicationStatusView } from "../components/ApplicationStatusView";
 import { RefreshButton } from "../components/RefreshButton";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { useLibrary } from "../library/context";
-import { readPlaybackConnection } from "../library/playback-diagnostic-connection";
 import { sourceLabel } from "../library/sources";
 import { createDiagnosticExport } from "../library/diagnostic-export";
 import { createDiagnosticStream } from "../library/diagnostic-stream";
@@ -15,6 +16,7 @@ import {
   diagnosticTail,
   getRuntimeInfo,
   requestAede,
+  supportHost,
 } from "../platform/desktop";
 import { copyText } from "../platform/clipboard";
 import { t } from "../i18n";
@@ -22,13 +24,23 @@ import { t } from "../i18n";
 export function ApplicationDiagnostic() {
   const library = useLibrary();
   const [runtime] = createResource(getRuntimeInfo);
+  const hostScope = {};
+  const hostAvailable = () =>
+    !runtime.error && runtime.latest?.capabilities?.includes("support_host_v1") === true;
+  const host = createDiagnosticRead(
+    () => (hostAvailable() ? hostScope : false),
+    async () => supportHostFacts(await supportHost()),
+  );
   const connection = createDiagnosticRead(
     () => {
       const owner = library.session();
-      return owner && !library.demo ? { owner, source: library.source() } : false;
+      const source = library.source();
+      return owner && !library.demo && library.parental.available(source)
+        ? { owner, source, policy: library.parental.viewScope() }
+        : false;
     },
     ({ owner, source }, admission) =>
-      readPlaybackConnection(owner, source, admission.current, requestAede),
+      readSupportLibrary(owner, source, admission.current, requestAede),
   );
   const [journal, { refetch }] = createResource(
     () => !runtime.error && runtime.latest?.capabilities?.includes("diagnostic_export") === true,
@@ -59,7 +71,7 @@ export function ApplicationDiagnostic() {
         runtimeError={String(runtime.error ?? "")}
         source={library.session() && !library.demo ? sourceLabel(library.source()) : undefined}
         role={library.session()?.account.role}
-        connection={connection.current()}
+        connection={connection.current()?.status}
         checking={connection.loading()}
         connectionError={connection.error()}
         lastSync={library.lastSynchronizedAt(library.source())}
@@ -70,9 +82,34 @@ export function ApplicationDiagnostic() {
             busy={connection.loading()}
             pending={connection.pending()}
             onCancel={connection.cancel}
-            onRefresh={connection.refetch}
+            onRefresh={() => {
+              void connection.refetch();
+              void host.refetch();
+            }}
           />
         }
+      />
+      <SystemStatusView
+        host={host.current()}
+        summary={connection.current()?.summary}
+        libraryChecking={connection.loading()}
+        database={
+          connection.current()?.database ?? (connection.error() ? "unavailable" : undefined)
+        }
+        analysis={connection.current()?.analysis}
+        storage={connection.current()?.status?.storage}
+        playback={supportPlayback(library.player.state(), library.player.policy())}
+        radio={library.radio.status()}
+        podcast={library.podcast.status()}
+        refreshing={host.loading() || connection.loading()}
+        canRefresh={hostAvailable() || (!!library.session() && !library.demo)}
+        pending={host.pending() || connection.pending()}
+        onCancel={() => {
+          host.cancel();
+          connection.cancel();
+        }}
+        hostError={host.error()}
+        onRefresh={() => Promise.all([host.refetch(), connection.refetch()])}
       />
       <DiagnosticControls
         available={journalInfo()?.available === true}

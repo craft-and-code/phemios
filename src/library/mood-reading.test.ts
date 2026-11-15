@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { readMoodReply } from "./mood-reading";
+import { readMoodPlayback, readMoodReply } from "./mood-reading";
 import { requestAede } from "../platform/desktop";
 vi.mock("../platform/desktop", () => ({ requestAede: vi.fn() }));
 afterEach(() => vi.resetAllMocks());
@@ -31,7 +31,7 @@ it("binds capability and private page requests to the captured owner", async () 
     .mockResolvedValueOnce({ capabilities: ["mood_rules", "mood_audio_features"] })
     .mockResolvedValueOnce({ moods: [], items: [], total: 0, offset: 50, scanned_at: 1 });
   const result = await readMoodReply(
-    { ...key, selected: "calm", offset: 50, expected: "revision" },
+    { ...key, session: { ...key.session }, selected: "calm", offset: 50, expected: "revision" },
     () => true,
   );
   expect(result?.page.offset).toBe(50);
@@ -51,4 +51,52 @@ it("does no request for a retired reader and reports malformed current pages", a
     .mockResolvedValueOnce({ capabilities: ["mood_rules"] })
     .mockResolvedValueOnce({});
   await expect(readMoodReply(key, () => true)).rejects.toThrow();
+});
+
+it("rejects a partial mood page instead of passing an incomplete selection to playback", async () => {
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({ capabilities: ["mood_rules"] })
+    .mockResolvedValueOnce({ moods: [], items: [], total: 1, offset: 0, scanned_at: 1 });
+  await expect(
+    readMoodReply({ ...key, session: { ...key.session }, selected: "calm" }, () => true),
+  ).rejects.toThrow(/invalides/);
+});
+
+it("reuses the capability answer for the same owner and source across mood pages", async () => {
+  const session = { ...key.session };
+  vi.mocked(requestAede).mockImplementation(async (path) =>
+    path.endsWith("/status")
+      ? { capabilities: ["mood_rules"] }
+      : { moods: [], items: [], total: 0, offset: 0, scanned_at: 1 },
+  );
+  await readMoodReply({ ...key, session }, () => true);
+  await readMoodReply({ ...key, session, selected: "calm" }, () => true);
+  expect(
+    vi.mocked(requestAede).mock.calls.filter(([path]) => path.endsWith("/status")),
+  ).toHaveLength(1);
+});
+
+it("refuses a mood whose second page repeats a track already delivered on the first page", async () => {
+  const item = (index: number) => ({
+    reference: `track:@phemios/server/${index}`,
+    title: `track ${index}`,
+    release: null,
+    number: 1,
+    album_total: 1,
+    reason: { tag: null, genre: "Rock" },
+  });
+  const page = { moods: [], offset: 0, scanned_at: 1, total: 201 };
+  const trackPage = { ...page, items: Array.from({ length: 200 }, (_, index) => item(index)) };
+  const selected = { ...key, selected: "calm", selection: page, audio: false };
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce(trackPage)
+    .mockResolvedValueOnce({ ...page, offset: 200, items: [item(4)] });
+  await expect(readMoodPlayback(selected, () => true)).rejects.toThrow(/Sélection modifiée/);
+
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce(trackPage)
+    .mockResolvedValueOnce({ ...page, offset: 200, items: [item(200)] });
+  const valid = await readMoodPlayback(selected, () => true);
+  expect(valid?.items).toHaveLength(201);
+  expect(valid?.items[200]).toEqual(item(200));
 });

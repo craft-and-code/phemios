@@ -11,6 +11,7 @@ import { createExportState } from "../library/export-state";
 import { saveLibraryM3U } from "../library/m3u-save";
 import { useLibrary } from "../library/context";
 import { downloadAede, isNative } from "../platform/desktop";
+import type { AccountSession } from "../library/server";
 export interface M3UFile {
   source?: SourceId;
   id: string;
@@ -21,9 +22,12 @@ export interface M3UFile {
 }
 /** Download exactly the M3U produced by Aède, retaining its server-side paths. */
 export type M3UDownloadFile = Omit<M3UFile, "content"> & { content?: string };
-export async function downloadM3U(file: M3UDownloadFile): Promise<string> {
-  if (isNative()) return downloadAede(file.id, file.source);
-  if (file.content === undefined) throw Error(t("Contenu M3U invalide."));
+export async function downloadM3U(
+  file: M3UDownloadFile | Pick<M3UDownloadFile, "id" | "source">,
+  owner?: AccountSession,
+): Promise<string> {
+  if (isNative()) return downloadAede(file.id, file.source, owner);
+  if (!("content" in file) || file.content === undefined) throw Error(t("Contenu M3U invalide."));
   const url = URL.createObjectURL(
     new Blob([file.content], { type: "audio/x-mpegurl;charset=utf-8" }),
   );
@@ -70,7 +74,7 @@ export function M3UExport(props: {
     const action = state.begin();
     if (!action) return false;
     try {
-      const path = await downloadM3U(value);
+      const path = await downloadM3U(value, action.scope.session);
       if (!action.current()) return false;
       action.feedback(t("M3U téléchargé : {0}", path));
       return true;

@@ -32,7 +32,7 @@ export const FixedWhileScrolling: Story = {
           ))}
         </div>
         <Pagination
-          total={args.total}
+          {...(args.total === undefined ? {} : { total: args.total })}
           offset={args.offset}
           size={args.size}
           count={args.size}
@@ -108,6 +108,8 @@ export const CompactControls: Story = {
       expect(rect.right).toBeLessThanOrEqual(bounds.right + 1);
     }
     expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth + 1);
+    const selectedSize = heading.querySelector<HTMLElement>("[role=combobox] > span")!;
+    expect(selectedSize.scrollWidth).toBeLessThanOrEqual(selectedSize.clientWidth + 1);
     const header = canvasElement.querySelector<HTMLElement>(".page-sticky-header")!;
     const results = canvasElement.querySelector<HTMLElement>(".tracks-results")!;
     expect(header.scrollHeight).toBeGreaterThan(header.clientHeight);

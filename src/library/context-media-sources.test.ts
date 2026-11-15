@@ -317,3 +317,350 @@ it("keeps startup covers when the managed-local engine restores at a different l
     stop();
   }
 });
+
+it("promotes only visible artist pictures before album thumbnails and reuses resident images", async () => {
+  const desktop = await import("../platform/desktop");
+  const bytes = new Uint8Array([137]).buffer;
+  const primary = "artist:@phemios/local/visible";
+  const offscreen = "artist:@phemios/local/offscreen";
+  const thumbnail = "release:@phemios/local/fixture";
+  const inFlight = "label:@phemios/local/fixture";
+  let finish!: (value: ArrayBuffer) => void;
+  const art = vi.spyOn(desktop, "artworkAede").mockImplementation((ref) =>
+    ref === inFlight
+      ? new Promise((resolve) => {
+          finish = resolve;
+        })
+      : Promise.resolve(bytes),
+  );
+  vi.stubGlobal(
+    "Image",
+    class {
+      src = "";
+    },
+  );
+  const artist = (reference: string) => ({
+    reference,
+    name: reference,
+    genre: "",
+    country: null,
+    biography: "",
+    media: { portrait: true, background: true },
+  });
+  vi.mocked(syncAede).mockResolvedValue({
+    ...snapshot("local"),
+    artists: [artist(offscreen), artist(primary)],
+    labels: [{ reference: inFlight, name: "Label", release_count: 0, releases: [], logo: true }],
+  });
+  const library = mountLibrary();
+  await library.enableLocal();
+  await settle();
+  expect(art.mock.calls).toEqual([[inFlight, "logo"]]);
+  const hide = library.prioritizeVisibleArtwork(offscreen, ["portrait", "background"]);
+  hide();
+  const stop = library.prioritizeVisibleArtwork(primary, ["background", "portrait"]);
+  finish(bytes);
+  await settle();
+  await settle();
+  expect(art.mock.calls).toEqual([
+    [inFlight, "logo"],
+    [primary, "background"],
+    [primary, "portrait"],
+    [thumbnail, "cover"],
+    [offscreen, "portrait"],
+    [offscreen, "background"],
+  ]);
+  const resident = library.image(primary, "background");
+  expect(resident).toBeTruthy();
+  stop();
+  library.prioritizeVisibleArtwork(primary, ["background", "portrait"])();
+  await library.warmImage(primary, "background");
+  expect(library.image(primary, "background")).toBe(resident);
+  expect(
+    art.mock.calls.filter(([ref, kind]) => ref === primary && kind === "background"),
+  ).toHaveLength(1);
+});
+
+it("counts an artist and album sharing the same cover as one background image", async () => {
+  const desktop = await import("../platform/desktop");
+  const art = vi.spyOn(desktop, "artworkAede").mockResolvedValue(new Uint8Array([137]).buffer);
+  vi.stubGlobal(
+    "Image",
+    class {
+      src = "";
+    },
+  );
+  const current = snapshot("local");
+  const cover = current.albums[0]!.reference;
+  vi.mocked(syncAede).mockResolvedValue({
+    ...current,
+    artists: [
+      {
+        reference: "artist:@phemios/local/fixture",
+        name: "Artist",
+        genre: "",
+        country: null,
+        biography: "",
+        cover_release: cover,
+      },
+    ],
+  });
+  const library = mountLibrary();
+  await library.enableLocal();
+  await settle();
+  expect(art.mock.calls).toEqual([[cover, "cover"]]);
+  expect(library.mediaProgress()).toEqual([1, 1]);
+});
+
+it("waits for the current image before dispatching work for a replacement catalogue page", async () => {
+  const desktop = await import("../platform/desktop");
+  const bytes = new Uint8Array([137]).buffer;
+  const old = "artist:@phemios/local/previous";
+  const visible = "artist:@phemios/local/replacement";
+  let finish!: (value: ArrayBuffer) => void;
+  const art = vi
+    .spyOn(desktop, "artworkAede")
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockResolvedValue(bytes);
+  vi.stubGlobal(
+    "Image",
+    class {
+      src = "";
+    },
+  );
+  const empty = {
+    ...snapshot("local"),
+    albums: [],
+    tracksOnDemand: true,
+    catalogueOnDemand: { revision: "2", artists: 2, albums: 0, labels: 0, tracks: 0 },
+  };
+  vi.mocked(syncAede).mockResolvedValue(empty);
+  const library = mountLibrary();
+  await library.enableLocal();
+  const held = library.publicSnapshot("local");
+  if (!held) throw Error("The indexed fixture did not load.");
+  const artist = (reference: string) => ({
+    reference,
+    name: reference,
+    genre: "",
+    country: null,
+    biography: "",
+    artwork: false,
+    media: { portrait: true, background: true, banner: false },
+  });
+  library.rememberCatalogue("local", held, "artists", [artist(old)]);
+  await settle();
+  expect(art.mock.calls).toEqual([[old, "portrait"]]);
+  library.rememberCatalogue("local", held, "artists", [artist(visible)]);
+  const stop = library.prioritizeVisibleArtwork(visible, ["portrait", "background"]);
+  await settle();
+  expect(art.mock.calls).toEqual([[old, "portrait"]]);
+  finish(bytes);
+  await settle();
+  await settle();
+  expect(art.mock.calls.slice(1, 3)).toEqual([
+    [visible, "portrait"],
+    [visible, "background"],
+  ]);
+  expect(art.mock.calls.filter(([ref, kind]) => ref === old && kind === "portrait")).toHaveLength(
+    1,
+  );
+  stop();
+});
+
+it("dispatches indexed artwork registered just after the previous queue completes", async () => {
+  const desktop = await import("../platform/desktop");
+  const bytes = new Uint8Array([137]).buffer;
+  const art = vi.spyOn(desktop, "artworkAede").mockResolvedValue(bytes);
+  vi.stubGlobal(
+    "Image",
+    class {
+      src = "";
+    },
+  );
+  vi.mocked(syncAede).mockResolvedValue(snapshot("local"));
+  const library = mountLibrary();
+  const label = "label:@phemios/local/after-queue";
+  let remove: (() => void) | undefined;
+  let registered = false;
+  const cleanup = createRoot((dispose) => {
+    createEffect(() => {
+      const [done, total] = library.mediaProgress();
+      if (registered || done === 0 || done !== total) return;
+      registered = true;
+      void Promise.resolve().then(
+        () => (remove = library.prioritizeVisibleArtwork(label, ["logo"])),
+      );
+    });
+    return dispose;
+  });
+  try {
+    await library.enableLocal();
+    await settle();
+    expect(art.mock.calls).toEqual([
+      [snapshot("local").albums[0]!.reference, "cover"],
+      [label, "logo"],
+    ]);
+    expect(library.image(label, "logo")).toBeTruthy();
+  } finally {
+    remove?.();
+    cleanup();
+  }
+});
+
+it("warms a visible Home cover outside the loaded page before background art", async () => {
+  const desktop = await import("../platform/desktop");
+  const bytes = new Uint8Array([137]).buffer;
+  const art = vi.spyOn(desktop, "artworkAede").mockResolvedValue(bytes);
+  vi.stubGlobal(
+    "Image",
+    class {
+      src = "";
+    },
+  );
+  vi.mocked(syncAede).mockResolvedValue(snapshot("local"));
+  const library = mountLibrary();
+  const release = library.waitForHomeArtwork();
+  await library.enableLocal();
+  await settle();
+  expect(art).not.toHaveBeenCalled();
+  const cover = "release:@phemios/local/home-off-page";
+  const remove = library.prioritizeHomeArtwork(cover, "cover");
+  release();
+  await settle();
+  expect(art.mock.calls).toEqual([
+    [cover, "cover"],
+    [snapshot("local").albums[0]!.reference, "cover"],
+  ]);
+  expect(library.image(cover, "cover")).toBeTruthy();
+  remove();
+  const removeAgain = library.prioritizeHomeArtwork(cover, "cover");
+  await settle();
+  expect(art.mock.calls.filter(([id]) => id === cover)).toHaveLength(1);
+  removeAgain();
+});
+
+it("loads visible Home artwork while background warming still waits for Home data", async () => {
+  const desktop = await import("../platform/desktop");
+  const art = vi.spyOn(desktop, "artworkAede").mockResolvedValue(new Uint8Array([137]).buffer);
+  vi.stubGlobal(
+    "Image",
+    class {
+      src = "";
+    },
+  );
+  vi.mocked(syncAede).mockResolvedValue(snapshot("local"));
+  const library = mountLibrary();
+  const release = library.waitForHomeArtwork();
+  await library.enableLocal();
+  await settle();
+  expect(art).not.toHaveBeenCalled();
+  const cover = "release:@phemios/local/home-off-page";
+  const remove = library.prioritizeHomeArtwork(cover, "cover");
+  await settle();
+  expect(art.mock.calls).toEqual([[cover, "cover"]]);
+  expect(library.image(cover, "cover")).toBeTruthy();
+  release();
+  await settle();
+  expect(art.mock.calls).toEqual([
+    [cover, "cover"],
+    [snapshot("local").albums[0]!.reference, "cover"],
+  ]);
+  remove();
+});
+
+it("reuses Home artwork outside SQLite pages until the catalogue version changes", async () => {
+  const desktop = await import("../platform/desktop");
+  const bytes = new Uint8Array([137]).buffer;
+  const art = vi.spyOn(desktop, "artworkAede").mockResolvedValue(bytes);
+  vi.stubGlobal(
+    "Image",
+    class {
+      src = "";
+    },
+  );
+  const indexed = (revision: string) => ({
+    ...snapshot("local"),
+    albums: [],
+    tracksOnDemand: true,
+    catalogueOnDemand: { revision, albums: 1, artists: 0, labels: 0, tracks: 1 },
+  });
+  vi.mocked(syncAede).mockResolvedValue(indexed("1"));
+  const library = mountLibrary();
+  await library.enableLocal();
+  const cover = "release:@phemios/local/home-off-page";
+  const remove = library.prioritizeHomeArtwork(cover, "cover");
+  await settle();
+  const image = library.image(cover, "cover");
+  expect(image).toBeTruthy();
+  expect(art).toHaveBeenCalledTimes(1);
+  await library.sync("local");
+  await settle();
+  expect(library.image(cover, "cover")).toBe(image);
+  expect(art).toHaveBeenCalledTimes(1);
+
+  vi.mocked(syncAede).mockResolvedValue(indexed("2"));
+  art.mockRejectedValueOnce(Error("Artwork removed"));
+  await library.sync("local");
+  await settle();
+  expect(library.image(cover, "cover")).toBeUndefined();
+  expect(art).toHaveBeenCalledTimes(2);
+  remove();
+});
+
+it("releases the initial artwork window when Home data is slow", async () => {
+  const desktop = await import("../platform/desktop");
+  const art = vi.spyOn(desktop, "artworkAede").mockResolvedValue(new Uint8Array([137]).buffer);
+  vi.stubGlobal(
+    "Image",
+    class {
+      src = "";
+    },
+  );
+  vi.mocked(syncAede).mockResolvedValue(snapshot("local"));
+  const library = mountLibrary();
+  library.waitForHomeArtwork();
+  await library.enableLocal();
+  await vi.advanceTimersByTimeAsync(1499);
+  expect(art).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(art).toHaveBeenCalledExactlyOnceWith(snapshot("local").albums[0]!.reference, "cover");
+});
+
+it("loads a visible indexed label logo absent from the snapshot and reuses the resident image", async () => {
+  const desktop = await import("../platform/desktop");
+  const logo = "label:@phemios/local/indexed";
+  const art = vi.spyOn(desktop, "artworkAede").mockResolvedValue(new Uint8Array([137]).buffer);
+  vi.stubGlobal(
+    "Image",
+    class {
+      src = "";
+    },
+  );
+  vi.mocked(syncAede).mockResolvedValue({
+    ...snapshot("local"),
+    artists: [],
+    albums: [],
+    tracksOnDemand: true,
+    catalogueOnDemand: { revision: "7", artists: 0, albums: 0, labels: 1, tracks: 0 },
+  });
+  const library = mountLibrary();
+  await library.enableLocal();
+  await settle();
+  expect(art).not.toHaveBeenCalled();
+  const hide = library.prioritizeVisibleArtwork(logo, ["logo"]);
+  await settle();
+  const cached = library.image(logo, "logo");
+  expect(cached).toBeTruthy();
+  hide();
+  const hideAgain = library.prioritizeVisibleArtwork(logo, ["logo"]);
+  await settle();
+  expect(library.image(logo, "logo")).toBe(cached);
+  expect(art.mock.calls).toEqual([[logo, "logo"]]);
+  hideAgain();
+});

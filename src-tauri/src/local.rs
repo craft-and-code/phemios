@@ -89,13 +89,23 @@ pub(crate) async fn local_stop(
 pub(crate) async fn local_pick_roots(
     version: u32,
     app: AppHandle,
+    expected_session: Option<String>,
     state: State<'_, Aede>,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     bridge(version)?;
     let engine = state.engine.clone();
+    let session = state.local.session.clone();
+    let generation = state.local.generation.clone();
+    let client = client(&state.local)?;
+    let ticket = expected_session.unwrap_or_else(|| {
+        generation
+            .load(std::sync::atomic::Ordering::SeqCst)
+            .to_string()
+    });
+    crate::sessions::with_current(&session, &generation, &ticket, &client, || Ok(()))?;
     blocking(move || {
         let Some(files) = app.dialog().file().blocking_pick_folders() else {
-            return Ok(());
+            return Ok(false);
         };
         let paths = files
             .into_iter()
@@ -104,10 +114,11 @@ pub(crate) async fn local_pick_roots(
                     .map_err(|_| "Dossier natif invalide.".to_owned())
             })
             .collect::<Result<Vec<_>, _>>()?;
-        engine
-            .lock()
-            .map_err(|_| "Moteur local occupé.")?
-            .add_roots(&paths)
+        // Match local_start's engine → account lock order and recheck after the OS picker.
+        let engine = engine.lock().map_err(|_| "Moteur local occupé.")?;
+        crate::sessions::with_current(&session, &generation, &ticket, &client, || {
+            engine.add_roots(&paths)
+        })
     })
     .await
 }

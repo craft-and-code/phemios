@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { retainedMoodPage, type MoodReply } from "./retained-mood-page";
+import { retainedMoodDirectory, retainedMoodPage, type MoodReply } from "./retained-mood-page";
 import type { AccountSession } from "./server";
 const owner = {} as AccountSession;
 const reply: MoodReply = {
@@ -35,4 +35,22 @@ it("rejects a former login generation even when the session object is reused", (
   const old = { ...reply, owner: {} };
   const resource = Object.assign(() => old, { latest: old });
   expect(retainedMoodPage(resource, { ...reply, owner: {} })).toBeUndefined();
+});
+
+it("retains the last confirmed directory when another page fails, only for its owner", () => {
+  const confirmed = { ...reply, owner: {} };
+  const failed = {
+    session: confirmed.session,
+    owner: confirmed.owner,
+    source: confirmed.source,
+    selected: confirmed.selected,
+    offset: 50,
+    audio: true,
+    extractable: true,
+    error: "busy",
+  };
+  expect(retainedMoodDirectory(confirmed, failed, confirmed)).toBe(confirmed);
+  expect(retainedMoodDirectory(confirmed, failed, { ...confirmed, owner: {} })).toBeUndefined();
+  const updated = { ...confirmed, offset: 50 };
+  expect(retainedMoodDirectory(confirmed, updated, confirmed)).toBe(updated);
 });

@@ -14,7 +14,12 @@ function hasControlCharacters(value: string): boolean {
   return false;
 }
 /** A completion answer is private, bounded and source-qualified; an absent answer is unknown. */
-export function parseAlbumListening(raw: unknown, source: SourceId, offset: number): ListeningPage {
+export function parseAlbumListening(
+  raw: unknown,
+  source: SourceId,
+  offset: number,
+  completedOnly = false,
+): ListeningPage {
   if (!raw || typeof raw !== "object") throw new Error(t("État d’écoute Aède invalide."));
   const page = raw as ListeningPage;
   if (
@@ -34,7 +39,7 @@ export function parseAlbumListening(raw: unknown, source: SourceId, offset: numb
         row.reference.length <= 8 ||
         hasControlCharacters(row.reference) ||
         referenceSource(row.reference) !== source ||
-        typeof row.completed !== "boolean",
+        (completedOnly ? row.completed !== true : typeof row.completed !== "boolean"),
     ) ||
     new Set(page.items.map((row) => row.reference)).size !== page.items.length
   )
@@ -58,6 +63,7 @@ export function createAlbumListening(options: {
   const [held, setHeld] = createSignal<{
     owners: ReturnType<typeof owners>;
     values: Map<string, boolean>;
+    completedOnly: ReadonlySet<SourceId>;
   }>();
   const checkpoint = createMemo(() => (owners().length ? options.checkpoint() : ""));
   createEffect(() => {
@@ -67,6 +73,7 @@ export function createAlbumListening(options: {
     () => (owners().length ? { owners: owners(), checkpoint: checkpoint() } : false),
     async (key, admission) => {
       const values = new Map<string, boolean>();
+      const completedOnly = new Set<SourceId>();
       const errors: string[] = [];
       let estimatedBytes = 0;
       for (const owner of key.owners) {
@@ -87,13 +94,18 @@ export function createAlbumListening(options: {
           if (!current()) return undefined;
           if (!Array.isArray(info.capabilities) || !info.capabilities.includes("album_listening"))
             throw new Error(t("Mettez à jour puis redémarrez Aède pour les états d’écoute."));
+          const sparse = info.capabilities.includes("album_listening_completed_v1");
           let total: number | undefined;
           const entries = new Map<string, boolean>();
           for (let offset = 0; total === undefined || offset < total; offset += 200) {
             const page = parseAlbumListening(
               await requestAede(
                 "/api/me/v1/album-listening",
-                { offset: String(offset), limit: "200" },
+                {
+                  offset: String(offset),
+                  limit: "200",
+                  ...(sparse ? { completed_only: "true" } : {}),
+                },
                 "GET",
                 null,
                 owner.source,
@@ -101,6 +113,7 @@ export function createAlbumListening(options: {
               ),
               owner.source,
               offset,
+              sparse,
             );
             if (!current()) return undefined;
             if (total !== undefined && page.total !== total)
@@ -115,6 +128,7 @@ export function createAlbumListening(options: {
             }
           }
           for (const [reference, completed] of entries) values.set(reference, completed);
+          if (sparse) completedOnly.add(owner.source);
         } catch (failure) {
           if (!current()) return undefined;
           estimatedBytes = sourceBytes;
@@ -123,16 +137,23 @@ export function createAlbumListening(options: {
           );
         }
       }
-      return { values, error: errors.join(" · ") };
+      return { values, completedOnly, error: errors.join(" · ") };
     },
   );
   createEffect(() => {
     const value = read.current();
-    if (value) setHeld({ owners: owners(), values: value.values });
+    if (value)
+      setHeld({ owners: owners(), values: value.values, completedOnly: value.completedOnly });
   });
   return {
-    completed: (reference: string) =>
-      held()?.owners === owners() ? held()?.values.get(reference) : undefined,
+    completed: (reference: string) => {
+      const current = held();
+      if (current?.owners !== owners()) return undefined;
+      return (
+        current.values.get(reference) ??
+        (current.completedOnly.has(referenceSource(reference)) ? false : undefined)
+      );
+    },
     error: () => read.current()?.error ?? read.error(),
   };
 }

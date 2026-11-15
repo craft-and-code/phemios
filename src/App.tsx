@@ -79,6 +79,8 @@ import { browseArtists, selectAlbumYear } from "./library/selection";
 import { catalogRails } from "./navigation/rails";
 import { filterArtists, filterAlbums } from "./library/filtering";
 import { distributions } from "./library/distribution";
+import { mergeTrackHistograms } from "./library/track-browsing";
+import type { TrackHistogram } from "./library/track-page";
 import { PodcastPlayerBar } from "./components/PodcastPlayerBar";
 import { SelectionCollection } from "./components/SelectionCollection";
 import { RadioPlayerBar } from "./components/RadioPlayerBar";
@@ -87,7 +89,7 @@ import { FilterBar } from "./components/FilterBar";
 import { Icon } from "./components/Icon";
 import { useLibrary } from "./library/context";
 import { SettingsPage } from "./views/SettingsPage";
-import { sourceLabel } from "./library/sources";
+import { sourceLabel, referenceSource } from "./library/sources";
 import { createScopedFilters } from "./navigation/scoped-filters";
 import { parseRoute, artistCatalog, navigationLabel, type Route } from "./navigation/routes";
 import { getRuntimeInfo } from "./platform/desktop";
@@ -99,19 +101,20 @@ import { TrackPage } from "./views/TrackPage";
 import { TagsPage } from "./views/TagsPage";
 import { AlbumPage } from "./views/AlbumPage";
 import { WorkspacePage } from "./views/WorkspacePage";
+import { createPlaybackArtwork, playbackDisplay } from "./library/playback-display";
 
 /** Shared shell; the explicit Web demo has a separate synthetic authority and no real server session. */
-export function App() {
+export function App(props: { onStartupReady?: (() => void) | undefined } = {}) {
   onCleanup(listenDiagnosticFaults());
   return (
     <ViewSessionProvider>
-      <AppContent />
+      <AppContent onStartupReady={props.onStartupReady} />
     </ViewSessionProvider>
   );
 }
 
 /** Navigation may remount pages without recreating their presentation memory. */
-function AppContent() {
+function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   const library = useLibrary();
   const browsing = createToolPreferences();
   const menu = createMenuPreferences();
@@ -133,21 +136,23 @@ function AppContent() {
     })),
   );
   const principalArtists = createMemo(() => browseArtists(library.artists(), library.albums()));
-  const collectionDirectory = createCollectionMenuChoices(() => {
-    const session = library.session();
-    return session ? { session, source: library.source() } : false;
-  });
-  createEffect(() => {
-    const rows = collectionDirectory.rows();
-    if (
-      !collectionDirectory.identity() ||
-      collectionDirectory.loading() ||
-      collectionDirectory.error()
-    )
-      return;
-    const current = menu.value(),
-      next = reconcileCollectionMenus(current, rows);
-    if (next !== current) menu.update(next);
+  const catalogueCounts = createMemo(() => {
+    const indexed = (["local", "server"] as const).flatMap((source) => {
+      const counts = library.publicSnapshot(source)?.catalogueOnDemand;
+      return counts ? [{ source, counts }] : [];
+    });
+    const cached = (reference: string) =>
+      !indexed.some((row) => referenceSource(reference) === row.source);
+    return {
+      indexed: indexed.length > 0,
+      artists: indexed.length
+        ? indexed.reduce((total, row) => total + row.counts.artists, 0) +
+          library.artists().filter((artist) => cached(artist.reference)).length
+        : principalArtists().length,
+      albums:
+        indexed.reduce((total, row) => total + row.counts.albums, 0) +
+        library.albums().filter((album) => cached(album.reference)).length,
+    };
   });
   const yearDomain = createMemo(() => {
     const values = [...(library.snapshot()?.albums ?? (library.demo ? library.albums() : []))];
@@ -189,6 +194,32 @@ function AppContent() {
       ),
     filterOwner,
   );
+  const [collectionSettingsOpen, setCollectionSettingsOpen] = createSignal(false);
+  const collectionsNeeded = createMemo(
+    () =>
+      !!navigation.collectionMenu() ||
+      collectionSettingsOpen() ||
+      menu.value().order.some(isCollectionMenuId),
+  );
+  const collectionDirectory = createCollectionMenuChoices(() => {
+    const session = library.session();
+    return session ? { session, source: library.source() } : false;
+  }, collectionsNeeded);
+  function setCollectionSettingsActive(active: boolean) {
+    if (active && collectionsNeeded()) collectionDirectory.refresh();
+    setCollectionSettingsOpen(active);
+  }
+  createEffect(() => {
+    if (
+      !collectionDirectory.identity() ||
+      collectionDirectory.loading() ||
+      collectionDirectory.error()
+    )
+      return;
+    const current = menu.value(),
+      next = reconcileCollectionMenus(current, collectionDirectory.rows());
+    if (next !== current) menu.update(next);
+  });
   const [globalQuery, setGlobalQuery] = createSignal("");
   createEffect(on(filterOwner, () => setGlobalQuery(""), { defer: true }));
   const [sidebar, setSidebar] = createSignal(true);
@@ -240,6 +271,7 @@ function AppContent() {
   const setCompact = (value: boolean) => presentation.select(value ? "list" : "grid");
   const current = navigation.route,
     section = navigation.section;
+  const [homeReady, setHomeReady] = createSignal(false);
   createEffect(() => {
     const route = current();
     if (route.kind === "section" && route.section === "search") setGlobalQuery(route.query ?? "");
@@ -257,11 +289,13 @@ function AppContent() {
     );
   const hasCatalogue = () => library.artists().length > 0 || pagedCatalog();
   const [demandCount, setDemandCount] = createSignal<number>();
+  const [demandHistogram, setDemandHistogram] = createSignal<TrackHistogram>();
   const collectionTarget = createMemo(() => {
     const route = current();
     return route.kind === "section" && route.collectionMenu
       ? {
           error: collectionDirectory.error(),
+          resolving: collectionDirectory.loading(),
           id: menu.value().collectionIds?.[route.collectionMenu],
           name: collectionMenuName(menu.value(), route.collectionMenu),
           label: menuLabel(route.collectionMenu, menu.value()),
@@ -270,24 +304,44 @@ function AppContent() {
   });
   const collectionRead = createCollectionAlbums(() => {
     const target = collectionTarget(),
-      session = library.session();
+      session = library.session(),
+      source = library.source(),
+      snapshot = library.publicSnapshot(source);
     return target?.id &&
       target.name &&
-      !target.error &&
       session &&
       parentalRouteAllowed(current(), library.parental.available)
       ? {
           id: target.id,
           name: target.name,
           session,
-          source: library.source(),
-          albums: library.albums(),
+          source,
+          albums: snapshot?.catalogueOnDemand ? [] : library.albums(),
+          snapshot,
+          policy: library.parental.viewScope(),
         }
       : false;
   });
   const catalogAlbums = () =>
     collectionTarget() ? (collectionRead.current() ?? []) : library.albums();
   const browseAlbums = createMemo(() => catalogAlbumsForView(catalogAlbums(), catalogSection()));
+  const catalogueHistogram = createMemo(() => {
+    const value = filters();
+    if (value.mode === "none") return { years: [], alphabet: [] };
+    const artistView = current().kind === "section" && artistCatalog(catalogSection());
+    const indexed = pagedCatalog();
+    const cached = (row: { reference: string }) =>
+      !indexed || !library.publicSnapshot(referenceSource(row.reference))?.catalogueOnDemand;
+    const local = distributions(
+      (artistView ? principalArtists() : library.artists()).filter(cached),
+      browseAlbums().filter(cached),
+      value,
+      artistView,
+      value.recentOnly ? recentNow() : 0,
+    );
+    const remote = indexed ? demandHistogram() : undefined;
+    return remote ? mergeTrackHistograms([local, remote]) : indexed ? undefined : local;
+  });
   const albumCatalog: AlbumCatalogControls = {
     get filters() {
       return filters();
@@ -310,6 +364,7 @@ function AppContent() {
     },
     coverPosition,
     onDemandCount: setDemandCount,
+    onDemandHistogram: setDemandHistogram,
   };
   const footer = createMemo(() =>
     footerTransport({
@@ -319,6 +374,24 @@ function AppContent() {
       radio: !!library.radio.station(),
     }),
   );
+  const player = library.player;
+  const playingAlbum = createMemo(() =>
+    footer() === "catalog"
+      ? playbackDisplay(player.current(), player.state(), player.queue())?.album
+      : undefined,
+  );
+  const playbackArtworkPending = createPlaybackArtwork(library, playingAlbum);
+  createEffect(() => {
+    const ready = props.onStartupReady;
+    if (!ready) return;
+    if (
+      current().kind === "section" &&
+      section() === "home" &&
+      (!homeReady() || playbackArtworkPending())
+    )
+      return;
+    ready();
+  });
   const relationsRoute: Route = { kind: "section", section: "relations" };
   const relationReference = () => {
     const route = current();
@@ -363,7 +436,6 @@ function AppContent() {
           demandAlbum.current())
       : undefined;
   });
-  createDemandEntity("artists", () => selectedAlbum()?.artist ?? undefined);
   createEffect(() => {
     library.player.setTarget(
       selectedAlbum()?.reference ??
@@ -380,6 +452,7 @@ function AppContent() {
     );
     onCleanup(() => window.clearInterval(recentClock));
     function key(event: KeyboardEvent) {
+      if (event.defaultPrevented || props.onStartupReady) return;
       const action = shortcutForTarget(
         event,
         shortcuts.value(),
@@ -545,8 +618,9 @@ function AppContent() {
                   ? t("Bibliothèque Aède")
                   : t("Cache local · hors ligne")}
             <small>
-              {principalArtists().length} {t("artistes d’album ·")}{" "}
-              <AlbumCount value={library.albums().length} />
+              {catalogueCounts().artists}{" "}
+              {t(catalogueCounts().indexed ? "artistes ·" : "artistes d’album ·")}{" "}
+              <AlbumCount value={catalogueCounts().albums} />
             </small>
             <Show when={library.mediaProgress()[1]}>
               <small>
@@ -602,7 +676,7 @@ function AppContent() {
             <FilterBar
               resultCount={
                 pagedCatalog()
-                  ? (demandCount() ?? 0)
+                  ? demandCount()
                   : artistCatalog(catalogSection())
                     ? filterArtists(principalArtists(), library.albums(), filters()).length
                     : filterAlbums(
@@ -615,20 +689,8 @@ function AppContent() {
               value={filters()}
               setValue={setFilters}
               yearDomain={scopedFilters.yearDomain()}
-              hasUnknownYear={browseAlbums().some((album) => album.year === null)}
-              histogram={
-                pagedCatalog()
-                  ? { years: [], alphabet: [] }
-                  : distributions(
-                      current().kind === "section" && artistCatalog(catalogSection())
-                        ? principalArtists()
-                        : library.artists(),
-                      browseAlbums(),
-                      filters(),
-                      current().kind === "section" && artistCatalog(catalogSection()),
-                      filters().recentOnly ? recentNow() : 0,
-                    )
-              }
+              hasUnknownYear={pagedCatalog() || browseAlbums().some((album) => album.year === null)}
+              histogram={catalogueHistogram()}
               countLabel={
                 current().kind === "section" && artistCatalog(catalogSection())
                   ? t("artistes")
@@ -638,8 +700,9 @@ function AppContent() {
           </Show>
           <Show
             when={
-              (hasFilters() || backLink() || biographyReturn()) &&
-              (hasCatalogue() || !!collectionTarget() || relationsDetail())
+              backLink() ||
+              biographyReturn() ||
+              (hasFilters() && (hasCatalogue() || collectionTarget()))
             }
           >
             <div class="catalog-tools">
@@ -886,6 +949,9 @@ function AppContent() {
                                     albumCatalog={albumCatalog}
                                     compact={compact()}
                                     onHomeGenre={(genre) => browseGenres([genre])}
+                                    onHomeReady={
+                                      props.onStartupReady ? () => setHomeReady(true) : undefined
+                                    }
                                     section={section()}
                                     query={
                                       route.kind === "section" && route.collectionMenu
@@ -916,6 +982,7 @@ function AppContent() {
                             <SettingsPage
                               menu={menu}
                               collectionChoices={collectionDirectory}
+                              onNavigationActive={setCollectionSettingsActive}
                               tab={
                                 route.kind === "section" ? (route.tab ?? "libraries") : "libraries"
                               }
@@ -950,6 +1017,7 @@ function AppContent() {
                       fallback={
                         <LibraryPage
                           onDemandCount={setDemandCount}
+                          onDemandHistogram={setDemandHistogram}
                           artistView={browsing.value().artistView}
                           now={filters().recentOnly ? recentNow() : 0}
                           compact={compact()}

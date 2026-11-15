@@ -29,6 +29,7 @@ function storage() {
 
 it("keeps the manual country on the device and resolves coordinates against local borders", async () => {
   storage();
+  vi.stubGlobal("navigator", { languages: ["fr"], language: "fr" });
   saveHolidayCountry("BE");
   expect(holidayCountry()).toBe("BE");
   expect(calendarHolidayCountry()).toBe("BE");
@@ -115,4 +116,23 @@ it("shows both names when French public holidays fall on the same day", async ()
     "Fête du Travail · Ascension",
     "Labour Day · Ascension Day",
   ]);
+});
+
+it("shows the device region's calendar without geolocation and respects explicit choices", async () => {
+  const values = storage();
+  vi.stubGlobal("navigator", { languages: ["fr", "fr-Latn-FR"], language: "fr" });
+  expect(calendarHolidayCountry()).toBe("FR");
+  expect((await loadPublicHolidays(calendarHolidayCountry(), 2026)).get("2026-11-11")?.[0]).toBe(
+    "Armistice 1918",
+  );
+  values.set("phemios.holiday-detected-country", "BE");
+  expect(calendarHolidayCountry()).toBe("BE");
+  saveHolidayCountry("CA");
+  expect(calendarHolidayCountry()).toBe("CA");
+});
+
+it("does not infer a country from a language without a region", () => {
+  storage();
+  vi.stubGlobal("navigator", { languages: ["fr", "en", "es-419"], language: "fr" });
+  expect(calendarHolidayCountry()).toBe("");
 });

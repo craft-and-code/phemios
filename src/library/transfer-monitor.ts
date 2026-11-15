@@ -11,7 +11,7 @@ export function createTransferMonitor(
 ) {
   const [status, setStatus] = createSignal<TransferStatus>({ phase: "idle", running: false });
   let disposed = false,
-    polling = false,
+    polling: Promise<void> | undefined,
     generation = 0;
   createEffect(
     on(scope, () => {
@@ -28,18 +28,20 @@ export function createTransferMonitor(
       epoch = generation;
     return () => !disposed && held === scope() && epoch === generation;
   }
-  async function poll() {
+  function poll() {
     if (disposed || polling || !native()) return;
     const current = capture();
-    polling = true;
-    try {
-      const next = await read();
-      if (current()) setStatus(next);
-    } catch (failure) {
-      if (current()) error(failure);
-    } finally {
-      polling = false;
-    }
+    polling = (async () => {
+      try {
+        const next = await read();
+        if (current()) setStatus(next);
+      } catch (failure) {
+        if (current()) error(failure);
+      }
+    })().finally(() => {
+      polling = undefined;
+    });
+    return polling;
   }
   /** Retire acknowledgements and diagnostics, not an already accepted native transfer. */
   async function command(work: () => Promise<unknown>, accepted?: () => void) {
@@ -49,6 +51,8 @@ export function createTransferMonitor(
       await work();
       if (!current()) return;
       accepted?.();
+      // A poll sent before acknowledgement cannot confirm the new native lock.
+      if (polling) await polling;
       if (current()) await poll();
     } catch (failure) {
       if (current()) error(failure);

@@ -91,13 +91,15 @@ export function createSavedSettings(
     loading = false,
     edited = new Map<string, unknown>(),
     failed = new Map<string, string>(),
-    queue: Promise<void> = Promise.resolve();
+    queue: Promise<void> = Promise.resolve(),
+    pendingAppearance: { value: unknown } | undefined;
   createEffect(
     on([session, source], ([identity, origin]) => {
       // Settings listeners read playback/UI signals; only identity changes may rehydrate the profile.
       const epoch = ++generation;
       // Retired patches retain their own guards but must not delay this profile's first write.
       queue = Promise.resolve();
+      pendingAppearance = undefined;
       loaded = false;
       setReady(false);
       loading = !!identity;
@@ -191,8 +193,18 @@ export function createSavedSettings(
     origin: SourceId,
     epoch: number,
   ) {
+    // A colour picker can emit many complete palettes while one save is in flight.
+    // Keep its latest waiting palette without delaying or changing other settings.
+    const appearance = key === "phemios.appearance" ? { value } : undefined;
+    if (appearance && pendingAppearance) {
+      pendingAppearance.value = value;
+      return queue;
+    }
+    if (appearance) pendingAppearance = appearance;
     queue = queue.then(async () => {
       if (epoch !== generation || identity !== session()) return;
+      if (appearance) pendingAppearance = undefined;
+      const payload = appearance ? appearance.value : value;
       setStatus(t("Enregistrement…"));
       try {
         // This endpoint has no revision conflict: its fixed 409 text means refusal before writing.
@@ -204,7 +216,7 @@ export function createSavedSettings(
               "/api/me/v1/preferences",
               {},
               "PATCH",
-              { values: { [key]: value } },
+              { values: { [key]: payload } },
               origin,
               identity,
             );

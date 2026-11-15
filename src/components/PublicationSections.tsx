@@ -1,12 +1,17 @@
 import { For, Show, type JSX } from "solid-js";
 import type { Album } from "../library/types";
 import type { MissingAlbum } from "../library/missing";
-import { releaseCategories, releaseCategoryLabel } from "../library/release-types";
+import {
+  releaseCategories,
+  releaseCategoryLabel,
+  type ReleaseCategory,
+} from "../library/release-types";
 import { t } from "../i18n";
 /** Group only Aède's existing categories; missing claims keep their own separate scope. */
 export function PublicationSections(props: {
   grouped: boolean;
   albums: readonly Album[];
+  totals?: Partial<Record<ReleaseCategory, number>> | undefined;
   missing?: readonly MissingAlbum[];
   children: (albums: readonly Album[], missing: readonly MissingAlbum[]) => JSX.Element;
 }) {
@@ -24,7 +29,7 @@ export function PublicationSections(props: {
           <section class="publication-section" aria-label={releaseCategoryLabel(group.category)}>
             <h3>
               {releaseCategoryLabel(group.category)}{" "}
-              <small class="muted">{group.albums.length}</small>
+              <small class="muted">{props.totals?.[group.category] ?? group.albums.length}</small>
             </h3>
             {props.children(group.albums, [])}
           </section>

@@ -20,7 +20,7 @@ import { createAccountSavedArticles } from "../encyclopedia/account-saved";
 import { articleRetained } from "../encyclopedia/saved";
 import { BiographyMore } from "../components/BiographyMore";
 import type { BiographyNavigation } from "../library/biography-navigation";
-import { createBiographyLinker } from "../library/biography-catalog";
+
 import { ArtistBiography } from "../components/ArtistBiography";
 import { createBiographyReading } from "../library/biography-reading-state";
 import {
@@ -32,8 +32,10 @@ import {
   hasWebServices,
   requestAede,
 } from "../platform/desktop";
+import { PageLoader } from "../components/PageLoader";
 import { Feedback } from "../components/Feedback";
 import { AlbumCount } from "../components/AlbumCount";
+import { createArtistDiscographyRead } from "../library/artist-discography-read";
 import { artistDiscography } from "../library/artist-catalogue";
 import { createToolPreferences } from "../library/tool-preferences";
 import { BiographyText } from "../components/BiographyText";
@@ -45,7 +47,16 @@ import { ArtistDisplayNames } from "../components/ArtistDisplayNames";
 import { ArtistMetadataSection } from "../components/ArtistMetadataSection";
 import { CatalogueProvenance } from "../components/CatalogueEvidence";
 import { ContributorPortrait } from "./ContributorPortrait";
-import { createMemo, createEffect, createSignal, on, onCleanup, For, Show } from "solid-js";
+import {
+  createMemo,
+  createEffect,
+  createSignal,
+  on,
+  onCleanup,
+  untrack,
+  For,
+  Show,
+} from "solid-js";
 import { PlayingBars } from "../components/PlayingBars";
 import { AlbumGrid } from "../components/AlbumGrid";
 import { useLibrary } from "../library/context";
@@ -108,7 +119,6 @@ export function ArtistPage(props: {
         .filter((url): url is string => !!url),
     ),
   ]);
-  const linker = createBiographyLinker(() => props.artist.reference);
   const preferences = createToolPreferences();
   const grouped = () => preferences.value().artistPublicationView === "sections";
   const [releaseCategory, setReleaseCategory] = createSignal<ReleaseCategory>();
@@ -121,6 +131,12 @@ export function ArtistPage(props: {
     library.demo && props.artist.artwork
       ? bundledAsset("demo/landscape.svg")
       : library.image(props.artist.reference, "background");
+  createEffect(() => {
+    const { reference, media } = props.artist;
+    if (library.demo || !library.sessionFor(reference) || biography.reading()) return;
+    const kinds = (["banner", "background"] as const).filter((kind) => media?.[kind]);
+    if (kinds.length) onCleanup(untrack(() => library.prioritizeVisibleArtwork(reference, kinds)));
+  });
   const galleryImages = createMemo(() => {
     const ref = props.artist.reference;
     const images = [
@@ -152,24 +168,85 @@ export function ArtistPage(props: {
       return galleryImages();
     },
   });
-  const deferred = createDemandCatalogue("albums", () => ({
-    source: referenceSource(props.artist.reference),
-    query: { artist: props.artist.reference },
-  }));
-  const catalogue = createMemo(() =>
-    artistDiscography(
-      props.artist,
-      deferred.active() ? (deferred.current()?.items ?? []) : library.albums(),
+  const selectedCategory = () => (grouped() ? undefined : releaseCategory());
+  const discography = createArtistDiscographyRead(
+    () => props.artist.reference,
+    selectedCategory,
+    () => setReleaseCategory(undefined),
+  );
+  const deferred = createDemandCatalogue("albums", () =>
+    discography.unsupported()
+      ? {
+          source: referenceSource(props.artist.reference),
+          query: { artist: props.artist.reference },
+        }
+      : false,
+  );
+  const catalogue = createMemo(() => {
+    const summary = discography.summary();
+    const artist = summary
+      ? { ...props.artist, principalReleaseCount: summary.principal ? 1 : 0 }
+      : props.artist;
+    return artistDiscography(
+      artist,
+      discography.active()
+        ? [...(discography.selected()?.items ?? []), ...(discography.contributions()?.items ?? [])]
+        : deferred.active()
+          ? (deferred.current()?.items ?? [])
+          : library.albums(),
       library.missing.rows(),
       preferences.value().showMissingAlbums,
-      grouped() ? undefined : releaseCategory(),
-    ),
-  );
+      selectedCategory(),
+    );
+  });
   const albums = () => catalogue().featured;
   createEffect(() => {
-    if (!grouped() && releaseCategory() && albums().length && !catalogue().selected.length)
+    const category = selectedCategory();
+    if (
+      category &&
+      !discography.indexed() &&
+      !albums().some((album) => (album.releaseCategory ?? "unknown") === category)
+    )
       setReleaseCategory(undefined);
   });
+  const counts = () => discography.summary()?.counts;
+  const showCategories = () =>
+    !grouped() &&
+    !deferred.active() &&
+    (counts() !== undefined ||
+      (!discography.indexed() && !discography.active() && albums().length > 0));
+  const publicationFilter = () => (
+    <Show when={showCategories()}>
+      <ReleaseTypeFilter
+        albums={albums()}
+        totals={counts()}
+        value={releaseCategory()}
+        onChange={setReleaseCategory}
+      />
+    </Show>
+  );
+  const selectedTotal = () => {
+    const categories = counts();
+    if (!categories) return;
+    const selected = selectedCategory();
+    return selected
+      ? (categories[selected] ?? 0)
+      : Object.values(categories).reduce((total, count) => total + count, 0);
+  };
+  const hasPrimaryPages = () =>
+    discography.offset() > 0 || (selectedTotal() ?? 0) > CATALOGUE_PAGE_SIZE;
+  const primaryPager = () => (
+    <Show when={hasPrimaryPages()}>
+      <Pagination
+        offset={discography.offset()}
+        size={CATALOGUE_PAGE_SIZE}
+        total={selectedTotal() ?? 0}
+        count={discography.selected()?.items.length ?? 0}
+        busy={discography.loading()}
+        onOffset={discography.setOffset}
+      />
+    </Show>
+  );
   createEffect(
     on(
       () => props.artist.reference,
@@ -199,10 +276,7 @@ export function ArtistPage(props: {
                   {(genre, index) => (
                     <>
                       <Show when={index()}> · </Show>
-                      <button
-                        class="metadata-link"
-                        onClick={() => props.onGenres(props.artist.genres ?? [props.artist.genre])}
-                      >
+                      <button class="metadata-link" onClick={() => props.onGenres([genre])}>
                         {genre}
                       </button>
                     </>
@@ -255,7 +329,6 @@ export function ArtistPage(props: {
                     <p>
                       <BiographyText
                         onYear={props.onYear}
-                        linker={linker()}
                         onGenre={(genre) => props.onGenres([genre])}
                         reference={props.artist.reference}
                         text={props.artist.biography ?? ""}
@@ -311,25 +384,37 @@ export function ArtistPage(props: {
                   bars={<PlayingBars reference={library.player.current()?.reference ?? ""} />}
                 />
               </Show>
-              <Show when={!catalogue().credited && (albums().length || catalogue().showMissing)}>
+              <Show
+                when={
+                  discography.pendingCapability() ||
+                  (discography.loading() && !discography.selected()) ||
+                  (deferred.active() && !deferred.current() && !deferred.error())
+                }
+              >
+                <PageLoader inline />
+              </Show>
+              <Show
+                when={
+                  !catalogue().credited &&
+                  (albums().length ||
+                    catalogue().showMissing ||
+                    Object.keys(counts() ?? {}).length > 0)
+                }
+              >
                 <div class="section-heading">
                   <h2>{t("Discographie")}</h2>
                   <span role="status">
-                    <AlbumCount value={catalogue().selected.length} /> {t("dans la sélection")}
+                    <AlbumCount value={selectedTotal() ?? catalogue().selected.length} />{" "}
+                    {t("dans la sélection")}
                   </span>
                 </div>
-                <Show when={!grouped()}>
-                  <ReleaseTypeFilter
-                    albums={albums()}
-                    value={releaseCategory()}
-                    onChange={setReleaseCategory}
-                  />
-                </Show>
+                {publicationFilter()}
                 <Show when={catalogue().editions.length || catalogue().missing.length}>
                   <PublicationSections
                     grouped={grouped()}
                     albums={catalogue().editions}
                     missing={catalogue().missing}
+                    totals={counts()}
                   >
                     {(rows, missing) => (
                       <AlbumGrid
@@ -337,6 +422,7 @@ export function ArtistPage(props: {
                         albums={rows}
                         missing={missing}
                         chronological
+                        visibleArtwork
                       />
                     )}
                   </PublicationSections>
@@ -344,15 +430,24 @@ export function ArtistPage(props: {
                 <Show when={catalogue().showMissing}>
                   <MissingAlbumsStatus artist={props.artist.reference} />
                 </Show>
+                {primaryPager()}
               </Show>
-              <Show when={albums().some((album) => album.releaseCategory === undefined)}>
+              <Show
+                when={
+                  deferred.active() || albums().some((album) => album.releaseCategory === undefined)
+                }
+              >
                 <p class="notice">
                   {t(
                     "Mettez à jour et redémarrez Aède, puis synchronisez Phémios pour afficher les types de publication.",
                   )}
                 </p>
               </Show>
-              <Feedback error persistent message={deferred.current()?.error || deferred.error()} />
+              <Feedback
+                error
+                persistent
+                message={discography.error() || deferred.current()?.error || deferred.error()}
+              />
               <Show when={deferred.active() && (deferred.offset() || deferred.current()?.more)}>
                 <Pagination
                   offset={deferred.offset()}
@@ -374,21 +469,19 @@ export function ArtistPage(props: {
                 )}
                 compilations={catalogue().compilations}
                 artists={library.artists()}
-                filters={
-                  catalogue().credited &&
-                  albums().length > 0 && (
-                    <Show when={!grouped()}>
-                      <ReleaseTypeFilter
-                        albums={albums()}
-                        value={releaseCategory()}
-                        onChange={setReleaseCategory}
-                      />
-                    </Show>
-                  )
+                filters={catalogue().credited && showCategories() ? publicationFilter() : undefined}
+                participationPagination={
+                  catalogue().credited && hasPrimaryPages() ? primaryPager() : undefined
                 }
+                participationTotal={catalogue().credited ? selectedTotal() : undefined}
+                concertTotal={counts()?.live}
               >
                 {(rows, heading, details) => (
-                  <PublicationSections grouped={grouped() && !!heading} albums={rows}>
+                  <PublicationSections
+                    grouped={grouped() && !!heading}
+                    albums={rows}
+                    totals={catalogue().credited ? counts() : undefined}
+                  >
                     {(editions) => (
                       <AlbumGrid
                         compact={props.compact}
@@ -396,11 +489,27 @@ export function ArtistPage(props: {
                         heading={heading}
                         details={details}
                         chronological
+                        visibleArtwork
                       />
                     )}
                   </PublicationSections>
                 )}
               </ArtistContributions>
+              <Show
+                when={
+                  discography.contributionOffset() > 0 ||
+                  (discography.contributions()?.total ?? 0) > CATALOGUE_PAGE_SIZE
+                }
+              >
+                <Pagination
+                  offset={discography.contributions()?.offset ?? discography.contributionOffset()}
+                  size={CATALOGUE_PAGE_SIZE}
+                  total={discography.contributions()?.total ?? 0}
+                  count={discography.contributions()?.items.length ?? 0}
+                  busy={discography.loading()}
+                  onOffset={discography.setContributionOffset}
+                />
+              </Show>
               <Show when={props.artist.relations?.length}>
                 <section class="artist-collaborations">
                   <h2>{t("Collaborations")}</h2>
@@ -465,6 +574,7 @@ export function ArtistPage(props: {
         return (
           <ArtistBiography
             article={article()}
+            reference={props.artist.reference}
             onSave={(row) => {
               void saved.save(row);
             }}
@@ -478,12 +588,12 @@ export function ArtistPage(props: {
             }
             saveError={saved.error()}
             onDownload={hasWebServices() ? downloadEncyclopedia : undefined}
-            renderText={(text) => (
+            renderText={(text, linker) => (
               <BiographyText
                 onYear={props.onYear}
                 reference={props.artist.reference}
                 text={text}
-                linker={linker()}
+                linker={linker}
                 onGenre={(genre) => props.onGenres([genre])}
               />
             )}

@@ -1,3 +1,4 @@
+import { CatalogueArtwork } from "./CatalogueArtwork";
 import { StationLogo } from "./StationLogo";
 import { loadRadioLogo } from "../radio/logo-provider";
 import { queueSearch } from "../library/personal-search";
@@ -13,7 +14,7 @@ import { QueueLyrics } from "./QueueLyrics";
 import { QueueAdd } from "./QueueAdd";
 import { QueueCollection } from "./QueueCollection";
 import { locale } from "../i18n";
-import { createSignal, For, Show, onCleanup, type JSX } from "solid-js";
+import { createSignal, For, Show, onCleanup, onMount, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { originalQueueOrder } from "../library/queue-order";
@@ -32,6 +33,7 @@ export function PlaybackQueue(props: {
     [feedbackHost, setFeedbackHost] = createSignal<HTMLElement>(),
     [visible, setVisible] = createSignal(100),
     [adding, setAdding] = createSignal(false);
+  onMount(lyrics.revalidate);
   const durations = createMemo(
     () =>
       new Map(
@@ -52,10 +54,11 @@ export function PlaybackQueue(props: {
   );
   const matched = createMemo(() => queueSearch(player.queue(), props.query ?? ""));
   const duration = createMemo(() => {
-    const known = new Map(durations());
-    for (const row of player.queue())
-      if (row.durationMs !== undefined) known.set(row.reference, row.durationMs);
-    return queueDuration(player.queue(), known);
+    const queue = player.queue();
+    return queueDuration(
+      queue,
+      queue.some((row) => row.durationMs === undefined) ? durations() : undefined,
+    );
   });
   const durationLabel = () => {
     const total = duration();
@@ -198,11 +201,10 @@ export function PlaybackQueue(props: {
                 row.radio ? (
                   <StationLogo uuid={row.radio.uuid} image={row.radio.image} load={loadRadioLogo} />
                 ) : props.standalone ? (
-                  <Show
-                    when={row.album && library.image(row.album.reference, "cover")}
-                    fallback={<Icon name={row.radio ? "radio" : "disc"} />}
-                  >
-                    {(url) => <img src={url()} alt="" decoding="async" draggable={false} />}
+                  <Show when={row.album?.reference} fallback={<Icon name="disc" />}>
+                    {(reference) => (
+                      <CatalogueArtwork reference={reference()} class="queue-catalogue-artwork" />
+                    )}
                   </Show>
                 ) : undefined
               }
@@ -239,6 +241,10 @@ export function PlaybackQueue(props: {
                     !lyrics.eligible(row.reference)
                   );
                 },
+                get versions() {
+                  return lyrics.versions(row.reference);
+                },
+                onChoose: (candidate) => void lyrics.acquire(row.reference, candidate),
                 onAction: () => {
                   if (lyrics.trackBusy(row.reference)) void lyrics.cancel();
                   else void lyrics.acquire(row.reference);

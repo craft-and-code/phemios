@@ -2,6 +2,7 @@ import { hasCustomDspSettings } from "./playback-profile";
 import { bindPlaybackClose, waitForPlaybackPause } from "./playback-close";
 import { createQueueResume } from "./queue-resume";
 import { capturePlaybackBookmark, type PlaybackBookmark } from "./playback-bookmark";
+const noAudioOutputs: AudioOutput[] = [];
 const originalPolicy = (value: string) => value === "dop" || value === "bit-perfect";
 const physicalOutputId = (device: string) => device.replace(/^@(dop|integer)\//, "");
 const outputMatchesPolicy = (policy: string, device: string) =>
@@ -74,7 +75,7 @@ export function createPlayback(
   const outputReady = () => ready() || nativeReady();
   const isCd = () => state().source === "cd" || !!cdReference(selection()[0]?.reference ?? "");
   const [state, setState] = createSignal(idlePlayback),
-    [outputs, setOutputs] = createSignal<AudioOutput[]>([]),
+    [inventory, setOutputs] = createSignal<AudioOutput[]>(),
     [discovering, setDiscovering] = createSignal(false),
     [device, setDevice] = createSignal(""),
     [selection, setSelection] = createSignal<PlayableSelection[]>([]),
@@ -88,6 +89,10 @@ export function createPlayback(
     [pendingSource, setPendingSource] = createSignal<SourceId>(),
     [remaining, setRemaining] = createSignal(false),
     [policy, setPolicy] = createSignal("without-effects");
+  const outputs = () => inventory() ?? noAudioOutputs;
+  const outputAvailable = (id: string) =>
+    !id || inventory() === undefined || outputs().some((output) => output.id === id);
+  const outputUnavailable = createMemo(() => !outputAvailable(device()));
   const [discTarget, setDiscTarget] = createSignal<CdDisc>();
   const [audio, setAudio] = createSignal<AudioPreferences>({ ...defaultAudioPreferences });
   const [dsp, setDsp] = createSignal<DspSettings>({ ...defaultDspSettings });
@@ -713,6 +718,8 @@ export function createPlayback(
                 physicalOutputId(output.id) === physicalOutputId(selected),
             )?.id
           : undefined;
+        // The output panel may have requested the old inventory while Stop was pending.
+        cancelDiscovery();
         batch(() => {
           setPolicy(value);
           setDevice(retained ?? "");
@@ -776,22 +783,19 @@ export function createPlayback(
     }
     if (current()) await choosePolicy(value);
   }
-  /** Public cache visibility does not grant another source's session or playback permission. */
-  function canStart(reference = target()) {
-    if (cdReference(reference))
-      return (
-        nativeReady() &&
-        localCd?.allowed() === true &&
-        device() !== "@hqplayer" &&
-        !originalPolicy(policy())
-      );
-    if (
-      originalPolicy(policy()) &&
-      (!nativeReady() || !device() || !outputMatchesPolicy(policy(), device()))
-    )
-      return false;
+  /** Public cache visibility does not grant another source's session or selection rights. */
+  function canSelectReference(reference: string) {
+    if (cdReference(reference)) return nativeReady() && localCd?.allowed() === true;
     if (!reference || !ready() || (availableFor && !availableFor(reference))) return false;
     return !sessionFor || ["user", "admin"].includes(sessionFor(reference)?.account.role ?? "");
+  }
+  function canStart(reference = target()) {
+    if (outputUnavailable() || !canSelectReference(reference)) return false;
+    if (cdReference(reference)) return device() !== "@hqplayer" && !originalPolicy(policy());
+    return (
+      !originalPolicy(policy()) ||
+      (nativeReady() && !!device() && outputMatchesPolicy(policy(), device()))
+    );
   }
   async function startRows(
     rows: PlayableSelection[],
@@ -864,6 +868,8 @@ export function createPlayback(
     }
     if (rows.some((row) => !canStart(row.reference))) throw new Error(t("Lecture indisponible."));
     const disc = cdReference(rows[0]?.reference ?? "");
+    const volumeTicket = volumeRevision;
+    let reply: unknown;
     if (disc) {
       if (rows.some((row) => cdReference(row.reference)?.token !== disc.token))
         throw new Error(t("Une file CD ne peut pas recevoir de pistes du catalogue."));
@@ -875,7 +881,7 @@ export function createPlayback(
       );
     } else {
       if (resume)
-        await playbackStart(
+        reply = await playbackStart(
           rows.map((row) => row.reference),
           device(),
           index,
@@ -883,7 +889,7 @@ export function createPlayback(
           { positionMs: resume.positionMs, order: resume.order, shuffled: resume.shuffled },
         );
       else if (fadeIn)
-        await playbackStart(
+        reply = await playbackStart(
           rows.map((row) => row.reference),
           device(),
           index,
@@ -892,7 +898,7 @@ export function createPlayback(
           true,
         );
       else
-        await playbackStart(
+        reply = await playbackStart(
           rows.map((row) => row.reference),
           device(),
           index,
@@ -900,8 +906,11 @@ export function createPlayback(
         );
     }
     if (epoch !== generation) return;
-    restoredBookmark = undefined;
-    await refresh(epoch, rows);
+    if (await refresh(epoch, rows, true, reply == null ? undefined : { reply, volumeTicket })) {
+      if (epoch === generation) restoredBookmark = undefined;
+      return true;
+    }
+    return false;
   }
   /** Reopen canonical retained rows through the ordinary source/owner admission and resume ramp. */
   async function startPreparedSelection(rows: PlayableSelection[], positionMs = 0, fadeIn = false) {
@@ -920,7 +929,7 @@ export function createPlayback(
     cancel();
     const epoch = generation;
     try {
-      await startRows(
+      const confirmed = await startRows(
         rows,
         0,
         epoch,
@@ -934,11 +943,13 @@ export function createPlayback(
           : undefined,
         fadeIn,
       );
+      if (!confirmed && epoch === generation) throw Error(error() || t("Lecture indisponible."));
     } catch (failure) {
       if (epoch === generation) setError(message(failure));
       throw failure;
     } finally {
       if (epoch === generation) {
+        setPendingReference("");
         setBusy(false);
         if (!timer && ["playing", "paused", "connecting"].includes(state().status))
           void refresh(epoch);
@@ -966,7 +977,11 @@ export function createPlayback(
       }
     }
   }
-  async function startReference(reference = target(), positionMs?: number) {
+  async function startReference(
+    reference = target(),
+    positionMs?: number,
+    preferredEdition = true,
+  ) {
     if (
       positionMs !== undefined &&
       (!reference.startsWith("track:") ||
@@ -1010,15 +1025,26 @@ export function createPlayback(
       const owner = sessionFor?.(reference);
       const current = () =>
         epoch === generation && (!sessionFor || sessionFor(reference) === owner);
-      const response = await readPlaybackReference(reference, owner, current);
+      const response = await readPlaybackReference(
+        reference,
+        owner,
+        current,
+        undefined,
+        undefined,
+        preferredEdition,
+      );
       if (!current()) return;
       const data = catalog(),
         rows = playbackSelection(response, data.albums, data.artists);
+      const queued = selection();
       if (
         positionMs === undefined &&
         state().status === "paused" &&
         reference.startsWith("release:") &&
-        selection()[state().index]?.album?.reference === rows[0]?.album?.reference
+        queued[state().index]?.album?.reference === rows[0]?.album?.reference &&
+        (preferredEdition ||
+          (queued.length === rows.length &&
+            rows.every((row, index) => row.reference === queued[index]?.reference)))
       ) {
         setPendingReference("");
         setBusy(false);
@@ -1222,7 +1248,10 @@ export function createPlayback(
       } catch (failure) {
         if (epoch === generation) setError(message(failure));
       } finally {
-        if (epoch === generation) setBusy(false);
+        if (epoch === generation) {
+          setPendingReference("");
+          setBusy(false);
+        }
       }
       return;
     }
@@ -1266,8 +1295,10 @@ export function createPlayback(
     generation = 0,
     lifetime = 0,
     addition = 0;
+  let snapshotFailure = "";
   function cancel() {
     generation++;
+    snapshotFailure = "";
     clearTimeout(timer);
     timer = undefined;
   }
@@ -1275,12 +1306,17 @@ export function createPlayback(
     if (ticket !== volumeRevision) return state().volume;
     return value.device === "@hqplayer" ? value.volume : (pendingOutputGain ?? value.volume);
   }
-  async function refresh(epoch: number, rows?: PlayableSelection[]) {
-    if (epoch !== generation) return;
+  async function refresh(
+    epoch: number,
+    rows?: PlayableSelection[],
+    retry = true,
+    observation?: { reply: unknown; volumeTicket: number },
+  ): Promise<boolean> {
+    if (epoch !== generation) return false;
     try {
-      const volumeTicket = volumeRevision;
-      const value = parsePlayback(await playbackState());
-      if (epoch !== generation) return;
+      const volumeTicket = observation?.volumeTicket ?? volumeRevision;
+      const value = parsePlayback(observation ? observation.reply : await playbackState());
+      if (epoch !== generation) return false;
       const selected = rows ?? selection();
       if (value.queue.some((index) => index >= selected.length))
         throw new Error(t("File de lecture invalide."));
@@ -1294,19 +1330,38 @@ export function createPlayback(
         if (volume > 0 && (pendingOutputGain === undefined || value.device !== "@hqplayer"))
           audibleVolume = volume;
         setState({ ...value, volume });
+        if (snapshotFailure && error() === snapshotFailure) setError("");
+        snapshotFailure = "";
       });
       if (!["idle", "ended", "error"].includes(value.status))
-        timer = setTimeout(
-          () => void refresh(epoch),
+        scheduleRefresh(
+          epoch,
           value.device === "@hqplayer"
             ? 250
             : ["playing", "connecting"].includes(value.status)
               ? 60
               : 250,
         );
+      return true;
     } catch (failure) {
-      if (epoch === generation) setError(message(failure));
+      if (epoch !== generation) return false;
+      // Retry only the observation. Replaying Start could replace the audible visit.
+      if (retry && rows) return refresh(epoch, rows, false);
+      const active = !rows && ["playing", "paused", "connecting"].includes(state().status);
+      if (!retry || !active) {
+        snapshotFailure = message(failure);
+        setError(snapshotFailure);
+      }
+      if (active) scheduleRefresh(epoch, retry ? 250 : 500, false);
+      return false;
     }
+  }
+  function scheduleRefresh(epoch: number, delay: number, retry = true) {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = undefined;
+      void refresh(epoch, undefined, retry);
+    }, delay);
   }
   function retainedStep(direction: -1 | 1) {
     const queue = orderedQueue(),
@@ -1327,7 +1382,7 @@ export function createPlayback(
         : state().index + 1 < state().total;
     }
     const next = retainedStep(direction);
-    return !!next && outputReady() && canStart(next.reference);
+    return !!next && canSelectReference(next.reference);
   }
   function prepareCursor(position: number, snapshot = state()) {
     const saved = capturePlaybackBookmark(
@@ -1349,12 +1404,11 @@ export function createPlayback(
         index: saved.index,
         total: saved.rows.length,
         queue: saved.order,
-        queue_id: snapshot.queue_id + 1,
+        queue_id: snapshot.queue_id + (snapshot.status === "idle" ? 0 : 1),
         position_ms: saved.positionMs,
         duration_ms: saved.durationMs,
         level: 0,
         levels: [0, 0, 0, 0],
-        history_confirmed: false,
         dsp_processing_active: false,
       });
     });
@@ -1440,7 +1494,13 @@ export function createPlayback(
       return;
     }
     const stopped =
-      command === "stop" ? { ...state(), position_ms: progress.committedPosition() } : undefined;
+      command === "stop"
+        ? {
+            ...state(),
+            position_ms: progress.committedPosition(),
+            seek_id: progress.committedSeekId(),
+          }
+        : undefined;
     progress.reset();
     setBusy(true);
     setError("");
@@ -1459,7 +1519,7 @@ export function createPlayback(
         else if (!originalPolicy(policy())) await applyOutputGain(epoch);
         if (epoch !== generation) return;
       }
-      await playbackControl(command, value);
+      const reply = await playbackControl(command, value);
       if (epoch !== generation) return;
       if (
         currentProfile() &&
@@ -1470,13 +1530,33 @@ export function createPlayback(
         saveAudio({ ...audio(), repeat: appliedRepeat });
       }
       if (stopped) {
-        const confirmation = parsePlayback(await playbackState());
+        const confirmation = parsePlayback(reply ?? (await playbackState()));
         if (epoch !== generation) return;
         if (confirmation.status === "error")
           throw Error(confirmation.error || t("Lecture indisponible."));
+        const retained =
+          confirmation.status === "idle" &&
+          confirmation.queue_id === stopped.queue_id &&
+          selection()[confirmation.index]?.reference === confirmation.reference;
+        const cursor = retained
+          ? {
+              reference: confirmation.reference,
+              index: confirmation.index,
+              duration_ms: confirmation.duration_ms,
+              position_ms:
+                confirmation.index !== stopped.index || confirmation.seek_id >= stopped.seek_id
+                  ? confirmation.position_ms
+                  : stopped.position_ms,
+            }
+          : stopped;
         if (
-          prepareCursor(stopped.position_ms, {
+          prepareCursor(cursor.position_ms, {
             ...stopped,
+            ...cursor,
+            history_confirmed: confirmation.history_confirmed,
+            ...(confirmation.history_revision !== undefined
+              ? { history_revision: confirmation.history_revision }
+              : {}),
             volume: snapshotVolume(confirmation, volumeTicket),
           })
         )
@@ -1557,8 +1637,9 @@ export function createPlayback(
     finishDiscovery = undefined;
     setDiscovering(false);
   }
-  async function discover() {
-    if (!outputReady() || discovering()) return;
+  async function discover(replace = false) {
+    if (!outputReady() || (discovering() && !replace)) return;
+    if (discovering()) cancelDiscovery();
     const epoch = lifetime,
       ticket = ++discoveryRevision;
     const current = () => epoch === lifetime && ticket === discoveryRevision;
@@ -1657,9 +1738,14 @@ export function createPlayback(
       setError(t("Cette sortie ne correspond pas au transport DSD/PCM choisi."));
       return;
     }
+    if (!outputAvailable(id)) {
+      setError(t("Sortie audio indisponible ou déconnectée."));
+      return;
+    }
     const previous = device(),
       held = lifetime,
       profile = interfaceProfileIdentity();
+    setError("");
     setDevice(id);
     // HQPlayer retains its queue after natural completion; retire that owner before PCM settings.
     if (state().device === "@hqplayer" || !["idle", "ended", "error"].includes(state().status)) {
@@ -1890,7 +1976,7 @@ export function createPlayback(
       setPendingReference("");
       setPendingSource(undefined);
     });
-    setOutputs([]);
+    setOutputs(undefined);
     setDevice("");
     setError("");
     setTarget("");
@@ -2089,6 +2175,7 @@ export function createPlayback(
     muted,
     state,
     outputs,
+    outputUnavailable,
     discovering,
     device,
     error,

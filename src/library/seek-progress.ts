@@ -133,6 +133,7 @@ export function createSeekProgress(
     preview: (position: number) => setDraft({ reference: state().reference, position }),
     clearPreview: () => setDraft(undefined),
     pending: () => !!pending() || !!admitted(),
+    committedSeekId: () => admitted()?.ticket ?? state().seek_id,
     committedPosition: () => {
       const value = state(),
         held = admitted();

@@ -7,31 +7,29 @@ export function CollectionCardView(props: {
   covers: readonly string[];
   renderCover: (reference: string) => JSX.Element;
   title: JSX.Element;
-  actions?: JSX.Element;
+  coverActions?: JSX.Element;
   children?: JSX.Element;
   onOpen: () => void;
 }) {
   return (
     <article class="collection-card">
-      <button
-        type="button"
-        class="collection-mosaic"
-        data-cover-count={props.covers.length}
-        aria-label={t("Voir les albums de {0}", props.name)}
-        onClick={props.onOpen}
-      >
-        <Show when={props.covers.length} fallback={<Icon name="library" />}>
-          <For each={props.covers.slice(0, 4)}>
-            {(ref) => <span>{props.renderCover(ref)}</span>}
-          </For>
-        </Show>
-      </button>
-      <div class="collection-card-information">
-        {props.title}
-        <Show when={props.actions}>
-          <div class="collection-card-actions">{props.actions}</div>
-        </Show>
+      <div class="album-cover collection-cover">
+        <button
+          type="button"
+          class="collection-mosaic"
+          data-cover-count={props.covers.length}
+          aria-label={t("Voir les albums de {0}", props.name)}
+          onClick={props.onOpen}
+        >
+          <Show when={props.covers.length} fallback={<Icon name="library" />}>
+            <For each={props.covers.slice(0, 4)}>
+              {(ref) => <span>{props.renderCover(ref)}</span>}
+            </For>
+          </Show>
+        </button>
+        {props.coverActions}
       </div>
+      <div class="collection-card-information">{props.title}</div>
       <Show when={props.children}>
         <div class="collection-card-editor">{props.children}</div>
       </Show>

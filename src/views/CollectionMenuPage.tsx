@@ -11,6 +11,7 @@ import { t } from "../i18n";
 export function CollectionMenuPage(props: {
   target: {
     error?: string | undefined;
+    resolving?: boolean;
     id?: string | undefined;
     name: string | undefined;
     label: string;
@@ -20,25 +21,40 @@ export function CollectionMenuPage(props: {
 }) {
   const library = useLibrary();
   const name = () => (library.session() ? props.target.name : undefined);
+  const resolving = () =>
+    library.restoringSessions() || (!props.target.id && props.target.resolving);
   return (
     <>
-      <Feedback error message={props.target.error ?? ""} />
-      <AccountNotice connected={!!library.session()} />
+      <Show when={!resolving() && !props.target.id}>
+        <Feedback error message={props.target.error ?? ""} />
+      </Show>
+      <Show when={!library.restoringSessions()}>
+        <AccountNotice connected={!!library.session()} />
+      </Show>
       <Show
-        when={name() && props.target.id && !props.target.error ? props.target.id : undefined}
+        when={name() && props.target.id}
         fallback={
           <section class="page album-catalog-state">
-            <EmptyState icon="library">
-              {t(
-                "Ce raccourci n’est pas disponible dans le compte actif. Choisissez une collection dans Paramètres → Navigation.",
-              )}
-            </EmptyState>
-            <a href="#/collections">{t("Gérer les collections")}</a>
+            <Show
+              when={resolving()}
+              fallback={
+                <>
+                  <EmptyState icon="library">
+                    {t(
+                      "Ce raccourci n’est pas disponible dans le compte actif. Choisissez une collection dans Paramètres → Navigation.",
+                    )}
+                  </EmptyState>
+                  <a href="#/collections">{t("Gérer les collections")}</a>
+                </>
+              }
+            >
+              <PageLoader />
+            </Show>
           </section>
         }
       >
         <Show
-          when={!props.read.loading()}
+          when={!!props.read.current() || !props.read.loading()}
           fallback={
             <section class="page album-catalog-state">
               <PageLoader />

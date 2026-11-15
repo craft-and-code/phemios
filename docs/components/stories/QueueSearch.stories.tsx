@@ -1,3 +1,4 @@
+import landscape from "../../../public/demo/landscape.svg";
 import { TransferSelection } from "../../../src/components/TransferSelection";
 import type { PlayableSelection } from "../../../src/library/playback-selection";
 import { TransferQueuePicker } from "../../../src/components/TransferQueuePicker";
@@ -9,7 +10,7 @@ import { expect, userEvent, within, waitFor } from "storybook/test";
 import { createQueueSearch } from "../../../src/library/queue-search-controller";
 import { normalizeName } from "../../../src/library/filtering";
 import { QueueAddView } from "../../../src/components/QueueAddView";
-function Demo(props: { connected: boolean }) {
+function Demo(props: { connected: boolean; nestedArtwork?: boolean }) {
   const context = {
     owners: props.connected
       ? [
@@ -111,6 +112,17 @@ function Demo(props: { connected: boolean }) {
           offset={search.offset()}
           origins={false}
           image={() => undefined}
+          artwork={
+            props.nestedArtwork
+              ? () => (
+                  <div>
+                    <div class="artwork real-art">
+                      <img src={landscape} alt="" />
+                    </div>
+                  </div>
+                )
+              : undefined
+          }
           disabled={() =>
             props.connected ? "" : "Connectez-vous pour ajouter à la liste de lecture."
           }
@@ -401,5 +413,20 @@ export const CurrentQueue: Story = {
     ).toEqual(["First in the queue", "Second in the queue"]);
     expect(transfer.queryByText("Example Radio")).toBeNull();
     canvasElement.dataset.transferQueueChecked = "passed";
+  },
+};
+
+export const DeferredArtwork: Story = {
+  ...NumericAlbum,
+  args: { nestedArtwork: true },
+  play: async (context) => {
+    await NumericAlbum.play!(context);
+    const image = context.canvasElement.querySelector(".queue-add-art .artwork")!;
+    const frame = image.closest(".queue-add-art")!.getBoundingClientRect();
+    const rectangle = image.getBoundingClientRect();
+    expect(rectangle.width).toBeGreaterThanOrEqual(frame.width - 2);
+    expect(rectangle.height).toBeGreaterThanOrEqual(frame.height - 2);
+    expect(rectangle.right).toBeLessThanOrEqual(frame.right);
+    context.canvasElement.dataset.deferredArtworkChecked = "passed";
   },
 };

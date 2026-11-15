@@ -2,11 +2,13 @@ import { FilterBar } from "../components/FilterBar";
 import { Icon } from "../components/Icon";
 import { SelectionCollection } from "../components/SelectionCollection";
 import {
-  trackBrowsePage,
-  trackBrowseRows,
+  createCachedTrackPages,
+  trackBrowseFilter,
+  cachedTrackHistogram,
+  mergeTrackHistograms,
   trackCollectionExpression,
 } from "../library/track-browsing";
-import { initialIndex } from "../library/filtering";
+import { sourceCapabilities } from "../library/album-visibility";
 import type { Filters, Interval } from "../library/types";
 import { Feedback } from "../components/Feedback";
 import { restoreTrackCache } from "../library/track-recovery";
@@ -24,6 +26,7 @@ import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
 import { publicCatalogSources, cachedTrackPage } from "../library/offline-catalog";
 import { combinedTrackReader } from "../library/combined-tracks";
+import type { TrackHistogram } from "../library/track-page";
 import { sourceLabel } from "../library/sources";
 import { createKeyedRows } from "../library/keyed-rows";
 import { TrackResults } from "../components/TrackResults";
@@ -87,8 +90,8 @@ export function TracksPage(props: {
         (filters.alphabet[0] !== 0 || filters.alphabet[1] !== 26));
     if (!choices.length) return undefined;
     const owners = { local: library.localSession(), server: library.serverSession() };
-    const cached = new Set<string>();
-    const capabilities = new Map<SourceId, Promise<boolean>>();
+    const cached = new Map<SourceId, ReturnType<typeof createCachedTrackPages>>();
+    const browse = trackBrowseFilter(filters, reverse);
     const stamps = choices.map((choice) => {
       const revision = choice.snapshot?.catalogueOnDemand?.revision;
       // The indexed public route supplies a publication revision. Advanced search uses its
@@ -102,24 +105,34 @@ export function TracksPage(props: {
         owner === (source === "local" ? library.localSession() : library.serverSession());
       if (!current()) throw new Error(t("Chargement annulé."));
       const choice = choices.find((row) => row.source === source)!;
-      if (choice.online) {
+      if (choice.online && owner) {
         try {
+          const capabilities = await sourceCapabilities(source, owner);
+          if (!current()) throw new Error(t("Chargement annulé."));
+          if (capabilities.includes("track_browse_histogram_v1")) {
+            const result = await requestAede<{ tracks_revision?: string; histogram?: unknown }>(
+              "/api/v1/presentation/tracks",
+              {
+                offset: String(at),
+                limit: "50",
+                browse,
+                ...(at === 0 ? { histogram: "true" } : {}),
+              },
+              "GET",
+              null,
+              source,
+              owner,
+            );
+            const expected = choice.snapshot?.catalogueOnDemand?.revision;
+            if (
+              (expected && result.tracks_revision !== expected) ||
+              (at === 0 && result.histogram === undefined)
+            )
+              throw new Error(t("Le catalogue a changé ; resynchronisez la bibliothèque."));
+            return result;
+          }
           if (restricted) {
-            if (!capabilities.has(source))
-              capabilities.set(
-                source,
-                requestAede<{ capabilities?: string[] }>(
-                  "/api/v1/status",
-                  {},
-                  "GET",
-                  null,
-                  source,
-                  owner,
-                ).then((status) => status.capabilities?.includes("dynamic_browse_tracks") === true),
-              );
-            const supported = await capabilities.get(source);
-            if (!current()) throw new Error(t("Chargement annulé."));
-            if (!supported)
+            if (!capabilities.includes("dynamic_browse_tracks"))
               throw new Error(t("Mettez à jour puis redémarrez Aède pour les filtres de pistes."));
             return await requestAede(
               "/api/me/v1/search",
@@ -147,18 +160,18 @@ export function TracksPage(props: {
           if (!choice.snapshot?.tracks) throw failure;
         }
       }
-      cached.add(source);
-      if (!choice.snapshot?.tracks) return cachedTrackPage(choice.snapshot, query, at);
-      return {
-        ...trackBrowsePage(choice.snapshot.tracks, choice.snapshot.albums, filters, reverse, at),
-        offset: at,
-        limit: 50,
-        scanned_at: choice.snapshot.scannedAt,
-      };
+      const snapshot = choice.snapshot;
+      if (!snapshot?.tracks) return cachedTrackPage(snapshot, query, at);
+      let readCached = cached.get(source);
+      if (!readCached) {
+        readCached = createCachedTrackPages(snapshot.tracks, snapshot.albums, filters, reverse);
+        cached.set(source, readCached);
+      }
+      return { ...readCached(at), offset: at, limit: 50, scanned_at: snapshot.scannedAt };
     });
     return async (offset: number, size: number, current: () => boolean) => ({
       ...(await read(offset, size, current)),
-      cached: [...cached],
+      cached: [...cached.keys()],
     });
   });
   const selection = createMemo(() =>
@@ -174,43 +187,81 @@ export function TracksPage(props: {
     ]),
   );
   const window = createMemo(() => ({ selection: selection(), owner: refreshIdentity() }));
+  const histogramPublication = createMemo(() =>
+    JSON.stringify([
+      library.parental.viewScope(),
+      sources().map(({ source, snapshot }) => [
+        source,
+        snapshot?.server,
+        snapshot?.accountId,
+        snapshot?.catalogueOnDemand?.revision ?? snapshot?.scannedAt,
+      ]),
+    ]),
+  );
+  const histogramScope = createMemo(() => ({
+    owner: refreshIdentity(),
+    publication: histogramPublication(),
+  }));
+  const [confirmedBins, setConfirmedBins] = createSignal<{
+    scope: ReturnType<typeof histogramScope>;
+    bins: ReadonlyMap<SourceId, TrackHistogram> | undefined;
+  }>();
   const read = createDiagnosticRead(
     () =>
-      reader() ? { read: reader()!, offset: offset(), size: props.size, window: window() } : false,
-    (key, admission) => key.read(key.offset, key.size, admission.current),
+      reader()
+        ? {
+            read: reader()!,
+            offset: offset(),
+            size: props.size,
+            window: window(),
+            histogramScope: histogramScope(),
+          }
+        : false,
+    async (key, admission) => {
+      const result = await key.read(key.offset, key.size, admission.current);
+      if (admission.current() && result.histograms) {
+        setConfirmedBins((previous) => ({
+          scope: key.histogramScope,
+          bins: new Map([
+            ...(previous?.scope === key.histogramScope ? (previous.bins ?? []) : []),
+            ...result.histograms!,
+          ]),
+        }));
+      }
+      return result;
+    },
     { retainWithin: (key) => key.window, retainOnError: true },
   );
   const page = read.current;
+  const total = () => {
+    const result = page();
+    return result && result.unavailable.length < sources().length ? result.total : undefined;
+  };
   const rows = createKeyedRows(
     () => page()?.items ?? [],
     (track) => track.reference,
   );
+  const pageTotal = createMemo(() => {
+    const value = total();
+    return value === undefined ? {} : { total: value };
+  });
   const histogram = createMemo(() => {
-    const years = new Map<number, number>(),
-      letters = new Map<number, number>();
-    for (const choice of sources()) {
-      const tracks = choice.snapshot?.tracks ?? [],
-        albums = choice.snapshot?.albums ?? [];
-      const dated = new Map(albums.map((album) => [album.reference, album.year]));
-      for (const row of trackBrowseRows(tracks, albums, {
-        ...props.filters,
-        mode: ["alphabet", "both"].includes(props.filters.mode) ? "alphabet" : "none",
-      })) {
-        const year = dated.get(row.release ?? "");
-        if (year !== null && year !== undefined) years.set(year, (years.get(year) ?? 0) + 1);
-      }
-      for (const row of trackBrowseRows(tracks, albums, {
-        ...props.filters,
-        mode: ["years", "both"].includes(props.filters.mode) ? "years" : "none",
-      })) {
-        const index = initialIndex(row.title);
-        letters.set(index, (letters.get(index) ?? 0) + 1);
-      }
-    }
-    return {
-      years: [...years].map(([value, count]) => ({ value, count })),
-      alphabet: [...letters].map(([value, count]) => ({ value, count })),
-    };
+    const confirmed = confirmedBins();
+    const indexedBins = confirmed?.scope === histogramScope() ? confirmed.bins : undefined;
+    return mergeTrackHistograms(
+      sources().flatMap(({ source, snapshot }) => {
+        const indexed = indexedBins?.get(source);
+        if (indexed) return [indexed];
+        return snapshot?.tracks
+          ? [
+              cachedTrackHistogram(snapshot.tracks, snapshot.albums, {
+                ...props.filters,
+                query: props.query,
+              }),
+            ]
+          : [];
+      }),
+    );
   });
   return (
     <section class="page result-page tracks-page">
@@ -223,11 +274,11 @@ export function TracksPage(props: {
             setValue={props.onFilters}
             histogram={histogram()}
             countLabel={t("pistes")}
-            resultCount={page()?.total ?? 0}
+            resultCount={total()}
             hasUnknownYear
           />
         }
-        total={page()?.total ?? 0}
+        total={total()}
         offset={offset()}
         size={props.size}
         sizes={pageSizes}
@@ -265,11 +316,11 @@ export function TracksPage(props: {
         <Show when={props.preferenceError}>
           <p role="alert">{props.preferenceError}</p>
         </Show>
-        <Show when={!reader()}>
+        <Show when={!library.restoringSessions() && !reader()}>
           <EmptyState icon="list">{t("Aucune piste dans cette recherche.")}</EmptyState>
         </Show>
         <Feedback error persistent message={recovery.error() || read.error()} />
-        <Show when={read.loading() && !page()}>
+        <Show when={(library.restoringSessions() || read.loading()) && !page()}>
           <PageLoader inline label={t("Chargement des pistes…")} />
         </Show>
         <Show when={page()}>
@@ -302,7 +353,7 @@ export function TracksPage(props: {
                   {t("Recherche hors connexion : titres des pistes et des albums enregistrés.")}
                 </p>
               </Show>
-              <Show when={!value().items.length}>
+              <Show when={total() !== undefined && !value().items.length}>
                 <EmptyState icon="list">{t("Aucune piste dans cette recherche.")}</EmptyState>
               </Show>
               <ol class="track-list">
@@ -346,7 +397,7 @@ export function TracksPage(props: {
       <Pagination
         offset={offset()}
         size={props.size}
-        total={page()?.total ?? 0}
+        {...pageTotal()}
         count={page()?.items.length ?? 0}
         busy={recovery.pending() || read.pending()}
         onOffset={setOffset}

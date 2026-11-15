@@ -42,6 +42,7 @@ export function WorkspacePage(props: {
   collectionMenu?:
     | {
         error?: string | undefined;
+        resolving?: boolean;
         id?: string | undefined;
         name: string | undefined;
         label: string;
@@ -62,6 +63,7 @@ export function WorkspacePage(props: {
   query: string;
   compact: boolean;
   onHomeGenre?: (genre: string) => void;
+  onHomeReady?: (() => void) | undefined;
   onYear: (year: number) => void;
   onStatisticsBrowse: Parameters<typeof StatisticsPage>[0]["onBrowse"];
 }) {
@@ -85,7 +87,7 @@ export function WorkspacePage(props: {
           />
         </Match>
         <Match when={props.section === "home"}>
-          <HomePage onGenre={props.onHomeGenre} />
+          <HomePage onGenre={props.onHomeGenre} onStartupReady={props.onHomeReady} />
         </Match>
         <Match when={props.collectionMenu}>
           {(target) => (
@@ -177,7 +179,7 @@ export function WorkspacePage(props: {
           </Show>
         </Match>
         <Match when={props.section === "favourites"}>
-          <FavouritesPage query={props.query} />
+          <FavouritesPage query={props.query} onNavigate={(hash) => props.onNavigate?.(hash)} />
         </Match>
         <Match when={["collections", "history"].includes(props.section)}>
           <PersonalPage
@@ -186,6 +188,7 @@ export function WorkspacePage(props: {
             initialCollection={props.targetCollection}
             initialSource={props.targetSource}
             catalogCompact={props.compact}
+            onNavigate={(hash) => props.onNavigate?.(hash)}
           />
         </Match>
       </Switch>

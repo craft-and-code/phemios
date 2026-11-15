@@ -1,4 +1,8 @@
 import { parseDiagnosticTail } from "./diagnostic-stream";
+import { readPlaybackConnection, type PlaybackConnection } from "./playback-diagnostic-connection";
+import type { requestAede } from "../platform/desktop";
+import type { AccountSession } from "./server";
+import type { SourceId } from "./sources";
 import { engineVersions } from "./product-versions";
 
 const number = (n: unknown) =>
@@ -31,6 +35,85 @@ export function supportCatalogue(value: unknown) {
   };
 }
 
+export type LibraryAnalysis = "idle" | "queued" | "scanning" | "analyzing";
+export type DatabaseStatus = "responding" | "not_loaded" | "unavailable";
+
+function analysisState(value: unknown): LibraryAnalysis | undefined {
+  if (!Array.isArray(value) || value.length > 64) return undefined;
+  let result: LibraryAnalysis = "idle";
+  for (const item of value) {
+    const row = record(item);
+    if (
+      typeof row.task_kind !== "string" ||
+      !label(row.status, ["running", "queued", "completed", "failed", "cancelled"])
+    )
+      return undefined;
+    if (
+      ![
+        "scan",
+        "analysis",
+        "spectrum",
+        "fingerprint",
+        "mood_features",
+        "library_generation",
+        "library_generation_analyze",
+        "library_generation_spectrum",
+      ].includes(row.task_kind)
+    )
+      continue;
+    if (row.status === "running" && row.task_kind === "scan") result = "scanning";
+    else if (row.status === "running" && result !== "scanning") result = "analyzing";
+    else if (row.status === "queued" && result === "idle") result = "queued";
+  }
+  return result;
+}
+
+export interface SupportLibraryHealth {
+  status: PlaybackConnection;
+  summary: ReturnType<typeof supportCatalogue> | undefined;
+  database: DatabaseStatus;
+  analysis: LibraryAnalysis | undefined;
+}
+
+/** Confirm the actual catalogue read and only summarize tasks this account may inspect. */
+export async function readSupportLibrary(
+  owner: AccountSession,
+  source: SourceId,
+  current: () => boolean,
+  request: typeof requestAede,
+): Promise<SupportLibraryHealth | undefined> {
+  const status = await readPlaybackConnection(owner, source, current, request);
+  if (!status || !current()) return;
+  const [summary, analysis] = await Promise.all([
+    status.catalogLoaded
+      ? request("/api/v1/library", {}, "GET", null, source, owner).then(
+          (response) => {
+            const summary = supportCatalogue(response);
+            return summary.tracks !== undefined &&
+              summary.releases !== undefined &&
+              summary.artists !== undefined
+              ? summary
+              : undefined;
+          },
+          () => undefined,
+        )
+      : undefined,
+    owner.account.role === "admin" && status.capabilities?.includes("administrative_tasks_list")
+      ? request("/api/admin/v1/tasks", {}, "GET", null, source, owner).then(
+          analysisState,
+          () => undefined,
+        )
+      : undefined,
+  ]);
+  if (!current()) return;
+  return {
+    status,
+    summary,
+    database: summary ? "responding" : status.catalogLoaded ? "unavailable" : "not_loaded",
+    analysis,
+  };
+}
+
 /** Diagnostic data is kept separate from the account, device names and media identities. */
 export function supportHostFacts(value: unknown) {
   const row = record(value),
@@ -40,15 +123,44 @@ export function supportHostFacts(value: unknown) {
     os: label(row.os, ["macos", "windows", "linux"]),
     osVersion: numericVersion(row.osVersion),
     architecture: label(row.architecture, ["aarch64", "arm", "x86", "x86_64", "riscv64"]),
+    cpuModel:
+      typeof row.cpuModel === "string" && /^[\w .()+@/-]{1,100}$/.test(row.cpuModel)
+        ? row.cpuModel
+        : undefined,
     logicalCpus: number(row.logicalCpus),
     memoryBytes: number(row.memoryBytes),
+    thermalState: label(row.thermalState, ["nominal", "fair", "serious", "critical"]),
     freeBytes: number(storage.freeBytes),
     capacityBytes: number(storage.capacityBytes),
+    diskUsage: supportDiskUsage(
+      number(storage.capacityBytes),
+      number(storage.freeBytes),
+      number(storage.libraryBytes),
+    ),
     localCatalogue: {
       backend: label(catalogue.backend, ["sqlite", "json", "unknown"]),
       sizeBytes: number(catalogue.sizeBytes),
       state: label(catalogue.state, ["unavailable"]),
     },
+  };
+}
+
+/** Divide one volume's capacity into free space and the remaining reported usage. */
+export function supportDiskUsage(
+  capacity: number | undefined,
+  free: number | undefined,
+  library: number | undefined,
+) {
+  if (capacity === undefined || capacity <= 0 || free === undefined || free > capacity)
+    return undefined;
+  const used = capacity - free;
+  const libraryBytes = library !== undefined && library <= used ? library : undefined;
+  return {
+    capacityBytes: capacity,
+    freeBytes: free,
+    usedBytes: used,
+    libraryBytes,
+    systemAndOtherBytes: libraryBytes === undefined ? undefined : used - libraryBytes,
   };
 }
 
@@ -85,6 +197,25 @@ export function supportPlayback(value: unknown, selectedPolicy: string) {
     processingActive:
       typeof row.dsp_processing_active === "boolean" ? row.dsp_processing_active : undefined,
   };
+}
+
+/** Match the reported active player to the same state displayed in Diagnostics. */
+export function supportActivePlayback(
+  music: ReturnType<typeof supportPlayback>["status"],
+  radio: string,
+  podcast: string,
+) {
+  const statuses = ["idle", "connecting", "playing", "paused", "ended", "error"] as const;
+  const players = [
+    { kind: "radio", status: label(radio, statuses) },
+    { kind: "podcast", status: label(podcast, statuses) },
+    { kind: "music", status: music ?? "idle" },
+  ] as const;
+  return (
+    players.find(({ status }) => status === "playing" || status === "connecting") ??
+    players.find(({ status }) => status === "paused") ??
+    players[2]
+  );
 }
 
 /** Reuse the ordered, sanitized native tail. Keep the newest entries within the mail budget. */

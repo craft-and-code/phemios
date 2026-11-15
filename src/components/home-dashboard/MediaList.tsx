@@ -4,9 +4,13 @@ import { t } from "../../i18n";
 import type { HomeDashboardProps, HomeMediaItem } from "./types";
 type MediaActions = Pick<HomeDashboardProps, "artwork" | "onOpen" | "onPlay">;
 /** Existing host artwork remains authoritative; stories may supply already resident image URLs. */
-export function MediaArtwork(props: { item: HomeMediaItem; actions: MediaActions }) {
+export function MediaArtwork(props: {
+  item: HomeMediaItem;
+  actions: MediaActions;
+  fallbackIcon?: string | undefined;
+}) {
   const [failed, setFailed] = createSignal(false);
-  const rendered = createMemo(() => props.actions.artwork?.(props.item));
+  const rendered = createMemo(() => props.actions.artwork?.(props.item, props.fallbackIcon));
   createEffect(() => {
     void props.item.image;
     setFailed(false);
@@ -25,13 +29,14 @@ export function MediaArtwork(props: { item: HomeMediaItem; actions: MediaActions
             fallback={
               <Icon
                 name={
-                  props.item.kind === "artist"
+                  props.fallbackIcon ??
+                  (props.item.kind === "artist"
                     ? "users"
                     : props.item.kind === "radio"
                       ? "radio"
                       : props.item.kind === "podcast"
                         ? "podcast"
-                        : "disc"
+                        : "disc")
                 }
               />
             }
@@ -59,6 +64,7 @@ export function MediaList(props: {
   onRemove?: ((item: HomeMediaItem) => void) | undefined;
   removeBusy?: boolean | undefined;
   limit?: number | undefined;
+  fallbackIcon?: string | undefined;
 }) {
   return (
     <Show
@@ -78,7 +84,11 @@ export function MediaList(props: {
                 onClick={() => props.actions.onOpen(item)}
                 title={t("Ouvrir {0}", item.title)}
               >
-                <MediaArtwork item={item} actions={props.actions} />
+                <MediaArtwork
+                  item={item}
+                  actions={props.actions}
+                  fallbackIcon={props.fallbackIcon}
+                />
                 <span class="home-media-copy">
                   <strong>{item.title}</strong>
                   <Show when={item.subtitle}>

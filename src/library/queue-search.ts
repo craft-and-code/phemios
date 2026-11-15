@@ -8,6 +8,7 @@ import { catalogOrigins, referenceSource } from "./sources";
 import { normalizeName } from "./filtering";
 import { parseTrackPage } from "./track-page";
 import { parseM3UPage } from "./m3u-files";
+import { validCollectionId } from "../navigation/collection-menu";
 export const queueCategoryLabels = {
   all: "Tous",
   tracks: "Pistes",
@@ -26,7 +27,9 @@ export interface QueueSearchItem {
   reference?: string;
   album?: string;
   collection?: string;
+  collectionId?: string;
   radio?: import("../radio/directory").Station;
+  alarmQueue?: readonly import("./alarm-queue").AlarmQueueEntry[];
   playlist?: { id: string; kind: "files" | "exports" };
 }
 export interface QueueSearchScope {
@@ -54,6 +57,7 @@ export async function searchQueue(
   scope: QueueSearchScope,
   request: Request,
   current: () => boolean,
+  pickerAlbumOrder?: (source: SourceId, owner: AccountSession) => Promise<boolean>,
 ): Promise<QueueSearchPage> {
   if (scope.category === "all") {
     const categories: Exclude<QueueCategory, "all">[] = [
@@ -65,7 +69,7 @@ export async function searchQueue(
     ];
     const pages = await Promise.all(
       categories.map(async (category) => {
-        const page = await searchQueue({ ...scope, category }, request, current);
+        const page = await searchQueue({ ...scope, category }, request, current, pickerAlbumOrder);
         return { ...page, items: page.items.map((row) => ({ ...row, category })) };
       }),
     );
@@ -118,12 +122,14 @@ export async function searchQueue(
         snapshot?.catalogueOnDemand
       ) {
         const kind = scope.category;
+        const pickerSort = kind === "albums" && (await pickerAlbumOrder?.(source, session));
+        if (!current()) return { items: [], more: false, errors: [] };
         const page = await readCataloguePage(
           kind,
           source,
           snapshot,
           {
-            sort: "name",
+            sort: pickerSort ? "picker" : "name",
             ...(query ? { q: query } : {}),
             ...(kind === "artists" ? { view: "artists" } : {}),
           },
@@ -256,7 +262,7 @@ export async function searchQueue(
             source,
             session,
           )) as {
-            items?: { name?: unknown; expression?: unknown; track_count?: unknown }[];
+            items?: { id?: unknown; name?: unknown; expression?: unknown; track_count?: unknown }[];
             total?: unknown;
             offset?: unknown;
           };
@@ -272,11 +278,15 @@ export async function searchQueue(
             throw Error(t("Page Aède invalide."));
           total = Number(page.total);
           for (const row of page.items) {
-            if (typeof row.name !== "string" || typeof row.expression !== "string")
+            if (
+              typeof row.name !== "string" ||
+              typeof row.expression !== "string" ||
+              (row.id !== undefined && !validCollectionId(row.id))
+            )
               throw Error(t("Collection Aède invalide."));
             if (matches(row.name))
               rows.push({
-                key: `${source}:collection:${row.name}`,
+                key: `${source}:collection:${row.id ?? row.name}`,
                 title: row.name,
                 detail:
                   typeof row.track_count === "number" &&
@@ -289,6 +299,7 @@ export async function searchQueue(
                     : t("Collection"),
                 source,
                 collection: row.name,
+                ...(row.id === undefined ? {} : { collectionId: row.id }),
               });
           }
         }

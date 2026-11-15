@@ -1,7 +1,7 @@
 import { pageSizes } from "./tool-preferences";
 import { t } from "../i18n";
-import { parseTrackPage, type CatalogTrack } from "./track-page";
-import type { SourceId } from "./sources";
+import { parseTrackPage, type CatalogTrack, type TrackHistogram } from "./track-page";
+import { referenceSource, type SourceId } from "./sources";
 export interface TrackSource {
   source: SourceId;
   identity: string;
@@ -36,6 +36,14 @@ export function combinedTrackReader(
       .then((raw) => {
         admit(current);
         const parsed = parseTrackPage(raw, offset);
+        if (
+          parsed.items.some(
+            (row) =>
+              referenceSource(row.reference) !== source.source ||
+              (row.release !== null && referenceSource(row.release) !== source.source),
+          )
+        )
+          throw new Error(t("Origines incompatibles."));
         const expected = epochs.get(source.source) ?? source.scannedAt;
         if (
           (expected !== undefined && expected !== parsed.scannedAt) ||
@@ -71,6 +79,7 @@ export function combinedTrackReader(
     admit(current);
     const items: CatalogTrack[] = [],
       unavailable: { source: SourceId; error: string }[] = [];
+    const histograms = new Map<SourceId, TrackHistogram>();
     let total = 0;
     for (let i = 0; i < sources.length; i++) {
       const source = sources[i]!,
@@ -79,6 +88,7 @@ export function combinedTrackReader(
         unavailable.push({ source: source.source, error: String(probe.reason) });
         continue;
       }
+      if (probe.value.histogram) histograms.set(source.source, probe.value.histogram);
       const count = probe.value.total,
         start = Math.max(0, offset - total),
         end = Math.min(count, offset + size - total);
@@ -93,6 +103,6 @@ export function combinedTrackReader(
         items.push(...window.items.slice(Math.max(0, start - at), Math.min(50, end - at)));
       }
     }
-    return { items, total, unavailable };
+    return { items, total, unavailable, ...(histograms.size ? { histograms } : {}) };
   };
 }

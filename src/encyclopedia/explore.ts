@@ -32,6 +32,7 @@ export function createWikipediaExplorer(
     [searched, setSearched] = createSignal(false),
     [notice, setNotice] = createSignal("");
   const editions = new Map<Language, WikipediaArticle>();
+  let submittedTerm = "";
   let generation = 0,
     disposed = false;
   const invalidate = () => {
@@ -47,6 +48,7 @@ export function createWikipediaExplorer(
       setError(t("Saisissez une recherche de 1 à 200 caractères."));
       return;
     }
+    submittedTerm = term;
     invalidate();
     const ticket = generation,
       lang = language();
@@ -95,7 +97,7 @@ export function createWikipediaExplorer(
     }
   }
   /** An edition change follows the current article's actual language link; failure leaves its text intact. */
-  async function changeEdition(query: string): Promise<boolean> {
+  async function changeEdition(): Promise<boolean> {
     if (disposed || busy()) return false;
     const held = article(),
       target = language();
@@ -105,15 +107,18 @@ export function createWikipediaExplorer(
       invalidate();
       setHits([]);
       setSearched(false);
-      if (repeatSearch) await search(query);
+      if (repeatSearch) await search(submittedTerm);
       return !error();
     }
     invalidate();
-    setHits([]);
-    setSearched(false);
+    const showEdition = (edition: WikipediaArticle) => {
+      setHits([]);
+      setSearched(false);
+      setArticle(edition);
+    };
     const cached = editions.get(target);
     if (cached) {
-      setArticle(cached);
+      showEdition(cached);
       return true;
     }
     const ticket = generation;
@@ -125,7 +130,7 @@ export function createWikipediaExplorer(
       if (disposed || ticket !== generation || language() !== target) return false;
       editions.set(held.language, held);
       editions.set(target, row);
-      setArticle(row);
+      showEdition(row);
       return true;
     } catch (failure) {
       if (!disposed && ticket === generation) setError(String(failure));
@@ -176,6 +181,7 @@ export function createWikipediaExplorer(
     },
     reset() {
       invalidate();
+      submittedTerm = "";
       editions.clear();
       setArticle(null);
       setHits([]);

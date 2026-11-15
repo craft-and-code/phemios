@@ -15,10 +15,11 @@ export function PodcastDiscovery(props: {
   const { country, setCountry, term, setTerm } = directory;
   const [runtime] = createResource(getRuntimeInfo);
   onCleanup(directory.cancel);
-  const available = () => runtime()?.capabilities?.includes("podcast_directory") === true;
+  const available = () =>
+    !runtime.error && runtime()?.capabilities?.includes("podcast_directory") === true;
   createEffect(
     on(available, (ready) => {
-      if (ready && !directory.initialized()) void directory.load(country(), term());
+      if (ready) void directory.resume();
     }),
   );
   return (
@@ -44,7 +45,7 @@ export function PodcastDiscovery(props: {
           setTerm("");
           void directory.load(country(), "", true);
         }}
-        onReload={() => void directory.load(country(), directory.data()?.term ?? "", true)}
+        onReload={directory.initialized() ? () => void directory.reload() : undefined}
         onChoose={props.onChoose}
       />
     </Show>

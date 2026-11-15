@@ -24,21 +24,23 @@ export function StatisticsTable(props: {
   const report = createDiagnosticRead(
     () => (offset() ? { offset: offset(), read: props.read, first: props.first } : false),
     (key) => key.read(key.offset),
+    { retainWithin: (key) => key.offset, retainOnError: true },
   );
+  const visible = () => !offset() || !!report.current();
   const page = () => props.rows(report.current() ?? props.first);
   const max = () => Math.max(1, ...page().items.map((row) => row.count));
   return (
     <section class="stat-table">
       <h2>{props.title}</h2>
       <small>{props.unit}</small>
-      <Show when={report.loading()}>
+      <Show when={report.loading() && !visible()}>
         <PageLoader inline />
       </Show>
       <Show when={report.error()}>
         <Feedback error persistent message={String(report.error())} />
         <button onClick={() => report.refetch()}>{t("Réessayer")}</button>
       </Show>
-      <Show when={!report.loading() && !report.error()}>
+      <Show when={visible()}>
         <Show
           when={page().items.length}
           fallback={<p class="muted">{t("Aucune donnée enregistrée.")}</p>}

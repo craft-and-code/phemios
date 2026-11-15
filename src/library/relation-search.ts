@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { t } from "../i18n";
 import { createDiagnosticRead } from "./diagnostic-read";
-import { searchEngines, type SearchOwner } from "./global-search";
+import { searchEngines, type GlobalReply, type SearchOwner } from "./global-search";
 import { isRelationReference, relationKind, relationsLink } from "./relation-browser";
 import { sourceLabel } from "./sources";
 
@@ -9,6 +9,8 @@ import { sourceLabel } from "./sources";
 export function createRelationSearch(
   availableOwners: () => readonly SearchOwner[],
   request: Parameters<typeof searchEngines>[1],
+  visibility: () => string = () => "",
+  active: () => boolean = () => true,
 ) {
   const owners = createMemo(availableOwners, undefined, {
     equals: (before, after) =>
@@ -37,16 +39,33 @@ export function createRelationSearch(
       onCleanup(() => clearTimeout(timer));
     }),
   );
-  const read = createDiagnosticRead(
-    createMemo(() => {
-      const query = term();
-      return query && query === ready() && !inputError() ? { query, owners: owners() } : false;
-    }),
-    (input, admission) =>
-      searchEngines({ ...input, kind: "all", offset: 0, limit: 4 }, request, admission.current),
-  );
+  const scope = createMemo(() => {
+    const query = term();
+    return active() && query && query === ready() && !inputError()
+      ? { query, owners: owners(), visibility: visibility() }
+      : false;
+  });
+  const [partial, setPartial] = createSignal<{
+    scope: ReturnType<typeof scope>;
+    data: GlobalReply;
+  }>();
+  const read = createDiagnosticRead(scope, (input, admission) => {
+    setPartial(undefined);
+    return searchEngines(
+      { ...input, kind: "all", offset: 0, limit: 4 },
+      request,
+      admission.current,
+      (data) => {
+        if (admission.current()) setPartial({ scope: input, data });
+      },
+    );
+  });
+  const answer = () => {
+    const progress = partial();
+    return progress && progress.scope === scope() ? progress.data : read.current();
+  };
   const groups = createMemo(() =>
-    (read.current()?.sources ?? []).flatMap(({ source, groups }) =>
+    (answer()?.sources ?? []).flatMap(({ source, groups }) =>
       Object.entries(groups).flatMap(([kind, page]) =>
         kind === "collections" ? [] : [{ source, page }],
       ),
@@ -83,6 +102,6 @@ export function createRelationSearch(
     results,
     truncated: () => groups().some(({ page }) => page.total > page.items.length),
     loading: () => Boolean(term() && !inputError() && (term() !== ready() || read.loading())),
-    error: () => inputError() || read.error() || (read.current()?.errors ?? []).join(" · "),
+    error: () => inputError() || read.error() || (answer()?.errors ?? []).join(" · "),
   };
 }

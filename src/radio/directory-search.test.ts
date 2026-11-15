@@ -215,3 +215,180 @@ it("retains submitted search criteria independently of unsent drafts on restored
     dispose();
   });
 });
+
+it("resumes an interrupted directory page using the saved submission, not the unsent draft", async () => {
+  await createRoot(async (dispose) => {
+    const retained = {
+      criteria: france,
+      stations: [],
+      more: false,
+      offset: 0,
+      selected: 0,
+      loaded: false,
+      error: "",
+    };
+    const fetch = vi.fn(async () => [station]);
+    const read = createDirectorySearch(
+      () => ({ ...france, name: "draft" }),
+      fetch,
+      () => {},
+      () => {},
+      retained,
+    );
+    try {
+      await read.resume();
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(france, 0);
+      expect(read.stations()[0]?.name).toBe(station.name);
+      await read.resume();
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("coalesces duplicate submissions in flight while preserving the latest explicit country preference", async () => {
+  await createRoot(async (dispose) => {
+    let complete!: (rows: unknown) => void;
+    const fetch = vi.fn(() => new Promise((resolve) => (complete = resolve)));
+    const remember = vi.fn();
+    const read = createDirectorySearch(
+      () => france,
+      fetch,
+      () => {},
+      remember,
+    );
+    try {
+      const pending = read.search(0, true, false);
+      await read.search(0, true);
+      expect(remember).toHaveBeenCalledExactlyOnceWith("FR");
+      complete([station]);
+      await pending;
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(read.stations()[0]?.countryCode).toBe("FR");
+      expect(read.busy()).toBe(false);
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("keeps the current result page when the directory's next page has disappeared", async () => {
+  await createRoot(async (dispose) => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Array.from({ length: 51 }, () => station))
+      .mockResolvedValueOnce([]);
+    const read = createDirectorySearch(
+      () => france,
+      fetch,
+      () => {},
+      () => {},
+    );
+    try {
+      await read.search(0, true);
+      await read.search(50);
+      expect(read.offset()).toBe(0);
+      expect(read.stations()).toHaveLength(50);
+      expect(read.more()).toBe(false);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("resumes an interrupted next page once while keeping the confirmed page visible", async () => {
+  let saved!: ReturnType<ReturnType<typeof createDirectorySearch>["snapshot"]>;
+  const firstPage = Array.from({ length: 51 }, () => station);
+  await createRoot(async (dispose) => {
+    let finish!: (rows: unknown) => void;
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(firstPage)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+    const read = createDirectorySearch(
+      () => france,
+      fetch,
+      () => {},
+      () => {},
+    );
+    await read.search(0, true);
+    const loading = read.search(50);
+    saved = read.snapshot();
+    dispose();
+    finish([]);
+    await loading;
+  });
+  await createRoot(async (dispose) => {
+    const newStation = { ...station, name: "Next station" };
+    const fetch = vi.fn().mockResolvedValue([newStation]);
+    const read = createDirectorySearch(
+      () => france,
+      fetch,
+      () => {},
+      () => {},
+      saved,
+    );
+    expect(read.offset()).toBe(0);
+    expect(read.stations()).toHaveLength(50);
+    await read.resume();
+    await read.resume();
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(france, 50);
+    expect(read.offset()).toBe(50);
+    expect(read.stations()[0]?.name).toBe("Next station");
+    dispose();
+  });
+});
+
+it.each([0, 50])(
+  "retries failed page %s with its submitted criteria and no remount request",
+  async (page) => {
+    let saved!: ReturnType<ReturnType<typeof createDirectorySearch>["snapshot"]>;
+    await createRoot(async (dispose) => {
+      const fetch = vi.fn().mockResolvedValueOnce(Array.from({ length: 51 }, () => station));
+      if (page === 0) fetch.mockReset();
+      fetch.mockRejectedValueOnce(Error("unavailable"));
+      const read = createDirectorySearch(
+        () => france,
+        fetch,
+        () => {},
+        () => {},
+      );
+      if (page === 0) await read.search(0, true);
+      else {
+        await read.search(0, true);
+        await read.search(50);
+      }
+      saved = read.snapshot();
+      dispose();
+    });
+    await createRoot(async (dispose) => {
+      const fetch = vi.fn().mockResolvedValue([station]);
+      const remember = vi.fn();
+      const read = createDirectorySearch(
+        () => ({ ...france, country: "US", name: "draft" }),
+        fetch,
+        () => {},
+        remember,
+        saved,
+      );
+      await read.resume();
+      expect(fetch).not.toHaveBeenCalled();
+      expect(read.canRetry()).toBe(true);
+      read.clearError();
+      expect(read.canRetry()).toBe(true);
+      await read.retry();
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(france, page);
+      expect(remember).not.toHaveBeenCalled();
+      expect(read.offset()).toBe(page);
+      expect(read.canRetry()).toBe(false);
+      dispose();
+    });
+  },
+);

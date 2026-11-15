@@ -218,6 +218,14 @@ export function GlobalSearchPage(props: {
         admission.current,
       ),
   );
+  const waitingForLists = () => lists.loading() && !lists.current();
+  const waitingForRadios = () => radios.loading() && !radios.current();
+  const waitingForPodcasts = () => podcasts.loading() && !podcasts.current();
+  const waiting = () =>
+    (read.loading() && !results()) ||
+    waitingForLists() ||
+    waitingForRadios() ||
+    waitingForPodcasts();
   const changePage = (source: SourceId, value: number) =>
     setPages((previous) => ({ ...previous, [`${pageKey()}:${source}`]: value }));
   return (
@@ -301,9 +309,6 @@ export function GlobalSearchPage(props: {
           {t("Mettez à jour puis redémarrez Phémios pour utiliser la recherche globale.")}
         </p>
       </Show>
-      <Show when={read.loading() && !results()}>
-        <PageLoader result />
-      </Show>
       <Feedback error persistent message={read.error()} />
       <For each={results()?.errors ?? []}>
         {(message) => <Feedback error persistent message={message} />}
@@ -340,12 +345,9 @@ export function GlobalSearchPage(props: {
           )}
         />
       </Show>
-      <Show when={kind() === "all" || kind() === "m3u"}>
+      <Show when={(kind() === "all" || kind() === "m3u") && !waitingForLists()}>
         <section class="global-search-group">
           <h2>{t("Listes de lecture M3U")}</h2>
-          <Show when={lists.loading()}>
-            <PageLoader result />
-          </Show>
           <Feedback error persistent message={lists.error()} />
           <For each={lists.current()?.errors ?? []}>
             {(error) => <Feedback error persistent message={error} />}
@@ -422,12 +424,9 @@ export function GlobalSearchPage(props: {
           </Show>
         </section>
       </Show>
-      <Show when={external() && (kind() === "all" || kind() === "radio")}>
+      <Show when={external() && (kind() === "all" || kind() === "radio") && !waitingForRadios()}>
         <section class="global-search-group">
           <h2>{t("Radios")}</h2>
-          <Show when={radios.loading()}>
-            <PageLoader result />
-          </Show>
           <Feedback error persistent message={radios.error()} />
           <Show
             when={
@@ -485,12 +484,11 @@ export function GlobalSearchPage(props: {
           </Show>
         </section>
       </Show>
-      <Show when={external() && (kind() === "all" || kind() === "podcasts")}>
+      <Show
+        when={external() && (kind() === "all" || kind() === "podcasts") && !waitingForPodcasts()}
+      >
         <section class="global-search-group">
           <h2>{t("Podcasts")}</h2>
-          <Show when={podcasts.loading()}>
-            <PageLoader result />
-          </Show>
           <Feedback error persistent message={podcasts.error()} />
           <PodcastGallery
             items={(podcasts.current()?.items ?? []).slice(0, kind() === "all" ? 8 : undefined)}
@@ -503,6 +501,9 @@ export function GlobalSearchPage(props: {
             </button>
           </Show>
         </section>
+      </Show>
+      <Show when={waiting()}>
+        <PageLoader result />
       </Show>
       <Show when={!admitted().length}>
         <p class="notice">

@@ -50,17 +50,23 @@
   color: var(--muted);
 }
 .tagged-placeholder {
-  min-height: 180px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
   display: grid;
-  gap: 12px;
+  gap: 8px;
   overflow-wrap: anywhere;
 }
 .tagged-placeholder svg {
   width: 28px;
   height: 28px;
+}
+.tagged-placeholder > .tagged-artwork {
+  width: 100%;
+}
+.tagged-grid .tagged-artwork .cover-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  margin: 0;
+  place-items: center;
 }
 .tagged-placeholder p {
   font-size: 12px;

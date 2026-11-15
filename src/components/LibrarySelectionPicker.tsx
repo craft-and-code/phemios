@@ -3,6 +3,7 @@ import { referenceSource, type SourceId } from "../library/sources";
 import type { AccountSession } from "../library/server";
 import type { QueueCategory } from "../library/queue-search";
 import { createMemo, createSignal, Show } from "solid-js";
+import { AlarmQueuePicker } from "./AlarmQueuePicker";
 import { QueueAddView } from "./QueueAddView";
 import { useLibrary } from "../library/context";
 import { createQueueSearch } from "../library/queue-search-controller";
@@ -19,6 +20,7 @@ export function LibrarySelectionPicker(props: {
   categories?: readonly QueueCategory[];
   disabled?: boolean;
   radios?: boolean;
+  currentQueue?: boolean;
 }) {
   const library = useLibrary(),
     owners = createMemo(() => {
@@ -26,7 +28,9 @@ export function LibrarySelectionPicker(props: {
       const source = props.source ?? library.source();
       return session ? [{ session, source, snapshot: library.publicSnapshot(source) }] : [];
     });
-  const [radio, setRadio] = createSignal(false);
+  const [tab, setTab] = createSignal<"catalogue" | "radio" | "queue">("catalogue");
+  const cannotPick = () =>
+    !!props.disabled || !["user", "admin"].includes(owners()[0]?.session.account.role ?? "");
   const search = createQueueSearch(
     () => ({
       owners: owners(),
@@ -54,13 +58,30 @@ export function LibrarySelectionPicker(props: {
   search.chooseCategory(props.categories?.[0] ?? "all");
   return (
     <QueueAddView
-      onRadios={props.radios ? () => setRadio(true) : undefined}
-      radiosSelected={radio()}
+      onRadios={props.radios ? () => setTab("radio") : undefined}
+      radiosSelected={tab() === "radio"}
+      {...(props.currentQueue
+        ? {
+            extraCategory: {
+              label: t("Liste de lecture"),
+              selected: tab() === "queue",
+              onSelect: () => setTab("queue"),
+              content: (
+                <AlarmQueuePicker
+                  queue={tab() === "queue" ? library.player.queue() : []}
+                  source={props.source ?? library.source()}
+                  disabled={cannotPick()}
+                  onSelect={props.onSelect}
+                />
+              ),
+            },
+          }
+        : {})}
       radioContent={
-        <Show when={radio()}>
+        <Show when={tab() === "radio"}>
           <RadioQueuePicker
             embedded
-            scope={owners()}
+            owner={owners()[0]}
             disabled={!!props.disabled || !owners().length}
             onAppend={async (station) => {
               const owner = owners()[0];
@@ -100,15 +121,11 @@ export function LibrarySelectionPicker(props: {
             ? library.image(row.reference, "portrait")
             : undefined
       }
-      disabled={() =>
-        !props.disabled && ["user", "admin"].includes(owners()[0]?.session.account.role ?? "")
-          ? ""
-          : t("Lecture indisponible.")
-      }
+      disabled={() => (cannotPick() ? t("Lecture indisponible.") : "")}
       onQuery={search.setQuery}
       onSearch={search.submit}
       onCategory={(category) => {
-        setRadio(false);
+        setTab("catalogue");
         search.chooseCategory(category);
       }}
       onOffset={search.setOffset}

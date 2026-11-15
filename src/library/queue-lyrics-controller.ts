@@ -2,18 +2,21 @@ import { createMemo, createSignal, onCleanup } from "solid-js";
 import { t } from "../i18n";
 import { requestAede } from "../platform/desktop";
 import { referenceSource } from "./sources";
+import type { createLyricsTiming } from "./lyrics-timing";
 import { createQueueLyricAvailability } from "./queue-lyrics-availability";
 import { acquireQueueLyrics } from "./queue-lyrics";
+import { lyricsResult, trackLyricsJob, type LyricsVersion } from "./lyrics-versions";
 import type { AccountSession } from "./server";
-import type { createJobs } from "./jobs";
+import type { createJobs, Job } from "./jobs";
 /** The library owns downloads; closing a drawer never cancels the captured authenticated batch.
  * Retained availability and title-bearing feedback are visible only to their captured owners.
  */
 export function createQueueLyrics(library: {
+  timing?: ReturnType<typeof createLyricsTiming>;
   queue: () => readonly { reference: string; title: string }[];
   sessionFor: (reference: string) => AccountSession | undefined;
   tasks: Pick<ReturnType<typeof createJobs>, "start" | "jobs"> &
-    Partial<Pick<ReturnType<typeof createJobs>, "cancel">>;
+    Partial<Pick<ReturnType<typeof createJobs>, "cancel" | "chooseLyrics">>;
 }) {
   const [busy, setBusy] = createSignal(false),
     [message, setMessage] = createSignal(""),
@@ -59,8 +62,26 @@ export function createQueueLyrics(library: {
       )
     );
   };
-  async function acquire(reference?: string) {
+  const versionLists = new WeakMap<Job, readonly LyricsVersion[]>();
+  function versions(reference: string) {
+    if (library.sessionFor(reference)?.account.role !== "admin") return;
+    const task = trackLyricsJob(library.tasks.jobs(), reference);
+    if (!task) return;
+    const retained = versionLists.get(task);
+    if (retained) return retained;
+    const result = lyricsResult(task);
+    if (result?.status !== "choose") return;
+    versionLists.set(task, result.versions);
+    return result.versions;
+  }
+  async function acquire(reference?: string, candidate?: number) {
     if (busy() || !eligible(reference)) return;
+    const choose = library.tasks.chooseLyrics;
+    if (
+      candidate !== undefined &&
+      (!choose || !reference || !versions(reference)?.some((row) => row.id === candidate))
+    )
+      return;
     setIndividual(reference);
     setBusy(true);
     setFailed(false);
@@ -91,17 +112,31 @@ export function createQueueLyrics(library: {
           source,
         );
         if (!current()) return;
-        if (!info.capabilities.includes("fetch_track_lyrics"))
+        if (
+          !info.capabilities.includes("fetch_track_lyrics") ||
+          (candidate !== undefined && !info.capabilities.includes("lyrics_versions"))
+        )
           throw new Error(t("Mettez à jour puis redémarrez Aède pour télécharger les paroles."));
       }
       const failures: string[] = [];
+      let choices = 0;
+      let missing = 0;
       const result = await acquireQueueLyrics(references, {
         current,
-        available: (reference) => availability.read(reference, owners.get(reference)),
+        available: (reference) => {
+          if (candidate === undefined && versions(reference)) {
+            choices++;
+            return Promise.resolve(true);
+          }
+          return availability.read(reference, owners.get(reference));
+        },
         acquire: async (reference) => {
           if (!current()) return;
           setAcquiring(reference);
-          const id = await library.tasks.start("lyrics", reference, false);
+          const id =
+            candidate !== undefined && choose
+              ? await choose(reference, candidate)
+              : await library.tasks.start("lyrics", reference, false);
           activeTask = { id, reference, owner: owners.get(reference) };
           if (!current()) {
             if (cancelled && !disposed) await cancel();
@@ -114,7 +149,9 @@ export function createQueueLyrics(library: {
               .find((r) => r.task_id === id && r.source === referenceSource(reference));
             if (job?.status === "completed" && (!job.result || job.result.exit_code === 0)) {
               activeTask = undefined;
-              await availability.read(reference, owners.get(reference));
+              const verdict = lyricsResult(job);
+              if (verdict?.status === "choose") choices++;
+              else if (!(await availability.read(reference, owners.get(reference)))) missing++;
               return;
             }
             if (
@@ -142,7 +179,19 @@ export function createQueueLyrics(library: {
           if (current())
             setMessage(
               [
-                t("Paroles · {0}/{1} · {2} indisponibles", value.done, value.total, value.failed),
+                t(
+                  "Paroles · {0}/{1} · {2} indisponibles",
+                  value.done,
+                  value.total,
+                  value.failed + missing,
+                ),
+                ...(choices === 0
+                  ? []
+                  : [
+                      choices === 1
+                        ? t("1 piste avec une version à choisir")
+                        : t("{0} pistes avec une version à choisir", choices),
+                    ]),
                 ...failures,
               ].join("\n"),
             );
@@ -194,9 +243,11 @@ export function createQueueLyrics(library: {
     eligible,
     available: availability.available,
     synced: availability.synced,
+    versions,
     acquiring: () => (feedbackCurrent() ? acquiring() : ""),
     retained: availability.retained,
     retainedLoading: availability.loading,
+    revalidate: availability.revalidate,
     acquire,
     cancel,
     clear: () => setMessage(""),

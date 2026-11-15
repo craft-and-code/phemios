@@ -11,7 +11,8 @@ import { ServerRoots } from "../components/ServerRoots";
 import { Feedback } from "../components/Feedback";
 import { artistSlideshowSeconds, createToolPreferences } from "../library/tool-preferences";
 import { locale, t } from "../i18n";
-import { createResource, createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
+import { createDiagnosticRead } from "../library/diagnostic-read";
 import { useLibrary } from "../library/context";
 import { ConnectionPanel } from "../components/ConnectionPanel";
 import {
@@ -39,7 +40,10 @@ export function SettingsLibraries() {
   const scan = library.scans;
   const task = scan.task,
     taskSource = scan.source;
-  const [local, { refetch }] = createResource(() => !library.demo, localStatus);
+  const status = createDiagnosticRead(() => !library.demo && {}, localStatus, {
+    retainOnError: true,
+  });
+  const local = status.current;
   const administrative = () => library.serverSession()?.account.role === "admin";
   async function perform(work: () => Promise<unknown>, name = "", success = "") {
     if (busy()) return;
@@ -49,7 +53,7 @@ export function SettingsLibraries() {
     setBusy(true);
     try {
       await work();
-      await refetch();
+      await status.refetchAfterWrite();
       if (["start", "stop", "sync"].includes(name) && library.error()) setError(library.error());
       else if (success) setMessage(success);
     } catch (e) {
@@ -68,27 +72,29 @@ export function SettingsLibraries() {
     return scan.change("local", mutate, () => scanLocal(false, threads()));
   }
   async function addRoots() {
-    return changeRoots(async (changed, current) => {
-      const before = await localStatus();
+    return changeRoots(async (changed, current, owner) => {
+      const before = local()?.roots ?? (await localStatus()).roots;
       if (!current()) return;
-      await pickLocalRoots();
-      const after = await localStatus();
-      if (
-        before.roots.length !== after.roots.length ||
-        after.roots.some((root) => !before.roots.some((old) => old.path === root.path))
-      )
-        changed();
+      const added = await pickLocalRoots(owner);
+      if (!current()) return;
+      if (typeof added === "boolean") {
+        if (added) changed();
+        return;
+      }
+      // Hosts predating the change result still return null.
+      const after = (await localStatus()).roots;
+      if (after.some((root) => !before.some((old) => old.path === root.path))) changed();
     });
   }
   async function removeRoot(path: string) {
-    return changeRoots(async (changed, current) => {
+    return changeRoots(async (changed, current, owner) => {
       const catalogue = await requestAede<{ catalog_loaded: boolean }>(
         "/api/v1/status",
         {},
         "GET",
         null,
         "local",
-        library.localSession(),
+        owner,
       );
       if (!current()) return;
       await localRootAction(path, "remove");
@@ -187,8 +193,13 @@ export function SettingsLibraries() {
             "Ajoutez vos dossiers, y compris les partages réseau déjà montés par votre système. Leur contenu rejoint le catalogue commun avec l’origine Local.",
           )}{" "}
         </p>
-        <Show when={local.error}>
-          <p role="alert">{String(local.error)}</p>
+        <Show when={status.error() && status.error() !== error()}>
+          <div class="error-retry">
+            <Feedback error persistent message={status.error()} />
+            <button type="button" disabled={status.pending()} onClick={() => void status.refetch()}>
+              {t("Réessayer")}
+            </button>
+          </div>
         </Show>
         <div class="settings-actions">
           <ActionButton

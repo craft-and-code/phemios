@@ -42,6 +42,7 @@ export function homeDataFromStatistics(stats: HomeStatistics): HomeDashboardData
       id: row.reference,
       title: row.title,
       kind,
+      releaseReference: row.release,
       value: t("{0} visite(s) de piste", numberLabel(row.play_count)),
     }));
   const rankNote = t(

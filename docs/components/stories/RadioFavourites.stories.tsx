@@ -82,12 +82,14 @@ export const InspectActions: Story = {
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    const heart = c
-      .getByRole("button", { name: "Retirer Example station 1 des radios favorites" })
-      .getBoundingClientRect();
-    const play = c
-      .getByRole("button", { name: "Écouter Example station 1" })
-      .getBoundingClientRect();
+    const favourite = c.getByRole("button", {
+      name: "Retirer Example station 1 des radios favorites",
+    });
+    const playButton = c.getByRole("button", { name: "Écouter Example station 1" });
+    const heart = favourite.getBoundingClientRect();
+    const play = playButton.getBoundingClientRect();
+    expect(getComputedStyle(favourite).borderColor).toBe(getComputedStyle(playButton).borderColor);
+    expect(getComputedStyle(favourite.querySelector("svg")!).fill).toBe("rgb(216, 243, 106)");
     expect(play.left - heart.right).toBe(4);
     expect(play.width).toBe(heart.width);
     expect(play.height).toBe(heart.height);

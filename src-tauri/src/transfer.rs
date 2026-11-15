@@ -151,6 +151,13 @@ impl Transfers {
         *self.preview.lock().map_err(|_| "Aperçu occupé.")? = None;
         Ok(())
     }
+    fn take_preview(&self, id: &str) -> Result<Preview, String> {
+        self.preview
+            .lock()
+            .map_err(|_| "Aperçu occupé.")?
+            .take_if(|preview| preview.id == id)
+            .ok_or_else(|| "Recréez l’aperçu avant le transfert.".into())
+    }
     fn status(&self) -> Result<Value, String> {
         if self
             .owners
@@ -381,13 +388,7 @@ pub(crate) async fn transfer_start(
 ) -> Result<Value, String> {
     bridge(version)?;
     let _discovery = transfer.idle_destinations()?;
-    let preview = transfer
-        .preview
-        .lock()
-        .map_err(|_| "Aperçu occupé.")?
-        .take()
-        .filter(|p| p.id == id)
-        .ok_or("Recréez l’aperçu avant le transfert.")?;
+    let preview = transfer.take_preview(&id)?;
     preview.confirm_destination()?;
     for item in &preview.items {
         item.owner.confirm()?;

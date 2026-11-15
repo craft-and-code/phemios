@@ -1,9 +1,11 @@
 import { civilDateKey } from "./public-holidays";
+import { parseAlarmQueue } from "./alarm-queue";
 import { parseRetainedStation } from "../radio/favourites";
 import type { WeeklyAlarm } from "./alarm-calendar";
 import { t } from "../i18n";
 import { referenceSource, type SourceId } from "./sources";
 import type { QueueSearchItem } from "./queue-search";
+import { validCollectionId } from "../navigation/collection-menu";
 export interface PlaybackAlarm {
   id: string;
   at: number;
@@ -15,7 +17,7 @@ export interface PlaybackAlarm {
   message: string;
 }
 const invalid = () => Error(t("Réveils enregistrés invalides."));
-/** Retain one opaque Aède selector, never a snapshot of expanded tracks or credentials. */
+/** Retain one admitted selector, with only ordered identities for a current-queue snapshot. */
 export function alarmSelection(raw: unknown, source: SourceId): QueueSearchItem {
   const row = raw as QueueSearchItem;
   const text = (value: unknown, limit: number): value is string =>
@@ -26,8 +28,9 @@ export function alarmSelection(raw: unknown, source: SourceId): QueueSearchItem 
     Array.isArray(row) ||
     row.source !== source ||
     !text(row.title, 512) ||
-    [row.reference, row.collection, row.playlist, row.radio].filter((v) => v !== undefined)
-      .length !== 1
+    [row.reference, row.collection, row.playlist, row.radio, row.alarmQueue].filter(
+      (v) => v !== undefined,
+    ).length !== 1
   )
     throw invalid();
   if (
@@ -38,6 +41,8 @@ export function alarmSelection(raw: unknown, source: SourceId): QueueSearchItem 
   )
     throw invalid();
   if (row.collection !== undefined && !text(row.collection, 2048)) throw invalid();
+  if (row.collectionId !== undefined && (!row.collection || !validCollectionId(row.collectionId)))
+    throw invalid();
   if (
     row.playlist !== undefined &&
     (!row.playlist ||
@@ -45,18 +50,27 @@ export function alarmSelection(raw: unknown, source: SourceId): QueueSearchItem 
       !text(row.playlist.id, 2048))
   )
     throw invalid();
+  if (row.alarmQueue !== undefined)
+    return {
+      key: "alarm-queue",
+      source,
+      title: row.title,
+      detail: "",
+      alarmQueue: parseAlarmQueue(row.alarmQueue, source),
+    };
   if (row.radio !== undefined) {
     const radio = parseRetainedStation(row.radio);
     if (!text(radio.name, 512)) throw invalid();
     return { key: radio.uuid, source, title: radio.name, detail: "", radio };
   }
   return {
-    key: row.reference ?? row.collection ?? row.playlist!.id,
+    key: row.reference ?? row.collectionId ?? row.collection ?? row.playlist!.id,
     source,
     title: row.title,
     detail: "",
     ...(row.reference === undefined ? {} : { reference: row.reference }),
     ...(row.collection === undefined ? {} : { collection: row.collection }),
+    ...(row.collectionId === undefined ? {} : { collectionId: row.collectionId }),
     ...(row.playlist === undefined
       ? {}
       : { playlist: { id: row.playlist.id, kind: row.playlist.kind } }),

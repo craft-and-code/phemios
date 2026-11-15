@@ -50,6 +50,8 @@ export interface PlaybackState {
   sample_rate: number;
   volume: number;
   history_confirmed: boolean;
+  /** Durable PCM listening updates within the native queue, including retired tracks. */
+  history_revision?: number;
   device: string;
   error: string;
   seek_id: number;
@@ -134,7 +136,8 @@ export function parsePlayback(value: unknown): PlaybackState {
     !Number.isFinite(v.volume) ||
     v.volume < 0 ||
     v.volume > 1 ||
-    typeof v.history_confirmed !== "boolean"
+    typeof v.history_confirmed !== "boolean" ||
+    (v.history_revision !== undefined && !count(v.history_revision))
   )
     throw new Error(t("État audio invalide."));
   if (
@@ -252,9 +255,9 @@ export function parsePlayback(value: unknown): PlaybackState {
 }
 /** Outputs are explicitly discovered on the native host, never guessed from the catalog. */
 export function parseOutputs(value: unknown): AudioOutput[] {
-  if (!Array.isArray(value) || value.length > 64) throw new Error(t("Sorties audio invalides."));
+  if (!Array.isArray(value) || value.length > 65) throw new Error(t("Sorties audio invalides."));
   const seen = new Set<string>();
-  return value.map((item) => {
+  const outputs = value.map((item) => {
     const v = object(item);
     const original = v.dop === true || v.integer === true;
     if (
@@ -284,4 +287,6 @@ export function parseOutputs(value: unknown): AudioOutput[] {
       ...(v.integer === undefined ? {} : { integer: v.integer as boolean }),
     };
   });
+  if (outputs.length > 64 && !seen.has("@hqplayer")) throw new Error(t("Sorties audio invalides."));
+  return outputs;
 }

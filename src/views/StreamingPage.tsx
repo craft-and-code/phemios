@@ -72,13 +72,11 @@ function StreamingDialog(props: { service: Service; onClose: () => void }) {
         }}
         class="confirmation-dialog"
         aria-labelledby={heading}
-        onCancel={(event) => {
-          event.preventDefault();
-          props.onClose();
-        }}
+        aria-describedby={`${heading}-availability`}
+        onClose={props.onClose}
       >
         <h2 id={heading}>{t("Connexion à {0}", props.service.name)}</h2>
-        <p role="status">
+        <p id={`${heading}-availability`}>
           {t(
             "L’accès à {0} n’est pas encore configuré dans Aède. La connexion, la recherche et la lecture de ce service ne sont pas encore disponibles.",
             props.service.name,
@@ -92,9 +90,11 @@ function StreamingDialog(props: { service: Service; onClose: () => void }) {
         <a href={props.service.documentation} target="_blank" rel="noopener noreferrer">
           {t("Informations officielles de {0}", props.service.name)}
         </a>
-        <div class="confirmation-actions">
-          <ActionButton onClick={props.onClose}>{t("Fermer")}</ActionButton>
-        </div>
+        <form method="dialog" class="confirmation-actions">
+          <ActionButton type="submit" autofocus>
+            {t("Fermer")}
+          </ActionButton>
+        </form>
       </dialog>
     </Portal>
   );

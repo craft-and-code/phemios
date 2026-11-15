@@ -1,15 +1,13 @@
-import { createMemo, createSignal, Show } from "solid-js";
+import { createMemo, createSignal } from "solid-js";
 import { t } from "../i18n";
 import { createCatalogDetail } from "../library/catalog-detail";
-import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { readEac, type EacReport } from "../library/eac";
 import { readEditionComparison, type EditionPair } from "../library/edition-comparison";
 import { editionChoices, type PreferredEdition } from "../library/preferred-edition";
 import type { AccountSession } from "../library/server";
-import { Artwork } from "./Artwork";
+import { CatalogueArtwork } from "./CatalogueArtwork";
 import { EditionComparisonDialog } from "./EditionComparisonDialog";
-import { Icon } from "./Icon";
 
 function ripStatus(report: EacReport | undefined) {
   if (!report?.logs.length) return t("Aucun résultat EAC disponible");
@@ -44,7 +42,6 @@ export function AlbumEditionComparison(props: {
   onPrefer: (reference: string) => void;
   onClose: () => void;
 }) {
-  const library = useLibrary();
   const [selection, setSelection] = createSignal<EditionPair<string>>([
     props.choice.reference,
     (props.choice.preferred !== props.choice.reference && props.choice.preferred) ||
@@ -89,19 +86,7 @@ export function AlbumEditionComparison(props: {
             ? t("État EAC indisponible")
             : ripStatus(result.current());
       }}
-      artwork={(reference) => (
-        <Show
-          when={library.albums().find((album) => album.reference === reference)}
-          fallback={
-            <span class="edition-cover-fallback">
-              <Icon name="disc" />
-            </span>
-          }
-          keyed
-        >
-          {(album) => <Artwork album={album} thumbnail priority />}
-        </Show>
-      )}
+      artwork={(reference) => <CatalogueArtwork reference={reference} />}
       onSelect={(side, reference) =>
         setSelection(side === 0 ? [reference, right()] : [left(), reference])
       }

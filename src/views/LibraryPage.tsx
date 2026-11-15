@@ -7,7 +7,7 @@ import {
   catalogueFilters,
   createDemandCatalogue,
 } from "../library/demand-catalogue";
-import { referenceSource } from "../library/sources";
+import { referenceSource, type SourceId } from "../library/sources";
 import { annotateAlbum } from "../library/album-annotation";
 import { scrollToAlbum } from "../library/alphabet";
 import { AlphabetRail } from "../components/AlphabetRail";
@@ -29,7 +29,7 @@ import { EmptyState } from "../components/EmptyState";
 import { locale } from "../i18n";
 import { t, countryName } from "../i18n";
 import { SourceBadge } from "../components/SourceBadge";
-import { createEffect, createMemo, onCleanup, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, For, Show } from "solid-js";
 import { CountryExplorer } from "../components/CountryExplorer";
 import { AlbumGrid } from "../components/AlbumGrid";
 import { CoverPlay } from "../components/CoverPlay";
@@ -39,6 +39,7 @@ import { browseArtists, selectCountries } from "../library/selection";
 import { catalogIndex, artistCardSelection } from "../library/index";
 import { filterAlbums, filterArtists, normalizeName, selectedGenres } from "../library/filtering";
 import type { Album, Filters } from "../library/types";
+import type { TrackHistogram } from "../library/track-page";
 import {
   sectionIcon,
   artistCatalog,
@@ -61,10 +62,14 @@ export interface LibraryPageProps {
   baseAlbums?: readonly Album[] | undefined;
   label?: string | undefined;
   onDemandCount?: (count: number | undefined) => void;
+  onDemandHistogram?: (value: TrackHistogram | undefined) => void;
 }
 /** Shared rendering keeps an admitted collection inside the same album presentations. */
 export function LibraryPage(props: LibraryPageProps) {
   const library = useLibrary();
+  const tools = createToolPreferences();
+  const sources = ["local", "server"] as const;
+  const indexedCatalogue = (source: SourceId) => library.publicSnapshot(source)?.catalogueOnDemand;
   const baseAlbums = () => props.baseAlbums ?? library.albums();
   const facets = createCatalogueFacets(() => props.section);
   const frenchRegions = new Intl.DisplayNames(["fr"], { type: "region" });
@@ -82,67 +87,122 @@ export function LibraryPage(props: LibraryPageProps) {
         ) ?? value
     );
   };
-  const deferredAlbums = createDemandCatalogue("albums", () =>
+  const principals = createMemo(() => browseArtists(library.artists(), library.albums()));
+  const continuousAlbums = () => props.section === "albums" && props.baseAlbums === undefined;
+  const continuousBrowse = () =>
+    continuousAlbums() || (!!props.coverFlow && supportsCoverFlow(props.section));
+  const librarySize = () => {
+    const artists = props.section === "artists";
+    const cached = (artists ? principals() : baseAlbums()).filter(
+      (row) => !indexedCatalogue(referenceSource(row.reference)),
+    );
+    return (
+      cached.length +
+      sources.reduce(
+        (total, source) =>
+          total + (indexedCatalogue(source)?.[artists ? "artists" : "albums"] ?? 0),
+        0,
+      )
+    );
+  };
+  const railThreshold = () =>
+    props.section === "artists"
+      ? tools.value().artistAlphabetThreshold
+      : tools.value().albumAlphabetThreshold;
+  const railEligible = () =>
     props.baseAlbums === undefined &&
-    ["albums", "compilations", "boxsets", "composers"].includes(props.section)
-      ? {
-          query: {
-            ...catalogueFilters(props.filters, props.reverse, props.now),
-            ...(props.section === "compilations" ? { compilation: "true" } : {}),
-            ...(props.section === "boxsets" ? { boxset: "true" } : {}),
-            ...(props.section === "composers" ? { view: "composers" } : {}),
-          },
-          ...(props.section === "composers" && props.filters.composers
-            ? { composers: props.filters.composers }
-            : {}),
-        }
-      : false,
+    alphabetVisible(librarySize(), railThreshold(), !!props.coverFlow, props.section);
+  const [displayed, setDisplayed] = createSignal(150);
+  const displayedAlbums = () => (continuousAlbums() ? albums().slice(0, displayed()) : albums());
+  const [albumTail, setAlbumTail] = createSignal<HTMLDivElement>();
+  createEffect(() => {
+    const tail = albumTail();
+    void displayed();
+    if (!tail || typeof IntersectionObserver !== "function") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) setDisplayed((limit) => limit + 150);
+      },
+      { rootMargin: "320px" },
+    );
+    observer.observe(tail);
+    onCleanup(() => observer.disconnect());
+  });
+  const showHistogram = () => !!props.onDemandHistogram && props.filters.mode !== "none";
+  const deferredAlbums = createDemandCatalogue(
+    "albums",
+    () =>
+      props.baseAlbums === undefined &&
+      ["albums", "compilations", "boxsets", "composers", "genres"].includes(props.section)
+        ? {
+            query: {
+              ...catalogueFilters(props.filters, props.reverse, props.now),
+              ...(props.section === "compilations" ? { compilation: "true" } : {}),
+              ...(props.section === "boxsets" ? { boxset: "true" } : {}),
+              ...(props.section === "composers" ? { view: "composers" } : {}),
+              ...(props.section === "genres" && selectedGenres(props.filters).length
+                ? { view: "genres", genres: JSON.stringify(selectedGenres(props.filters)) }
+                : {}),
+            },
+            alphabet: !continuousBrowse() && railEligible(),
+            ...(props.section === "composers" && props.filters.composers
+              ? { composers: props.filters.composers }
+              : {}),
+          }
+        : false,
+    continuousBrowse,
+    showHistogram,
   );
-  const deferredArtists = createDemandCatalogue("artists", () =>
-    artistCatalog(props.section)
-      ? {
-          query: {
-            ...catalogueFilters(props.filters, props.reverse),
-            ...(props.section === "artists" ? { view: "artists" } : {}),
-            ...(props.section === "countries"
-              ? {
-                  view: "countries",
-                  countries: JSON.stringify((props.filters.countries ?? []).map(countryKey)),
-                }
-              : {}),
-            ...(props.section === "genres"
-              ? {
-                  view: "genres",
-                  genres: JSON.stringify(selectedGenres(props.filters)),
-                }
-              : {}),
-          },
-        }
-      : false,
+  const deferredArtists = createDemandCatalogue(
+    "artists",
+    () =>
+      artistCatalog(props.section)
+        ? {
+            alphabet: railEligible(),
+            query: {
+              ...catalogueFilters(props.filters, props.reverse),
+              ...(props.section === "artists" ? { view: "artists" } : {}),
+              ...(props.section === "countries"
+                ? {
+                    view: "countries",
+                    countries: JSON.stringify((props.filters.countries ?? []).map(countryKey)),
+                  }
+                : {}),
+            },
+          }
+        : false,
+    false,
+    showHistogram,
   );
   const deferred = () => (artistCatalog(props.section) ? deferredArtists : deferredAlbums);
-  onCleanup(() => props.onDemandCount?.(undefined));
+  onCleanup(() => {
+    props.onDemandCount?.(undefined);
+    props.onDemandHistogram?.(undefined);
+  });
+  createEffect(() => props.onDemandHistogram?.(deferred().histogram()));
   const cachedOnly = (reference: string) =>
     !library.publicSnapshot(referenceSource(reference))?.catalogueOnDemand;
 
+  const listeningCheckpoint = (source: "local" | "server") =>
+    createMemo<string | undefined>((previous) => library.listeningCheckpoint(source) ?? previous);
+  const localListening = listeningCheckpoint("local"),
+    serverListening = listeningCheckpoint("server");
   const listening = createAlbumListening({
     enabled: () => !webEnabled() && !library.demo && albumListeningCatalog(props.section),
     session: (source) => (source === "local" ? library.localSession() : library.serverSession()),
     checkpoint: () => {
-      const state = library.player.state();
       const catalog = (["local", "server"] as const)
         .map((source) => {
           const snapshot = library.publicSnapshot(source);
-          return `${snapshot?.scannedAt ?? 0}:${snapshot?.cachedAt ?? ""}:${snapshot?.albums.length ?? 0}:${snapshot?.tracks?.length ?? 0}`;
+          return `${snapshot?.scannedAt ?? 0}:${snapshot?.catalogueOnDemand?.revision ?? ""}`;
         })
         .join("|");
-      return `${catalog}:${state.queue_id}:${state.index}:${state.reference}:${state.history_confirmed}`;
+      return `${catalog}:${localListening() ?? ""}:${serverListening() ?? ""}`;
     },
   });
   const unplayed = (album: Album) =>
     albumListeningCatalog(props.section) && listening.completed(album.reference) === false;
   const index = createMemo(() => catalogIndex(library.artists(), library.albums()));
-  const principals = createMemo(() => browseArtists(library.artists(), library.albums()));
   const countries = () => (props.filters.countries ?? []).map(countryKey);
   const setCountry = (value: string | null | undefined, additive = false) =>
     props.setFilters({
@@ -181,6 +241,20 @@ export function LibraryPage(props: LibraryPageProps) {
     });
   const compare = (a: string, b: string) =>
     normalizeName(a).localeCompare(normalizeName(b), locale()) * (props.reverse ? -1 : 1);
+  // Indexed pages must keep the engine's collation, including across source windows.
+  const compareKey = (a: string, b: string) =>
+    (a < b ? -1 : a > b ? 1 : 0) * (props.reverse ? -1 : 1);
+  const engineOrder = (
+    a: string,
+    b: string,
+    page: ReturnType<ReturnType<typeof deferred>["current"]>,
+  ) => {
+    const left = page?.browse.get(a),
+      right = page?.browse.get(b);
+    return left && right
+      ? compareKey(left.name, right.name) || compareKey(left.title ?? "", right.title ?? "")
+      : undefined;
+  };
   const artists = createMemo(() => {
     const matched = filterArtists(
       deferredArtists.active()
@@ -189,10 +263,21 @@ export function LibraryPage(props: LibraryPageProps) {
       library.albums(),
       props.filters,
     );
-    return [...matched, ...(deferredArtists.current()?.items ?? [])].sort(
-      (a, b) => compare(a.sortName || a.name, b.sortName || b.name) || compare(a.name, b.name),
+    const page = deferredArtists.current();
+    if (!matched.length && page?.total !== undefined && page.browse.size === page.items.length)
+      return page.items;
+    return [...matched, ...(page?.items ?? [])].sort(
+      (a, b) =>
+        engineOrder(a.reference, b.reference, page) ??
+        (compare(a.sortName || a.name, b.sortName || b.name) || compare(a.name, b.name)),
     );
   });
+  const displayedAlbumPage = () =>
+    deferredAlbums.current() ?? (props.coverFlow ? deferredAlbums.pageDuringJump() : undefined);
+  const cataloguePending = () =>
+    deferred().active() && !deferred().current() && !deferred().error();
+  const catalogueUnavailable = () =>
+    !!deferred().error() && !(artistView() ? artists() : albums()).length;
   const artistRows = createKeyedRows(artists, (artist) => artist.reference);
   const catalogueAlbums = createMemo(() => catalogAlbumsForView(baseAlbums(), props.section));
   const albums = createMemo(() => {
@@ -204,8 +289,15 @@ export function LibraryPage(props: LibraryPageProps) {
       props.filters,
       props.now,
     );
-    for (const album of deferredAlbums.current()?.items ?? [])
+    const page = displayedAlbumPage();
+    const onlyIndexed = !matched.length;
+    for (const album of page?.items ?? [])
       matched.push(annotateAlbum(album, library.annotations[album.reference]));
+    if (onlyIndexed && page?.browse.size === matched.length) {
+      return page.total === undefined || continuousBrowse()
+        ? matched.sort((a, b) => engineOrder(a.reference, b.reference, page) ?? 0)
+        : matched;
+    }
     return props.section === "composers"
       ? composerAlbumOrder(matched, library.artists(), props.filters.composers, props.reverse)
       : [...matched].sort((a, b) => compare(a.title, b.title));
@@ -222,40 +314,81 @@ export function LibraryPage(props: LibraryPageProps) {
   const artistView = () => artistCatalog(props.section);
   createEffect(() => {
     const page = deferred().current();
-    if (!page) return props.onDemandCount?.(undefined);
+    if (!page || page.error) return props.onDemandCount?.(undefined);
     const cached = (artistCatalog(props.section) ? artists() : albums()).filter((row) =>
       cachedOnly(row.reference),
     ).length;
     props.onDemandCount?.(page.resultCount + cached);
   });
-  const tools = createToolPreferences();
   let results: HTMLDivElement | undefined;
-  const hasAlphabet = () =>
-    !deferred().active() &&
-    alphabetVisible(
-      props.section === "artists" ? principals().length : baseAlbums().length,
-      props.section === "artists"
-        ? tools.value().artistAlphabetThreshold
-        : tools.value().albumAlphabetThreshold,
-      !!props.coverFlow,
-      props.section,
+  const hasAlphabet = () => {
+    if (!railEligible()) return false;
+    if (continuousAlbums()) return true;
+    const catalogue = deferred();
+    const page = catalogue.current() ?? catalogue.pageDuringJump();
+    const rows = props.section === "artists" ? artists() : albums();
+    const count = catalogue.active()
+      ? (page?.resultCount ?? 0) + rows.filter((row) => cachedOnly(row.reference)).length
+      : rows.length;
+    return alphabetVisible(count, railThreshold(), false, props.section);
+  };
+  const rowSelector = () =>
+    props.section === "artists" ? "[data-artist-reference]" : "[data-album-reference]";
+  const rowReference = (row: HTMLElement) =>
+    row.dataset.artistReference ?? row.dataset.albumReference ?? "";
+  const rowFor = (reference: string) =>
+    Array.from(results?.querySelectorAll<HTMLElement>(rowSelector()) ?? []).find(
+      (row) => rowReference(row) === reference,
     );
+  const browseInitial = (reference: string) =>
+    !continuousAlbums()
+      ? (artistView() ? deferredArtists.current() : displayedAlbumPage())?.browse.get(reference)
+          ?.initial
+      : undefined;
   const alphabetTitle = (album: Album) => albumAlphabetTitle(props.section, album, composerNames());
+  const alphabetInitials = createMemo(
+    () =>
+      new Map(
+        props.section === "artists"
+          ? artists().map((row) => [
+              row.reference,
+              browseInitial(row.reference) ?? albumInitial(row.sortName || row.name),
+            ])
+          : albums().map((row) => [
+              row.reference,
+              browseInitial(row.reference) ?? albumInitial(alphabetTitle(row)),
+            ]),
+      ),
+  );
+  const available = () => [
+    ...new Set([...deferred().availableLetters(), ...alphabetInitials().values()]),
+  ];
+  const [requested, request] = createSignal<{
+    target: NonNullable<ReturnType<ReturnType<typeof deferred>["jumpToLetter"]>>;
+  }>();
+  const jumpIndexed = (letter: string) => {
+    const target = deferred().jumpToLetter(letter);
+    if (!target) return false;
+    request({ target });
+    return true;
+  };
+  const landing = createMemo(() => {
+    const pending = requested(),
+      page = deferred().current();
+    if (!pending || pending.target !== page?.alphabetTarget) return;
+    const refs = new Set(page.landing);
+    const row = (artistView() ? artists() : albums()).find((row) => refs.has(row.reference));
+    return row ? { reference: row.reference, letter: pending.target.letter } : undefined;
+  });
   const jump = (letter: string) => {
-    if (props.section === "artists") {
-      const artist = artists().find((row) => albumInitial(row.sortName || row.name) === letter);
-      const node = Array.from(
-        results?.querySelectorAll<HTMLElement>("[data-artist-reference]") ?? [],
-      ).find((node) => node.dataset.artistReference === artist?.reference);
-      if (node) scrollToAlbum(node);
-      return;
-    }
-    const album = albums().find((row) => albumInitial(alphabetTitle(row)) === letter);
-    if (!album) return;
-    const node = Array.from(
-      results?.querySelectorAll<HTMLElement>("[data-album-reference]") ?? [],
-    ).find((node) => node.dataset.albumReference === album.reference);
+    if (jumpIndexed(letter)) return false;
+    const ordered = artistView() ? artists() : albums();
+    const at = ordered.findIndex((row) => alphabetInitials().get(row.reference) === letter);
+    if (at < 0) return false;
+    if (continuousAlbums()) setDisplayed((limit) => Math.max(limit, at + 1));
+    const node = rowFor(ordered[at]!.reference);
     if (node) scrollToAlbum(node);
+    return !!node;
   };
 
   return (
@@ -277,6 +410,10 @@ export function LibraryPage(props: LibraryPageProps) {
         <Show when={hasAlphabet()}>
           <AlphabetRail
             content={() => results}
+            rowSelector={rowSelector()}
+            rowInitial={(row) => alphabetInitials().get(rowReference(row))}
+            landing={landing}
+            landingNode={rowFor}
             label={
               props.section === "artists"
                 ? t("Index alphabétique des artistes")
@@ -284,13 +421,7 @@ export function LibraryPage(props: LibraryPageProps) {
                   ? t("Index alphabétique des compositeurs")
                   : t("Index alphabétique des albums")
             }
-            available={[
-              ...new Set(
-                props.section === "artists"
-                  ? artists().map((row) => albumInitial(row.sortName || row.name))
-                  : albums().map((row) => albumInitial(alphabetTitle(row))),
-              ),
-            ]}
+            available={available()}
             onSelect={jump}
           />
         </Show>
@@ -313,7 +444,7 @@ export function LibraryPage(props: LibraryPageProps) {
           <Feedback error persistent message={listening.error()} />
           <Feedback error persistent message={deferred().current()?.error || deferred().error()} />
           <Feedback error persistent message={facets.current()?.error || facets.error()} />
-          <Show when={deferred().active() && deferred().loading() && !deferred().current()}>
+          <Show when={cataloguePending() && !(props.coverFlow && deferredAlbums.pageDuringJump())}>
             <PageLoader />
           </Show>
           <Show
@@ -348,7 +479,7 @@ export function LibraryPage(props: LibraryPageProps) {
               choices={[
                 ...new Set([
                   ...principals()
-                    .filter((row) => !deferredArtists.active() || cachedOnly(row.reference))
+                    .filter((row) => !deferredAlbums.active() || cachedOnly(row.reference))
                     .flatMap((item) => item.genres ?? [item.genre]),
                   ...(facets.current()?.keys ?? []),
                 ]),
@@ -358,150 +489,190 @@ export function LibraryPage(props: LibraryPageProps) {
             />
           </Show>
           <Show
-            when={artistView()}
-            fallback={
-              <Show
-                when={supportsCoverFlow(props.section) && props.coverFlow}
-                fallback={
-                  <AlbumGrid
-                    albums={albums()}
-                    compact={props.compact}
-                    unplayed={unplayed}
-                    coverSize={props.coverSize}
-                    reverse={props.reverse}
-                    emptyIcon={sectionIcon(props.section)}
-                  />
-                }
-              >
-                <CoverFlow
-                  albums={albums()}
-                  unplayed={unplayed}
-                  position={props.coverPosition}
-                  reverse={props.reverse}
-                  alphabetTitle={alphabetTitle}
-                  caption={
-                    props.section === "composers"
-                      ? (album) =>
-                          t("Compositeur : {0}", composerNames()?.get(album.reference) ?? "")
-                      : undefined
-                  }
-                />
-              </Show>
+            when={
+              (!cataloguePending() && !catalogueUnavailable()) ||
+              (props.coverFlow && !!deferredAlbums.pageDuringJump())
             }
           >
             <Show
-              when={props.section === "artists"}
+              when={artistView()}
               fallback={
-                <ul class="artist-grid">
-                  <For each={artistRows.keys()}>
-                    {(reference) => {
-                      const artist = artistRows.row(reference);
-                      const releases = createMemo(
-                        () => index().albumsByArtist.get(reference) ?? [],
-                      );
-                      const selection = createMemo(() => artistCardSelection(artist(), releases()));
-                      const coverImage = () => {
-                        const cover = artist().coverRelease;
-                        return cover ? library.image(cover, "cover") : undefined;
-                      };
-                      return (
-                        <li>
-                          <div class="artist-card">
-                            <div class="artist-cover">
+                <Show
+                  when={supportsCoverFlow(props.section) && props.coverFlow}
+                  fallback={
+                    <>
+                      <AlbumGrid
+                        albums={
+                          typeof IntersectionObserver === "function" ? displayedAlbums() : albums()
+                        }
+                        compact={props.compact}
+                        visibleArtwork={deferredAlbums.active() || props.baseAlbums !== undefined}
+                        unplayed={unplayed}
+                        coverSize={props.coverSize}
+                        reverse={props.reverse}
+                        emptyIcon={sectionIcon(props.section)}
+                      />
+                      <Show when={continuousAlbums() && displayed() < albums().length}>
+                        <div
+                          ref={(node) => {
+                            setAlbumTail(node);
+                            onCleanup(() => setAlbumTail(undefined));
+                          }}
+                          aria-hidden="true"
+                          style={{ height: "1px" }}
+                        />
+                      </Show>
+                    </>
+                  }
+                >
+                  <CoverFlow
+                    albums={albums()}
+                    visibleArtwork={deferredAlbums.active() || props.baseAlbums !== undefined}
+                    unplayed={unplayed}
+                    position={props.coverPosition}
+                    complete={!continuousBrowse() || !deferredAlbums.loading()}
+                    reverse={props.reverse}
+                    alphabetTitle={alphabetTitle}
+                    alphabetInitial={browseInitial}
+                    availableLetters={available()}
+                    busy={deferredAlbums.loading()}
+                    onLetter={jumpIndexed}
+                    landing={landing}
+                    caption={
+                      props.section === "composers"
+                        ? (album) =>
+                            t("Compositeur : {0}", composerNames()?.get(album.reference) ?? "")
+                        : undefined
+                    }
+                  />
+                </Show>
+              }
+            >
+              <Show
+                when={props.section === "artists"}
+                fallback={
+                  <ul class="artist-grid">
+                    <For each={artistRows.keys()}>
+                      {(reference) => {
+                        const artist = artistRows.row(reference);
+                        const releases = createMemo(
+                          () => index().albumsByArtist.get(reference) ?? [],
+                        );
+                        const selection = createMemo(() =>
+                          artistCardSelection(artist(), releases()),
+                        );
+                        const coverImage = () => {
+                          const cover = artist().coverRelease;
+                          return cover ? library.image(cover, "cover") : undefined;
+                        };
+                        return (
+                          <li>
+                            <div class="artist-card">
+                              <div class="artist-cover">
+                                <a
+                                  class="artist-cover-link"
+                                  href={`#/artist/${encodeURIComponent(reference)}`}
+                                >
+                                  <Show
+                                    when={library.image(reference, "portrait")}
+                                    fallback={
+                                      <Show
+                                        when={selection().cover}
+                                        fallback={
+                                          <Show
+                                            when={coverImage()}
+                                            fallback={
+                                              <div
+                                                class="artwork missing-art"
+                                                aria-label={t("Pas de pochette disponible")}
+                                              >
+                                                ♪
+                                              </div>
+                                            }
+                                          >
+                                            {(url) => (
+                                              <div class="artwork real-art">
+                                                <img
+                                                  src={url()}
+                                                  alt={t("Pochette : {0}", artist().name)}
+                                                />
+                                              </div>
+                                            )}
+                                          </Show>
+                                        }
+                                      >
+                                        {(album) => <Artwork album={album()} />}
+                                      </Show>
+                                    }
+                                  >
+                                    {(url) => (
+                                      <div class="artwork real-art">
+                                        <img
+                                          src={url()}
+                                          alt={t("Portrait de {0}", artist().name)}
+                                        />
+                                      </div>
+                                    )}
+                                  </Show>
+                                </a>
+                                <CoverPlay
+                                  reference={selection().reference}
+                                  title={selection().title}
+                                />
+                              </div>
                               <a
-                                class="artist-cover-link"
+                                class="artist-card-link"
                                 href={`#/artist/${encodeURIComponent(reference)}`}
                               >
-                                <Show
-                                  when={library.image(reference, "portrait")}
-                                  fallback={
-                                    <Show
-                                      when={selection().cover}
-                                      fallback={
-                                        <Show
-                                          when={coverImage()}
-                                          fallback={
-                                            <div
-                                              class="artwork missing-art"
-                                              aria-label={t("Pas de pochette disponible")}
-                                            >
-                                              ♪
-                                            </div>
-                                          }
-                                        >
-                                          {(url) => (
-                                            <div class="artwork real-art">
-                                              <img
-                                                src={url()}
-                                                alt={t("Pochette : {0}", artist().name)}
-                                              />
-                                            </div>
-                                          )}
-                                        </Show>
+                                <div>
+                                  <h2>
+                                    {artist().name} <SourceBadge reference={reference} />
+                                  </h2>
+                                  <p>
+                                    {artist().genre} ·{" "}
+                                    {countryName(artist().countryCode, artist().country)}
+                                  </p>
+                                  <small>
+                                    <AlbumCount
+                                      value={
+                                        deferredArtists.active() && !cachedOnly(reference)
+                                          ? (artist().releaseRefs?.length ?? 0)
+                                          : releases().length
                                       }
-                                    >
-                                      {(album) => <Artwork album={album()} />}
-                                    </Show>
-                                  }
-                                >
-                                  {(url) => (
-                                    <div class="artwork real-art">
-                                      <img src={url()} alt={t("Portrait de {0}", artist().name)} />
-                                    </div>
-                                  )}
-                                </Show>
+                                    />
+                                  </small>
+                                </div>
                               </a>
                               <CoverPlay
+                                class="artist-list-play"
+                                append
                                 reference={selection().reference}
                                 title={selection().title}
                               />
                             </div>
-                            <a
-                              class="artist-card-link"
-                              href={`#/artist/${encodeURIComponent(reference)}`}
-                            >
-                              <div>
-                                <h2>
-                                  {artist().name} <SourceBadge reference={reference} />
-                                </h2>
-                                <p>
-                                  {artist().genre} ·{" "}
-                                  {countryName(artist().countryCode, artist().country)}
-                                </p>
-                                <small>
-                                  <AlbumCount
-                                    value={
-                                      deferredArtists.active() && !cachedOnly(reference)
-                                        ? (artist().releaseRefs?.length ?? 0)
-                                        : releases().length
-                                    }
-                                  />
-                                </small>
-                              </div>
-                            </a>
-                            <CoverPlay
-                              class="artist-list-play"
-                              append
-                              reference={selection().reference}
-                              title={selection().title}
-                            />
-                          </div>
-                        </li>
-                      );
-                    }}
-                  </For>
-                </ul>
-              }
-            >
-              <ArtistGallery artists={artists()} view={props.artistView} />
-            </Show>
-            <Show when={!artists().length}>
-              <EmptyState icon={sectionIcon(props.section)}>
-                {t("Aucun artiste dans cette sélection.")}{" "}
-              </EmptyState>
+                          </li>
+                        );
+                      }}
+                    </For>
+                  </ul>
+                }
+              >
+                <ArtistGallery artists={artists()} view={props.artistView} />
+              </Show>
+              <Show when={!artists().length}>
+                <EmptyState icon={sectionIcon(props.section)}>
+                  {t("Aucun artiste dans cette sélection.")}{" "}
+                </EmptyState>
+              </Show>
             </Show>
           </Show>
-          <Show when={deferred().active() && (deferred().offset() || deferred().current()?.more)}>
+          <Show
+            when={
+              !continuousBrowse() &&
+              deferred().active() &&
+              (deferred().offset() || deferred().current()?.more)
+            }
+          >
             <Pagination
               offset={deferred().offset()}
               size={CATALOGUE_PAGE_SIZE}

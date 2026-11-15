@@ -20,10 +20,12 @@ import {
   on,
   onCleanup,
   Show,
+  untrack,
   type JSX,
 } from "solid-js";
 import { useLibrary } from "../library/context";
-import { requestAede } from "../platform/desktop";
+import { isNative, requestAede } from "../platform/desktop";
+import { createExportState } from "../library/export-state";
 import { createM3UBrowser, createM3UFilter } from "../library/m3u-browser";
 import { m3uInventoryMessage, type M3UKind, type M3URow } from "../library/m3u-files";
 import { downloadM3U } from "../components/M3UExport";
@@ -36,9 +38,7 @@ import { t } from "../i18n";
 export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
   const library = useLibrary(),
     [kind, setKind] = useViewSession().control("m3uKind"),
-    [message, setMessage] = createSignal(""),
-    [failed, setFailed] = createSignal(false),
-    [busy, setBusy] = createSignal(false);
+    [playError, setPlayError] = createSignal("");
   const ownership = createMemo(() => ({ session: library.session(), source: library.source() }));
   const { offset, query, draft, setOffset, setQuery, setDraft } = createM3UFilter(
     ownership,
@@ -75,32 +75,29 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
   const reads = createM3UBrowser(scope, (path, query, source, owner) =>
     requestAede(path, query, "GET", null, source, owner),
   );
-  const downloadIdentity = createMemo(() => ({ scope: scope(), file: reads.selected() }));
-  createEffect(on(downloadIdentity, () => setMessage(""), { defer: true }));
+  createEffect(() => {
+    const recovered = reads.recoveryOffset();
+    if (recovered !== undefined) setOffset(recovered);
+  });
+  const downloads = createExportState(reads.actions);
+  createEffect(on(reads.actions, () => setPlayError(""), { defer: true }));
   async function download(row: M3URow) {
     const held = scope();
-    if (!held || busy()) return false;
-    const current = reads.captureRow(held, row);
-    setBusy(true);
-    setMessage("");
-    setFailed(false);
+    if (!held || !reads.captureRow(held, row)()) return false;
+    const action = downloads.begin();
+    if (!action) return false;
     try {
-      const file = reads.detail()?.id === row.id ? reads.detail() : await reads.readFile(held, row);
-      if (!file || !current()) return false;
-      const path = await downloadM3U(file);
-      if (!disposed && current()) {
-        setMessage(t("M3U téléchargé : {0}", path));
-        return true;
-      }
-      return false;
+      const file = await reads.fileForDownload(held, row, isNative());
+      if (!file || !action.current()) return false;
+      const path = await downloadM3U(file, held.session);
+      if (!action.current()) return false;
+      action.feedback(t("M3U téléchargé : {0}", path));
+      return true;
     } catch (failure) {
-      if (!disposed && current()) {
-        setFailed(true);
-        setMessage(String(failure));
-      }
+      action.feedback(String(failure), true);
       return false;
     } finally {
-      if (!disposed) setBusy(false);
+      action.finish();
     }
   }
   function selection(row: M3URow, admitted: () => boolean) {
@@ -123,34 +120,39 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
   }
   async function play(row: M3URow) {
     const held = scope();
-    if (!held || !reads.captureRow(held, row)() || busy()) return;
+    if (!held) return;
     const current = reads.captureRow(held, row);
-    setMessage("");
-    setFailed(false);
+    if (!current()) return;
+    setPlayError("");
     try {
       await library.player.readSelection((admitted) => selection(row, admitted), held.source);
     } catch (failure) {
-      if (current()) {
-        setFailed(true);
-        setMessage(String(failure));
-      }
+      if (current()) setPlayError(String(failure));
     }
   }
   const queueReference = () => `track:@phemios/${scope()?.source}/queue`;
   const covers = (row: M3URow) =>
     row.artwork?.albums.map((reference) => library.image(reference, "cover"));
+  function observeArtwork(row: M3URow | undefined) {
+    const albums = row?.artwork?.albums;
+    const held = scope();
+    if (!albums || !held || !library.publicSnapshot(held.source)) return;
+    const releases = untrack(() =>
+      albums.map((reference) => library.prioritizeVisibleArtwork(reference, ["cover"])),
+    );
+    return () => releases.forEach((release) => release());
+  }
   const actions = (row: M3URow) => (
     <>
       <QueueAppend
         reference={queueReference()}
         title={row.name}
-        disabled={busy()}
         load={(current) => selection(row, current)}
       />
       <DownloadButton
-        identity={{ scope: scope(), id: row.id }}
+        identity={reads.actions()}
         label={t("Télécharger le M3U")}
-        disabled={busy()}
+        disabled={downloads.busy()}
         onClick={() => download(row)}
       />
       <CoverPlayView
@@ -159,7 +161,6 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
         variant="row"
         label={t("Lire la liste {0}", row.name)}
         disabled={
-          busy() ||
           library.player.busy() ||
           row.track_count === 0 ||
           !library.player.canStart(queueReference())
@@ -244,7 +245,12 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
           <button type="submit">{t("Rechercher")}</button>
         </form>
       </Show>
-      <Feedback message={message()} error={failed()} onClose={() => setMessage("")} />
+      <Feedback message={playError()} error onClose={() => setPlayError("")} />
+      <Feedback
+        message={downloads.message()}
+        error={downloads.failed()}
+        onClose={downloads.dismiss}
+      />
       <div class="m3u-results">
         <Show
           when={reads.selected()}
@@ -269,6 +275,7 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
                   rows={reads.page()!.items}
                   source={sourceLabel(library.source())}
                   covers={covers}
+                  observeArtwork={observeArtwork}
                   onOpen={(row) => reads.select(row.id)}
                   actions={actions}
                 />
@@ -297,6 +304,7 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
                 titles={file().titles}
                 source={sourceLabel(library.source())}
                 covers={reads.selectedRow() ? covers(reads.selectedRow()!) : undefined}
+                observeArtwork={() => observeArtwork(reads.selectedRow())}
                 actions={reads.selectedRow() ? actions(reads.selectedRow()!) : null}
               />
             )}

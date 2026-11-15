@@ -11,15 +11,14 @@ export function artistCatalogue(artist: Artist, albums: readonly Album[]) {
   const isCompilation = (album: Album) =>
     album.compilation || album.releaseCategory === "compilation";
   const participations = appearances.filter((album) => !isCompilation(album));
+  const credited = (artist.principalReleaseCount ?? principal.length) === 0;
   return {
     principal,
     appearances,
     participations,
     compilations: albums.filter((album) => belongsToArtist(album, artist) && isCompilation(album)),
-    featured: (principal.length ? principal : participations).filter(
-      (album) => !isCompilation(album),
-    ),
-    credited: !principal.length,
+    featured: (credited ? participations : principal).filter((album) => !isCompilation(album)),
+    credited,
   };
 }
 

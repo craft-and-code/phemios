@@ -11,6 +11,7 @@ export interface Station {
   codec: string;
   bitrate: number;
 }
+let directoryCountryNames: Intl.DisplayNames | undefined;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const object = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -37,19 +38,22 @@ export function parseStations(value: unknown) {
       throw new Error(t("Station radio invalide."));
     const image = publicMediaAddress(row.favicon, 2048);
     const website = publicMediaAddress(row.homepage, 2048);
+    const countryCode =
+      typeof row.countrycode === "string" && /^[A-Z]{2}$/.test(row.countrycode)
+        ? row.countrycode
+        : undefined;
+    const country = countryCode
+      ? (directoryCountryNames ??= new Intl.DisplayNames(["fr"], { type: "region" })).of(
+          countryCode,
+        )
+      : undefined;
     return {
       uuid,
       ...(image ? { image: image.href } : {}),
       ...(website && !website.port ? { website: website.href } : {}),
       name: text("name"),
-      ...(typeof row.countrycode === "string" && /^[A-Z]{2}$/.test(row.countrycode)
-        ? { countryCode: row.countrycode }
-        : {}),
-      country:
-        typeof row.countrycode === "string" && /^[A-Z]{2}$/.test(row.countrycode)
-          ? (new Intl.DisplayNames(["fr"], { type: "region" }).of(row.countrycode) ??
-            text("country"))
-          : text("country"),
+      ...(countryCode ? { countryCode } : {}),
+      country: country ?? text("country"),
       tags: text("tags"),
       codec: text("codec"),
       bitrate: row.bitrate,

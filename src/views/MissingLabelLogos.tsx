@@ -4,6 +4,7 @@ import {
   type MissingLabel,
   type MissingLabelPage,
 } from "../components/MissingLabelLogosView";
+import { logoResultMessage, type LogoOrigin } from "../library/artwork-logo-result";
 import { RefreshButton } from "../components/RefreshButton";
 import { t } from "../i18n";
 import { errorMessage } from "../library/aede-availability";
@@ -13,10 +14,6 @@ import { referenceSource, type SourceId } from "../library/sources";
 import { requestAede } from "../platform/desktop";
 
 const pageSize = 50;
-
-type LogoOrigin =
-  | { provider: "manual" | "fanart" }
-  | { provider: "commons"; attribution: { author: string; license: string } };
 
 function parsePage(page: MissingLabelPage, offset: number, source: SourceId) {
   if (
@@ -147,28 +144,8 @@ export function MissingLabelLogos() {
         held.owner,
       );
       if (!current()) return;
-      if (result === null) {
-        setMessage(t("Aucun logo trouvé pour {0}.", label.name));
-        return;
-      }
-      if (
-        !result ||
-        !["manual", "fanart", "commons"].includes(result.provider) ||
-        (result.provider === "commons" &&
-          (typeof result.attribution?.author !== "string" ||
-            typeof result.attribution?.license !== "string"))
-      )
-        throw new Error(t("Réponse d’Aède invalide pour ce logo."));
-      setMessage(
-        result.provider === "commons"
-          ? t(
-              "Logo ajouté pour {0} · Wikimedia Commons · {1} · {2}",
-              label.name,
-              result.attribution.author,
-              result.attribution.license,
-            )
-          : t("Logo ajouté pour {0}.", label.name),
-      );
+      setMessage(logoResultMessage(result, label.name));
+      if (result === null) return;
       await results.refetchAfterWrite();
       if (current()) void library.sync(held.source);
     } catch (failure) {

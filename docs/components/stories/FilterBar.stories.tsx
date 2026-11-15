@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import { expect, userEvent, within } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { FilterBar } from "../../../src/components/FilterBar";
@@ -162,5 +163,43 @@ export const CompactCatalogue: Story = {
       }
     }
     canvasElement.dataset.compactCatalogueChecked = "passed";
+  },
+};
+
+// An asynchronous indexed browse must not announce zero results before its reply.
+export const PendingResultCount: Story = {
+  args: { value: { ...filters, mode: "none" }, resultCount: undefined },
+  render: (args) => {
+    const [count, setCount] = createSignal<number>();
+    return (
+      <>
+        <FilterBar {...args} resultCount={count()} />
+        <button type="button" onClick={() => setCount(62)}>
+          Confirm result
+        </button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const region = canvas.getByRole("status");
+    expect(region).toBeEmptyDOMElement();
+    await userEvent.click(canvas.getByRole("button", { name: "Confirm result" }));
+    expect(region).toHaveTextContent("62 résultat(s)");
+    canvasElement.dataset.filterToolbarChecked = "passed";
+  },
+};
+
+export const UnavailableHistogram: Story = {
+  args: { histogram: undefined, value: { ...filters, mode: "years" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getByText(/Répartition indisponible/)).toBeVisible();
+    expect(canvas.queryByRole("button", { name: "2000 : 0 albums" })).toBeNull();
+    const bin = canvas.getByRole("button", { name: /^2000$/ });
+    bin.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(canvas.getByRole("slider", { name: "Années : fin" })).toHaveValue("2000");
+    canvasElement.dataset.histogramUnavailableChecked = "passed";
   },
 };

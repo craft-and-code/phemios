@@ -4,6 +4,7 @@ import { useLibrary } from "../library/context";
 import { sourceLabel } from "../library/sources";
 import { createAccountList } from "../library/account-list";
 import { createParentalAdmin, parentalAdministrative } from "../library/parental-admin";
+import { createDemandCatalogue } from "../library/demand-catalogue";
 import { ChoiceSelect } from "../components/ChoiceSelect";
 import { Feedback } from "../components/Feedback";
 import { PageLoader } from "../components/PageLoader";
@@ -30,6 +31,17 @@ export function SettingsParental() {
       : undefined;
   });
   const admin = createParentalAdmin(scope);
+  const catalogue = createDemandCatalogue(
+    "artists",
+    () =>
+      scope()
+        ? {
+            query: { view: "artists", sort: "name" },
+            source: library.source(),
+          }
+        : false,
+    true,
+  );
   const refreshIdentity = createMemo(() => ({ owner: identity(), target: selected() }));
   const origins = createMemo(() =>
     (["local", "server"] as const).filter((source) =>
@@ -83,9 +95,6 @@ export function SettingsParental() {
             "Choisissez le compte à protéger. Les comptes administrateurs ne peuvent pas être limités.",
           )}
         </p>
-        <Show when={accounts.loading() && !targets().length}>
-          <PageLoader inline />
-        </Show>
         <Feedback error message={accounts.error()} />
         <Show when={!accounts.loading() && !accounts.error() && !targets().length}>
           <p class="notice">{t("Créez d’abord un compte utilisateur dans l’onglet Comptes.")}</p>
@@ -110,10 +119,13 @@ export function SettingsParental() {
             />
           </label>
         </Show>
-        <Show when={admin.loading()}>
+        <Show
+          when={(accounts.loading() && !targets().length) || admin.loading() || catalogue.pending()}
+        >
           <PageLoader inline />
         </Show>
         <Feedback error message={admin.error()} persistent />
+        <Feedback error message={catalogue.error()} persistent />
         <Feedback message={admin.message()} onClose={admin.dismiss} />
         <Show when={admin.locked()}>
           <p class="notice">
@@ -128,6 +140,7 @@ export function SettingsParental() {
               policy={policy()}
               source={library.source()}
               artists={library.artists()}
+              catalogueArtists={catalogue.current()?.items}
               albums={library.albums()}
               image={(reference) => library.image(reference, "portrait")}
               busy={admin.saving()}

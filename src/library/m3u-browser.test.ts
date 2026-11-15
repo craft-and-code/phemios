@@ -75,6 +75,12 @@ it("lists metadata and searches every folder before reading only the explicit se
   await settle();
   expect(read.detail()?.titles).toEqual(["one.flac", "two.mp3"]);
   expect(read.detail()?.source).toBe("server");
+  await expect(read.fileForDownload(initial, read.page()!.items[0]!, false)).resolves.toMatchObject(
+    {
+      content: file.content,
+    },
+  );
+  expect(request).toHaveBeenCalledTimes(3);
   dispose();
 });
 it("contains failed detail reads and supports a local retry without dropping the file list", async () => {
@@ -346,6 +352,42 @@ it("requests optional artwork only when advertised, in the existing bounded page
   dispose();
 });
 
+it("retires a delayed row action on entering and leaving the preview", async () => {
+  const { read, dispose } = mount(async (path) =>
+    path.endsWith("status") ? status : path.endsWith(id) ? file : page,
+  );
+  await settle();
+  const row = read.page()!.items[0]!;
+  const fromGallery = read.captureRow(initial, row);
+  expect(fromGallery()).toBe(true);
+  read.select(id);
+  expect(fromGallery()).toBe(false);
+  const fromPreview = read.captureRow(initial, row);
+  expect(fromPreview()).toBe(true);
+  read.clearSelection();
+  expect(fromPreview()).toBe(false);
+  expect(fromGallery()).toBe(false);
+  const roundTrip = read.captureRow(initial, row);
+  read.select(id);
+  read.clearSelection();
+  expect(roundTrip()).toBe(false);
+  dispose();
+});
+
+it("hands native downloads a row identity without reading a second copy of its body", async () => {
+  const request = vi.fn(async (path: string) =>
+    path.endsWith("status") ? status : path.endsWith(id) ? file : page,
+  );
+  const { read, setScope, dispose } = mount(request);
+  await settle();
+  const row = read.page()!.items[0]!;
+  await expect(read.fileForDownload(initial, row, true)).resolves.toEqual({ id, source: "server" });
+  expect(request).toHaveBeenCalledTimes(2);
+  setScope({ ...initial, source: "local" });
+  await expect(read.fileForDownload(initial, row, true)).resolves.toBeUndefined();
+  dispose();
+});
+
 it("downloads a gallery row without opening a preview and retires a late file after leaving its page", async () => {
   let finish!: (value: unknown) => void;
   const request = vi.fn(async (path: string) =>
@@ -360,7 +402,7 @@ it("downloads a gallery row without opening a preview and retires a late file af
   const { read, setScope, dispose } = mount(request);
   await settle();
   const row = read.page()!.items[0]!;
-  const pending = read.readFile(initial, row);
+  const pending = read.fileForDownload(initial, row, false);
   expect(read.selected()).toBe("");
   expect(request).toHaveBeenLastCalledWith(`/api/me/v1/m3u-files/${id}`, {}, "server", owner);
   setScope({ ...initial, query: "other" });
@@ -384,8 +426,8 @@ it("returns to the gallery without enumerating or playing another list", async (
   expect(read.detail()).toBeUndefined();
   expect(read.page()?.total).toBe(1);
   expect(request).toHaveBeenCalledTimes(calls);
-  const downloaded = await read.readFile(initial, read.page()!.items[0]!);
-  expect(downloaded?.content).toBe(file.content);
+  const downloaded = await read.fileForDownload(initial, read.page()!.items[0]!, false);
+  expect(downloaded).toMatchObject({ content: file.content });
   expect(read.selected()).toBe("");
   dispose();
 });
@@ -436,4 +478,25 @@ it("enumerates only submitted gallery queries and retires private drafts on owne
   await settle();
   expect(request.mock.calls.at(-1)?.[1]).not.toHaveProperty("q");
   dispose();
+});
+
+it("moves back to the last available page when a refreshed M3U inventory shrinks", async () => {
+  const { read, setScope, dispose } = mount(async (path, query) =>
+    path.endsWith("status")
+      ? status
+      : {
+          ...page,
+          total: 1,
+          offset: Number(query.offset),
+          items: Number(query.offset) ? [] : page.items,
+        },
+  );
+  try {
+    await settle();
+    setScope({ ...initial, offset: 50 });
+    await settle();
+    expect(read.recoveryOffset()).toBe(0);
+  } finally {
+    dispose();
+  }
 });

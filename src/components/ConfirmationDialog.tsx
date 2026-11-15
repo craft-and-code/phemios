@@ -10,6 +10,7 @@ export function ConfirmationDialog(props: {
   description: string;
   confirmLabel: string;
   children?: JSX.Element;
+  busy?: boolean | undefined;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -17,6 +18,11 @@ export function ConfirmationDialog(props: {
   const id = createUniqueId();
   onMount(() => dialog?.showModal());
   onCleanup(() => dialog?.close());
+  function cancel() {
+    if (props.busy) return;
+    dialog?.close();
+    props.onCancel();
+  }
   return (
     <Portal>
       <dialog
@@ -25,21 +31,22 @@ export function ConfirmationDialog(props: {
         }}
         class={`confirmation-dialog ${props.class ?? ""}`}
         role="alertdialog"
+        aria-busy={props.busy || undefined}
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-description`}
         onCancel={(event) => {
           event.preventDefault();
-          props.onCancel();
+          cancel();
         }}
       >
         <h2 id={`${id}-title`}>{props.title}</h2>
         <p id={`${id}-description`}>{props.description}</p>
         {props.children}
         <div class="confirmation-actions">
-          <Button type="button" autofocus onClick={props.onCancel}>
+          <Button type="button" autofocus disabled={props.busy} onClick={cancel}>
             {t("Annuler")}
           </Button>
-          <Button type="button" tone="primary" onClick={props.onConfirm}>
+          <Button type="button" tone="primary" disabled={props.busy} onClick={props.onConfirm}>
             {props.confirmLabel}
           </Button>
         </div>

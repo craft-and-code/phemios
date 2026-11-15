@@ -8,11 +8,13 @@ export function createCoverPosition() {
   let reference = "",
     reversed: boolean | undefined;
   return {
-    restore(rows: readonly Cover[], reverse: boolean): string {
-      if (reversed !== reverse || !rows.some((row) => row.reference === reference))
-        reference = rows[0]?.reference ?? "";
+    restore(rows: readonly Cover[], reverse: boolean, complete = true): string {
+      if (reversed !== reverse) reference = "";
       reversed = reverse;
-      return reference;
+      if (rows.some((row) => row.reference === reference)) return reference;
+      const first = rows[0]?.reference ?? "";
+      if (complete || !reference) reference = first;
+      return first;
     },
     select(value: string) {
       reference = value;

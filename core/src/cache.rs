@@ -21,10 +21,18 @@ fn catalog_limit(snapshot: &Value) -> u64 {
 }
 pub(crate) const MAX_BOOKLET: u64 = 64 * 1024 * 1024;
 const MAX_IMAGE: u64 = 32 * 1024 * 1024;
+#[derive(Clone, Copy)]
+enum ImageKey {
+    ManagedLocal,
+    Shared,
+    Account,
+}
+
 /// Application-owned paths. No path supplied by the webview is accepted.
 #[derive(Clone)]
 pub struct Cache {
     root: PathBuf,
+    managed_local: bool,
     // Catalog migration is a read/write transaction; image IO never takes this lock.
     catalog_io: Arc<Mutex<()>>,
     revision: Arc<AtomicU64>,
@@ -33,15 +41,16 @@ pub struct Cache {
 impl Cache {
     /// Construct an isolated cache location without modifying existing files.
     pub fn new(root: PathBuf) -> Self {
-        Self::with_images(root.clone(), Arc::new(images::Images::new(root)))
+        Self::with_images(root.clone(), Arc::new(images::Images::new(root)), false)
     }
     /// Use the embedded library's cache under the same device-wide image budget.
     pub fn local(&self) -> Self {
-        Self::with_images(self.root.join("local"), self.images.clone())
+        Self::with_images(self.root.join("local"), self.images.clone(), true)
     }
-    fn with_images(root: PathBuf, images: Arc<images::Images>) -> Self {
+    fn with_images(root: PathBuf, images: Arc<images::Images>, managed_local: bool) -> Self {
         Self {
             root,
+            managed_local,
             catalog_io: Arc::default(),
             revision: Arc::default(),
             images,
@@ -226,10 +235,14 @@ impl Cache {
         reference: &str,
         kind: &str,
     ) -> Result<Option<Vec<u8>>, String> {
-        self.images.read(
-            &self.image_path(snapshot, reference, kind, false),
-            &self.image_path(snapshot, reference, kind, true),
-        )
+        let path = |key| self.image_path(snapshot, reference, kind, key);
+        let key = self.image_key(snapshot);
+        let mut older = Vec::with_capacity(2);
+        if matches!(key, ImageKey::ManagedLocal) {
+            older.push(path(ImageKey::Shared));
+        }
+        older.push(path(ImageKey::Account));
+        self.images.read(&path(key), &older)
     }
     /// Share immutable catalogue art across accounts of the same authority and catalogue version.
     /// The native caller must separately admit the reference through the active account projection.
@@ -255,20 +268,33 @@ impl Cache {
             return Err("Image trop grande pour le cache.".into());
         }
         self.images.save(
-            &self.image_path(snapshot, reference, kind, false),
+            &self.image_path(snapshot, reference, kind, self.image_key(snapshot)),
             bytes,
             revision,
         )
     }
-    fn image_path(&self, snapshot: &Value, reference: &str, kind: &str, legacy: bool) -> PathBuf {
+    fn image_key(&self, snapshot: &Value) -> ImageKey {
+        if self.managed_local && valid_demand(&snapshot["catalogueOnDemand"]) {
+            ImageKey::ManagedLocal
+        } else {
+            ImageKey::Shared
+        }
+    }
+
+    fn image_path(&self, snapshot: &Value, reference: &str, kind: &str, key: ImageKey) -> PathBuf {
         let mut hash = std::collections::hash_map::DefaultHasher::new();
+        let (authority, namespace) = match key {
+            // The data directory identifies the owned engine across its ephemeral port changes.
+            ImageKey::ManagedLocal => ("managed-local".into(), "shared-artwork-v3".into()),
+            ImageKey::Shared => (snapshot["server"].to_string(), "shared-artwork-v2".into()),
+            ImageKey::Account => (
+                snapshot["server"].to_string(),
+                snapshot["accountId"].to_string(),
+            ),
+        };
         for value in [
-            snapshot["server"].to_string(),
-            if legacy {
-                snapshot["accountId"].to_string()
-            } else {
-                "shared-artwork-v2".into()
-            },
+            authority,
+            namespace,
             snapshot["scannedAt"].to_string(),
             reference.to_owned(),
             kind.to_owned(),

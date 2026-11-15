@@ -2,6 +2,12 @@
 .settings-parental .section-heading h2 {
   margin: 0 auto 0 0;
 }
+.settings-parental:has(> .page-loader) .refresh-button .activity-glyph > .spinner {
+  visibility: hidden;
+}
+.settings-parental:has(> .page-loader) .refresh-button .activity-glyph > .activity-stop {
+  opacity: 1;
+}
 .settings-parental .parental-account {
   max-width: 380px;
 }

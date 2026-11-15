@@ -449,6 +449,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/me/v1/relation-annotations"
                     | "/api/me/v1/annotations"
                     | "/api/me/v1/preferences"
+                    | "/api/me/v1/radio-note"
                     | "/api/me/v1/moods"
                     | "/api/me/v1/m3u"
                     | "/api/me/v1/m3u-files"
@@ -482,6 +483,7 @@ fn allowed(method: &str, path: &str) -> bool {
                         | "/api/me/v1/preferred-edition"
                         | "/api/admin/v1/artist-display"
                         | "/api/me/v1/relation-annotations"
+                        | "/api/me/v1/radio-note"
                         | "/api/me/v1/moods"
                         | "/api/me/v1/collection"
                         | "/api/auth/v1/password"
@@ -505,7 +507,8 @@ fn allowed(method: &str, path: &str) -> bool {
         "POST" => {
             matches!(
                 path,
-                "/api/me/v1/reattachments"
+                "/api/v1/presentation/biography-links"
+                    | "/api/me/v1/reattachments"
                     | "/api/me/v1/achievements"
                     | "/api/me/v1/external-listening"
                     | "/api/me/v1/listen-later"

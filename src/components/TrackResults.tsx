@@ -3,7 +3,7 @@ import { TrackResultPanel } from "./TrackResultPanel";
 import { Feedback } from "./Feedback";
 import { createCatalogDetail } from "../library/catalog-detail";
 import { referenceSource } from "../library/sources";
-import { LyricsIcon } from "./LyricsIcon";
+import { LyricsIcon, lyricsTimingLabel } from "./LyricsIcon";
 import { CoverPlay } from "./CoverPlay";
 import { createIntegrityDisclosure, type IntegrityResult } from "../library/album-integrity";
 import { TrackIntegrityError } from "./TrackIntegrityError";
@@ -56,8 +56,10 @@ export function TrackResults(props: {
     if (spectrum()) void library.warmImage(props.track.reference, "spectrum");
   });
   const words = createTrackLyrics({
+    timing: library.lyricsTiming,
     reference: () => props.track.reference,
     available: () => props.track.lyrics_available,
+    synced: () => props.track.lyrics_synced,
     session: () => library.sessionFor(props.track.reference),
     jobs: library.tasks.jobs,
     detail: !!props.expanded,
@@ -157,15 +159,15 @@ export function TrackResults(props: {
               >
                 <button
                   class="icon-button quiet"
-                  title={`${t("Afficher ou masquer les paroles")} · ${words.lyrics()?.synced === true ? t("Paroles synchronisées") : words.lyrics()?.synced === false ? t("Paroles non synchronisées") : t("Synchronisation à vérifier")}`}
-                  aria-label={t("Paroles de {0}", props.track.title)}
+                  title={`${t("Afficher ou masquer les paroles")} · ${lyricsTimingLabel(words.synced())}`}
+                  aria-label={`${t("Paroles de {0}", props.track.title)} · ${lyricsTimingLabel(words.synced())}`}
                   disabled={!library.sessionFor(props.track.reference) && !words.visible()}
                   aria-expanded={words.visible()}
                   aria-controls={`${id}-lyrics`}
                   aria-pressed={words.visible()}
                   onClick={words.toggle}
                 >
-                  <LyricsIcon synced={words.lyrics()?.synced} />
+                  <LyricsIcon synced={words.synced()} />
                 </button>
               </Show>
               <CoverPlay

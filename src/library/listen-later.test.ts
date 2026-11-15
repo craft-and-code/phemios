@@ -44,6 +44,7 @@ it("serializes private writes and refreshes under one captured source/account", 
     dispose = cleanup;
     return createListenLater({
       session: (source) => (source === "local" ? session : undefined),
+      publication: () => 1,
       checkpoint,
       failure,
     });
@@ -83,6 +84,7 @@ it("retires delayed old-owner reads without clearing a replacement owner's state
     dispose = cleanup;
     return createListenLater({
       session: (source) => (source === "local" ? session() : undefined),
+      publication: () => 1,
       checkpoint: () => "0",
       failure: vi.fn(),
     });
@@ -107,6 +109,7 @@ it("retains confirmed state after a mutation failure and refuses auditor writes"
     dispose = cleanup;
     return createListenLater({
       session: (source) => (source === "local" ? session() : undefined),
+      publication: () => 1,
       checkpoint: () => "0",
       failure,
     });
@@ -132,6 +135,7 @@ it("makes unsupported engines explicit and never dispatches a list mutation", as
     dispose = cleanup;
     return createListenLater({
       session: (source) => (source === "local" ? session : undefined),
+      publication: () => 1,
       checkpoint: () => "0",
       failure: vi.fn(),
     });
@@ -157,6 +161,7 @@ it.each([reference, "release:@phemios/local/album"])(
       dispose = cleanup;
       return createListenLater({
         session: (source) => (source === "local" ? session : undefined),
+        publication: () => 1,
         checkpoint: () => "0",
         failure: vi.fn(),
       });
@@ -177,3 +182,212 @@ it.each([reference, "release:@phemios/local/album"])(
     dispose();
   },
 );
+
+it("reads automatically after catalogue publication and shares an in-flight refresh", async () => {
+  const [publication, publish] = createSignal<number>();
+  const session = owner(),
+    failure = vi.fn();
+  let finish!: (value: unknown) => void, dispose!: () => void;
+  vi.mocked(requestAede).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const list = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createListenLater({
+      session: (source) => (source === "local" ? session : undefined),
+      publication,
+      checkpoint: () => "",
+      failure,
+    });
+  });
+  try {
+    expect(list.waiting("local")).toBe(true);
+    await list.refresh("local");
+    expect(sourceCapabilities).not.toHaveBeenCalled();
+    expect(requestAede).not.toHaveBeenCalled();
+    publish(1);
+    await settle();
+    expect(list.loading("local")).toBe(true);
+    const pending = list.refresh("local");
+    expect(requestAede).toHaveBeenCalledOnce();
+    finish(snapshot(true));
+    await pending;
+    expect(list.items("local").map((item) => item.reference)).toEqual([reference]);
+    expect(list.loading("local")).toBe(false);
+    expect(failure).not.toHaveBeenCalled();
+  } finally {
+    dispose();
+  }
+});
+
+it("recovers a busy private read without requiring Refresh or replaying a write", async () => {
+  vi.useFakeTimers();
+  const session = owner(),
+    failure = vi.fn();
+  const busy = Error("Les données ont changé ou sont occupées. Réessayez.");
+  vi.mocked(requestAede).mockRejectedValueOnce(busy).mockResolvedValue(snapshot(true));
+  let dispose!: () => void;
+  const list = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createListenLater({
+      session: (source) => (source === "local" ? session : undefined),
+      publication: () => 7,
+      checkpoint: () => "",
+      failure,
+    });
+  });
+  try {
+    await settle();
+    expect(list.loading("local")).toBe(true);
+    expect(list.error("local")).toBe("");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(list.items("local").map((item) => item.reference)).toEqual([reference]);
+    expect(vi.mocked(requestAede).mock.calls.map((args) => args[2])).toEqual(["GET", "GET"]);
+    vi.mocked(requestAede).mockRejectedValueOnce(busy);
+    await list.remove(reference);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(vi.mocked(requestAede).mock.calls.map((args) => args[2])).toEqual([
+      "GET",
+      "GET",
+      "POST",
+    ]);
+    expect(list.items("local")).toHaveLength(1);
+    expect(failure).toHaveBeenCalledOnce();
+  } finally {
+    dispose();
+    vi.useRealTimers();
+  }
+});
+
+it("refreshes only the source with a newly confirmed listening checkpoint", async () => {
+  const [checkpoint, confirm] = createSignal("");
+  const session = owner();
+  let dispose!: () => void;
+  createRoot((cleanup) => {
+    dispose = cleanup;
+    return createListenLater({
+      session: () => session,
+      publication: () => 1,
+      checkpoint: (source) => (source === "local" ? checkpoint() : ""),
+      failure: vi.fn(),
+    });
+  });
+  try {
+    await settle();
+    expect(vi.mocked(requestAede).mock.calls.map((args) => args[4])).toEqual(["local", "server"]);
+    confirm("done");
+    await settle();
+    expect(vi.mocked(requestAede).mock.calls.map((args) => args[4])).toEqual([
+      "local",
+      "server",
+      "local",
+    ]);
+  } finally {
+    dispose();
+  }
+});
+
+it("clears the active source in a single write and preserves the list on failure", async () => {
+  const local = owner();
+  const remote = owner();
+  const remoteReference = "track:remote";
+  const failure = vi.fn();
+  vi.mocked(sourceCapabilities).mockResolvedValue(["listen_later_v1", "listen_later_clear_v1"]);
+  vi.mocked(requestAede).mockImplementation(async (_path, _query, _method, _body, source) =>
+    snapshot(true, source === "local" ? reference : remoteReference),
+  );
+  let dispose!: () => void;
+  const list = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createListenLater({
+      session: (source) => (source === "local" ? local : remote),
+      publication: () => 1,
+      checkpoint: () => "",
+      failure,
+    });
+  });
+  try {
+    await settle();
+    expect(list.canClear("local")).toBe(true);
+    vi.mocked(requestAede).mockRejectedValueOnce(new Error("Failed to save"));
+    expect(await list.clear("local")).toBe(false);
+    expect(list.state(reference)).toBe(true);
+    expect(list.error("local")).toContain("Failed to save");
+    vi.mocked(requestAede).mockResolvedValueOnce(snapshot(false));
+    expect(await list.clear("local")).toBe(true);
+    expect(requestAede).toHaveBeenLastCalledWith(
+      "/api/me/v1/listen-later",
+      {},
+      "POST",
+      { clear: true },
+      "local",
+      local,
+    );
+    expect(list.state(reference)).toBe(false);
+    expect(list.state(remoteReference)).toBe(true);
+    expect(list.error("local")).toBe("");
+  } finally {
+    dispose();
+  }
+});
+
+it("serializes collection cover writes with item writes and publishes their confirmed snapshot", async () => {
+  const session = owner();
+  const failure = vi.fn();
+  const id = "collection-" + "a".repeat(64);
+  const revision = "b".repeat(32);
+  const album = "release:@phemios/local/grouped-album";
+  let finish!: (value: unknown) => void;
+  vi.mocked(sourceCapabilities).mockResolvedValue([
+    "listen_later_v1",
+    "collection_cover_actions_v1",
+  ]);
+  const { list, dispose } = createRoot((dispose) => ({
+    list: createListenLater({
+      session: (source) => (source === "local" ? session : undefined),
+      publication: () => 1,
+      checkpoint: () => "",
+      failure,
+    }),
+    dispose,
+  }));
+  try {
+    await settle();
+    vi.mocked(requestAede)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockResolvedValueOnce({
+        ...snapshot(true),
+        items: [...snapshot(true).items, ...snapshot(true, album).items],
+      });
+    const track = list.toggle(reference);
+    await settle();
+    const update = { collection_id: id, revision, selected: true };
+    expect(await list.setCollection("local", owner(), update)).toBe(false);
+    const collection = list.setCollection("local", session, update);
+    await settle();
+    expect(vi.mocked(requestAede).mock.calls.map((call) => call[2])).toEqual(["GET", "POST"]);
+    finish(snapshot(true));
+    await track;
+    expect(await collection).toBe(true);
+    expect(requestAede).toHaveBeenLastCalledWith(
+      "/api/me/v1/listen-later",
+      {},
+      "POST",
+      { collection_id: id, revision, selected: true },
+      "local",
+      session,
+    );
+    expect(list.items("local").map((item) => item.reference)).toEqual([reference, album]);
+    expect(failure).not.toHaveBeenCalled();
+  } finally {
+    dispose();
+  }
+});

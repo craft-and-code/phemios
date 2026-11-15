@@ -302,10 +302,22 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
                       ),
                       disabled: direct(),
                     },
-                    ...player.outputs().map((output) => ({
-                      value: output.id,
-                      label: output.name + (output.default ? t(" (par défaut)") : ""),
-                    })),
+                    ...player
+                      .outputs()
+                      .filter((output) => !direct() || output.id !== "@hqplayer")
+                      .map((output) => ({
+                        value: output.id,
+                        label: output.name + (output.default ? t(" (par défaut)") : ""),
+                      })),
+                    ...(player.outputUnavailable()
+                      ? [
+                          {
+                            value: player.device(),
+                            label: t("Sortie audio indisponible ou déconnectée."),
+                            disabled: true,
+                          },
+                        ]
+                      : []),
                   ]}
                 />
               </label>
@@ -346,6 +358,8 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
             <Show
               when={
                 !direct() &&
+                player.device() !== "@hqplayer" &&
+                state().device !== "@hqplayer" &&
                 ["playing", "paused", "connecting"].includes(state().status) &&
                 !player.isCd()
               }

@@ -108,18 +108,19 @@ export function parseLabelPage(
     items: unknown[];
     total: number;
     offset: number;
+    limit: number;
     scanned_at: number;
     catalog_revision?: unknown;
   };
   if (
     !page ||
     !Array.isArray(page.items) ||
-    page.items.length > 50 ||
+    page.limit !== 50 ||
     !Number.isSafeInteger(page.total) ||
     page.total < 0 ||
     !Number.isSafeInteger(page.scanned_at) ||
     page.scanned_at < 0 ||
-    (page.total < offset + page.items.length && page.items.length > 0) ||
+    page.items.length !== Math.min(50, Math.max(0, page.total - offset)) ||
     page.offset !== offset ||
     (epoch !== undefined && page.scanned_at !== epoch) ||
     (revision !== undefined && page.catalog_revision !== revision)

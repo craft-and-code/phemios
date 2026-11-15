@@ -696,3 +696,54 @@ it("retires a waiting preference retry when its owner is replaced", async () => 
     vi.useRealTimers();
   }
 });
+
+it("keeps local colour changes responsive and sends only the latest queued palette", async () => {
+  type Patch = Record<string, unknown>;
+  const patches: Patch[] = [];
+  let finish!: (reply: { values: Patch }) => void;
+  vi.mocked(requestAede).mockImplementation(async (path, _query, method, body) => {
+    if (path.endsWith("status")) return { capabilities: ["account_preferences"] };
+    if (method === "GET") return { values: {} };
+    const patch = (body as { values: Patch }).values;
+    patches.push(patch);
+    if (patches.length === 1)
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    return { values: patch };
+  });
+  const owner = account("colours");
+  const { settings, dispose } = createRoot((dispose) => ({
+    settings: createSavedSettings(
+      () => owner,
+      () => "server",
+    ),
+    dispose,
+  }));
+  const palette = (red: number) => ({
+    ...defaultPreferences,
+    accent: `#${red.toString(16).padStart(2, "0")}a028`,
+  });
+  function select(red: number) {
+    const raw = JSON.stringify(palette(red));
+    interfacePreferences.setItem("phemios.appearance", raw);
+    announceSetting("phemios.appearance", raw);
+  }
+  try {
+    await settle();
+    select(1);
+    await settle();
+    expect(patches).toEqual([{ "phemios.appearance": palette(1) }]);
+    for (let red = 2; red <= 41; red++) select(red);
+    expect(readPreferences(interfacePreferences)).toEqual(palette(41));
+    expect(patches).toHaveLength(1);
+    finish({ values: patches[0]! });
+    await settings.flush();
+    expect(patches).toEqual([
+      { "phemios.appearance": palette(1) },
+      { "phemios.appearance": palette(41) },
+    ]);
+  } finally {
+    dispose();
+  }
+});

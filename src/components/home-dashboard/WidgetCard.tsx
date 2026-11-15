@@ -58,6 +58,25 @@ export function WidgetCard(props: {
               <div class="home-widget-move-actions">
                 <button
                   type="button"
+                  class="icon-button quiet home-widget-visibility"
+                  aria-label={
+                    props.hidden
+                      ? t("Afficher {0}", t(definition().title))
+                      : t("Masquer {0}", t(definition().title))
+                  }
+                  title={
+                    props.hidden
+                      ? t("Afficher {0}", t(definition().title))
+                      : t("Masquer {0}", t(definition().title))
+                  }
+                  aria-pressed={!props.hidden}
+                  disabled={props.host.busy}
+                  onClick={props.onToggleVisibility}
+                >
+                  <Icon name={props.hidden ? "eye-off" : "eye"} />
+                </button>
+                <button
+                  type="button"
                   class="icon-button quiet home-widget-grip"
                   aria-label={t("Déplacer {0}", t(definition().title))}
                   title={t("Glisser pour déplacer · flèches haut/bas au clavier")}
@@ -87,25 +106,6 @@ export function WidgetCard(props: {
                   }}
                 >
                   <Icon name="grip" />
-                </button>
-                <button
-                  type="button"
-                  class="icon-button quiet home-widget-visibility"
-                  aria-label={
-                    props.hidden
-                      ? t("Afficher {0}", t(definition().title))
-                      : t("Masquer {0}", t(definition().title))
-                  }
-                  title={
-                    props.hidden
-                      ? t("Afficher {0}", t(definition().title))
-                      : t("Masquer {0}", t(definition().title))
-                  }
-                  aria-pressed={!props.hidden}
-                  disabled={props.host.busy}
-                  onClick={props.onToggleVisibility}
-                >
-                  <Icon name={props.hidden ? "eye-off" : "eye"} />
                 </button>
               </div>
             </Show>

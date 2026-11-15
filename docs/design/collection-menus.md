@@ -28,6 +28,8 @@ The **album catalog** is the shared presentation for Albums and pinned collectio
 
 `createCollectionAlbums` shares ID-based, captured-owner/source admission between the pinned catalog and the small expansion in Collections. Malformed or missing references produce an explicit synchronization error, never a fallback to all albums. Pending pinned reads center their loader in the remaining content viewport below the shell header. Creating a derived collection from a pinned subset is unavailable, with an explanation: serializing only the extra browse filters would omit the saved base rule. The collection pencil opens its existing rule below the row; arbitrary rule composition remains Aède's responsibility.
 
+When a collection is opened from the manager or Favourites, its List, Grid or Cover Flow mode and order survive a return from an album detail. Cover Flow remembers the selected edition reference and selects the first available cover if the edition has been removed. This state is held per collection ID, source and signed-in session, and does not become an account preference.
+
 ## Dragging and verification
 
 Only the dot grips start pointer or native HTML dragging in the shared object list. Row bodies keep the ordinary selection cursor and remain available for single/range selection and activation; keyboard ordering remains available through Alt+arrows.

@@ -4,6 +4,8 @@ export {};
 let failed = false;
 function stopSignal() {
   document.getElementById("startup-signal")?.remove();
+  const root = document.getElementById("root");
+  if (root) root.inert = false;
 }
 function fail(error: unknown) {
   console.error("Phémios startup failed", error);
@@ -40,8 +42,11 @@ function onRejection(event: PromiseRejectionEvent) {
 }
 window.addEventListener("error", onError);
 window.addEventListener("unhandledrejection", onRejection);
-void import("./main").catch(fail).finally(() => {
-  stopSignal();
-  window.removeEventListener("error", onError);
-  window.removeEventListener("unhandledrejection", onRejection);
-});
+void import("./main")
+  .then((app) => app.startupReady)
+  .catch(fail)
+  .finally(() => {
+    stopSignal();
+    window.removeEventListener("error", onError);
+    window.removeEventListener("unhandledrejection", onRejection);
+  });

@@ -7,6 +7,7 @@ import { engineVersions } from "../library/product-versions";
 import { wikipediaDocument } from "../encyclopedia/document";
 import { t } from "../i18n";
 import { referenceSource, type SourceId } from "../library/sources";
+import { applicationFaultLocation } from "./diagnostic-location";
 import { invoke, isTauri, Channel } from "@tauri-apps/api/core";
 import { version as appVersion } from "../../package.json";
 
@@ -149,8 +150,16 @@ export async function loginAede(
   rememberNativeSession("server", account);
   return account;
 }
-export const downloadAede = (id: string, source: SourceId = requestSource) =>
-  nativeCall<string>("aede_download", { id, source, expectedSession: nativeSessions[source] });
+export const downloadAede = (
+  id: string,
+  source: SourceId = requestSource,
+  owner?: import("../library/server").AccountSession,
+) =>
+  nativeCall<string>("aede_download", {
+    id,
+    source,
+    expectedSession: owner ? owner.nativeSession : nativeSessions[source],
+  });
 /** Open only a catalog-selected PDF through the native session and the OS default viewer. */
 export const openAlbumBooklet = (
   reference: string,
@@ -271,7 +280,7 @@ export const playbackStart = (
   resume?: { positionMs: number; order: readonly number[]; shuffled: boolean },
   fadeIn = false,
 ) =>
-  nativeCall<void>("playback_start", {
+  nativeCall<unknown>("playback_start", {
     tracks,
     device,
     index,
@@ -307,13 +316,27 @@ export const searchRadio = (
 export const radioImage = (uuid: string) => nativeCall<ArrayBuffer>("radio_image", { uuid });
 export const radioStatistics = () => nativeCall<unknown>("radio_statistics");
 export const resolveRadio = (uuid: string) => nativeCall<unknown>("radio_resolve", { uuid });
+// Radio command support is fixed by this native process, even as the selected station changes.
+let radioCapabilities: Promise<readonly string[]> | undefined;
+function readRadioCapabilities() {
+  return (radioCapabilities ??= getRuntimeInfo()
+    .then((info) => info.capabilities ?? [])
+    .catch((error: unknown) => {
+      radioCapabilities = undefined;
+      throw error;
+    }));
+}
+export async function radioHeadlinesAvailable() {
+  return isNative() && (await readRadioCapabilities()).includes("radio_headlines");
+}
+
 /** Prefer structured broadcast facts and retain compatibility with the previous native probe. */
 export async function readRadioNowPlaying(uuid: string): Promise<RadioTrack | null> {
   if (!isNative()) return null;
-  const capabilities = (await getRuntimeInfo()).capabilities;
-  if (capabilities?.includes("radio_current_track"))
+  const capabilities = await readRadioCapabilities();
+  if (capabilities.includes("radio_current_track"))
     return nativeCall<RadioTrack | null>("radio_current_track", { uuid });
-  if (!capabilities?.includes("radio_now_playing")) return null;
+  if (!capabilities.includes("radio_now_playing")) return null;
   const title = (await nativeCall<string | null>("radio_now_playing", { uuid }))?.trim();
   return title ? { title, source: "icy" } : null;
 }
@@ -325,8 +348,8 @@ export async function readRadioHeadlines(
   query?: string,
 ): Promise<string> {
   if (!isNative()) return "";
-  const capabilities = (await getRuntimeInfo()).capabilities;
-  if (!capabilities?.includes(query === undefined ? "radio_headlines" : "radio_headlines_search"))
+  const capabilities = await readRadioCapabilities();
+  if (!capabilities.includes(query === undefined ? "radio_headlines" : "radio_headlines_search"))
     return "";
   return nativeCall<string>("radio_headlines", { country, language, query });
 }
@@ -358,7 +381,8 @@ export function stopLocal() {
   aedeDiagnostics.owner("local");
   return nativeCall<void>("local_stop");
 }
-export const pickLocalRoots = () => nativeCall<void>("local_pick_roots");
+export const pickLocalRoots = (owner: import("../library/server").AccountSession) =>
+  nativeCall<boolean | null>("local_pick_roots", { expectedSession: owner.nativeSession });
 /** Pick candidates only; exclusions are then applied explicitly to the captured local session. */
 export async function pickLocalExclusions(current: () => boolean = () => true) {
   if (!current()) return [];
@@ -408,8 +432,18 @@ export const exportTheme = (document: string) =>
   nativeCall<string | null>("theme_export", { document });
 
 /** Save the complete CSV only to a native user-selected destination. */
-export const exportStatistics = (document: string) =>
-  nativeCall<string | null>("statistics_export", { document });
+export const exportStatistics = (
+  document: string,
+  source: SourceId,
+  account?: import("../library/server").AccountSession,
+) => {
+  if (account && !account.nativeSession) return Promise.reject(new Error(t("Session invalide.")));
+  return nativeCall<string | null>("statistics_export", {
+    document,
+    source,
+    session: account?.nativeSession,
+  });
+};
 
 /** Explicit LAN HQPlayer probe, independent of Aède authentication and local audio processing. */
 export const connectHqPlayer = (
@@ -722,26 +756,34 @@ export function recordDiagnostic(command: string, outcome = "error", elapsedMs =
 export function listenDiagnosticFaults(): () => void {
   if (!isTauri()) return () => {};
   const error = (event: ErrorEvent) => {
-      void invoke<void>("diagnostic_event", {
-        version: 1,
-        command: "frontend_error",
-        outcome: "error",
-        elapsedMs: 0,
-        errorKind: event.error instanceof Error ? event.error.name : "",
-        file: event.filename.split(/[?#]/, 1)[0]?.split(/[\\/]/).at(-1) ?? "",
-        line: event.lineno,
-        column: event.colno,
-      }).catch(() => {});
-    },
-    rejection = (event: PromiseRejectionEvent) => {
-      void invoke<void>("diagnostic_event", {
-        version: 1,
-        command: "unhandled_rejection",
-        outcome: "error",
-        elapsedMs: 0,
-        errorKind: event.reason instanceof Error ? event.reason.name : "",
-      }).catch(() => {});
+    const source = applicationFaultLocation(
+      event.error instanceof Error ? event.error.stack : undefined,
+      window.location.href,
+    ) ?? {
+      file: event.filename.split(/[?#]/, 1)[0]?.split(/[\\/]/).at(-1) ?? "",
+      line: event.lineno,
+      column: event.colno,
     };
+    void invoke<void>("diagnostic_event", {
+      version: 1,
+      command: "frontend_error",
+      outcome: "error",
+      elapsedMs: 0,
+      errorKind: event.error instanceof Error ? event.error.name : "",
+      ...source,
+    }).catch(() => {});
+  };
+  const rejection = (event: PromiseRejectionEvent) => {
+    const error = event.reason instanceof Error ? event.reason : undefined;
+    void invoke<void>("diagnostic_event", {
+      version: 1,
+      command: "unhandled_rejection",
+      outcome: "error",
+      elapsedMs: 0,
+      errorKind: error?.name ?? "",
+      ...applicationFaultLocation(error?.stack, window.location.href),
+    }).catch(() => {});
+  };
   window.addEventListener("error", error);
   window.addEventListener("unhandledrejection", rejection);
   return () => {

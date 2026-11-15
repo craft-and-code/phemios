@@ -279,6 +279,19 @@
     gap: 14px;
   }
 }
+/* The clock's two actions and the card edges share one spacing. */
+.home-widget-clock .home-widget-header {
+  --clock-control-space: 12px;
+  padding-block-start: var(--clock-control-space);
+  padding-inline-end: var(--clock-control-space);
+  align-content: start;
+}
+.home-widget-clock .home-widget-header-actions {
+  column-gap: var(--clock-control-space);
+  justify-content: end;
+  align-self: start;
+}
+
 @media (pointer: coarse) {
   .home-widget-move-actions .icon-button {
     width: 44px;

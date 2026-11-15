@@ -8,13 +8,14 @@ export function M3UPreview(props: {
   path?: string | undefined;
   titles: readonly string[];
   covers: readonly (string | undefined)[] | undefined;
+  observeArtwork?: (() => (() => void) | undefined) | undefined;
   source: string;
   actions: JSX.Element;
 }) {
   return (
     <div class="m3u-detail-view">
       <div class="m3u-detail-summary">
-        <PlaylistArtwork covers={props.covers} />
+        <PlaylistArtwork covers={props.covers} observe={props.observeArtwork} />
         <div>
           <h2>{props.name}</h2>
           <p>

@@ -1,6 +1,7 @@
 import { createRoot, createComputed } from "solid-js";
 import { expect, it } from "vitest";
 import { createViewSession } from "./view-session";
+import { diagnosticOwner } from "../library/diagnostic-read-test-fixtures";
 
 it("retains label album sorting and direction after a page owner is disposed and remounted", () => {
   createRoot((disposeApp) => {
@@ -76,4 +77,35 @@ it("keeps favourites and rating type filters independent", () => {
   expect(session.control("favouritesKind")[0]()).toBe("artists");
   expect(session.control("ratedKind")[0]()).toBe("tracks");
   expect(createViewSession().control("favouritesKind")[0]()).toBe("all");
+});
+
+it("retains the collection display and selected edition by collection, source and session", () => {
+  const session = createViewSession();
+  const owner = diagnosticOwner("server");
+  const first = session.collectionDisplay(owner, "local", "collection-a", false);
+  const albums = [
+    { reference: "album-b", title: "B" },
+    { reference: "album-a", title: "A" },
+  ];
+  first.setPresentation("cover-flow");
+  first.setReverse(true);
+  first.position.restore(albums, true);
+  first.position.select("album-a");
+
+  const reopened = session.collectionDisplay(owner, "local", "collection-a", true);
+  expect(reopened.presentation()).toBe("cover-flow");
+  expect(reopened.reverse()).toBe(true);
+  expect(reopened.position.restore(albums, reopened.reverse())).toBe("album-a");
+  expect(reopened.position.restore(albums.slice(0, 1), reopened.reverse())).toBe("album-b");
+  expect(session.collectionDisplay(owner, "local", "collection-b", true).presentation()).toBe(
+    "list",
+  );
+  expect(session.collectionDisplay(owner, "server", "collection-a", false).presentation()).toBe(
+    "grid",
+  );
+  expect(
+    session
+      .collectionDisplay(diagnosticOwner("server"), "local", "collection-a", false)
+      .presentation(),
+  ).toBe("grid");
 });

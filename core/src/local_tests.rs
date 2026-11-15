@@ -46,6 +46,20 @@ fn unavailable_registered_folder_is_preserved_by_scan_request() {
     assert!(engine.add_roots(&[PathBuf::from("relative")]).is_err());
 }
 #[test]
+fn reselecting_a_folder_at_capacity_keeps_the_existing_configuration() {
+    let data = Sandbox::new("duplicate-roots");
+    let engine = Engine::new(data.0.join("app"), PathBuf::from("missing-engine"));
+    let paths: Vec<_> = (0..64)
+        .map(|index| data.0.join(index.to_string()))
+        .collect();
+    assert!(engine.add_roots(&paths).unwrap());
+    let previous = fs::read(engine.file()).unwrap();
+    assert!(!engine.add_roots(&[paths[0].clone()]).unwrap());
+    assert!(engine.add_roots(&[data.0.join("overflow")]).is_err());
+    assert_eq!(fs::read(engine.file()).unwrap(), previous);
+}
+
+#[test]
 fn api_keys_preserve_empty_inputs_and_support_explicit_removal() {
     let data = Sandbox::new("keys");
     let mut engine = Engine::new(data.0.clone(), PathBuf::from("missing-engine"));

@@ -113,6 +113,7 @@ function fixture(options?: {
     remove: music.removeOccurrence,
     clear: music.clearQueue,
     nativeQueue: music.queue,
+    nativeAction: vi.mocked(music.action),
     radio,
   };
 }
@@ -570,6 +571,36 @@ it("keeps a stopped mixed cursor editable without starting audio", async () => {
     await f.queue.togglePlayback();
     expect(f.start.mock.calls.at(-1)?.[1]).toBe(44000);
     dispose();
+  });
+});
+
+it("retains the final native cursor rather than the last visible mixed-queue snapshot", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      const f = fixture();
+      await settle();
+      await f.queue.appendRadio(station);
+      f.setNative({ ...f.native(), position_ms: 3000, duration_ms: 90000 });
+      f.nativeAction.mockImplementationOnce(async () => {
+        f.setNative({
+          ...f.native(),
+          status: "idle",
+          reference: track("b").reference,
+          index: 1,
+          queue_id: 11,
+          position_ms: 150,
+          duration_ms: 60000,
+        });
+        return true;
+      });
+      await f.queue.action("stop");
+      expect(f.queue.current()?.title).toBe("b");
+      expect(f.queue.seekPosition()).toBe(150);
+      await f.queue.togglePlayback();
+      expect(f.start).toHaveBeenCalledWith([expect.objectContaining({ title: "b" })], 150);
+    } finally {
+      dispose();
+    }
   });
 });
 

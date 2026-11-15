@@ -119,7 +119,12 @@ it("does not query after cancellation or owner replacement", async () => {
   expect(requestAede).toHaveBeenCalledOnce();
 });
 it("refuses missing release metadata and duplicate identities rather than widening membership", async () => {
-  for (const items of [[{ ...row(1), release: "release:missing" }], [row(1), row(1)]]) {
+  const foreign = "release:@phemios/local/foreign";
+  for (const items of [
+    [{ ...row(1), release: "release:missing" }],
+    [row(1), row(1)],
+    [{ ...row(1), release: foreign, album: { reference: foreign, track_count: 8 } }],
+  ]) {
     vi.mocked(requestAede)
       .mockResolvedValueOnce({ name: "Chosen", expression: "played:>=0" })
       .mockResolvedValueOnce(page(items));
@@ -163,4 +168,70 @@ it("rejects malformed modern membership metadata before querying tracks", async 
   });
   await expect(read()).rejects.toThrow();
   expect(requestAede).toHaveBeenCalledOnce();
+});
+
+it("does not reopen a replacement collection under the same name", async () => {
+  const id = `collection-${"a".repeat(64)}`;
+  vi.mocked(requestAede).mockResolvedValueOnce({
+    id: `collection-${"b".repeat(64)}`,
+    name: "Chosen",
+    kind: "smart",
+    expression: "played:>=0",
+    revision: "a".repeat(32),
+    can_restore_rule: false,
+  });
+
+  await expect(
+    readCollectionPlayback({ id }, "server", session, [album], 12, () => true),
+  ).rejects.toThrow(/invalide/);
+  expect(requestAede).toHaveBeenCalledExactlyOnceWith(
+    "/api/me/v1/collection",
+    { id },
+    "GET",
+    null,
+    "server",
+    session,
+  );
+});
+
+it("plays the same collection after its owner renames it", async () => {
+  const id = `collection-${"a".repeat(64)}`,
+    revision = "b".repeat(32);
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({
+      id,
+      name: "Renamed",
+      kind: "smart",
+      expression: "played:>=0",
+      revision,
+      can_restore_rule: false,
+    })
+    .mockResolvedValueOnce(page([row(2)]));
+  expect(
+    (await readCollectionPlayback({ id }, "server", session, [album], 12, () => true))?.items.map(
+      ({ reference }) => reference,
+    ),
+  ).toEqual(["track:2"]);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/search",
+    { collection_id: id, revision, offset: "0", limit: "50" },
+    "GET",
+    null,
+    "server",
+    session,
+  );
+});
+
+it("reuses projected album details without walking the browser catalogue", async () => {
+  const albums = [album];
+  const catalogWalks = [vi.spyOn(albums, "filter"), vi.spyOn(albums, "map")];
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({ name: "Chosen", expression: "played:>=0" })
+    .mockResolvedValueOnce(
+      page([{ ...row(2), album: { reference: album.reference, track_count: 8 } }]),
+    );
+  expect(
+    (await readCollectionPlayback("Chosen", "server", session, albums, 12, () => true))?.items,
+  ).toHaveLength(1);
+  for (const walk of catalogWalks) expect(walk).not.toHaveBeenCalled();
 });

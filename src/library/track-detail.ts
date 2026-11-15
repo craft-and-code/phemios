@@ -4,6 +4,7 @@ import { parseDsdCapabilities, type DsdCapabilities } from "./dsd-capabilities";
 import { t } from "../i18n";
 import { record } from "./track-page";
 import type { Track } from "./server";
+import type { Artist } from "./types";
 export interface TrackCredit {
   reference: string;
   name: string;
@@ -119,6 +120,20 @@ export interface TrackDetail extends Track, CreditDetails {
   tags: Record<string, string[]>;
   track_versions?: TrackVersions;
 }
+/** Use the track's own billing, which can differ from the album artist on compilations. */
+export function trackMainArtists(
+  credits: readonly TrackCredit[],
+  albumArtist: Pick<Artist, "name" | "reference"> | undefined,
+) {
+  const artists = new Map<string, Pick<Artist, "name" | "reference">>();
+  for (const credit of credits) {
+    const name = credit.credited_as?.trim() || credit.name.trim();
+    if (credit.role === "main" && name && !artists.has(credit.reference))
+      artists.set(credit.reference, { reference: credit.reference, name });
+  }
+  return artists.size ? [...artists.values()] : albumArtist ? [albumArtist] : [];
+}
+
 /** Validate the attributed metadata returned by Aède's track detail, without inference. */
 export function parseTrackDetail(value: unknown, reference: string): TrackDetail {
   const r = record(value),
@@ -128,7 +143,12 @@ export function parseTrackDetail(value: unknown, reference: string): TrackDetail
   if (
     r.reference !== reference ||
     typeof r.title !== "string" ||
-    !(r.release === null || (typeof r.release === "string" && r.release.startsWith("release:"))) ||
+    !(
+      r.release === null ||
+      (typeof r.release === "string" &&
+        r.release.startsWith("release:") &&
+        referenceSource(r.release) === referenceSource(reference))
+    ) ||
     !(
       r.recording === undefined ||
       r.recording === null ||
@@ -142,6 +162,7 @@ export function parseTrackDetail(value: unknown, reference: string): TrackDetail
     !Number.isSafeInteger(r.size) ||
     Number(r.size) < 0 ||
     (r.lyrics_available !== undefined && typeof r.lyrics_available !== "boolean") ||
+    (r.lyrics_synced != null && typeof r.lyrics_synced !== "boolean") ||
     typeof r.spectrum_available !== "boolean" ||
     !Array.isArray(r.analyses) ||
     !Array.isArray(r.credits) ||

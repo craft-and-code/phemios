@@ -1,6 +1,7 @@
 import { CreditEditor } from "./CreditEditor";
 import { createMemo, createSignal, Show } from "solid-js";
 import { t } from "../i18n";
+import { createCatalogueEntity } from "../library/demand-catalogue";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { useLibrary } from "../library/context";
 import { parseMusicEntity, type MusicEntityKind, type GroupKind } from "../library/music-entity";
@@ -112,12 +113,10 @@ export function MusicEntityPage(props: {
       return detail;
     },
   );
-  const recordingAlbum = createMemo(() => {
-    const release = credits.current()?.release;
-    return release && referenceSource(release) === referenceSource(props.reference)
-      ? library.albums().find((album) => album.reference === release)
-      : undefined;
-  });
+  const recordingAlbum = createCatalogueEntity(
+    "albums",
+    () => credits.current()?.release ?? undefined,
+  ).current;
   return (
     <>
       <Show when={!owner()}>

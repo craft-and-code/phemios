@@ -74,6 +74,8 @@ fn route(path: &str) -> String {
             "search",
             "achievements",
             "album-listening",
+            "home-statistics",
+            "listen-later",
             "history",
             "background-priority",
             "mood-features",

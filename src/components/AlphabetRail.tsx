@@ -1,5 +1,6 @@
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { alphabetOrder } from "../library/alphabet";
+import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { alphabetOrder, catalogueReadingEdge, scrollToAlbum } from "../library/alphabet";
+import { navigationViewport } from "../navigation/scroll-position";
 import { t } from "../i18n";
 import "./AlphabetRail.css";
 /** Pointer scrubbing selects an existing initial; the host owns catalogue order and scrolling. */
@@ -8,10 +9,17 @@ export function AlphabetRail(props: {
   reverse?: boolean;
   label?: string;
   content?: (() => HTMLElement | undefined) | undefined;
-  onSelect: (letter: string) => void;
+  rowSelector?: string;
+  rowInitial?: (row: HTMLElement) => string | undefined;
+  onSelect: (letter: string) => boolean | void;
+  landing?: () => { reference: string; letter: string } | undefined;
+  landingNode?: (reference: string) => HTMLElement | undefined;
 }) {
   const letters = () => alphabetOrder(props.reverse);
   const [preview, setPreview] = createSignal("");
+  const [current, setCurrent] = createSignal<string>();
+  let scrollPane: HTMLElement | null;
+  let jumpTop: number | undefined;
   const [bounds, setBounds] = createSignal<{
     left: number;
     top: number;
@@ -25,13 +33,20 @@ export function AlphabetRail(props: {
       content?.closest<HTMLElement>("main,[data-alphabet-viewport]") ?? content?.parentElement;
     if (!content || !viewport) return;
     const header = viewport.querySelector<HTMLElement>(".catalog-header");
+    const scroller = navigationViewport(viewport) ?? viewport;
+    scrollPane = scroller;
+    const selector = props.rowSelector ?? "[data-initial]";
+    const initial = (row: HTMLElement) => props.rowInitial?.(row) ?? row.dataset.initial;
+    let rows: NodeListOf<HTMLElement> | undefined;
+    let frame: number | undefined;
     const measure = () => {
+      frame = undefined;
       const view = viewport.getBoundingClientRect(),
         pane = content.getBoundingClientRect(),
         headerBottom = header?.getBoundingClientRect().bottom ?? 0;
-      const scrollPane = content.hasAttribute("data-navigation-scroll") ? pane : view;
-      const top = Math.max(0, scrollPane.top + 4, headerBottom > 0 ? headerBottom + 8 : 0),
-        bottom = Math.min(window.innerHeight, scrollPane.bottom) - 4;
+      const scrollRect = scroller === viewport ? view : scroller.getBoundingClientRect();
+      const top = Math.max(0, scrollRect.top + 4, headerBottom > 0 ? headerBottom + 8 : 0),
+        bottom = Math.min(window.innerHeight, scrollRect.bottom) - 4;
       const height = bottom - top,
         gutter = pane.left - view.left;
       const next =
@@ -53,28 +68,100 @@ export function AlphabetRail(props: {
           ? previous
           : next,
       );
+      if (!next) return;
+      // At the end of a grid the viewport may clamp a jump to a later letter.
+      if (jumpTop !== undefined && Math.abs(jumpTop - scroller.scrollTop) < 1) return;
+      jumpTop = undefined;
+      rows ??= content.querySelectorAll<HTMLElement>(selector);
+      const edge = catalogueReadingEdge(viewport, scroller);
+      const maximum = scroller.scrollHeight - scroller.clientHeight;
+      const last = rows[rows.length - 1];
+      // At the bottom the last row can stay below the reading edge.
+      if (
+        last &&
+        maximum > 1 &&
+        scroller.scrollTop >= maximum - 1 &&
+        last.getBoundingClientRect().top < bottom
+      ) {
+        setCurrent(initial(last));
+        return;
+      }
+      // Rows follow visual order. Use a binary search rather than measuring the whole catalogue.
+      let first = 0;
+      let end = rows.length;
+      while (first < end) {
+        const middle = Math.floor((first + end) / 2);
+        if (rows[middle]!.getBoundingClientRect().bottom <= edge) first = middle + 1;
+        else end = middle;
+      }
+      const row = rows[first];
+      setCurrent(row && row.getBoundingClientRect().top < bottom ? initial(row) : undefined);
     };
-    const observer = new ResizeObserver(measure);
+    const schedule = () => {
+      if (frame === undefined) frame = requestAnimationFrame(measure);
+    };
+    const observer = new ResizeObserver(schedule);
     observer.observe(content);
     observer.observe(viewport);
     if (header) observer.observe(header);
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, { capture: true, passive: true });
+    const mutations = new MutationObserver((records) => {
+      if (
+        records.some((record) =>
+          [...record.addedNodes, ...record.removedNodes].some(
+            (node) =>
+              node instanceof Element && (node.matches(selector) || node.querySelector(selector)),
+          ),
+        )
+      ) {
+        rows = undefined;
+        jumpTop = undefined;
+        schedule();
+      }
+    });
+    mutations.observe(content, { childList: true, subtree: true });
+    window.addEventListener("resize", schedule);
+    // Track both the nested catalogue and ancestor scrolling (for the fixed rail's placement).
+    window.addEventListener("scroll", schedule, { capture: true, passive: true });
     measure();
     onCleanup(() => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
       observer.disconnect();
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure, true);
+      mutations.disconnect();
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule, true);
     });
   });
+  const mark = (letter: string) => {
+    jumpTop = scrollPane?.scrollTop;
+    setCurrent(letter);
+  };
+  createEffect(() => {
+    const landing = props.landing?.();
+    if (!landing) return;
+    const frame = requestAnimationFrame(() => {
+      const node = props.landingNode?.(landing.reference);
+      if (!node) return;
+      scrollToAlbum(node);
+      mark(landing.letter);
+    });
+    onCleanup(() => cancelAnimationFrame(frame));
+  });
   let pointer: number | undefined, timer: ReturnType<typeof setTimeout> | undefined;
+  let lastPointerLetter: string | undefined;
   const select = (letter: string) => {
     clearTimeout(timer);
     setPreview(letter);
-    if (props.available.includes(letter)) props.onSelect(letter);
+    if (props.available.includes(letter) && props.onSelect(letter) !== false) mark(letter);
+  };
+  const selectPointer = (letter: string) => {
+    if (lastPointerLetter === letter) return;
+    lastPointerLetter = letter;
+    select(letter);
   };
   const end = () => {
+    clearTimeout(timer);
     pointer = undefined;
+    lastPointerLetter = undefined;
     timer = setTimeout(() => setPreview(""), 500);
   };
   onCleanup(() => clearTimeout(timer));
@@ -111,7 +198,7 @@ export function AlphabetRail(props: {
             Math.floor(((event.clientY - bounds.top) / bounds.height) * letters().length),
           ),
         );
-        select(letters()[index]!);
+        selectPointer(letters()[index]!);
       }}
       onPointerUp={(event) => {
         if (pointer === event.pointerId) {
@@ -121,6 +208,7 @@ export function AlphabetRail(props: {
         }
       }}
       onPointerCancel={end}
+      onLostPointerCapture={end}
     >
       <For each={letters()}>
         {(letter) => (
@@ -128,11 +216,16 @@ export function AlphabetRail(props: {
             type="button"
             aria-label={t("Aller à la lettre {0}", letter)}
             aria-disabled={!props.available.includes(letter)}
-            classList={{ "is-current": preview() === letter }}
-            onPointerDown={() => select(letter)}
-            onClick={() => {
-              select(letter);
-              end();
+            aria-current={current() === letter ? "true" : undefined}
+            classList={{ "is-current": current() === letter }}
+            onPointerDown={(event) => {
+              if (event.button === 0) selectPointer(letter);
+            }}
+            onClick={(event) => {
+              if (event.detail === 0) {
+                select(letter);
+                end();
+              }
             }}
             onFocus={() => setPreview(letter)}
             onBlur={() => setPreview("")}

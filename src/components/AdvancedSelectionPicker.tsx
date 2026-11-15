@@ -57,9 +57,9 @@ export function AdvancedSelectionPicker(props: {
           value: engineReference(item.reference, held.source),
         };
       else {
-        if (item.collection) {
+        if (item.collectionId) {
           const collection = await readCollectionSummary(
-            item.collection,
+            item.collectionId,
             held.source,
             held.owner,
             current,

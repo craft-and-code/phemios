@@ -2,7 +2,11 @@ import type { PlaybackAlarm } from "../library/alarm-model";
 import { AlarmDialog } from "../components/home-dashboard/AlarmDialog";
 import { LibrarySelectionPicker } from "../components/LibrarySelectionPicker";
 import { createAchievementLoading } from "../library/achievement-loading";
-import { calendarHolidayCountry, detectHolidayCountry } from "../library/public-holidays";
+import {
+  calendarHolidayCountry,
+  detectHolidayCountry,
+  storedHolidayCountry,
+} from "../library/public-holidays";
 import { createHomeCalendar } from "../home/calendar";
 import { HomeCalendarDialog } from "../components/HomeCalendarDialog";
 import { createEffect, createMemo, createSignal, Show, onCleanup, onMount } from "solid-js";
@@ -25,7 +29,7 @@ import { createHomeMedia } from "../home/media";
 import { createHomeProfile } from "../home/profile";
 import { encodeHomeAvatar } from "../home/avatar";
 import { homePreferenceKey } from "../home/settings";
-import { readHomeStatistics, refreshHomeStatistics } from "../home/statistics-read";
+import { createHomeStatisticsRead, refreshHomeStatistics } from "../home/statistics-read";
 import {
   emptyHomeData,
   homeDataFromStatistics,
@@ -36,16 +40,21 @@ import { createHomeWeatherRead } from "../home/weather-read";
 import type { HomeWeatherLocation } from "../home/weather";
 import type { HomeResource, HomeWeather } from "../components/home-dashboard/types";
 /** The Home host reuses Aède facts, shared private preferences and the existing player/artwork services. */
-export function HomePage(props: { onGenre?: ((genre: string) => void) | undefined }) {
+export function HomePage(props: {
+  onGenre?: ((genre: string) => void) | undefined;
+  onStartupReady?: (() => void) | undefined;
+}) {
   const library = useLibrary();
+  const releaseArtwork = library.waitForHomeArtwork();
+  onCleanup(releaseArtwork);
   onMount(() => {
-    if (calendarHolidayCountry() || !navigator.permissions) return;
+    if (storedHolidayCountry() || !navigator.permissions) return;
     const location = new AbortController();
     onCleanup(() => location.abort());
     void navigator.permissions
       .query({ name: "geolocation" })
       .then(async (permission) => {
-        if (permission.state === "granted" && !location.signal.aborted && !calendarHolidayCountry())
+        if (permission.state === "granted" && !location.signal.aborted && !storedHolidayCountry())
           await detectHolidayCountry(location.signal);
       })
       .catch(() => {});
@@ -101,19 +110,36 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
           !["profile", "clock", "weather", "events", "achievements"].includes(row.id),
       ),
   );
-  const catalogue = createMemo(
-    () =>
-      JSON.stringify(library.trackSources().find((row) => row.source === library.source())) ?? "",
-  );
+  const catalogue = createMemo(() => {
+    const source = library.source();
+    const owner = library.session();
+    const snapshot = library.publicSnapshot(source);
+    if (!owner || snapshot?.accountId !== owner.account.id) return;
+    return snapshot.catalogueOnDemand?.revision ?? snapshot.scannedAt;
+  });
   const statsScope = createMemo(() => {
     const owner = library.session();
-    return owner && statsNeeded()
-      ? { owner, source: library.source(), catalogue: catalogue() }
+    const publication = catalogue();
+    return owner && publication !== undefined && statsNeeded()
+      ? {
+          owner,
+          source: library.source(),
+          catalogue: publication,
+          policy: library.parental.viewScope(),
+        }
       : false;
   });
-  const statistics = createDiagnosticRead(statsScope, (held, admission) =>
-    readHomeStatistics(held.owner, held.source, admission.current),
-  );
+  const statistics = createHomeStatisticsRead(statsScope, library.listeningCheckpoint);
+  createEffect(() => {
+    if (!library.session() || !profile.ready()) return;
+    if (statsNeeded() && !statistics.current() && !statistics.error()) return;
+    const frame = requestAnimationFrame(() => {
+      const settled = requestAnimationFrame(releaseArtwork);
+      onCancel = () => cancelAnimationFrame(settled);
+    });
+    let onCancel = () => cancelAnimationFrame(frame);
+    onCleanup(() => onCancel());
+  });
   const summaryVisible = createMemo(
     () =>
       profile.ready() &&
@@ -177,11 +203,20 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
   );
   const statisticsData = createMemo(() => {
     const value = statistics.current();
-    return value
-      ? homeDataFromStatistics(value)
+    if (value) return homeDataFromStatistics(value);
+    const failure = statistics.error();
+    if (
+      statistics.pending() ||
+      (statsNeeded() && library.session() && catalogue() === undefined && library.busy())
+    )
+      return emptyHomeData("loading");
+    return failure
+      ? emptyHomeData("error", failure)
       : emptyHomeData(
-          statistics.pending() ? "loading" : statistics.error() ? "error" : "unavailable",
-          statistics.error() || t("Connectez-vous pour afficher vos statistiques personnelles."),
+          "unavailable",
+          library.session()
+            ? t("Synchroniser la bibliothèque")
+            : t("Connectez-vous pour afficher vos statistiques personnelles."),
         );
   });
   const personalSummary = createMemo(() =>
@@ -191,37 +226,55 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
       radioFavourites.pending(),
     ),
   );
-  const data = createMemo(() => {
+  const listenLater = library.listenLater;
+  const listenLaterData = createMemo<
+    HomeResource<readonly import("../components/home-dashboard/types").HomeMediaItem[]>
+  >(() => {
     const queue = library.listenLater,
       source = library.source();
-    const listenLater: HomeResource<
-      readonly import("../components/home-dashboard/types").HomeMediaItem[]
-    > =
-      !queue || !queue.supported(source)
-        ? {
-            status: queue?.loading(source) ? "loading" : "unavailable",
-            message: queue?.error(source) || t("Mettez à jour Aède pour À écouter plus tard."),
-          }
-        : {
-            status: "ready",
-            ...(queue.error(source) ? { incomplete: queue.error(source) } : {}),
-            value: queue.items(source).map((item) => ({
-              id: item.reference,
-              kind: item.reference.startsWith("track:") ? "track" : "album",
-              title: item.title ?? t("Élément indisponible"),
-              playable: item.available,
-              subtitle: item.progress_limited
-                ? t("Suivi partiel des portions écoutées.")
-                : t("{0}/{1} titres écoutés", item.completed_tracks, item.track_count),
-            })),
-          };
+    const listenLaterError = queue?.error(source);
+    return !queue || !queue.supported(source)
+      ? {
+          status:
+            queue?.loading(source) || (queue?.waiting(source) && library.busy())
+              ? "loading"
+              : listenLaterError
+                ? "error"
+                : "unavailable",
+          message:
+            listenLaterError ||
+            (queue?.waiting(source)
+              ? t("Synchroniser la bibliothèque")
+              : library.session()
+                ? t("Mettez à jour Aède pour À écouter plus tard.")
+                : t("Connectez-vous pour afficher vos statistiques personnelles.")),
+        }
+      : {
+          status: "ready",
+          ...(listenLaterError ? { incomplete: listenLaterError } : {}),
+          value: queue.items(source).map((item) => ({
+            id: item.reference,
+            kind: item.reference.startsWith("track:") ? "track" : "album",
+            title: item.title ?? t("Élément indisponible"),
+            playable: item.available,
+            releaseReference: item.release,
+            exactEdition: item.reference.startsWith("release:"),
+            subtitle: item.progress_limited
+              ? t("Suivi partiel des portions écoutées.")
+              : t("{0}/{1} titres écoutés", item.completed_tracks, item.track_count),
+          })),
+        };
+  });
+  const data = createMemo(() => {
     return {
       ...statisticsData(),
       get personalSummary() {
         return personalSummary();
       },
       weather: weatherData(),
-      listenLater,
+      get listenLater() {
+        return listenLaterData();
+      },
       achievements: achievements.current()
         ? { status: "ready" as const, value: achievements.current()! }
         : {
@@ -253,6 +306,29 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
       (!!statistics.current() || !!library.listenLater?.supported(library.source())),
     props.onGenre,
   );
+  createEffect(() => {
+    const ready = props.onStartupReady;
+    if (
+      !ready ||
+      library.restoringSessions() ||
+      (library.session() && !profile.ready()) ||
+      statistics.pending() ||
+      radioFavourites.pending() ||
+      calendar.busy() ||
+      achievements.pending() ||
+      weather.pending() ||
+      media.pendingArtwork() ||
+      (profile.value().layout.some((row) => row.id === "profile" && row.visible) &&
+        library.listenLater?.loading(library.source()))
+    )
+      return;
+
+    // Let the first visible cards register their artwork before revealing the dashboard.
+    let paint = requestAnimationFrame(() => {
+      paint = requestAnimationFrame(ready);
+    });
+    onCleanup(() => cancelAnimationFrame(paint));
+  });
   function choose(location: HomeWeatherLocation) {
     if (profile.update((value) => ({ ...value, location }))) {
       setWeatherOpen(false);
@@ -299,19 +375,26 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
       }
       profile.reload();
     };
-    const visible = () => {
-      if (!document.hidden && !refreshing()) {
-        void statistics.refetch();
-        void weather.refetch();
-      }
+    const visible = () => !document.hidden && !refreshing();
+    const refreshStatistics = () => {
+      if (visible()) void statistics.refetch();
+    };
+    const refreshWeather = () => {
+      if (visible()) void weather.refetch();
+    };
+    const onVisibility = () => {
+      refreshStatistics();
+      refreshWeather();
     };
     window.addEventListener("phemios-settings-loaded", settingsLoaded);
-    document.addEventListener("visibilitychange", visible);
-    const timer = setInterval(visible, 60000);
+    document.addEventListener("visibilitychange", onVisibility);
+    const timer = setInterval(refreshStatistics, 60_000);
+    const weatherTimer = setInterval(refreshWeather, 5 * 60_000);
     onCleanup(() => {
       clearInterval(timer);
+      clearInterval(weatherTimer);
       window.removeEventListener("phemios-settings-loaded", settingsLoaded);
-      document.removeEventListener("visibilitychange", visible);
+      document.removeEventListener("visibilitychange", onVisibility);
     });
   });
   return (
@@ -320,7 +403,9 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
         {({ previous }) => (
           <AlarmDialog
             editing={previous}
-            picker={(onSelect) => <LibrarySelectionPicker onSelect={onSelect} radios />}
+            picker={(onSelect) => (
+              <LibrarySelectionPicker onSelect={onSelect} radios currentQueue />
+            )}
             osSupported={library.alarms.osSupported()}
             osReason={library.alarms.osReason()}
             error={library.alarms.error()}
@@ -396,8 +481,13 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
           library.session()?.account.role === "auditor"
         }
         onListenLaterRemove={(item) => {
-          void library.listenLater?.remove(item.id);
+          void listenLater?.remove(item.id);
         }}
+        onListenLaterClear={
+          listenLater?.canClear(library.source())
+            ? () => listenLater.clear(library.source())
+            : undefined
+        }
         data={data()}
         busy={profile.busy()}
         refreshing={
@@ -407,7 +497,12 @@ export function HomePage(props: { onGenre?: ((genre: string) => void) | undefine
           calendar.busy() ||
           achievements.pending()
         }
-        error={[profile.error(), library.savedSettings.error(), library.externalListening.error()]
+        error={[
+          profile.error(),
+          library.savedSettings.error(),
+          library.externalListening.error(),
+          statistics.retainedError(),
+        ]
           .filter(Boolean)
           .join(" · ")}
         message={library.savedSettings.status()}

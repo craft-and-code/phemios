@@ -1,9 +1,15 @@
-import { batch, createEffect, createMemo, onCleanup, Show } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
 import { useViewSession } from "../navigation/ViewSession";
+import { collectionHref } from "../navigation/collection-menu";
 import { useLibrary } from "../library/context";
 import { createPersonalSelection } from "../library/personal-selection";
 import type { PersonalItem, PersonalSelectionMode } from "../library/personal-items";
 import { personalCollectionExpression } from "../library/personal-collection";
+import { FavouriteCollectionResults } from "../components/FavouriteCollectionResults";
+import { readFavouriteCollections } from "../library/collection-card-actions";
+import { CollectionCoverActions } from "../components/CollectionCoverActions";
+import { normalizeName } from "../library/filtering";
+import { sortedPersonalRows } from "../library/personal-sort";
 import { artistPresentationImage } from "../library/artist-presentation";
 import { requestAede } from "../platform/desktop";
 import { t } from "../i18n";
@@ -12,6 +18,7 @@ import { sourceCapabilities } from "../library/album-visibility";
 import { PersonalSortSelect } from "../components/PersonalSortSelect";
 import { PersonalFilters } from "../components/PersonalFilters";
 import { PersonalResults } from "../components/PersonalResults";
+import { PersonalCoverAnnotation } from "../components/PersonalCoverAnnotation";
 import { Feedback } from "../components/Feedback";
 import { Button } from "../../packages/ui/Button";
 import { PageLoader } from "../components/PageLoader";
@@ -20,17 +27,22 @@ import { SelectionCollection } from "../components/SelectionCollection";
 import { StickyHeader } from "../components/StickyHeader";
 import { AccountNotice } from "../components/AccountNotice";
 import { Artwork } from "../components/Artwork";
+import { CatalogueArtwork } from "../components/CatalogueArtwork";
 import { Icon } from "../components/Icon";
 import { SourceBadge } from "../components/SourceBadge";
 import { CoverPlay } from "../components/CoverPlay";
 import { Pagination } from "../components/Pagination";
 import { CoverFlow } from "../components/CoverFlow";
 import { PersonalArtwork } from "../components/PersonalArtwork";
-import { createArtistLogoRecovery } from "../library/artist-logo-recovery";
+import { createVisibleCardReads } from "../library/visible-card-reads";
 import type { Album } from "../library/types";
 import { createCoverPosition } from "../visualizer/cover-position";
 /** Route adapters keep their own controls while catalogue, reads and rendering stay shared. */
-export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; query: string }) {
+export function PersonalSelectionPage(props: {
+  mode: PersonalSelectionMode;
+  query: string;
+  onNavigate?: (hash: string) => void;
+}) {
   const library = useLibrary(),
     controls = useViewSession(),
     rated = props.mode === "ratings",
@@ -85,10 +97,58 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
         [...library.albums(), ...selection.albums()].map((album) => [album.reference, album]),
       ),
   );
-  const missingCount = () => selection.catalogueRows.pending() || !!selection.catalogueRows.error();
+  const collectionScope = createMemo(() => {
+    const owner = library.session();
+    return !rated && owner && (kind() === "all" || kind() === "collections")
+      ? { owner, source: library.source(), policy: library.parental?.viewScope() }
+      : false;
+  });
+  const favouriteRead = createDiagnosticRead(collectionScope, ({ source, owner }, admission) =>
+    readFavouriteCollections(source, owner, admission.current),
+  );
+  const favouriteRows = createMemo(() =>
+    sortedPersonalRows(
+      (favouriteRead.current()?.rows ?? [])
+        .filter((row) => normalizeName(row.name).includes(normalizeName(props.query)))
+        .map((row) => ({ ...row, reference: row.id })),
+      order(),
+      reverse(),
+      (row) => row.name,
+      (row) => row.createdAt,
+    ),
+  );
+  const [collectionFeedback, setCollectionFeedback] = createSignal<{
+    scope: ReturnType<typeof collectionScope>;
+    message: string;
+    error: boolean;
+  }>();
+  const feedback = () => {
+    const value = collectionFeedback();
+    return value?.scope === collectionScope() ? value : undefined;
+  };
+  const favouriteError = () =>
+    favouriteRead.error() || (feedback()?.error ? feedback()?.message : undefined);
+  const connecting = () => library.restoringSessions() || (!library.session() && library.busy());
+  const annotationStatus = () => library.annotationStatus(library.source());
+  const needsAnnotations = () => kind() !== "tracks" && kind() !== "collections";
+  const cataloguePending = () =>
+    selection.catalogueRows.pending() ||
+    favouriteRead.pending() ||
+    (needsAnnotations() && (connecting() || annotationStatus().pending));
+  const missingCount = () =>
+    cataloguePending() ||
+    (needsAnnotations() && !!annotationStatus().error) ||
+    !!selection.catalogueRows.error() ||
+    !!favouriteRead.error();
   const catalogueActivity = (group: "artists" | "albums") => {
     const read = selection.catalogueRows[group];
-    return read.pending() || !!read.error();
+    return (
+      connecting() ||
+      annotationStatus().pending ||
+      !!annotationStatus().error ||
+      read.pending() ||
+      !!read.error()
+    );
   };
   const trackIndex = createMemo(
     () => new Map(selection.tracks.items().map((track) => [track.reference, track])),
@@ -97,7 +157,6 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
     () => new Map(selection.artistRows().map((artist) => [artist.reference, artist])),
   );
   function imageKind(reference: string) {
-    if (albumIndex().get(reference)?.cover) return "cover";
     const media = artistIndex().get(reference)?.media;
     return artistPresentationImage("discography", (kind) => (media?.[kind] ? kind : undefined));
   }
@@ -106,7 +165,7 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
       snapshot = library.publicSnapshot(library.source());
     return owner && snapshot?.catalogueOnDemand ? { owner, snapshot } : undefined;
   });
-  const recovery = createArtistLogoRecovery({
+  const recovery = createVisibleCardReads({
     enabled: () => !!imageScope(),
     scope: () => imageScope(),
     cached: (reference) => {
@@ -125,20 +184,14 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
   });
   onCleanup(recovery.dispose);
   function albumArtwork(album: Album) {
-    return (
-      <PersonalArtwork
-        reference={album.reference}
-        observe={imageScope() ? recovery.visibility : undefined}
-      >
-        <Artwork album={album} />
-      </PersonalArtwork>
-    );
+    return <Artwork album={album} priority />;
   }
   function artwork(item: PersonalItem) {
     const release =
       item.kind === "album" ? item.reference : trackIndex().get(item.reference)?.release;
     const album = albumIndex().get(release ?? "");
-    if (album) return item.kind === "album" ? albumArtwork(album) : <Artwork album={album} />;
+    if (album) return albumArtwork(album);
+    if (release) return <CatalogueArtwork reference={release} />;
     const image = () =>
       item.kind === "artist"
         ? artistPresentationImage("discography", (kind) => library.image(item.reference, kind))
@@ -177,7 +230,7 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
             missingCount() ||
             (selection.includesTracks() && (selection.tracks.pending() || selection.tracks.error()))
               ? undefined
-              : selection.count()
+              : selection.count() + favouriteRows().length
           }
           bounds={
             rated
@@ -231,10 +284,18 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
           </CatalogActions>
         </PersonalFilters>
       </StickyHeader>
-      <AccountNotice />
+      <Show when={!connecting()}>
+        <AccountNotice />
+      </Show>
+      <Show when={connecting() && !library.session()}>
+        <PageLoader />
+      </Show>
       <Show when={library.session()}>
-        <Show when={selection.catalogueRows.pending()}>
-          <PageLoader inline />
+        <Show when={needsAnnotations() && annotationStatus().error}>
+          <Feedback error persistent message={annotationStatus().error} />
+          <Button onClick={() => void library.refreshAnnotations(library.source())}>
+            {t("Réessayer")}
+          </Button>
         </Show>
         <Show when={selection.catalogueRows.error()}>
           <Feedback error persistent message={selection.catalogueRows.error()} />
@@ -253,13 +314,46 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
               artists={selection.artists()}
               tracks={selection.trackItems()}
               catalogueActivity={catalogueActivity}
+              cataloguePending={cataloguePending()}
+              collectionResults={
+                favouriteRows().length ||
+                favouriteError() ||
+                (kind() === "collections" && !favouriteRead.pending()) ? (
+                  <FavouriteCollectionResults
+                    rows={favouriteRows()}
+                    heading={kind() === "all"}
+                    supported={favouriteRead.current()?.supported ?? false}
+                    error={favouriteError()}
+                    retry={favouriteRead.error() ? favouriteRead.refetch : undefined}
+                    artwork={(reference) => <CatalogueArtwork reference={reference} />}
+                    onOpen={(id) => props.onNavigate?.(collectionHref(id, library.source()))}
+                    coverActions={(row) => (
+                      <CollectionCoverActions
+                        row={row}
+                        onChanged={() => void favouriteRead.refetchAfterWrite()}
+                        onFeedback={(message, error) => {
+                          setCollectionFeedback({ scope: collectionScope(), message, error });
+                        }}
+                      />
+                    )}
+                  />
+                ) : undefined
+              }
               tracksPending={selection.tracks.pending()}
               tracksError={selection.tracks.error()}
               onRetry={() => void selection.tracks.refresh()}
               artwork={artwork}
               source={(item) => <SourceBadge reference={item.reference} />}
               actions={(item) => (
-                <CoverPlay reference={item.reference} title={item.title} append={compact()} />
+                <>
+                  <CoverPlay reference={item.reference} title={item.title} append={compact()} />
+                  <PersonalCoverAnnotation
+                    mode={props.mode}
+                    reference={item.reference}
+                    title={item.title}
+                    rating={item.rating}
+                  />
+                </>
               )}
             >
               <Show when={selection.tracks.total() > 50}>
@@ -281,10 +375,18 @@ export function PersonalSelectionPage(props: { mode: PersonalSelectionMode; quer
               position={position}
               reverse={reverse()}
               albumArtwork={albumArtwork}
+              albumActions={(album) => (
+                <PersonalCoverAnnotation
+                  mode="favourites"
+                  reference={album.reference}
+                  title={album.title}
+                />
+              )}
             />
           </div>
         </Show>
       </Show>
+      <Feedback message={feedback()?.error ? "" : (feedback()?.message ?? "")} />
     </section>
   );
 }

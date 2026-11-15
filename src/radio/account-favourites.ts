@@ -5,9 +5,29 @@ import { t } from "../i18n";
 import type { Station } from "./directory";
 import { readRadioFavourites } from "./favourites";
 export const radioAccountKey = "phemios.radio-favourites";
-/** Stable source/authority/account identity; login renames do not create another favourite owner. */
-export function radioFavouriteOwner(source: SourceId, session: AccountSession | undefined) {
-  return session ? `${source}|${session.server}|${session.account.id}` : undefined;
+export interface RadioFavouriteOwner {
+  source: SourceId;
+  session: AccountSession;
+}
+/** Capture the exact native or Web ticket before reading or writing preferences. */
+export function radioFavouriteOwner(
+  source: SourceId,
+  session: AccountSession | undefined,
+): RadioFavouriteOwner | undefined {
+  return session ? { source, session } : undefined;
+}
+function sameOwner(a: RadioFavouriteOwner | undefined, b: RadioFavouriteOwner | undefined) {
+  return (
+    a === b ||
+    !!(
+      a &&
+      b &&
+      a.source === b.source &&
+      a.session.server === b.session.server &&
+      a.session.account.id === b.session.account.id &&
+      a.session.nativeSession === b.session.nativeSession
+    )
+  );
 }
 const decode = (value: unknown) =>
   readRadioFavourites({ getItem: () => JSON.stringify(value), setItem: () => {} });
@@ -24,14 +44,18 @@ export function parseAccountRadioFavourites(value: unknown): Station[] {
 
 /** Current-owner preferences retain only public station metadata; playback never uses this service. */
 export function createAccountRadioFavourites(
-  owner: () => string | undefined,
-  request: (owner: string, method: "GET" | "PATCH", body?: unknown) => Promise<unknown>,
+  owner: () => RadioFavouriteOwner | undefined,
+  request: (
+    owner: RadioFavouriteOwner,
+    method: "GET" | "PATCH",
+    body?: unknown,
+  ) => Promise<unknown>,
 ) {
   const [stations, setStations] = createSignal<Station[]>([]),
     [error, setError] = createSignal(""),
     [busy, setBusy] = createSignal(false),
     [loaded, setLoaded] = createSignal(false);
-  const identity = createMemo(owner);
+  const identity = createMemo(owner, undefined, { equals: sameOwner });
   let generation = 0;
   createEffect(() => {
     const heldOwner = identity(),

@@ -1,9 +1,11 @@
-import { retryAedeReadOnRecovery } from "../library/aede-availability";
+import { afterAedeReadContention } from "../library/aede-read-contention";
+import { createDiagnosticRead } from "../library/diagnostic-read";
 import { createPersonalActions } from "../library/personal-actions";
-import { readMoodReply } from "../library/mood-reading";
+import { readMoodPlayback, readMoodReply } from "../library/mood-reading";
+import { createKeyedRows } from "../library/keyed-rows";
 import { moodSearch } from "../library/personal-search";
 import { QueueAppend } from "../components/QueueAppend";
-import { retainedMoodPage, retainedMoodReply, type MoodReply } from "../library/retained-mood-page";
+import { retainedMoodDirectory, type MoodReply } from "../library/retained-mood-page";
 import { MoodFeatures } from "../components/MoodFeatures";
 import { Feedback } from "../components/Feedback";
 import { hasWebServices } from "../platform/desktop";
@@ -11,22 +13,13 @@ import { ResultCount } from "../components/ResultCount";
 import { StickyHeader } from "../components/StickyHeader";
 import { AccountNotice } from "../components/AccountNotice";
 import { PageLoader } from "../components/PageLoader";
-import {
-  createMemo,
-  on,
-  createEffect,
-  createResource,
-  createSignal,
-  onCleanup,
-  For,
-  Show,
-} from "solid-js";
+import { batch, createMemo, on, createEffect, createSignal, onCleanup, For, Show } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
-import { parseMoods, moodName, moodReason, type MoodRule } from "../library/moods";
+import { moodName, moodReason, type MoodRule } from "../library/moods";
 import { Icon } from "../components/Icon";
-import { Artwork } from "../components/Artwork";
+import { CatalogueArtwork } from "../components/CatalogueArtwork";
 import { EmptyState } from "../components/EmptyState";
 /** Personal editable recipes expose every matching criterion and play only matched tracks. */
 export function MoodsPage(props: { query: string }) {
@@ -42,11 +35,11 @@ export function MoodsPage(props: { query: string }) {
     [error, setError] = createSignal(""),
     [submitting, setSubmitting] = createSignal(false),
     [expected, setExpected] = createSignal("");
-  let alive = true;
-  onCleanup(() => {
-    alive = false;
-  });
-  const owner = createMemo(() => ({ session: library.session(), source: library.source() }));
+  const owner = createMemo(() => ({
+    session: library.session(),
+    source: library.source(),
+    visibility: library.parental.viewScope(),
+  }));
   const readKey = createMemo(() => ({
     session: owner().session,
     source: owner().source,
@@ -55,27 +48,31 @@ export function MoodsPage(props: { query: string }) {
     offset: offset(),
     expected: expected(),
   }));
-  const [response, { refetch }] = createResource(readKey, async (key): Promise<MoodReply> => {
-    const empty = { ...key, audio: false, extractable: false };
-    if (!key.session) return empty;
-    try {
-      const value = await readMoodReply(
-        { ...key, session: key.session },
-        () => alive && readKey() === key,
+  const response = createDiagnosticRead(
+    () => (readKey().session ? readKey() : false),
+    async (key, { current }): Promise<MoodReply> => {
+      const result = await afterAedeReadContention(
+        () => readMoodReply({ ...key, session: key.session! }, current),
+        current,
       );
-      return { ...empty, ...value };
-    } catch (failure) {
-      return { ...empty, error: String(failure) };
-    }
-  });
-  const current = () => retainedMoodPage(response, readKey());
-  const currentReply = () => retainedMoodReply(response, readKey());
-  retryAedeReadOnRecovery(
-    () => currentReply()?.error,
-    () => {
-      if (!response.loading) return refetch();
+      if (!result) throw new Error(t("Chargement annulé."));
+      return { ...key, ...result };
     },
+    { retainOnError: true },
   );
+  const { current: currentReply, refetch } = response;
+  const current = () => currentReply()?.page;
+  const lastDirectory = createMemo<MoodReply | undefined>((last) =>
+    retainedMoodDirectory(last, currentReply(), readKey()),
+  );
+  const directory = () => lastDirectory()?.page?.moods;
+  function reloadFirstPage() {
+    if (!offset() && !expected()) return refetch();
+    batch(() => {
+      setOffset(0);
+      setExpected("");
+    });
+  }
   const actions = createPersonalActions(
     () => "moods",
     library.session,
@@ -94,9 +91,9 @@ export function MoodsPage(props: { query: string }) {
       setSubmitting(false);
     },
   );
-  const rule = () => current()?.moods.find((mood) => mood.rule.id === selected())?.rule;
+  const rule = () => directory()?.find((mood) => mood.rule.id === selected())?.rule;
   const matched = createMemo(() =>
-    (current()?.moods ?? []).filter((mood) =>
+    (directory() ?? []).filter((mood) =>
       moodSearch({ ...mood.rule, name: moodName(mood.rule) }, props.query),
     ),
   );
@@ -111,24 +108,23 @@ export function MoodsPage(props: { query: string }) {
       { defer: true },
     ),
   );
+  const cards = createKeyedRows(matched, (mood) => mood.rule.id);
   const featureJob = () =>
     library.tasks
       .jobs()
       .filter((job) => job.source === library.source() && job.kind === "mood_features")
       .at(-1);
-  let watched = "";
-  createEffect(() => {
-    const job = featureJob(),
-      key = `${library.source()}:${job?.task_id}:${job?.status}:${job?.progress?.done}`;
-    if (watched && watched !== key) {
-      setOffset(0);
-      setExpected("");
-      void refetch();
-    }
-    watched = key;
+  const featureState = createMemo(() => {
+    const job = featureJob();
+    return job ? `${job.task_id}:${job.status}` : "";
   });
+  createEffect(
+    on([owner, featureState], ([currentOwner], previous) => {
+      if (previous?.[0] === currentOwner) void reloadFirstPage();
+    }),
+  );
   createEffect(() => {
-    if (!current()?.acoustic?.warming) return;
+    if (response.loading() || response.error() || !current()?.acoustic?.warming) return;
     const timer = setTimeout(() => void refetch(), 1000);
     onCleanup(() => clearTimeout(timer));
   });
@@ -157,8 +153,10 @@ export function MoodsPage(props: { query: string }) {
     }
   }
   function pageOffset(next: number) {
-    setExpected(current()?.selection_revision ?? "");
-    setOffset(next);
+    batch(() => {
+      setExpected(current()?.selection_revision ?? "");
+      setOffset(next);
+    });
   }
   function edit(rule?: MoodRule) {
     setId(rule?.id ?? `custom:${crypto.randomUUID()}`);
@@ -197,9 +195,13 @@ export function MoodsPage(props: { query: string }) {
       );
       if (!admitted()) return;
       setEditing(false);
-      setSelected(savedId);
-      setOffset(0);
-      void refetch();
+      if (selected() === savedId) void reloadFirstPage();
+      else
+        batch(() => {
+          setSelected(savedId);
+          setOffset(0);
+          setExpected("");
+        });
     } catch (failure) {
       if (admitted()) setError(String(failure));
     } finally {
@@ -221,45 +223,22 @@ export function MoodsPage(props: { query: string }) {
       const source = library.source(),
         session = library.session(),
         mood = selected(),
-        total = current()?.total ?? 0,
-        revision = current()?.selection_revision,
-        acoustic = !!currentReply()?.audio;
-      if (total > 4096) throw new Error(t("Sélection limitée à 4096 pistes."));
+        selection = current(),
+        audio = !!currentReply()?.audio;
+      if (!session || !selection?.total) return;
+      if (selection.total > 4096) throw new Error(t("Sélection limitée à 4096 pistes."));
       await library.player.readSelection(async (playerCurrent) => {
-        const currentSelection = () => admitted() && mood === selected() && playerCurrent();
-        const items: unknown[] = [];
-        let epoch: number | undefined;
-        for (let offset = 0; offset < total; offset += 200) {
-          if (!currentSelection()) return;
-          const page = parseMoods(
-            await requestAede(
-              "/api/me/v1/moods",
-              {
-                mood,
-                offset: String(offset),
-                limit: "200",
-                ...(acoustic ? { audio: "true", ...(revision ? { revision } : {}) } : {}),
-              },
-              "GET",
-              null,
-              source,
-              session,
-            ),
+        const stillSelected = () => admitted() && mood === selected() && playerCurrent();
+        try {
+          return await readMoodPlayback(
+            { source, session, selected: mood, selection, audio },
+            stillSelected,
           );
-          if (!currentSelection()) return;
-          if (
-            (epoch !== undefined && epoch !== page.scanned_at) ||
-            page.total !== total ||
-            page.selection_revision !== revision ||
-            mood !== selected() ||
-            session !== library.session() ||
-            source !== library.source()
-          )
-            throw new Error(t("Sélection modifiée ; resynchronisez la bibliothèque."));
-          epoch = page.scanned_at;
-          items.push(...page.items);
+        } catch (failure) {
+          if (!stillSelected()) return;
+          void reloadFirstPage();
+          throw failure;
         }
-        return currentSelection() ? { items } : undefined;
       }, source);
     } catch (failure) {
       if (admitted()) setError(String(failure));
@@ -271,7 +250,9 @@ export function MoodsPage(props: { query: string }) {
     <section class="page result-page moods-page">
       <StickyHeader visible={!!library.session()}>
         <div class="page-heading">
-          <ResultCount value={selected() ? (current()?.total ?? 0) : matched().length} />
+          <ResultCount
+            value={selected() ? current()?.total : directory() ? matched().length : undefined}
+          />
           <button
             class="icon-button"
             aria-label={t("Créer une ambiance")}
@@ -323,28 +304,39 @@ export function MoodsPage(props: { query: string }) {
           }
         />
       </Show>
-      <Show when={response.loading && !currentReply()}>
-        <PageLoader />
-      </Show>
-      <Feedback error persistent message={currentReply()?.error || error() || ""} />
       <div class="mood-cards">
-        <For each={matched()}>
-          {(mood) => (
-            <button
-              class="mood-card"
-              aria-pressed={mood.rule.id === selected()}
-              onClick={() => {
-                setSelected(mood.rule.id);
-                setOffset(0);
-                setExpected("");
-              }}
-            >
-              <strong>{moodName(mood.rule)}</strong>
-              <small>{t("{0} pistes", mood.count)}</small>
-            </button>
-          )}
+        <For each={cards.keys()}>
+          {(id) => {
+            const mood = cards.row(id);
+            return (
+              <button
+                type="button"
+                class="mood-card"
+                aria-pressed={id === selected()}
+                onClick={() =>
+                  batch(() => {
+                    setSelected(id);
+                    setOffset(0);
+                    setExpected("");
+                  })
+                }
+              >
+                <strong>{moodName(mood().rule)}</strong>
+                <small>{t("{0} pistes", mood().count)}</small>
+              </button>
+            );
+          }}
         </For>
       </div>
+      <Show when={response.loading() && (!directory() || (!!selected() && !current()))}>
+        <PageLoader />
+      </Show>
+      <Feedback error persistent message={response.error() || error()} />
+      <Show when={!!response.error()}>
+        <button type="button" disabled={response.loading()} onClick={() => void reloadFirstPage()}>
+          {t("Réessayer")}
+        </button>
+      </Show>
       <Show when={editing()}>
         <form
           class="settings-card mood-editor"
@@ -426,10 +418,8 @@ export function MoodsPage(props: { query: string }) {
                 {(item) => (
                   <li>
                     <a href={`#/track/${encodeURIComponent(item.reference)}`}>
-                      <Show
-                        when={library.albums().find((album) => album.reference === item.release)}
-                      >
-                        {(album) => <Artwork album={album()} thumbnail />}
+                      <Show when={item.release}>
+                        {(reference) => <CatalogueArtwork reference={reference()} />}
                       </Show>
                       <span>
                         <strong>{item.title}</strong>
@@ -476,7 +466,7 @@ export function MoodsPage(props: { query: string }) {
           </>
         )}
       </Show>
-      <Show when={library.session() && !response.loading && !!current() && !matched().length}>
+      <Show when={library.session() && !response.loading() && !!directory() && !matched().length}>
         <EmptyState icon="moods">{t("Aucune ambiance dans cette sélection.")}</EmptyState>
       </Show>
       <Show when={!library.session()}>

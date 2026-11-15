@@ -77,6 +77,26 @@ export const Navigate: Story = {
   },
 };
 
+export const Escape: Story = {
+  play: async ({ canvasElement }) => {
+    const launcher = within(canvasElement).getByRole("button", { name: "Diaporama" });
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(launcher);
+    const dialog = body.getByRole("dialog");
+    const target = within(dialog).getByRole("heading");
+    const press = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    const release = new KeyboardEvent("keyup", { key: "Escape", bubbles: true, cancelable: true });
+    target.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+    expect(dialog).toBeVisible();
+    target.dispatchEvent(release);
+    expect(release.defaultPrevented).toBe(true);
+    expect(body.queryByRole("dialog")).toBeNull();
+    expect(launcher).toHaveFocus();
+    canvasElement.dataset.slideshowEscapeChecked = "passed";
+  },
+};
+
 export const Panel: Story = {};
 
 export const AutomaticAdvance: Story = {

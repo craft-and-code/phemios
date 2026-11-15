@@ -11,6 +11,7 @@ export function RadioStationDetail(props: {
   station: Station;
   track?: RadioTrack | undefined;
   presentation?: JSX.Element;
+  notes?: JSX.Element;
   loadLogo: (uuid: string) => Promise<ArrayBuffer>;
   onBack: () => void;
   onPlay: () => void;
@@ -99,6 +100,7 @@ export function RadioStationDetail(props: {
         }}
       </Show>
       {props.presentation}
+      {props.notes}
       <Feedback error persistent message={props.error ?? ""} />
       <p class="muted">
         {t("Source : Radio Browser. Les caractéristiques annoncées dépendent de la station.")}

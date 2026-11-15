@@ -7,6 +7,7 @@ export function M3UGallery(props: {
   rows: readonly M3URow[];
   source: string;
   covers: (row: M3URow) => readonly (string | undefined)[] | undefined;
+  observeArtwork?: (row: M3URow) => (() => void) | undefined;
   onOpen: (row: M3URow) => void;
   actions: (row: M3URow) => JSX.Element;
 }) {
@@ -21,7 +22,14 @@ export function M3UGallery(props: {
               aria-label={t("Consulter {0}", row.name)}
               onClick={() => props.onOpen(row)}
             >
-              <PlaylistArtwork covers={props.covers(row)} />
+              <PlaylistArtwork
+                covers={props.covers(row)}
+                observe={
+                  row.artwork && props.observeArtwork
+                    ? () => props.observeArtwork?.(row)
+                    : undefined
+                }
+              />
             </button>
             <button type="button" class="m3u-title-button" onClick={() => props.onOpen(row)}>
               <strong>{row.name}</strong>

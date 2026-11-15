@@ -1,6 +1,7 @@
-import { createMemo, createSignal, Show, type JSX } from "solid-js";
+import { createMemo, Show, type JSX } from "solid-js";
 import type { Album } from "../library/types";
-import { createCoverPosition, type CoverPosition } from "../visualizer/cover-position";
+import type { CoverPosition } from "../visualizer/cover-position";
+import type { CollectionDisplay } from "../navigation/view-session";
 import { CollectionBrowseHeader } from "./CollectionBrowseHeader";
 import { StickyHeader } from "./StickyHeader";
 import { Feedback } from "./Feedback";
@@ -15,16 +16,13 @@ export function CollectionAlbumsView(props: {
   albums: readonly Album[] | undefined;
   loading: boolean;
   error: string;
-  compact: boolean;
+  display: CollectionDisplay;
   onBack?: () => void;
   grid: (rows: readonly Album[], compact: boolean) => JSX.Element;
   flow: (rows: readonly Album[], position: CoverPosition, reverse: boolean) => JSX.Element;
 }) {
-  const [presentation, setPresentation] = createSignal<"grid" | "list" | "cover-flow">(
-      props.compact ? "list" : "grid",
-    ),
-    [reverse, setReverse] = createSignal(false);
-  const position = createCoverPosition();
+  const { presentation, setPresentation, reverse, setReverse, position } = props.display;
+  const waiting = () => props.loading && !props.albums?.length && !props.hasExtra;
   const rows = createMemo(() =>
     [...(props.albums ?? [])].sort((a, b) => a.title.localeCompare(b.title) * (reverse() ? -1 : 1)),
   );
@@ -32,12 +30,13 @@ export function CollectionAlbumsView(props: {
     <section
       class="collection-album-results"
       data-cover-flow={presentation() === "cover-flow"}
+      data-loading={waiting()}
       classList={{ "density-compact": presentation() === "list" }}
     >
       <StickyHeader>
         <CollectionBrowseHeader
           name={props.name}
-          count={props.albums ? rows().length : undefined}
+          count={!waiting() && props.albums ? rows().length : undefined}
           presentation={presentation()}
           reverse={reverse()}
           onBack={() => props.onBack?.()}
@@ -47,7 +46,7 @@ export function CollectionAlbumsView(props: {
       </StickyHeader>
       <div class="collection-album-content">
         <Show
-          when={props.loading && !props.albums}
+          when={waiting()}
           fallback={
             <>
               <Feedback error persistent message={props.error} />
@@ -73,7 +72,7 @@ export function CollectionAlbumsView(props: {
             </>
           }
         >
-          <PageLoader inline />
+          <PageLoader />
         </Show>
         {props.extra}
       </div>

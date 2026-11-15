@@ -126,12 +126,13 @@ it("restores the discovery tab and completed search after leaving and remounting
     dispose,
     directory: createPodcastDirectory(() => "account", read),
   }));
-  host.directory.setDiscover(true);
+  const first = mount([feed], host.directory);
+  expect(first.view.discover).toBe(false);
+  first.view.onDiscover(true);
   await host.directory.load("fr", "science");
-  const first = mount([], host.directory);
   expect(first.view.discover).toBe(true);
   first.dispose();
-  const returned = mount([], host.directory);
+  const returned = mount([feed], host.directory);
   try {
     expect(returned.view.discover).toBe(true);
     expect(host.directory.term()).toBe("science");

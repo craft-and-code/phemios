@@ -10,6 +10,46 @@ const account: AccountSession = {
 const settle = async () => {
   for (let i = 0; i < 8; i++) await Promise.resolve();
 };
+it("only loads the collection gallery when its view is enabled", async () => {
+  let dispose!: () => void;
+  let finish!: (value: unknown) => void;
+  const request = vi.fn(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const [enabled, setEnabled] = createSignal(false);
+  const reads = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createPersonalReads(
+      () => "collections",
+      () => account,
+      () => 0,
+      request,
+      {
+        source: () => "local",
+        enabled,
+      },
+    );
+  });
+  try {
+    await settle();
+    expect(request).not.toHaveBeenCalled();
+    setEnabled(true);
+    await settle();
+    expect(request).toHaveBeenCalledOnce();
+    expect(reads.loading()).toBe(true);
+
+    setEnabled(false);
+    finish({ items: [], total: 0 });
+    await settle();
+    expect(reads.page()).toBeUndefined();
+    expect(reads.loading()).toBe(false);
+  } finally {
+    dispose();
+  }
+});
 it("keeps a failed history read visible without throwing or trapping navigation", async () => {
   let dispose!: () => void;
   const request = vi.fn().mockRejectedValue(new Error("History unavailable"));
@@ -315,4 +355,202 @@ it("retains background history identity but hides it immediately after reader di
   dispose();
   expect(reads.history()).toEqual([]);
   expect(reads.page()).toBeUndefined();
+});
+
+it("hydrates a cold history page from its bounded track names, including absent visits", async () => {
+  const first = {
+    track: "track:first",
+    at: 3,
+    ms_played: 1000,
+    position_ms: 2000,
+    completed: false,
+  };
+  const data = {
+    items: [first, { ...first }, { ...first, track: "track:missing", at: 1 }],
+    tracks: [{ track: "track:first", title: "First", release: "release:album" }],
+    total: 3,
+  };
+  const request = vi.fn().mockResolvedValue(data);
+  const reads = createRoot((dispose) => ({
+    ...createPersonalReads(
+      () => "history",
+      () => account,
+      () => 0,
+      request,
+    ),
+    dispose,
+  }));
+  try {
+    await vi.waitFor(() => expect(reads.history()).toHaveLength(3));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(
+      reads
+        .history()
+        .slice(0, 2)
+        .map((row) => [row.title, row.release, row.position_ms]),
+    ).toEqual([
+      ["First", "release:album", 2000],
+      ["First", "release:album", 2000],
+    ]);
+    expect(reads.history()[2]).toMatchObject({
+      title: "Piste indisponible",
+      release: null,
+      error: expect.any(String),
+    });
+    const repeated = reads.history();
+    expect(repeated[0]).not.toBe(repeated[1]);
+    await reads.refetch();
+    expect(reads.history()).toBe(repeated);
+  } finally {
+    reads.dispose();
+  }
+});
+
+it("keeps a history page private when the engine returns a cross-source track reference", async () => {
+  const request = vi.fn().mockResolvedValue({
+    items: [{ track: "track:@phemios/local/other", at: 10, ms_played: 1000, completed: true }],
+    total: 1,
+  });
+  const reads = createRoot((dispose) => ({
+    ...createPersonalReads(
+      () => "history",
+      () => account,
+      () => 0,
+      request,
+      { source: () => "server" },
+    ),
+    dispose,
+  }));
+  try {
+    await settle();
+    expect(reads.page()?.error).toContain("invalide");
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    reads.dispose();
+  }
+});
+
+it("suspends history polling in a hidden document and refreshes on return", async () => {
+  vi.useFakeTimers();
+  const fakeDocument = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal("document", fakeDocument);
+  const request = vi.fn().mockResolvedValue({ items: [], total: 0 });
+  const reads = createRoot((dispose) => ({
+    ...createPersonalReads(
+      () => "history",
+      () => account,
+      () => 0,
+      request,
+    ),
+    dispose,
+  }));
+  try {
+    await settle();
+    expect(request).toHaveBeenCalledTimes(1);
+    fakeDocument.hidden = true;
+    fakeDocument.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(request).toHaveBeenCalledTimes(1);
+    fakeDocument.hidden = false;
+    fakeDocument.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+    expect(request).toHaveBeenCalledTimes(2);
+  } finally {
+    reads.dispose();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
+
+it("retires a pre-reset history poll so deleted rows cannot repopulate", async () => {
+  let release: (page: unknown) => void = () => {};
+  const visit = { track: "track:old", title: "Old", release: null };
+  const old = {
+    items: [{ ...visit, at: 10, ms_played: 1000, completed: true }],
+    total: 1,
+    tracks: [visit],
+  };
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(old)
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    )
+    .mockResolvedValue({ items: [], total: 0, tracks: [] });
+  const reads = createRoot((dispose) => ({
+    ...createPersonalReads(
+      () => "history",
+      () => account,
+      () => 0,
+      request,
+    ),
+    dispose,
+  }));
+  try {
+    await settle();
+    expect(reads.history()).toHaveLength(1);
+    const stale = reads.refetch();
+    await reads.refetchAfterHistoryReset();
+    release(old);
+    await stale;
+    expect(reads.history()).toEqual([]);
+    expect(reads.page()?.data?.total).toBe(0);
+  } finally {
+    reads.dispose();
+  }
+});
+
+it("recovers the last valid history page after deletion on another client", async () => {
+  const request = vi.fn().mockResolvedValue({ items: [], total: 52, offset: 100, tracks: [] });
+  const reads = createRoot((dispose) => ({
+    ...createPersonalReads(
+      () => "history",
+      () => account,
+      () => 100,
+      request,
+    ),
+    dispose,
+  }));
+  try {
+    await settle();
+    expect(reads.recoveryOffset()).toBe(50);
+  } finally {
+    reads.dispose();
+  }
+});
+
+it("starts a fresh collection read after a write and rejects the older list", async () => {
+  let release: (page: unknown) => void = () => {};
+  const older = { items: [{ name: "Before" }], total: 1 };
+  const newer = { items: [{ name: "After" }], total: 1 };
+  const request = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    )
+    .mockResolvedValue(newer);
+  const reads = createRoot((dispose) => ({
+    ...createPersonalReads(
+      () => "collections",
+      () => account,
+      () => 0,
+      request,
+    ),
+    dispose,
+  }));
+  try {
+    await settle();
+    await reads.refetchAfterWrite();
+    release(older);
+    await settle();
+    expect(reads.page()?.data).toEqual(newer);
+  } finally {
+    reads.dispose();
+  }
 });

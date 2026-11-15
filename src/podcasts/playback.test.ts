@@ -5,7 +5,7 @@ import { feed } from "./test-fixtures";
 afterEach(() => vi.useRealTimers());
 function fixture() {
   let change!: (status: "playing" | "connecting" | "ended" | "error") => void,
-    time!: (p: number, d: number) => void;
+    time!: (p: number, d: number, seeked?: boolean) => void;
   const media: PodcastMedia = {
     source: vi.fn(),
     play: vi.fn(async () => {
@@ -23,7 +23,7 @@ function fixture() {
   return {
     media,
     change: (s: Parameters<typeof change>[0]) => change(s),
-    time: (p: number, d: number) => time(p, d),
+    time: (p: number, d: number, seeked?: boolean) => time(p, d, seeked),
   };
 }
 it("pauses and resumes the same finite episode, seeks, mutes and keeps catalogue history separate", async () => {
@@ -399,6 +399,7 @@ it("reports seek buffering through the existing media state and clears retired s
     currentTime = 0;
     duration = 100;
     paused = false;
+    seeking = false;
     ended = false;
     readyState = 4;
     played = { length: 0, start: () => 0, end: () => 0 };
@@ -427,19 +428,23 @@ it("reports seek buffering through the existing media state and clears retired s
   try {
     const media = browserPodcastMedia(),
       states: string[] = [],
+      position = vi.fn(),
       audio = audios[0]!;
-    media.callbacks(
-      (status) => states.push(status),
-      () => {},
-    );
+    media.callbacks((status) => states.push(status), position);
     media.volume(0);
     expect(audio.muted).toBe(true);
     media.volume(0.7);
     expect(audio.muted).toBe(false);
     expect(audio.volume).toBe(0.7);
     audio.onplaying?.();
+    audio.seeking = true;
     audio.onseeking?.();
+    audio.ontimeupdate?.();
+    expect(position).not.toHaveBeenCalled();
+    audio.seeking = false;
+    audio.currentTime = 64;
     audio.onseeked?.();
+    expect(position).toHaveBeenCalledWith(64, 100, true);
     expect(states).toEqual(["playing", "connecting", "playing"]);
     audio.paused = true;
     audio.onpause?.();
@@ -530,7 +535,10 @@ it("restores the saved episode position after replacement and a new application 
       );
       await player.start(feed, feed.episodes[0]!);
       expect(player.position()).toBe(initial);
-      if (initial) expect(f.media.seek).toHaveBeenCalledWith(initial);
+      if (initial) {
+        expect(f.media.seek).toHaveBeenCalledWith(initial);
+        f.time(initial, 90, true);
+      }
       f.time(final!, 90);
       player.stop();
       await player.flush();
@@ -567,28 +575,60 @@ it("checkpoints the media clock at pause rather than the preceding UI timeupdate
   });
 });
 
-it("retains an explicit seek staged before the media clock has caught up", async () => {
+it.each([
+  [0, 50],
+  [70, 20],
+])(
+  "retains an explicit seek from %s to %s despite a delayed media clock",
+  async (previous, requested) => {
+    await createRoot(async (dispose) => {
+      const f = fixture(),
+        write = vi.fn(async () => true);
+      f.media.clock = () => [previous, 90];
+      const player = createPodcastPlayback(
+        async () => {},
+        () => f.media,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        () => ({ read: () => undefined, write }),
+      );
+      await player.start(feed, feed.episodes[0]!);
+      f.time(previous, 90);
+      player.seek(requested);
+      f.time(previous, 90);
+      player.pause();
+      await player.flush();
+      expect(write).toHaveBeenLastCalledWith(expect.objectContaining({ position: requested }));
+      dispose();
+    });
+  },
+);
+
+it("never creates an episode media request refused by parental authorization", async () => {
   await createRoot(async (dispose) => {
-    const f = fixture(),
-      write = vi.fn(async () => true);
-    f.media.clock = () => [0, 90];
+    const f = fixture();
+    const create = vi.fn(() => f.media);
     const player = createPodcastPlayback(
       async () => {},
-      () => f.media,
+      create,
       undefined,
       undefined,
       undefined,
-      undefined,
-      undefined,
-      undefined,
-      () => ({ read: () => undefined, write }),
+      async () => {
+        throw Error("Blocked");
+      },
     );
-    await player.start(feed, feed.episodes[0]!);
-    f.time(0, 90);
-    player.seek(50);
-    player.pause();
-    await player.flush();
-    expect(write).toHaveBeenLastCalledWith(expect.objectContaining({ position: 50 }));
-    dispose();
+    try {
+      await player.start(feed, feed.episodes[0]!);
+      expect(create).not.toHaveBeenCalled();
+      expect(f.media.source).not.toHaveBeenCalled();
+      expect(player.error()).toBe("Blocked");
+    } finally {
+      dispose();
+    }
   });
 });

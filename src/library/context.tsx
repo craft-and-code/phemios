@@ -1,5 +1,5 @@
 import { createMixedQueue } from "./mixed-queue";
-import { nextArtworkIndex } from "./artwork-priority";
+import { nextArtworkPriority } from "./artwork-priority";
 import { createGlobalSearchCache } from "./global-search";
 /* @refresh reload */
 // A replaced context must reload its consumers instead of mixing provider identities.
@@ -22,6 +22,7 @@ import { createParentalAccess } from "./parental-access";
 import { createParentalMedia } from "./parental-media";
 import { createBackgroundPriority } from "./background-priority";
 import { createRetainedSearch } from "./retained-search";
+import { createLyricsTiming } from "./lyrics-timing";
 import { createQueueLyrics } from "./queue-lyrics-controller";
 import { createCatalogWatch } from "./catalog-watch";
 import { createCatalogBootstrap } from "./catalog-bootstrap";
@@ -81,6 +82,7 @@ interface Library {
   displayAwake: ReturnType<typeof createDisplayAwake>;
   parental: ReturnType<typeof createParentalAccess>;
   queueLyrics: ReturnType<typeof createQueueLyrics>;
+  lyricsTiming: ReturnType<typeof createLyricsTiming>;
   albumLyrics: ReturnType<typeof createAlbumLyrics>;
   savedSettings: ReturnType<typeof createSavedSettings>;
   missing: ReturnType<typeof createMissingCatalog>;
@@ -95,6 +97,8 @@ interface Library {
   };
   networkAudio: ReturnType<typeof createNetworkAudio>;
   player: ReturnType<typeof createMixedQueue>;
+  /** Durable native history notice from the selected authority, including a confirmed Stop. */
+  listeningCheckpoint: (source: SourceId) => string | undefined;
   radio: ReturnType<typeof createRadioPlayback>;
   podcast: ReturnType<typeof createPodcastPlayback>;
   podcastListened: ReturnType<typeof createAccountPodcasts>;
@@ -109,10 +113,13 @@ interface Library {
     snapshot: Snapshot,
     kind: K,
     rows: readonly Snapshot[K][number][],
+    warmArtwork?: boolean,
   ) => void;
   demo: boolean;
   session: Accessor<AccountSession | undefined>;
   serverSession: Accessor<AccountSession | undefined>;
+  /** Startup restores saved connections and their initial catalogue before showing disconnected views. */
+  restoringSessions: Accessor<boolean>;
   localSession: Accessor<AccountSession | undefined>;
   source: Accessor<SourceId>;
   origins: Accessor<readonly SourceId[]>;
@@ -153,10 +160,18 @@ interface Library {
   imageError: (reference: string, kind: string) => string | undefined;
   warmImage: (reference: string, kind: string) => Promise<void>;
   prioritizeImage: (reference: string, kind: string) => void;
+  /** Promote a visible card's images until it leaves the viewport. */
+  prioritizeVisibleArtwork: (reference: string, kinds: readonly string[]) => () => void;
+  /** Visible Home reads lead the shared worker, including references outside the current page. */
+  prioritizeHomeArtwork: (reference: string, kind: string) => () => void;
+  /** Give the initial Home data a bounded window to publish before background images begin. */
+  waitForHomeArtwork: () => () => void;
   mediaProgress: Accessor<readonly [number, number]>;
   mediaErrors: Accessor<number>;
   updateAnnotation: (reference: string, value: Annotation | null) => void;
   annotations: Record<string, Annotation | undefined>;
+  annotationStatus: ReturnType<typeof createAnnotationLoader>["status"];
+  refreshAnnotations: ReturnType<typeof createAnnotationLoader>["load"];
   tagPreferences: ReturnType<typeof createTagPreferences>;
   listenLater?: ReturnType<typeof createListenLater>;
 }
@@ -168,6 +183,7 @@ export function LibraryProvider(props: ParentProps) {
     [localSnapshot, setLocalSnapshot] = createSignal<Snapshot>(),
     [serverSession, setSession] = createSignal<AccountSession>(),
     [localSession, setLocalSession] = createSignal<AccountSession>(),
+    [restoringSessions, setRestoringSessions] = createSignal(!demo),
     [selectedSource, setSource] = createSignal<SourceId>("server"),
     [busy, setBusy] = createSignal(false),
     [connected, setConnected] = createSignal(false),
@@ -209,7 +225,10 @@ export function LibraryProvider(props: ParentProps) {
   const rawSnapshot = (owner: SourceId) => (owner === "local" ? localSnapshot() : serverSnapshot());
   const parentalSync = new Set<SourceId>();
   const policyEpochs: Record<SourceId, number> = { local: 0, server: 0 };
-  const [parentalEpoch, setParentalEpoch] = createSignal(0);
+  const parentalEpochs = {
+    local: createSignal(0),
+    server: createSignal(0),
+  };
   const parental = createParentalAccess({
     session: sessionAt,
     source: () => source(),
@@ -218,7 +237,7 @@ export function LibraryProvider(props: ParentProps) {
       parentalSync.add(owner);
       clearMedia(owner);
       if (snapshot()) void warmCovers();
-      setParentalEpoch((value) => value + 1);
+      parentalEpochs[owner][1]((epoch) => epoch + 1);
     },
     unavailable: stopControlledSource,
   });
@@ -593,12 +612,14 @@ export function LibraryProvider(props: ParentProps) {
       await prepareNetworkPlayback(player, t("Arrêtez la lecture locale avant UPnP."));
     },
   });
+  const lyricsTiming = createLyricsTiming();
   const queueLyrics = createQueueLyrics({
+    timing: lyricsTiming,
     queue: () => player.queue().filter((row) => !row.radio),
     sessionFor,
     tasks,
   });
-  const albumLyrics = createAlbumLyrics({ sessionFor, tasks });
+  const albumLyrics = createAlbumLyrics({ sessionFor, tasks, timing: lyricsTiming });
   const pending = new Map<string, Promise<void>>(),
     resident = new Map<string, HTMLImageElement>();
   let generation = 0;
@@ -619,6 +640,7 @@ export function LibraryProvider(props: ParentProps) {
     snapshot: Snapshot,
     kind: K,
     rows: readonly Snapshot[K][number][],
+    warmArtwork = true,
   ) {
     if (admittedSnapshot(owner) !== snapshot || !rows.length) return;
     setDemandRows((all) => {
@@ -636,7 +658,7 @@ export function LibraryProvider(props: ParentProps) {
         },
       };
     });
-    void warmCovers();
+    if (warmArtwork) void warmCovers();
   }
   const retainedDemand = <K extends "artists" | "albums">(kind: K) =>
     (["local", "server"] as const).flatMap((owner): readonly Snapshot[K][number][] => {
@@ -656,13 +678,59 @@ export function LibraryProvider(props: ParentProps) {
   const key = (ref: string, kind: string) => `${kind}:${ref}`;
   const mediaEpochs: Record<SourceId, number> = { local: 0, server: 0 };
   let warming = 0;
+  let artworkWorker: Promise<void> | undefined;
+  let resumeArtwork: (() => void) | undefined;
+  createEffect(() => {
+    if (!nativePlayer.busy()) resumeArtwork?.();
+  });
   const priorityImages = new Set<string>();
+  const visibleArtwork = new Map<string, number>();
+  const homeArtwork = new Map<string, number>();
+  let releaseHomeArtwork: (() => void) | undefined;
+  let wakeHomeArtwork: (() => void) | undefined;
+  function waitForHomeArtwork() {
+    const release = () => {
+      clearTimeout(timeout);
+      if (releaseHomeArtwork !== release) return;
+      releaseHomeArtwork = undefined;
+      wakeHomeArtwork?.();
+    };
+    const timeout = setTimeout(release, 1500);
+    releaseHomeArtwork = release;
+    return release;
+  }
+  function prioritizeHomeArtwork(reference: string, kind: string) {
+    const id = key(reference, kind);
+    homeArtwork.set(id, (homeArtwork.get(id) ?? 0) + 1);
+    if (!images[id] || refreshingImages.has(id)) {
+      if (artworkWorker) wakeHomeArtwork?.();
+      else void warmCovers();
+    }
+    return () => {
+      const count = homeArtwork.get(id);
+      if (count === 1) homeArtwork.delete(id);
+      else if (count !== undefined) homeArtwork.set(id, count - 1);
+    };
+  }
   const refreshingImages = new Set<string>();
   function prioritizeImage(reference: string, kind: string) {
     const id = key(reference, kind);
     if ((images[id] && !refreshingImages.has(id)) || pending.has(id)) return;
     if (priorityImages.size >= 128) priorityImages.delete(priorityImages.values().next().value!);
     priorityImages.add(id);
+  }
+  function prioritizeVisibleArtwork(reference: string, kinds: readonly string[]) {
+    const ids = kinds.map((kind) => key(reference, kind));
+    for (const id of ids) visibleArtwork.set(id, (visibleArtwork.get(id) ?? 0) + 1);
+    // Indexed label/album rows may not be present in the resident catalogue.
+    if (!artworkWorker && ids.some((id) => !images[id] && !imageErrors[id])) void warmCovers();
+    return () => {
+      for (const id of ids) {
+        const count = visibleArtwork.get(id);
+        if (count === 1) visibleArtwork.delete(id);
+        else if (count !== undefined) visibleArtwork.set(id, count - 1);
+      }
+    };
   }
   async function warmImage(reference: string, kind: string) {
     const id = key(reference, kind);
@@ -748,7 +816,7 @@ export function LibraryProvider(props: ParentProps) {
   }
   async function warmCovers() {
     const wave = ++warming;
-    const queue = [
+    const candidates = [
       ...(snapshot()?.labels ?? [])
         .filter((label) => label.logo === true)
         .map((label) => ({ ref: label.reference, kind: "logo" })),
@@ -769,37 +837,94 @@ export function LibraryProvider(props: ParentProps) {
         .filter((a) => a.media?.background)
         .map((a) => ({ ref: a.reference, kind: "background" })),
     ];
-    let done = 0,
-      cursor = 0;
-    const total = queue.length,
-      epoch = generation;
-    const current = () => epoch === generation && wave === warming;
-    setMediaProgress([0, total]);
-    await Promise.all(
-      Array.from({ length: 1 }, async () => {
-        while (cursor < queue.length && current()) {
-          const next = nextArtworkIndex(queue, cursor, priorityImages, (row) =>
-            key(row.ref, row.kind),
-          );
-          [queue[cursor], queue[next]] = [queue[next]!, queue[cursor]!];
-          const row = queue[cursor++];
-          if (row) priorityImages.delete(key(row.ref, row.kind));
-          if (!row) return;
-          await warmImage(row.ref, row.kind);
-          if (current()) setMediaProgress([++done, total]);
+    const queue = new Map(candidates.map((row) => [key(row.ref, row.kind), row]));
+    const total = queue.size;
+    const current = () => wave === warming;
+    // A new page supersedes queued items, but waits for the current image.
+    const previous = artworkWorker;
+    wakeHomeArtwork?.();
+    const worker = (async () => {
+      await previous;
+      if (!current()) return;
+      setMediaProgress([0, total]);
+      const eligible = (id: string) => !images[id] || refreshingImages.has(id);
+      const attemptedHome = new Set<string>();
+      const attemptedVisible = new Set<string>();
+      const background = queue.keys();
+      while (current()) {
+        // Let explicit playback commands reach the native host before starting another image IO.
+        if (nativePlayer.busy()) {
+          await new Promise<void>((resolve) => (resumeArtwork = resolve));
+          resumeArtwork = undefined;
+          continue;
         }
-      }),
-    );
+        const home = [...homeArtwork.keys()].find(
+          (id) =>
+            (!images[id] || refreshingImages.has(id)) &&
+            !attemptedHome.has(id) &&
+            !!admittedSnapshot(referenceSource(id.slice(id.indexOf(":") + 1))),
+        );
+        if (home) {
+          attemptedHome.add(home);
+          const split = home.indexOf(":");
+          await warmImage(home.slice(split + 1), home.slice(0, split));
+          continue;
+        }
+        if (releaseHomeArtwork) {
+          await new Promise<void>((resolve) => (wakeHomeArtwork = resolve));
+          wakeHomeArtwork = undefined;
+          continue;
+        }
+        const visible = [...visibleArtwork.keys()].find(
+          (id) =>
+            !queue.has(id) &&
+            (!images[id] || refreshingImages.has(id)) &&
+            !imageErrors[id] &&
+            !attemptedHome.has(id) &&
+            !attemptedVisible.has(id) &&
+            !!admittedSnapshot(referenceSource(id.slice(id.indexOf(":") + 1))),
+        );
+        if (visible) {
+          attemptedVisible.add(visible);
+          const split = visible.indexOf(":");
+          await warmImage(visible.slice(split + 1), visible.slice(0, split));
+          continue;
+        }
+        if (!queue.size) {
+          // A newly visible card may register before promise cleanup runs.
+          // Publish idle now so that registration can start its own wave.
+          artworkWorker = undefined;
+          return;
+        }
+        const id =
+          nextArtworkPriority(queue, visibleArtwork.keys(), eligible) ??
+          nextArtworkPriority(queue, priorityImages, eligible) ??
+          background.next().value!;
+        const row = queue.get(id)!;
+        queue.delete(id);
+        attemptedVisible.add(id);
+        priorityImages.delete(id);
+        if (!attemptedHome.has(id)) await warmImage(row.ref, row.kind);
+        if (current()) setMediaProgress([total - queue.size, total]);
+      }
+    })();
+    artworkWorker = worker;
+    try {
+      await worker;
+    } finally {
+      if (artworkWorker === worker) artworkWorker = undefined;
+    }
   }
   const annotationsLoader = createAnnotationLoader({
     session: (owner) => (owner === "local" ? localSession() : serverSession()),
-    request: (owner, offset) =>
+    request: (owner, offset, session) =>
       requestAede(
         "/api/me/v1/annotations",
         { offset: String(offset), limit: "200" },
         "GET",
         null,
         owner,
+        session,
       ),
     clear: (owner) =>
       batch(() => {
@@ -812,7 +937,6 @@ export function LibraryProvider(props: ParentProps) {
         for (const row of rows) setAnnotations(row.reference, row);
       });
     },
-    error: setError,
   });
   const annotationOwners: Record<SourceId, AccountSession | undefined> = {
     local: undefined,
@@ -885,20 +1009,29 @@ export function LibraryProvider(props: ParentProps) {
         previous?.accountId === value.accountId &&
         !!previous?.parentalEnabled === !!value.parentalEnabled &&
         (!value.parentalEnabled || previous?.parentalRevision === value.parentalRevision);
-      const retained = sameScope
-        ? new Set([
-            ...value.albums.filter((row) => row.cover).map((row) => key(row.reference, "cover")),
-            ...value.artists.flatMap((row) =>
-              ["logo", "portrait", "banner", "background"]
-                .filter((kind) => row.media?.[kind as keyof NonNullable<typeof row.media>])
-                .map((kind) => key(row.reference, kind)),
-            ),
-            ...(value.labels ?? [])
-              .filter((row) => row.logo)
-              .map((row) => key(row.reference, "logo")),
-          ])
-        : undefined;
-      clearMedia(owner, retained);
+      // SQLite snapshots omit paged rows. Keep resident media for the same native cache version.
+      const sameIndexedVersion =
+        sameScope &&
+        previous !== undefined &&
+        previous.scannedAt === value.scannedAt &&
+        !!value.catalogueOnDemand &&
+        previous.catalogueOnDemand?.revision === value.catalogueOnDemand.revision;
+      if (!sameIndexedVersion) {
+        const retained = sameScope
+          ? new Set([
+              ...value.albums.filter((row) => row.cover).map((row) => key(row.reference, "cover")),
+              ...value.artists.flatMap((row) =>
+                ["logo", "portrait", "banner", "background"]
+                  .filter((kind) => row.media?.[kind as keyof NonNullable<typeof row.media>])
+                  .map((kind) => key(row.reference, kind)),
+              ),
+              ...(value.labels ?? [])
+                .filter((row) => row.logo)
+                .map((row) => key(row.reference, "logo")),
+            ])
+          : undefined;
+        clearMedia(owner, retained);
+      }
       if (owner === "local") setLocalSnapshot(value);
       else setServerSnapshot(value);
       // Public artwork must not wait for private annotations or strand the other source on logout.
@@ -926,7 +1059,8 @@ export function LibraryProvider(props: ParentProps) {
     refresh: (owner) => synchronize(owner, true),
   });
   createEffect(() => {
-    parentalEpoch();
+    parentalEpochs.local[0]();
+    parentalEpochs.server[0]();
     if (!busy()) {
       const next = [...parentalSync].find((owner) => sessionAt(owner));
       if (next) void sync(next);
@@ -1041,8 +1175,10 @@ export function LibraryProvider(props: ParentProps) {
         setError(failure instanceof Error ? failure.message : t("Arrêt local impossible."));
     }
   }
-  onMount(async () => {
-    if (demo) return;
+  onMount(() => {
+    if (!demo) void restoreLibraries().finally(() => setRestoringSessions(false));
+  });
+  async function restoreLibraries() {
     let admitted = false;
     for (const owner of ["server", "local"] as const)
       admitted = (await bootstrap.load(owner)) || admitted;
@@ -1072,10 +1208,12 @@ export function LibraryProvider(props: ParentProps) {
       if (bootstrap.unused("local"))
         setError(failure instanceof Error ? failure.message : t("Cache inaccessible."));
     }
-  });
+  }
   onCleanup(() => {
     connection.stop();
     clearMedia();
+    releaseHomeArtwork?.();
+    resumeArtwork?.();
   });
   const missing = createMissingCatalog(localSession, serverSession, admittedSnapshot);
   const [missingImageVersion, bumpMissingImages] = createSignal(0);
@@ -1092,12 +1230,33 @@ export function LibraryProvider(props: ParentProps) {
   });
   onCleanup(missingArtwork.dispose);
 
+  function listeningCheckpoint(source: SourceId, confirmedOnly = true) {
+    const current = nativePlayer.state();
+    if (
+      !current.reference ||
+      current.source === "cd" ||
+      referenceSource(current.reference) !== source
+    )
+      return;
+    if (current.transport === "pcm" && current.history_revision !== undefined)
+      return current.history_revision > 0
+        ? `pcm:${current.queue_id}:${current.history_revision}`
+        : undefined;
+    if (current.history_confirmed)
+      return `legacy:${current.queue_id}:${current.index}:${current.reference}`;
+    if (!confirmedOnly) return `${current.queue_id}:${current.index}:${current.reference}`;
+  }
   const listenLater = createListenLater({
-    session: (owner) => (parental.available(owner) ? sessionAt(owner) : undefined),
-    checkpoint: () => {
-      const current = player.state();
-      return `${current.queue_id}:${current.index}:${current.reference}:${current.history_confirmed}:${admittedSnapshot("local")?.scannedAt}:${admittedSnapshot("server")?.scannedAt}`;
+    session: (owner) => {
+      parentalEpochs[owner][0]();
+      return parental.available(owner) ? sessionAt(owner) : undefined;
     },
+    publication: (source, owner) => {
+      const snapshot = admittedSnapshot(source);
+      if (snapshot?.accountId === owner.account.id)
+        return snapshot.catalogueOnDemand?.revision ?? snapshot.scannedAt;
+    },
+    checkpoint: (source) => listeningCheckpoint(source, false) ?? "",
     failure: setError,
   });
   const value: Library = {
@@ -1105,6 +1264,7 @@ export function LibraryProvider(props: ParentProps) {
     parental,
     savedSettings,
     queueLyrics,
+    lyricsTiming,
     albumLyrics,
     missing,
     missingArtwork: {
@@ -1138,11 +1298,13 @@ export function LibraryProvider(props: ParentProps) {
     },
     networkAudio,
     player,
+    listeningCheckpoint,
     artists,
     albums,
     demo,
     session,
     serverSession,
+    restoringSessions,
     localSession,
     source,
     origins,
@@ -1174,9 +1336,14 @@ export function LibraryProvider(props: ParentProps) {
     imageError: (ref, kind) => imageErrors[key(ref, kind)],
     warmImage,
     prioritizeImage,
+    prioritizeVisibleArtwork,
+    prioritizeHomeArtwork,
+    waitForHomeArtwork,
     mediaProgress,
     mediaErrors: () => Object.values(imageErrors).filter(Boolean).length,
     annotations,
+    annotationStatus: annotationsLoader.status,
+    refreshAnnotations: annotationsLoader.load,
     tagPreferences,
     listenLater,
     updateAnnotation: (ref, value) => {

@@ -1,4 +1,6 @@
+import { CatalogueArtwork } from "./CatalogueArtwork";
 import { RadioQueuePicker } from "./RadioQueuePicker";
+import { radioFavouriteOwner } from "../radio/account-favourites";
 import { referenceSource, type SourceId } from "../library/sources";
 import { TransferQueuePicker } from "./TransferQueuePicker";
 import { queueAppendReason } from "../library/queue-append-policy";
@@ -159,7 +161,7 @@ export function QueueAdd(props: {
         <Show when={category() === "radio" && !props.onSelect}>
           <RadioQueuePicker
             embedded
-            scope={library.session()}
+            owner={radioFavouriteOwner(library.source(), library.session())}
             disabled={library.player.busy() || library.session()?.account.role === "auditor"}
             onAppend={(station) => library.player.appendRadio(station)}
           />
@@ -185,6 +187,10 @@ export function QueueAdd(props: {
           ...(read.current()?.items.map((row) => row.source) ?? []),
         ]).size > 1
       }
+      artwork={(row) => {
+        const ref = row.album ?? (row.reference?.startsWith("artist:") ? row.reference : undefined);
+        return ref ? <CatalogueArtwork reference={ref} /> : undefined;
+      }}
       image={(row) =>
         row.album
           ? library.image(row.album, "cover")

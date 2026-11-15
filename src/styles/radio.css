@@ -396,6 +396,9 @@
 .radio-favourites {
   margin-bottom: 28px;
 }
+.radio-favourites .radio-favourite[aria-pressed="true"] {
+  border-color: var(--border);
+}
 
 .radio-stations .radio-station {
   border: 0;
@@ -630,6 +633,26 @@
   align-items: center;
   gap: var(--compact-control-gap);
   flex-shrink: 0;
+}
+
+.radio-personal-note {
+  margin-block: var(--section-gap, 24px);
+}
+.radio-personal-note-text {
+  white-space: pre-wrap;
+}
+.radio-personal-note form {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--control-gap);
+  margin-block-start: var(--control-gap);
+}
+.radio-personal-note textarea {
+  inline-size: 100%;
+  user-select: text;
+}
+.radio-personal-note .settings-actions {
+  margin: 0;
 }
 
 .radio-editorial-heading {

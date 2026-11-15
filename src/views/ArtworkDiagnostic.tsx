@@ -1,4 +1,4 @@
-import { batch, createEffect, createMemo, createSignal, Show } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
 import {
   ArtistArtworkReport,
   artworkFamilies,
@@ -6,6 +6,9 @@ import {
   type ArtworkCategory,
   type ArtworkPage,
 } from "../components/ArtistArtworkReport";
+import { logoResultMessage, type LogoOrigin } from "../library/artwork-logo-result";
+import { ActionButton } from "../components/ActionButton";
+import { errorMessage } from "../library/aede-availability";
 import { RefreshButton } from "../components/RefreshButton";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
@@ -30,9 +33,17 @@ export function ArtworkDiagnostic() {
   const [kind, setKind] = createSignal<ArtworkCategory>("all");
   const [offset, setOffset] = createSignal(0);
   const [labelsOpened, setLabelsOpened] = createSignal(false);
+  const [logoActive, setLogoActive] = createSignal<string>();
+  const [logoStatus, setLogoStatus] = createSignal("");
+  const [logoError, setLogoError] = createSignal("");
+  let alive = true;
+  onCleanup(() => (alive = false));
   createEffect(() => {
     account();
     setOffset(0);
+    setLogoActive(undefined);
+    setLogoStatus("");
+    setLogoError("");
   });
   const capability = createDiagnosticRead(account, async ({ owner, source }) => {
     const status = await requestAede<{ capabilities?: string[] }>(
@@ -102,6 +113,42 @@ export function ArtworkDiagnostic() {
     if (ready && ready.offset && ready.offset >= missingArtworkTotal(ready))
       setOffset(Math.floor(Math.max(0, missingArtworkTotal(ready) - 1) / size) * size);
   });
+  function canSearch(row: ArtworkPage["items"][number]) {
+    const held = account();
+    return (
+      held &&
+      held.owner.account.role === "admin" &&
+      row.logo_searchable === true &&
+      page.current()?.logo_import_supported === true
+    );
+  }
+  async function searchLogo(row: ArtworkPage["items"][number]) {
+    const held = account();
+    if (!held || !canSearch(row) || logoActive()) return;
+    const current = () => alive && account() === held;
+    setLogoActive(row.reference);
+    setLogoStatus("");
+    setLogoError("");
+    try {
+      const response = await requestAede<LogoOrigin | null>(
+        "/api/admin/v1/label-logo",
+        {},
+        "POST",
+        { reference: row.reference },
+        held.source,
+        held.owner,
+      );
+      if (!current()) return;
+      setLogoStatus(logoResultMessage(response, row.name));
+      if (response === null) return;
+      await page.refetchAfterWrite();
+      if (current()) void library.sync(held.source);
+    } catch (error) {
+      if (current()) setLogoError(t(errorMessage(error)));
+    } finally {
+      if (current()) setLogoActive(undefined);
+    }
+  }
   return (
     <Show when={account()}>
       <ArtistArtworkReport
@@ -109,12 +156,27 @@ export function ArtworkDiagnostic() {
         page={page.current()}
         loading={capability.loading() || page.loading()}
         unavailable={capability.current() === false}
-        error={capability.error() || page.error()}
+        error={logoError() || capability.error() || page.error()}
+        logoStatus={logoStatus()}
+        logoAction={(row) => (
+          <Show when={canSearch(row)}>
+            <ActionButton
+              icon="search"
+              busy={logoActive() === row.reference}
+              disabled={!!logoActive()}
+              onClick={() => void searchLogo(row)}
+            >
+              {t("Rechercher un logo")}
+            </ActionButton>
+          </Show>
+        )}
         onKind={(next) => {
           if (next === kind()) return;
           batch(() => {
             if (next === "labels") setLabelsOpened(true);
             setOffset(0);
+            setLogoStatus("");
+            setLogoError("");
             setKind(next);
           });
         }}

@@ -2,6 +2,7 @@ import { webEnabled } from "./web/runtime";
 import { interfacePreferences } from "./library/account-preferences";
 import { applyPreferences, readPreferences } from "./library/preferences";
 import { render } from "solid-js/web";
+import { createSignal } from "solid-js";
 import { LibraryProvider } from "./library/context";
 import { App } from "./App";
 import "./styles.css";
@@ -14,10 +15,24 @@ try {
 if (webEnabled() && !location.hash) history.replaceState(null, "", "#/albums");
 const root = document.getElementById("root");
 if (!root) throw new Error("Phémios root element is missing.");
+const showStartup = !!document.getElementById("startup-signal");
+let release!: () => void;
+export const startupReady = new Promise<void>((resolve) => {
+  release = resolve;
+});
+const [starting, setStarting] = createSignal(showStartup);
+// A slow connection can finish in the background after this initial display budget.
+const deadline = showStartup ? window.setTimeout(finishStartup, 3500) : undefined;
+function finishStartup() {
+  window.clearTimeout(deadline);
+  setStarting(false);
+  release();
+}
+if (!showStartup) finishStartup();
 render(
   () => (
     <LibraryProvider>
-      <App />
+      <App onStartupReady={starting() ? finishStartup : undefined} />
     </LibraryProvider>
   ),
   root,

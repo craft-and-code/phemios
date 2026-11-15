@@ -4,6 +4,12 @@ import { fetchRadioHeadlines, headlineLanguage } from "../radio/headlines";
 import { RadioEditorial } from "../components/RadioEditorial";
 import type { Station } from "../radio/directory";
 import { RadioStationDetail } from "../components/RadioStationDetail";
+import {
+  RadioStationNotes,
+  type RadioNoteScope,
+  type RadioNoteEdit,
+} from "../components/RadioStationNotes";
+import { sourceCapabilities } from "../library/album-visibility";
 import { RadioStreamChips } from "../components/RadioStreamChips";
 import { stationsByStream, type StreamFilters } from "../radio/stream-filters";
 import { createRadioNowPlaying, radioTrackTitle } from "../radio/now-playing";
@@ -49,9 +55,10 @@ import {
   onCleanup,
 } from "solid-js";
 import { Icon } from "../components/Icon";
+import { ActionButton } from "../components/ActionButton";
 import { useLibrary } from "../library/context";
 import {
-  getRuntimeInfo,
+  radioHeadlinesAvailable,
   hasWebServices,
   isNative,
   searchEncyclopedia,
@@ -78,16 +85,34 @@ export function RadioPage(props: { query: string }) {
   const [inspected, setInspected] = createSignal<Station | undefined>(
     radioBrowseSession.takeInspection(),
   );
+  const inspectedUuid = createMemo(() => inspected()?.uuid);
+  const notesScope = createMemo<RadioNoteScope | undefined>(() => {
+    const station = inspectedUuid(),
+      session = library.session(),
+      source = library.source();
+    return station && session ? { station, session, source } : undefined;
+  });
+  async function stationNote(scope: RadioNoteScope, edit?: RadioNoteEdit) {
+    if (!edit) {
+      const capabilities = await sourceCapabilities(scope.source, scope.session);
+      if (notesScope() !== scope) return;
+      if (!capabilities.includes("radio_note_v1"))
+        throw Error(t("Mettez à jour puis redémarrez Aède pour utiliser les notes radio."));
+    }
+    if (notesScope() !== scope) return;
+    return requestAede(
+      "/api/me/v1/radio-note",
+      { station: scope.station },
+      edit ? "PUT" : "GET",
+      edit ?? null,
+      scope.source,
+      scope.session,
+    );
+  }
   const favourites = createAccountRadioFavourites(
     () => radioFavouriteOwner(library.source(), library.session()),
     (owner, method, body) =>
-      requestAede(
-        "/api/me/v1/preferences",
-        {},
-        method,
-        body ?? null,
-        owner.startsWith("local|") ? "local" : "server",
-      ),
+      requestAede("/api/me/v1/preferences", {}, method, body ?? null, owner.source, owner.session),
   );
   const legacy = () => {
     try {
@@ -268,9 +293,9 @@ export function RadioPage(props: { query: string }) {
     document.addEventListener("visibilitychange", updateVisibility);
     updateVisibility();
     let mounted = true;
-    void getRuntimeInfo().then(
-      (info) => {
-        if (mounted) setNewsAvailable(info.capabilities?.includes("radio_headlines") ?? false);
+    void radioHeadlinesAvailable().then(
+      (available) => {
+        if (mounted) setNewsAvailable(available);
       },
       () => {
         if (mounted) setNewsAvailable(false);
@@ -284,18 +309,19 @@ export function RadioPage(props: { query: string }) {
       window.removeEventListener("blur", cancelTuning);
       document.removeEventListener("visibilitychange", updateVisibility);
     });
-    if (retained) return;
-    const playingCountry = radio.status() === "playing" && radio.station()?.countryCode;
-    if (playingCountry) setCountry(playingCountry);
-    else {
-      try {
-        setCountry(radioCountryPreference(localStorage, navigator.languages));
-      } catch (failure) {
-        setCountry(systemRadioCountry(navigator.languages));
-        setPreferenceError(String(failure));
+    if (!retained) {
+      const playingCountry = radio.status() === "playing" && radio.station()?.countryCode;
+      if (playingCountry) setCountry(playingCountry);
+      else {
+        try {
+          setCountry(radioCountryPreference(localStorage, navigator.languages));
+        } catch (failure) {
+          setCountry(systemRadioCountry(navigator.languages));
+          setPreferenceError(String(failure));
+        }
       }
     }
-    if (hasWebServices()) void search(0, true, false);
+    if (hasWebServices()) void directory.resume();
   });
   followRadioCountry(radio, (code) => {
     if (code === country()) return;
@@ -384,6 +410,11 @@ export function RadioPage(props: { query: string }) {
                 message={error()}
                 onClose={directory.clearError}
               />
+            </Show>
+            <Show when={directory.canRetry()}>
+              <ActionButton type="button" icon="refresh" onClick={() => void directory.retry()}>
+                {t("Réessayer")}
+              </ActionButton>
             </Show>
             <Show when={count()}>
               <p class="muted">
@@ -558,6 +589,8 @@ export function RadioPage(props: { query: string }) {
                 onFavourite={(station) => void favourites.toggle(station)}
                 writable={writable()}
               />
+            </Show>
+            <Show when={offset() || pageStations().length}>
               <div class="page-heading">
                 <button
                   disabled={busy() || offset() === 0}
@@ -565,9 +598,11 @@ export function RadioPage(props: { query: string }) {
                 >
                   {t("Précédentes")}{" "}
                 </button>
-                <span>
-                  {t("Stations")} {offset() + 1}–{offset() + pageStations().length}
-                </span>
+                <Show when={pageStations().length}>
+                  <span>
+                    {t("Stations")} {offset() + 1}–{offset() + pageStations().length}
+                  </span>
+                </Show>
                 <button disabled={busy() || !more()} onClick={() => void search(offset() + 50)}>
                   {t("Suivantes")}{" "}
                 </button>
@@ -597,6 +632,11 @@ export function RadioPage(props: { query: string }) {
             isNative() ? (
               <RadioEditorial station={station()} services={radioEditorialServices} />
             ) : undefined
+          }
+          notes={
+            <Show when={notesScope()} keyed>
+              {(scope) => <RadioStationNotes scope={scope} request={stationNote} />}
+            </Show>
           }
           loadLogo={loadRadioLogo}
           onBack={() => setInspected(undefined)}

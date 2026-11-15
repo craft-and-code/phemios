@@ -1,4 +1,5 @@
-import { createUniqueId, Show } from "solid-js";
+import { createComputed, createSignal, createUniqueId, Match, Show, Switch } from "solid-js";
+import { createStore, reconcile } from "solid-js/store";
 import { IconButton } from "../../packages/ui";
 import { t } from "../i18n";
 import { ChoiceChips } from "./ChoiceChips";
@@ -19,6 +20,28 @@ export function RelationStart(props: {
   truncated: boolean;
 }) {
   const field = createUniqueId();
+  const [composing, setComposing] = createSignal(false);
+  // Keep the focused link mounted when another engine appends its results.
+  const [links, setLinks] = createStore<Pick<typeof props, "points" | "results">>({
+    points: [],
+    results: [],
+  });
+  createComputed(() => {
+    setLinks(
+      "points",
+      reconcile(
+        props.points.map((point) => ({ ...point })),
+        { key: "href" },
+      ),
+    );
+    setLinks(
+      "results",
+      reconcile(
+        props.results.map((result) => ({ ...result })),
+        { key: "href" },
+      ),
+    );
+  });
   return (
     <>
       <h1 class="page-title">{t("Relations")}</h1>
@@ -28,10 +51,17 @@ export function RelationStart(props: {
           id={field}
           value={props.query}
           maxlength={512}
-          onInput={(event) => props.onInput(event.currentTarget.value)}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={(event) => {
+            setComposing(false);
+            props.onInput(event.currentTarget.value);
+          }}
+          onInput={(event) => {
+            if (!composing() && !event.isComposing) props.onInput(event.currentTarget.value);
+          }}
           onSearchSubmit={(event) => {
             event.preventDefault();
-            if (props.query.trim()) props.onSearch();
+            if (!composing() && props.query.trim()) props.onSearch();
           }}
           trailing={
             <IconButton
@@ -40,7 +70,7 @@ export function RelationStart(props: {
               type="submit"
               label={t("Rechercher")}
               icon={<Icon name="search" />}
-              disabled={!props.query.trim()}
+              disabled={composing() || !props.query.trim()}
             />
           }
         />
@@ -48,21 +78,28 @@ export function RelationStart(props: {
       <Show
         when={props.query.trim()}
         fallback={
-          <Show
-            when={props.points.length}
-            fallback={<EmptyState icon="graph">{t("Aucun artiste disponible.")}</EmptyState>}
-          >
-            <ChoiceChips label={t("Artistes de départ proposés")} links={props.points} />
-          </Show>
+          <Switch fallback={<EmptyState icon="graph">{t("Aucun artiste disponible.")}</EmptyState>}>
+            <Match when={props.points.length}>
+              <ChoiceChips label={t("Artistes de départ proposés")} links={links.points} />
+            </Match>
+            <Match when={props.loading}>
+              <PageLoader label={t("Chargement des artistes…")} result />
+            </Match>
+            <Match when={props.error}>
+              <p class="notice" role="status">
+                {props.error}
+              </p>
+            </Match>
+          </Switch>
         }
       >
+        <Show when={props.results.length}>
+          <ChoiceChips label={t("Résultats de recherche")} links={links.results} />
+        </Show>
         <Show when={props.error}>
           <p class="notice" role="status">
             {props.error}
           </p>
-        </Show>
-        <Show when={props.results.length}>
-          <ChoiceChips label={t("Résultats de recherche")} links={props.results} />
         </Show>
         <Show when={!props.loading && !props.error && !props.results.length}>
           <EmptyState icon="search">{t("Aucun résultat.")}</EmptyState>

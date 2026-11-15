@@ -13,6 +13,8 @@ import {
   retainConcerts,
   type ConcertCache,
 } from "../concerts/directory";
+import { createDemandCatalogue } from "../library/demand-catalogue";
+import { PageLoader } from "../components/PageLoader";
 import { normalizeName } from "../library/filtering";
 import { ActionButton } from "../components/ActionButton";
 import { Feedback } from "../components/Feedback";
@@ -43,43 +45,66 @@ export function ConcertsPage(props: { query: string }) {
       return { ready: false, error: String(failure), used: 0, remaining: 0 };
     }
   });
-  const artists = createMemo(() => concertArtists(library.artists(), library.albums()));
-  const indexed = createMemo(() => new Map(artists().map((row) => [normalizeName(row.name), row])));
-  const rows = createMemo(() =>
-    cache()
-      .filter((row) => indexed().has(normalizeName(row.artist)))
-      .flatMap((row) =>
-        row.events.map((event) => ({
-          event,
-          claim: row,
-          artist: indexed().get(normalizeName(row.artist))!,
-        })),
-      )
-      .filter(
-        (row) =>
-          (!country() || row.event.countryCode === country()) &&
-          normalizeName(
-            [row.artist.name, row.event.title, row.event.city, row.event.venue].join(" "),
-          ).includes(normalizeName(props.query)),
-      )
-      .sort(
-        (a, b) =>
-          (a.event.date ?? "9999").localeCompare(b.event.date ?? "9999") ||
-          a.artist.name.localeCompare(b.artist.name),
-      ),
+  const catalogue = createDemandCatalogue(
+    "artists",
+    () =>
+      configured()?.ready || cache().some((row) => row.events.length)
+        ? { query: { view: "artists", sort: "name" } }
+        : false,
+    true,
   );
-  const rowsForCountries = () => cache().filter((row) => indexed().has(normalizeName(row.artist)));
+  const scope = createMemo(() => ({
+    local: library.localSession(),
+    server: library.serverSession(),
+    localSnapshot: library.publicSnapshot("local"),
+    remoteSnapshot: library.publicSnapshot("server"),
+    visibility: library.parental.viewScope(),
+  }));
+  const artists = createMemo(() =>
+    concertArtists(library.artists(), library.albums(), catalogue.current()?.items),
+  );
+  const indexed = createMemo(() => new Map(artists().map((row) => [normalizeName(row.name), row])));
+  const claims = createMemo(() =>
+    cache().flatMap((claim) => {
+      const artist = indexed().get(normalizeName(claim.artist));
+      return artist ? [{ claim, artist }] : [];
+    }),
+  );
   const countries = createMemo(() =>
     [
       ...new Map(
-        rowsForCountries().flatMap((row) =>
-          row.events
+        claims().flatMap(({ claim }) =>
+          claim.events
             .filter((event) => event.countryCode)
             .map((event) => [event.countryCode!, event.country ?? event.countryCode!] as const),
         ),
       ).entries(),
     ].sort((a, b) => a[1].localeCompare(b[1])),
   );
+  const activeCountry = () => (countries().some(([code]) => code === country()) ? country() : "");
+  const rows = createMemo(() => {
+    const query = normalizeName(props.query);
+    const code = activeCountry();
+    return claims()
+      .flatMap(({ claim, artist }) =>
+        claim.events.flatMap((event) => {
+          if (code && event.countryCode !== code) return [];
+          if (
+            query &&
+            !normalizeName([artist.name, event.title, event.city, event.venue].join(" ")).includes(
+              query,
+            )
+          )
+            return [];
+          return [{ event, claim, artist }];
+        }),
+      )
+      .sort(
+        (a, b) =>
+          (a.event.date ?? "9999").localeCompare(b.event.date ?? "9999") ||
+          a.artist.name.localeCompare(b.artist.name),
+      );
+  });
   async function refresh() {
     if (busy()) {
       cancelled = true;
@@ -90,11 +115,12 @@ export function ConcertsPage(props: { query: string }) {
     setError("");
     cancelled = false;
     const targets = artists();
+    const heldScope = scope();
+    const current = () => !disposed && !cancelled && scope() === heldScope;
     setProgress({ done: 0, total: targets.length });
     const failures: string[] = [];
     try {
       for (const artist of targets) {
-        const current = () => !disposed && !cancelled && indexed().has(normalizeName(artist.name));
         if (!current()) break;
         try {
           const result = await collectConcerts(artist.name, current, searchConcerts);
@@ -111,8 +137,10 @@ export function ConcertsPage(props: { query: string }) {
     } finally {
       if (!disposed) {
         await refreshConfig();
-        setBusy(false);
-        if (failures.length) setError(failures.join("\n"));
+        if (!disposed) {
+          setBusy(false);
+          if (!cancelled && scope() === heldScope && failures.length) setError(failures.join("\n"));
+        }
       }
     }
   }
@@ -131,10 +159,13 @@ export function ConcertsPage(props: { query: string }) {
             <ActionButton
               icon={busy() ? "stop" : "refresh"}
               disabled={
-                (!busy() && configured()?.remaining === 0) ||
-                !configured()?.ready ||
-                !artists().length ||
-                configured.loading
+                !busy() &&
+                (configured()?.remaining === 0 ||
+                  !configured()?.ready ||
+                  !artists().length ||
+                  configured.loading ||
+                  catalogue.pending() ||
+                  !!catalogue.error())
               }
               onClick={() => void refresh()}
             >
@@ -149,6 +180,19 @@ export function ConcertsPage(props: { query: string }) {
         </p>
       </Show>
       <AccountNotice />
+      <Show when={catalogue.pending()}>
+        <PageLoader inline />
+      </Show>
+      <Feedback error persistent message={catalogue.error()} />
+      <Show when={catalogue.error()}>
+        <ActionButton
+          icon="refresh"
+          disabled={catalogue.pending()}
+          onClick={() => void catalogue.refetch()}
+        >
+          {t("Réessayer")}
+        </ActionButton>
+      </Show>
       <Show when={busy()}>
         <p class="concerts-progress" role="status">
           <span class="spinner" />
@@ -158,19 +202,19 @@ export function ConcertsPage(props: { query: string }) {
       <Feedback error message={error() || configured()?.error || ""} onClose={() => setError("")} />
       <Show when={countries().length}>
         <div class="choices">
-          <button aria-pressed={!country()} onClick={() => setCountry("")}>
+          <button aria-pressed={!activeCountry()} onClick={() => setCountry("")}>
             {t("Tous")}
           </button>
           <For each={countries()}>
             {(row) => (
-              <button aria-pressed={country() === row[0]} onClick={() => setCountry(row[0])}>
+              <button aria-pressed={activeCountry() === row[0]} onClick={() => setCountry(row[0])}>
                 {row[1]}
               </button>
             )}
           </For>
         </div>
       </Show>
-      <Show when={rowsForCountries().some((row) => row.partial)}>
+      <Show when={claims().some(({ claim }) => claim.partial)}>
         <p class="notice">
           {t("Résultats partiels : la limite de pagination du fournisseur a été atteinte.")}
         </p>

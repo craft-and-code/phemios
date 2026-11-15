@@ -189,3 +189,16 @@ it("starts Genres with both rails hidden and retains a deliberate year selection
     dispose();
   });
 });
+
+it.each(["boxsets", "compilations"] as const)("starts %s with both rails closed", (section) => {
+  createRoot((dispose) => {
+    const filters = createScopedFilters(
+      () => section,
+      () => [1970, 2026],
+    );
+    expect(filters.value().mode).toBe("none");
+    filters.set({ ...filters.value(), mode: "years" });
+    expect(filters.value().mode).toBe("years");
+    dispose();
+  });
+});

@@ -10,6 +10,7 @@ const held = vi.hoisted(() => ({
   available: (): boolean => true,
   request: vi.fn(),
   albums: [] as { reference: string; title: string }[],
+  snapshot: undefined as import("../library/server").Snapshot | undefined,
 }));
 vi.mock("solid-js/web", async (original) => ({
   ...(await original<typeof import("solid-js/web")>()),
@@ -24,6 +25,8 @@ vi.mock("../library/context", () => {
     useLibrary: () => ({
       sessionFor: () => session,
       albums: () => held.albums,
+      publicSnapshot: () => held.snapshot,
+      rememberCatalogue: vi.fn(),
       parental: { viewScope: () => held.policy(), available: () => held.available() },
     }),
   };
@@ -116,7 +119,15 @@ it("loads the opening track's credits and refuses tracks from another recording"
   const first = "track:@phemios/local/first",
     second = "track:@phemios/local/second";
   const album = { reference: "release:@phemios/local/second-edition", title: "Second edition" };
-  held.albums = [album];
+  held.albums = [];
+  held.snapshot = {
+    artists: [],
+    albums: [],
+    server: "https://music.example",
+    accountId: "tester",
+    scannedAt: 12,
+    catalogueOnDemand: { artists: 3, albums: 3, labels: 0, tracks: 4, revision: "15" },
+  };
   const [track, setTrack] = createSignal(second);
   held.policy = () => "";
   held.available = () => true;
@@ -138,6 +149,17 @@ it("loads the opening track's credits and refuses tracks from another recording"
           },
         ],
       };
+    if (path === "/api/v1/presentation/albums") {
+      expect(query.ref).toBe(album.reference);
+      return {
+        scanned_at: 12,
+        catalog_revision: "15",
+        total: 1,
+        offset: 0,
+        limit: 1,
+        items: [{ ...album, year: null, artist: null, tags: [], track_count: 1 }],
+      };
+    }
     return {
       reference: query.ref,
       title: "Session",
@@ -184,7 +206,7 @@ it("loads the opening track's credits and refuses tracks from another recording"
   try {
     await vi.waitFor(() => expect(held.view?.recordingCredits?.credits[0]?.name).toBe("Camille"));
     expect(held.view?.recordingCredits?.reference).toBe(second);
-    expect(held.view?.recordingAlbum).toEqual(album);
+    await vi.waitFor(() => expect(held.view?.recordingAlbum).toMatchObject(album));
     setTrack(first);
     await vi.waitFor(() => {
       expect(held.view?.recordingCredits).toBeUndefined();

@@ -25,25 +25,29 @@ export function parseLyrics(raw: unknown, reference: string): Lyrics | null {
     throw new Error(t("Paroles Aède invalides."));
   return value;
 }
-export function activeLyricTime(
-  lyrics: Lyrics | null | undefined,
-  position: number,
-): number | null {
-  if (!lyrics?.synced) return null;
-  let latest: number | null = null;
-  for (const line of lyrics.lines)
-    if (line.at_ms !== null && line.at_ms <= position && (latest === null || line.at_ms > latest))
-      latest = line.at_ms;
-  return latest;
+/** Group supplied cues once, retaining each timestamp's original line order and blank text. */
+export function timedLyricCues(lyrics: Lyrics | null | undefined) {
+  if (!lyrics?.synced) return [];
+  const groups = new Map<number, string[]>();
+  for (const { at_ms, text } of lyrics.lines) {
+    if (at_ms === null) continue;
+    const group = groups.get(at_ms);
+    if (group) group.push(text);
+    else groups.set(at_ms, [text]);
+  }
+  return [...groups]
+    .sort(([a], [b]) => a - b)
+    .map(([time, lines]) => ({ time, text: lines.join("\n") }));
 }
 
-/** Only supplied timed groups may drive the Playback phrase; plain text has no invented clock. */
-export function currentLyricText(lyrics: Lyrics | null | undefined, position: number): string {
-  const time = activeLyricTime(lyrics, position);
-  return time === null
-    ? ""
-    : (lyrics?.lines
-        .filter((line) => line.at_ms === time)
-        .map((line) => line.text)
-        .join("\n") ?? "");
+/** Read the rightmost supplied cue at or before the current clock, including after a seek. */
+export function activeLyricIndex(cues: readonly { time: number }[], position: number): number {
+  let start = 0,
+    end = cues.length;
+  while (start < end) {
+    const middle = Math.floor((start + end) / 2);
+    if (cues[middle]!.time <= position) start = middle + 1;
+    else end = middle;
+  }
+  return start - 1;
 }

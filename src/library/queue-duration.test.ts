@@ -17,3 +17,15 @@ it("counts repeated occurrences and leaves unavailable durations explicit", () =
     ),
   ).toEqual({ milliseconds: 60000, unknown: 2 });
 });
+
+it("uses the known length of each queue occurrence before looking at the catalogue", () => {
+  const rows = [
+    { reference: "track:repeated", durationMs: 100 },
+    { reference: "track:repeated", durationMs: 200 },
+    { reference: "track:repeated" },
+  ];
+  expect(queueDuration(rows, new Map([["track:repeated", 300]]))).toEqual({
+    milliseconds: 600,
+    unknown: 0,
+  });
+});

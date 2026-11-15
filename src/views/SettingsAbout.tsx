@@ -1,13 +1,23 @@
-import { createResource, For } from "solid-js";
+import { createResource, createSignal, For, Show } from "solid-js";
 import { externalServices, dependencyCredits } from "../library/external-credits";
 import { getRuntimeInfo, openExternalLink } from "../platform/desktop";
-import { createSignal } from "solid-js";
 import { ProductVersions } from "../components/ProductVersions";
 import { Feedback } from "../components/Feedback";
 import { t } from "../i18n";
+const dependencies = (["npm", "cargo"] as const).map((ecosystem) => ({
+  ecosystem,
+  rows: dependencyCredits.filter((row) => row.ecosystem === ecosystem),
+}));
+
 /** Report only the app and its embedded components; account/server connections add no rows. */
 export function SettingsAbout() {
-  const [runtime] = createResource(getRuntimeInfo),
+  const [runtime] = createResource(async () => {
+      try {
+        return { info: await getRuntimeInfo(), error: "" };
+      } catch (failure) {
+        return { info: undefined, error: String(failure) };
+      }
+    }),
     [error, setError] = createSignal("");
   const open = (url: string) =>
     void openExternalLink(url).catch((failure) => setError(String(failure)));
@@ -19,22 +29,22 @@ export function SettingsAbout() {
           rows={[
             {
               name: "Phémios",
-              version: runtime()?.version ?? "—",
+              version: runtime()?.info?.version ?? "—",
             },
             {
               name: "Aède",
-              version: runtime()?.embedded?.aede ?? "—",
+              version: runtime()?.info?.embedded?.aede ?? "—",
               url: "https://craft-and-code.github.io/aede/",
             },
             {
               name: "FlacCompagnon Core",
-              version: runtime()?.embedded?.flaccompagnon ?? "—",
+              version: runtime()?.info?.embedded?.flaccompagnon ?? "—",
               url: "https://craft-and-code.github.io/FlacCompagnon/",
             },
           ]}
           onOpen={open}
         />
-        <Feedback error message={error() || String(runtime.error ?? "")} />
+        <Feedback error message={error() || (runtime()?.error ?? "")} />
       </section>
       <section class="settings-card">
         <h2>{t("Services externes")}</h2>
@@ -57,19 +67,25 @@ export function SettingsAbout() {
             "Versions verrouillées à la compilation. Les composants Rust peuvent dépendre de la plateforme.",
           )}
         </p>
-        <For each={["npm", "cargo"]}>
-          {(ecosystem) => (
-            <details>
-              <summary>
-                {ecosystem === "npm" ? "JavaScript / TypeScript" : "Rust"} ·{" "}
-                {dependencyCredits.filter((row) => row.ecosystem === ecosystem).length}
-              </summary>
-              <ProductVersions
-                rows={dependencyCredits.filter((row) => row.ecosystem === ecosystem)}
-                onOpen={open}
-              />
-            </details>
-          )}
+        <For each={dependencies}>
+          {({ ecosystem, rows }) => {
+            // Creating the dependency links on first open keeps hundreds of hidden rows off the initial render.
+            const [opened, setOpened] = createSignal(false);
+            return (
+              <details
+                onToggle={(event) => {
+                  if (event.currentTarget.open) setOpened(true);
+                }}
+              >
+                <summary>
+                  {ecosystem === "npm" ? "JavaScript / TypeScript" : "Rust"} · {rows.length}
+                </summary>
+                <Show when={opened()}>
+                  <ProductVersions rows={rows} onOpen={open} />
+                </Show>
+              </details>
+            );
+          }}
         </For>
       </section>
     </div>

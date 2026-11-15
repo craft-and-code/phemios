@@ -2,6 +2,7 @@ import { For, Show } from "solid-js";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
 import { podcastArtworkUrl } from "../podcasts/artwork";
+import { createKeyedRows } from "../library/keyed-rows";
 export interface PodcastGalleryItem {
   url: string;
   title: string;
@@ -16,37 +17,44 @@ export function PodcastGallery(props: {
   sourceLinks?: boolean;
   onSelect: (url: string) => void;
 }) {
+  const cards = createKeyedRows(
+    () => props.items,
+    (row) => row.url,
+  );
   return (
     <div class="podcast-gallery">
       <div class="podcast-directory-grid">
-        <For each={props.items}>
-          {(row) => (
-            <article class="podcast-directory-card">
-              <button
-                type="button"
-                class="podcast-directory-choice"
-                aria-pressed={props.selected === row.url}
-                disabled={props.disabled}
-                onClick={() => props.onSelect(row.url)}
-                aria-label={t("Consulter {0}", row.title)}
-              >
-                <PodcastArtwork image={row.artwork} />
-                <strong title={row.title}>{row.title}</strong>
-                <small title={row.author}>{row.author || t("Auteur inconnu")}</small>
-              </button>
-              <Show when={props.sourceLinks}>
-                <a
-                  href={row.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="podcast-directory-source"
+        <For each={cards.keys()}>
+          {(url) => {
+            const row = cards.row(url);
+            return (
+              <article class="podcast-directory-card">
+                <button
+                  type="button"
+                  class="podcast-directory-choice"
+                  aria-pressed={props.selected === url}
+                  disabled={props.disabled}
+                  onClick={() => props.onSelect(url)}
+                  aria-label={t("Consulter {0}", row().title)}
                 >
-                  {t("Voir sur Apple Podcasts")}
-                  <Icon name="external" />
-                </a>
-              </Show>
-            </article>
-          )}
+                  <PodcastArtwork image={row().artwork} />
+                  <strong title={row().title}>{row().title}</strong>
+                  <small title={row().author}>{row().author || t("Auteur inconnu")}</small>
+                </button>
+                <Show when={props.sourceLinks}>
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="podcast-directory-source"
+                  >
+                    {t("Voir sur Apple Podcasts")}
+                    <Icon name="external" />
+                  </a>
+                </Show>
+              </article>
+            );
+          }}
         </For>
       </div>
     </div>

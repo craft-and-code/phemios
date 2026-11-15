@@ -36,6 +36,14 @@ it("keeps principal albums separate from appearances and respects edition refere
   expect(artistCatalogue(artist, [{ ...album, contributors: [] }]).featured).toHaveLength(0);
 });
 
+it("preserves the artist's principal discography on a page of guest releases", () => {
+  const selection = artistDiscography({ ...artist, principalReleaseCount: 1 }, [album], [], true);
+  expect(selection.credited).toBe(false);
+  expect(selection.featured).toEqual([]);
+  expect(selection.participations).toEqual([album]);
+  expect(selection.showMissing).toBe(true);
+});
+
 it("keeps missing studio albums while filtering owned publication types, respecting hidden decisions and artist scope", () => {
   const own = ["album", "ep", "single"].map((releaseCategory) => ({
     ...album,

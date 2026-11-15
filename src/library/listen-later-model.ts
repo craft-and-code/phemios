@@ -2,6 +2,7 @@ import { referenceSource, type SourceId } from "./sources";
 import { t } from "../i18n";
 export interface ListenLaterItem {
   reference: string;
+  release?: string;
   title: string | null;
   available: boolean;
   added_at: number;
@@ -22,11 +23,16 @@ export function parseListenLater(raw: unknown, source: SourceId): ListenLaterSna
     items: ListenLaterItem[];
     artists: ListenLaterSnapshot["artists"];
   };
-  const ref = (reference: unknown, artist = false) =>
+  const ref = (reference: unknown, kind: "artist" | "release" | "item" = "item") =>
     typeof reference === "string" &&
     reference.length <= 16384 &&
     !/\p{Cc}/u.test(reference) &&
-    new RegExp(artist ? "^artist:.+" : "^(release|track):.+").test(reference) &&
+    (kind === "item"
+      ? /^(release|track):.+/
+      : kind === "artist"
+        ? /^artist:.+/
+        : /^release:.+/
+    ).test(reference) &&
     referenceSource(reference) === source;
   if (
     value.version !== 1 ||
@@ -40,6 +46,8 @@ export function parseListenLater(raw: unknown, source: SourceId): ListenLaterSna
     if (
       !row ||
       !ref(row.reference) ||
+      (row.release !== undefined &&
+        (!row.available || !row.reference.startsWith("track:") || !ref(row.release, "release"))) ||
       !(row.title === null || (typeof row.title === "string" && row.title.length <= 65536)) ||
       typeof row.available !== "boolean" ||
       row.available !== (row.title !== null) ||
@@ -57,7 +65,7 @@ export function parseListenLater(raw: unknown, source: SourceId): ListenLaterSna
   const artists = value.artists.map((row) => {
     if (
       !row ||
-      !ref(row.reference, true) ||
+      !ref(row.reference, "artist") ||
       typeof row.selected !== "boolean" ||
       typeof row.partial !== "boolean" ||
       row.selected === row.partial

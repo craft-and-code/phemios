@@ -9,7 +9,7 @@ import {
 } from "../../../src/library/parental-controls";
 import { ParentalPolicyForm } from "../../../src/components/ParentalPolicyForm";
 import { Feedback } from "../../../src/components/Feedback";
-function Demo(props: { busy: boolean; local: boolean; readOnly?: boolean }) {
+function Demo(props: { busy: boolean; local: boolean; readOnly?: boolean; indexed?: boolean }) {
   const initial: ParentalPolicy = {
     ...defaultParentalPolicy("Europe/Paris"),
     enabled: true,
@@ -51,8 +51,9 @@ function Demo(props: { busy: boolean; local: boolean; readOnly?: boolean }) {
         <ParentalPolicyForm
           policy={policy()}
           source={source()}
-          artists={artists()}
-          albums={albums()}
+          artists={props.indexed ? [] : artists()}
+          albums={props.indexed ? [] : albums()}
+          catalogueArtists={props.indexed ? artists() : undefined}
           image={() => undefined}
           busy={props.busy}
           readOnly={props.readOnly ?? false}
@@ -167,4 +168,9 @@ export const LockedByAnotherAdministrator: Story = {
     expect(canvas.queryByRole("status", { name: "Saving" })).toBeNull();
     expect(canvas.getByRole("checkbox", { name: "Autoriser les podcasts" })).toBeChecked();
   },
+};
+
+export const SQLiteCatalogue: Story = {
+  ...ConfigureAccount,
+  args: { indexed: true },
 };

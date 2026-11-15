@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { trackBrowsePage, trackCollectionExpression } from "./track-browsing";
+import { createCachedTrackPages, trackCollectionExpression } from "./track-browsing";
 import type { CatalogTrack } from "./track-page";
 const filters = {
   mode: "both" as const,
@@ -28,26 +28,51 @@ it("filters complete cached track membership before reversing and paging", () =>
     row("track:c", "Another", null),
   ];
   const albums = [{ reference: "release:one", year: 1995 }];
-  expect(trackBrowsePage(tracks, albums, filters, false, 0).items.map((r) => r.reference)).toEqual([
-    "track:a",
-  ]);
   expect(
-    trackBrowsePage(tracks, albums, { ...filters, includeUnknownYear: true }, true, 0).items.map(
-      (r) => r.reference,
-    ),
+    createCachedTrackPages(tracks, albums, filters, false)(0).items.map((r) => r.reference),
+  ).toEqual(["track:a"]);
+  expect(
+    createCachedTrackPages(
+      tracks,
+      albums,
+      { ...filters, includeUnknownYear: true },
+      true,
+    )(0).items.map((r) => r.reference),
   ).toEqual(["track:c", "track:a"]);
   expect(
-    trackBrowsePage(
+    createCachedTrackPages(
       tracks,
       albums,
       { ...filters, mode: "none", query: "Beta" },
       false,
-      0,
-    ).items.map((r) => r.reference),
+    )(0).items.map((r) => r.reference),
   ).toEqual(["track:b"]);
   expect(JSON.parse(trackCollectionExpression(filters, true).slice(10))).toMatchObject({
     view: "tracks",
     reverse: true,
     years: [1990, 2000],
   });
+});
+
+it("filters a retained track catalogue only once when several pages are read", () => {
+  let titleReads = 0;
+  const tracks = Array.from({ length: 51 }, (_, index) => ({
+    ...row(`track:${index}`, "", null),
+    get title() {
+      titleReads++;
+      return `Alpha ${index}`;
+    },
+  }));
+  const read = createCachedTrackPages(
+    tracks,
+    [],
+    { ...filters, mode: "alphabet", query: "" },
+    true,
+  );
+  const checksAfterFiltering = titleReads;
+  expect(checksAfterFiltering).toBeGreaterThan(0);
+  expect(read(0)).toMatchObject({ total: 51 });
+  expect(read(0).items[0]?.reference).toBe("track:50");
+  expect(read(50).items.map((track) => track.reference)).toEqual(["track:0"]);
+  expect(titleReads).toBe(checksAfterFiltering);
 });

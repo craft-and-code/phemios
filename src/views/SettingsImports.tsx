@@ -14,6 +14,7 @@ import {
   type AlbumCsvMapping,
   type AlbumCsvRow,
 } from "../imports/album-csv-plan";
+import { createDemandCatalogue } from "../library/demand-catalogue";
 import { writeAlbumCsvImport } from "../imports/album-csv-write";
 /** Imports exist only in memory until explicit review/confirmation for the current private account. */
 export function SettingsImports() {
@@ -28,10 +29,21 @@ export function SettingsImports() {
     [error, setError] = createSignal(""),
     [message, setMessage] = createSignal(""),
     [progress, setProgress] = createSignal({ saved: 0, skipped: 0 });
+  const writable = () => ["admin", "user"].includes(library.session()?.account.role ?? "");
+  const catalogueOptions = () =>
+    table() && writable()
+      ? {
+          query: { sort: "name" },
+          source: library.source(),
+        }
+      : false;
+  const catalogueAlbums = createDemandCatalogue("albums", catalogueOptions, true);
+  const catalogueArtists = createDemandCatalogue("artists", catalogueOptions, true);
+  const catalogueBusy = () => catalogueAlbums.pending() || catalogueArtists.pending();
+  const catalogueError = () => catalogueAlbums.error() || catalogueArtists.error();
   let generation = 0,
     disposed = false,
     cancelled = false;
-  const writable = () => ["admin", "user"].includes(library.session()?.account.role ?? "");
   function clear() {
     generation++;
     cancelled = true;
@@ -89,7 +101,7 @@ export function SettingsImports() {
   function review() {
     const data = table(),
       fields = mapping();
-    if (!data || !fields || !writable()) return;
+    if (!data || !fields || !writable() || catalogueBusy() || catalogueError()) return;
     try {
       setError("");
       setMessage("");
@@ -97,8 +109,14 @@ export function SettingsImports() {
         planAlbumCsvImport(
           data,
           fields,
-          library.albums().filter((row) => referenceSource(row.reference) === library.source()),
-          library.artists().filter((row) => referenceSource(row.reference) === library.source()),
+          (catalogueAlbums.active()
+            ? (catalogueAlbums.current()?.items ?? [])
+            : library.albums()
+          ).filter((row) => referenceSource(row.reference) === library.source()),
+          (catalogueArtists.active()
+            ? (catalogueArtists.current()?.items ?? [])
+            : library.artists()
+          ).filter((row) => referenceSource(row.reference) === library.source()),
           library.annotations,
         ),
       );
@@ -252,13 +270,16 @@ export function SettingsImports() {
           <div class="settings-actions">
             <ActionButton
               icon="search"
-              busy={busy() === "file"}
-              disabled={!table() || !writable() || !!busy()}
+              busy={busy() === "file" || catalogueBusy()}
+              disabled={
+                !table() || !writable() || !!busy() || catalogueBusy() || !!catalogueError()
+              }
               onClick={review}
             >
               {t("Prévisualiser l’import")}
             </ActionButton>
           </div>
+          <Feedback error persistent message={catalogueError()} />
           <Show when={preview()}>
             {(rows) => (
               <>

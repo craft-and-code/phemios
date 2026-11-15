@@ -13,6 +13,7 @@ it("projects shared counters without deriving durations, rankings, album complet
   const data = homeDataFromStatistics(parseHomeStatistics(raw, "local"));
   expect(data.topAlbums.value?.[0]?.id).toBe("release:@phemios/local/one");
   expect(data.topAlbums.value?.[0]?.value).toContain("12");
+  expect(data.topTracks.value?.[0]?.releaseReference).toBe("release:@phemios/local/one");
   expect(data.genres.value?.[0]?.value).not.toContain("%");
   expect(data.radios.value?.[0]).toMatchObject({
     id: "station-one",
@@ -62,6 +63,9 @@ it("refuses foreign identities, unsafe measurements, incoherent scopes and malfo
   const variants: ((value: ReturnType<typeof homeStatisticsFixture>) => void)[] = [
     (value) => {
       value.top_tracks[0]!.reference = "track:@phemios/local/wrong";
+    },
+    (value) => {
+      value.top_tracks[0]!.release = "release:@phemios/local/wrong";
     },
     (value) => {
       value.top_albums[0]!.reference = "artist:wrong";

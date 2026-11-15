@@ -2,7 +2,7 @@ import { Pagination } from "../components/Pagination";
 import { CATALOGUE_PAGE_SIZE, createDemandCatalogue } from "../library/demand-catalogue";
 import { AnnotationPanel } from "../components/AnnotationPanel";
 import { CatalogueProvenance } from "../components/CatalogueEvidence";
-import { createBiographyLinker } from "../library/biography-catalog";
+
 import { BiographyLanguageNotice } from "../components/BiographyLanguageNotice";
 import { LabelLogo } from "../components/LabelLogo";
 import { BiographyMore } from "../components/BiographyMore";
@@ -37,7 +37,6 @@ export function LabelPage(props: {
   onBiographyNavigation: BiographyNavigation;
 }) {
   const library = useLibrary();
-  const linker = createBiographyLinker(() => props.reference);
   const source = () => referenceSource(props.reference);
   const snapshot = () => library.publicSnapshot(source());
   const authority = createMemo(() =>
@@ -112,10 +111,13 @@ export function LabelPage(props: {
     source: source(),
     query: { label: props.reference },
   }));
-  const albums = () =>
-    deferred.active()
-      ? (deferred.current()?.items ?? [])
-      : library.albums().filter((album) => detail()?.releases.includes(album.reference));
+  const albums = createMemo(() => {
+    if (deferred.active()) return deferred.current()?.items ?? [];
+    const references = detail()?.releases;
+    if (!references?.length) return [];
+    const included = new Set(references);
+    return library.albums().filter((album) => included.has(album.reference));
+  });
   return (
     <Show
       when={biography.reading()}
@@ -178,7 +180,6 @@ export function LabelPage(props: {
                   <p class="label-biography">
                     <BiographyText
                       onYear={props.onYear}
-                      linker={linker()}
                       onGenre={(genre) => props.onGenres([genre])}
                       reference={props.reference}
                       text={row().biography?.text ?? ""}
@@ -217,7 +218,12 @@ export function LabelPage(props: {
           }
         >
           <AnnotationPanel reference={props.reference} kind="label" />
-          <AlbumGrid albums={albums()} chronological emptyIcon="label" />
+          <AlbumGrid
+            albums={albums()}
+            chronological
+            emptyIcon="label"
+            visibleArtwork={deferred.active()}
+          />
           <Show when={deferred.active() && (deferred.offset() || deferred.current()?.more)}>
             <Pagination
               offset={deferred.offset()}
@@ -234,14 +240,15 @@ export function LabelPage(props: {
       {(article) => (
         <ArtistBiography
           article={article()}
+          reference={props.reference}
           onDownload={hasWebServices() ? downloadEncyclopedia : undefined}
           artist={detail()?.name ?? ""}
-          renderText={(text) => (
+          renderText={(text, linker) => (
             <BiographyText
               onYear={props.onYear}
               reference={props.reference}
               text={text}
-              linker={linker()}
+              linker={linker}
               onGenre={(genre) => props.onGenres([genre])}
             />
           )}

@@ -24,6 +24,7 @@ export interface ArtistCount {
 }
 export interface Statistics {
   scanned_at: number;
+  catalog_revision?: string;
   files: number;
   tracks: number;
   albums: number;
@@ -89,6 +90,9 @@ export function parseStatistics(value: unknown, offset: number): Statistics {
     epoch = count(raw.scanned_at),
     completeness = object(raw.completeness),
     top = object(raw.top);
+  const revision = raw.catalog_revision;
+  if (revision !== undefined && (typeof revision !== "string" || !/^[0-9]{1,20}$/.test(revision)))
+    throw new Error(t("Pagination des statistiques incohérente. Actualisez la page."));
   const ratio = (value: unknown) => {
     if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1)
       throw new Error(t("Complétude Aède invalide."));
@@ -108,6 +112,7 @@ export function parseStatistics(value: unknown, offset: number): Statistics {
     }));
   return {
     scanned_at: epoch,
+    ...(revision !== undefined ? { catalog_revision: revision } : {}),
     files: count(raw.files),
     tracks: count(raw.tracks),
     albums: count(raw.albums),
@@ -141,16 +146,20 @@ export function parseStatistics(value: unknown, offset: number): Statistics {
 /** Each table has independent paging; tables at the same offset share one bounded read. */
 export function statisticsReader(read: (offset: number) => Promise<unknown>) {
   const cache = new Map<number, Promise<Statistics>>();
-  let epoch: number | undefined;
+  let publication: Statistics | undefined;
   return (offset: number) => {
     const held = cache.get(offset);
     if (held) return held;
     const pending = read(offset)
       .then((value) => {
         const parsed = parseStatistics(value, offset);
-        if (epoch !== undefined && epoch !== parsed.scanned_at)
+        if (
+          publication &&
+          (publication.scanned_at !== parsed.scanned_at ||
+            publication.catalog_revision !== parsed.catalog_revision)
+        )
           throw new Error(t("Le catalogue a changé. Actualisez les statistiques."));
-        epoch = parsed.scanned_at;
+        publication ??= parsed;
         return parsed;
       })
       .catch((failure) => {
@@ -160,6 +169,29 @@ export function statisticsReader(read: (offset: number) => Promise<unknown>) {
     cache.set(offset, pending);
     return pending;
   };
+}
+export function statisticsTotals(value: Statistics) {
+  return [
+    [t("Albums"), value.albums, "count"],
+    [t("Compilations"), value.compilations, "count"],
+    [t("Pistes"), value.tracks, "count"],
+    [t("Fichiers"), value.files, "count"],
+    [t("Artistes d’album"), value.album_artists, "count"],
+    [t("Artistes et participants"), value.artists, "count"],
+    [t("Durée totale"), value.duration_ms, "ms"],
+    [t("Espace occupé"), value.bytes, "bytes"],
+    [t("Genres"), value.genres, "count"],
+    [t("Labels"), value.labels, "count"],
+    [t("Pistes sans album"), value.tracks_without_album, "count"],
+  ] as const;
+}
+export function statisticsCompleteness(value: Statistics) {
+  return [
+    [t("Albums avec pochette"), value.completeness.covers],
+    [t("Pistes avec une année d’album"), value.completeness.years],
+    [t("Pistes avec un genre"), value.completeness.genres],
+    [t("Pistes avec un identifiant MusicBrainz"), value.completeness.mbid],
+  ] as const;
 }
 export const numberLabel = (value: number) => value.toLocaleString(locale());
 export function bytesLabel(value: number): string {

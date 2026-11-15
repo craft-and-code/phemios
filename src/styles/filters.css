@@ -351,3 +351,8 @@
 .filter-leading .rail-switches {
   flex-shrink: 0;
 }
+
+.filter-histogram-status {
+  margin-block: 0 8px;
+  font-size: 12px;
+}

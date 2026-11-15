@@ -12,6 +12,7 @@ export function PlaybackModeSelect(props: {
   onSetupHq?: () => void;
   onChange: (value: string) => void;
 }) {
+  const hqAvailable = () => props.hqAvailable ?? props.hq;
   return (
     <>
       <label>
@@ -24,11 +25,8 @@ export function PlaybackModeSelect(props: {
           options={[
             {
               value: "hqplayer",
-              label:
-                props.hqAvailable || props.hq
-                  ? t("Traitement HQPlayer")
-                  : t("HQPlayer · non connecté"),
-              disabled: props.web || (!props.hqAvailable && !props.hq),
+              label: hqAvailable() ? t("Traitement HQPlayer") : t("HQPlayer · non connecté"),
+              disabled: props.web || !hqAvailable(),
             },
             { value: "without-effects", label: t("Sans DSP") },
             { value: "dop", label: t("DSD via DoP · DAC compatible requis"), disabled: props.web },
@@ -41,7 +39,7 @@ export function PlaybackModeSelect(props: {
           ]}
         />
       </label>
-      <Show when={!props.web && !props.hq && !props.hqAvailable && props.onSetupHq}>
+      <Show when={!props.web && !hqAvailable() && props.onSetupHq}>
         <button
           type="button"
           class="metadata-link"

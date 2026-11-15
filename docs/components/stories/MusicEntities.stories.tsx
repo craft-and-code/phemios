@@ -423,16 +423,18 @@ export const RecordingCreditsNarrow: Story = {
 
 export const RecordingIdentity: Story = {
   render: () => (
-    <MusicEntityView
-      kind="recording"
-      entity={{
-        reference: "recording:example",
-        title: "Enregistrement",
-        mbid: "11111111-1111-4111-8111-111111111111",
-        isrc: "FRABC2600001",
-        groups: [],
-      }}
-    />
+    <main class="recording-identity-host">
+      <MusicEntityView
+        kind="recording"
+        entity={{
+          reference: "recording:example",
+          title: "Enregistrement",
+          mbid: "11111111-1111-4111-8111-111111111111",
+          isrc: "FRABC2600001",
+          groups: [],
+        }}
+      />
+    </main>
   ),
   play: ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -442,6 +444,15 @@ export const RecordingIdentity: Story = {
       source.getBoundingClientRect().top - isrc.closest("p")!.getBoundingClientRect().bottom;
     expect(gap).toBeGreaterThanOrEqual(0);
     expect(gap).toBeLessThanOrEqual(8);
+    const article = isrc.closest("article")!;
+    const content = article.getBoundingClientRect();
+    const host = article.closest("main")!.getBoundingClientRect();
+    expect(content.left - host.left).toBeCloseTo(host.right - content.right, 0);
+    const style = getComputedStyle(article);
+    const limit = parseFloat(style.maxInlineSize);
+    expect(limit).toBeGreaterThan(0);
+    expect(content.width).toBeCloseTo(Math.min(host.width, limit), 0);
+    if (host.width >= 1150) expect(content.left - host.left).toBeGreaterThan(40);
     canvasElement.dataset.recordingIdentityChecked = "passed";
   },
 };

@@ -39,3 +39,36 @@ it("keeps all canonical album originals available to the export planner while pl
     true,
   );
 });
+
+it("resolves a picked collection by its ID, without looking up its old name", async () => {
+  const owner: AccountSession = {
+    server: "https://example.org",
+    account: { id: "one", role: "user", username: "one" },
+  };
+  const id = `collection-${"a".repeat(64)}`;
+  vi.mocked(requestAede).mockRejectedValueOnce(Error("Collection deleted"));
+  await expect(
+    readLibrarySelection(
+      {
+        key: id,
+        source: "server",
+        title: "Old name",
+        detail: "",
+        collection: "Old name",
+        collectionId: id,
+      },
+      owner,
+      [],
+      1,
+      () => true,
+    ),
+  ).rejects.toThrow("Collection deleted");
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/collection",
+    { id },
+    "GET",
+    null,
+    "server",
+    owner,
+  );
+});

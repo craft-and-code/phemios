@@ -9,6 +9,8 @@ export function CoverFlow(
   props: Omit<CoverFlowViewProps, "artwork" | "source" | "actions"> & {
     unplayed?: ((album: Album) => boolean) | undefined;
     albumArtwork?: (album: Album) => JSX.Element;
+    albumActions?: (album: Album) => JSX.Element;
+    visibleArtwork?: boolean | undefined;
   },
 ) {
   return (
@@ -18,11 +20,16 @@ export function CoverFlow(
         props.albumArtwork ? (
           props.albumArtwork(row)
         ) : (
-          <Artwork album={row} unplayed={props.unplayed?.(row)} />
+          <Artwork album={row} unplayed={props.unplayed?.(row)} priority={!!props.visibleArtwork} />
         )
       }
       source={(row) => <SourceBadge reference={row.reference} />}
-      actions={(row) => <CoverPlay reference={row.reference} title={row.title} />}
+      actions={(row) => (
+        <>
+          <CoverPlay reference={row.reference} title={row.title} />
+          {props.albumActions?.(row)}
+        </>
+      )}
     />
   );
 }

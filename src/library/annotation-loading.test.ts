@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { translate } from "../i18n";
 import {
   createAnnotationLoader,
@@ -31,11 +31,9 @@ function setup(request: (source: SourceId, offset: number) => Promise<unknown>) 
     server: owner("https://first.example"),
   };
   const rows = new Map<string, Annotation>();
-  const error = vi.fn();
   const loader = createAnnotationLoader({
     session: (source) => sessions[source],
     request,
-    error,
     clear: (source) => {
       for (const key of rows.keys()) if (referenceSource(key) === source) rows.delete(key);
     },
@@ -43,7 +41,7 @@ function setup(request: (source: SourceId, offset: number) => Promise<unknown>) 
       for (const row of values) rows.set(row.reference, row);
     },
   });
-  return { sessions, rows, error, loader };
+  return { sessions, rows, loader };
 }
 it("clears only the replaced source and ignores old pages even when another authority has the same account id", async () => {
   let finish!: (value: unknown) => void;
@@ -62,7 +60,7 @@ it("clears only the replaced source and ignores old pages even when another auth
   finish(page([annotation("artist:late", "old private tag")]));
   await read;
   expect([...target.rows.keys()]).toEqual(["artist:@phemios/local/kept"]);
-  expect(target.error).not.toHaveBeenCalled();
+  expect(target.loader.status("server").error).toBe("");
 });
 it("replaces a complete source projection after validated paging while keeping confirmed concurrent edits", async () => {
   let finish!: (value: unknown) => void;
@@ -102,8 +100,28 @@ it("retains the old projection and reports malformed cross-source or duplicate p
     target.rows.set("artist:previous", annotation("artist:previous", "keep"));
     await target.loader.load("server");
     expect([...target.rows.keys()]).toEqual(["artist:previous"]);
-    expect(target.error).toHaveBeenCalledOnce();
+    expect(target.loader.status("server").error).toBeTruthy();
   }
+});
+it("exposes failures and retry progress for the affected source only", async () => {
+  let fail = true;
+  const target = setup(async (source) => {
+    if (fail) throw new Error("fixture unavailable");
+    return page([annotation("artist:saved", source)]);
+  });
+  const first = target.loader.load("server");
+  expect(target.loader.status("server").pending).toBe(true);
+  expect(target.loader.status("local").pending).toBe(false);
+  await first;
+  expect(target.loader.status("server")).toMatchObject({
+    pending: false,
+    error: "fixture unavailable",
+  });
+  expect(target.loader.status("local").error).toBe("");
+  fail = false;
+  await target.loader.load("server");
+  expect(target.loader.status("server")).toMatchObject({ pending: false, error: "" });
+  expect(target.rows.get("artist:saved")?.tags).toEqual(["server"]);
 });
 it("discards errors after application disposal", async () => {
   let reject!: (value: unknown) => void;
@@ -117,7 +135,7 @@ it("discards errors after application disposal", async () => {
   target.loader.dispose();
   reject(new Error("Old account error"));
   await read;
-  expect(target.error).not.toHaveBeenCalled();
+  expect(target.loader.status("server").error).toBe("");
 });
 
 it("discards replaced authority results without relying on a reset call or a changed account id", async () => {
@@ -133,7 +151,7 @@ it("discards replaced authority results without relying on a reset call or a cha
   finish(page([annotation("artist:late", "old private tag")]));
   await read;
   expect(target.rows.size).toBe(0);
-  expect(target.error).not.toHaveBeenCalled();
+  expect(target.loader.status("server").error).toBe("");
 });
 it("keeps a newer snapshot when an older read completes or fails afterwards", async () => {
   for (const fails of [false, true]) {
@@ -154,7 +172,7 @@ it("keeps a newer snapshot when an older read completes or fails afterwards", as
     else finish(page([annotation("artist:old", "stale")]));
     await older;
     expect([...target.rows.keys()]).toEqual(["artist:new"]);
-    expect(target.error).not.toHaveBeenCalled();
+    expect(target.loader.status("server").error).toBe("");
   }
 });
 
@@ -195,7 +213,7 @@ it("publishes valid mixed-kind owner annotations without discarding the private 
     const target = setup(async () => page(rows));
     await target.loader.load(source);
     expect([...target.rows.values()]).toEqual(rows);
-    expect(target.error).not.toHaveBeenCalled();
+    expect(target.loader.status("server").error).toBe("");
   }
 });
 it("explains malformed annotations and still refuses foreign targets and invalid values", () => {
@@ -222,7 +240,7 @@ it("retains valid remote annotation keys containing literal local-marker text", 
   const target = setup(async () => page([row]));
   await target.loader.load("server");
   expect([...target.rows.values()]).toEqual([row]);
-  expect(target.error).not.toHaveBeenCalled();
+  expect(target.loader.status("server").error).toBe("");
 });
 
 it("provides bilingual validation details without repeating the unreadable-panel heading", () => {
@@ -282,4 +300,23 @@ it("validates the whole Aède response identity for every canonical kind includi
       reference,
     ),
   ).toThrow("L’annotation reçue ne correspond pas à l’élément demandé.");
+});
+
+it("retains confirmed annotations when equal-size pages describe different revisions", async () => {
+  const first = "abcdef0123456789";
+  const second = "0123456789abcdef";
+  let revision = second;
+  const target = setup(async (_source, offset) => ({
+    ...(offset
+      ? page([annotation("release:later", "second")], 2, offset)
+      : page([annotation("artist:earlier", "first")], 2)),
+    annotation_revision: offset ? revision : first,
+  }));
+  target.rows.set("artist:previous", annotation("artist:previous", "keep"));
+  await target.loader.load("server");
+  expect([...target.rows.keys()]).toEqual(["artist:previous"]);
+  expect(target.loader.status("server").error).toBeTruthy();
+  revision = first;
+  await target.loader.load("server");
+  expect([...target.rows.keys()]).toEqual(["artist:earlier", "release:later"]);
 });

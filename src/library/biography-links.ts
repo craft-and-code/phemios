@@ -21,13 +21,16 @@ export interface BiographyPart {
   target?: BiographyTarget;
 }
 export interface BiographyCatalog {
+  genres?: readonly string[];
+  years?: readonly number[];
   albums: readonly Pick<Album, "reference" | "title" | "artist" | "year" | "tags">[];
   tracks: readonly Pick<
     CatalogTrack,
     "reference" | "title" | "release" | "album_title" | "track_no"
   >[];
 }
-type NamedArtist = Pick<Artist, "reference" | "name"> & Partial<Pick<Artist, "genre" | "genres">>;
+type NamedArtist = Pick<Artist, "reference" | "name"> &
+  Partial<Pick<Artist, "genre" | "genres">> & { mentioned?: boolean };
 
 /** Version qualifiers provide navigation choices, never a new recording identity. */
 function titleNames(title: string): string[] {
@@ -98,7 +101,8 @@ export function biographyLinker(
     names = new Map<string, NamedArtist[]>(),
     targets = new Map<string, { name: string; target: BiographyTarget }>();
   for (const artist of artists) {
-    if (!own(artist.reference) || artist.name.trim().length < 3) continue;
+    if (artist.mentioned === false || !own(artist.reference) || artist.name.trim().length < 3)
+      continue;
     const key = artist.name.toLowerCase(),
       values = names.get(key) ?? [];
     if (!values.some((row) => row.reference === artist.reference)) values.push(artist);
@@ -121,6 +125,7 @@ export function biographyLinker(
       .filter((row) => own(row.reference))
       .flatMap((row) => row.genres ?? (row.genre ? [row.genre] : [])),
     ...albums.flatMap((row) => row.tags),
+    ...(catalog?.genres ?? []),
   ];
   for (const name of genres) {
     const key = name.toLowerCase();
@@ -128,7 +133,10 @@ export function biographyLinker(
       targets.set(key, { name, target: { kind: "genre", name } });
   }
   // Chronology is a global catalogue predicate, not an artist association or source identity.
-  for (const { year } of catalog?.albums ?? []) {
+  for (const year of [
+    ...(catalog?.albums ?? []).map((album) => album.year),
+    ...(catalog?.years ?? []),
+  ]) {
     if (year == null || !Number.isInteger(year) || year < 1000 || year > 9999) continue;
     const name = String(year);
     if (!targets.has(name)) targets.set(name, { name, target: { kind: "year", year } });

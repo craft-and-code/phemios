@@ -1,12 +1,13 @@
 import { createMemo } from "solid-js";
 import { t } from "../i18n";
+import { sourceCapabilities } from "./album-visibility";
 import { requestAede } from "../platform/desktop";
 import { useLibrary } from "./context";
 import { createDiagnosticRead } from "./diagnostic-read";
 import type { AccountSession, Snapshot } from "./server";
 import type { SourceId } from "./sources";
 
-type Kind = "countries" | "genres";
+type Kind = "countries" | "genres" | "album_genres";
 
 /** Read only distinct filter choices, with the same publication checks as catalogue rows. */
 export async function readCatalogueFacets(
@@ -92,9 +93,14 @@ export function createCatalogueFacets(view: () => string) {
     },
     async (held, admission) => {
       const pages = await Promise.allSettled(
-        held.sources.map(({ source, session, snapshot }) =>
-          readCatalogueFacets(held.kind, source, session, snapshot, admission.current),
-        ),
+        held.sources.map(async ({ source, session, snapshot }) => {
+          const kind =
+            held.kind === "genres" &&
+            (await sourceCapabilities(source, session)).includes("catalogue_album_genres_v1")
+              ? "album_genres"
+              : held.kind;
+          return readCatalogueFacets(kind, source, session, snapshot, admission.current);
+        }),
       );
       const failures = pages.flatMap((page) =>
         page.status === "rejected" ? [String(page.reason)] : [],

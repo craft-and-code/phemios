@@ -3,11 +3,12 @@ import { readCollectionRadios, collectionSummary } from "./collection-content";
 import { requestAede } from "../platform/desktop";
 import { parseTrackPage } from "./track-page";
 import { referenceSource, type SourceId } from "./sources";
+import { validCollectionId } from "../navigation/collection-menu";
 import type { AccountSession } from "./server";
 import type { Album } from "./types";
 /** Resolve the latest private rule into exact matching tracks, without expanding matching releases. */
 export async function readCollectionPlayback(
-  name: string,
+  selector: string | { id: string },
   source: SourceId,
   session: AccountSession,
   albums: readonly Album[],
@@ -16,18 +17,29 @@ export async function readCollectionPlayback(
   allowRadios = true,
 ) {
   if (!current()) return;
+  if (typeof selector !== "string" && !validCollectionId(selector.id))
+    throw Error(t("Collection Aède invalide."));
   const rule = await requestAede<{
     id?: unknown;
     name: unknown;
     expression: unknown;
     kind?: unknown;
     revision?: unknown;
-  }>("/api/me/v1/collection", { name }, "GET", null, source, session);
+  }>(
+    "/api/me/v1/collection",
+    typeof selector === "string" ? { name: selector } : { id: selector.id },
+    "GET",
+    null,
+    source,
+    session,
+  );
   if (!current()) return;
   if (
     !rule ||
     typeof rule !== "object" ||
-    rule.name !== name ||
+    (typeof selector === "string"
+      ? rule.name !== selector
+      : rule.id !== selector.id || rule.kind === undefined) ||
     typeof rule.expression !== "string" ||
     (rule.kind !== "manual" && !rule.expression) ||
     rule.expression.length > 8192 ||
@@ -41,9 +53,11 @@ export async function readCollectionPlayback(
         "Cette collection contient des radios et ne peut pas être exportée comme fichiers audio ou M3U.",
       ),
     );
-  const releases = new Map(
-    albums.filter((a) => referenceSource(a.reference) === source).map((a) => [a.reference, a]),
-  );
+  let releases: Map<string, Album> | undefined;
+  const albumTotal = (release: string) => {
+    releases ??= new Map(albums.map((a) => [a.reference, a]));
+    return releases.get(release)?.trackCount;
+  };
   const items: {
     radio?: import("../radio/directory").Station;
     reference: string;
@@ -85,9 +99,10 @@ export async function readCollectionPlayback(
     count = page.total;
     epoch = page.scannedAt;
     for (const row of page.items) {
-      const album = row.release === null ? undefined : releases.get(row.release);
+      if (row.release !== null && referenceSource(row.release) !== source)
+        throw new Error(t("Sélection modifiée ; resynchronisez la bibliothèque."));
       const number = row.release === null ? 1 : row.album_position,
-        total = row.release === null ? 1 : (row.album?.track_count ?? album?.trackCount);
+        total = row.release === null ? 1 : (row.album?.track_count ?? albumTotal(row.release));
       if (
         seen.has(row.reference) ||
         referenceSource(row.reference) !== source ||

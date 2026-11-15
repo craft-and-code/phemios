@@ -50,6 +50,20 @@ fn exported_diagnostics_survive_restart_and_keep_prior_events_in_order() {
     assert!(!document.contains(&fixture.0.to_string_lossy().into_owned()));
 }
 #[test]
+fn home_statistics_trace_keeps_the_route_without_private_query_values() {
+    let event = events::http(
+        "GET",
+        "/api/me/v1/home-statistics?timezone=Private%2FLocation",
+        Some(503),
+        Some("personal_busy"),
+        Duration::ZERO,
+    );
+    assert_eq!(event["route"], "/api/me/v1/home-statistics");
+    assert_eq!(event["code"], "personal_busy");
+    assert!(!event.to_string().contains("Private"));
+}
+
+#[test]
 fn journal_rotation_keeps_three_bounded_files_and_coalesces_unchanged_audio_health() {
     let fixture = Fixture::new();
     let mut store = Store::open(fixture.0.clone(), header()).unwrap();

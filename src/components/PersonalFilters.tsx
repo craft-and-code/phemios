@@ -31,13 +31,17 @@ export function PersonalFilters(props: PersonalFiltersProps) {
               { value: "artists", label: t("Artistes") },
               { value: "albums", label: t("Albums") },
               { value: "tracks", label: t("Titres") },
+              ...(props.mode === "favourites"
+                ? [{ value: "collections", label: t("Collections") }]
+                : []),
             ]}
             onChange={(value) => {
               if (
                 value === "all" ||
                 value === "artists" ||
                 value === "albums" ||
-                value === "tracks"
+                value === "tracks" ||
+                (props.mode === "favourites" && value === "collections")
               )
                 props.onKind(value);
             }}

@@ -10,9 +10,13 @@ import {
 } from "solid-js";
 import type { Section } from "../navigation/routes";
 import type { AccountSession } from "./server";
+import { referenceSource, type SourceId } from "./sources";
 interface Page {
   items: unknown[];
   total: number;
+  tracks?: unknown;
+  offset?: number;
+  limit?: number;
 }
 export interface HistoryRow {
   track: string;
@@ -24,10 +28,36 @@ export interface HistoryRow {
   release: string | null;
   error?: string;
 }
+type HistoryTrack = Pick<HistoryRow, "title" | "release" | "error">;
+function historyTracks(
+  data: unknown,
+  visits: readonly HistoryRow[],
+  valid: (value: unknown, kind: string) => value is string,
+) {
+  if (data === undefined) return;
+  const invalid = () => new Error(t("Historique Aède invalide."));
+  if (!Array.isArray(data) || data.length > visits.length) throw invalid();
+  const expected = new Set(visits.map((visit) => visit.track));
+  const tracks = new Map<string, HistoryTrack>();
+  for (const row of data) {
+    if (
+      !row ||
+      !valid(row.track, "track") ||
+      !expected.delete(row.track) ||
+      typeof row.title !== "string" ||
+      !(row.release === null || valid(row.release, "release"))
+    )
+      throw invalid();
+    tracks.set(row.track, { title: row.title, release: row.release });
+  }
+  return tracks;
+}
+
 type Request = (
   path: string,
   query: Record<string, string>,
   owner: AccountSession,
+  source?: SourceId,
 ) => Promise<unknown>;
 /** Reads resolve to data or an explicit error; rejected resources never break shell navigation. */
 export function createPersonalReads(
@@ -35,8 +65,10 @@ export function createPersonalReads(
   session: Accessor<AccountSession | undefined>,
   offset: Accessor<number>,
   request: Request,
+  options?: { source: Accessor<SourceId>; scope?: Accessor<string>; enabled?: Accessor<boolean> },
 ) {
   const scope = createMemo(() => {
+    if (options?.enabled?.() === false) return false;
     const path = (
       {
         collections: "/api/me/v1/collections",
@@ -45,7 +77,9 @@ export function createPersonalReads(
       } as Partial<Record<Section, string>>
     )[section()];
     const account = session();
-    return account && path ? { path, account, offset: offset() } : false;
+    return account && path
+      ? { path, account, offset: offset(), source: options?.source(), policy: options?.scope?.() }
+      : false;
   });
   type Scope = Exclude<ReturnType<typeof scope>, false>;
   const [page, setPage] = createSignal<{ scope: Scope; data?: Page; error?: string }>();
@@ -69,6 +103,7 @@ export function createPersonalReads(
           limit: "50",
         },
         input.account,
+        input.source,
       )) as Page;
       if (!current()) return;
       if (
@@ -76,15 +111,23 @@ export function createPersonalReads(
         !Array.isArray(value.items) ||
         value.items.length > 50 ||
         !Number.isSafeInteger(value.total) ||
-        value.total < value.items.length
+        value.items.length !== Math.min(50, Math.max(0, value.total - input.offset)) ||
+        (value.offset !== undefined && value.offset !== input.offset) ||
+        (value.limit !== undefined && value.limit !== 50)
       )
         throw new Error(t("Page Aède invalide."));
       if (input.path.endsWith("/history")) {
+        const valid = (value: unknown, kind: string): value is string =>
+          typeof value === "string" &&
+          value.startsWith(`${kind}:`) &&
+          value.length > kind.length + 1 &&
+          value.length <= 16420 &&
+          (input.source === undefined || referenceSource(value) === input.source);
         for (const row of value.items) {
           const item = row as HistoryRow;
           if (
             !item ||
-            typeof item.track !== "string" ||
+            !valid(item.track, "track") ||
             !Number.isSafeInteger(item.at) ||
             item.at < 0 ||
             !(
@@ -102,47 +145,58 @@ export function createPersonalReads(
           )
             throw new Error(t("Historique Aède invalide."));
         }
+        const visits = value.items as HistoryRow[];
+        const projected = historyTracks(value.tracks, visits, valid);
         const old = same(resolved()?.scope, input) ? (resolved()?.rows ?? []) : [];
-        const names = new Map(old.filter((row) => !row.error).map((row) => [row.track, row]));
+        // Equal visits remain distinct rows even when recorded in the same second.
+        const available = new Set(old);
+        const names = new Map<string, HistoryTrack>(
+          projected ?? old.filter((row) => !row.error).map((row) => [row.track, row]),
+        );
         const rows: HistoryRow[] = [];
-        for (const item of value.items as HistoryRow[]) {
+        for (const item of visits) {
           if (!current()) return;
-          let row = old.find(
+          let track = names.get(item.track);
+          if (!track && !projected) {
+            try {
+              const detail = (await request(
+                "/api/v1/track",
+                { ref: item.track },
+                input.account,
+                input.source,
+              )) as HistoryTrack;
+              if (!current()) return;
+              if (
+                !detail ||
+                typeof detail.title !== "string" ||
+                !(detail.release === null || valid(detail.release, "release"))
+              )
+                throw new Error(t("Piste Aède invalide."));
+              track = { title: detail.title, release: detail.release };
+            } catch (error) {
+              track = { title: t("Piste indisponible"), release: null, error: String(error) };
+            }
+            names.set(item.track, track);
+          }
+          const details = track ?? {
+            title: t("Piste indisponible"),
+            release: null,
+            error: t("Piste indisponible"),
+          };
+          const previous = old.find(
             (row) =>
+              available.has(row) &&
               row.track === item.track &&
               row.at === item.at &&
               row.ms_played === item.ms_played &&
               row.completed === item.completed &&
               row.position_ms === item.position_ms &&
-              !row.error,
+              row.title === details.title &&
+              row.release === details.release &&
+              row.error === details.error,
           );
-          if (!row) {
-            try {
-              const track =
-                names.get(item.track) ??
-                ((await request("/api/v1/track", { ref: item.track }, input.account)) as {
-                  title: string;
-                  release: string | null;
-                });
-              if (!current()) return;
-              if (
-                !track ||
-                typeof track.title !== "string" ||
-                !(track.release === null || typeof track.release === "string")
-              )
-                throw new Error(t("Piste Aède invalide."));
-              row = { ...item, title: track.title, release: track.release };
-              names.set(item.track, row);
-            } catch (error) {
-              row = {
-                ...item,
-                title: t("Piste indisponible"),
-                release: null,
-                error: String(error),
-              };
-            }
-          }
-          rows.push(row);
+          if (previous) available.delete(previous);
+          rows.push(previous ?? { ...item, ...details });
         }
         if (!current()) return;
         // Preserve row identities and the DOM, even when the newest visit is inserted.
@@ -167,12 +221,27 @@ export function createPersonalReads(
     const active = scope();
     serial++;
     setPending(false);
-    if (active) untrack(() => void refetch());
-    if (!active || section() !== "history") return;
-    const timer = setInterval(() => {
-      void refetch();
-    }, 2000);
-    onCleanup(() => clearInterval(timer));
+    if (!active) return;
+    if (active.path !== "/api/me/v1/history") {
+      untrack(() => void refetch());
+      return;
+    }
+    const host = typeof document === "undefined" ? undefined : document;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const update = () => {
+      clearInterval(timer);
+      if (host?.hidden) return;
+      untrack(() => void refetch());
+      timer = setInterval(() => {
+        void refetch();
+      }, 2000);
+    };
+    update();
+    host?.addEventListener("visibilitychange", update);
+    onCleanup(() => {
+      clearInterval(timer);
+      host?.removeEventListener("visibilitychange", update);
+    });
   });
   onCleanup(() => {
     disposed = true;
@@ -180,13 +249,32 @@ export function createPersonalReads(
   });
 
   retryAedeReadOnRecovery(() => currentPage()?.error, refetch);
+  function refetchAfterWrite() {
+    serial++;
+    setPending(false);
+    return refetch();
+  }
   return {
     page: currentPage,
+    recoveryOffset() {
+      const answer = currentPage();
+      if (!answer?.data || answer.scope.offset === 0 || answer.scope.offset < answer.data.total)
+        return;
+      return Math.floor(Math.max(0, answer.data.total - 1) / 50) * 50;
+    },
     history: () =>
       !disposed && section() === "history" && same(resolved()?.scope, scope())
         ? resolved()!.rows
         : [],
     loading: () => !!scope() && pending() && !currentPage()?.data,
     refetch,
+    refetchAfterWrite,
+    refetchAfterHistoryReset() {
+      const active = scope();
+      if (!active || active.path !== "/api/me/v1/history") return;
+      setPage(undefined);
+      setResolved(undefined);
+      return refetchAfterWrite();
+    },
   };
 }

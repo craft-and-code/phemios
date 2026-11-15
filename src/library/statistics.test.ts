@@ -76,3 +76,27 @@ it("validates diagnostic totals instead of treating missing measurements as zero
     parseDiagnosis({ summary: { warning: 2 }, unverified_files: 4, pending_analyses: 5 }),
   ).toThrow();
 });
+
+it("refuses pages from two catalogue publications even when the scan date matches", async () => {
+  const read = vi.fn(async (offset: number) => {
+    const first = sample();
+    return {
+      ...first,
+      catalog_revision: offset === 0 ? "6" : "7",
+      ...(offset === 0
+        ? {}
+        : {
+            by_codec: page([], 1, 50),
+            by_quality: page([], 0, 50),
+            by_sample_rate: page([], 0, 50),
+            by_decade: page([], 0, 50),
+            by_country: page([], 0, 50),
+            roles: page([], 0, 50),
+            top: { artists: page([first.top.artists.items[0]], 51, 50), writers: page([], 0, 50) },
+          }),
+    };
+  });
+  const reader = statisticsReader(read);
+  await reader(0);
+  await expect(reader(50)).rejects.toThrow(/catalogue a changé/);
+});

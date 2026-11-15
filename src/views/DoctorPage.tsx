@@ -15,7 +15,7 @@ import { RefreshButton } from "../components/RefreshButton";
 import { AccountNotice } from "../components/AccountNotice";
 import { EmptyState } from "../components/EmptyState";
 import { t } from "../i18n";
-import { createSignal, For, Show } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
@@ -36,16 +36,18 @@ export function DoctorPage(props: { report: DoctorReport | undefined }) {
   const library = useLibrary(),
     [severity, setSeverity] = useViewSession().control("doctorSeverity"),
     [offset, setOffset] = createSignal(0);
+  const scope = createMemo(() => {
+    const session = library.session();
+    const source = library.source();
+    return props.report === "health" && session && library.parental.available(source)
+      ? { session, source, policy: library.parental.viewScope() }
+      : false;
+  });
   const report = createDiagnosticRead(
-    () =>
-      props.report === "health" && library.session()
-        ? {
-            session: library.session()!,
-            source: library.source(),
-            severity: severity(),
-            offset: offset(),
-          }
-        : false,
+    () => {
+      const current = scope();
+      return current && { ...current, severity: severity(), offset: offset() };
+    },
     async (key) =>
       parseDoctor(
         await requestAede(
@@ -62,7 +64,17 @@ export function DoctorPage(props: { report: DoctorReport | undefined }) {
         ),
         key.offset,
       ),
+    { retainOnError: true },
   );
+  createEffect(() => {
+    scope();
+    setOffset(0);
+  });
+  createEffect(() => {
+    const current = report.current();
+    if (current?.offset && current.offset >= current.total)
+      setOffset(Math.floor(Math.max(0, current.total - 1) / 50) * 50);
+  });
   return (
     <section
       class="page result-page doctor-page"
@@ -108,10 +120,12 @@ export function DoctorPage(props: { report: DoctorReport | undefined }) {
         <Show when={library.session()}>
           <DoctorSeverityToolbar
             severity={severity()}
-            onSeverity={(value) => {
-              setOffset(0);
-              setSeverity(value);
-            }}
+            onSeverity={(value) =>
+              batch(() => {
+                setOffset(0);
+                setSeverity(value);
+              })
+            }
             refresh={
               <RefreshButton
                 identity={library.session()}

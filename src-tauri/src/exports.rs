@@ -1,9 +1,13 @@
 //! Bounded statistics and interface-preference files through native dialogs only.
-use crate::aede::{blocking, bridge};
+use crate::aede::{Aede, blocking, bridge, client, source};
+use phemios_core::network::Client;
 use std::{
     io::Write,
     path::Path,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
@@ -12,6 +16,9 @@ pub(crate) async fn statistics_export(
     version: u32,
     app: AppHandle,
     document: String,
+    source: Option<String>,
+    session: Option<String>,
+    state: tauri::State<'_, Aede>,
 ) -> Result<Option<String>, String> {
     bridge(version)?;
     if document.len() > 4 * 1024 * 1024
@@ -20,6 +27,9 @@ pub(crate) async fn statistics_export(
     {
         return Err("CSV invalide ou trop volumineux.".into());
     }
+    let admission = session
+        .map(|ticket| DocumentOwner::capture(&state, source.as_deref(), ticket))
+        .transpose()?;
     blocking(move || {
         let Some(file) = app
             .dialog()
@@ -31,7 +41,7 @@ pub(crate) async fn statistics_export(
             return Ok(None);
         };
         let path = file.into_path().map_err(|_| "Destination CSV invalide.")?;
-        write_document(&path, &document)?;
+        publish_document(admission, &path, &document)?;
         Ok(Some(path.to_string_lossy().into_owned()))
     })
     .await
@@ -168,17 +178,8 @@ pub(crate) async fn preferences_export(
     bridge(version)?;
     let private = validate_preferences(&document)?;
     let admission = if private {
-        let origin = crate::aede::source(Some(
-            source
-                .as_deref()
-                .ok_or("Session remplacée ou déconnectée. Reconnectez-vous.")?,
-        ))?;
         let ticket = session.ok_or("Session remplacée ou déconnectée. Reconnectez-vous.")?;
-        let client = crate::aede::client(state.owner(origin))?;
-        let held = state.owner(origin).session.clone();
-        let generation = state.owner(origin).generation.clone();
-        crate::sessions::with_current(&held, &generation, &ticket, &client, || Ok(()))?;
-        Some((held, generation, ticket, client))
+        Some(DocumentOwner::capture(&state, source.as_deref(), ticket)?)
     } else {
         None
     };
@@ -195,26 +196,50 @@ pub(crate) async fn preferences_export(
         let path = file
             .into_path()
             .map_err(|_| "Destination des préférences invalide.")?;
-        if let Some((held, generation, ticket, client)) = admission {
-            write_private_preferences(&path, &document, &held, &generation, &ticket, &client)?;
-        } else {
-            write_document(&path, &document)?;
-        }
+        publish_document(admission, &path, &document)?;
         Ok(Some(path.to_string_lossy().into_owned()))
     })
     .await
 }
 
-// A chosen file cannot be published by a replaced same-account login or source generation.
-fn write_private_preferences(
+// A native save dialog can stay open across a same-account login or source generation change.
+struct DocumentOwner {
+    session: Arc<Mutex<Option<Client>>>,
+    generation: Arc<AtomicU64>,
+    ticket: String,
+    client: Client,
+}
+
+impl DocumentOwner {
+    fn capture(state: &Aede, origin: Option<&str>, ticket: String) -> Result<Self, String> {
+        let origin = origin.ok_or("Session remplacée ou déconnectée. Reconnectez-vous.")?;
+        let owner = state.owner(source(Some(origin))?);
+        let client = client(owner)?;
+        crate::sessions::with_current(&owner.session, &owner.generation, &ticket, &client, || {
+            Ok(())
+        })?;
+        Ok(Self {
+            session: owner.session.clone(),
+            generation: owner.generation.clone(),
+            ticket,
+            client,
+        })
+    }
+}
+
+fn publish_document(
+    owner: Option<DocumentOwner>,
     path: &Path,
     document: &str,
-    held: &std::sync::Mutex<Option<phemios_core::network::Client>>,
-    generation: &AtomicU64,
-    ticket: &str,
-    client: &phemios_core::network::Client,
 ) -> Result<(), String> {
-    crate::sessions::with_current(held, generation, ticket, client, || {
-        write_document(path, document)
-    })
+    match owner {
+        Some(owner) => crate::sessions::with_current(
+            &owner.session,
+            &owner.generation,
+            &owner.ticket,
+            &owner.client,
+            || write_document(path, document),
+        ),
+        None => write_document(path, document),
+    }
 }

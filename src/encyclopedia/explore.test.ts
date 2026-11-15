@@ -132,12 +132,12 @@ it("switches the selected article via its language link, keeps reading and reuse
   const state = createWikipediaExplorer(api, () => language, storageFixture());
   await state.open(article);
   language = "en";
-  await state.changeEdition("unrelated search");
+  await state.changeEdition();
   expect(api.translate).toHaveBeenCalledExactlyOnceWith("fr", 42, "en");
   expect(api.search).not.toHaveBeenCalled();
   expect(state.article()).toEqual(english);
   language = "fr";
-  await state.changeEdition("");
+  await state.changeEdition();
   expect(state.article()).toEqual(article);
   expect(api.translate).toHaveBeenCalledOnce();
 });
@@ -153,11 +153,11 @@ it("keeps the original readable when its counterpart is absent, invalid or arriv
   await state.open(article);
   language = "en";
   api.translate.mockRejectedValueOnce(Error("No counterpart"));
-  expect(await state.changeEdition("")).toBe(false);
+  expect(await state.changeEdition()).toBe(false);
   expect(state.article()).toEqual(article);
   expect(state.error()).toContain("No counterpart");
   api.translate.mockResolvedValueOnce(article);
-  expect(await state.changeEdition("")).toBe(false);
+  expect(await state.changeEdition()).toBe(false);
   expect(state.article()).toEqual(article);
   api.translate.mockImplementationOnce(
     () =>
@@ -165,7 +165,7 @@ it("keeps the original readable when its counterpart is absent, invalid or arriv
         complete = resolve;
       }),
   );
-  const pending = state.changeEdition("");
+  const pending = state.changeEdition();
   expect(state.busy()).toBe("article");
   expect(state.article()).toEqual(article);
   state.back();
@@ -186,11 +186,11 @@ it("reruns an existing query in the selected edition, but does not search from a
   };
   const state = createWikipediaExplorer(api, () => language, storageFixture());
   language = "en";
-  await state.changeEdition("Music");
+  await state.changeEdition();
   expect(api.search).not.toHaveBeenCalled();
   await state.search("Music");
   language = "fr";
-  await state.changeEdition("Music");
+  await state.changeEdition();
   expect(api.search).toHaveBeenLastCalledWith("fr", "Music");
   expect(state.hits()[0]?.pageId).toBe(42);
 });
@@ -301,4 +301,27 @@ it("cancels a refresh without dropping the displayed article or accepting a late
   finish({ ...article, text: "Late changed text" });
   await refresh;
   expect(state.article()).toEqual(article);
+});
+
+it("returns to the original results when an article has no translated edition", async () => {
+  let language: "fr" | "en" = "fr";
+  const hit = { pageId: article.pageId, title: article.title };
+  const api = {
+    search: vi.fn(async () => ({ language, rows: [hit] })),
+    read: vi.fn(async () => article),
+    translate: vi.fn(async () => {
+      throw Error("No counterpart");
+    }),
+  };
+  const state = createWikipediaExplorer(api, () => language, storageFixture());
+  await state.search("music");
+  await state.open(hit);
+  language = "en";
+  expect(await state.changeEdition()).toBe(false);
+  language = "fr";
+  await state.changeEdition();
+  state.back();
+  expect(state.searched()).toBe(true);
+  expect(state.hits()).toEqual([hit]);
+  expect(api.search).toHaveBeenCalledOnce();
 });

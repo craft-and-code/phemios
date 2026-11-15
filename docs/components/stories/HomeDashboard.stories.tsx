@@ -3,7 +3,6 @@ import { createSignal } from "solid-js";
 import { createJSXDecorator, type Meta, type StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within, fireEvent, waitFor } from "storybook/test";
 import { HomeDashboardView } from "../../../src/components/HomeDashboardView";
-import { Icon } from "../../../src/components/Icon";
 import { homeData, homeLayout } from "../fixtures/home-dashboard";
 import type { PlaybackAlarm } from "../../../src/library/alarm-model";
 const meta = {
@@ -536,14 +535,6 @@ export const ListenLaterControls: Story = {
   ),
 
   args: {
-    artwork: (item) =>
-      item.kind === "album" ? (
-        <div class="artwork real-art">
-          <span class="cover-fallback">
-            <Icon name="disc" />
-          </span>
-        </div>
-      ) : undefined,
     data: {
       ...homeData,
       listenLater: {
@@ -562,6 +553,12 @@ export const ListenLaterControls: Story = {
     const list = canvasElement.querySelector<HTMLElement>(".home-listen-later .home-media-list")!;
     expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
     const bounds = list.getBoundingClientRect();
+    const heading = list
+      .closest(".home-listen-later")!
+      .querySelector(".home-listen-later-heading")!;
+    const clear = within(heading as HTMLElement).getByRole("button", { name: "Vider la liste" });
+    expect(list.children[1]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(bounds.bottom);
+    expect(bounds.top - clear.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(8);
     for (const button of list.querySelectorAll<HTMLButtonElement>(
       ".home-media-play,.home-media-remove",
     )) {
@@ -572,6 +569,16 @@ export const ListenLaterControls: Story = {
       expect(Math.abs(b.x + b.width / 2 - s.x - s.width / 2)).toBeLessThan(0.1);
       expect(Math.abs(b.y + b.height / 2 - s.y - s.height / 2)).toBeLessThan(0.1);
       expect(bounds.right - b.right).toBeGreaterThanOrEqual(14);
+    }
+    const section = list.closest(".home-listen-later")!;
+    const titleIcon = section.querySelector("h3 svg")!;
+    for (const art of list.querySelectorAll(".home-media-art")) {
+      const glyph = art.querySelector("svg")!;
+      const a = art.getBoundingClientRect(),
+        g = glyph.getBoundingClientRect();
+      expect(glyph.getAttribute("class")).toBe(titleIcon.getAttribute("class"));
+      expect(Math.abs(a.x + a.width / 2 - g.x - g.width / 2)).toBeLessThan(1);
+      expect(Math.abs(a.y + a.height / 2 - g.y - g.height / 2)).toBeLessThan(1);
     }
     canvasElement.dataset.homeDashboardChecked = "passed";
   },
@@ -620,6 +627,69 @@ export const ListenLaterRemoval: Story = {
     expect(canvas.queryByRole("button", { name: "Seconde piste" })).toBeNull();
     expect(canvas.getByLabelText("List action")).toHaveTextContent("remove:track:second");
     canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+
+export const ListenLaterClear: Story = {
+  render: (args) => {
+    const [items, setItems] = createSignal([
+      { id: "release:first", title: "Premier album", kind: "album" as const },
+      { id: "track:second", title: "Seconde piste", kind: "track" as const },
+    ]);
+    let attempts = 0;
+    return (
+      <HomeDashboardView
+        {...args}
+        data={{ ...args.data, listenLater: { status: "ready", value: items() } }}
+        onListenLaterClear={async () => {
+          attempts++;
+          if (attempts === 1) throw Error("Refus simulé");
+          setItems([]);
+          return true;
+        }}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const panel = canvas.getByRole("region", { name: "À écouter plus tard" });
+    const widget = within(panel);
+    const title = widget.getByRole("heading", { name: "À écouter plus tard" });
+    const clear = widget.getByRole("button", { name: "Vider la liste" });
+    expect(clear).toHaveTextContent("Vider la liste");
+    const a = title.getBoundingClientRect();
+    const b = clear.getBoundingClientRect();
+    expect(b.left).toBeGreaterThanOrEqual(a.right);
+    expect(b.y + b.height / 2).toBeCloseTo(a.y + a.height / 2, 0);
+    const portal = within(document.body);
+    const open = async () => {
+      await userEvent.click(clear);
+      return within(
+        portal.getByRole("alertdialog", { name: "Vider la liste À écouter plus tard" }),
+      );
+    };
+
+    let modal = await open();
+    const cancel = modal.getByRole("button", { name: "Annuler" });
+    expect(cancel).toHaveFocus();
+    await userEvent.click(cancel);
+    expect(clear).toHaveFocus();
+    expect(widget.getByRole("button", { name: "Premier album" })).toBeVisible();
+    expect(widget.getByRole("button", { name: "Seconde piste" })).toBeVisible();
+
+    modal = await open();
+    await userEvent.click(modal.getByRole("button", { name: "Tout retirer" }));
+    await waitFor(() => expect(modal.getByRole("alert")).toHaveTextContent("Refus simulé"));
+    expect(widget.getByRole("button", { name: "Premier album", hidden: true })).toBeInTheDocument();
+    await userEvent.click(modal.getByRole("button", { name: "Tout retirer" }));
+    await waitFor(() => {
+      expect(portal.queryByRole("alertdialog")).not.toBeInTheDocument();
+      expect(clear).toBeDisabled();
+      expect(title).toHaveFocus();
+    });
+    expect(widget.queryByRole("button", { name: "Premier album" })).not.toBeInTheDocument();
+    expect(widget.queryByRole("button", { name: "Seconde piste" })).not.toBeInTheDocument();
+    canvasElement.dataset.listenLaterClearChecked = "passed";
   },
 };
 
@@ -1149,7 +1219,7 @@ export const ListenLaterLoading: Story = {
   play: ({ canvasElement }) => {
     const panel = canvasElement.querySelector(".home-listen-later")!;
     const bounds = panel.getBoundingClientRect(),
-      heading = panel.querySelector("h3")!.getBoundingClientRect();
+      heading = panel.querySelector(".home-listen-later-heading")!.getBoundingClientRect();
     const spinner = panel.querySelector(".spinner")!.getBoundingClientRect();
     const bottom =
       bounds.bottom -
@@ -1175,8 +1245,67 @@ export const ListenLaterLoadingNarrow: Story = {
   ],
 };
 
+export const ClockHeaderSpacing: Story = {
+  args: {
+    sleepTimer: {
+      phase: "idle",
+      remainingMs: 0,
+      error: "",
+      onStart: () => true,
+      onCancel: () => {},
+    },
+    clockNow: new Date(2026, 10, 11, 12).getTime(),
+    holidayCountry: "FR",
+  },
+  play: async ({ canvasElement }) => {
+    const clock = canvasElement.querySelector('[data-home-widget="clock"]')!;
+    const controls = within(clock as HTMLElement);
+    const alarm = controls.getByRole("button", { name: "Ajouter un réveil" });
+    const sleep = controls.getByRole("button", { name: "Minuterie de veille" });
+    const card = clock.getBoundingClientRect(),
+      a = alarm.getBoundingClientRect(),
+      b = sleep.getBoundingClientRect();
+    const gap = b.left - a.right;
+    const border = Number.parseFloat(getComputedStyle(clock).borderTopWidth);
+    await waitFor(() => {
+      const marker = clock.querySelector<HTMLElement>(
+        'time[aria-current="date"] .home-calendar-holiday',
+      );
+      expect(marker).toBeVisible();
+      expect(getComputedStyle(marker!).boxShadow).toContain("inset");
+      expect(marker!.getBoundingClientRect().width).toBe(4);
+    });
+    expect(gap).toBeGreaterThan(0);
+    expect(a.top).toBeCloseTo(b.top);
+    expect(b.top - card.top - border).toBeCloseTo(gap);
+    expect(card.right - b.right - border).toBeCloseTo(gap);
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Personnaliser" }));
+    const grip = controls.getByRole("button", { name: "Déplacer Horloge" });
+    const visibility = controls.getByRole("button", { name: "Masquer Horloge" });
+    expect(grip.getBoundingClientRect().left).toBeGreaterThan(
+      visibility.getBoundingClientRect().left,
+    );
+    expect(card.right - grip.getBoundingClientRect().right - border).toBeCloseTo(gap);
+    canvasElement.dataset.clockSpacingChecked = "passed";
+  },
+};
+
 export const PublicHolidays: Story = {
   args: { clockNow: new Date(2026, 10, 11, 12).getTime(), holidayCountry: "FR" },
+  render: (args) => {
+    const [country, setCountry] = createSignal(args.holidayCountry ?? "");
+    return (
+      <>
+        <button type="button" onClick={() => setCountry("")}>
+          Retirer le pays du calendrier
+        </button>
+        <button type="button" onClick={() => setCountry("FR")}>
+          Choisir la France
+        </button>
+        <HomeDashboardView {...args} holidayCountry={country()} />
+      </>
+    );
+  },
   play: async ({ canvasElement }) => {
     const calendar = within(within(canvasElement).getByRole("region", { name: "Calendrier" }));
     const holiday = (day: string) => canvasElement.querySelector(`time[datetime="${day}"][title]`);
@@ -1187,6 +1316,14 @@ export const PublicHolidays: Story = {
     const marker = current.querySelector(".home-calendar-holiday")!;
     const date = current.getBoundingClientRect(),
       dot = marker.getBoundingClientRect();
+    const weekday = current
+      .parentElement!.querySelectorAll(".home-calendar-weekday")[2]!
+      .getBoundingClientRect();
+    const adjacent = current.nextElementSibling!.getBoundingClientRect();
+    expect(date.width).toBeCloseTo(date.height);
+    expect(adjacent.width).toBeCloseTo(date.width);
+    expect(adjacent.height).toBeCloseTo(date.height);
+    expect(date.left + date.width / 2).toBeCloseTo(weekday.left + weekday.width / 2, 1);
     await expect(dot.width).toBeGreaterThan(0);
     await expect(dot.bottom).toBeLessThanOrEqual(date.bottom);
     await expect(dot.top).toBeGreaterThanOrEqual(date.top);
@@ -1194,6 +1331,15 @@ export const PublicHolidays: Story = {
     await waitFor(() => expect(holiday("2026-12-25")).toHaveAttribute("title", "Noël"));
     await userEvent.click(calendar.getByRole("button", { name: "Aujourd’hui" }));
     await waitFor(() => expect(holiday("2026-11-11")).not.toBeNull());
+    const controls = within(canvasElement);
+    await userEvent.click(controls.getByRole("button", { name: "Retirer le pays du calendrier" }));
+    expect(holiday("2026-11-11")).toBeNull();
+    expect(calendar.getByRole("link", { name: "Pays du calendrier" })).toHaveAttribute(
+      "href",
+      "#/settings/language",
+    );
+    await userEvent.click(controls.getByRole("button", { name: "Choisir la France" }));
+    await waitFor(() => expect(holiday("2026-11-11")).toHaveAttribute("title", "Armistice 1918"));
     canvasElement.dataset.holidayChecked = "passed";
   },
 };

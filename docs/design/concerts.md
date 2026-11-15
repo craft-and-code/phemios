@@ -1,12 +1,12 @@
 # Concert discovery
 
-Concerts displays JamBase v3 event dates directly in Phémios, independently of Aède authentication. Aède supplies canonical principal album artists; duplicate names across connected origins share a lookup. Event data remains attributed external claims. Navigation reads only cached results and local key/budget status, never JamBase.
+Concerts displays JamBase v3 event dates directly in Phémios, independently of Aède authentication. Aède supplies canonical principal album artists; duplicate names across connected origins share a lookup. Event data remains attributed external claims. Navigation reads only cached results and local key/budget status, never JamBase. Opening the view without either a configured key or retained dates skips on-demand artist enumeration.
 
 ## Credentials and explicit requests
 
 Settings → External sources retains the user's JamBase API key in the device-private native `desktop.json`. It is excluded from browser preferences, account synchronization, portable backups and Aède overrides. IPC returns only presence and a validated budget summary. Configuration mutations acquire the shared budget lease before publication: an occupied or unreadable journal refuses the operation without silently changing the key. Saving/removing the new provider key also removes the retired provider credential; the former provider has no active client, form, credit or search handoff. Its disposable event cache is not reinterpreted as JamBase data.
 
-Only an explicit concert search sends requests. Native HTTP permits the fixed `https://api.data.jambase.com/v3/quota` and `/events` endpoints, Bearer authorization in a header, no redirects/proxy, public resolved addresses, a 15-second timeout and two-MiB ceiling per response. Requests are sequential and spaced by at least one second. There is no automatic retry. A cancellation stops subsequent pages/artists; an in-flight quota/event pair can finish (up to two bounded requests), without updating a closed view.
+Only an explicit concert search sends requests. Native HTTP permits the fixed `https://api.data.jambase.com/v3/quota` and `/events` endpoints, Bearer authorization in a header, no redirects/proxy, public resolved addresses, a 15-second timeout and two-MiB ceiling per response. Requests are sequential and spaced by at least one second. There is no automatic retry. Cancellation and changes to the account, library publication or parental visibility stop subsequent pages and artists. An in-flight quota/event pair can finish (up to two bounded requests), without publishing results for the retired selection.
 
 ## Free-tier ceiling
 

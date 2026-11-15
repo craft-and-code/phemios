@@ -291,22 +291,30 @@ impl Engine {
         self.stop_process();
         saved
     }
-    /// Register folders picked by the native dialog; scanning remains an explicit action.
-    pub fn add_roots(&self, paths: &[PathBuf]) -> Result<(), String> {
+    /// Register native-picked folders and report whether a scan is needed.
+    pub fn add_roots(&self, paths: &[PathBuf]) -> Result<bool, String> {
         let mut value = self.config()?;
         let roots = value["roots"].as_array_mut().ok_or("Dossiers invalides.")?;
+        let previous = roots.len();
         for path in paths {
             let path = path
                 .to_str()
                 .ok_or("Le chemin du dossier doit être UTF-8.")?;
-            if !Path::new(path).is_absolute() || path.len() > 4096 || roots.len() >= 64 {
+            if !Path::new(path).is_absolute() || path.len() > 4096 {
                 return Err("Dossier local invalide ou limite de 64 dossiers atteinte.".into());
             }
             if !roots.iter().any(|row| row["path"] == path) {
+                if roots.len() >= 64 {
+                    return Err("Dossier local invalide ou limite de 64 dossiers atteinte.".into());
+                }
                 roots.push(json!({"path":path,"mount":mounts::mount_for(Path::new(path))}));
             }
         }
-        self.save(&value)
+        let changed = roots.len() != previous;
+        if changed {
+            self.save(&value)?;
+        }
+        Ok(changed)
     }
     /// Build an explicit scan request, preserving known unmounted roots.
     pub fn scan_request(&self, full: bool, threads: u64) -> Result<Value, String> {

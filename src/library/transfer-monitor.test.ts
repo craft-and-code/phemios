@@ -253,3 +253,38 @@ it("never dispatches transfer commands after disposal or outside the native host
   await monitor.command(work);
   expect(work).not.toHaveBeenCalled();
 });
+
+it("confirms the current running lock after an older poll and a confirmed start overlap", async () => {
+  let finishOldPoll!: (value: TransferStatus) => void;
+  const read = vi
+    .fn<() => Promise<TransferStatus>>()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishOldPoll = resolve;
+        }),
+    )
+    .mockResolvedValueOnce({ phase: "copying", running: true });
+  const accepted = vi.fn();
+  const { monitor, dispose } = createRoot((dispose) => ({
+    monitor: createTransferMonitor(
+      () => "owner",
+      read,
+      () => true,
+      vi.fn(),
+    ),
+    dispose,
+  }));
+  try {
+    const old = monitor.poll();
+    const command = monitor.command(async () => undefined, accepted);
+    await Promise.resolve();
+    expect(accepted).toHaveBeenCalledOnce();
+    finishOldPoll({ phase: "idle", running: false });
+    await Promise.all([old, command]);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(monitor.status()).toEqual({ phase: "copying", running: true });
+  } finally {
+    dispose();
+  }
+});

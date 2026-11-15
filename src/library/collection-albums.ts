@@ -3,7 +3,9 @@ import { createDiagnosticRead } from "./diagnostic-read";
 import { requestAede } from "../platform/desktop";
 import { t } from "../i18n";
 import type { Album } from "./types";
-import type { AccountSession } from "./server";
+import type { AccountSession, Snapshot } from "./server";
+import { readCatalogueReferences } from "./catalogue-references";
+import { engineReference } from "./sources";
 import type { SourceId } from "./sources";
 export interface CollectionAlbumScope {
   name: string;
@@ -11,6 +13,7 @@ export interface CollectionAlbumScope {
   session: AccountSession;
   source: SourceId;
   albums: readonly Album[];
+  snapshot?: Snapshot | undefined;
   policy?: string;
 }
 /** Resolve only references admitted by the captured catalog; never substitute the whole library. */
@@ -24,7 +27,19 @@ export function createCollectionAlbums(
     window.addEventListener("phemios-collections-changed", changed);
     onCleanup(() => window.removeEventListener("phemios-collections-changed", changed));
   }
-  const current = createMemo(scope);
+  const current = createMemo(scope, undefined, {
+    equals: (left, right) =>
+      left === right ||
+      (!!left &&
+        !!right &&
+        left.id === right.id &&
+        left.name === right.name &&
+        left.source === right.source &&
+        left.session === right.session &&
+        left.policy === right.policy &&
+        left.snapshot === right.snapshot &&
+        (!!right.snapshot?.catalogueOnDemand || left.albums === right.albums)),
+  });
   const identity = createMemo(
     () => {
       const held = current();
@@ -47,7 +62,7 @@ export function createCollectionAlbums(
       const held = current();
       return held ? { ...held, version: version(), identity: identity() } : false;
     },
-    async (key) => {
+    async (key, admission) => {
       const response = await request<{ items: unknown }>(
         "/api/me/v1/collection/albums",
         key.id ? { id: key.id } : { name: key.name },
@@ -58,8 +73,16 @@ export function createCollectionAlbums(
       );
       if (!Array.isArray(response.items) || response.items.some((r) => typeof r !== "string"))
         throw new Error(t("Collection Aède invalide."));
-      const refs = new Set<string>(response.items),
-        albums = key.albums.filter((a) => refs.has(a.reference));
+      const refs = new Set<string>(response.items);
+      const albums = key.snapshot?.catalogueOnDemand
+        ? await readCatalogueReferences(
+            "albums",
+            { source: key.source, owner: key.session, snapshot: key.snapshot },
+            [...refs].map((ref) => engineReference(ref, key.source)),
+            admission.current,
+          )
+        : key.albums.filter((a) => refs.has(a.reference));
+      if (!admission.current()) return [];
       if (albums.length !== refs.size)
         throw new Error(t("La collection a changé : resynchronisez la bibliothèque."));
       return albums;

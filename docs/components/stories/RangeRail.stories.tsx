@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { RangeRail } from "../../../src/components/RangeRail";
@@ -248,5 +249,41 @@ export const SingleLetter: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "E : 12 albums" }));
     expect(canvasElement.querySelector("output")).toHaveTextContent(/^E$/);
     canvasElement.dataset.singleRangeChecked = "passed";
+  },
+};
+
+export const RefreshWhileDragging: Story = {
+  render: (args) => {
+    const [value, setValue] = createSignal(args.value);
+    const [bins, setBins] = createSignal(args.bins);
+    return (
+      <RangeRail
+        {...args}
+        value={value()}
+        bins={bins()}
+        onChange={(next) => {
+          setValue(next);
+          setBins([{ value: 2005, count: 3 }]);
+        }}
+      />
+    );
+  },
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const gesture = railPointer(canvasElement.querySelector(".range-rail")!);
+    const from = gesture.left + gesture.width / 3;
+    const to = gesture.left + gesture.width / 2;
+    const bin = canvas.getByRole("button", { name: "2000 : 8 albums" });
+    try {
+      gesture.press(bin, from, gesture.y);
+      gesture.move(to, gesture.y);
+      expect(bin).toHaveAccessibleName("2000 : 8 albums");
+      expect(canvas.getByRole("slider", { name: "Années : fin" })).toHaveValue("2005");
+      gesture.up(to, gesture.y);
+      expect(bin).toHaveAccessibleName("2000 : 0 albums");
+    } finally {
+      gesture.restore();
+    }
+    canvasElement.dataset.histogramDragChecked = "passed";
   },
 };

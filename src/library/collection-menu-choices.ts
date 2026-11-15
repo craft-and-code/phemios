@@ -7,6 +7,7 @@ import {
   type SavedCollection,
 } from "../navigation/collection-menu";
 import { t } from "../i18n";
+import { sourceCapabilities } from "./album-visibility";
 import type { AccountSession } from "./server";
 import type { SourceId } from "./sources";
 export interface CollectionMenuScope {
@@ -19,6 +20,8 @@ export async function readSavedCollections(
   session: AccountSession,
   current: () => boolean,
 ): Promise<SavedCollection[] | undefined> {
+  if (!current()) return;
+  const directory = (await sourceCapabilities(source, session)).includes("collection_directory_v1");
   const rows: SavedCollection[] = [],
     ids = new Set<string>(),
     seen = new Set<string>();
@@ -27,7 +30,7 @@ export async function readSavedCollections(
     if (!current()) return;
     const raw = await requestAede<unknown>(
       "/api/me/v1/collections",
-      { offset: String(offset), limit: "50" },
+      { offset: String(offset), limit: "50", ...(directory ? { directory: "true" } : {}) },
       "GET",
       null,
       source,
@@ -83,13 +86,17 @@ export async function readCollectionMenuChoices(
   return (await readSavedCollections(source, session, current))?.map((row) => row.name);
 }
 /** Explicit settings reads discard late answers after changing account, source or tab. */
-export function createCollectionMenuChoices(scope: () => CollectionMenuScope | false) {
-  const held = createMemo(scope);
+export function createCollectionMenuChoices(
+  scope: () => CollectionMenuScope | false,
+  needed: () => boolean,
+) {
+  const held = createMemo(() => needed() && scope());
   const [revision, setRevision] = createSignal(0);
   const readScope = createMemo(() => {
     const owner = held();
+    if (!owner) return false;
     revision();
-    return owner ? { ...owner } : false;
+    return { ...owner };
   });
   // A rename must retire an older in-flight listing instead of dropping its
   // invalidation while a read is pending. The owner identity remains stable.

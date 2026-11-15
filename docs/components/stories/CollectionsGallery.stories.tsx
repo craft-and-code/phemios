@@ -1,14 +1,19 @@
+import { DeleteCollectionView } from "../../../src/components/DeleteCollectionView";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal, For } from "solid-js";
 import { expect, within, userEvent } from "storybook/test";
 import { CollectionCardView } from "../../../src/components/CollectionCardView";
 import { CatalogActions } from "../../../src/components/CatalogActions";
 import { Icon } from "../../../src/components/Icon";
+import { CollectionCoverActionsView } from "../../../src/components/CollectionCoverActionsView";
+import { QueueAppendView } from "../../../src/components/QueueAppendView";
 import { CollectionTitle } from "../../../src/components/CollectionTitle";
+import { PersonalArtwork } from "../../../src/components/PersonalArtwork";
 import { t } from "../../../src/i18n";
 function Scene() {
   const [compact, setCompact] = createSignal(false),
-    [selected, setSelected] = createSignal("");
+    [selected, setSelected] = createSignal(""),
+    [action, setAction] = createSignal("");
   return (
     <div>
       <CatalogActions
@@ -19,43 +24,79 @@ function Scene() {
       />
       <div class="collection-cards" classList={{ "collection-cards-list": compact() }}>
         <For each={[1, 2, 3, 4]}>
-          {(count) => (
-            <CollectionCardView
-              name={`Collection ${count}`}
-              covers={Array.from({ length: count }, (_, n) => String(n))}
-              renderCover={(ref) => (
-                <div class="artwork">
-                  <span>Horizons {ref}</span>
-                </div>
-              )}
-              title={
-                <div class="collection-name">
-                  <CollectionTitle name={`Collection ${count}`}>
-                    <span class="collection-kind">{count % 2 ? "Intelligente" : "Manuelle"}</span>
-                  </CollectionTitle>
-                  <span class="collection-duration">12 albums · 94 pistes · 7 h 18</span>
-                  <div class="collection-name-actions">
-                    <button class="icon-button collection-edit" aria-label={`Modifier ${count}`}>
-                      <Icon name="edit" />
-                    </button>
-                    <button class="icon-button" aria-label={`Supprimer ${count}`}>
-                      <Icon name="trash" />
-                    </button>
-                    <button class="icon-button" aria-label={`Ajouter ${count}`}>
-                      <Icon name="plus" />
-                    </button>
-                    <button class="icon-button" aria-label={t("Lire {0}", `Collection ${count}`)}>
-                      <Icon name="play" />
-                    </button>
+          {(count) => {
+            const [favourite, setFavourite] = createSignal(false);
+            const [later, setLater] = createSignal(false);
+            return (
+              <CollectionCardView
+                name={`Collection ${count}`}
+                covers={Array.from({ length: count }, (_, n) => String(n))}
+                renderCover={(ref) => (
+                  <PersonalArtwork reference={ref} observe={() => {}}>
+                    <div class="artwork real-art">
+                      <img
+                        alt=""
+                        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect width='64' height='64' fill='%232c755f'/%3E%3C/svg%3E"
+                      />
+                    </div>
+                  </PersonalArtwork>
+                )}
+                coverActions={
+                  <CollectionCoverActionsView
+                    row={{
+                      name: `Collection ${count}`,
+                      favourite: favourite(),
+                      listen_later: later(),
+                    }}
+                    reference={String(count)}
+                    canMark
+                    canPlay
+                    onPlay={async () => {
+                      setAction(`play-${count}`);
+                    }}
+                    onFavourite={async (next) => {
+                      setFavourite(next);
+                    }}
+                    onListenLater={async () => {
+                      setLater(!later());
+                    }}
+                    append={(className) => (
+                      <QueueAppendView
+                        reference={String(count)}
+                        title={`Collection ${count}`}
+                        class={className}
+                        onAppend={async () => {
+                          setAction(`append-${count}`);
+                          return 1;
+                        }}
+                      />
+                    )}
+                  />
+                }
+                title={
+                  <div class="collection-name">
+                    <CollectionTitle name={`Collection ${count}`}>
+                      <span class="collection-kind">{count % 2 ? "Intelligente" : "Manuelle"}</span>
+                    </CollectionTitle>
+                    <span class="collection-duration">12 albums · 94 pistes · 7 h 18</span>
+                    <div class="collection-name-actions">
+                      <button class="icon-button" aria-label={`Supprimer ${count}`}>
+                        <Icon name="trash" />
+                      </button>
+                      <button class="icon-button collection-edit" aria-label={`Modifier ${count}`}>
+                        <Icon name="edit" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              }
-              onOpen={() => setSelected(String(count))}
-            />
-          )}
+                }
+                onOpen={() => setSelected(String(count))}
+              />
+            );
+          }}
         </For>
       </div>
       <output aria-label="Selected collection">{selected()}</output>
+      <output aria-label="Last action">{action()}</output>
     </div>
   );
 }
@@ -66,37 +107,93 @@ const meta = {
 } satisfies Meta<typeof Scene>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+function checkCovers(canvas: HTMLElement) {
+  for (const mosaic of canvas.querySelectorAll(".collection-mosaic")) {
+    const box = mosaic.getBoundingClientRect();
+    expect(Math.abs(box.width - box.height)).toBeLessThan(1);
+    for (const cover of mosaic.children) {
+      const rect = cover.getBoundingClientRect();
+      const image = cover.querySelector("img")!.getBoundingClientRect();
+      expect(image.height).toBeGreaterThan(0);
+      expect(Math.abs(image.height - rect.height)).toBeLessThan(1);
+      expect(Math.abs(image.width - rect.width)).toBeLessThan(1);
+      expect(rect.right).toBeLessThanOrEqual(box.right + 1);
+      expect(rect.bottom).toBeLessThanOrEqual(box.bottom + 1);
+    }
+  }
+}
 export const Switching: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     expect(canvasElement.querySelectorAll(".collection-card")).toHaveLength(4);
-    for (const mosaic of canvasElement.querySelectorAll(".collection-mosaic")) {
+    checkCovers(canvasElement);
+    for (const card of canvasElement.querySelectorAll(".collection-card")) {
+      const buttons = Array.from(card.querySelectorAll(".collection-name-actions button"));
+      const [trash, edit] = buttons.map((button) => button.getBoundingClientRect());
+      expect(buttons).toHaveLength(2);
+      expect(buttons[0]).toHaveAccessibleName(/^Supprimer /);
+      expect(buttons[1]).toHaveAccessibleName(/^Modifier /);
+      expect(Math.abs(trash!.height - edit!.height)).toBeLessThan(1);
+      expect(Math.abs(trash!.top - edit!.top)).toBeLessThan(1);
+      expect(edit!.left).toBeGreaterThan(trash!.right);
+      expect(trash!.left).toBeGreaterThanOrEqual(
+        card.querySelector(".collection-title")!.getBoundingClientRect().right,
+      );
+    }
+    const mosaic = c.getByRole("button", { name: "Voir les albums de Collection 1" });
+    const first = within(mosaic.parentElement!);
+    const play = first.getByRole("button", { name: "Lire Collection 1" });
+    const append = first.getByRole("button", { name: "Ajouter Collection 1 à la suite" });
+    const later = first.getByRole("button", { name: "Ajouter Collection 1 à À écouter plus tard" });
+    const favourite = first.getByRole("button", { name: "Ajouter Collection 1 aux favoris" });
+    const checkCorners = () => {
       const box = mosaic.getBoundingClientRect();
-      expect(Math.abs(box.width - box.height)).toBeLessThan(1);
-      for (const cover of mosaic.children) {
-        const rect = cover.getBoundingClientRect();
-        expect(rect.right).toBeLessThanOrEqual(box.right + 1);
-        expect(rect.bottom).toBeLessThanOrEqual(box.bottom + 1);
-      }
+      const a = play.getBoundingClientRect(),
+        b = append.getBoundingClientRect();
+      const c = later.getBoundingClientRect(),
+        d = favourite.getBoundingClientRect();
+      for (const gap of [
+        box.right - a.right,
+        box.right - b.right,
+        c.left - box.left,
+        d.left - box.left,
+        a.top - box.top,
+        c.top - box.top,
+        box.bottom - b.bottom,
+        box.bottom - d.bottom,
+      ])
+        expect(Math.abs(gap - 8)).toBeLessThan(1);
+      expect(c.right).toBeLessThan(a.left);
+      expect(d.right).toBeLessThan(b.left);
+      expect(a.width).toBeCloseTo(b.width, 0);
+      expect(a.width).toBeCloseTo(c.width, 0);
+      expect(a.width).toBeCloseTo(d.width, 0);
+    };
+    checkCorners();
+    if (matchMedia("(hover: hover)").matches) {
+      expect(getComputedStyle(play).opacity).toBe("0");
+      expect(getComputedStyle(play).pointerEvents).toBe("none");
+    } else {
+      expect(getComputedStyle(play).opacity).toBe("1");
     }
-    for (const actions of canvasElement.querySelectorAll(".collection-name-actions")) {
-      const boxes = [...actions.querySelectorAll("button")].map((el) => el.getBoundingClientRect());
-      expect(boxes).toHaveLength(4);
-      for (const box of boxes) {
-        expect(Math.abs(box.width - boxes[0]!.width)).toBeLessThan(1);
-        expect(Math.abs(box.height - boxes[0]!.height)).toBeLessThan(1);
-        expect(Math.abs(box.top - boxes[0]!.top)).toBeLessThan(1);
-      }
-    }
-    for (const actions of canvasElement.querySelectorAll(".collection-name-actions")) {
-      const edit = actions.querySelector(".collection-edit")!.getBoundingClientRect();
-      expect(Math.abs(edit.left - actions.getBoundingClientRect().left)).toBeLessThan(1);
-    }
+    play.focus();
+    expect(getComputedStyle(play).opacity).toBe("1");
+    await userEvent.keyboard("{Enter}");
+    expect(c.getByLabelText("Last action")).toHaveTextContent("play-1");
+    await userEvent.click(append);
+    expect(c.getByLabelText("Last action")).toHaveTextContent("append-1");
+    await userEvent.click(later);
+    await userEvent.click(favourite);
+    expect(later).toHaveAttribute("aria-pressed", "true");
+    expect(favourite).toHaveAttribute("aria-pressed", "true");
+    expect(c.getByLabelText("Selected collection")).toHaveTextContent("");
     await userEvent.click(c.getByRole("button", { name: t("Liste compacte") }));
     expect(c.getByRole("button", { name: t("Liste compacte") })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
+    checkCovers(canvasElement);
+    checkCorners();
     for (const actions of canvasElement.querySelectorAll(".collection-name-actions")) {
       const boxes = [...actions.querySelectorAll("button")].map((el) => el.getBoundingClientRect());
       for (const box of boxes) expect(Math.abs(box.top - boxes[0]!.top)).toBeLessThan(1);
@@ -128,4 +225,67 @@ export const Narrow: Story = {
       </div>
     ),
   ],
+};
+
+export const DeleteConfirmation: Story = {
+  render: () => {
+    const [open, setOpen] = createSignal(false);
+    const [deleted, setDeleted] = createSignal(false);
+    return (
+      <div class="collection-cards" style={{ width: "320px", "max-width": "100%" }}>
+        <CollectionCardView
+          name="Collection à supprimer"
+          covers={[]}
+          renderCover={() => undefined}
+          onOpen={() => {}}
+          title={
+            <div class="collection-name">
+              <CollectionTitle name="Collection à supprimer" />
+              <span class="collection-duration">2 titres</span>
+              <div class="collection-name-actions">
+                <DeleteCollectionView
+                  name="Collection à supprimer"
+                  confirming={open()}
+                  onOpen={() => setOpen(true)}
+                  onCancel={() => setOpen(false)}
+                  onConfirm={() => {
+                    setDeleted(true);
+                    setOpen(false);
+                  }}
+                />
+                <button type="button" class="icon-button" aria-label="Modifier">
+                  <Icon name="edit" />
+                </button>
+              </div>
+            </div>
+          }
+        />
+        <output aria-label="Suppression">{deleted() ? "Confirmée" : "En attente"}</output>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(document.body);
+    const trigger = canvas.getByRole("button", {
+      name: "Supprimer la collection Collection à supprimer",
+    });
+    const frame = () =>
+      canvasElement.querySelector(".collection-card")!.getBoundingClientRect().toJSON();
+    const before = frame();
+    await userEvent.click(trigger);
+    const dialog = page.getByRole("alertdialog");
+    expect(dialog.matches(":modal")).toBe(true);
+    expect(within(dialog).getByRole("button", { name: "Annuler" })).toHaveFocus();
+    expect(frame()).toEqual(before);
+    expect(canvas.getByLabelText("Suppression")).toHaveTextContent("En attente");
+    dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+    expect(page.queryByRole("alertdialog")).toBeNull();
+    expect(trigger).toHaveFocus();
+    await userEvent.click(trigger);
+    await userEvent.click(page.getByRole("button", { name: "Supprimer" }));
+    expect(canvas.getByLabelText("Suppression")).toHaveTextContent("Confirmée");
+    expect(frame()).toEqual(before);
+    canvasElement.dataset.collectionDeleteChecked = "passed";
+  },
 };

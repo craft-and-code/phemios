@@ -2,6 +2,8 @@ import { HolidaySettings } from "../../../src/components/HolidaySettings";
 import { createSignal, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within, waitFor } from "storybook/test";
+import { QueueAddView } from "../../../src/components/QueueAddView";
+import { AlarmQueuePicker } from "../../../src/components/AlarmQueuePicker";
 import { AlarmDialog } from "../../../src/components/home-dashboard/AlarmDialog";
 import { AlarmScheduleStatus } from "../../../src/components/home-dashboard/AlarmScheduleStatus";
 import { AlarmList } from "../../../src/components/home-dashboard/AlarmList";
@@ -522,5 +524,112 @@ export const Edit: Story = {
     expect(close.matches(":focus-visible")).toBe(true);
     expect(getComputedStyle(panel).outlineStyle).toBe("none");
     canvasElement.dataset.alarmChecked = "passed";
+  },
+};
+
+export const QueueSnapshot: Story = {
+  render: (args) => {
+    const [created, setCreated] = createSignal("");
+    const rows = ["B", "A", "B"].map((title) => ({
+      reference: `track:${title}`,
+      title,
+      album: null,
+      artist: "Fictional",
+      number: 1,
+      albumTotal: 1,
+    }));
+    return (
+      <>
+        <AlarmDialog
+          {...args}
+          picker={(select) => (
+            <AlarmQueuePicker queue={rows} source="server" disabled={false} onSelect={select} />
+          )}
+          onSave={async (_at, item) => {
+            setCreated(item.alarmQueue?.join(", ") ?? "");
+            return true;
+          }}
+        />
+        <output aria-label="Liste enregistrée">{created()}</output>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = within(await within(document.body).findByRole("dialog"));
+    expect(
+      dialog.getAllByRole("listitem").map((item) => item.querySelector("strong")?.textContent),
+    ).toEqual(["B", "A", "B"]);
+    await userEvent.click(dialog.getByRole("button", { name: "Utiliser la liste de lecture" }));
+    setDateTime(dialog);
+    await userEvent.click(dialog.getByRole("button", { name: "Programmer le réveil" }));
+    await waitFor(() =>
+      expect(within(canvasElement).getByLabelText("Liste enregistrée")).toHaveTextContent(
+        "track:B, track:A, track:B",
+      ),
+    );
+    canvasElement.dataset.alarmQueueChecked = "passed";
+  },
+};
+
+export const CategoryScrollClearance: Story = {
+  render: (args) => {
+    const [queue, setQueue] = createSignal(false);
+    return (
+      <AlarmDialog
+        {...args}
+        picker={() => (
+          <div style={{ width: "min(245px, 100%)" }}>
+            <QueueAddView
+              category="all"
+              query=""
+              rows={[]}
+              loading={false}
+              pending=""
+              added=""
+              error=""
+              more={false}
+              offset={0}
+              origins={false}
+              image={() => undefined}
+              disabled={() => ""}
+              onQuery={() => {}}
+              onCategory={() => setQueue(false)}
+              onAdd={() => {}}
+              onOffset={() => {}}
+              onRefresh={() => {}}
+              onCancel={() => {}}
+              onRadios={() => {}}
+              extraCategory={{
+                label: "Liste de lecture",
+                selected: queue(),
+                onSelect: () => setQueue(true),
+                content: <p>File du réveil</p>,
+              }}
+            />
+          </div>
+        )}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await within(document.body).findByRole("dialog");
+    const strip = dialog.querySelector<HTMLElement>(".queue-add-categories")!;
+    const indicator = strip.querySelector<HTMLElement>(".queue-category-indicator")!;
+    const contentBottom = () => strip.getBoundingClientRect().top + strip.clientHeight;
+    expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth);
+    expect(contentBottom() - indicator.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(7);
+    const radio = within(strip).getByRole("button", { name: "Liste de lecture" });
+    await userEvent.click(radio);
+    await waitFor(() => expect(radio).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => {
+      expect(strip.scrollLeft).toBeGreaterThan(0);
+      const viewport = strip.getBoundingClientRect();
+      const selected = radio.getBoundingClientRect();
+      const line = indicator.getBoundingClientRect();
+      expect(selected.right).toBeLessThanOrEqual(viewport.right + 1);
+      expect(Math.abs(selected.bottom - line.bottom)).toBeLessThan(1);
+      expect(contentBottom() - selected.bottom).toBeGreaterThanOrEqual(7);
+    });
+    canvasElement.dataset.queueScrollbarChecked = "passed";
   },
 };

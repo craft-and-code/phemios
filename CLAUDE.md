@@ -16,6 +16,11 @@
 
 Keep UI rendering pure and reactive. Use effects for external synchronization, not derived state. Keep modules focused, usually below 250 physical lines; explain coherent exceptions. Document exported contracts with JSDoc/Rustdoc, explaining constraints rather than restating types.
 
+## Playback priority
+
+- Keep one dedicated real-time output path per active playback device. The device callback consumes preallocated audio buffers directly. It never waits on the UI, catalogue, network, artwork, radio metadata, logs or background jobs. Socket, decoding and DSP producers feed it independently through bounded queues.
+- Keep optional reads off the playback path. Shared resource reuse must not turn image, radio metadata or diagnostic work into a prerequisite for starting playback or supplying its next buffers. See [native playback continuity](docs/design/audio-continuity.md).
+
 ## Rust and TypeScript
 
 Rust 1.90+ baseline, matching the declared requirement of the resolved Tauri dependencies; execution on that minimum toolchain remains pending. Follow `rustfmt.toml` and `clippy.toml`. Prefer minimum visibility, borrowed values and readable code. Library code must not use `unwrap` or `expect`. No unsafe code without explicit justification. TypeScript is strict, including unchecked-index and optional-property checks. Handle malformed data and storage failures visibly.

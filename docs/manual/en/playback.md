@@ -48,11 +48,11 @@ Click the waveform to seek. A pointer line marks the target. Click duration to s
 
 Audio settings selects a recognized output device. An explicitly selected device is retained across transport changes when the destination route advertises the exact same hardware identity. Multi-output interfaces can carry stereo on the first pair while other outputs remain silent. Without DSP and DSP are distinct policies; bit-perfect availability depends on transport and hardware. Selecting a label cannot make a remote PCM stream bit-perfect.
 
-Desktop Settings → Playback also exposes normalization (off, per track or per album), bass, treble and preamplification. These settings apply to the next prepared library tracks in DSP mode; Without DSP, CD, DoP and HQPlayer do not use these controls. Positive tone boosts reserve headroom; positive preamplification can still cause clipping. The final integer output uses TPDF dither only for samples needing reduced precision; float output and exactly representable samples remain unchanged.
+Open the potentiometer icon on the desktop Playback page for normalization, bass, treble and preamplification. These controls apply to catalogue playback in DSP mode. Positive tone boosts reserve headroom; positive preamplification can still cause clipping. The final integer output uses TPDF dither only for samples needing reduced precision; float output and exactly representable samples remain unchanged.
 
 Crossfade is configured in DSP mode. Mixing two tracks necessarily transforms their signal. Engine processing and output limitations belong to [Aède](https://craft-and-code.github.io/aede/docs/en/dsp/start.html). HQPlayer needs a separate installation and access to the files; Phémios does not include HQPlayer.
 
-The footer separates **DSP** from **Normalization**: choose **Off**, **Per track** or **Per album** directly below the mode. Preferences uses the same setting. HQPlayer remains unavailable until connected; **Configure HQPlayer** explicitly opens Preferences instead of turning mode selection into navigation.
+The footer offers **Off**, **Per track** and **Per album** below the selected **DSP** mode. The potentiometer panel uses the same preference. **Configure HQPlayer** opens Preferences so you can connect before choosing that output.
 
 **Integer PCM · exclusive USB DAC** sends integer samples from supported mono/stereo FLAC and PCM WAV at their original rate and precision. The current implementation reserves a compatible USB output on macOS, with a single dedicated output stream and no audio input. Duplex interfaces with a wider output stream are not yet supported by this integer transport; use DSP or Without DSP. It uses no DSP, normalization or software volume. Explicitly choose a DAC from the output list; Play remains unavailable until an integer output is selected. Built-in speakers and Bluetooth retain Without DSP and DSP modes. Mode selection does not qualify hardware.
 
@@ -73,6 +73,8 @@ Recognized lyrics already in metadata or companion files are displayed when avai
 - **The whole library**: open **Settings → Aède**, select the source when needed and choose **Lyrics**. You can also select **Lyrics** during [enrichment](artists.md#retrieve-images-and-biographies).
 
 LRCLIB needs no API key. Track metadata is used for matching; no match does not mean your audio file is faulty. Aède retains acquired words, including companion `.lrc` files, without rewriting track tags. Results can be timed or untimed; only timed lyrics follow playback automatically. Retrieval and retention rules belong to the [Aède manual](https://craft-and-code.github.io/aede/docs/en/index.html).
+
+When the catalogue has no track duration, Aède reads it from the audio file and falls back to MusicBrainz for the exact edition or recording if its identifier is known. When LRCLIB offers several compatible synchronized versions, Phémios lets you compare their edition, duration and first line time. If the track duration is still unknown, even one version requires confirmation. After a batch download, open the chooser from the track or the playback queue.
 
 ## Lyrics and Playback view
 

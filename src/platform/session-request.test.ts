@@ -147,6 +147,19 @@ it("captures the source ticket for private exports and history-owning playback s
     source: "server",
   });
 });
+it("uses the captured export owner after a newer login on the same source", async () => {
+  vi.mocked(invoke).mockResolvedValueOnce(owner("alice", "31"));
+  const alice = await loginAede("https://fixture.example", "alice", "fixture");
+  vi.mocked(invoke).mockResolvedValueOnce(owner("bob", "32"));
+  await loginAede("https://fixture.example", "bob", "fixture");
+  vi.mocked(invoke).mockResolvedValueOnce("/tmp/fixture.m3u");
+  await downloadAede("m3u-fixture", "server", alice);
+  expect(vi.mocked(invoke).mock.calls.at(-1)?.[1]).toMatchObject({
+    expectedSession: "31",
+    source: "server",
+  });
+});
+
 it("captures the original owner of history before playback native admission", async () => {
   vi.mocked(invoke).mockResolvedValueOnce(owner("server", "21"));
   await loginAede("https://fixture.example", "server", "fixture");

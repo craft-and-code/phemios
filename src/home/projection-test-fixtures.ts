@@ -41,7 +41,7 @@ export function homeStatisticsFixture(source: SourceId = "server") {
       coverage: "complete_recorded_history",
     },
     top_albums: [rank("release", "one", "Example album")],
-    top_tracks: [rank("track", "one", "Example track")],
+    top_tracks: [{ ...rank("track", "one", "Example track"), release: ref("release", "one") }],
     top_artists: [rank("artist", "one", "Example artist")],
     top_genres: [rank("genre", "jazz", "Jazz")],
     last_album: {

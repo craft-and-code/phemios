@@ -9,6 +9,7 @@ import type { CollectionMember } from "../library/collection-content";
 /** Manual membership presentation; authenticated reads and all catalogue rules stay outside. */
 export function ManualCollectionView(props: {
   image?: ((row: CollectionMember) => string | undefined) | undefined;
+  musicArtwork?: (row: CollectionMember) => JSX.Element;
   loadLogo?: ((uuid: string) => Promise<ArrayBuffer>) | undefined;
   name: string;
   heading?: boolean;
@@ -86,7 +87,9 @@ export function ManualCollectionView(props: {
                         image={row.radio.image}
                         load={props.loadLogo}
                       />
-                    ) : undefined
+                    ) : (
+                      props.musicArtwork?.(row)
+                    )
                   }
                   title={row.title ?? t("Piste indisponible")}
                   detail={row.detail}

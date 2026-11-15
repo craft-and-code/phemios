@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { ejectCd, isNative, scanCd, openCdImage, identifyCd } from "../platform/desktop";
@@ -15,17 +15,23 @@ export function CdPage() {
   const [opening, setOpening] = createSignal(false);
   const [ejecting, setEjecting] = createSignal(false),
     [failure, setFailure] = createSignal("");
+  const nativeScope = { native: true };
   const read = createDiagnosticRead(
-    () => (isNative() ? { native: true } : false),
+    () => (isNative() ? nativeScope : false),
     async () => parseCd(await scanCd(selected() || undefined)),
+    { retainOnError: true },
   );
   const identification = createCdIdentification(() => read.current() ?? [], identifyCd);
   const drives = identification.drives;
   const active = createMemo(
     () => drives().find((d) => d.id === selected()) ?? drives().find((d) => d.disc) ?? drives()[0],
   );
+  let alive = true;
   createEffect(() => player.setDiscTarget(active()?.disc ?? undefined));
-  onCleanup(() => player.setDiscTarget(undefined));
+  onCleanup(() => {
+    alive = false;
+    player.setDiscTarget(undefined);
+  });
   // Also notice insertion without a manual Refresh or remount.
   // Keep the last empty view mounted; never probe during active/paused optical reading.
   const discovery = setInterval(() => {
@@ -49,19 +55,23 @@ export function CdPage() {
     setFailure("");
     try {
       const id = await openCdImage();
-      if (id) {
+      if (alive && id) {
         setSelected(id);
         await read.refetch();
       }
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : t("Ouverture de l’image CD impossible."));
+      if (alive)
+        setFailure(
+          error instanceof Error ? error.message : t("Ouverture de l’image CD impossible."),
+        );
     } finally {
-      setOpening(false);
+      if (alive) setOpening(false);
     }
   }
   async function eject() {
     const drive = active();
-    if (!drive || ejecting() || discPlaying()) return;
+    if (!drive || opening() || ejecting() || read.pending() || discPlaying() || player.busy())
+      return;
     setEjecting(true);
     setFailure("");
     try {
@@ -70,15 +80,19 @@ export function CdPage() {
         !!drive.disc &&
         player.isCd() &&
         cdReference(player.queue()[0]?.reference ?? "")?.token === drive.disc.token;
-      await ejectCd(drive.id);
+      const drives = parseCd(await ejectCd(drive.id));
+      if (!alive) return;
+      batch(() => {
+        setSelected("");
+        read.acceptWrite(nativeScope, drives);
+      });
       if (ownsDisc && player.isCd() && !player.busy() && player.state().queue_id === queueId)
         await player.clearQueue();
-      setSelected("");
-      read.refetch();
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : t("Éjection du CD impossible."));
+      if (alive)
+        setFailure(error instanceof Error ? error.message : t("Éjection du CD impossible."));
     } finally {
-      setEjecting(false);
+      if (alive) setEjecting(false);
     }
   }
   return (

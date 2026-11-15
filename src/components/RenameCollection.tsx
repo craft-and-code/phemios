@@ -93,6 +93,7 @@ export function RenameCollection(props: {
       {props.children}
       <div class="collection-name-actions">
         <Show when={!editing()}>
+          {props.actions}
           <button
             class="icon-button quiet collection-edit"
             aria-label={
@@ -123,7 +124,6 @@ export function RenameCollection(props: {
             <Icon name="edit" />
           </button>
         </Show>
-        {props.actions}
       </div>
       <Show when={error()}>
         <Feedback error message={error()} onClose={() => setError("")} />

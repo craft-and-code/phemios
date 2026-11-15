@@ -364,18 +364,37 @@ export function createMixedQueue(
               ? state().position_ms
               : (music.committedSeekPosition?.() ?? state().position_ms),
         },
-        held = epoch;
+        held = epoch,
+        nativeQueue = music.state().queue_id,
+        // The native retained queue compacts removed occurrences on Stop.
+        segmentSlots =
+          !restored() && !suspended() && segmentQueue === nativeQueue
+            ? music
+                .queue()
+                .map((row) => row.index)
+                .sort((a, b) => a - b)
+            : [];
       const stopped = await music.action("stop");
       if (stopped && held === epoch && owns()) {
+        const final = music.state(),
+          slot = segmentSlots[final.index],
+          id = slot === undefined ? undefined : segment[slot],
+          row = rows().find((row) => row.index === id),
+          cursor =
+            final.status === "idle" &&
+            final.queue_id === nativeQueue + 1 &&
+            row?.reference === final.reference
+              ? { ...final, index: row.index }
+              : snapshot;
         restoredVisit = {
-          index: snapshot.index,
-          positionMs: snapshot.position_ms,
-          durationMs: snapshot.duration_ms,
+          index: cursor.index,
+          positionMs: cursor.position_ms,
+          durationMs: cursor.duration_ms,
         };
         batch(() => {
-          setCursor(snapshot.index);
-          setRestoredPosition(snapshot.position_ms);
-          setRestoredDuration(snapshot.duration_ms);
+          setCursor(cursor.index);
+          setRestoredPosition(cursor.position_ms);
+          setRestoredDuration(cursor.duration_ms);
           setRestored(true);
         });
       }

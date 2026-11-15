@@ -1,4 +1,3 @@
-import { HolidaySettings } from "../components/HolidaySettings";
 import { AlbumNormalizationSettingsView } from "../components/AlbumNormalizationSettingsView";
 import { HqPlayerSettingsView } from "../components/HqPlayerSettingsView";
 import { PlaybackCompatibilityView } from "../components/PlaybackCompatibilityView";
@@ -29,7 +28,7 @@ export function SettingsPlayback() {
   const update = (key: keyof HqPlayerSettings, next: string) =>
     setValue((old) => ({ ...old, [key]: key === "port" ? Number(next) : next }));
   async function save(test: boolean) {
-    if (busy()) return;
+    if (busy() || (test && !isNative())) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -44,7 +43,7 @@ export function SettingsPlayback() {
           settings.from ? [{ from: settings.from, to: settings.to }] : [],
         );
         setMessage(t("HQPlayer connecté · {0} {1}", reply.product, reply.version));
-        await library.player.discover();
+        await library.player.discover(true);
       }
     } catch (failure) {
       setError(String(failure));
@@ -53,12 +52,14 @@ export function SettingsPlayback() {
     }
   }
   async function disconnect() {
+    if (busy() || !isNative()) return;
     setBusy(true);
     setError("");
+    setMessage("");
     try {
       await disconnectHqPlayer();
       setMessage(t("HQPlayer déconnecté."));
-      await library.player.discover();
+      await library.player.discover(true);
     } catch (failure) {
       setError(String(failure));
     } finally {
@@ -132,7 +133,6 @@ export function SettingsPlayback() {
           <a href="#/playback">{t("Ouvrir la vue Lecture")}</a>
         </section>
       </Show>
-      <HolidaySettings />
       <HqPlayerSettingsView
         value={value()}
         busy={busy()}

@@ -1,12 +1,12 @@
 /** Sum occurrences, including repeats, without treating an unavailable duration as zero. */
 export function queueDuration(
-  rows: readonly { reference: string }[],
-  durations: ReadonlyMap<string, number | null>,
+  rows: readonly { reference: string; durationMs?: number | undefined }[],
+  durations?: ReadonlyMap<string, number | null>,
 ): { milliseconds: number; unknown: number } {
   let milliseconds = 0,
     unknown = 0;
   for (const row of rows) {
-    const duration = durations.get(row.reference);
+    const duration = row.durationMs ?? durations?.get(row.reference);
     if (
       duration === undefined ||
       duration === null ||

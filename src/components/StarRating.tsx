@@ -8,6 +8,7 @@ export function StarRating(props: {
   label: string;
   onChange: (value: number | null) => void;
   floor?: number;
+  disabled?: boolean | undefined;
 }) {
   const [preview, setPreview] = createSignal<number | null>(null);
   return (
@@ -24,6 +25,7 @@ export function StarRating(props: {
             type="button"
             aria-label={t("{0} étoile(s)", value)}
             aria-pressed={props.value === value}
+            disabled={props.disabled}
             classList={{
               selected: preview() === null && value <= (props.value ?? 0),
               previewed: preview() !== null && value <= preview()!,

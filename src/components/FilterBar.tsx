@@ -15,9 +15,9 @@ export function FilterBar(props: {
   yearDomain: Interval;
   value: Filters;
   setValue: (value: Filters) => void;
-  histogram: { years: CountBin[]; alphabet: CountBin[] };
+  histogram: { years: CountBin[]; alphabet: CountBin[] } | undefined;
   countLabel: string;
-  resultCount: number;
+  resultCount: number | undefined;
   hasUnknownYear: boolean;
 }) {
   const update = (patch: Partial<Filters>) => props.setValue({ ...props.value, ...patch });
@@ -83,6 +83,11 @@ export function FilterBar(props: {
           </button>
         </div>
       </div>
+      <Show when={props.value.mode !== "none" && !props.histogram}>
+        <p class="muted filter-histogram-status">
+          {t("Répartition indisponible pour le moment. Les filtres restent utilisables.")}
+        </p>
+      </Show>
       <Show when={["years", "both"].includes(props.value.mode)}>
         <RangeRail
           label={t("Années")}
@@ -98,7 +103,7 @@ export function FilterBar(props: {
             ),
           ]}
           format={String}
-          bins={props.histogram.years}
+          bins={props.histogram?.years}
           countLabel={props.countLabel}
           resultCount={countRail(props.value.mode) === "years" ? props.resultCount : undefined}
           onChange={(value) => interval("years", value)}
@@ -111,7 +116,7 @@ export function FilterBar(props: {
           value={props.value.alphabet}
           ticks={Array.from({ length: 27 }, (_, i) => i)}
           format={(i) => letters[i] ?? "#"}
-          bins={props.histogram.alphabet}
+          bins={props.histogram?.alphabet}
           countLabel={props.countLabel}
           resultCount={countRail(props.value.mode) === "alphabet" ? props.resultCount : undefined}
           onChange={(value) => interval("alphabet", value)}

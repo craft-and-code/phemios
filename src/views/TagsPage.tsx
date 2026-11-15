@@ -1,4 +1,6 @@
-import { TaggedCardView } from "../components/TaggedCardView";
+import { LabelLogo } from "../components/LabelLogo";
+import { CatalogueArtwork } from "../components/CatalogueArtwork";
+import { TaggedCardPlaceholder, TaggedCardView } from "../components/TaggedCardView";
 import { useViewSession } from "../navigation/ViewSession";
 import { Feedback } from "../components/Feedback";
 import { createDiagnosticRead } from "../library/diagnostic-read";
@@ -16,10 +18,10 @@ import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { tagCatalog, taggedEntries, taggedTrackWindow } from "../library/tag-catalog";
 import { cachedTagCard, parseTagCard } from "../library/tag-cards";
+import { demandPage } from "../library/catalogue-request";
 import { requestAede } from "../platform/desktop";
-import { referenceSource } from "../library/sources";
+import { referenceSource, type SourceId } from "../library/sources";
 import { SourceBadge } from "../components/SourceBadge";
-import { Icon } from "../components/Icon";
 import { SelectionCollection } from "../components/SelectionCollection";
 import { tagCollectionExpression } from "../library/personal-collection";
 /** Every personal tagged target gets a card; unavailable references remain visible in the result count. */
@@ -31,7 +33,15 @@ export function TagsPage(props: {
   setOffset: (offset: number) => void;
 }) {
   const library = useLibrary(),
-    annotations = () => Object.values(library.annotations);
+    connected = () => !!library.localSession() || !!library.serverSession(),
+    annotationSources: readonly SourceId[] = ["local", "server"],
+    annotationPending = () =>
+      annotationSources.some((source) => library.annotationStatus(source).pending),
+    annotationFailures = () =>
+      annotationSources.filter((source) => library.annotationStatus(source).error),
+    waiting = () =>
+      library.restoringSessions() || (!connected() && library.busy()) || annotationPending(),
+    annotations = createMemo(() => Object.values(library.annotations));
   const controls = useViewSession(),
     [order, setOrder] = controls.control("tagsSort"),
     [reverse, setReverse] = controls.control("tagsReverse"),
@@ -57,39 +67,71 @@ export function TagsPage(props: {
   );
   const offset = () =>
     Math.min(props.offset, Math.max(0, Math.ceil(entries().length / 10) - 1) * 10);
-  const targets = () => entries().slice(offset(), offset() + 10);
+  const targets = createMemo(() => entries().slice(offset(), offset() + 10));
+  const pageReferences = createMemo(() => JSON.stringify(targets().map((row) => row.reference)));
   const cached = (reference: string) =>
     cachedTagCard(reference, library.artists(), library.albums());
   const details = createDiagnosticRead(
-    () => ({
-      references: entries().map((row) => row.reference),
-      offset: offset(),
-      local: library.localSession(),
-      server: library.serverSession(),
-      snapshot: library.snapshot(),
-    }),
+    () => {
+      const references = JSON.parse(pageReferences()) as string[];
+      return connected() && references.length
+        ? {
+            references,
+            local: library.localSession(),
+            server: library.serverSession(),
+            catalogues: {
+              local: library.publicSnapshot("local"),
+              server: library.publicSnapshot("server"),
+            },
+          }
+        : false;
+    },
     (key, admission) =>
       taggedTrackWindow(
         key.references,
-        key.offset,
+        0,
         async (reference) => {
           const known = cached(reference);
           if (known) return known;
           const session = key[referenceSource(reference)];
           if (!session)
             throw new Error(t("Connectez-vous pour accéder aux données de votre compte."));
+          const source = referenceSource(reference);
+          const snapshot = key.catalogues[source];
+          if (reference.startsWith("release:") && snapshot?.catalogueOnDemand) {
+            const page = await demandPage(
+              "albums",
+              source,
+              session,
+              snapshot,
+              { ref: reference },
+              0,
+              1,
+            );
+            const card = cachedTagCard(reference, [], page.items);
+            if (!card || session !== library.sessionFor(reference))
+              throw new Error(t("Élément tagué indisponible."));
+            return card;
+          }
           const path = reference.startsWith("artist:")
             ? "artist"
             : reference.startsWith("release:")
               ? "album"
               : reference.startsWith("track:")
                 ? "track"
-                : undefined;
+                : reference.startsWith("label:")
+                  ? "label"
+                  : undefined;
           if (!path) throw new Error(t("Cet élément n’a pas encore de vue dédiée."));
           const card = parseTagCard(
             await requestAede(
               `/api/v1/${path}`,
-              { ref: reference },
+              {
+                ref: reference,
+                ...(path === "label" && snapshot?.catalogueOnDemand
+                  ? { metadata_only: "true" }
+                  : {}),
+              },
               "GET",
               null,
               referenceSource(reference),
@@ -111,13 +153,13 @@ export function TagsPage(props: {
   };
   return (
     <section class="page result-page tags-page" classList={{ "density-compact": compact() }}>
-      <StickyHeader visible={!!library.localSession() || !!library.serverSession()}>
+      <StickyHeader visible={connected()}>
         <TagsFilters
           query={props.query}
           vocabulary={vocabulary()}
           selected={props.selected}
           onSelect={props.onSelect}
-          count={entries().length}
+          count={waiting() || annotationFailures().length ? undefined : entries().length}
         >
           <CatalogActions
             leading={
@@ -152,16 +194,28 @@ export function TagsPage(props: {
           </CatalogActions>
         </TagsFilters>
       </StickyHeader>
-      <AccountNotice connected={!!library.localSession() || !!library.serverSession()} />
+      <Show when={!waiting()}>
+        <AccountNotice connected={connected()} />
+      </Show>
       <Show when={order() === "alphabetical" && entries().some((row) => !title(row))}>
         <p class="notice">
           {t("Les éléments dont le nom est indisponible sont placés en fin de liste.")}
         </p>
       </Show>
-      <Show when={!entries().length}>
+      <For each={annotationFailures()}>
+        {(source) => (
+          <>
+            <Feedback error persistent message={library.annotationStatus(source).error} />
+            <button onClick={() => void library.refreshAnnotations(source)}>
+              {t("Réessayer")}
+            </button>
+          </>
+        )}
+      </For>
+      <Show when={connected() && !waiting() && !annotationFailures().length && !entries().length}>
         <EmptyState icon="tags">{t("Aucun élément tagué dans cette sélection.")}</EmptyState>
       </Show>
-      <Show when={details.loading()}>
+      <Show when={(details.loading() || waiting()) && !targets().length}>
         <PageLoader />
       </Show>
       <Show when={details.error()}>
@@ -175,50 +229,54 @@ export function TagsPage(props: {
               <Show
                 when={card(target.reference)}
                 fallback={
-                  <div class="tagged-placeholder">
-                    <Icon name="tags" />
-                    <strong>{t("Élément tagué indisponible.")}</strong>
-                    <Show when={result(target.reference)}>
-                      {(row) => (
-                        <Feedback
-                          error
-                          persistent
-                          message={(() => {
-                            const value = row();
-                            return "error" in value ? value.error : "";
-                          })()}
-                        />
-                      )}
+                  <TaggedCardPlaceholder>
+                    <Show when={result(target.reference) || details.error()}>
+                      <div>
+                        <strong>{t("Élément tagué indisponible.")}</strong>
+                        <Show when={result(target.reference)}>
+                          {(row) => (
+                            <Feedback
+                              error
+                              persistent
+                              message={(() => {
+                                const value = row();
+                                return "error" in value ? value.error : "";
+                              })()}
+                            />
+                          )}
+                        </Show>
+                        <button onClick={() => details.refetch()}>{t("Réessayer")}</button>
+                      </div>
                     </Show>
-                    <button onClick={() => details.refetch()}>{t("Réessayer")}</button>
-                  </div>
+                  </TaggedCardPlaceholder>
                 }
               >
                 {(value) => (
                   <TaggedCardView
                     card={value()}
                     artwork={
-                      <div class="artwork real-art tagged-artwork">
-                        <Show
-                          when={
-                            library.image(target.reference, "portrait") ??
-                            (value().cover ? library.image(value().cover!, "cover") : undefined)
-                          }
-                          fallback={
-                            <Icon
-                              name={
-                                value().kind === "artist"
-                                  ? "users"
-                                  : value().kind === "track"
-                                    ? "genres"
-                                    : "disc"
-                              }
-                            />
-                          }
-                        >
-                          {(url) => <img src={url()} alt="" decoding="async" />}
-                        </Show>
-                      </div>
+                      <Show
+                        when={value().kind === "label"}
+                        fallback={
+                          <CatalogueArtwork
+                            reference={
+                              value().kind === "artist"
+                                ? target.reference
+                                : (value().cover ?? target.reference)
+                            }
+                            class="tagged-artwork"
+                          />
+                        }
+                      >
+                        <div class="artwork real-art label-card-artwork">
+                          <LabelLogo
+                            reference={target.reference}
+                            name={value().label}
+                            available={value().logo}
+                            large
+                          />
+                        </div>
+                      </Show>
                     }
                     source={<SourceBadge reference={target.reference} />}
                     actions={
@@ -234,7 +292,13 @@ export function TagsPage(props: {
               <Show when={!card(target.reference)}>
                 <SourceBadge reference={target.reference} />
               </Show>
-              <Show when={!cached(target.reference) && !target.reference.startsWith("track:")}>
+              <Show
+                when={
+                  !cached(target.reference) &&
+                  !target.reference.startsWith("track:") &&
+                  !library.publicSnapshot(referenceSource(target.reference))?.catalogueOnDemand
+                }
+              >
                 <button
                   class="metadata-link"
                   disabled={!library.sessionFor(target.reference) || library.busy()}

@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
+import { batch, createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import { admitPage, type DirectoryRef, type FolderPage, type FolderProvider } from "./model";
 /** One cancelable read generation per owner/provider. Failed reads preserve the confirmed folder. */
 export function createFolderController(
@@ -7,6 +7,7 @@ export function createFolderController(
   initial: () => DirectoryRef | undefined,
 ) {
   const [page, setPage] = createSignal<FolderPage>();
+  const [refreshVersion, setRefreshVersion] = createSignal(0);
   const [denied, setDenied] = createSignal<DirectoryRef>();
   const [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal("");
@@ -52,7 +53,11 @@ export function createFolderController(
         setPage({ ...next, entries: [...(previous?.entries ?? []), ...next.entries] });
       } else {
         cursors = new Set();
-        setPage(next);
+        batch(() => {
+          setPage(next);
+          // File bytes may change without changing the listing revision or visible metadata.
+          if (mode === "replace" && at === undefined) setRefreshVersion((version) => version + 1);
+        });
         if (at !== undefined) setIndex(at);
         else if (
           mode === "push" &&
@@ -98,6 +103,7 @@ export function createFolderController(
   };
   return {
     page,
+    refreshVersion,
     denied,
     busy,
     error,

@@ -28,7 +28,7 @@ const meta = {
         <ReleaseTypeFilter {...args} value={category()} onChange={setCategory} />
         <div class="album-grid" style={{ "--album-cover-min": "180px" }}>
           <For
-            each={args.albums.filter(
+            each={(args.albums ?? []).filter(
               (album) => !category() || album.releaseCategory === category(),
             )}
           >
@@ -78,5 +78,64 @@ export const OnePublicationType: Story = {
     expect(canvas.queryByRole("group", { name: "Types de publication" })).toBeNull();
     expect(canvas.getByRole("link", { name: /^Interlude$/ })).toBeVisible();
     canvasElement.dataset.singleReleaseTypeChecked = "passed";
+  },
+};
+
+export const LaterPage: Story = {
+  render: (args) => {
+    const [category, setCategory] = createSignal<ReleaseCategory>();
+    const firstPage = [albums[0]!];
+    return (
+      <section class="page artist-content" style={{ width: "320px", "max-width": "100%" }}>
+        <ReleaseTypeFilter
+          {...args}
+          albums={firstPage}
+          totals={{ album: 51, ep: 1, single: 1 }}
+          value={category()}
+          onChange={setCategory}
+        />
+        <div class="album-grid">
+          <For
+            each={
+              category()
+                ? albums.filter((album) => album.releaseCategory === category())
+                : firstPage
+            }
+          >
+            {(album) => (
+              <AlbumCardView
+                href="#fixture"
+                title={album.title}
+                year={album.year ?? ""}
+                actions={undefined}
+                artwork={
+                  <div class="artwork">
+                    <span>{album.title}</span>
+                  </div>
+                }
+              />
+            )}
+          </For>
+        </div>
+      </section>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const type = canvas.getByRole("button", { name: "EP (1)" });
+    expect(canvas.queryByRole("link", { name: /^Interlude$/ })).toBeNull();
+    expect(canvas.getByRole("button", { name: "Albums (51)" })).toBeVisible();
+    type.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(canvas.getByRole("link", { name: /^Interlude$/ })).toBeVisible();
+    expect(type).toHaveAttribute("aria-pressed", "true");
+    expect(type).toHaveFocus();
+    const bounds = canvas
+      .getByRole("group", { name: "Types de publication" })
+      .getBoundingClientRect();
+    for (const button of canvas.getAllByRole("button")) {
+      expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right + 1);
+    }
+    canvasElement.dataset.laterReleaseTypeChecked = "passed";
   },
 };

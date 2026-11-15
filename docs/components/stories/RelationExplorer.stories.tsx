@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 import { CatalogSearch } from "../../../src/components/CatalogSearch";
 import { RelationExplorerView } from "../../../src/components/RelationExplorerView";
 import { RelationAnnotationRow } from "../../../src/components/RelationAnnotationRow";
@@ -262,7 +262,13 @@ export const StartingPoints: Story = {
     expect(
       Math.abs(buttonBounds.y + buttonBounds.height / 2 - (fieldBounds.y + fieldBounds.height / 2)),
     ).toBeLessThan(2);
-    await userEvent.type(field, "Alex");
+    await fireEvent.compositionStart(field);
+    await fireEvent.input(field, { target: { value: "Al" }, isComposing: true });
+    expect(group).toBeVisible();
+    expect(search).toBeDisabled();
+    await fireEvent.input(field, { target: { value: "Alex" }, isComposing: true });
+    await fireEvent.compositionEnd(field, { data: "Alex" });
+    expect(search).toBeEnabled();
     field.select();
     expect(field.selectionStart).toBe(0);
     expect(field.selectionEnd).toBe("Alex".length);
@@ -327,10 +333,57 @@ export const StartingPointsWide: Story = {
   },
 };
 
+export const LoadingStartingPoints: Story = {
+  decorators: Narrow.decorators ?? [],
+  render: () => {
+    const [points, setPoints] = createSignal<readonly { href: string; label: string }[]>([]);
+    return (
+      <>
+        <RelationStart
+          query=""
+          onInput={() => {}}
+          onSearch={() => {}}
+          points={points()}
+          results={[]}
+          loading={!points().length}
+          error=""
+          truncated={false}
+        />
+        <button
+          type="button"
+          onClick={() => setPoints([{ href: relationsLink(root.reference), label: root.title }])}
+        >
+          Terminer le chargement
+        </button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getByRole("status", { name: "Chargement des artistes…" })).toBeVisible();
+    expect(canvas.queryByText("Aucun artiste disponible.")).not.toBeInTheDocument();
+    const field = canvas.getByRole("searchbox", { name: "Point de départ" });
+    const before = field.getBoundingClientRect();
+    await userEvent.click(canvas.getByRole("button", { name: "Terminer le chargement" }));
+    const group = canvas.getByRole("navigation", { name: "Artistes de départ proposés" });
+    const link = within(group).getByRole("link", { name: root.title });
+    expect(link).toHaveAttribute("href", relationsLink(root.reference));
+    expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(
+      group.getBoundingClientRect().right + 1,
+    );
+    expect(field.getBoundingClientRect().top).toBeCloseTo(before.top, 0);
+    expect(
+      canvas.queryByRole("status", { name: "Chargement des artistes…" }),
+    ).not.toBeInTheDocument();
+    canvasElement.dataset.relationStartingPointsLoaded = "passed";
+  },
+};
+
 export const LoadingBelowResults: Story = {
   decorators: Narrow.decorators ?? [],
   render: () => {
     const [loading, setLoading] = createSignal(false);
+    const [secondResult, setSecondResult] = createSignal(false);
     return (
       <main>
         <section class="page result-page relations-page">
@@ -339,11 +392,25 @@ export const LoadingBelowResults: Story = {
             onInput={() => {}}
             onSearch={() => setLoading(true)}
             points={[]}
-            results={[{ href: relationsLink("artist:alex"), label: "Alex Thomas · Artiste" }]}
+            results={[
+              { href: relationsLink("artist:alex"), label: "Alex Thomas · Artiste" },
+              ...(secondResult()
+                ? [{ href: relationsLink("release:alex"), label: "Alex · Album" }]
+                : []),
+            ]}
             loading={loading()}
             error=""
             truncated
           />
+          <button
+            type="button"
+            onClick={() => {
+              setSecondResult(true);
+              setLoading(false);
+            }}
+          >
+            Charger le second résultat
+          </button>
         </section>
       </main>
     );
@@ -361,6 +428,12 @@ export const LoadingBelowResults: Story = {
     expect(loader.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       hint.getBoundingClientRect().bottom,
     );
+    const firstLink = within(results).getByRole("link", { name: "Alex Thomas · Artiste" });
+    firstLink.focus();
+    fireEvent.click(canvas.getByRole("button", { name: "Charger le second résultat" }));
+    expect(within(results).getByRole("link", { name: "Alex · Album" })).toBeVisible();
+    expect(within(results).getByRole("link", { name: "Alex Thomas · Artiste" })).toBe(firstLink);
+    expect(firstLink).toHaveFocus();
     canvasElement.dataset.relationLoaderChecked = "passed";
   },
 };

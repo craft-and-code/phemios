@@ -22,7 +22,8 @@ export type ArtworkPage = {
   artist_count: number;
   missing: Record<ArtworkFamily, number>;
   missing_artists: number;
-  items: { reference: string; name: string; missing: ArtworkFamily[] }[];
+  items: { reference: string; name: string; missing: ArtworkFamily[]; logo_searchable?: boolean }[];
+  logo_import_supported?: boolean;
   offset: number;
   limit: number;
 };
@@ -39,6 +40,8 @@ export function ArtistArtworkReport(props: {
   unavailable: boolean;
   error: string;
   refresh: JSX.Element;
+  logoAction?: (row: ArtworkPage["items"][number]) => JSX.Element;
+  logoStatus?: string;
   labels: JSX.Element;
   onKind: (kind: ArtworkCategory) => void;
   onPage: (offset: number) => void;
@@ -73,6 +76,9 @@ export function ArtistArtworkReport(props: {
             <Show when={props.loading && !props.page}>
               <p role="status">{t("Vérification des visuels…")}</p>
             </Show>
+            <p role="status" hidden={!props.logoStatus}>
+              {props.logoStatus}
+            </p>
             <Feedback error persistent message={props.error} />
             <Show when={props.page?.kind === family()[0] ? props.page : undefined}>
               {(ready) => (
@@ -107,6 +113,7 @@ export function ArtistArtworkReport(props: {
                                   .map(([, , label]) => t(label))
                                   .join(" · ")}
                               </small>
+                              {props.logoAction?.(row)}
                             </li>
                           );
                         }}

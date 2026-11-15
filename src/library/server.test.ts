@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseSnapshot, sourceLink } from "./server";
+import { parseAlbum, parseArtist, parseSnapshot, sourceLink } from "./server";
 const artist = {
   reference: "artist:1",
   name: "Écho",
@@ -36,6 +36,20 @@ it("preserves compilations, contributors and unknown origins without guessing", 
   expect(result.artists[0]?.country).toBe("Royaume-Uni");
   expect(result.artists[1]?.country).toBeNull();
 });
+it("preserves the complete principal release count and accepts older artist rows", () => {
+  expect(parseArtist(artist).principalReleaseCount).toBeUndefined();
+  expect(parseArtist({ ...artist, principal_release_count: 0 }).principalReleaseCount).toBe(0);
+  expect(parseArtist({ ...artist, principal_release_count: 4 }).principalReleaseCount).toBe(4);
+  expect(() => parseArtist({ ...artist, principal_release_count: -1 })).toThrow();
+});
+
+it("retains a named principal album artist independently of the artist window", () => {
+  expect(parseAlbum(album).artistName).toBeUndefined();
+  expect(
+    parseAlbum({ ...album, artist: "artist:band", artist_name: "Touring Band" }).artistName,
+  ).toBe("Touring Band");
+});
+
 it("refuses duplicate identities and malformed years", () => {
   expect(() =>
     parseSnapshot({

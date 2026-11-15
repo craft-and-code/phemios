@@ -1,22 +1,40 @@
 import { createRoot, createSignal } from "solid-js";
 import { expect, it, vi } from "vitest";
-import { createAccountRadioFavourites, radioFavouriteOwner } from "./account-favourites";
+import {
+  createAccountRadioFavourites,
+  radioFavouriteOwner,
+  type RadioFavouriteOwner,
+} from "./account-favourites";
+const session = {
+  server: "https://radio-library.example",
+  account: { id: "account-one", username: "listener", role: "user" },
+  nativeSession: "first-login",
+};
+const station = {
+  uuid: "12345678-1234-1234-1234-123456789012",
+  name: "Station",
+  country: "France",
+  tags: "",
+  codec: "MP3",
+  bitrate: 128,
+};
+
 it("requires a current account only for favourites and discards an old owner's delayed response", async () => {
-  let owner!: (value: string | undefined) => void,
+  let owner!: (value: RadioFavouriteOwner | undefined) => void,
     finish!: (value: unknown) => void,
     dispose!: () => void;
   let favourites!: ReturnType<typeof createAccountRadioFavourites>;
   const request = vi.fn(() => new Promise((resolve) => (finish = resolve)));
   createRoot((end) => {
     dispose = end;
-    const [current, set] = createSignal<string>();
+    const [current, set] = createSignal<RadioFavouriteOwner>();
     owner = set;
     favourites = createAccountRadioFavourites(current, request);
   });
   await Promise.resolve();
   expect(request).not.toHaveBeenCalled();
   expect(favourites.stations()).toEqual([]);
-  owner("one");
+  owner(radioFavouriteOwner("server", session));
   expect(request).toHaveBeenCalledOnce();
   owner(undefined);
   finish({ values: {} });
@@ -33,7 +51,10 @@ it("stores favourites in the authenticated preferences and never stores stream t
   );
   createRoot((end) => {
     dispose = end;
-    favourites = createAccountRadioFavourites(() => "one", request);
+    favourites = createAccountRadioFavourites(
+      () => radioFavouriteOwner("server", session),
+      request,
+    );
   });
   await Promise.resolve();
   await Promise.resolve();
@@ -55,7 +76,10 @@ it("refuses a malformed stored value rather than replacing it with an empty favo
   const request = vi.fn(async () => ({ values: { "phemios.radio-favourites": false } }));
   createRoot((end) => {
     dispose = end;
-    favourites = createAccountRadioFavourites(() => "one", request);
+    favourites = createAccountRadioFavourites(
+      () => radioFavouriteOwner("server", session),
+      request,
+    );
   });
   await Promise.resolve();
   await Promise.resolve();
@@ -64,21 +88,6 @@ it("refuses a malformed stored value rather than replacing it with an empty favo
   dispose();
 });
 
-it("uses source authority and stable account ID instead of a reusable login name", () => {
-  const first = {
-    server: "https://radio-library.example",
-    account: { id: "account-one", username: "listener", role: "user" },
-  };
-  const renamed = { ...first, account: { ...first.account, username: "renamed" } };
-  const recreated = { ...first, account: { ...first.account, id: "account-two" } };
-  expect(radioFavouriteOwner("server", first)).toBe(radioFavouriteOwner("server", renamed));
-  expect(radioFavouriteOwner("server", first)).not.toBe(radioFavouriteOwner("server", recreated));
-  expect(radioFavouriteOwner("local", first)).not.toBe(radioFavouriteOwner("server", first));
-  expect(radioFavouriteOwner("server", { ...first, server: "https://other.example" })).not.toBe(
-    radioFavouriteOwner("server", first),
-  );
-  expect(radioFavouriteOwner("server", undefined)).toBeUndefined();
-});
 it("retains favourites for a renamed account and clears them before reading a recreated same-name account", async () => {
   await createRoot(async (dispose) => {
     const original = {
@@ -86,6 +95,7 @@ it("retains favourites for a renamed account and clears them before reading a re
       account: { id: "account-one", username: "listener", role: "user" },
     };
     const [session, setSession] = createSignal(original);
+    const [source, setSource] = createSignal<"local" | "server">("server");
     const station = {
       uuid: "12345678-1234-1234-1234-123456789012",
       name: "Private favourite choice",
@@ -105,9 +115,10 @@ it("retains favourites for a renamed account and clears them before reading a re
           new Promise((resolve) => {
             finish = resolve;
           }),
-      );
+      )
+      .mockResolvedValue({ values: {} });
     const favourites = createAccountRadioFavourites(
-      () => radioFavouriteOwner("server", session()),
+      () => radioFavouriteOwner(source(), session()),
       request,
     );
     try {
@@ -127,6 +138,44 @@ it("retains favourites for a renamed account and clears them before reading a re
       for (let step = 0; step < 4; step++) await Promise.resolve();
       expect(favourites.available()).toBe(true);
       expect(favourites.stations()).toEqual([]);
+      setSession({ ...session(), server: "https://another-library.example" });
+      expect(request).toHaveBeenCalledTimes(3);
+      setSource("local");
+      expect(request).toHaveBeenCalledTimes(4);
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("retires a favourite update on a new login to the same account and captures the source and original ticket", async () => {
+  await createRoot(async (dispose) => {
+    const [current, setCurrent] = createSignal(radioFavouriteOwner("local", session));
+    let confirmOld!: (reply: unknown) => void;
+    const prefs = { values: {} };
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(prefs)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            confirmOld = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(prefs);
+    const favourites = createAccountRadioFavourites(current, request);
+    try {
+      await vi.waitFor(() => expect(favourites.available()).toBe(true));
+      const pending = favourites.toggle(station);
+      expect(request.mock.calls[1]?.slice(0, 2)).toEqual([{ source: "local", session }, "PATCH"]);
+      const next = { ...session, nativeSession: "next-login" };
+      setCurrent(radioFavouriteOwner("local", next));
+      await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+      expect(request.mock.calls[2]).toEqual([{ source: "local", session: next }, "GET"]);
+      confirmOld(prefs);
+      await pending;
+      expect(favourites.stations()).toEqual([]);
+      expect(favourites.busy()).toBe(false);
     } finally {
       dispose();
     }

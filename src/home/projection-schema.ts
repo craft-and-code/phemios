@@ -72,8 +72,12 @@ export function parseHomeStatistics(raw: unknown, source: SourceId): HomeStatist
     (kind: string) =>
     (raw: unknown): Rank => {
       const value = object(raw);
+      if (kind !== "track" && value.release !== undefined) return invalid();
       const parsed = {
         reference: reference(value.reference, kind, source),
+        ...(value.release !== undefined
+          ? { release: reference(value.release, "release", source) }
+          : {}),
         title: text(value.title),
         play_count: integer(value.play_count),
         completed_track_visits: integer(value.completed_track_visits),

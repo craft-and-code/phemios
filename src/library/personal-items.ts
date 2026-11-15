@@ -1,6 +1,6 @@
 /** UI kinds retain their independent Aède identities; All is a presentation filter only. */
 export type PersonalItemKind = "artist" | "album" | "track";
-export type PersonalKind = "all" | "artists" | "albums" | "tracks";
+export type PersonalKind = "all" | "artists" | "albums" | "tracks" | "collections";
 export type PersonalSelectionMode = "ratings" | "favourites";
 /** Catalogue metadata contains no playback, account or mutation service. */
 export interface PersonalItem {

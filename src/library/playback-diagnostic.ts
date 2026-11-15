@@ -1,6 +1,7 @@
 import { t, locale } from "../i18n";
 import { errorMessage, isAedeConnectionError } from "./aede-availability";
 import type { PlaybackState } from "./playback-state";
+import { playbackModeLabel } from "./playback-display";
 import type { PlaybackConnection } from "./playback-diagnostic-connection";
 
 export type DiagnosticTone = "ok" | "warning" | "unavailable";
@@ -30,14 +31,6 @@ export interface PlaybackDiagnosticInput {
 }
 export const diagnosticToneLabel = (tone: DiagnosticTone) =>
   t({ ok: "OK", warning: "À vérifier", unavailable: "Indisponible" }[tone]);
-const mode = (policy?: string) =>
-  ({
-    hqplayer: "HQPlayer",
-    dsp: t("DSP"),
-    "without-effects": t("Sans DSP"),
-    dop: t("DSD via DoP"),
-    "bit-perfect": t("PCM entier"),
-  })[policy ?? ""] ?? t("Non renseigné");
 const field = (label: string, value: string) => ({ label: t(label), value });
 const audioAction = () => ({
   label: t("Ouvrir les réglages de lecture"),
@@ -180,11 +173,12 @@ export function playbackDiagnostic(input: PlaybackDiagnosticInput): PlaybackDiag
             : s.dsp_processing_active === false
               ? t("Aucun traitement PCM signalé par le moteur.")
               : t("L’état des traitements n’est pas exposé par ce moteur."),
-    fields: [field("Mode choisi", mode(input.selectedPolicy))],
+    fields: [field("Mode choisi", playbackModeLabel(input.selectedPolicy))],
     action: audioAction(),
   };
   if (observed) {
-    if (s.policy) processing.fields = [...processing.fields, field("Mode ouvert", mode(s.policy))];
+    if (s.policy)
+      processing.fields = [...processing.fields, field("Mode ouvert", playbackModeLabel(s.policy))];
     if (s.transport)
       processing.fields = [
         ...processing.fields,

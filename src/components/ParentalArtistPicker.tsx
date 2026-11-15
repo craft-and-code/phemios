@@ -12,6 +12,7 @@ const bare = (reference: string) =>
 /** The same row as queue search selects group restrictions, with no playback or append dependency. */
 export function ParentalArtistPicker(props: {
   artists: readonly Artist[];
+  catalogueArtists?: readonly Artist[] | undefined;
   albums: readonly Album[];
   source: SourceId;
   blocked: readonly string[];
@@ -27,10 +28,19 @@ export function ParentalArtistPicker(props: {
         .filter((album) => referenceSource(album.reference) === props.source)
         .map((album) => album.artist),
     );
-    return props.artists
+    const canonical = new Set(props.catalogueArtists?.map((artist) => artist.reference));
+    return [
+      ...new Map(
+        [...props.artists, ...(props.catalogueArtists ?? [])].map((artist) => [
+          artist.reference,
+          artist,
+        ]),
+      ).values(),
+    ]
       .filter(
         (artist) =>
-          referenceSource(artist.reference) === props.source && principal.has(artist.reference),
+          referenceSource(artist.reference) === props.source &&
+          (principal.has(artist.reference) || canonical.has(artist.reference)),
       )
       .sort((a, b) => a.name.localeCompare(b.name));
   });

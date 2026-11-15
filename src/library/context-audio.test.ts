@@ -3,9 +3,11 @@ import { controlAudioShortcut, toggleAudioShortcut } from "../navigation/audio-s
 import { mountLibrary } from "./context-test-fixtures";
 import { idlePlayback } from "./playback-state";
 import {
+  artworkAede,
   playbackControl,
   playbackStart,
   playbackState,
+  requestAede,
   startLocal,
   syncAede,
 } from "../platform/desktop";
@@ -15,6 +17,7 @@ vi.mock("../platform/desktop", async () => {
   const { mockLibraryDesktop } = await import("./context-desktop-test-fixtures");
   return {
     ...(await mockLibraryDesktop()),
+    artworkAede: vi.fn(),
     playbackControl: vi.fn(),
     playbackStart: vi.fn(),
     playbackState: vi.fn(),
@@ -589,5 +592,183 @@ it.each(["radio", "podcast"] as const)(
       await changing;
       await switching;
     }
+  },
+);
+
+it("starts audio without waiting for artwork and defers the next image during admission", async () => {
+  const library = mountLibrary();
+  const releaseHome = library.waitForHomeArtwork();
+  const albums = ["first", "second"].map((id) => ({
+    reference: "release:@phemios/local/" + id,
+    title: id,
+    artist: null,
+    year: null,
+    compilation: false,
+    tags: [],
+    cover: true,
+  }));
+  const [album, next] = albums as [(typeof albums)[number], (typeof albums)[number]];
+  vi.mocked(syncAede).mockResolvedValue({
+    server: "https://fixture.example",
+    accountId: "fixture-admin",
+    scannedAt: 1,
+    artists: [],
+    albums,
+  });
+  vi.stubGlobal(
+    "Image",
+    class {
+      src = "";
+    },
+  );
+  const bytes = new Uint8Array([137]).buffer;
+  let finishImage!: (data: ArrayBuffer) => void;
+  vi.mocked(artworkAede)
+    .mockImplementationOnce(() => new Promise((resolve) => (finishImage = resolve)))
+    .mockResolvedValue(bytes);
+  await library.enableLocal();
+  releaseHome();
+  await vi.waitFor(() => expect(finishImage).toBeTypeOf("function"));
+
+  let finishStart!: () => void;
+  const reference = "track:@phemios/local/one";
+  vi.mocked(playbackControl).mockResolvedValue(undefined);
+  vi.mocked(playbackState).mockResolvedValue({
+    ...idlePlayback,
+    status: "playing",
+    reference,
+    total: 1,
+  });
+  vi.mocked(playbackStart).mockImplementationOnce(
+    () => new Promise<void>((resolve) => (finishStart = resolve)),
+  );
+  const starting = library.player.start(
+    [{ reference, title: "First", duration_ms: 1000, analyses: [] }],
+    album,
+    "Fixture Artist",
+  );
+  try {
+    await vi.waitFor(() => expect(finishStart).toBeTypeOf("function"));
+    finishImage(bytes);
+    await vi.waitFor(() => expect(library.image(album.reference, "cover")).toBeTruthy());
+    expect(artworkAede).toHaveBeenCalledExactlyOnceWith(album.reference, "cover");
+    finishStart();
+    await starting;
+    expect(library.player.state().status).toBe("playing");
+    await vi.waitFor(() => expect(library.image(next.reference, "cover")).toBeTruthy());
+    expect(artworkAede).toHaveBeenLastCalledWith(next.reference, "cover");
+  } finally {
+    finishImage(bytes);
+    finishStart?.();
+    await starting;
+  }
+});
+
+it.each([false, true])(
+  "refreshes Listen Later after a durable PCM visit (legacy=%s)",
+  async (legacy) => {
+    const library = mountLibrary();
+    const first = "track:@phemios/local/one";
+    const next = "track:@phemios/local/two";
+    const album = {
+      reference: "release:@phemios/local/one",
+      title: "Fixture Release",
+      artist: null,
+      year: null,
+      compilation: false,
+      tags: [],
+    };
+    const reads = { local: 0, server: 0 };
+    let snapshot = {
+      ...idlePlayback,
+      device: "test-output",
+      status: "playing",
+      source: "aede",
+      transport: "pcm",
+      reference: first,
+      total: 2,
+      queue: [0, 1],
+      queue_id: 7,
+      ...(legacy ? {} : { history_revision: 0 }),
+    };
+    let retained = true;
+    vi.mocked(playbackControl).mockResolvedValue(undefined);
+    vi.mocked(playbackStart).mockResolvedValue(undefined);
+    vi.mocked(playbackState).mockImplementation(async () => snapshot);
+    const request = vi.mocked(requestAede);
+    const fallback = request.getMockImplementation()!;
+    await request.withImplementation(
+      async (...args) => {
+        if (args[0] === "/api/v1/status") return { capabilities: ["listen_later_v1"] };
+        if (args[0] !== "/api/me/v1/listen-later") return fallback(...args);
+        const origin = args[4];
+        if (origin !== "local" && origin !== "server") throw Error("Missing source");
+        reads[origin]++;
+        return {
+          version: 1,
+          artists: [],
+          items:
+            origin === "local" && retained
+              ? [
+                  {
+                    reference: first,
+                    title: "First",
+                    available: true,
+                    added_at: 1,
+                    completed_tracks: 0,
+                    track_count: 1,
+                    progress_limited: false,
+                  },
+                ]
+              : [],
+        };
+      },
+      async () => {
+        await library.enableLocal();
+        await library.connect("https://fixture.example", "fixture-admin", "fixture");
+        await library.sync("server");
+        await vi.waitFor(() => expect(library.listenLater?.supported("server")).toBe(true));
+        await library.player.start(
+          [
+            { reference: first, title: "First", duration_ms: 1000, analyses: [] },
+            { reference: next, title: "Next", duration_ms: 1000, analyses: [] },
+          ],
+          album,
+          "Fixture Artist",
+        );
+        expect(library.player.state().status).toBe("playing");
+        await vi.waitFor(() => expect(library.listenLater?.state(first)).toBe(true));
+        await vi.advanceTimersByTimeAsync(60);
+        const before = { ...reads };
+        if (!legacy) {
+          snapshot = { ...snapshot, index: 1, reference: next, position_ms: 50 };
+          await vi.advanceTimersByTimeAsync(60);
+          expect(library.player.state().reference).toBe(next);
+          expect(reads).toEqual(before);
+          expect(library.listenLater?.state(first)).toBe(true);
+        }
+        retained = false;
+        snapshot = legacy
+          ? { ...snapshot, history_confirmed: true }
+          : { ...snapshot, history_revision: 1 };
+        await vi.advanceTimersByTimeAsync(60);
+        await vi.waitFor(() => expect(library.listenLater?.state(first)).toBe(false));
+        expect(reads).toEqual({ ...before, local: before.local + 1 });
+        expect(library.player.state().history_confirmed).toBe(legacy);
+        if (!legacy) {
+          const beforeStop = library.listeningCheckpoint("local");
+          vi.mocked(playbackControl).mockImplementationOnce(async () => {
+            snapshot = { ...snapshot, status: "idle", history_revision: 2 };
+          });
+          await library.player.action("stop");
+          expect(library.listeningCheckpoint("local")).not.toBe(beforeStop);
+          expect(library.listeningCheckpoint("server")).toBeUndefined();
+          expect(library.player.nativeState().history_revision).toBe(2);
+          const stopped = library.listeningCheckpoint("local");
+          await library.player.seek(0);
+          expect(library.listeningCheckpoint("local")).toBe(stopped);
+        }
+      },
+    );
   },
 );

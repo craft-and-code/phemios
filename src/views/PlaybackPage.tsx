@@ -14,7 +14,7 @@ import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { createTrackLyrics } from "../library/track-lyrics";
 import { announceSetting } from "../library/saved-settings";
-import { currentLyricText, activeLyricTime } from "../library/lyrics";
+import { activeLyricIndex, timedLyricCues } from "../library/lyrics";
 import {
   playbackLayers,
   playbackWords,
@@ -99,6 +99,7 @@ export function PlaybackPage(props: {
     ),
   );
   const words = createTrackLyrics({
+    timing: library.lyricsTiming,
     reference: () => player.current()?.reference ?? "",
     available: () => undefined,
     session: () => library.sessionFor(player.current()?.reference ?? ""),
@@ -109,13 +110,9 @@ export function PlaybackPage(props: {
   const manual = createUntimedLyrics(() => player.current()?.reference, lyrics),
     phrase = manual.index,
     plain = manual.lines;
-  const cueTimes = createMemo(() =>
-    [
-      ...new Set(
-        lyrics()?.lines.flatMap((line) => (line.at_ms === null ? [] : [line.at_ms])) ?? [],
-      ),
-    ].sort((a, b) => a - b),
-  );
+  const timedCues = createMemo(() => timedLyricCues(lyrics()));
+  const timedIndex = createMemo(() => activeLyricIndex(timedCues(), player.seekPosition()));
+  const timedCue = createMemo(() => timedCues()[timedIndex()]);
   const active = () =>
     !!player.current() && ["playing", "paused", "connecting"].includes(player.state().status);
   const visualScene = () =>
@@ -222,9 +219,11 @@ export function PlaybackPage(props: {
                           <h1>
                             <a
                               href={
-                                cdReference(player.current()?.reference ?? "")
-                                  ? "#/cd"
-                                  : `#/track/${encodeURIComponent(player.current()?.reference ?? "")}`
+                                player.current()?.radio
+                                  ? "#/radio"
+                                  : cdReference(player.current()?.reference ?? "")
+                                    ? "#/cd"
+                                    : `#/track/${encodeURIComponent(player.current()?.reference ?? "")}`
                               }
                             >
                               {player.current()?.title}
@@ -297,19 +296,15 @@ export function PlaybackPage(props: {
                           typography={{
                             track: player.current()?.reference ?? "",
                             phase: lyricAct(
-                              lyrics()?.synced === false
-                                ? phrase()
-                                : cueTimes().indexOf(
-                                    activeLyricTime(lyrics(), player.seekPosition()) ?? -1,
-                                  ),
-                              lyrics()?.synced === false ? plain().length : cueTimes().length,
+                              lyrics()?.synced === false ? phrase() : timedIndex(),
+                              lyrics()?.synced === false ? plain().length : timedCues().length,
                             ),
                           }}
-                          cue={`${player.current()?.reference}:${lyrics()?.synced === false ? phrase() : activeLyricTime(lyrics(), player.seekPosition())}`}
+                          cue={`${player.current()?.reference}:${lyrics()?.synced === false ? phrase() : timedCue()?.time}`}
                           text={
                             lyrics()?.synced === false
                               ? (plain()[phrase()] ?? "")
-                              : currentLyricText(lyrics(), player.seekPosition())
+                              : (timedCue()?.text ?? "")
                           }
                         />
                       </div>

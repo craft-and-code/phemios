@@ -16,7 +16,7 @@ export interface PodcastMedia {
   seek: (seconds: number) => void;
   callbacks: (
     change: (status: "playing" | "connecting" | "paused" | "ended" | "error") => void,
-    time: (position: number, duration: number) => void,
+    time: (position: number, duration: number, seeked?: boolean) => void,
   ) => void;
 }
 /** Finite episodes retain their media element on pause so resume does not rejoin a live stream. */
@@ -66,11 +66,15 @@ export function browserPodcastMedia(): PodcastMedia {
       audio.onwaiting = () => change("connecting");
       audio.onseeking = () => change("connecting");
       audio.onseeked = () => {
+        if (audio.seeking) return;
+        time(audio.currentTime, audio.duration, true);
         if (!audio.paused) change(audio.readyState >= 3 ? "playing" : "connecting");
       };
       audio.onended = () => change("ended");
       audio.onerror = () => change("error");
-      const update = () => time(audio.currentTime, audio.duration);
+      const update = () => {
+        if (!audio.seeking) time(audio.currentTime, audio.duration);
+      };
       audio.ontimeupdate = update;
       audio.onloadedmetadata = () => {
         try {
@@ -220,6 +224,9 @@ export function createPodcastPlayback(
         if (epoch !== held || attempt !== playAttempt || !ownerCurrent()) return;
         if (volumeTicket === volumeRevision) changeVolume(value, false);
       }
+      watch(held);
+      if (authorize) await authorize({ kind: "podcast", feed: feed.url });
+      if (epoch !== held || attempt !== playAttempt || !ownerCurrent()) return;
       const audio = createMedia();
       media = audio;
       retainedOwner = ownerCurrent;
@@ -255,9 +262,14 @@ export function createPodcastPlayback(
           if (next === "connecting") watch(held);
           else clearTimeout(stall);
         },
-        (pos, total) => {
+        (pos, total, seeked) => {
           if (epoch !== held) return;
-          if (pendingResume !== undefined && pos < pendingResume - 0.25) return;
+          if (
+            pendingResume !== undefined &&
+            !seeked &&
+            (!Number.isFinite(pos) || Math.abs(pos - pendingResume) > 0.25)
+          )
+            return;
           pendingResume = undefined;
           if (Number.isFinite(pos) && pos >= 0) setPosition(pos);
           if (Number.isFinite(total) && total > 0) setDuration(total);
@@ -270,12 +282,9 @@ export function createPodcastPlayback(
       audio.volume(volume());
       audio.source(url);
       if (resumePosition > 0) audio.seek(resumePosition);
-      watch(held);
-      if (authorize) await authorize({ kind: "podcast", feed: feed.url });
-      if (epoch !== held || attempt !== playAttempt || !ownerCurrent()) return;
       await audio.play();
     } catch (e) {
-      if (epoch !== held || attempt !== playAttempt) return;
+      if (epoch !== held || attempt !== playAttempt || !ownerCurrent()) return;
       fail();
       if (authorize && e instanceof Error) setError(e.message);
       if (e instanceof Error && e.name === "NotAllowedError")

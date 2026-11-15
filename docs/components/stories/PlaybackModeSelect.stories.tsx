@@ -122,3 +122,32 @@ export const DspNormalization: Story = {
     canvasElement.dataset.normalizationChecked = "passed";
   },
 };
+
+export const DisconnectedHqSelection: Story = {
+  args: { hq: true, hqAvailable: false },
+  render: (args) => {
+    const [available, setAvailable] = createSignal(false);
+    return (
+      <>
+        <PlaybackModeSelect
+          {...args}
+          hqAvailable={available()}
+          onSetupHq={() => setAvailable(true)}
+        />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const trigger = c.getByRole("combobox", { name: t("Mode de lecture") });
+    expect(trigger).toHaveTextContent(t("HQPlayer · non connecté"));
+    await userEvent.click(trigger);
+    expect(
+      within(document.body).getByRole("option", { name: t("HQPlayer · non connecté") }),
+    ).toHaveAttribute("aria-disabled", "true");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(c.getByRole("button", { name: t("Configurer HQPlayer") }));
+    expect(trigger).toHaveTextContent(t("Traitement HQPlayer"));
+    canvasElement.dataset.hqReconnectChecked = "passed";
+  },
+};

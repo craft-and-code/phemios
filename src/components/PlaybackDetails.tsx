@@ -12,13 +12,14 @@ import { albumLabels } from "../library/album-metadata";
 import { trackDuration } from "../library/detail-format";
 import { cdReference } from "../cd/model";
 import { t } from "../i18n";
+import { observedPlaybackMode, playbackModeLabel } from "../library/playback-display";
 /** Optional metadata acquisition begins only after choosing this presentation; no playback is changed. */
 export function PlaybackDetails(props: { onYear: (year: number) => void }) {
   const library = useLibrary(),
     player = library.player;
   const reference = createMemo(() => player.current()?.reference ?? "");
   const detail = createCatalogDetail(
-    () => (reference() && !cdReference(reference()) ? reference() : undefined),
+    () => (reference().startsWith("track:") && !cdReference(reference()) ? reference() : undefined),
     () => library.sessionFor(reference()),
     async (ref, owner) =>
       parseTrackDetail(
@@ -61,6 +62,8 @@ export function PlaybackDetails(props: { onYear: (year: number) => void }) {
       </For>
     </Show>
   );
+  const radio = createMemo(() => !!player.current()?.radio);
+  const mode = createMemo(() => (radio() ? undefined : observedPlaybackMode(player.state())));
   const facts = () => [
     { label: t("Année"), value: yearValue },
     { label: t("Labels"), value: labelsValue },
@@ -68,27 +71,21 @@ export function PlaybackDetails(props: { onYear: (year: number) => void }) {
     { label: t("Fréquence source"), value: shown(detail.current()?.properties.sample_rate, "Hz") },
     { label: t("Précision source"), value: shown(detail.current()?.properties.bit_depth, "bits") },
     { label: t("Canaux source"), value: shown(detail.current()?.properties.channels, "") },
-    { label: t("Fréquence de sortie"), value: shown(player.state().sample_rate || null, "Hz") },
+    {
+      label: t("Fréquence de sortie"),
+      value: shown(radio() ? null : player.state().sample_rate || null, "Hz"),
+    },
     { label: t("Durée"), value: trackDuration(player.state().duration_ms) },
     {
       label: t("Sortie"),
-      value:
-        player.state().device === "@hqplayer"
+      value: radio()
+        ? t("Non renseigné")
+        : player.state().device === "@hqplayer"
           ? "HQPlayer"
           : (player.outputs().find((output) => output.id === player.state().device)?.name ??
             (player.state().device ? t("Sortie inconnue") : t("Sortie système"))),
     },
-    {
-      label: t("Mode de lecture"),
-      value:
-        player.policy() === "dsp"
-          ? "DSP"
-          : player.policy() === "dop"
-            ? "DSD via DoP"
-            : player.policy() === "bit-perfect"
-              ? t("PCM entier")
-              : t("Sans DSP"),
-    },
+    { label: t("Mode de lecture"), value: playbackModeLabel(mode()) },
   ];
   return (
     <PlaybackCoverDetails
@@ -113,7 +110,7 @@ export function PlaybackDetails(props: { onYear: (year: number) => void }) {
       mono={detail.current()?.properties.channels === 1}
       playing={player.state().status === "playing"}
       metersAvailable={
-        !["dop", "bit-perfect"].includes(player.policy()) && player.state().device !== "@hqplayer"
+        !radio() && !["dop", "bit-perfect", "hqplayer"].includes(mode() ?? player.policy())
       }
       clipping={(player.state().protection?.input_peak_dbtp ?? -Infinity) > 0}
       loading={detail.pending()}

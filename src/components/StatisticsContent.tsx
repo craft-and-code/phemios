@@ -1,9 +1,13 @@
 import { Show, type JSX } from "solid-js";
 import { PageLoader } from "./PageLoader";
-/** All statistics reads settle before revealing one coherent body; only one page activity is rendered. */
-export function StatisticsContent(props: { busy: boolean; children: JSX.Element }) {
+/** Only the initial read replaces the body with an activity indicator. */
+export function StatisticsContent(props: {
+  busy: boolean;
+  ready?: boolean;
+  children: JSX.Element;
+}) {
   return (
-    <Show when={!props.busy} fallback={<PageLoader />}>
+    <Show when={!props.busy || props.ready} fallback={<PageLoader />}>
       {props.children}
     </Show>
   );

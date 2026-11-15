@@ -1,6 +1,30 @@
 import { t } from "../i18n";
+import { createEffect, onCleanup, untrack } from "solid-js";
+import type { useLibrary } from "./context";
+import { referenceSource } from "./sources";
 import type { PlayableSelection } from "./playback-selection";
 import type { PlaybackState } from "./playback-state";
+
+/** Resolve the opened transport from its own snapshot, including older native hosts. */
+export function observedPlaybackMode(
+  state: Pick<PlaybackState, "device" | "policy" | "source" | "transport">,
+): PlaybackState["policy"] {
+  if (state.device === "@hqplayer") return "hqplayer";
+  if (state.source === "cd") return "without-effects";
+  if (state.transport === "dop") return "dop";
+  if (state.transport === "integer") return "bit-perfect";
+  return state.policy;
+}
+
+/** Same labels for the selected and reported mode, with an explicit unknown state. */
+export const playbackModeLabel = (policy?: string) =>
+  ({
+    hqplayer: "HQPlayer",
+    dsp: t("DSP"),
+    "without-effects": t("Sans DSP"),
+    dop: t("DSD via DoP"),
+    "bit-perfect": t("PCM entier"),
+  })[policy ?? ""] ?? t("Non renseigné");
 
 /** Choose footer metadata without assigning a prepared occurrence a native playback identity. */
 export function playbackDisplay(
@@ -11,6 +35,33 @@ export function playbackDisplay(
   if (current) return current;
   if (state.status !== "idle" || state.reference) return undefined;
   return queue[0];
+}
+
+/** The visible transport can request a saved edition before its catalogue row is loaded. */
+export function createPlaybackArtwork(
+  library: Pick<
+    ReturnType<typeof useLibrary>,
+    "demo" | "sessionFor" | "publicSnapshot" | "prioritizeVisibleArtwork" | "image" | "imageError"
+  >,
+  cover: () => PlayableSelection["album"] | undefined,
+) {
+  const admitted = () => {
+    const album = cover();
+    if (!album || album.cover === false || library.demo) return;
+    const reference = album.reference;
+    if (library.sessionFor(reference) && library.publicSnapshot(referenceSource(reference)))
+      return reference;
+  };
+  createEffect(() => {
+    const reference = admitted();
+    if (reference) onCleanup(untrack(() => library.prioritizeVisibleArtwork(reference, ["cover"])));
+  });
+  return () => {
+    const reference = admitted();
+    return (
+      !!reference && !library.image(reference, "cover") && !library.imageError(reference, "cover")
+    );
+  };
 }
 
 /** Restored metadata and its cursor remain distinct from an empty player. */

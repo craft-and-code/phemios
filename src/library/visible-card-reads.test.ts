@@ -1,10 +1,10 @@
 import { expect, it, vi } from "vitest";
-import { createArtistLogoRecovery } from "./artist-logo-recovery";
+import { createVisibleCardReads } from "./visible-card-reads";
 it("recovers visible legacy logos once per scope and never asks offline or for retained images", async () => {
   let scope: object | undefined;
   const load = vi.fn(async () => {}),
     failed = vi.fn();
-  const reader = createArtistLogoRecovery({
+  const reader = createVisibleCardReads({
     enabled: () => true,
     scope: () => scope,
     cached: (ref) => ref === "cached",
@@ -18,7 +18,7 @@ it("recovers visible legacy logos once per scope and never asks offline or for r
   reader.refresh();
   await vi.waitFor(() => expect(load).toHaveBeenCalledOnce());
   reader.refresh();
-  expect(load).toHaveBeenCalledWith("legacy");
+  expect(load).toHaveBeenCalledWith("legacy", expect.any(Function));
   expect(load).toHaveBeenCalledOnce();
   scope = {};
   reader.refresh();
@@ -29,7 +29,7 @@ it("serializes reads and discards a queued card when it leaves the viewport", as
   const scope = {},
     releases: (() => void)[] = [];
   const load = vi.fn(() => new Promise<void>((resolve) => releases.push(resolve)));
-  const reader = createArtistLogoRecovery({
+  const reader = createVisibleCardReads({
     enabled: () => true,
     scope: () => scope,
     cached: () => false,
@@ -54,7 +54,7 @@ it("retires queued work when a source changes or the gallery is disposed", async
         release = resolve;
       }),
   );
-  const reader = createArtistLogoRecovery({
+  const reader = createVisibleCardReads({
     enabled: () => true,
     scope: () => scope,
     cached: () => false,
@@ -80,7 +80,7 @@ it("reports failed reads and continues while an inactive presentation starts no 
     failure = new Error("fictional read failed"),
     failed = vi.fn();
   const load = vi.fn().mockRejectedValueOnce(failure).mockResolvedValue(undefined);
-  const reader = createArtistLogoRecovery({
+  const reader = createVisibleCardReads({
     enabled: () => enabled,
     scope: () => scope,
     cached: () => false,
@@ -103,7 +103,7 @@ it.each(["replacement", "disposal"])(
     let scope: object = {};
     let reject!: (failure: Error) => void;
     const failed = vi.fn();
-    const reader = createArtistLogoRecovery({
+    const reader = createVisibleCardReads({
       enabled: () => true,
       scope: () => scope,
       cached: () => false,

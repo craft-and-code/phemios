@@ -12,8 +12,16 @@ function Explorer(props: {
   longNames?: boolean;
 }) {
   const [scope, setScope] = createSignal(1),
-    [action, setAction] = createSignal("Aucune action demandée");
-  const provider = demoProvider(props.slow ? 1500 : 30, props.longNames);
+    [action, setAction] = createSignal("Aucune action demandée"),
+    [previewReads, setPreviewReads] = createSignal(0);
+  const fixture = demoProvider(props.slow ? 1500 : 30, props.longNames);
+  const provider = {
+    ...fixture,
+    preview: (...args: Parameters<NonNullable<typeof fixture.preview>>) => {
+      setPreviewReads((count) => count + 1);
+      return fixture.preview!(...args);
+    },
+  };
   return (
     <div
       style={{ padding: "20px", "max-width": props.narrow ? "460px" : "1600px", margin: "auto" }}
@@ -31,6 +39,9 @@ function Explorer(props: {
         }
       />
       <p aria-label="Dernière action">{action()}</p>
+      <output data-testid="preview-reads" hidden>
+        {previewReads()}
+      </output>
       <Button
         onClick={() => {
           setScope((v) => v + 1);
@@ -297,6 +308,7 @@ export const ContentAndDownloads: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelector("pre")?.textContent).toContain("#EXTM3U"),
     );
+    expect(c.getByTestId("preview-reads")).toHaveTextContent("1");
     await userEvent.click(c.getByRole("button", { name: "Agrandir le fichier" }));
     await waitFor(() =>
       expect(
@@ -304,6 +316,7 @@ export const ContentAndDownloads: Story = {
       ).toContain("First Light.flac"),
     );
     await userEvent.click(c.getByRole("button", { name: "Fermer le fichier" }));
+    expect(c.getByTestId("preview-reads")).toHaveTextContent("1");
     await userEvent.click(await c.findByRole("option", { name: /analysis.json/ }));
     await waitFor(() =>
       expect(canvasElement.querySelector("pre")?.textContent).toContain("true_peak_db"),
@@ -348,6 +361,50 @@ export const ContentAndDownloads: Story = {
       "1 sélectionné",
     );
     canvasElement.dataset.uiChecked = "passed";
+  },
+};
+
+export const PreviewRefresh: Story = {
+  render: () => {
+    const [text, setText] = createSignal("Contenu initial"),
+      [reads, setReads] = createSignal(0);
+    const fixture = demoProvider(30);
+    const provider = {
+      ...fixture,
+      async preview() {
+        setReads((count) => count + 1);
+        return { kind: "text" as const, text: text() };
+      },
+    };
+    return (
+      <>
+        <FolderBrowser roots={demoRoots} provider={provider} scope="refresh-test" />
+        <Button onClick={() => setText("Contenu mis à jour")}>
+          Modifier le fichier sur le disque
+        </Button>
+        <output data-testid="preview-reads" hidden>
+          {reads()}
+        </output>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(await c.findByRole("option", { name: /Aurora/ }));
+    await userEvent.click(await c.findByRole("option", { name: /analysis.log/ }));
+    await c.findByText("Contenu initial");
+    await userEvent.click(c.getByRole("button", { name: "Modifier le fichier sur le disque" }));
+    expect(c.getByTestId("preview-reads")).toHaveTextContent("1");
+    await userEvent.click(c.getByRole("button", { name: "Actualiser" }));
+    await c.findByText("Contenu mis à jour");
+    const row = c.getByRole("option", { name: /analysis.log/ });
+    expect(row).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(c.getByRole("button", { name: "Agrandir l’aperçu" }));
+    expect(await c.findByRole("region", { name: "Contenu de analysis.log" })).toHaveTextContent(
+      "Contenu mis à jour",
+    );
+    expect(c.getByTestId("preview-reads")).toHaveTextContent("2");
+    canvasElement.dataset.previewRefreshChecked = "passed";
   },
 };
 

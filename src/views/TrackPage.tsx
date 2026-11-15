@@ -13,6 +13,7 @@ import { CatalogueProvenance, TrackIdentification } from "../components/Catalogu
 import { TrackCreditsView } from "../components/TrackCreditsView";
 import { DsdSourceFacts } from "../components/DsdSourceFacts";
 import { Feedback } from "../components/Feedback";
+import { createCatalogueEntity } from "../library/demand-catalogue";
 import { createCatalogDetail } from "../library/catalog-detail";
 import { referenceSource } from "../library/sources";
 import { CoverPlay } from "../components/CoverPlay";
@@ -25,7 +26,7 @@ import { t } from "../i18n";
 import { createMemo, For, onCleanup, onMount, Show } from "solid-js";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
-import { parseTrackDetail } from "../library/track-detail";
+import { parseTrackDetail, trackMainArtists } from "../library/track-detail";
 import { Artwork } from "../components/Artwork";
 import { AnnotationPanel } from "../components/AnnotationPanel";
 import { fileSize, trackDuration } from "../library/detail-format";
@@ -49,7 +50,10 @@ export function TrackPage(props: {
       ),
   );
   const detail = detailRead.current;
-  const album = () => library.albums().find((a) => a.reference === detail()?.release);
+  const albumRead = createCatalogueEntity("albums", () => detail()?.release ?? undefined);
+  const album = albumRead.current;
+  const albumArtist = createCatalogueEntity("artists", () => album()?.artist ?? undefined).current;
+  const artists = createMemo(() => trackMainArtists(detail()?.credits ?? [], albumArtist()));
   const siblingRead = createCatalogDetail(
     () => detail()?.release,
     () => library.sessionFor(props.reference),
@@ -105,7 +109,7 @@ export function TrackPage(props: {
                 {(a) => (
                   <div class="detail-cover-actions">
                     <a href={`#/album/${encodeURIComponent(a().reference)}`}>
-                      <Artwork album={a()} />
+                      <Artwork album={a()} priority />
                     </a>
                     <CoverPlay
                       listenLaterReference={props.reference}
@@ -121,8 +125,7 @@ export function TrackPage(props: {
                         library.player.start(
                           siblings() ?? [],
                           a(),
-                          library.artists().find((artist) => artist.reference === a().artist)
-                            ?.name ?? t("Artistes divers"),
+                          albumArtist()?.name ?? t("Artistes divers"),
                           (siblings() ?? []).findIndex(
                             (track) => track.reference === props.reference,
                           ),
@@ -142,8 +145,9 @@ export function TrackPage(props: {
                     release={row().release}
                     requested={props.discover}
                     subtitle={[
-                      library.artists().find((artist) => artist.reference === album()?.artist)
-                        ?.name,
+                      artists()
+                        .map(({ name }) => name)
+                        .join(", "),
                       album()?.title,
                     ]
                       .filter(Boolean)
@@ -166,7 +170,25 @@ export function TrackPage(props: {
                     <TrackAuthenticityBadges analyses={row().analyses} />
                   </AlbumFormatBadges>
                 </div>
-                <Show when={album()} fallback={<p>{t("Sans album")}</p>}>
+                <Show when={artists().length}>
+                  <p class="album-edition-line">
+                    <For each={artists()}>
+                      {(artist, index) => (
+                        <>
+                          <Show when={index()}> · </Show>
+                          <a class="album-artist-link" href={musicEntityLink(artist.reference)}>
+                            {artist.name}
+                          </a>
+                        </>
+                      )}
+                    </For>
+                  </p>
+                </Show>
+                <Show when={row().release === null}>
+                  <p>{t("Sans album")}</p>
+                </Show>
+                <Feedback error message={albumRead.error()} />
+                <Show when={album()}>
                   {(a) => (
                     <TrackPosition
                       album={a()}

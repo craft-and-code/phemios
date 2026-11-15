@@ -1,4 +1,4 @@
-import { createEffect, createSignal, on, onCleanup, type Accessor } from "solid-js";
+import { batch, createEffect, createSignal, on, onCleanup, type Accessor } from "solid-js";
 import { podcastUrl } from "./feed";
 import { locale, t } from "../i18n";
 export interface PodcastShow {
@@ -66,9 +66,14 @@ export function createPodcastDirectory(
     [country, setCountry] = createSignal(locale() === "fr" ? "fr" : "gb"),
     [term, setTerm] = createSignal(""),
     [discover, setDiscover] = createSignal(false),
-    [initialized, setInitialized] = createSignal(false);
+    [lastRequest, setLastRequest] = createSignal<{ country: string; term: string }>();
+  let tabChosen = false;
   let revision = 0,
     alive = true;
+  // The native directory uses a single feed gate. Retiring a view doesn't stop its IPC.
+  let pending:
+    | { owner: unknown; country: string; term: string; refresh: boolean; result: Promise<unknown> }
+    | undefined;
   function cancel() {
     revision++;
     setBusy(false);
@@ -83,7 +88,8 @@ export function createPodcastDirectory(
         setCountry(locale() === "fr" ? "fr" : "gb");
         setTerm("");
         setDiscover(false);
-        setInitialized(false);
+        setLastRequest(undefined);
+        tabChosen = false;
       },
       { defer: true },
     ),
@@ -92,21 +98,53 @@ export function createPodcastDirectory(
     alive = false;
     cancel();
   });
-  async function load(country: string, term: string, refresh = false) {
+  async function acquire(
+    held: unknown,
+    country: string,
+    term: string,
+    refresh: boolean,
+    current: () => boolean,
+  ) {
+    const active = pending;
+    if (active) {
+      if (
+        active.owner === held &&
+        active.country === country &&
+        active.term === term &&
+        (!refresh || active.refresh)
+      )
+        return active.result;
+
+      await active.result.catch(() => undefined);
+      if (!current()) return;
+    }
+    const result = read(country, term, refresh).finally(() => {
+      if (pending?.result === result) pending = undefined;
+    });
+    pending = { owner: held, country, term, refresh, result };
+    return result;
+  }
+  async function load(country: string, term: string, refresh: boolean, fillDraft: boolean) {
     if (!alive || busy()) return;
     const ticket = ++revision,
       held = owner();
     const current = () => alive && revision === ticket && owner() === held;
-    setBusy(true);
-    setInitialized(true);
-    setCountry(country.toLowerCase());
-    setTerm(term.trim());
-    setError("");
-    const prior = data();
-    if (prior?.country !== country.toLowerCase() || prior?.term !== term.trim()) setData(undefined);
+    batch(() => {
+      setBusy(true);
+      setLastRequest({ country, term });
+      setCountry(country);
+      if (fillDraft) setTerm(term);
+      setError("");
+      const prior = data();
+      if (prior?.country !== country || prior?.term !== term) setData(undefined);
+    });
     try {
-      const result = parsePodcastDirectory(await read(country, term.trim(), refresh));
-      if (current()) setData(result);
+      const raw = await acquire(held, country, term, refresh, current);
+      if (!current()) return;
+      const result = parsePodcastDirectory(raw);
+      if (result.country !== country || result.term !== term)
+        throw Error(t("Catalogue podcasts invalide."));
+      setData(result);
     } catch (failure) {
       if (current()) setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
@@ -117,14 +155,33 @@ export function createPodcastDirectory(
     data,
     busy,
     error,
-    load,
+    load: (country: string, term: string, refresh = false) =>
+      load(country.toLowerCase(), term.trim(), refresh, true),
+    /** Returning to Discover resumes an interrupted search but keeps ready results or an explicit failure. */
+    resume() {
+      if (busy() || data() || error()) return;
+      const prior = lastRequest();
+      return prior
+        ? load(prior.country, prior.term, false, false)
+        : load(country().toLowerCase(), term().trim(), false, true);
+    },
+    reload() {
+      const prior = lastRequest();
+      if (prior) return load(prior.country, prior.term, true, false);
+    },
     cancel,
     country,
     setCountry,
     term,
     setTerm,
     discover,
-    setDiscover,
-    initialized,
+    setDiscover(value: boolean) {
+      tabChosen = true;
+      setDiscover(value);
+    },
+    setDefaultDiscover(value: boolean) {
+      if (!tabChosen) setDiscover(value);
+    },
+    initialized: () => !!lastRequest(),
   };
 }

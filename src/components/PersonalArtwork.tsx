@@ -24,6 +24,7 @@ export function PersonalArtwork(props: {
   return (
     <Show when={props.observe} fallback={props.children}>
       <div
+        class="personal-artwork"
         ref={(element) => {
           root = element;
         }}

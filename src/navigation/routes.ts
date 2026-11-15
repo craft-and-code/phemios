@@ -2,7 +2,7 @@ import { isRelationReference } from "../library/relation-browser";
 import type { MusicEntityKind } from "../library/music-entity";
 import { referenceSource } from "../library/sources";
 import { collectionSearchInput, validSearchInput } from "../library/search-input";
-import { isCollectionMenuId, type CollectionMenuId } from "./collection-menu";
+import { isCollectionMenuId, validCollectionId, type CollectionMenuId } from "./collection-menu";
 import { t } from "../i18n";
 export type Section =
   | "search"
@@ -64,7 +64,7 @@ export type Route =
       relationReference?: string;
       targetCollection?: string;
       targetSource?: "local" | "server";
-      tab?: "services" | "playback" | "excluded-tracks" | "aede";
+      tab?: "services" | "playback" | "excluded-tracks" | "aede" | "language";
       collectionMenu?: CollectionMenuId;
     }
   | { kind: "artist" | "label"; reference: string }
@@ -102,7 +102,7 @@ export const sections: readonly { id: Section; label: string; symbol: string }[]
   { id: "statistics", label: t("Statistiques"), symbol: "stats" },
   { id: "folders", label: t("Dossiers"), symbol: "folder" },
   { id: "players", label: t("Lecteurs externes"), symbol: "drive" },
-  { id: "support", label: t("Support"), symbol: "help" },
+  { id: "support", label: t("Support"), symbol: "support" },
 ];
 
 /** Hash navigation works in native packaged assets without server rewrites. */
@@ -158,10 +158,8 @@ export function parseRoute(hash: string): Route {
     const params = new URLSearchParams(path.slice(12));
     const id = params.get("id"),
       source = params.get("source");
-    return params.size === 2 &&
-      /^(collection-[0-9a-f]{64}|collection-legacy-[0-9a-f]{32})$/.test(id ?? "") &&
-      (source === "local" || source === "server")
-      ? { kind: "section", section: "collections", targetCollection: id!, targetSource: source }
+    return params.size === 2 && validCollectionId(id) && (source === "local" || source === "server")
+      ? { kind: "section", section: "collections", targetCollection: id, targetSource: source }
       : { kind: "not-found" };
   }
   if (path.startsWith("collection/")) {
@@ -193,6 +191,8 @@ export function parseRoute(hash: string): Route {
     return { kind: "section", section: "settings", tab: "services" };
   if (path === "settings/diagnostics")
     return { kind: "section", section: "doctor", doctorReport: "application" };
+  if (path === "settings/language")
+    return { kind: "section", section: "settings", tab: "language" };
   if (path === "settings/playback")
     return { kind: "section", section: "settings", tab: "playback" };
   if (path === "settings/excluded-tracks")

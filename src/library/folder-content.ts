@@ -10,9 +10,8 @@ export async function readFolderContent(
 ) {
   let offset = 0,
     revision: string | undefined,
-    size: number | undefined,
-    name: string | undefined;
-  const chunks: Uint8Array[] = [];
+    name: string | undefined,
+    bytes: Uint8Array<ArrayBuffer> | undefined;
   for (;;) {
     if (signal.aborted || !current()) throw Error(t("Lecture annulée : le contexte a changé."));
     const part = (await read("/api/me/v1/folders/content", {
@@ -49,10 +48,10 @@ export async function readFolderContent(
       throw Error(t("Contenu de fichier invalide."));
     if ((part.size as number) > maximum)
       throw Error(t("Fichier trop volumineux pour cette opération."));
-    if (revision && (part.revision !== revision || part.size !== size || part.name !== name))
+    const size = part.size as number;
+    if (revision && (part.revision !== revision || size !== bytes?.length || part.name !== name))
       throw Error(t("Le fichier a changé. Actualisez le dossier."));
     revision = part.revision;
-    size = part.size as number;
     name = part.name;
     const end = offset + part.bytes.length;
     if (
@@ -60,17 +59,11 @@ export async function readFolderContent(
       (end < size ? part.nextOffset !== end || end <= offset : part.nextOffset !== null)
     )
       throw Error(t("Contenu de fichier incomplet."));
-    chunks.push(new Uint8Array(part.bytes));
+    bytes ??= new Uint8Array(size);
+    bytes.set(part.bytes, offset);
     offset = end;
-    if (part.nextOffset === null) break;
+    if (part.nextOffset === null) return { name, bytes };
   }
-  const bytes = new Uint8Array(offset);
-  let at = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, at);
-    at += chunk.length;
-  }
-  return { name: name!, bytes };
 }
 /** Native/browser download destinations are selected outside the explorer component. */
 export function downloadFolderBlob(bytes: Uint8Array, name: string) {

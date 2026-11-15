@@ -32,6 +32,23 @@ export function retainedMoodReply(
     : undefined;
 }
 
+/** Keep the last confirmed cards across a same-owner loading error. */
+export function retainedMoodDirectory(
+  previous: MoodReply | undefined,
+  latest: MoodReply | undefined,
+  key: Pick<MoodKey, "session" | "source" | "owner">,
+): MoodReply | undefined {
+  for (const value of [latest, previous]) {
+    if (
+      value?.page &&
+      value.session === key.session &&
+      value.owner === key.owner &&
+      value.source === key.source
+    )
+      return value;
+  }
+}
+
 /** Keep page-only callers on the same admission predicate as capabilities and diagnostics. */
 export function retainedMoodPage(
   resource: { (): MoodReply | undefined; readonly latest: MoodReply | undefined },

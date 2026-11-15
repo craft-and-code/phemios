@@ -13,6 +13,7 @@ import { ListenLaterButton } from "../components/ListenLaterButton";
 import { referenceSource } from "../library/sources";
 import { supportsAlbumVisibility } from "../library/album-visibility";
 import { AlbumTrackVisibility } from "../components/AlbumTrackVisibility";
+import { createCatalogueEntity } from "../library/demand-catalogue";
 import { createCatalogDetail } from "../library/catalog-detail";
 import { TrackDurationTotal } from "../components/TrackDurationTotal";
 import { Icon } from "../components/Icon";
@@ -52,7 +53,7 @@ export function AlbumPage(props: {
   const library = useLibrary();
   const [enlarged, setEnlarged] = createSignal(false);
   const [m3uStatus, setM3uStatus] = createSignal({ message: "", failed: false });
-  const artist = () => library.artists().find((item) => item.reference === props.album.artist);
+  const artist = createCatalogueEntity("artists", () => props.album.artist ?? undefined).current;
   const albumRead = createCatalogDetail(
     () => props.album.reference,
     () => library.sessionFor(props.album.reference),
@@ -177,7 +178,10 @@ export function AlbumPage(props: {
             <AlbumDspIndicator reference={props.album.reference} />
           </div>
           <p class="album-edition-line">
-            <Show when={artist()} fallback={t("Artistes divers")}>
+            <Show when={props.album.artist === null}>
+              <span>{t("Artistes divers")}</span>
+            </Show>
+            <Show when={artist()}>
               {(row) => (
                 <a
                   class="album-artist-link"
@@ -186,8 +190,8 @@ export function AlbumPage(props: {
                   {row().name}
                 </a>
               )}
-            </Show>{" "}
-            ·{" "}
+            </Show>
+            <Show when={artist() || props.album.artist === null}>·</Show>
             <Show when={props.album.year !== null} fallback={t("Année inconnue")}>
               <button
                 class="metadata-link"

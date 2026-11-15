@@ -3,15 +3,8 @@
   width: 28px;
   display: flex;
   flex-direction: column;
-  opacity: 0.4;
-  transition: opacity 0.15s;
   touch-action: none;
   z-index: 3;
-}
-.alphabet-rail:hover,
-.alphabet-rail:focus-within,
-.alphabet-rail:has(.is-current) {
-  opacity: 1;
 }
 .alphabet-rail button {
   display: grid;
@@ -26,6 +19,13 @@
   border-radius: 3px;
   background: transparent;
   font-size: 11px;
+  opacity: 0.4;
+  transition: opacity 0.15s;
+}
+.alphabet-rail:hover button:not([aria-disabled="true"]),
+.alphabet-rail button:focus-visible,
+.alphabet-rail button.is-current {
+  opacity: 1;
 }
 .alphabet-rail button[aria-disabled="true"] {
   opacity: 0.25;
@@ -33,7 +33,6 @@
 }
 .alphabet-rail .is-current {
   color: var(--accent);
-  background: var(--surface);
 }
 .alphabet-preview {
   position: absolute;
@@ -51,7 +50,7 @@
   box-shadow: 0 6px 24px #0006;
 }
 @media (hover: none) {
-  .alphabet-rail {
+  .alphabet-rail button:not([aria-disabled="true"], .is-current) {
     opacity: 0.7;
   }
   .alphabet-rail .is-current {

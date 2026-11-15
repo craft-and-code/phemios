@@ -1,6 +1,7 @@
 import { createMemo, createResource, createSignal, onCleanup } from "solid-js";
 import { requestAede } from "../platform/desktop";
 import { referenceSource } from "./sources";
+import type { createLyricsTiming } from "./lyrics-timing";
 import { parseLyrics } from "./lyrics";
 import type { Job } from "./jobs";
 import type { AccountSession } from "./server";
@@ -8,6 +9,7 @@ import type { AccountSession } from "./server";
  * A later exact-track read supersedes an earlier retained-state probe of that same track.
  */
 export function createQueueLyricAvailability(library: {
+  timing?: ReturnType<typeof createLyricsTiming>;
   queue: () => readonly { reference: string }[];
   sessionFor: (reference: string) => AccountSession | undefined;
   jobs: () => readonly Job[];
@@ -49,34 +51,43 @@ export function createQueueLyricAvailability(library: {
       latestIdentity = held;
     }
     if (held.references.includes(reference)) latest.set(reference, ticket);
-    const lyrics = parseLyrics(
-      await requestAede(
-        "/api/v1/lyrics",
-        { track: reference },
-        "GET",
-        null,
-        referenceSource(reference),
-        owner,
-      ),
-      reference,
-    );
-    const available = !!lyrics?.lines.some((line) => line.text.trim());
+    const remember = library.timing?.observe(reference, owner);
+    let timing = await library.timing?.summary(reference, owner);
+    if (!timing) {
+      const lyrics = parseLyrics(
+        await requestAede(
+          "/api/v1/lyrics",
+          { track: reference },
+          "GET",
+          null,
+          referenceSource(reference),
+          owner,
+        ),
+        reference,
+      );
+      timing = {
+        available: !!lyrics?.lines.some((line) => line.text.trim()),
+        synced: lyrics?.synced,
+      };
+    }
     if (
       current(held) &&
       held.references.includes(reference) &&
       library.sessionFor(reference) === owner &&
       latest.get(reference) === ticket
     ) {
+      const verified = timing;
+      remember?.(verified);
       setState((previous) => {
         const entries =
           previous?.held === held
             ? previous.entries
             : new Map<string, { available: boolean; synced: boolean | undefined }>();
-        entries.set(reference, { available, synced: lyrics?.synced });
+        entries.set(reference, verified);
         return { held, entries, error: previous?.held === held ? previous.error : "" };
       });
     }
-    return available;
+    return timing.available;
   }
   const trigger = createMemo(
     () => {
@@ -84,14 +95,15 @@ export function createQueueLyricAvailability(library: {
       const completed = new Map<string, number>();
       const references = new Set(held.references);
       for (const job of library.jobs()) {
+        const reference = job.release ?? job.reference;
         if (
           job.kind === "lyrics" &&
           job.status === "completed" &&
-          job.release &&
-          references.has(job.release) &&
-          (job.source ?? "server") === referenceSource(job.release)
+          reference &&
+          references.has(reference) &&
+          (job.source ?? "server") === referenceSource(reference)
         )
-          completed.set(job.release, Math.max(completed.get(job.release) ?? 0, job.task_id));
+          completed.set(reference, Math.max(completed.get(reference) ?? 0, job.task_id));
       }
       const revision = JSON.stringify([...completed].sort(([a], [b]) => a.localeCompare(b)));
       return { held, completed, revision };
@@ -103,12 +115,13 @@ export function createQueueLyricAvailability(library: {
   const [result, { refetch }] = createResource(
     () =>
       trigger().held.references.length && trigger().held.owners.every(Boolean) ? trigger() : false,
-    async ({ held, completed }) => {
+    async ({ held, completed }, { refetching }) => {
       const epoch = ++generation;
       const currentFetch = () => current(held) && epoch === generation;
       const prior = state();
       const references = held.references.filter(
         (reference) =>
+          refetching === "queue-opened" ||
           prior?.held !== held ||
           !prior.entries.has(reference) ||
           (completed.has(reference) &&
@@ -153,24 +166,24 @@ export function createQueueLyricAvailability(library: {
         }
       : undefined;
   };
+  function entry(reference: string) {
+    const held = identity(),
+      value = state();
+    if (!current(held) || !held.references.includes(reference)) return;
+    return (
+      library.timing?.current(reference, library.sessionFor(reference)) ??
+      (value?.held === held ? value.entries.get(reference) : undefined)
+    );
+  }
   return {
     read,
-    available: (reference: string) => {
-      const held = identity(),
-        value = state();
-      return current(held) && value?.held === held
-        ? value.entries.get(reference)?.available
-        : undefined;
-    },
-    synced: (reference: string) => {
-      const held = identity(),
-        value = state();
-      return current(held) && value?.held === held
-        ? value.entries.get(reference)?.synced
-        : undefined;
-    },
+    available: (reference: string) => entry(reference)?.available,
+    synced: (reference: string) => entry(reference)?.synced,
     retained,
     loading: () => current(identity()) && result.loading,
     refresh: () => void refetch(),
+    revalidate: () => {
+      if (!result.loading) void refetch("queue-opened");
+    },
   };
 }

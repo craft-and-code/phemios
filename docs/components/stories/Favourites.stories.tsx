@@ -1,11 +1,16 @@
+import { FavouriteCollectionResults } from "../../../src/components/FavouriteCollectionResults";
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { PersonalFilters } from "../../../src/components/PersonalFilters";
 import { PersonalResults } from "../../../src/components/PersonalResults";
+import { CollectionCoverActionsView } from "../../../src/components/CollectionCoverActionsView";
+import { QueueAppendView } from "../../../src/components/QueueAppendView";
+import { PersonalCoverControls } from "../../../src/components/PersonalCoverControls";
+import { CatalogActions } from "../../../src/components/CatalogActions";
 import { CoverPlayView } from "../../../src/components/CoverPlayView";
 import { Icon } from "../../../src/components/Icon";
-import type { PersonalItem } from "../../../src/library/personal-items";
+import type { PersonalItem, PersonalKind } from "../../../src/library/personal-items";
 const items: PersonalItem[] = [
   { reference: "artist:one", kind: "artist", title: "Artiste favori", metadata: "Jazz", rating: 2 },
   { reference: "release:one", kind: "album", title: "Album favori", metadata: "2000", rating: 4 },
@@ -28,7 +33,9 @@ const meta = {
       items.filter(
         (item) =>
           kind() === "all" ||
-          { all: "", artists: "artist", albums: "album", tracks: "track" }[kind()] === item.kind,
+          { all: "", artists: "artist", albums: "album", tracks: "track", collections: "" }[
+            kind()
+          ] === item.kind,
       );
     return (
       <>
@@ -180,5 +187,203 @@ export const EmptyTracks: Story = {
       within(canvasElement).queryByText("Aucun titre noté dans cette sélection."),
     ).not.toBeInTheDocument();
     canvasElement.dataset.favouritesChecked = "passed";
+  },
+};
+
+export const CollectionFilter: Story = {
+  render: () => {
+    const [kind, setKind] = createSignal<PersonalKind>("all");
+    const [compact, setCompact] = createSignal(false);
+    const [opened, setOpened] = createSignal("");
+    const [request, setRequest] = createSignal("");
+    const [later, setLater] = createSignal(false);
+    const collection = {
+      id: "sunday",
+      name: "Musique du dimanche",
+      covers: [],
+      kind: "smart",
+      revision: "a".repeat(32),
+      createdAt: 1,
+      expression: "genre:Jazz",
+      can_restore_rule: false,
+      favourite: true,
+    } as const satisfies import("../../../src/library/collection-card-actions").FavouriteCollection;
+    const [collections, setCollections] = createSignal([collection]);
+    return (
+      <section
+        class="page personal-item-page result-page personal-selection-page favourites-page"
+        classList={{ "density-compact": compact() }}
+      >
+        <PersonalFilters mode="favourites" kind={kind()} onKind={setKind}>
+          <CatalogActions
+            reverse={false}
+            compact={compact()}
+            onCompact={() => setCompact(!compact())}
+          />
+        </PersonalFilters>
+        <PersonalResults
+          mode="favourites"
+          kind={kind()}
+          artists={[]}
+          tracks={[]}
+          albums={items.slice(1, 2)}
+          tracksPending={false}
+          tracksError=""
+          onRetry={() => {}}
+          artwork={() => (
+            <div class="artwork real-art" role="img" aria-label="Pochette de l’album favori">
+              <span class="cover-fallback">
+                <Icon name="disc" />
+              </span>
+            </div>
+          )}
+          actions={(album) => (
+            <PersonalCoverControls
+              mode="favourites"
+              title={album.title}
+              rating={null}
+              onRating={() => {}}
+              onRemove={() => {}}
+            />
+          )}
+          collectionResults={
+            kind() === "collections" || (kind() === "all" && collections().length) ? (
+              <FavouriteCollectionResults
+                rows={collections()}
+                heading={kind() === "all"}
+                supported
+                artwork={() => undefined}
+                onOpen={setOpened}
+                coverActions={(row) => (
+                  <CollectionCoverActionsView
+                    row={{ ...row, listen_later: later() }}
+                    reference={row.id}
+                    canPlay
+                    canMark
+                    onPlay={async () => {
+                      setRequest(`play-${row.id}`);
+                    }}
+                    onFavourite={async () => {
+                      setCollections([]);
+                    }}
+                    onListenLater={async () => {
+                      setLater(!later());
+                    }}
+                    append={(className) => (
+                      <QueueAppendView
+                        reference={row.id}
+                        title={row.name}
+                        class={className}
+                        onAppend={async () => {
+                          setRequest(`append-${row.id}`);
+                          return 1;
+                        }}
+                      />
+                    )}
+                  />
+                )}
+              />
+            ) : undefined
+          }
+        />
+        <output aria-label="Collection ouverte">{opened()}</output>
+        <output aria-label="Commande de lecture">{request()}</output>
+      </section>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const collection = () =>
+      canvas.getByRole("button", { name: "Voir les albums de Musique du dimanche" });
+    const choose = async (value: string) => {
+      await userEvent.click(canvas.getByRole("combobox", { name: "Type de favori" }));
+      await userEvent.click(within(document.body).getByRole("option", { name: value }));
+    };
+    expect(canvas.getByRole("heading", { name: "Collections" })).toBeVisible();
+    expect(collection()).toBeVisible();
+    const expectSameCoverSize = () => {
+      const album = canvas
+        .getByRole("img", { name: "Pochette de l’album favori" })
+        .getBoundingClientRect();
+      const mosaic = collection().getBoundingClientRect();
+      expect(album.width).toBeGreaterThan(0);
+      expect(mosaic.width).toBeCloseTo(album.width, 1);
+      expect(mosaic.height).toBeCloseTo(album.height, 1);
+      expect(mosaic.left).toBeCloseTo(album.left, 1);
+    };
+    const actions = () => {
+      const cover = within(collection().parentElement!);
+      return {
+        play: cover.getByRole("button", { name: "Lire Musique du dimanche" }),
+        append: cover.getByRole("button", { name: "Ajouter Musique du dimanche à la suite" }),
+        later: cover.getByRole("button", {
+          name: /Musique du dimanche (à|de) À écouter plus tard/,
+        }),
+        heart: cover.getByRole("button", { name: "Retirer Musique du dimanche des favoris" }),
+      };
+    };
+    const expectCorners = () => {
+      const box = collection().getBoundingClientRect();
+      const [play, append, later, heart] = Object.values(actions()).map((button) =>
+        button.getBoundingClientRect(),
+      );
+      for (const [frame, x, y] of [
+        [play!, box.right - play!.right, play!.top - box.top],
+        [append!, box.right - append!.right, box.bottom - append!.bottom],
+        [later!, later!.left - box.left, later!.top - box.top],
+        [heart!, heart!.left - box.left, box.bottom - heart!.bottom],
+      ] as const) {
+        expect(x).toBeCloseTo(8, 0);
+        expect(y).toBeCloseTo(8, 0);
+        expect(frame.width).toBeCloseTo(play!.width, 0);
+      }
+      expect(later!.right).toBeLessThan(play!.left);
+      expect(later!.bottom).toBeLessThan(heart!.top);
+    };
+    const compactButton = canvas.getByRole("button", { name: "Liste compacte" });
+    expectSameCoverSize();
+    expectCorners();
+    await userEvent.click(compactButton);
+    expectSameCoverSize();
+    expectCorners();
+    await userEvent.click(compactButton);
+    const albumHeart = canvas.getByRole("button", { name: "Retirer Album favori des favoris" });
+    expect(getComputedStyle(actions().heart).borderRadius).toBe(
+      getComputedStyle(albumHeart).borderRadius,
+    );
+    expect(actions().heart.getBoundingClientRect().width).toBeCloseTo(
+      albumHeart.getBoundingClientRect().width,
+      1,
+    );
+    await choose("Collections");
+    expect(canvas.queryByRole("link", { name: /^Album favori/ })).toBeNull();
+    if (matchMedia("(hover: hover)").matches) {
+      expect(getComputedStyle(actions().play).opacity).toBe("0");
+      actions().play.focus();
+    }
+    expect(getComputedStyle(actions().play).opacity).toBe("1");
+    for (const button of Object.values(actions())) {
+      const box = button.getBoundingClientRect();
+      expect(button).toBe(
+        document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest("button"),
+      );
+    }
+    await userEvent.click(actions().play);
+    expect(canvas.getByLabelText("Commande de lecture")).toHaveTextContent("play-sunday");
+    await userEvent.click(actions().append);
+    expect(canvas.getByLabelText("Commande de lecture")).toHaveTextContent("append-sunday");
+    await userEvent.click(actions().later);
+    expect(actions().later).toHaveAttribute("aria-pressed", "true");
+    expect(canvas.getByLabelText("Collection ouverte")).toBeEmptyDOMElement();
+    await userEvent.click(collection());
+    expect(canvas.getByLabelText("Collection ouverte")).toHaveTextContent("sunday");
+    const heart = canvas.getByRole("button", { name: "Retirer Musique du dimanche des favoris" });
+    heart.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(canvas.getByText("Aucune collection favorite dans cette sélection.")).toBeVisible();
+    await choose("Tout");
+    expect(canvas.getByRole("link", { name: /^Album favori/ })).toBeVisible();
+    expect(canvas.queryByRole("heading", { name: "Collections" })).toBeNull();
+    canvasElement.dataset.favouriteCollectionFilterChecked = "passed";
   },
 };

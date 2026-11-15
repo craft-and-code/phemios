@@ -1,6 +1,7 @@
 /** Parsed version-one engine facts; presentation never creates new statistical evidence. */
 export type Rank = {
   reference: string;
+  release?: string;
   title: string;
   play_count: number;
   completed_track_visits: number;

@@ -27,3 +27,20 @@ it("preserves albumless tracks, distinct placements and exact page windows", () 
   expect(() => parseTrackPage({ ...page, items: [row, row], total: 2 }, 0)).toThrow();
   expect(() => parseTrackPage({ ...page, items: [{ ...row, duration_ms: -1 }] }, 0)).toThrow();
 });
+
+it("rejects duplicate, out-of-domain or fractional track histogram bins", () => {
+  const page = { items: [], total: 0, offset: 0, limit: 50, scanned_at: 10 };
+  expect(parseTrackPage({ ...page, histogram: { years: [], alphabet: [] } }, 0).histogram).toEqual({
+    years: [],
+    alphabet: [],
+  });
+  for (const alphabet of [
+    [{ value: 28, count: 1 }],
+    [
+      { value: 1, count: 1 },
+      { value: 1, count: 2 },
+    ],
+    [{ value: 2, count: 0.5 }],
+  ])
+    expect(() => parseTrackPage({ ...page, histogram: { years: [], alphabet } }, 0)).toThrow();
+});

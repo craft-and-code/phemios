@@ -46,6 +46,8 @@ export interface Track {
   analysis_available?: boolean;
   /** Presence hint only; the explicit lyrics read validates content and source identity. */
   lyrics_available?: boolean;
+  /** Confirmed timing when the engine inspected the current source. */
+  lyrics_synced?: boolean | null;
   path?: string;
 }
 export interface AccountSession {
@@ -154,6 +156,14 @@ export function parseArtist(value: unknown): Artist {
     typeof row.country_code === "string" && /^[A-Z]{2}$/.test(row.country_code)
       ? row.country_code
       : undefined;
+  const principalReleaseCount = row.principal_release_count;
+  if (
+    principalReleaseCount !== undefined &&
+    (typeof principalReleaseCount !== "number" ||
+      !Number.isSafeInteger(principalReleaseCount) ||
+      principalReleaseCount < 0)
+  )
+    throw new Error(t("Champ Aède invalide."));
   const media = object(row.media ?? {});
   const credit = row.biography_credit ? object(row.biography_credit) : undefined;
   const artist: Artist = {
@@ -166,6 +176,7 @@ export function parseArtist(value: unknown): Artist {
     biography: string(row.biography),
     artwork: false,
     releaseRefs: strings(row.release_refs ?? []),
+    ...(principalReleaseCount === undefined ? {} : { principalReleaseCount }),
     ...(typeof row.cover_release === "string" && row.cover_release.startsWith("release:")
       ? { coverRelease: row.cover_release }
       : {}),
@@ -217,6 +228,9 @@ export function parseAlbum(value: unknown): Album {
     addedAt: row.added_at == null ? null : Number(row.added_at),
     reference: string(row.reference),
     artist: row.artist === null ? null : string(row.artist),
+    ...(typeof row.artist_name === "string" && row.artist_name.trim()
+      ? { artistName: row.artist_name }
+      : {}),
     title: string(row.title),
     year: row.year as number | null,
     compilation: row.compilation === true,

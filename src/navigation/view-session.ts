@@ -6,6 +6,10 @@ import { initialCoverageSort, type CoverageSort } from "../library/coverage-sort
 import type { Severity } from "../library/doctor";
 import type { M3UKind } from "../library/m3u-files";
 import type { FilterScope } from "./scoped-filters";
+import type { CatalogPresentation } from "./catalog-presentation";
+import type { AccountSession } from "../library/server";
+import type { SourceId } from "../library/sources";
+import { createCoverPosition } from "../visualizer/cover-position";
 
 /** Presentation values only: no account data, selected entities, drafts or pending operations. */
 export interface ViewControls {
@@ -44,6 +48,16 @@ export interface ViewControls {
   floatingLyrics: boolean;
 }
 
+export function createCollectionDisplay(compact: boolean) {
+  const [presentation, setPresentation] = createSignal<CatalogPresentation>(
+      compact ? "list" : "grid",
+    ),
+    [reverse, setReverse] = createSignal(false);
+  return { presentation, setPresentation, reverse, setReverse, position: createCoverPosition() };
+}
+
+export type CollectionDisplay = ReturnType<typeof createCollectionDisplay>;
+
 /** One App owns this memory; leaving a page retains choices, closing the App discards them. */
 export function createViewSession() {
   const [values, setValues] = createSignal<ViewControls>({
@@ -81,7 +95,21 @@ export function createViewSession() {
     ordinaryLyrics: true,
     floatingLyrics: true,
   });
+  const collections = new WeakMap<AccountSession, Map<string, CollectionDisplay>>();
   return {
+    collectionDisplay(owner: AccountSession, source: SourceId, id: string, compact: boolean) {
+      let layouts = collections.get(owner);
+      if (!layouts) {
+        layouts = new Map();
+        collections.set(owner, layouts);
+      }
+      const key = `${source}:${id}`;
+      const display = layouts.get(key) ?? createCollectionDisplay(compact);
+      layouts.delete(key);
+      layouts.set(key, display);
+      if (layouts.size > 128) layouts.delete(layouts.keys().next().value!);
+      return display;
+    },
     control<K extends keyof ViewControls>(key: K) {
       type Value = ViewControls[K];
       const read = () => values()[key];

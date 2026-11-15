@@ -1,10 +1,15 @@
 import { t } from "../i18n";
+import type { SourceId } from "../library/sources";
 import type { MenuPreferences, MenuItem } from "./menu-preferences";
 export function validCollectionId(value: unknown): value is string {
   return (
     typeof value === "string" &&
     /^(collection-[0-9a-f]{64}|collection-legacy-[0-9a-f]{32})$/.test(value)
   );
+}
+/** Open the exact private collection on its owning library. */
+export function collectionHref(id: string, source: SourceId): string {
+  return `#/collections?source=${source}&id=${encodeURIComponent(id)}`;
 }
 export interface SavedCollection {
   id: string;

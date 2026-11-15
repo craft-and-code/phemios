@@ -15,12 +15,14 @@ export interface PersonalResultsProps {
   tracks: readonly PersonalItem[];
   artists: readonly PersonalItem[];
   catalogueActivity?: (group: "artists" | "albums") => boolean;
+  cataloguePending?: boolean;
   tracksPending: boolean;
   tracksError: string;
   onRetry: () => void;
   artwork: (item: PersonalItem) => JSX.Element;
   actions: (item: PersonalItem) => JSX.Element;
   source?: (item: PersonalItem) => JSX.Element;
+  collectionResults?: JSX.Element;
   children?: JSX.Element;
 }
 /** Artists, albums, then tracks; unavailable track reads never hide accessible other groups. */
@@ -74,11 +76,29 @@ export function PersonalResults(props: PersonalResultsProps) {
   const trackActivity = () => props.tracksPending || !!props.tracksError;
   const activity = (kind: "albums" | "artists" | "tracks") =>
     kind === "tracks" ? trackActivity() : props.catalogueActivity?.(kind);
-  const any = () => sections.some((section) => section.items.length || activity(section.kind));
+  const trackFailure = (kind: PersonalKind) => kind === "tracks" && !!props.tracksError;
+  const hasContent = (section: (typeof sections)[number]) =>
+    (!activity(section.kind) && section.items.length > 0) || trackFailure(section.kind);
+  const waiting = () =>
+    (props.cataloguePending ||
+      ((props.kind === "all" || props.kind === "tracks") && props.tracksPending)) &&
+    !props.collectionResults &&
+    !sections.some(
+      (section) => (props.kind === "all" || props.kind === section.kind) && hasContent(section),
+    );
+  const visibleSections = () =>
+    sections.filter(
+      (section) => props.kind === section.kind || (props.kind === "all" && hasContent(section)),
+    );
+
   return (
-    <>
+    <Show when={!waiting()} fallback={<PageLoader />}>
       <Show
-        when={props.kind !== "all" || any()}
+        when={
+          props.kind !== "all" ||
+          !!props.collectionResults ||
+          sections.some((section) => section.items.length || activity(section.kind))
+        }
         fallback={
           <EmptyState icon={favourite() ? "heart" : "star"}>
             {favourite()
@@ -87,26 +107,11 @@ export function PersonalResults(props: PersonalResultsProps) {
           </EmptyState>
         }
       >
-        <For
-          each={sections.filter(
-            (section) =>
-              props.kind === section.kind ||
-              (props.kind === "all" && (section.items.length || activity(section.kind))),
-          )}
-        >
+        <For each={visibleSections()}>
           {(section) => (
             <section class="rated-section" aria-label={section.title}>
               <Show when={props.kind === "all"}>
                 <h2>{section.title}</h2>
-              </Show>
-              <Show when={section.kind === "tracks" && props.tracksPending}>
-                <PageLoader
-                  label={
-                    favourite()
-                      ? t("Chargement des titres favoris…")
-                      : t("Chargement des titres notés…")
-                  }
-                />
               </Show>
               <Show when={section.kind === "tracks" && props.tracksError}>
                 <Feedback error message={props.tracksError} durationMs={0} />
@@ -136,7 +141,8 @@ export function PersonalResults(props: PersonalResultsProps) {
             </section>
           )}
         </For>
+        {props.collectionResults}
       </Show>
-    </>
+    </Show>
   );
 }

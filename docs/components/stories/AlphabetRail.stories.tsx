@@ -89,6 +89,19 @@ export const Albums: Story = {
     expect(rail.top).toBeGreaterThanOrEqual(header.bottom + 8);
     expect(Math.abs(rail.bottom - (viewport.getBoundingClientRect().bottom - 4))).toBeLessThan(2);
     const left = grid.left;
+    const initial = (letter: string) =>
+      c.getByRole("button", { name: `Aller à la lettre ${letter}` });
+    await waitFor(() => expect(initial("B")).toHaveAttribute("aria-current", "true"));
+    viewport.scrollTop = 0;
+    const first = canvasElement.querySelector<HTMLElement>(".album-card")!.dataset.initial!;
+    await waitFor(() => expect(initial(first)).toHaveAttribute("aria-current", "true"));
+    expect(canvasElement.querySelectorAll('nav button[aria-current="true"]')).toHaveLength(1);
+    viewport.scrollTop = viewport.scrollHeight;
+    const last =
+      canvasElement.querySelector<HTMLElement>(".album-card:last-child")!.dataset.initial!;
+    await waitFor(() => expect(initial(last)).toHaveAttribute("aria-current", "true"));
+    expect(getComputedStyle(initial(last)).color).not.toBe(getComputedStyle(initial(first)).color);
+    expect(getComputedStyle(initial(last)).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     viewport.scrollTop = 400;
     await new Promise(requestAnimationFrame);
     expect(railNode.getBoundingClientRect().top).toBe(rail.top);
@@ -244,5 +257,67 @@ export const FixedAlphabetWithReverseResults: Story = {
     ]);
     expect(root.querySelector(".album-card strong")).toHaveTextContent("Zénith");
     root.dataset.fixedAlphabetChecked = "passed";
+  },
+};
+
+export const PagedJump: Story = {
+  render: () => {
+    const [landing, setLanding] = createSignal<{ reference: string; letter: string }>();
+    let content: HTMLDivElement | undefined;
+    return (
+      <div data-alphabet-viewport style={{ height: "620px", overflow: "auto", width: "100%" }}>
+        <header class="catalog-header sticky-header" style={{ height: "90px" }}>
+          Album catalogue
+        </header>
+        <div class="page album-alphabet-layout">
+          <AlphabetRail
+            available={["A", "Z"]}
+            content={() => content}
+            onSelect={(letter) => {
+              requestAnimationFrame(() => setLanding({ reference: letter, letter }));
+              return false;
+            }}
+            landing={landing}
+            landingNode={(reference) =>
+              content?.querySelector<HTMLElement>(`[data-initial="${reference}"]`) ?? undefined
+            }
+          />
+          <div
+            ref={(element) => {
+              content = element;
+            }}
+            class="library-results"
+          >
+            <For each={Array.from({ length: 18 }, (_, row) => row)}>
+              {(row) => (
+                <p
+                  data-initial={row < 2 ? "A" : (landing()?.letter ?? "A")}
+                  style={{ height: "56px" }}
+                >
+                  {row < 2 || landing()?.letter !== "Z" ? `Alpha ${row}` : `Zénith ${row}`}
+                </p>
+              )}
+            </For>
+          </div>
+        </div>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const letter = await canvas.findByRole("button", { name: "Aller à la lettre Z" });
+    await waitFor(() => expect(letter).toBeVisible());
+    expect(canvas.queryByText("Zénith 2")).toBeNull();
+    letter.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(letter).toHaveAttribute("aria-current", "true"));
+    expect(letter).toHaveFocus();
+    const row = canvas.getByText("Zénith 2").getBoundingClientRect();
+    const headerBottom = canvasElement
+      .querySelector(".catalog-header")!
+      .getBoundingClientRect().bottom;
+    expect(row.top - headerBottom).toBeCloseTo(8, 0);
+    expect(getComputedStyle(letter).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    canvasElement.dataset.pagedAlphabetChecked = "passed";
   },
 };

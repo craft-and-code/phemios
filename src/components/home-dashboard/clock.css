@@ -83,6 +83,11 @@
   min-width: 0;
   white-space: normal;
 }
+.home-calendar-settings {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
 .home-calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -95,11 +100,15 @@
   min-width: 0;
   display: grid;
   place-items: center;
-  height: 30px;
   font-variant-numeric: tabular-nums;
 }
 .home-calendar-grid time {
   position: relative;
+  justify-self: center;
+  inline-size: min(100%, 34px);
+  aspect-ratio: 1;
+  font-size: 12px;
+  line-height: 1.25;
 }
 .home-calendar-holiday {
   position: absolute;
@@ -112,9 +121,10 @@
   background: var(--accent);
 }
 .home-calendar-today .home-calendar-holiday {
-  box-shadow: 0 0 0 1px var(--background);
+  box-shadow: inset 0 0 0 1px var(--background);
 }
 .home-calendar-weekday {
+  min-block-size: 30px;
   color: var(--muted);
   font-size: 9px;
 }

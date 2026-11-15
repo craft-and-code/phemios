@@ -1,7 +1,8 @@
 import { AlbumUnplayed } from "./AlbumUnplayed";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
-import { Show, onMount, onCleanup } from "solid-js";
+import { Show, createEffect, createSignal, onMount, onCleanup, untrack } from "solid-js";
+import { referenceSource } from "../library/sources";
 import type { Album } from "../library/types";
 import { useLibrary } from "../library/context";
 /** Stable squares reuse resident object URLs; scrolling never fetches a cover. */
@@ -14,19 +15,21 @@ export function Artwork(props: {
 }) {
   const library = useLibrary();
   let root: HTMLDivElement | undefined;
+  const [visible, setVisible] = createSignal(false);
   onMount(() => {
-    if (!props.priority || !root || !props.album.cover) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          library.prioritizeImage(props.album.reference, "cover");
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "100px" },
-    );
+    if (!props.priority || !root) return;
+    if (typeof IntersectionObserver !== "function") return setVisible(true);
+    const observer = new IntersectionObserver(([entry]) => setVisible(!!entry?.isIntersecting), {
+      rootMargin: "100px",
+    });
     observer.observe(root);
     onCleanup(() => observer.disconnect());
+  });
+  createEffect(() => {
+    if (!visible() || !props.album.cover || library.demo) return;
+    const ref = props.album.reference;
+    if (!library.sessionFor(ref) || !library.publicSnapshot(referenceSource(ref))) return;
+    onCleanup(untrack(() => library.prioritizeVisibleArtwork(ref, ["cover"])));
   });
   const index = () =>
     ["blue", "islands", "edges", "dawn", "first", "lines"].indexOf(props.album.reference);

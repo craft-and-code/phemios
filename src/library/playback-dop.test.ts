@@ -51,7 +51,14 @@ beforeEach(() => {
   });
   vi.mocked(getRuntimeInfo).mockResolvedValue(runtime);
   vi.mocked(playbackState).mockResolvedValue(idlePlayback);
-  vi.mocked(playbackOutputs).mockResolvedValue([]);
+  // Tests choosing an original transport use an inventory with its exact selectable fixture.
+  vi.mocked(playbackOutputs).mockImplementation(async (policy) =>
+    policy === "dop"
+      ? [{ id: "@dop/coreaudio:fixture", name: "USB DAC", default: false, dop: true }]
+      : policy === "bit-perfect"
+        ? [{ id: "@integer/coreaudio:fixture", name: "USB DAC", default: false, integer: true }]
+        : [],
+  );
   vi.mocked(playbackControl).mockResolvedValue(idlePlayback);
   vi.mocked(requestAede).mockResolvedValue({ capabilities: ["dsd_original_playback"] });
 });
@@ -485,6 +492,122 @@ it("retains the previous route when destination device discovery fails", async (
       expect(p.device()).toBe("@dop/coreaudio:fixture");
       expect(p.error()).toBe("Device discovery failed");
       expect(p.busy()).toBe(false);
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("blocks a missing exact DAC after refresh and restores it when that same identity returns", async () => {
+  await createRoot(async (dispose) => {
+    const p = player(),
+      device = "@dop/coreaudio:fixture";
+    const original = { id: device, name: "USB DAC", dop: true, default: false };
+    vi.mocked(playbackOutputs)
+      .mockResolvedValueOnce([original])
+      .mockResolvedValueOnce([{ ...original, id: "@dop/coreaudio:other" }])
+      .mockResolvedValueOnce([original]);
+    try {
+      await select(p);
+      expect(p.canStart("track:one")).toBe(true);
+      const missing = p.discover();
+      await vi.advanceTimersByTimeAsync(1000);
+      await missing;
+      expect(p.device()).toBe(device);
+      expect(p.canStart("track:one")).toBe(false);
+      await p.start(tracks, album, "Artist");
+      expect(playbackStart).not.toHaveBeenCalled();
+
+      const reconnected = p.discover();
+      await vi.advanceTimersByTimeAsync(1000);
+      await reconnected;
+      expect(p.device()).toBe(device);
+      expect(p.canStart("track:one")).toBe(true);
+      await p.start(tracks, album, "Artist");
+      expect(playbackStart).toHaveBeenCalledWith(["track:one"], device, 0, "dop");
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("does not keep HQPlayer selected when it disappears during the switch from DoP", async () => {
+  await createRoot(async (dispose) => {
+    const p = player(),
+      hq = { id: "@hqplayer", name: "HQPlayer", default: false };
+    vi.mocked(playbackOutputs).mockResolvedValueOnce([hq]).mockResolvedValueOnce([]);
+    try {
+      await p.choosePolicy("dop");
+      await p.chooseMode("hqplayer");
+      expect(p.policy()).toBe("without-effects");
+      expect(p.device()).toBe("");
+      expect(p.error()).toMatch(/HQPlayer|indisponible/);
+      expect(playbackStart).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("keeps pause, Stop and mode switching available when the active DAC has disappeared", async () => {
+  await createRoot(async (dispose) => {
+    const p = player(),
+      device = "@dop/coreaudio:fixture";
+    const active = { ...idlePlayback, status: "playing", reference: "track:one", total: 1, device };
+    try {
+      await select(p);
+      vi.mocked(playbackState).mockResolvedValue(active);
+      await p.start(tracks, album, "Artist");
+      vi.mocked(playbackOutputs).mockResolvedValueOnce([]);
+      const refreshing = p.discover();
+      await vi.advanceTimersByTimeAsync(1000);
+      await refreshing;
+      expect(p.canStart("track:one")).toBe(false);
+      expect(p.canTogglePlayback()).toBe(true);
+      vi.mocked(playbackState).mockResolvedValue({ ...active, status: "paused" });
+      await p.togglePlayback();
+      expect(playbackControl).toHaveBeenCalledWith("pause", null);
+      vi.mocked(playbackState).mockResolvedValue(idlePlayback);
+      await p.action("stop");
+      expect(playbackControl).toHaveBeenCalledWith("stop", null);
+      await p.chooseMode("dsp");
+      expect(p.policy()).toBe("dsp");
+      expect(p.device()).toBe("");
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("cannot replace the new transport inventory with a late refresh of the old route", async () => {
+  await createRoot(async (dispose) => {
+    const p = player();
+    let stop!: (value: unknown) => void, finishOld!: (value: unknown) => void;
+    try {
+      await select(p);
+      vi.mocked(playbackControl).mockReturnValueOnce(
+        new Promise((resolve) => {
+          stop = resolve;
+        }),
+      );
+      vi.mocked(playbackOutputs)
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            finishOld = resolve;
+          }),
+        )
+        .mockResolvedValueOnce([{ id: "coreaudio:fixture", name: "PCM DAC", default: false }]);
+      const switching = p.chooseMode("dsp");
+      const refreshing = p.discover();
+      await vi.advanceTimersByTimeAsync(0);
+      stop(idlePlayback);
+      await switching;
+      finishOld([{ id: "@dop/coreaudio:fixture", name: "Old DAC", default: false, dop: true }]);
+      await vi.advanceTimersByTimeAsync(1000);
+      await refreshing;
+      expect(p.policy()).toBe("dsp");
+      expect(p.outputs().map((output) => output.id)).toEqual(["coreaudio:fixture"]);
+      expect(p.device()).toBe("coreaudio:fixture");
     } finally {
       dispose();
     }

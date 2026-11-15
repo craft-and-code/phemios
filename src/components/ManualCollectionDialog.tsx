@@ -1,3 +1,4 @@
+import { CatalogueArtwork } from "./CatalogueArtwork";
 import { RadioQueuePicker } from "./RadioQueuePicker";
 import { loadRadioLogo } from "../radio/logo-provider";
 import type { Station } from "../radio/directory";
@@ -151,6 +152,9 @@ export function ManualCollectionDialog(props: {
   const content = () => (
     <ManualCollectionView
       image={(row) => (row.release ? library.image(row.release, "cover") : undefined)}
+      musicArtwork={(row) =>
+        row.release ? <CatalogueArtwork reference={row.release} /> : undefined
+      }
       loadLogo={loadRadioLogo}
       heading={!props.inline}
       name={definition().name}
@@ -176,7 +180,7 @@ export function ManualCollectionDialog(props: {
         radioContent={
           <RadioQueuePicker
             embedded
-            scope={props.owner}
+            owner={current() ? { source: props.source, session: props.owner } : undefined}
             disabled={!!props.disabled || !!pending() || members.loading()}
             onAppend={async (station) => {
               await change("add", station, `radio:${station.uuid}`);
@@ -196,6 +200,11 @@ export function ManualCollectionDialog(props: {
         more={search.read.current()?.more ?? false}
         offset={search.offset()}
         origins={false}
+        artwork={(row) => {
+          const ref =
+            row.album ?? (row.reference?.startsWith("artist:") ? row.reference : undefined);
+          return ref ? <CatalogueArtwork reference={ref} /> : undefined;
+        }}
         image={(row) =>
           row.album
             ? library.image(row.album, "cover")

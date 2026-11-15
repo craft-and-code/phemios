@@ -1,14 +1,15 @@
 import { IconButton } from "../../../packages/ui/IconButton";
 import { t } from "../../i18n";
 import { For, Show } from "solid-js";
-import { FolderContentView, canPreview } from "./FolderContentView";
+import { FolderContentView } from "./FolderContentView";
+import { canPreview, type createFolderContent } from "./content-reading";
 import type { FolderProvider } from "./model";
 import { Icon } from "../Icon";
 import { entryIcon, entryKindLabel, sizeLabel, type FolderEntry } from "./model";
 export function FolderPreview(props: {
   entries: readonly FolderEntry[];
   provider: FolderProvider;
-  scope: unknown;
+  reading?: ReturnType<typeof createFolderContent> | undefined;
   onExpand?: (entry: FolderEntry) => void;
 }) {
   const entry = () => (props.entries.length === 1 ? props.entries[0] : undefined);
@@ -65,8 +66,8 @@ export function FolderPreview(props: {
                 )}
               </For>
             </dl>
-            <Show when={canPreview(value()) && props.provider.preview}>
-              <FolderContentView entry={value()} provider={props.provider} scope={props.scope} />
+            <Show when={canPreview(value()) && props.reading}>
+              {(reading) => <FolderContentView entry={value()} reading={reading()} />}
             </Show>
           </>
         )}

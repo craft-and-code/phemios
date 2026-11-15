@@ -305,6 +305,7 @@ export function createJobs(
     release: string,
     force: boolean,
     skipFiles: readonly string[] = [],
+    lyricsCandidate?: number,
   ) {
     if (disposed) throw new Error(t("Session invalide."));
     setDiagnostic(undefined);
@@ -381,7 +382,10 @@ export function createJobs(
       kind === "eac"
         ? { ref: release }
         : kind === "lyrics"
-          ? { track: release }
+          ? {
+              track: release,
+              ...(lyricsCandidate === undefined ? {} : { candidate_id: lyricsCandidate }),
+            }
           : exact
             ? { track: release, force, threads: 2 }
             : { release, force, threads: 2, ...(drawing ? { drawing } : {}) },
@@ -547,6 +551,8 @@ export function createJobs(
     jobs,
     error,
     start,
+    chooseLyrics: (reference: string, candidate: number) =>
+      start("lyrics", reference, false, [], candidate),
     cancel,
     track,
     restore,

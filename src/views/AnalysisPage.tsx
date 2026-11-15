@@ -6,7 +6,7 @@ import { AnalysisDocument } from "../analysis-report/AnalysisDocument";
 import { locale } from "../i18n";
 import { Pagination } from "../components/Pagination";
 import { RefreshButton } from "../components/RefreshButton";
-import { createDiagnosticRead } from "../library/diagnostic-read";
+import { createAnalysisCoverage } from "../library/analysis-coverage-read";
 import { StickyHeader } from "../components/StickyHeader";
 import { AccountNotice } from "../components/AccountNotice";
 import { PageLoader } from "../components/PageLoader";
@@ -14,16 +14,15 @@ import { IntegrityStatus } from "../components/IntegrityStatus";
 import { Feedback } from "../components/Feedback";
 import { nextCoverageSort, type CoverageColumn } from "../library/coverage-sort";
 import { activeReleaseJob } from "../library/jobs";
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
-import { requestAede } from "../platform/desktop";
-import { parseCoverage } from "../library/analysis-coverage";
 import { EmptyState } from "../components/EmptyState";
 import { JobControls } from "../components/JobControls";
 import { AnalysisDownload } from "../components/AnalysisDownload";
 import { Icon } from "../components/Icon";
-import { Artwork } from "../components/Artwork";
+import { AnalysisCover } from "../components/AnalysisCover";
+import { CatalogueArtwork } from "../components/CatalogueArtwork";
 import { CoverPlay } from "../components/CoverPlay";
 /** Retained-result coverage is read separately from explicit acquisition and recomputation jobs. */
 export function AnalysisPage(props: { query: string }) {
@@ -42,66 +41,28 @@ export function AnalysisPage(props: { query: string }) {
     setSelected("");
     setNotice({ message: "", failure: false });
   });
-  const read = createDiagnosticRead(
-    () =>
-      library.session() && !imported()
-        ? {
-            session: library.session(),
-            source: library.source(),
-            offset: offset(),
-            sort: sort(),
-            query: props.query,
-            completed: library.tasks
-              .jobs()
-              .filter((job) => job.status === "completed")
-              .map((job) => job.task_id)
-              .join(","),
-            epoch: library.trackSources().find((row) => row.source === library.source())?.scannedAt,
-          }
-        : false,
-    async (key, admission) => {
-      const status = await requestAede<{ capabilities?: string[] }>(
-        "/api/v1/status",
-        {},
-        "GET",
-        null,
-        key.source,
-      );
-      if (!admission.current()) return undefined;
-      if (!status.capabilities?.includes("analysis_coverage"))
-        throw Error(
-          t("Mettez à jour puis redémarrez Aède pour afficher la couverture des analyses."),
-        );
-      if (key.sort.column === "integrity" && !status.capabilities?.includes("analysis_integrity"))
-        throw Error(t("Mettez à jour puis redémarrez Aède pour trier les analyses."));
-      if (!status.capabilities?.includes("analysis_coverage_sort"))
-        throw Error(t("Mettez à jour puis redémarrez Aède pour trier les analyses."));
-      const data = parseCoverage(
-        await requestAede(
-          "/api/v1/presentation/analysis",
-          {
-            offset: String(key.offset),
-            limit: "50",
-            q: key.query,
-            sort: key.sort.column,
-            direction: key.sort.direction,
-          },
-          "GET",
-          null,
-          key.source,
-        ),
-        key.offset,
-        key.epoch,
-      );
-      return { ...key, data };
-    },
+  const catalogue = createMemo(() => {
+    const session = library.session();
+    const source = library.source();
+    return session && library.parental.available(source)
+      ? { session, source, policy: library.parental.viewScope() }
+      : false;
+  });
+  const epoch = createMemo(
+    () => library.trackSources().find((row) => row.source === library.source())?.scannedAt,
   );
-  const report = read.current,
-    refetch = read.refetch;
-  const page = () =>
-    report()?.session === library.session() && report()?.source === library.source()
-      ? report()?.data
-      : undefined;
+  const read = createAnalysisCoverage(() => {
+    const scope = catalogue();
+    return scope && !imported()
+      ? { ...scope, offset: offset(), sort: sort(), query: props.query, epoch: epoch() }
+      : false;
+  }, library.tasks.jobs);
+  const page = read.current;
+  createEffect(() => {
+    const current = page();
+    if (current?.offset && current.offset >= current.total)
+      setOffset(Math.floor(Math.max(0, current.total - 1) / 50) * 50);
+  });
   return (
     <section class="page result-page analysis-page">
       <StickyHeader>
@@ -122,12 +83,12 @@ export function AnalysisPage(props: { query: string }) {
               }}
               onError={(message) => setNotice({ message, failure: true })}
             />
-            <Show when={!imported() && library.session()} keyed>
-              {(owner) => (
+            <Show when={!imported() && catalogue()} keyed>
+              {(scope) => (
                 <SaveAnalysisImport
-                  owner={owner}
-                  source={library.source()}
-                  current={() => library.session() === owner}
+                  owner={scope.session}
+                  source={scope.source}
+                  current={() => catalogue() === scope}
                   onSaved={() => void read.refetchAfterWrite()}
                 />
               )}
@@ -185,7 +146,7 @@ export function AnalysisPage(props: { query: string }) {
                   busy={read.loading()}
                   disabled={read.pending() && !read.loading()}
                   onCancel={read.cancel}
-                  onRefresh={refetch}
+                  onRefresh={read.refetch}
                 />
               </div>
             </Show>
@@ -246,10 +207,12 @@ export function AnalysisPage(props: { query: string }) {
                                 >
                                   <button
                                     class="coverage-sort"
-                                    onClick={() => {
-                                      setOffset(0);
-                                      setSort(nextCoverageSort(sort(), column as CoverageColumn));
-                                    }}
+                                    onClick={() =>
+                                      batch(() => {
+                                        setOffset(0);
+                                        setSort(nextCoverageSort(sort(), column as CoverageColumn));
+                                      })
+                                    }
                                   >
                                     {t(label)}
                                     <Show when={sort().column === column}>
@@ -273,24 +236,16 @@ export function AnalysisPage(props: { query: string }) {
                                 <tr class="coverage-row">
                                   <td>
                                     <div class="coverage-album">
-                                      <a
-                                        class="coverage-cover"
-                                        href={`#/album/${encodeURIComponent(row.reference)}`}
-                                        aria-label={row.title}
-                                      >
-                                        <Show
-                                          when={library
-                                            .albums()
-                                            .find((album) => album.reference === row.reference)}
-                                          fallback={
-                                            <div class="artwork missing-art">
-                                              <Icon name="disc" />
-                                            </div>
-                                          }
-                                        >
-                                          {(album) => <Artwork album={album()} thumbnail />}
-                                        </Show>
-                                      </a>
+                                      <AnalysisCover
+                                        reference={row.reference}
+                                        title={row.title}
+                                        artwork={
+                                          <CatalogueArtwork
+                                            reference={row.reference}
+                                            class="analysis-cover-artwork"
+                                          />
+                                        }
+                                      />
                                       <div class="coverage-title">
                                         <a
                                           href={`#/album/${encodeURIComponent(row.reference)}`}

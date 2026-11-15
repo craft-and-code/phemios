@@ -66,10 +66,18 @@ export const CatalogLinks: Story = {
       const proseColor = getComputedStyle(mention.parentElement!).color;
       expect(getComputedStyle(mention).color).toBe(proseColor);
       expect(getComputedStyle(mention).textDecorationLine).toContain("underline");
-      await userEvent.hover(mention);
-      expect(getComputedStyle(mention).color).toBe(proseColor);
+      const thickness = getComputedStyle(mention).textDecorationThickness;
+      const accentProbe = mention.ownerDocument.createElement("span");
+      accentProbe.style.color = "var(--accent)";
+      mention.parentElement!.append(accentProbe);
+      const accent = getComputedStyle(accentProbe).color;
+      accentProbe.remove();
+      mention.focus();
+      expect(mention.matches(":focus-visible")).toBe(true);
+      expect(getComputedStyle(mention).color).toBe(accent);
       expect(getComputedStyle(mention).textDecorationLine).toContain("underline");
-      await userEvent.unhover(mention);
+      expect(getComputedStyle(mention).textDecorationThickness).toBe(thickness);
+      mention.blur();
     }
     await userEvent.click(canvas.getByRole("link", { name: "heavy metal" }));
     expect(args.onGenre).toHaveBeenCalledWith("Heavy Metal");
@@ -79,6 +87,7 @@ export const CatalogLinks: Story = {
     );
     expect(canvasElement.textContent).toBe(text);
     expect(canvasElement.querySelector("b")).toBeNull();
+    canvasElement.dataset.biographyLinksChecked = "passed";
   },
 };
 export const EditionChoice: Story = {

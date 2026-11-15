@@ -19,7 +19,7 @@ export async function readLibrarySelection(
   let value: unknown;
   if (row.collection)
     value = await readCollectionPlayback(
-      row.collection,
+      row.collectionId ? { id: row.collectionId } : row.collection,
       row.source,
       owner,
       albums,

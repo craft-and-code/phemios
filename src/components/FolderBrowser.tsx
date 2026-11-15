@@ -9,7 +9,8 @@ import { FolderBreadcrumbs } from "./folder-browser/FolderBreadcrumbs";
 import { FolderToolbar } from "./folder-browser/FolderToolbar";
 import { FolderSidebar } from "./folder-browser/FolderSidebar";
 import { FolderRows } from "./folder-browser/FolderRows";
-import { FolderContentView, canPreview } from "./folder-browser/FolderContentView";
+import { FolderContentView } from "./folder-browser/FolderContentView";
+import { canPreview, createFolderContent } from "./folder-browser/content-reading";
 import { FolderPreview } from "./folder-browser/FolderPreview";
 import { createFolderController } from "./folder-browser/controller";
 import {
@@ -74,7 +75,18 @@ export function FolderBrowser(props: {
   const visible = createMemo(() =>
     visibleEntries(state.page()?.entries ?? [], query(), hidden(), audio(), sort(), reverse()),
   );
-  const selection = createMemo(() => visible().filter((e) => selected().includes(e.id)));
+  const selectedIds = createMemo(() => new Set(selected()));
+  const selection = createMemo(() => visible().filter((e) => selectedIds().has(e.id)));
+  // Switching to or from the full view keeps the same admitted entry when possible.
+  const previewEntry = createMemo(
+    () => full() ?? (preview() && selection().length === 1 ? selection()[0] : undefined),
+  );
+  const reading = createFolderContent(
+    previewEntry,
+    () => props.provider,
+    () => props.scope,
+    state.refreshVersion,
+  );
   const locationKey = createMemo(() =>
     JSON.stringify([state.page()?.location.rootId, state.page()?.location.id]),
   );
@@ -260,7 +272,7 @@ export function FolderBrowser(props: {
               >
                 <FolderRows
                   entries={visible()}
-                  selected={selected()}
+                  selected={selectedIds()}
                   grid={grid()}
                   busy={state.busy()}
                   multiple={multiple()}
@@ -298,7 +310,7 @@ export function FolderBrowser(props: {
             <FolderPreview
               entries={selection()}
               provider={props.provider}
-              scope={props.scope}
+              reading={full() ? undefined : reading}
               onExpand={(entry) => {
                 if (!state.busy()) expandFile(entry);
               }}
@@ -314,13 +326,7 @@ export function FolderBrowser(props: {
       </div>
       <Show when={full()}>
         {(entry) => (
-          <FolderContentView
-            entry={entry()}
-            provider={props.provider}
-            scope={props.scope}
-            full
-            onClose={closeFile}
-          />
+          <FolderContentView entry={entry()} reading={reading} full onClose={closeFile} />
         )}
       </Show>
     </section>

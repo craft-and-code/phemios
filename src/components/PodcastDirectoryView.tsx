@@ -90,6 +90,16 @@ export function PodcastDirectoryView(props: {
         )}
       </p>
       <Feedback error message={props.error} />
+      <Show when={props.available && props.onReload && !props.data && !props.busy}>
+        <ActionButton
+          type="button"
+          icon="refresh"
+          disabled={props.subscribing}
+          onClick={() => props.onReload?.()}
+        >
+          {t("Réessayer")}
+        </ActionButton>
+      </Show>
       <Show when={props.error && props.data}>
         <p class="notice">
           {t("L’actualisation a échoué. Les derniers résultats chargés restent affichés.")}

@@ -5,6 +5,7 @@ type TestElement = { tag: string; textContent: string; onclick?: () => void };
 function environment() {
   const root = {
     className: "",
+    inert: true,
     children: [] as TestElement[],
     replaceChildren() {
       this.children = [];
@@ -67,7 +68,7 @@ it("replaces a failed module import with an error and a working reload action", 
 it("leaves a successful application intact and retires startup-only listeners", async () => {
   const { root, listeners, signal } = environment();
   root.children.push({ tag: "main", textContent: "Mounted application" });
-  vi.doMock("./main", () => ({}));
+  vi.doMock("./main", () => ({ startupReady: Promise.resolve() }));
   await import("./bootstrap");
   await vi.waitFor(() => expect(listeners.size).toBe(0));
   expect(root.children).toEqual([{ tag: "main", textContent: "Mounted application" }]);
@@ -81,7 +82,7 @@ it("renders early global errors as plain text and keeps the first failure", asyn
     const onError = listeners.get("error") as (event: { error: Error }) => void;
     onError({ error: new Error("<img src=x onerror=alert(1)>") });
     onError({ error: new Error("Later failure") });
-    return {};
+    return { startupReady: Promise.resolve() };
   });
   await import("./bootstrap");
   await vi.waitFor(() => expect(root.children).toHaveLength(4));
@@ -103,7 +104,26 @@ it("retains the signal only while the application module is actually pending", a
   await import("./bootstrap");
   await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
   expect(signal.remove).not.toHaveBeenCalled();
-  finish!({});
+  finish!({ startupReady: Promise.resolve() });
   await vi.waitFor(() => expect(signal.remove).toHaveBeenCalledOnce());
+  expect(listeners.size).toBe(0);
+});
+
+it("keeps the mounted interface covered and inert until first-view preparation settles", async () => {
+  const { root, signal, listeners } = environment();
+  let ready!: () => void;
+  const startupReady = new Promise<void>((resolve) => {
+    ready = resolve;
+  });
+  const mounted = vi.fn(() => ({ startupReady }));
+  vi.doMock("./main", mounted);
+
+  await import("./bootstrap");
+  await vi.waitFor(() => expect(mounted).toHaveBeenCalledOnce());
+  expect(signal.remove).not.toHaveBeenCalled();
+  expect(root.inert).toBe(true);
+  ready();
+  await vi.waitFor(() => expect(signal.remove).toHaveBeenCalledOnce());
+  expect(root.inert).toBe(false);
   expect(listeners.size).toBe(0);
 });

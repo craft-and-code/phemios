@@ -3,10 +3,15 @@ import { t } from "../i18n";
 import { Icon } from "./Icon";
 
 /** Resident label marks keep their aspect ratio and a stable fallback on decoding failure. */
-export function LabelLogoView(props: { name: string; url?: string | undefined; large?: boolean }) {
+export function LabelLogoView(props: {
+  name: string;
+  url?: string | undefined;
+  large?: boolean;
+  element?: (element: HTMLSpanElement) => void;
+}) {
   const [failed, setFailed] = createSignal<string>();
   return (
-    <span class="label-logo" classList={{ "label-logo-large": props.large }}>
+    <span ref={props.element} class="label-logo" classList={{ "label-logo-large": props.large }}>
       <Show
         when={props.url && failed() !== props.url}
         fallback={

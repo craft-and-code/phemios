@@ -289,3 +289,70 @@
 .annotation-reading .tag-pills {
   margin-top: 0;
 }
+
+/* Both types of compact favourite cover need enough room for their independent actions. */
+.favourites-page.density-compact {
+  --album-cover-floor: 80px;
+}
+@media (pointer: coarse) {
+  .favourites-page.density-compact {
+    --album-cover-floor: 108px;
+  }
+}
+
+/* Cover controls stay in the scrolling content's layer, below its sticky toolbar. */
+.personal-selection-page > :is(.rated-section, .personal-flow) {
+  isolation: isolate;
+}
+.personal-selection-page .album-cover > .cover-listen-later {
+  pointer-events: none;
+}
+.personal-selection-page
+  :is(.album-card, .collection-card):is(:hover, :focus-within)
+  .album-cover
+  > .cover-listen-later {
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .personal-selection-page .album-cover > .cover-listen-later {
+    pointer-events: auto;
+  }
+}
+
+/* Personal cover actions reuse the card corner, outside the artwork link. */
+.personal-cover-controls {
+  position: absolute;
+  inset-inline-start: 6px;
+  inset-block-end: 6px;
+  z-index: 2;
+  display: grid;
+  justify-items: start;
+  max-inline-size: calc(100% - 12px);
+  padding-inline: 4px;
+  border-radius: 6px;
+  background: var(--surface);
+  opacity: 0;
+  pointer-events: none;
+}
+:is(.album-cover, .cover-flow-card):is(:hover, :focus-within) > .personal-cover-controls {
+  opacity: 1;
+  pointer-events: auto;
+}
+.personal-cover-controls .stars button {
+  inline-size: 18px;
+  flex-basis: 18px;
+  block-size: 28px;
+}
+.personal-cover-controls.personal-cover-error-only {
+  inset-block: 52px auto;
+}
+.personal-cover-error {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+@media (any-hover: none) {
+  .personal-cover-controls {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

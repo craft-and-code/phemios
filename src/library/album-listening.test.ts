@@ -236,3 +236,28 @@ it("enables genre completion markers through the same eligibility policy as albu
   expect(albumListeningCatalog("genres")).toBe(true);
   expect(albumListeningCatalog("artists")).toBe(false);
 });
+it("loads only confirmed completed albums when supported and treats the other editions as unplayed", async () => {
+  request
+    .mockResolvedValueOnce({ capabilities: ["album_listening", "album_listening_completed_v1"] })
+    .mockResolvedValueOnce({ offset: 0, total: 1, items: [{ reference: ref, completed: true }] });
+  const data = createRoot((end) => {
+    dispose = end;
+    return createAlbumListening({
+      enabled: () => true,
+      session: (source) => (source === "server" ? owner : undefined),
+      checkpoint: () => "first",
+    });
+  });
+  await tick();
+  expect(request).toHaveBeenCalledWith(
+    "/api/me/v1/album-listening",
+    { offset: "0", limit: "200", completed_only: "true" },
+    "GET",
+    null,
+    "server",
+    owner,
+  );
+  expect(data.completed(ref)).toBe(true);
+  expect(data.completed("release:other")).toBe(false);
+  expect(data.completed("release:@phemios/local/other")).toBeUndefined();
+});

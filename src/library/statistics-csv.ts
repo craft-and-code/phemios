@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import type { Statistics } from "./statistics";
+import { statisticsCompleteness, statisticsTotals, type Statistics } from "./statistics";
 export type CsvRow = readonly [string, string, string | number, string];
 /** Quote delimiters/newlines and neutralize spreadsheet formulas in untrusted labels. */
 export function csvDocument(rows: readonly CsvRow[]): string {
@@ -22,6 +22,7 @@ export async function statisticsCsv(
   extra: readonly CsvRow[],
   current: () => boolean = () => true,
 ): Promise<string> {
+  if (!current()) throw new Error(t("Le catalogue a changé ; relancez l’export."));
   const first = await read(0),
     groups = ["by_codec", "by_quality", "by_sample_rate", "by_decade", "by_country"] as const;
   const totals = [
@@ -32,12 +33,41 @@ export async function statisticsCsv(
     ],
     maximum = Math.max(0, ...totals);
   if (maximum > 100000) throw new Error(t("Trop de lignes pour cet export CSV."));
-  const rows: CsvRow[] = [...extra];
+  const rows: CsvRow[] = [
+    ...statisticsTotals(first).map<CsvRow>(([label, value, unit]) => [
+      t("Votre collection"),
+      label,
+      value,
+      unit,
+    ]),
+    ...extra,
+    ...statisticsCompleteness(first).map<CsvRow>(([label, value]) => [
+      t("Complétude des métadonnées"),
+      label,
+      value,
+      "ratio",
+    ]),
+  ];
+  const tables: Record<
+    (typeof groups)[number] | "roles" | "top_artists" | "top_writers",
+    CsvRow[]
+  > = {
+    by_codec: [],
+    by_quality: [],
+    by_sample_rate: [],
+    by_decade: [],
+    by_country: [],
+    roles: [],
+    top_artists: [],
+    top_writers: [],
+  };
   for (let offset = 0; offset < Math.max(1, maximum); offset += 50) {
+    if (!current()) throw new Error(t("Le catalogue a changé ; relancez l’export."));
     const page = offset === 0 ? first : await read(offset);
     if (
       !current() ||
       page.scanned_at !== first.scanned_at ||
+      page.catalog_revision !== first.catalog_revision ||
       [
         ...groups.map((key) => page[key].total),
         page.roles.total,
@@ -48,16 +78,17 @@ export async function statisticsCsv(
       throw new Error(t("Le catalogue a changé ; relancez l’export."));
     for (const key of groups)
       for (const row of page[key].items) {
-        rows.push([key, row.label, row.count, key === "by_country" ? "artists" : "count"]);
-        if (key !== "by_country") rows.push([key, row.label, row.bytes, "bytes"]);
+        const unit = key === "by_country" ? "artists" : key === "by_decade" ? "albums" : "files";
+        tables[key].push([key, row.label, row.count, unit]);
+        if (key !== "by_country") tables[key].push([key, row.label, row.bytes, "bytes"]);
       }
     for (const row of page.roles.items) {
-      rows.push(["roles", row.role, row.credits, "credits"]);
-      rows.push(["roles", row.role, row.artists, "artists"]);
+      tables.roles.push(["roles", row.role, row.credits, "credits"]);
+      tables.roles.push(["roles", row.role, row.artists, "artists"]);
     }
     for (const key of ["artists", "writers"] as const)
       for (const row of page.top[key].items)
-        rows.push([`top_${key}`, row.name, row.tracks, "tracks"]);
+        tables[`top_${key}`].push([`top_${key}`, row.name, row.tracks, "tracks"]);
   }
-  return csvDocument(rows);
+  return csvDocument(rows.concat(...Object.values(tables)));
 }

@@ -1,6 +1,9 @@
 import { t } from "../i18n";
+import { createMemo } from "solid-js";
+import { createDiagnosticRead } from "../library/diagnostic-read";
 import type { AccountSession } from "../library/server";
 import type { SourceId } from "../library/sources";
+import { afterAedeReadContention } from "../library/aede-read-contention";
 import { sourceCapabilities } from "../library/album-visibility";
 import { requestAede } from "../platform/desktop";
 import { parseHomeStatistics } from "./projection";
@@ -38,19 +41,23 @@ export async function readHomeStatistics(
   current: () => boolean,
 ) {
   if (!current()) return;
-  const features = await sourceCapabilities(source, owner);
-  if (!current()) return;
+  const features = await afterAedeReadContention(() => sourceCapabilities(source, owner), current);
+  if (!current() || !features) return;
   if (!features.includes("home_statistics_v1"))
     throw new Error(
       t("Mettez à jour Aède puis reconnectez-vous pour afficher vos statistiques personnelles."),
     );
-  const raw = await requestAede(
-    "/api/me/v1/home-statistics",
-    homeStatisticsQuery(features.includes("home_statistics_v2")),
-    "GET",
-    null,
-    source,
-    owner,
+  const raw = await afterAedeReadContention(
+    () =>
+      requestAede(
+        "/api/me/v1/home-statistics",
+        homeStatisticsQuery(features.includes("home_statistics_v2")),
+        "GET",
+        null,
+        source,
+        owner,
+      ),
+    current,
   );
   if (!current()) return;
   return {
@@ -58,6 +65,38 @@ export async function readHomeStatistics(
     top_limits: features.includes("home_statistics_v2")
       ? { albums: 100, tracks: 100, artists: 100 }
       : { albums: 100, tracks: 10, artists: 50 },
+  };
+}
+
+/** Retain displayed facts while the same account's acknowledged listening refreshes its totals. */
+export function createHomeStatisticsRead<Scope extends { owner: AccountSession; source: SourceId }>(
+  scope: () => Scope | false,
+  checkpoint: (source: SourceId) => string | undefined,
+) {
+  const input = createMemo<{ scope: Scope; checkpoint: string | undefined } | false>((previous) => {
+    const held = scope();
+    if (!held) return false;
+    const revision = checkpoint(held.source);
+    if (previous && previous.scope === held && (!revision || revision === previous.checkpoint))
+      return previous;
+    return { scope: held, checkpoint: revision };
+  }, false);
+  const read = createDiagnosticRead(
+    input,
+    ({ scope: held }, admission) => readHomeStatistics(held.owner, held.source, admission.current),
+    { retainWithin: ({ scope: held }) => held, retainOnError: true },
+  );
+  return {
+    ...read,
+    retainedError() {
+      const failure = read.error();
+      return failure && read.current()
+        ? t(
+            "Actualisation des statistiques impossible. Dernières données disponibles affichées. {0}",
+            failure,
+          )
+        : "";
+    },
   };
 }
 

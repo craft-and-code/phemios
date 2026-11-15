@@ -35,17 +35,20 @@ beforeEach(() => {
   vi.stubGlobal("location", { origin: "https://music.example" });
 });
 afterEach(() => vi.unstubAllGlobals());
-it("refuses a captured backup export that reaches the bridge after its login retired", async () => {
-  const { webCall } = await import("./bridge");
-  await expect(
-    webCall("preferences_export", {
-      session: "8",
-      source: "server",
-      document: "retired private backup",
-    }),
-  ).rejects.toThrow("Session");
-  expect(state.download).not.toHaveBeenCalled();
-});
+it.each(["preferences_export", "statistics_export"])(
+  "refuses %s after its captured login retires",
+  async (command) => {
+    const { webCall } = await import("./bridge");
+    await expect(
+      webCall(command, {
+        session: "8",
+        source: "server",
+        document: "retired account export",
+      }),
+    ).rejects.toThrow("Session");
+    expect(state.download).not.toHaveBeenCalled();
+  },
+);
 it("reserves a distinct synthetic ticket so a named login cannot write into the demo account", async () => {
   state.mode = "demo";
   const { webCall } = await import("./bridge");

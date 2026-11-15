@@ -3,6 +3,8 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within, waitFor } from "storybook/test";
 import { createSignal } from "solid-js";
 import { RadioStationDetail } from "../../../src/components/RadioStationDetail";
+import { RadioStationNotes } from "../../../src/components/RadioStationNotes";
+import { t } from "../../../src/i18n";
 import { stationLogoBytes } from "../fixtures/station-logo";
 const meta = { title: "Media/RadioDetail", parameters: { layout: "padded" } } satisfies Meta;
 export default meta;
@@ -332,5 +334,122 @@ export const EditorialFallback: Story = {
       "https://fr.wikipedia.org/w/index.php?curid=44",
     );
     canvasElement.dataset.radioFallbackChecked = "passed";
+  },
+};
+
+export const PersonalNotesNarrow: Story = {
+  render: () => {
+    const [saved, setSaved] = createSignal(""),
+      [writes, setWrites] = createSignal(0);
+    const station = {
+      uuid: "10000000-0000-4000-8000-000000000001",
+      name: "Example Radio",
+      country: "France",
+      countryCode: "FR",
+      tags: "rock, metal",
+      codec: "MP3",
+      bitrate: 128,
+    };
+    const scope = {
+      station: station.uuid,
+      source: "local",
+      session: {
+        nativeSession: "1",
+        server: "http://localhost:39081",
+        account: { id: "listener", username: "listener", role: "listener" },
+      },
+    } as const;
+    return (
+      <div data-testid="radio-note-frame" style={{ width: "320px", "max-width": "100%" }}>
+        <section class="page radio-page">
+          <RadioStationDetail
+            station={station}
+            loadLogo={() => stationLogoBytes()}
+            favourite={false}
+            writable={true}
+            onFavourite={() => {}}
+            onBack={() => {}}
+            onPlay={() => {}}
+            onAppend={async () => 1}
+            notes={
+              <RadioStationNotes
+                scope={scope}
+                request={async (held, edit) => {
+                  if (
+                    held.station !== scope.station ||
+                    held.source !== scope.source ||
+                    held.session !== scope.session ||
+                    (edit && edit.expected !== saved())
+                  )
+                    throw new Error("Fixture note scope or revision mismatch");
+                  if (edit) {
+                    setSaved(edit.note);
+                    setWrites((value) => value + 1);
+                  }
+                  return { note: saved() };
+                }}
+              />
+            }
+          />
+        </section>
+        <output data-testid="saved-note" hidden>
+          {saved()}
+        </output>
+        <output data-testid="note-writes" hidden>
+          {writes()}
+        </output>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const note = "Émission de jazz le soir.\nRetrouver la session acoustique.";
+    const frame = canvas.getByTestId("radio-note-frame");
+    const edit = () => canvas.findByRole("button", { name: t("Modifier la note") });
+    const textarea = () => canvas.getByRole("textbox", { name: t("Note personnelle") });
+    const save = () => canvas.getByRole("button", { name: t("Enregistrer") });
+    const cancel = () => canvas.getByRole("button", { name: t("Annuler") });
+    const writes = canvas.getByTestId("note-writes");
+    const title = canvas.getByRole("heading", { name: t("Notes personnelles") });
+    expect(title).toBeVisible();
+    const notes = within(title.closest("section")!);
+    expect(canvas.queryByRole("textbox")).toBeNull();
+
+    await userEvent.click(await edit());
+    const field = textarea();
+    await waitFor(() => expect(field).toHaveFocus());
+    const bounds = frame.getBoundingClientRect();
+    for (const control of [field, save(), cancel()]) {
+      const box = control.getBoundingClientRect();
+      expect(box.left).toBeGreaterThanOrEqual(bounds.left - 1);
+      expect(box.right).toBeLessThanOrEqual(bounds.right + 1);
+    }
+    expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth + 1);
+    await userEvent.type(field, note.replace("\n", "{Enter}"));
+    expect(field).toHaveValue(note);
+    expect(writes).toHaveTextContent("0");
+    await userEvent.click(save());
+    await waitFor(() => expect(canvas.getByTestId("saved-note").textContent).toBe(note));
+    await waitFor(async () => expect(await edit()).toHaveFocus());
+    expect(writes).toHaveTextContent("1");
+    expect(notes.getByText(/Retrouver la session acoustique/)).toBeVisible();
+
+    await userEvent.click(await edit());
+    expect(textarea()).toHaveValue(note);
+    await userEvent.type(textarea(), "Brouillon à annuler.");
+    await userEvent.click(cancel());
+    await waitFor(async () => expect(await edit()).toHaveFocus());
+    expect(canvas.getByTestId("saved-note").textContent).toBe(note);
+    expect(writes).toHaveTextContent("1");
+
+    await userEvent.click(await edit());
+    await userEvent.clear(textarea());
+    await userEvent.click(save());
+    await waitFor(() => expect(writes).toHaveTextContent("2"));
+    await waitFor(async () => expect(await edit()).toHaveFocus());
+    expect(canvas.getByTestId("saved-note").textContent).toBe("");
+    expect(notes.queryByText(/Retrouver la session acoustique/)).toBeNull();
+    expect(canvas.queryByRole("textbox")).toBeNull();
+    canvasElement.dataset.radioNotesChecked = "passed";
   },
 };

@@ -28,13 +28,30 @@ function readCountry(key: string) {
 
 export const holidayCountry = () => readCountry(countryKey);
 
-/** Use the device override or the last successful location lookup. */
-export function calendarHolidayCountry() {
+/** The explicit preference and the last successful location lookup take priority. */
+export function storedHolidayCountry() {
   try {
     return holidayCountry() || readCountry(detectedKey);
   } catch {
     return "";
   }
+}
+
+/** Use a device language tag with an explicit region when location is unavailable. */
+export function calendarHolidayCountry() {
+  const stored = storedHolidayCountry();
+  if (stored) return stored;
+  if (typeof navigator === "undefined") return "";
+  for (const language of [...(navigator.languages ?? []), navigator.language]) {
+    if (!language) continue;
+    try {
+      const region = new Intl.Locale(language).region;
+      if (region && countryCode.test(region)) return region;
+    } catch {
+      // An invalid language tag does not rule out the next device preference.
+    }
+  }
+  return "";
 }
 
 export function saveHolidayCountry(country: string) {

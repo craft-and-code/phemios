@@ -63,11 +63,10 @@ export function PlayersPage() {
     options,
     setOptions,
   } = createTransferRecipe(() => read.current()?.volumes, read.pending);
+  const includeExcluded = createMemo(() => options().includeExcluded ?? false);
   const visibleSelection = createDiagnosticRead(
     () =>
-      rows().length
-        ? { rows: rows(), include: options().includeExcluded ?? false, owners: ownerScope() }
-        : false,
+      rows().length ? { rows: rows(), include: includeExcluded(), owners: ownerScope() } : false,
     (held, admission) =>
       readExportSelection(
         held.rows,
@@ -109,7 +108,7 @@ export function PlayersPage() {
       setPreview(undefined);
       await read.refetch();
       if (disposed || ticket !== operation) return;
-      const registered = read.current()?.volumes.find((row) => row.path === folder.path);
+      const registered = read.current()?.volumes.find((row) => row.id === folder.id);
       if (!registered?.id || registered.available === false)
         throw Error(
           read.error() ||

@@ -52,11 +52,13 @@ impl Client {
             return Err("Opération native non prise en charge.".into());
         }
         let retry_read = method == "POST"
-            && (path == "/api/me/v1/exports/plan"
-                || (path == "/api/me/v1/achievements"
-                    && body
-                        .and_then(Value::as_object)
-                        .is_some_and(|v| v.is_empty())));
+            && (matches!(
+                path,
+                "/api/me/v1/exports/plan" | "/api/v1/presentation/biography-links"
+            ) || (path == "/api/me/v1/achievements"
+                && body
+                    .and_then(Value::as_object)
+                    .is_some_and(|v| v.is_empty())));
         let started = Instant::now();
         let url = format!("{}{}", self.server, path);
         let response = if method == "GET" {
@@ -153,7 +155,7 @@ impl Client {
                 }
                 response.map_err(|_| "Impossible de joindre Aède.".to_string())
             };
-            // Copy plans are read-only and empty trophy refresh is idempotent. Mutations are never replayed.
+            // Read-only POSTs and the idempotent empty trophy refresh may retry.
             if retry_read {
                 read_response(send, &current)
             } else {

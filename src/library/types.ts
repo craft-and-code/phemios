@@ -13,6 +13,8 @@ export interface Artist {
   artwork: boolean;
   genres?: readonly string[];
   releaseRefs?: readonly string[];
+  /** Editions whose album artist is this artist, across all catalogue pages. */
+  principalReleaseCount?: number;
   coverRelease?: string;
   searchFields?: readonly string[];
   biographyCredit?: { url: string; lang: string; licence: string };
@@ -31,6 +33,8 @@ export interface Album {
   audioFormats?: readonly import("./album-format").AlbumAudioFormat[];
   reference: string;
   artist: string | null;
+  /** Display name of the principal artist, independent of the current artist window. */
+  artistName?: string;
   title: string;
   year: number | null;
   compilation: boolean;

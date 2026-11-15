@@ -2,6 +2,7 @@ import { createMemo, createResource, createSignal, onCleanup } from "solid-js";
 import { locale, t } from "../i18n";
 import { readCountryBorders } from "../geography/borders";
 import {
+  calendarHolidayCountry,
   holidayCountry,
   detectHolidayCountry,
   saveHolidayCountry,
@@ -36,8 +37,14 @@ export function HolidaySettings() {
     );
     if (country()) countries.add(country());
     const rows = [...countries].map((value) => ({ value, label: names.of(value) ?? value }));
+    const automatic = country() ? "" : calendarHolidayCountry();
     return [
-      { value: "", label: t("Utiliser la localisation") },
+      {
+        value: "",
+        label: automatic
+          ? t("Automatique · {0}", names.of(automatic) ?? automatic)
+          : t("Automatique"),
+      },
       ...rows.sort((a, b) => a.label.localeCompare(b.label, locale())),
     ];
   });

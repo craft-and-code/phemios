@@ -16,61 +16,36 @@ import { SettingsLanguage } from "./SettingsLanguage";
 import { SettingsNavigation } from "./SettingsNavigation";
 import type { createMenuPreferences } from "../navigation/menu-preferences";
 import { SettingsTags } from "./SettingsTags";
-import { t } from "../i18n";
-import { createEffect, onCleanup, untrack, createSignal, For, Show } from "solid-js";
+import { createEffect, onCleanup, untrack, createSignal, Show } from "solid-js";
 import { SettingsLibraries } from "./SettingsLibraries";
 import { SettingsAccounts } from "./SettingsAccounts";
 import { SettingsServices } from "./SettingsServices";
 import { SettingsAppearance } from "./SettingsAppearance";
-import { Icon } from "../components/Icon";
+import { SettingsTabs } from "../components/SettingsTabs";
 export function SettingsPage(props: {
   menu: ReturnType<typeof createMenuPreferences>;
   tab?: string;
   collectionChoices?: ReturnType<typeof createCollectionMenuChoices> | undefined;
+  onNavigationActive?: (active: boolean) => void;
 }) {
   const library = useLibrary();
-  const [tab, setTab] = createSignal(props.tab ?? "libraries");
-  let tabList: HTMLDivElement | undefined;
-  createEffect(() => {
-    if (tab() === "navigation") untrack(() => void props.collectionChoices?.refresh());
-  });
-  createEffect(() => {
-    if (props.tab) setTab(props.tab);
-  });
-  createEffect(() => {
-    const id = tab();
-    const row = tabList;
-    const selected = row?.querySelector(`#settings-tab-${CSS.escape(id)}`);
-    if (!row || !selected) return;
-    const reveal = () => {
-      const viewport = row.getBoundingClientRect();
-      const item = selected.getBoundingClientRect();
-      row.scrollLeft +=
-        Math.min(0, item.left - viewport.left) + Math.max(0, item.right - viewport.right);
-    };
-    const observer = new ResizeObserver(reveal);
-    observer.observe(row);
-    observer.observe(selected);
-    reveal();
-    onCleanup(() => observer.disconnect());
-  });
   const tabs = [
-    { icon: "library", id: "libraries", label: t("Bibliothèques") },
-    { icon: "globe", id: "services", label: t("Sources externes") },
-    { icon: "users", id: "accounts", label: t("Comptes") },
-    { icon: "lock", id: "parental", label: t("Contrôle parental") },
+    { icon: "library", id: "libraries", label: "Bibliothèques" },
+    { icon: "globe", id: "services", label: "Sources externes" },
+    { icon: "users", id: "accounts", label: "Comptes" },
+    { icon: "lock", id: "parental", label: "Contrôle parental" },
     { icon: "terminal", id: "aede", label: "Aède" },
-    { icon: "play", id: "playback", label: t("Lecture") },
-    { icon: "excluded-tracks", id: "excluded-tracks", label: t("Titres exclus") },
-    { icon: "tags", id: "tags", label: t("Étiquettes") },
-    { icon: "language", id: "language", label: t("Langue") },
-    { icon: "palette", id: "appearance", label: t("Couleurs et thèmes") },
-    { icon: "menu", id: "navigation", label: t("Navigation") },
-    { icon: "keyboard", id: "shortcuts", label: t("Raccourcis") },
-    { icon: "download", id: "backup", label: t("Sauvegarde") },
-    { icon: "upload", id: "imports", label: t("Imports") },
-    { icon: "share", id: "sharing", label: t("Réseaux sociaux") },
-    { icon: "help", id: "about", label: t("À propos") },
+    { icon: "play", id: "playback", label: "Lecture" },
+    { icon: "excluded-tracks", id: "excluded-tracks", label: "Titres exclus" },
+    { icon: "tags", id: "tags", label: "Étiquettes" },
+    { icon: "language", id: "language", label: "Langue et région" },
+    { icon: "palette", id: "appearance", label: "Couleurs et thèmes" },
+    { icon: "menu", id: "navigation", label: "Navigation" },
+    { icon: "keyboard", id: "shortcuts", label: "Raccourcis" },
+    { icon: "download", id: "backup", label: "Sauvegarde" },
+    { icon: "upload", id: "imports", label: "Imports" },
+    { icon: "share", id: "sharing", label: "Réseaux sociaux" },
+    { icon: "help", id: "about", label: "À propos" },
   ].filter(
     (item) =>
       !webEnabled() ||
@@ -86,54 +61,20 @@ export function SettingsPage(props: {
       (webMode() === "personal" &&
         ["accounts", "parental", "aede", "tags", "excluded-tracks"].includes(item.id)),
   );
+  const availableTab = (id: string | undefined) =>
+    tabs.find((item) => item.id === id)?.id ?? "libraries";
+  const [tab, setTab] = createSignal(availableTab(props.tab));
+  createEffect(() => {
+    if (tab() !== "navigation") return;
+    untrack(() => props.onNavigationActive?.(true));
+    onCleanup(() => props.onNavigationActive?.(false));
+  });
+  createEffect(() => {
+    setTab(availableTab(props.tab));
+  });
   return (
     <section class="page settings-page">
-      <div
-        ref={(element) => {
-          tabList = element;
-        }}
-        class="settings-tabs"
-        role="tablist"
-        aria-orientation="horizontal"
-        aria-label={t("Paramètres")}
-        onKeyDown={(event) => {
-          const ids = tabs.map((item) => item.id),
-            index = ids.indexOf(tab());
-          const next =
-            event.key === "ArrowRight"
-              ? (index + 1) % ids.length
-              : event.key === "ArrowLeft"
-                ? (index + ids.length - 1) % ids.length
-                : event.key === "Home"
-                  ? 0
-                  : event.key === "End"
-                    ? ids.length - 1
-                    : undefined;
-          if (next === undefined) return;
-          event.preventDefault();
-          setTab(ids[next]!);
-          event.currentTarget
-            .querySelectorAll<HTMLButtonElement>("[role=tab]")
-            [next]?.focus({ preventScroll: true });
-        }}
-      >
-        <For each={tabs}>
-          {(item) => (
-            <button
-              type="button"
-              role="tab"
-              id={`settings-tab-${item.id}`}
-              aria-selected={tab() === item.id}
-              aria-controls="settings-panel"
-              tabindex={tab() === item.id ? 0 : -1}
-              onClick={() => setTab(item.id)}
-            >
-              <Icon name={item.icon} />
-              {t(item.label)}
-            </button>
-          )}
-        </For>
-      </div>
+      <SettingsTabs items={tabs} active={tab()} onActivate={setTab} panelId="settings-panel" />
       <div id="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${tab()}`}>
         <Show when={tab() === "libraries"}>
           <Show when={webEnabled()} fallback={<SettingsLibraries />}>

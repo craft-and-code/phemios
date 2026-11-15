@@ -15,7 +15,7 @@ interface Props {
   ticks: readonly number[];
   format: (value: number) => string;
   onChange: (value: Interval) => void;
-  bins: readonly CountBin[];
+  bins: readonly CountBin[] | undefined;
   countLabel: string;
   resultCount?: number | undefined;
 }
@@ -40,8 +40,12 @@ export function RangeRail(props: Props) {
       ? props.format(props.value[0])
       : `${props.format(props.value[0])} — ${props.format(props.value[1])}`,
   );
-  const counts = createMemo(() => new Map(props.bins.map((bin) => [bin.value, bin.count])));
-  const maximum = createMemo(() => Math.max(1, ...props.bins.map((bin) => bin.count)));
+  const bins = createMemo<readonly CountBin[] | undefined>(
+    (previous) => (drag.dragging() ? previous : props.bins),
+    props.bins,
+  );
+  const counts = createMemo(() => new Map(bins()?.map((bin) => [bin.value, bin.count])));
+  const maximum = createMemo(() => Math.max(1, ...(bins()?.map((bin) => bin.count) ?? [])));
   // Primitive keys retain focus/capture when result counts change during a gesture.
   const values = createMemo(() =>
     Array.from({ length: span() + 1 }, (_, index) => props.domain[0] + index),
@@ -53,7 +57,9 @@ export function RangeRail(props: Props) {
     const value = hintValue();
     return value === undefined || value < props.domain[0] || value > props.domain[1]
       ? undefined
-      : `${props.format(value)} · ${counts().get(value) ?? 0} ${props.countLabel}`;
+      : bins()
+        ? `${props.format(value)} · ${counts().get(value) ?? 0} ${props.countLabel}`
+        : props.format(value);
   };
   const edgeClasses = (value: number) => ({
     "rail-edge-start": value === props.domain[0],
@@ -121,7 +127,11 @@ export function RangeRail(props: Props) {
                 type="button"
                 classList={{ selected: value >= props.value[0] && value <= props.value[1] }}
                 aria-pressed={value >= props.value[0] && value <= props.value[1]}
-                aria-label={`${props.format(value)} : ${counts().get(value) ?? 0} ${props.countLabel}`}
+                aria-label={
+                  bins()
+                    ? `${props.format(value)} : ${counts().get(value) ?? 0} ${props.countLabel}`
+                    : props.format(value)
+                }
                 aria-describedby={hintValue() === value && hintShown() ? hintId : undefined}
                 onPointerEnter={() => setHover(value)}
                 onPointerLeave={() => setHover(undefined)}

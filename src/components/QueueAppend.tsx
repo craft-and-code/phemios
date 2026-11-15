@@ -8,6 +8,7 @@ export function QueueAppend(props: {
   class?: string | undefined;
   disabled?: boolean | undefined;
   load?: ((current: () => boolean) => Promise<unknown>) | undefined;
+  onAdded?: ((count: number) => void) | undefined;
 }) {
   const library = useLibrary();
   return (
@@ -26,6 +27,7 @@ export function QueueAppend(props: {
         first: library.player.queue()[0]?.reference,
       })}
       onAppend={() => library.player.appendReference(props.reference, props.load)}
+      onAdded={props.onAdded}
     />
   );
 }

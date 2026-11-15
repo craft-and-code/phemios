@@ -183,6 +183,47 @@ it.each(["library_folder_denied", "other"])(
   },
 );
 
+it.each([
+  ["/api/me/v1/folders", "Le dossier a changé ; actualisez la vue."],
+  ["/api/me/v1/folders/content", "Le fichier a changé. Actualisez le dossier."],
+])(
+  "reports a changed folder revision on %s without repeating the request",
+  async (path, message) => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(login("first"))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { code: "library_folders", message: "untrusted" } }), {
+          status: 409,
+        }),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    const session = new WebSession("https://music.example", () => {});
+    await session.login("https://music.example", "first", "password");
+    await expect(session.request(path)).rejects.toThrow(message);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  },
+);
+
+it("reports a radio note conflict without retrying a write or echoing remote text", async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(login("first"))
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ error: { code: "radio_note_changed", message: "remote text" } }),
+        { status: 409 },
+      ),
+    );
+  vi.stubGlobal("fetch", fetcher);
+  const session = new WebSession("https://music.example", () => {});
+  await session.login("https://music.example", "first", "password");
+  await expect(
+    session.request("/api/me/v1/radio-note", {}, "PUT", { expected: "old", note: "edit" }),
+  ).rejects.toThrow("La note a changé. Actualisez-la avant de réessayer.");
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
 it("keeps only bounded client-declared listening writes alive during page dismissal", async () => {
   const fetcher = vi
     .fn(
@@ -275,4 +316,56 @@ it("uses the catalogue summary without requesting album, label or track pages", 
     catalogueOnDemand: manifest,
   });
   expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it("retries a busy catalogue read without replaying mutations or reading after logout", async () => {
+  const busy = () => new Response('{"error":{"code":"inspection_busy"}}', { status: 429 });
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(login("first"))
+    .mockResolvedValueOnce(new Response('{"error":{"code":"catalog_reloading"}}', { status: 503 }))
+    .mockResolvedValueOnce(new Response('{"total":120}'))
+    .mockResolvedValueOnce(busy())
+    .mockResolvedValueOnce(busy())
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetcher);
+  const session = new WebSession("https://music.example", () => {});
+  await session.login("https://music.example", "first", "password");
+  const albums = "/api/v1/presentation/albums";
+  await expect(session.request(albums, { offset: "0" })).resolves.toEqual({ total: 120 });
+  expect(fetcher.mock.calls.slice(1, 3).map(([url]) => String(url))).toEqual([
+    "https://music.example/api/v1/presentation/albums?offset=0",
+    "https://music.example/api/v1/presentation/albums?offset=0",
+  ]);
+  await expect(session.request("/api/me/v1/annotations", {}, "PUT", {})).rejects.toThrow("429");
+  expect(fetcher).toHaveBeenCalledTimes(4);
+  const pending = session.request(albums).catch((error) => error);
+  await session.logout();
+  expect(await pending).toBeInstanceOf(Error);
+  expect(fetcher).toHaveBeenCalledTimes(6);
+});
+
+it("retries a busy cover without retrying a missing image or reading audio again", async () => {
+  const busy = () => Response.json({ error: { code: "artwork_busy" } }, { status: 429 });
+  const missing = Response.json({ error: { code: "artwork_unavailable" } }, { status: 404 });
+  const bytes = Uint8Array.of(137, 80, 78, 71);
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(login("first"))
+    .mockResolvedValueOnce(busy())
+    .mockResolvedValueOnce(new Response(bytes))
+    .mockResolvedValueOnce(missing)
+    .mockResolvedValueOnce(busy());
+  vi.stubGlobal("fetch", fetcher);
+  const session = new WebSession("https://music.example", () => {});
+  await session.login("https://music.example", "first", "password");
+  const query = { ref: "release:example", kind: "cover" };
+  const cover = await session.request("/api/v1/artwork", query, "GET", null, true);
+  expect(new Uint8Array(cover as ArrayBuffer)).toEqual(bytes);
+  expect(fetcher.mock.calls[1]![0]).toEqual(fetcher.mock.calls[2]![0]);
+  await expect(session.request("/api/v1/artwork", query, "GET", null, true)).rejects.toThrow("404");
+  await expect(
+    session.request("/api/me/v1/exports/original", {}, "GET", null, true),
+  ).rejects.toThrow("429");
+  expect(fetcher).toHaveBeenCalledTimes(5);
 });

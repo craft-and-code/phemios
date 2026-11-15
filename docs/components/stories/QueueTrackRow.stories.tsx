@@ -3,7 +3,21 @@ import { createSignal, For, onMount, onCleanup, Show } from "solid-js";
 import { expect, userEvent, within, fireEvent } from "storybook/test";
 import { QueueTrackRow } from "../../../src/components/QueueTrackRow";
 import { createQueueDrag } from "../../../src/components/queue-drag";
-function Demo(props: { count: number; covers?: boolean; download?: boolean }) {
+const lyricsVersions = [
+  { id: 10, album: "Édition originale", duration_secs: 120, first_cue_ms: 15000 },
+  {
+    id: 20,
+    album: "Réédition avec un nom particulièrement long",
+    duration_secs: 121,
+    first_cue_ms: 18500,
+  },
+];
+function Demo(props: {
+  count: number;
+  covers?: boolean;
+  download?: boolean;
+  lyricsChoice?: boolean;
+}) {
   const [rows, setRows] = createSignal(
       Array.from({ length: props.count }, (_, index) => ({
         index,
@@ -16,6 +30,7 @@ function Demo(props: { count: number; covers?: boolean; download?: boolean }) {
       })),
     ),
     [starts, setStarts] = createSignal(0),
+    [lyricsChoice, setLyricsChoice] = createSignal<number>(),
     [downloads, setDownloads] = createSignal(0),
     [downloading, setDownloading] = createSignal(false),
     [artworkMounts, setArtworkMounts] = createSignal(0),
@@ -65,12 +80,14 @@ function Demo(props: { count: number; covers?: boolean; download?: boolean }) {
                 onPlay={() => setStarts(starts() + 1)}
                 words={{
                   get available() {
-                    return !props.download;
+                    return !props.download && !props.lyricsChoice;
                   },
                   get busy() {
                     return downloading();
                   },
-                  disabled: !props.download,
+                  disabled: !props.download && !props.lyricsChoice,
+                  versions: props.lyricsChoice ? lyricsVersions : undefined,
+                  onChoose: setLyricsChoice,
                   onAction: () => {
                     setDownloads((value) => value + 1);
                     setDownloading(true);
@@ -83,6 +100,9 @@ function Demo(props: { count: number; covers?: boolean; download?: boolean }) {
           </For>
         </ol>
         <output aria-label="Starts">{starts()}</output>
+        <Show when={props.lyricsChoice}>
+          <output aria-label="Version retenue">{lyricsChoice() ?? "Aucune"}</output>
+        </Show>
         <output aria-label="Downloads">{downloads()}</output>
         <output aria-label="Artwork mounts">{artworkMounts()}</output>
         <Show when={props.covers}>
@@ -101,6 +121,9 @@ type Story = StoryObj<typeof meta>;
 export const PlacementAndRemoval: Story = {
   play: async ({ canvasElement }) => {
     expect(canvasElement.querySelector(".queue-track-cover")).toBeNull();
+    expect(canvasElement.querySelector(".queue-track-description small")?.textContent).toBe(
+      "Example Artist",
+    );
     const activity = within(canvasElement).getByRole("img", {
       name: "Niveau audio du titre en lecture",
     });
@@ -292,5 +315,40 @@ export const DownloadDoesNotPlay: Story = {
     expect(
       canvas.getByRole("button", { name: "Arrêter le téléchargement des paroles" }),
     ).toBeEnabled();
+  },
+};
+
+export const ChooseLyrics: Story = {
+  args: { count: 1, lyricsChoice: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const launch = canvas.getByRole("button", { name: "Choisir la version des paroles" });
+    const result = canvas.getByLabelText("Version retenue");
+    const track = canvas.getByText("Northern Lights", { exact: true });
+    const row = track.closest("li")!;
+    const before = row.getBoundingClientRect().height;
+    await userEvent.click(launch);
+    const dialog = within(document.body).getByRole("dialog", {
+      name: "Choisir la version des paroles",
+    });
+    const select = within(dialog).getByRole("combobox");
+    expect(select).toHaveFocus();
+    expect(dialog.getBoundingClientRect().right).toBeLessThan(window.innerWidth);
+    await userEvent.click(within(dialog).getByText("Version LRCLIB"));
+    await userEvent.selectOptions(select, "20");
+    expect(result).toHaveTextContent("Aucune");
+    expect(canvas.getByLabelText("Starts")).toHaveTextContent("0");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Annuler" }));
+    expect(launch).toHaveFocus();
+    await userEvent.click(launch);
+    const reopened = within(document.body).getByRole("dialog");
+    await userEvent.selectOptions(within(reopened).getByRole("combobox"), "20");
+    await userEvent.click(
+      within(reopened).getByRole("button", { name: "Télécharger cette version" }),
+    );
+    expect(result).toHaveTextContent("20");
+    expect(canvas.getByLabelText("Starts")).toHaveTextContent("0");
+    expect(row.getBoundingClientRect().height).toBe(before);
+    result.dataset.lyricsVersionChecked = "passed";
   },
 };

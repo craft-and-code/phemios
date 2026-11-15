@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import type { JSX } from "solid-js";
 import { t } from "../i18n";
 import { ChoiceSelect } from "./ChoiceSelect";
@@ -6,7 +7,7 @@ import { StickyHeader } from "./StickyHeader";
 /** Page size and read admission stay above the independent track scroller. */
 export function TracksHeader(props: {
   identity?: unknown;
-  total: number;
+  total: number | undefined;
   children?: JSX.Element;
   filters?: JSX.Element;
   offset: number;
@@ -39,10 +40,13 @@ export function TracksHeader(props: {
             onRefresh={props.onRefresh}
           />
         </div>
-        <span>
-          {props.total} {t("piste")} · {props.total ? props.offset + 1 : 0}–
-          {Math.min(props.offset + props.size, props.total)}
-        </span>
+        <Show when={props.total !== undefined}>
+          <span>
+            {props.total} {props.total === 1 ? t("piste") : t("pistes")} ·{" "}
+            {props.total ? props.offset + 1 : 0}–
+            {Math.min(props.offset + props.size, props.total ?? 0)}
+          </span>
+        </Show>
         {props.children}
       </div>
       {props.filters}

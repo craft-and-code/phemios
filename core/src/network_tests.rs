@@ -265,6 +265,8 @@ fn light_disc_pages_and_capability_reads_remain_read_only() {
     assert!(allowed("GET", "/api/v1/status"));
     assert!(allowed("GET", "/api/v1/presentation/tracks"));
     assert!(!allowed("POST", "/api/v1/presentation/tracks"));
+    assert!(allowed("POST", "/api/v1/presentation/biography-links"));
+    assert!(!allowed("GET", "/api/v1/presentation/biography-links"));
     assert!(!allowed("PUT", "/api/v1/status"));
 }
 #[test]
@@ -1033,12 +1035,63 @@ fn folder_permission_denial_is_not_reported_as_an_account_login_failure() {
 }
 
 #[test]
+fn folder_revision_conflict_names_the_required_refresh_for_each_read() {
+    let detail = serde_json::json!({"error":{"code":"library_folders","message":"untrusted"}});
+    for (path, expected) in [
+        (
+            "/api/me/v1/folders",
+            "Le dossier a changé ; actualisez la vue.",
+        ),
+        (
+            "/api/me/v1/folders/content",
+            "Le fichier a changé. Actualisez le dossier.",
+        ),
+    ] {
+        assert_eq!(
+            errors::request_failure(409, "GET", path, false, Some(&detail)),
+            expected
+        );
+    }
+    assert!(
+        !errors::request_failure(409, "GET", "/api/v1/status", false, Some(&detail))
+            .contains("dossier")
+    );
+}
+
+#[test]
 fn client_declared_external_listening_has_one_narrow_mutation_capability() {
     assert!(allowed("POST", "/api/me/v1/external-listening"));
     for method in ["GET", "PUT", "PATCH", "DELETE"] {
         assert!(!allowed(method, "/api/me/v1/external-listening"));
     }
     assert!(!allowed("POST", "/api/me/v1/external-listening/other"));
+}
+
+#[test]
+fn radio_note_uses_only_the_exact_get_and_put_capabilities() {
+    let path = "/api/me/v1/radio-note";
+    assert!(allowed("GET", path));
+    assert!(allowed("PUT", path));
+    for method in ["HEAD", "POST", "PATCH", "DELETE"] {
+        assert!(!allowed(method, path));
+    }
+    assert!(!allowed("GET", "/api/me/v1/radio-note/other"));
+    assert!(!allowed("PUT", "/api/me/v1/radio-note/other"));
+}
+
+#[test]
+fn radio_note_conflicts_explain_how_to_retry_without_echoing_server_text() {
+    let path = "/api/me/v1/radio-note";
+    let detail = json!({"error":{"code":"radio_note_changed","message":"untrusted"}});
+    let refresh = "La note a changé. Actualisez-la avant de réessayer.";
+    assert_eq!(
+        errors::request_failure(409, "PUT", path, false, Some(&detail)),
+        refresh
+    );
+    assert_ne!(
+        errors::request_failure(409, "PUT", path, false, None),
+        refresh
+    );
 }
 
 #[test]

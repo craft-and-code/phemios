@@ -46,11 +46,15 @@ function Demo(props: { count: number; connected?: boolean; query?: string }) {
             }}
             cover={
               index % 2 === 0 ? (
-                <img
-                  src={`data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#35595f"/><circle cx="20" cy="20" r="12" fill="#c9d7bb"/></svg>')}`}
-                  alt=""
-                  draggable={false}
-                />
+                <div class="personal-artwork">
+                  <div class="artwork real-art queue-catalogue-artwork">
+                    <img
+                      src={`data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#35595f"/><circle cx="20" cy="20" r="12" fill="#c9d7bb"/></svg>')}`}
+                      alt=""
+                      draggable={false}
+                    />
+                  </div>
+                </div>
               ) : (
                 <Icon name="disc" />
               )
@@ -188,7 +192,9 @@ export const CoverPlacement: Story = {
       expect(remove.getBoundingClientRect().right).toBeLessThanOrEqual(box.left);
       expect(box.right).toBeLessThanOrEqual(title.getBoundingClientRect().left);
     }
-    expect(rows[0]!.querySelector(".queue-track-cover img")).not.toBeNull();
+    const image = rows[0]!.querySelector(".queue-track-cover img")!.getBoundingClientRect();
+    expect(image.width).toBe(38);
+    expect(image.height).toBe(38);
     expect(rows[1]!.querySelector(".queue-track-cover svg")).not.toBeNull();
     fireEvent.dragStart(rows[0]!, { dataTransfer: new DataTransfer() });
     const preview = document.querySelector(".queue-drag-preview .queue-track-cover")!;

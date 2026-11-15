@@ -75,6 +75,16 @@ it("validates seek acknowledgements and the FlacCompagnon output level", () => {
     expect(() => parsePlayback({ ...state, level })).toThrow();
 });
 
+it("accepts the native saved-history revision without confirming the current track", () => {
+  expect(parsePlayback(state).history_revision).toBeUndefined();
+  expect(parsePlayback({ ...state, history_revision: 2, history_confirmed: false })).toMatchObject({
+    history_revision: 2,
+    history_confirmed: false,
+  });
+  for (const history_revision of [-1, 1.5, "2", null])
+    expect(() => parsePlayback({ ...state, history_revision })).toThrow();
+});
+
 it("retains repeat modes and refuses unknown modes without inventing playback", () => {
   expect(parsePlayback({ ...state, repeat: "one" }).repeat).toBe("one");
   expect(parsePlayback(state).repeat).toBe("off");
@@ -180,4 +190,16 @@ it("retains observed policy and underruns without inventing them for a legacy en
     { underrun_frames: "0" },
   ])
     expect(() => parsePlayback({ ...state, ...patch })).toThrow();
+});
+
+it("admits one virtual HQPlayer route alongside 64 physical outputs, never 65 physical outputs", () => {
+  const outputs = Array.from({ length: 64 }, (_, index) => ({
+    id: "fixture:" + index,
+    name: "Device " + index,
+    default: false,
+  }));
+  const hq = { id: "@hqplayer", name: "HQPlayer", default: false };
+  expect(parseOutputs([...outputs, hq])).toHaveLength(65);
+  expect(() => parseOutputs([...outputs, { ...hq, id: "fixture:over-limit" }])).toThrow();
+  expect(() => parseOutputs([hq, hq])).toThrow();
 });

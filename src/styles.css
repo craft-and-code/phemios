@@ -382,6 +382,27 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
   position: relative;
   display: inline-flex;
 }
+.lyrics-version-dialog:modal {
+  overscroll-behavior: contain;
+}
+.lyrics-version-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.lyrics-version-dialog form {
+  display: grid;
+  gap: 8px;
+}
+.lyrics-version-dialog select {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 48px;
+  font: inherit;
+  font-size: max(1rem, 1em);
+}
+.lyrics-version-dialog .confirmation-actions {
+  margin-block-start: 8px;
+}
 .lyrics-action-result {
   position: absolute;
   z-index: 10;
@@ -825,6 +846,8 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
 .cover-flow {
   --cover-size: clamp(180px, min(28vw, calc(100dvh - 570px)), 340px);
   outline: none;
+  overscroll-behavior-x: contain;
+  overflow-x: hidden;
 }
 .cover-flow-stage {
   position: relative;
@@ -2140,7 +2163,7 @@ main:has(> .library-page .cover-flow) > :not(.library-page) {
   flex: 1;
   display: flex;
   flex-direction: column;
-  min-height: 300px;
+  min-height: min-content;
 }
 .cover-flow-stage {
   flex: 1;
@@ -2157,7 +2180,8 @@ main:has(> .library-page .cover-flow) > :not(.library-page) {
 }
 .cover-flow-controls,
 .cover-flow-alphabet,
-.cover-flow > input {
+.cover-flow > input,
+.library-results:has(> .cover-flow) > .pagination-controls {
   flex-shrink: 0;
 }
 .page-loader-inline {
@@ -2477,12 +2501,11 @@ main:has(> .tracks-page) {
   margin: 0;
   gap: var(--control-gap);
   max-inline-size: 100%;
-}
-.track-page-size > span {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+  justify-content: start;
 }
 .tracks-header-controls .choice-select {
+  flex: 0 0 auto;
   width: 90px;
 }
 .tracks-page > .tracks-results {
@@ -2560,7 +2583,6 @@ main:has(> .tracks-page) {
     .detail-export-actions,
     .label-row,
     .collection-row,
-    .collection-card-actions,
     .history-row,
     .density-compact .album-card,
     .density-compact .tagged-playable
@@ -2578,7 +2600,6 @@ main:has(> .tracks-page) {
     .detail-export-actions,
     .label-row,
     .collection-row,
-    .collection-card-actions,
     .history-row,
     .density-compact .album-card,
     .density-compact .tagged-playable

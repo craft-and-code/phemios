@@ -1,9 +1,9 @@
-/** Serial resident-art recovery for visible legacy cards; a scope is one source session/snapshot. */
-export function createArtistLogoRecovery(options: {
+/** Read one visible card at a time and retire work when its source or visibility changes. */
+export function createVisibleCardReads(options: {
   enabled: () => boolean;
   scope: (reference: string) => object | undefined;
   cached: (reference: string) => boolean;
-  load: (reference: string) => Promise<void>;
+  load: (reference: string, current: () => boolean) => Promise<void>;
   failed: (failure: unknown) => void;
 }) {
   const visible = new Set<string>(),
@@ -26,11 +26,15 @@ export function createArtistLogoRecovery(options: {
         )
           continue;
         attempted.set(reference, scope);
+        const current = () =>
+          !disposed &&
+          options.enabled() &&
+          options.scope(reference) === scope &&
+          visible.has(reference);
         try {
-          await options.load(reference);
+          await options.load(reference, current);
         } catch (failure) {
-          if (!disposed && options.scope(reference) === scope && visible.has(reference))
-            options.failed(failure);
+          if (current()) options.failed(failure);
         }
       }
     } finally {

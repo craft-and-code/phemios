@@ -1,13 +1,8 @@
-/** Promote visible artwork inside the existing single-worker queue, without adding I/O or concurrency. */
-export function nextArtworkIndex<T>(
-  rows: readonly T[],
-  from: number,
-  priorities: ReadonlySet<string>,
-  key: (row: T) => string,
-): number {
-  if (priorities.size) {
-    const index = rows.findIndex((row, index) => index >= from && priorities.has(key(row)));
-    if (index >= 0) return index;
-  }
-  return from;
+/** Find the first queued, unresolved artwork in the caller's priority order. */
+export function nextArtworkPriority(
+  pending: ReadonlyMap<string, unknown>,
+  priorities: Iterable<string>,
+  eligible: (id: string) => boolean,
+): string | undefined {
+  for (const id of priorities) if (pending.has(id) && eligible(id)) return id;
 }

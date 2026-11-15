@@ -46,7 +46,7 @@ pub(super) fn request_failure(
                     .into();
             }
             Some("label_logo_changed" | "label_not_found") => {
-                return "Ce label a changé dans Aède. Actualisez le diagnostic.".into();
+                return "L’identité a changé dans Aède. Actualisez le diagnostic.".into();
             }
             Some("label_logo_storage") => return "Aède n’a pas pu enregistrer le logo.".into(),
             _ => {}
@@ -92,12 +92,20 @@ pub(super) fn request_failure(
             return message.into();
         }
     }
-    if status == 403
-        && code == Some("library_folder_denied")
-        && method == "GET"
-        && matches!(path, "/api/me/v1/folders" | "/api/me/v1/folders/content")
-    {
-        return "Accès au dossier ou au fichier refusé. Vérifiez ses droits d’accès.".into();
+    if method == "GET" && matches!(path, "/api/me/v1/folders" | "/api/me/v1/folders/content") {
+        match (status, code) {
+            (403, Some("library_folder_denied")) => {
+                return "Accès au dossier ou au fichier refusé. Vérifiez ses droits d’accès."
+                    .into();
+            }
+            (409, Some("library_folders")) if path == "/api/me/v1/folders/content" => {
+                return "Le fichier a changé. Actualisez le dossier.".into();
+            }
+            (409, Some("library_folders")) => {
+                return "Le dossier a changé ; actualisez la vue.".into();
+            }
+            _ => {}
+        }
     }
     let parental = match code {
         Some("parental_outside_schedule") => Some("Cette plage horaire n’autorise pas l’écoute."),
@@ -180,6 +188,13 @@ pub(super) fn request_failure(
         && code == Some("not_found")
     {
         return "Mettez à jour puis redémarrez Aède pour afficher les disques et pistes de cet album.".into();
+    }
+    if status == 409
+        && method == "PUT"
+        && path == "/api/me/v1/radio-note"
+        && code == Some("radio_note_changed")
+    {
+        return "La note a changé. Actualisez-la avant de réessayer.".into();
     }
     if status == 409
         && ((method == "PUT" && create_only) || method == "PATCH")

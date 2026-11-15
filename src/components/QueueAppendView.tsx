@@ -10,6 +10,7 @@ export function QueueAppendView(props: {
   disabled?: boolean | undefined;
   reason?: string | undefined;
   onAppend: () => Promise<number>;
+  onAdded?: ((count: number) => void) | undefined;
 }) {
   const [pending, setPending] = createSignal(false),
     [added, setAdded] = createSignal(false);
@@ -43,6 +44,7 @@ export function QueueAppendView(props: {
       const count = await props.onAppend();
       if (!disposed && held === revision && count > 0) {
         setAdded(true);
+        props.onAdded?.(count);
         clearTimeout(timer);
         timer = setTimeout(() => setAdded(false), 2000);
       }

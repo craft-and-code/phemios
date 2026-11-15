@@ -136,6 +136,19 @@ it("retains selector identity and refuses mismatched origins and impossible civi
   expect(() => alarmDate("2026-13-01T07:30")).toThrow();
   expect(Number.isFinite(alarmDate("2026-11-04T07:30"))).toBe(true);
 });
+
+it("keeps the selected collection ID for future alarm playback and admits legacy name-only alarms", () => {
+  const { reference: _reference, ...base } = row;
+  const choice = { ...base, collection: "Morning songs" };
+  const collectionId = `collection-${"a".repeat(64)}`;
+  expect(alarmSelection({ ...choice, collectionId }, "server")).toMatchObject({
+    collectionId,
+    key: collectionId,
+  });
+  expect(alarmSelection(choice, "server").collection).toBe("Morning songs");
+  expect(() => alarmSelection({ ...choice, collectionId: "invalid" }, "server")).toThrow();
+  expect(() => alarmSelection({ ...row, collectionId }, "server")).toThrow();
+});
 it("starts the latest timely alarm after a delayed tick instead of letting an expired one hide it", async () => {
   const alarm = host();
   expect(alarm.add(start + 1000, row, { id: "first", os: false })).toBe(true);

@@ -75,7 +75,7 @@ export function PlaybackVisualControls(props: {
         disabled={props.scene === "dsp" || props.scene === "cover"}
         onClick={props.onLyrics}
       >
-        <LyricsIcon synced={props.synced} />
+        {props.synced === undefined ? <Icon name="lyrics" /> : <LyricsIcon synced={props.synced} />}
       </button>
       <button
         class="icon-button quiet"
