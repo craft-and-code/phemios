@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { once } from "node:events";
+import { supportServer } from "../support/server.mjs";
 import worker from "../support/worker.mjs";
 
 const ticket = {
@@ -69,4 +71,78 @@ test("only a fixed mailbox receives the explicit ticket, with the exact diagnost
   const failed = await send({ ...ticket, diagnostic: undefined }, "");
   assert.equal(failed.status, 502);
   assert.deepEqual(await failed.json(), { error: "delivery" });
+});
+
+test("self-hosted relay delivers only to the server mailbox and ignores forwarded client spoofing", async (t) => {
+  const request = globalThis.fetch;
+  const deliveries = t.mock.method(globalThis, "fetch", async (_url, options) => {
+    assert.deepEqual(JSON.parse(options.body).to, [env.SUPPORT_TO]);
+    return new Response(null, { status: 201 });
+  });
+  const relay = supportServer(env);
+  relay.listen(0, "127.0.0.1");
+  await once(relay, "listening");
+  t.after(() => relay.close());
+  const url = `http://127.0.0.1:${relay.address().port}/ticket`;
+  for (let n = 0; n < 4; n++) {
+    const response = await request(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": `192.0.2.${n}`,
+        "X-Support-Client-IP": `198.51.100.${n}`,
+      },
+      body: JSON.stringify({ ...ticket, to: "intruder@example.invalid" }),
+    });
+    assert.equal(response.status, n < 3 ? 200 : 429);
+    await response.text();
+  }
+  assert.equal(deliveries.mock.callCount(), 3);
+});
+
+test("the older Node runtime can encode a UTF-8 diagnostic and handles preflight and opt-out", async (t) => {
+  const request = globalThis.fetch;
+  let mail;
+  const deliveries = t.mock.method(globalThis, "fetch", async (_url, options) => {
+    mail = JSON.parse(options.body);
+    return new Response(null, { status: 201 });
+  });
+  const prior = Object.getOwnPropertyDescriptor(Uint8Array.prototype, "toBase64");
+  Object.defineProperty(Uint8Array.prototype, "toBase64", { configurable: true, value: undefined });
+  t.after(() => {
+    if (prior) Object.defineProperty(Uint8Array.prototype, "toBase64", prior);
+    else delete Uint8Array.prototype.toBase64;
+  });
+  const relay = supportServer(env);
+  relay.listen(0, "127.0.0.1");
+  await once(relay, "listening");
+  t.after(() => relay.close());
+  const url = `http://127.0.0.1:${relay.address().port}/ticket`;
+  const preflight = await request(url, {
+    method: "OPTIONS",
+    headers: { Origin: env.SUPPORT_WEB_ORIGIN, "Access-Control-Request-Method": "POST" },
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), env.SUPPORT_WEB_ORIGIN);
+  const post = async (body) => {
+    const response = await request(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: env.SUPPORT_WEB_ORIGIN },
+      body: JSON.stringify(body),
+    });
+    return { status: response.status, payload: await response.json() };
+  };
+  assert.equal((await post({ ...ticket, replyTo: "bad\0@example.invalid" })).status, 400);
+  const diagnostic = { schema: 1, message: "Système · État de l’application" };
+  assert.deepEqual(await post({ ...ticket, diagnostic }), {
+    status: 200,
+    payload: { id: ticket.id },
+  });
+  assert.deepEqual(
+    JSON.parse(Buffer.from(mail.attachments[0].content, "base64").toString("utf8")),
+    diagnostic,
+  );
+  assert.equal((await post({ ...ticket, diagnostic: undefined })).status, 200);
+  assert.equal(Object.hasOwn(mail, "attachments"), false);
+  assert.equal(deliveries.mock.callCount(), 2);
 });

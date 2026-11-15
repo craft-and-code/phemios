@@ -1,3 +1,5 @@
+import { Buffer } from "node:buffer";
+
 // A fixed destination, bounded anonymous submissions, no ticket storage or logging.
 const ceiling = 256 * 1024;
 const json = (status, body, origin) =>
@@ -76,7 +78,9 @@ export default {
         typeof ticket.replyTo !== "string" ||
         (ticket.replyTo &&
           (ticket.replyTo.length > 254 ||
-            !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(ticket.replyTo))) ||
+            !/^[^\s@<>\p{Cc}\p{Cf}]+@[^\s@<>\p{Cc}\p{Cf}]+\.[^\s@<>\p{Cc}\p{Cf}]+$/u.test(
+              ticket.replyTo,
+            ))) ||
         (ticket.diagnostic !== undefined &&
           (ticket.diagnostic?.schema !== 1 || Array.isArray(ticket.diagnostic)))
       )
@@ -91,9 +95,9 @@ export default {
         ? undefined
         : {
             filename: "phemios-support.json",
-            content: new TextEncoder()
-              .encode(JSON.stringify(ticket.diagnostic, null, 2))
-              .toBase64(),
+            content: Buffer.from(JSON.stringify(ticket.diagnostic, null, 2), "utf8").toString(
+              "base64",
+            ),
           };
     try {
       const delivery = await fetch("https://api.resend.com/emails", {

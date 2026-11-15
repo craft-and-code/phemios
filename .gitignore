@@ -30,3 +30,8 @@ web-public/licenses/
 web-public/icons/
 web-public/favicon.svg
 web-public/geography/
+
+# Local developer/relay configuration; examples are safe to track.
+.env
+.env.*
+!.env.example

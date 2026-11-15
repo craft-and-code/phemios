@@ -1,6 +1,7 @@
 name = "phemios-support"
 main = "worker.mjs"
 compatibility_date = "2026-11-14"
+compatibility_flags = ["nodejs_compat"]
 
 [[ratelimits]]
 name = "SUPPORT_LIMIT"
