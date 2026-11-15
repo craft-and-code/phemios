@@ -16,6 +16,7 @@ function Demo(props: {
   count: number;
   covers?: boolean;
   download?: boolean;
+  numberingMax?: number;
   lyricsChoice?: boolean;
 }) {
   const [rows, setRows] = createSignal(
@@ -52,16 +53,20 @@ function Demo(props: {
     onReorder: (order) => setRows(order.map((index) => rows().find((row) => row.index === index)!)),
   });
   return (
-    <section class="playback-page">
-      <aside class="playback-queue" style={{ width: "460px", "max-width": "100%" }}>
+    <section class="playback-page" classList={{ "playlist-page": !!props.numberingMax }}>
+      <aside
+        class="playback-queue"
+        classList={{ "standalone-queue": !!props.numberingMax }}
+        style={{ width: "460px", "max-width": "100%" }}
+      >
         <h2>Liste de lecture</h2>
         <ol>
           <For each={rows()}>
             {(row, index) => (
               <QueueTrackRow
                 row={row}
-                position={index() + 1}
-                total={rows().length}
+                position={(props.numberingMax ?? rows().length) - rows().length + index() + 1}
+                total={props.numberingMax ?? rows().length}
                 cover={
                   props.covers ? (
                     alternateArtwork() ? (
@@ -351,4 +356,38 @@ export const ChooseLyrics: Story = {
     expect(row.getBoundingClientRect().height).toBe(before);
     result.dataset.lyricsVersionChecked = "passed";
   },
+};
+
+export const LongTrackNumbers: Story = {
+  args: { covers: true, numberingMax: 9999 },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const number = within(canvasElement).getByText("9999/9999");
+    const row = number.closest("li")!;
+    const remove = row.querySelector(".queue-remove")!.getBoundingClientRect();
+    const cover = row.querySelector(".queue-track-cover")!.getBoundingClientRect();
+    const title = row.querySelector(".queue-track-description")!.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(number);
+    const glyphs = range.getBoundingClientRect();
+    const box = number.getBoundingClientRect();
+    expect(glyphs.left).toBeGreaterThanOrEqual(box.left - 0.5);
+    expect(glyphs.right).toBeLessThanOrEqual(box.right + 0.5);
+    expect(Math.abs(glyphs.top - box.top)).toBeLessThan(10);
+    expect(box.right).toBeLessThanOrEqual(remove.left + 0.5);
+    expect(title.left).toBeGreaterThanOrEqual(cover.right);
+    expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
+    canvasElement.dataset.queueLongNumberChecked = "passed";
+  },
+};
+
+export const LongTrackNumbersNarrow: Story = {
+  ...LongTrackNumbers,
+  decorators: [
+    (Story) => (
+      <div style={{ width: "236px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
 };

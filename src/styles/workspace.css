@@ -326,7 +326,7 @@ main > .playback-page:not(.playlist-page) {
 }
 .playback-page .playback-queue li {
   display: grid;
-  grid-template-columns: 20px 34px 24px minmax(0, 1fr);
+  grid-template-columns: 20px max-content 24px minmax(0, 1fr);
   gap: 4px;
 }
 .playback-page .playback-queue li .queue-grip {
@@ -334,7 +334,8 @@ main > .playback-page:not(.playlist-page) {
   padding-inline: 2px;
 }
 .playback-page .playback-queue .queue-track-number {
-  width: 34px;
+  min-inline-size: 9ch;
+  font-variant-numeric: tabular-nums;
   justify-content: center;
   cursor: default;
 }
