@@ -143,13 +143,17 @@ it("uses on-demand links scoped to the text, source and publication", async () =
   }
 });
 
-it("keeps Unicode and overlap inside the server byte budget for long articles", () => {
-  const prose = "山".repeat(19998) + " 🎶 Silver Wings " + "山".repeat(1000);
+it("preserves names across chunks and stays within the native JSON request budget", () => {
+  const budget = 16 * 1024;
+  const prose = "x".repeat(budget - 17) + " Trent Reznor " + '山🎶"\\\n\u0001'.repeat(2500);
   const chunks = biographyQueries(prose);
-  expect(chunks).toHaveLength(2);
-  expect(chunks[1]).toContain("🎶 Silver Wings");
+  expect(chunks.length).toBeGreaterThan(2);
+  expect(chunks[0]).not.toContain("Trent Reznor");
+  expect(chunks[1]).toContain("Trent Reznor");
   for (const text of chunks) {
-    expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(65_536);
+    expect(new TextEncoder().encode(JSON.stringify({ text })).byteLength).toBeLessThanOrEqual(
+      budget,
+    );
     expect(text).not.toMatch(/[\uD800-\uDFFF]/u);
   }
 });

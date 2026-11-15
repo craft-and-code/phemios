@@ -51,14 +51,23 @@ function matches(raw: BiographyMatches, source: ReturnType<typeof referenceSourc
   return raw;
 }
 
-/** Split long articles below the engine's byte budget, with overlap at split boundaries. */
+/** Fit the native JSON envelope and keep whole names across chunk boundaries. */
 export function biographyQueries(prose: string): string[] {
   const chunks: string[] = [];
-  const size = 20_000,
+  const budget = 16 * 1024,
     overlap = 1_000;
-  // A UTF-16 code unit occupies at most three UTF-8 bytes. Do not split a surrogate pair.
+  const encoder = new TextEncoder();
+  const size = (text: string) => encoder.encode(JSON.stringify({ text })).byteLength;
   for (let start = 0; start < prose.length;) {
-    let end = Math.min(start + size, prose.length);
+    let end = Math.min(start + budget, prose.length);
+    if (size(prose.slice(start, end)) > budget) {
+      let low = start;
+      while (low < end) {
+        const middle = Math.ceil((low + end) / 2);
+        if (size(prose.slice(start, middle)) <= budget) low = middle;
+        else end = middle - 1;
+      }
+    }
     if (end < prose.length && /[\uDC00-\uDFFF]/u.test(prose.charAt(end))) end--;
     chunks.push(prose.slice(start, end));
     if (end === prose.length) break;

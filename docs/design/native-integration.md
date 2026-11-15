@@ -18,6 +18,7 @@ External-source settings expose Stop enrichment beside Start, disabled when no e
 
 ## Additive server contracts
 
+- `POST /api/v1/presentation/biography-links`: matches catalogue entities in attributed prose. Long articles use overlapping chunks sized against the 16 KiB serialized UTF-8 JSON request limit, including escaped characters.
 - `GET /api/v1/presentation/artists` and `/albums`: paged public presentation fields, all raw tag fields/values for local search, sourced origin/biography, available artist media, release credits and local collaboration neighbours.
 - `GET /api/v1/artwork?ref=...&kind=cover|portrait|banner|background|spectrum`: confined entity-owned binary images, bounded rendering, ordinary bearer authorization. No arbitrary filesystem path or external enrichment URL. A missing/symlink/oversize file is not advertised as available.
 - `GET /api/v1/analysis/report?ref=TRACK_OR_RELEASE`: original-format scoped FlacCompagnon report, reconstructed from complete retained source entries, with no analysis/file mutation. Missing/stale/incomplete data is an error. Native Downloads publication validates the wrapper and limits, preserves unknown fields and selects its own filename; repeated downloads do not overwrite files.
