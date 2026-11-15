@@ -785,15 +785,8 @@ dialog::backdrop {
   margin-block: 12px;
 }
 
-.visual-rule-entry {
-  display: grid;
-  gap: 12px;
-  justify-items: start;
-  min-width: 0;
-}
-.visual-rule-entry > .visual-rule {
-  width: 100%;
-  box-sizing: border-box;
+.visual-rule > .rule-remove {
+  justify-self: end;
 }
 
 .manual-collection-layout {

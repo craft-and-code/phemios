@@ -109,6 +109,11 @@ export function advancedExpression(criteria: SearchCriteria): string {
     throw new Error(t("Critères de recherche trop longs."));
   return result;
 }
+/** Quote a submitted expression as one literal argument for a POSIX-compatible shell. */
+export function queryCommand(expression: string): string {
+  return `aede query '${expression.replaceAll("'", "'\\''")}'`;
+}
+
 /** A queue collection retains membership; M3U retains its order and repeated occurrences. */
 export function queueExpression(references: readonly string[]): string {
   return [...new Set(references)].map((reference) => `ref:=${quoteQuery(reference)}`).join(" OR ");

@@ -783,6 +783,15 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
 .advanced-search-page {
   overflow-wrap: anywhere;
 }
+.advanced-search-page > details code {
+  white-space: pre-wrap;
+}
+.advanced-search-page .section-heading {
+  flex-wrap: wrap;
+}
+.advanced-search-page .section-heading > .pagination-controls {
+  margin-block: 0;
+}
 .advanced-search-fields fieldset {
   min-width: 0;
   margin: 0;

@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { advancedExpression, blankSearch, queueExpression, quoteQuery } from "./advanced-search";
+import {
+  advancedExpression,
+  blankSearch,
+  queryCommand,
+  queueExpression,
+  quoteQuery,
+} from "./advanced-search";
 it("keeps text literal rather than admitting operators or quotation injection", () => {
   expect(quoteQuery(`A "live" 'edition'`)).toBe(`"A "'"'"live"'"'" 'edition'"`);
   expect(advancedExpression({ ...blankSearch(), text: { title: "x OR loved" } })).toBe(
@@ -28,4 +34,8 @@ it("retains stable queue membership separately from repeated playlist occurrence
   expect(queueExpression(["track:one", "track:two", "track:one"])).toBe(
     'ref:="track:one" OR ref:="track:two"',
   );
+});
+it("offers the submitted query as a single shell argument, including literal apostrophes", () => {
+  expect(queryCommand('album:"13"')).toBe(`aede query 'album:"13"'`);
+  expect(queryCommand(`album:"O'Neil"`)).toBe(String.raw`aede query 'album:"O'\''Neil"'`);
 });

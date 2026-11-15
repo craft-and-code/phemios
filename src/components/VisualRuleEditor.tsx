@@ -1,6 +1,7 @@
 import { Index, Match, Switch, Show } from "solid-js";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { BrowseRuleEditor } from "./BrowseRuleEditor";
+import { Icon } from "./Icon";
 import type { RuleNode, RuleProjection } from "../library/query-editor";
 import { t } from "../i18n";
 const operators: Record<string, string> = {
@@ -83,6 +84,8 @@ export function VisualRuleEditor(props: {
   schema: RuleProjection;
   disabled: boolean;
   onChange: (value: RuleNode) => void;
+  onRemove?: () => void;
+  removeDisabled?: boolean;
 }) {
   const add = (): RuleNode => ({ kind: "term", field: "title", operator: "contains", value: "" });
   const child = (value: () => RuleNode, onChange: (next: RuleNode) => void) => (
@@ -95,6 +98,21 @@ export function VisualRuleEditor(props: {
   );
   return (
     <fieldset class="visual-rule" disabled={props.disabled}>
+      <Show when={props.value.kind === "not"}>
+        <legend>{t("Exclure les résultats correspondants")}</legend>
+      </Show>
+      <Show when={props.onRemove}>
+        <button
+          type="button"
+          class="icon-button quiet rule-remove"
+          aria-label={t("Retirer la condition")}
+          title={t("Retirer la condition")}
+          disabled={props.removeDisabled}
+          onClick={() => props.onRemove?.()}
+        >
+          <Icon name="close" />
+        </button>
+      </Show>
       <Switch>
         <Match when={props.value.kind === "term"}>
           {(() => {
@@ -207,25 +225,23 @@ export function VisualRuleEditor(props: {
                 </label>
                 <Index each={group().children}>
                   {(node, index) => (
-                    <div class="visual-rule-entry">
-                      {child(node, (next) => {
+                    <VisualRuleEditor
+                      value={node()}
+                      schema={props.schema}
+                      disabled={props.disabled}
+                      removeDisabled={group().children.length < 2}
+                      onChange={(next) => {
                         const children = [...group().children];
                         children[index] = next;
                         props.onChange({ ...group(), children });
-                      })}
-                      <button
-                        type="button"
-                        disabled={group().children.length < 2}
-                        onClick={() =>
-                          props.onChange({
-                            ...group(),
-                            children: group().children.filter((_, at) => at !== index),
-                          })
-                        }
-                      >
-                        {t("Retirer la condition")}
-                      </button>
-                    </div>
+                      }}
+                      onRemove={() =>
+                        props.onChange({
+                          ...group(),
+                          children: group().children.filter((_, at) => at !== index),
+                        })
+                      }
+                    />
                   )}
                 </Index>
                 <button
@@ -256,7 +272,6 @@ export function VisualRuleEditor(props: {
             const inverse = () => props.value as Extract<RuleNode, { kind: "not" }>;
             return (
               <>
-                <legend>{t("Exclure les résultats correspondants")}</legend>
                 {child(
                   () => inverse().child,
                   (next) => props.onChange({ kind: "not", child: next }),

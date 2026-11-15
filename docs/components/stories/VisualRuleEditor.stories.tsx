@@ -44,10 +44,14 @@ export const GroupedRule: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     for (const button of c.getAllByRole("button", { name: "Retirer la condition" })) {
-      const fieldset = button.previousElementSibling!;
-      expect(
-        button.getBoundingClientRect().top - fieldset.getBoundingClientRect().bottom,
-      ).toBeGreaterThanOrEqual(12);
+      const fieldset = button.closest("fieldset")!;
+      const bounds = fieldset.getBoundingClientRect();
+      const icon = button.getBoundingClientRect();
+      const firstField = fieldset.querySelector("label")!.getBoundingClientRect();
+      expect(icon.top).toBeGreaterThan(bounds.top);
+      expect(bounds.right - icon.right).toBeCloseTo(15);
+      expect(icon.bottom).toBeLessThan(firstField.top);
+      expect(button.textContent?.trim()).toBe("");
     }
     const values = c.getAllByRole("textbox", { name: "Valeur" });
     await expect(values[0]).toHaveValue("Jazz");
@@ -65,6 +69,10 @@ export const GroupedRule: Story = {
     await expect(c.getByRole("status")).toHaveTextContent('"kind":"or"');
     await userEvent.click(c.getByRole("button", { name: "Retirer l’exclusion" }));
     await expect(c.getByRole("status")).not.toHaveTextContent('"kind":"not"');
+    await userEvent.click(c.getAllByRole("button", { name: "Retirer la condition" })[0]!);
+    expect(c.getByRole("status")).not.toHaveTextContent('"value":"Classical"');
+    expect(c.getByRole("textbox", { name: "Valeur" })).toHaveValue("4");
+    expect(c.getByRole("button", { name: "Retirer la condition" })).toBeDisabled();
     canvasElement.dataset.ruleSpacingChecked = "passed";
   },
 };

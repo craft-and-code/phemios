@@ -7,7 +7,7 @@ import { createMemo, createSignal, onCleanup, For, Show } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
-import { advancedExpression, type SearchCriteria } from "../library/advanced-search";
+import { advancedExpression, queryCommand, type SearchCriteria } from "../library/advanced-search";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { readAdvancedTrackPage } from "../library/advanced-track-read";
 import { combinedTrackReader } from "../library/combined-tracks";
@@ -18,7 +18,7 @@ import { StarRating } from "../components/StarRating";
 import { Feedback } from "../components/Feedback";
 import { EmptyState } from "../components/EmptyState";
 import { ActionButton } from "../components/ActionButton";
-import { Icon } from "../components/Icon";
+import { Pagination } from "../components/Pagination";
 /** Explicit submissions share Aède's owner-private evaluator and bounded catalog paging. */
 export function AdvancedSearchPage() {
   const library = useLibrary(),
@@ -467,29 +467,32 @@ export function AdvancedSearchPage() {
       <Show when={resultRead.error()}>
         <Feedback error message={String(resultRead.error())} />
       </Show>
+      <Show when={submitted()?.expression}>
+        {(expression) => (
+          <details>
+            <summary>{t("Commande Aède")}</summary>
+            <p>
+              <code>{queryCommand(expression())}</code>
+            </p>
+          </details>
+        )}
+      </Show>
       <Show when={submitted() && results()}>
         {(_value) => (
           <>
             <div class="section-heading">
               <p>{t("{0} résultats", results()!.total)}</p>
-              <div class="page-controls">
-                <button
-                  class="icon-button"
-                  aria-label={t("Précédent")}
-                  disabled={!offset()}
-                  onClick={() => setOffset(Math.max(0, offset() - 50))}
-                >
-                  <Icon name="back" />
-                </button>
-                <button
-                  class="icon-button"
-                  aria-label={t("Suivant")}
-                  disabled={offset() + 50 >= results()!.total}
-                  onClick={() => setOffset(offset() + 50)}
-                >
-                  <Icon name="next" />
-                </button>
-              </div>
+              <Show when={results()!.total > 50}>
+                <Pagination
+                  offset={offset()}
+                  size={50}
+                  total={results()!.total}
+                  count={rows.keys().length}
+                  busy={resultRead.pending()}
+                  onOffset={setOffset}
+                  compact
+                />
+              </Show>
               <Show when={!edit()}>
                 <SelectionCollection
                   source={library.advancedSearch.visualScope()?.source ?? library.source()}
