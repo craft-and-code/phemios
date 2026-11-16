@@ -14,16 +14,18 @@ export function PlaybackDspBasics(props: {
   const patch = (value: Partial<DspSettings>) => props.onChange({ ...props.value, ...value });
   return (
     <div class="dsp-quick-controls">
-      <PlaybackNormalizationSelect
-        value={props.value.normalize}
-        disabled={props.disabled}
-        onChange={(normalize) => patch({ normalize })}
-      />
-      <p class="muted">
-        {t(
-          "La normalisation rapproche le volume des titres ou des albums, sans modifier leurs fichiers.",
-        )}
-      </p>
+      <div class="dsp-normalization">
+        <PlaybackNormalizationSelect
+          value={props.value.normalize}
+          disabled={props.disabled}
+          onChange={(normalize) => patch({ normalize })}
+        />
+        <p class="muted">
+          {t(
+            "La normalisation rapproche le volume des titres ou des albums, sans modifier leurs fichiers.",
+          )}
+        </p>
+      </div>
       <div class="dsp-slider-grid">
         <For
           each={[
@@ -44,6 +46,7 @@ export function PlaybackDspBasics(props: {
                 step="0.5"
                 value={props.value[item.key]}
                 aria-label={t(item.title)}
+                aria-valuetext={`${props.value[item.key]} dB`}
                 disabled={props.disabled}
                 title={t("Double-cliquez pour remettre à zéro")}
                 onInput={(e) => patch({ [item.key]: Number(e.currentTarget.value) })}
@@ -55,7 +58,7 @@ export function PlaybackDspBasics(props: {
       </div>
       <p class="muted">
         {t(
-          "Graves et aigus renforcent ou atténuent une zone de fréquences. La marge disponible est utilisée ; le niveau général baisse seulement si la protection l’exige. Double-cliquez pour remettre à zéro.",
+          "Les graves et les aigus agissent sur leur zone de fréquences. Le préampli règle le niveau général. Double-cliquez sur une réglette pour la remettre à zéro.",
         )}
       </p>
       <details class="dsp-quick-more">

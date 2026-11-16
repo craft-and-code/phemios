@@ -54,7 +54,6 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
     <>
       <Feedback error persistent message={player.error()} />
       <PlaybackDspView
-        enabled={enabled()}
         unavailable={unavailable()}
         canActivate={
           isNative() &&
@@ -124,23 +123,20 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
           </details>
         }
         document={
-          <Show when={scope()} keyed>
-            {(_scope) => (
-              <ProfileEditor
-                disabled={disabled()}
-                read={() => player.readProfile()}
-                validate={(text) => playbackProfile(text)}
-                commit={(text) => player.chooseProfile(text)}
-                labels={{
-                  title: t("Document JSON du profil — avancé"),
-                  load: t("Charger le profil courant"),
-                  apply: t("Appliquer à la lecture"),
-                  import: t("Importer un profil JSON"),
-                  tooLarge: t("Le profil dépasse 4 Mio."),
-                }}
-              />
-            )}
-          </Show>
+          <ProfileEditor
+            scope={scope()}
+            disabled={disabled()}
+            read={() => player.readProfile()}
+            validate={(text) => playbackProfile(text)}
+            commit={(text) => player.chooseProfile(text)}
+            labels={{
+              title: t("Document JSON du profil — avancé"),
+              load: t("Charger le profil courant"),
+              apply: t("Appliquer à la lecture"),
+              import: t("Importer un profil JSON"),
+              tooLarge: t("Le profil dépasse 4 Mio."),
+            }}
+          />
         }
         album={
           album() ? (

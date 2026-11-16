@@ -12,13 +12,17 @@ Normal close waits for pause and saves the confirmed position. A force-close or 
 
 ## Equalization and shared presets
 
-In Playback, select the rotary **DSP settings** icon at the top of the left-hand scene column, then open **Equalization and AutoEq**. The current profile loads on opening; **Load current profile** reads it again. Select DSP mode to enable these controls. Parametric mode offers 1–32 bands, six initially. Graphic modes offer 10, 15 or 31 fixed-frequency sliders. Channels are linked by default; unlink them to edit left/right independently. Switching modes or linking again retains the inactive settings. Manual EQ edits apply automatically after validation, with a prepared filter transition. Graphic/rotary/pointer controls update while moving; numeric fields commit their change on change/blur. Imports and pending advanced drafts still require Apply. Album corrections retain explicit saving for subsequently prepared tracks. Queued PCM adds audible response latency.
+In Playback, select the rotary **DSP settings** icon at the top of the left-hand scene column. The equalizer is directly available under **Equalization and advanced processing**. The current profile loads on opening; **Load current profile** reads it again. Select DSP mode to enable these controls. In **Graphic 10**, **Graphic 15** and **Graphic 31**, **Equalizer display** lets you adjust the same fixed frequencies on the **Curve** or with **Sliders**. The curve is shown initially. **Parametric** shows the curve with 1–32 bands, six initially. Channels are linked by default; unlink them to edit left/right independently. Switching modes or linking again retains the inactive settings. Manual EQ edits apply automatically after validation, with a prepared filter transition. Graphic/rotary/pointer controls update while moving; numeric fields commit their change on change/blur. Imports and pending advanced drafts still require Apply. Album corrections retain explicit saving for subsequently prepared tracks. Queued PCM adds audible response latency.
 
 If the native client does not yet support live editing, Apply stays available and a message requests its update. Reloading the interface alone does not update that native component.
 
-The curves show the individual filters and combined left/right responses computed by Aède. Display rate selects a theoretical PCM clock, not a hardware reading; playback checks the real output clock again. The plot displays ±24 dB. Active filters above Nyquist are refused. Conservative clipping reserve may reduce playback gain, especially with many boosted bands.
+The curves show the individual filters and combined left/right responses computed by Aède. Display rate selects a theoretical PCM clock, not a hardware reading; playback checks the real output clock again. The plot displays ±24 dB. Active filters above Nyquist are refused. On a bell filter, moving a handle vertically boosts or cuts its band. The preamp and volume change the overall level. When true-peak protection is enabled, it reduces gain if the filtered signal exceeds its ceiling.
 
 DSP presets belong to Aède's common local-user library, also used by the CLI and FlacCompagnon. Saving a preset does not automatically apply it to another running player. Complete profiles retain graphic and parametric settings, independent channels and inline convolution data.
+
+In graphic mode, double-click a slider to reset its frequency to 0 dB.
+
+To hear live adjustments sooner, open **Playback and normalization** below the equalizer and choose **Use shortest reserve**. Apply the profile and restart playback to use the new setting. The current engine offers 100 ms. The 500 ms default better tolerates delayed processing. The device and selected processing add their own delay.
 
 ### Local AutoEq import and curve points
 
@@ -48,7 +52,7 @@ Click the waveform to seek. A pointer line marks the target. Click duration to s
 
 Audio settings selects a recognized output device. An explicitly selected device is retained across transport changes when the destination route advertises the exact same hardware identity. Multi-output interfaces can carry stereo on the first pair while other outputs remain silent. Without DSP and DSP are distinct policies; bit-perfect availability depends on transport and hardware. Selecting a label cannot make a remote PCM stream bit-perfect.
 
-Open the potentiometer icon on the desktop Playback page for normalization, bass, treble and preamplification. These controls apply to catalogue playback in DSP mode. Positive tone boosts reserve headroom; positive preamplification can still cause clipping. The final integer output uses TPDF dither only for samples needing reduced precision; float output and exactly representable samples remain unchanged.
+Open the potentiometer icon on the desktop Playback page for normalization, bass, treble and preamplification. These controls apply to catalogue playback in DSP mode. Bass and treble affect their frequency ranges. The preamp adjusts the whole signal. When enabled, true-peak protection responds to the resulting peaks. The final integer output uses TPDF dither only for samples needing reduced precision; float output and exactly representable samples remain unchanged.
 
 Crossfade is configured in DSP mode. Mixing two tracks necessarily transforms their signal. Engine processing and output limitations belong to [Aède](https://craft-and-code.github.io/aede/docs/en/dsp/start.html). HQPlayer needs a separate installation and access to the files; Phémios does not include HQPlayer.
 
@@ -98,7 +102,7 @@ The Audio CD section reads the CD-DA layer: stereo PCM16 at 44.1 kHz. It does no
 
 ## Advanced crossfeed, convolution and DSP feedback
 
-In Settings → Playback → **Equalization and AutoEq**, open **Crossfeed, convolution and protection**, then **Advanced headphone crossfeed**. Crossfeed offers cutoff, opposite-channel attenuation, linked/manual direct compensation and light/reference/strong recipes. Smaller opposite-channel attenuation gives stronger crossfeed; selecting a recipe sets wet strength to one. Zero strength is an exact bypass. Aède validates all controls at the selected preview clock.
+In Playback → DSP settings → **Equalization and advanced processing**, open **Crossfeed, convolution and protection**, then **Advanced headphone crossfeed**. Crossfeed offers cutoff, opposite-channel attenuation, linked/manual direct compensation and light/reference/strong recipes. Smaller opposite-channel attenuation gives stronger crossfeed; selecting a recipe sets wet strength to one. Zero strength is an exact bypass. Aède validates all controls at the selected preview clock.
 
 A loaded IR shows original/prepared rate and length, retained silence, rate-adaptation delay, an extrema envelope and the actual prepared frequency response. The native WAV picker and portable complete-profile import remain available. Removing the IR in the advanced editor edits only its draft. Protection exposes ceiling, verification reserve and limiter latency. The displayed filter bound is deliberately conservative and may require attenuation. Apply admits compatible EQ/FIR/crossfeed changes through prepared live transitions. Normalization, limiter policy and output settings require stopping and reopening playback. Unedited controls retain current intent; the editor does not restore older tone values from its baseline.
 
@@ -106,7 +110,7 @@ During PCM playback the common observer shows generated input/output RMS, accumu
 
 ## Shared renderer controls and integrity
 
-The profile editor now exposes the same Aède target LUFS, explicit output rate, standard/high resampling and 250–4000 ms buffer as the CLI and FlacCompagnon preview. Defaults remain −18 LUFS, automatic clock, standard quality and 500 ms capacity. Output settings are captured until reopening. A larger buffer tolerates more worker jitter and adds startup/control latency; it cannot guarantee playback under arbitrary CPU or disk stalls. An unsupported requested clock fails explicitly. Recoverable driver Xruns no longer permanently stop the decoder.
+The profile editor exposes the current Aède target LUFS, output rate, resampling quality and 100–4000 ms buffer. Defaults remain −18 LUFS, automatic clock, standard quality and 500 ms capacity. Output settings take effect on reopening. A larger buffer tolerates more worker jitter and adds startup and live-control latency. An unsupported requested clock fails explicitly. Recoverable driver Xruns no longer permanently stop the decoder.
 
 The shared evidence panel separates decoded source structure/CRC/original PCM MD5, received f32le SHA-256 before local DSP, and queue/driver underrun counters. Complete matching epoch/frame coverage is required for transport verification. Seek discards the preceding epoch. Older engines without the optional checksum remain unverified; a custom loudness target or extended buffer requires explicit engine confirmation. The source owner resolves normalization before peak capping; the client does not undo a previous cap or normalize twice. Missing source loudness keeps the existing unchanged-level fallback. No scope certifies the DAC; f32 transport cannot preserve every original 32-bit integer bit.
 

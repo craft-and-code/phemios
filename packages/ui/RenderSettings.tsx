@@ -1,4 +1,5 @@
 import { ChoiceSelect } from "./ChoiceSelect";
+import { Button } from "./Button";
 import { Show } from "solid-js";
 import type { EffectsView } from "./effects-view";
 export function RenderSettings(props: {
@@ -75,18 +76,35 @@ export function RenderSettings(props: {
             ]}
           />
         </label>
-        <label>
-          {props.label("Playback reserve (ms)")}{" "}
-          <input
-            type="number"
-            aria-label={props.label("Playback reserve (ms)")}
-            min={props.view.render_limits!.buffer_ms[0]}
-            max={props.view.render_limits!.buffer_ms[1]}
-            step="50"
-            value={props.view.render!.buffer_ms}
-            onChange={(e) => patch({ buffer_ms: Number(e.currentTarget.value) })}
-          />
-        </label>
+        <div class="render-reserve">
+          <label>
+            {props.label("Playback reserve (ms)")}{" "}
+            <input
+              type="number"
+              aria-label={props.label("Playback reserve (ms)")}
+              min={props.view.render_limits!.buffer_ms[0]}
+              max={props.view.render_limits!.buffer_ms[1]}
+              step="1"
+              value={props.view.render!.buffer_ms}
+              onChange={(e) => patch({ buffer_ms: e.currentTarget.valueAsNumber })}
+            />
+          </label>
+          <Button
+            type="button"
+            disabled={
+              props.disabled ||
+              props.view.render!.buffer_ms === props.view.render_limits!.buffer_ms[0]
+            }
+            onClick={() => patch({ buffer_ms: props.view.render_limits!.buffer_ms[0] })}
+          >
+            {props.label("Use shortest reserve")}
+          </Button>
+        </div>
+        <p>
+          {props.label(
+            "A shorter reserve makes live DSP changes audible sooner. Increase it if playback stutters.",
+          )}
+        </p>
         <p>
           {props.label(
             "Applied when playback reopens. A larger reserve increases startup and recovery latency; high quality uses more CPU only when resampling.",

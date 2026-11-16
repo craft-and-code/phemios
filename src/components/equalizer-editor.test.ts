@@ -44,6 +44,44 @@ it("a retired read cannot publish another owner's document or request inspection
   expect(model.state.view).toBeNull();
   expect(inspect).not.toHaveBeenCalled();
 });
+it("keeps the drawn response during a same-owner refresh without admitting the old draft", async () => {
+  const commit = vi.fn(),
+    operate = vi.fn();
+  let raw = document("first");
+  const model = new EqualizerController(
+    {
+      scope: () => raw,
+      disabled: () => false,
+      read: async () => {
+        if (!raw) throw Error("Profile unavailable");
+        return raw;
+      },
+      inspect: async (text, rate) => view(text, rate),
+      commit,
+      operate,
+    },
+    () => {},
+  );
+  await model.load();
+  const response = model.state.view;
+  raw = "";
+  model.retire(true);
+  await model.load();
+  expect(model.state.view).toBe(response);
+  expect(model.state.document).toBeNull();
+  expect(model.state.error).toContain("Profile unavailable");
+  expect(model.beginGesture()).toBeNull();
+  await model.operation({ action: "equalizer_reset" });
+  await model.apply();
+  expect(operate).not.toHaveBeenCalled();
+  expect(commit).not.toHaveBeenCalled();
+  raw = document("next");
+  await model.load();
+  expect(model.state.document).toBe(raw);
+  expect(model.state.view).not.toBe(response);
+  model.retire();
+  expect(model.state.view).toBeNull();
+});
 it("a stale response cannot overwrite a newer loaded profile", async () => {
   const pending = deferred<string>();
   let calls = 0;

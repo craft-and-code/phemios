@@ -19,6 +19,7 @@ export function EqualizerCurve(props: {
       }
     | undefined;
 }) {
+  const settings = () => (props.channel === 1 ? props.view.equalizer.right! : props.view.equalizer);
   const points = (values: number[]) =>
     values
       .map(
@@ -37,7 +38,7 @@ export function EqualizerCurve(props: {
             if (
               !props.controls ||
               props.controls.disabled ||
-              props.view.equalizer.mode !== "parametric" ||
+              settings().mode !== "parametric" ||
               (event.target as Element).closest(".equalizer-point,.equalizer-q-width")
             )
               return;
@@ -124,14 +125,14 @@ export function EqualizerCurve(props: {
       </div>
       <figcaption>
         {props.label("Theoretical response at")} {props.view.response.sample_rate} Hz ·{" "}
-        {props.label("Left / right, display ±24 dB")} ·{" "}
-        <Show when={props.controls && props.view.equalizer.mode === "parametric"}>
+        {props.label("Left / right, display ±24 dB")}
+        <Show when={props.controls && settings().mode === "parametric"}>
+          {" · "}
           {props.label("Double-click the curve to add a band")}
           <button
             type="button"
             disabled={
-              props.controls?.disabled ||
-              props.view.equalizer.band_count >= props.view.limits.band_count[1]
+              props.controls?.disabled || settings().band_count >= props.view.limits.band_count[1]
             }
             onClick={() =>
               props.controls?.key({

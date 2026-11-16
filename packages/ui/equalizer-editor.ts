@@ -63,11 +63,12 @@ export class EqualizerController {
     this.current = { ...this.current, ...patch };
     this.publish(this.current);
   }
-  retire() {
+  retire(keepView = false) {
     this.epoch++;
     this.queued = [];
     this.gesture = null;
-    this.current = initial(this.current.rate);
+    const view = keepView ? this.current.view : null;
+    this.current = { ...initial(this.current.rate), view };
     this.baseline = null;
     this.requiresApply = false;
     this.publish(this.current);
@@ -125,17 +126,17 @@ export class EqualizerController {
         if (next.live && this.host.live?.() && !this.requiresApply) await this.commit(fresh);
       } catch (error) {
         if (fresh()) this.set({ error: String(error) });
-      } finally {
-        if (fresh()) this.set({ busy: false, inspecting: false });
       }
       if (!fresh()) return;
+      if (!this.queued.length) this.set({ busy: false, inspecting: false });
     }
   }
-  async edit(change: (eq: EqControls, view: EqView) => void, dirty = true) {
+  async edit(change: (eq: EqControls, view: EqView) => void, key?: string) {
     if (this.gesture) return;
     await this.enqueue({
-      dirty,
+      dirty: true,
       live: true,
+      key,
       run: async (base) => {
         const equalizer = structuredClone(base.view!.equalizer);
         change(equalizer, base.view!);

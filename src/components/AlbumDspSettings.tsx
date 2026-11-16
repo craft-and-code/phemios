@@ -149,8 +149,9 @@ export function AlbumDspSettings(props: { reference: string }) {
           <Show when={open() && isNative()}>
             <EqualizerEditor
               albumOnly
-              initiallyOpen
+              embedded
               scope={context()}
+              scopeOwner={owner()}
               disabled={disabled()}
               read={host.read}
               inspect={(text, rate) => playbackProfile(text, null, rate)}

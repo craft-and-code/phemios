@@ -3,7 +3,6 @@ import { t } from "../i18n";
 import "./PlaybackDsp.css";
 /** One scrollable workspace; native/profile ownership stays in its host. */
 export function PlaybackDspView(props: {
-  enabled: boolean;
   unavailable: string;
   canActivate: boolean;
   onActivate: () => void;
@@ -20,7 +19,6 @@ export function PlaybackDspView(props: {
       <div class="dsp-workspace-content">
         <header class="dsp-workspace-heading">
           <h1>{t("Réglages DSP")}</h1>
-          <p>{t("Façonnez le son depuis un seul endroit. Vos fichiers audio restent intacts.")}</p>
         </header>
         <Show when={props.unavailable}>
           <div class="dsp-workspace-notice">
@@ -32,43 +30,28 @@ export function PlaybackDspView(props: {
             </Show>
           </div>
         </Show>
-        <div class="dsp-workspace-overview">
-          <section class="dsp-workspace-card">
-            <h2>{t("Réglages rapides")}</h2>
-            {props.basics}
-          </section>
+        <section class="dsp-workspace-card">
+          <h2>{t("Réglages rapides")}</h2>
+          {props.basics}
+        </section>
+        <section class="dsp-workspace-card">
+          <h2>{t("Égalisation et traitements avancés")}</h2>
+          {props.editor}
+        </section>
+        <div class="dsp-workspace-profiles">
           <section class="dsp-workspace-card">
             <h2>{t("Préréglages et profils")}</h2>
-            <p class="muted">
-              {t(
-                "Retrouvez la bibliothèque commune, enregistrez vos réglages ou importez un profil.",
-              )}
-            </p>
             {props.presets}
-            <p class="muted">
-              {t(
-                "La normalisation, la protection et les réglages de sortie nécessitent un arrêt puis une relance de la lecture. Les filtres compatibles changent avec une courte transition après application.",
-              )}
-            </p>
             {props.impulse}
             {props.document}
           </section>
+          <Show when={props.album}>
+            <section class="dsp-workspace-card">
+              <h2>{t("Correction de l’album")}</h2>
+              {props.album}
+            </section>
+          </Show>
         </div>
-        <section class="dsp-workspace-card">
-          <h2>{t("Égalisation et traitements avancés")}</h2>
-          <p class="muted">
-            {t(
-              "Réglez la courbe et ses bandes, recherchez un profil AutoEq, ajustez le casque ou préparez une correction acoustique. Les changements restent un brouillon jusqu’au clic sur Appliquer à la lecture.",
-            )}
-          </p>
-          {props.editor}
-        </section>
-        <Show when={props.album}>
-          <section class="dsp-workspace-card">
-            <h2>{t("Correction de l’album")}</h2>
-            {props.album}
-          </section>
-        </Show>
         <Show when={props.feedback}>
           <details class="dsp-workspace-card dsp-workspace-feedback">
             <summary>{t("Contrôles et mesures DSP")}</summary>

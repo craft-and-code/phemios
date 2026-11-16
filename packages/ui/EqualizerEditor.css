@@ -21,6 +21,50 @@
 .equalizer-toolbar input[type="number"] {
   width: 5rem;
 }
+.equalizer-editor > p:not([role]) {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.equalizer-options {
+  row-gap: 0.5rem;
+}
+.equalizer-actions {
+  margin-block: 1rem 0.75rem;
+  border-block-start: 1px solid var(--border, #555);
+  padding-block-start: 0.75rem;
+}
+.equalizer-options > .phemios-checkbox-row {
+  min-block-size: var(--form-control-height, 36px);
+}
+.equalizer-editor .equalizer-display {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.equalizer-editor .equalizer-display legend {
+  margin-block-end: 7px;
+  padding: 0;
+}
+.equalizer-editor .equalizer-display label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-block-size: var(--form-control-height, 36px);
+  margin: 0;
+}
+.equalizer-display input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+@media (pointer: coarse) {
+  .equalizer-editor .equalizer-display label {
+    min-block-size: 3rem;
+  }
+}
 .equalizer-curve {
   margin: 0.5rem 0;
 }
@@ -83,9 +127,12 @@
   min-width: 0;
 }
 .equalizer-graphic {
-  display: flex;
-  gap: 0.5rem;
-  padding-block: 0.5rem;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(3.75rem, 1fr);
+  gap: 0.375rem;
+  padding-block: 0.625rem;
+  overscroll-behavior-x: contain;
 }
 .equalizer-graphic-band {
   display: flex;
@@ -97,11 +144,17 @@
 .equalizer-graphic-band input[type="range"] {
   writing-mode: vertical-lr;
   direction: rtl;
-  height: 10rem;
-  width: 1.5rem;
+  inline-size: 9rem;
+  block-size: 2.25rem;
+  margin: 0;
+  accent-color: var(--accent);
 }
 .equalizer-graphic-band input[type="number"] {
-  width: 4rem;
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 4rem;
+  padding-inline: 0.375rem;
+  text-align: center;
 }
 
 .equalizer-point {

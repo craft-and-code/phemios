@@ -84,6 +84,10 @@ export function createDspLabels() {
     "Automatic device rate": t("Fréquence automatique du périphérique"),
     "Resampling quality": t("Qualité du rééchantillonnage"),
     "Playback reserve (ms)": t("Tampon de lecture (ms)"),
+    "Use shortest reserve": t("Utiliser le tampon minimal"),
+    "A shorter reserve makes live DSP changes audible sooner. Increase it if playback stutters.": t(
+      "Un tampon plus court réduit le délai des réglages DSP. Augmentez-le si la lecture saccade.",
+    ),
     "Applied when playback reopens. A larger reserve increases startup and recovery latency; high quality uses more CPU only when resampling.":
       t(
         "Les réglages de rendu s’appliquent à la réouverture de la lecture. Un tampon accru augmente l’attente au démarrage et à la reprise ; la qualité élevée utilise davantage de CPU lors du rééchantillonnage.",

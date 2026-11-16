@@ -85,7 +85,84 @@ export const RetainedBands: Story = {
   },
 };
 export const Graphic31: Story = {
-  args: { read: async () => JSON.stringify(fixtures[4]!.document) },
+  args: {
+    initiallyOpen: true,
+    live: true,
+    read: async () => {
+      const profile = structuredClone(fixtures[4]!.document);
+      profile.equalizer!.enabled = false;
+      return JSON.stringify(profile);
+    },
+    inspect: async (text) => {
+      // Replay the fixed-band layout, projecting only the controls returned by the story host.
+      const equalizer = JSON.parse(text).equalizer;
+      const view = structuredClone(fixtures[4]!.view);
+      for (const channel of view.response.channels) {
+        channel.bands.forEach((band, index) => {
+          band.gain_db = equalizer.graphic.third[index];
+        });
+      }
+      return JSON.stringify({ ...view, equalizer, rebase_edits: true });
+    },
+  },
+  render: (args) => {
+    const [applied, setApplied] = createSignal<number[]>([]);
+    return (
+      <>
+        <EqualizerEditor
+          {...args}
+          commit={(text) => {
+            const eq = JSON.parse(text).equalizer;
+            expect(eq.enabled).toBe(true);
+            setApplied((gains) => [...gains, eq.graphic.third[17]]);
+          }}
+        />
+        <span data-graphic-applied={applied().join(",")} aria-hidden="true" />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const curve = await c.findByRole("radio", { name: "Curve" });
+    const slidersOption = c.getByRole("radio", { name: "Sliders" });
+    expect(curve).toBeChecked();
+    expect(canvasElement.querySelector(".equalizer-curve")).not.toBeNull();
+    await userEvent.click(slidersOption);
+    expect(slidersOption).toBeChecked();
+    const gain = await c.findByRole("slider", { name: "1000 Hz Gain" });
+    expect(c.getAllByRole("slider")).toHaveLength(31);
+    expect(canvasElement.querySelector(".equalizer-curve")).toBeNull();
+    expect(c.queryByRole("button", { name: "Rotary controls" })).toBeNull();
+    const sliders = canvasElement.querySelector<HTMLElement>(".equalizer-graphic")!;
+    expect(sliders.scrollWidth).toBeGreaterThan(sliders.clientWidth);
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    expect(gain).toHaveAttribute("aria-orientation", "vertical");
+    expect(c.getByRole("checkbox", { name: /^Enabled$/ })).not.toBeChecked();
+    for (const value of ["4", "5", "7"]) fireEvent.input(gain, { target: { value } });
+    fireEvent.click(curve);
+    fireEvent.click(slidersOption);
+    expect(c.getByRole("slider", { name: "1000 Hz Gain" })).toBe(gain);
+    expect(gain).toHaveAttribute("aria-valuetext", "7 dB");
+    expect(c.getByRole("spinbutton", { name: "1000 Hz dB" })).toHaveValue(7);
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-graphic-applied="4,7"]')).not.toBeNull(),
+    );
+    expect(c.getByRole("checkbox", { name: /^Enabled$/ })).toBeChecked();
+    await userEvent.click(curve);
+    expect(c.getByRole("button", { name: /1000 Hz, 7 dB/ })).toBeInTheDocument();
+    expect(c.queryByRole("slider", { name: "1000 Hz Gain" })).toBeNull();
+    await userEvent.click(slidersOption);
+    expect(c.getByRole("spinbutton", { name: "1000 Hz dB" })).toHaveValue(7);
+    const band = c.getByRole("slider", { name: "1000 Hz Gain" });
+    fireEvent.dblClick(band);
+    expect(band).toHaveValue("0");
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-graphic-applied="4,7,0"]')).not.toBeNull(),
+    );
+    await userEvent.click(curve);
+    expect(c.getByRole("button", { name: /1000 Hz, 0 dB/ })).toBeInTheDocument();
+    canvasElement.dataset.graphicEqChecked = "passed";
+  },
 };
 export const Disabled: Story = { args: { disabled: true } };
 
@@ -465,8 +542,17 @@ export const AlbumTiming: Story = {
 export const EffectTiming: Story = {
   args: {
     initiallyOpen: true,
-    operate: async () => {
-      throw Error("This caption fixture performs no native operations.");
+    operate: async (text, request) => {
+      expect(JSON.parse(request)).toMatchObject({
+        action: "render_patch",
+        settings: { buffer_ms: 250 },
+      });
+      const profile = JSON.parse(text);
+      const view = structuredClone(fixtures[0]!.view);
+      // Exercise a retained host whose recorded SDK still advertises 250 ms.
+      view.effects!.render.buffer_ms = 250;
+      profile.render = view.effects!.render;
+      return JSON.stringify({ version: 1, profile, view });
     },
   },
   render: (args) => <EqualizerEditor {...args} label={createEqualizerLabels()} />,
@@ -481,6 +567,13 @@ export const EffectTiming: Story = {
         ),
       ),
     ).toBeVisible();
+    await userEvent.click(c.getByText(t("Lecture et normalisation"), { selector: "summary" }));
+    const shortest = c.getByRole("button", { name: t("Utiliser le tampon minimal") });
+    await userEvent.click(shortest);
+    const reserve = c.getByRole("spinbutton", { name: t("Tampon de lecture (ms)") });
+    await waitFor(() => expect(reserve).toHaveValue(250));
+    expect(shortest).toBeDisabled();
+    expect(c.getByRole("button", { name: t("Appliquer à la lecture") })).toBeEnabled();
     canvasElement.dataset.effectTimingChecked = "passed";
   },
 };

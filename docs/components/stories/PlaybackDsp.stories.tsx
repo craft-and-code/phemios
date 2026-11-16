@@ -28,6 +28,7 @@ export const Workspace: Story = {
       [crossfade, setCrossfade] = createSignal(0),
       [expanded, setExpanded] = createSignal(false);
     const labels = createEqualizerLabels();
+    const profileOwner = {};
     return (
       <>
         <style>{`.component-frame:has(> main > .playback-page) { max-width: none; padding: 0; border: 0; }`}</style>
@@ -77,7 +78,6 @@ export const Workspace: Story = {
                   fallback={<div class="playback-idle">Example playback presentation</div>}
                 >
                   <PlaybackDspView
-                    enabled={enabled()}
                     unavailable={
                       enabled()
                         ? ""
@@ -112,8 +112,9 @@ export const Workspace: Story = {
                     }
                     editor={
                       <EqualizerEditor
-                        initiallyOpen
-                        scope="fictional-owner"
+                        embedded
+                        scope={settings()}
+                        scopeOwner={profileOwner}
                         disabled={!enabled()}
                         read={async () => JSON.stringify(fixtures[0]!.document)}
                         inspect={async () => JSON.stringify(fixtures[0]!.view)}
@@ -134,6 +135,7 @@ export const Workspace: Story = {
                     }
                     document={
                       <ProfileEditor
+                        scope={settings()}
                         read={async () => JSON.stringify(fixtures[0]!.document)}
                         validate={async (text) => text}
                         commit={() => {}}
@@ -175,8 +177,25 @@ export const Workspace: Story = {
     const bass = c.getByRole("slider", { name: /^Graves/ });
     fireEvent.input(bass, { target: { value: "2.5" } });
     expect(c.getByText("2.5 dB")).toBeVisible();
+    fireEvent.dblClick(bass);
+    expect(bass).toHaveValue("0");
+    const treble = c.getByRole("slider", { name: "Aigus" });
+    const preamp = c.getByRole("slider", { name: "Préamplification" });
+    fireEvent.input(treble, { target: { value: "3" } });
+    fireEvent.input(preamp, { target: { value: "-4" } });
+    expect(treble).toHaveValue("3");
+    expect(preamp).toHaveValue("-4");
+    const normalization = c.getByRole("combobox", { name: "Normalisation" });
+    await userEvent.click(normalization);
+    await userEvent.click(
+      within(canvasElement.ownerDocument.body).getByRole("option", { name: "Par titre" }),
+    );
+    expect(normalization).toHaveTextContent("Par titre");
     await userEvent.click(c.getByRole("button", { name: "Réinitialiser" }));
     expect(bass).toHaveValue("0");
+    expect(treble).toHaveValue("0");
+    expect(preamp).toHaveValue("0");
+    expect(normalization).toHaveTextContent("Par album");
     expect(workspace.scrollWidth).toBeLessThanOrEqual(workspace.clientWidth + 1);
     expect(Math.abs(button.getBoundingClientRect().left - position.left)).toBeLessThan(1);
     const reset = c.getByRole("button", { name: "Réinitialiser" }),
@@ -193,10 +212,33 @@ export const Workspace: Story = {
     const bounds = content.getBoundingClientRect();
     expect(bounds.right - card.right).toBeGreaterThanOrEqual(12);
     expect(Math.abs(bounds.right - workspace.getBoundingClientRect().right)).toBeLessThan(1);
+    const equalization = c.getByRole("heading", { name: "Égalisation et traitements avancés" });
+    const presets = c.getByRole("heading", { name: "Préréglages et profils" });
+    const curve = c.getByRole("group", { name: "Courbe de réponse" });
+    const mode = c.getByRole("combobox", { name: "Mode" });
+    expect(equalization.getBoundingClientRect().top).toBeLessThan(
+      presets.getBoundingClientRect().top,
+    );
+    expect(mode.getBoundingClientRect().bottom).toBeLessThan(curve.getBoundingClientRect().top);
+    expect(curve.getBoundingClientRect().bottom).toBeLessThan(
+      within(content.querySelector<HTMLElement>(".equalizer-editor")!)
+        .getByRole("button", { name: "Charger le profil courant" })
+        .getBoundingClientRect().top,
+    );
     c.getByText("Casque, protection et enchaînements").click();
-    expect(
-      c.getByRole("checkbox", { name: "Protection true peak et marge préventive" }),
-    ).toBeEnabled();
+    const limiter = c.getByRole("checkbox", { name: "Protection true peak et marge préventive" });
+    const ceiling = c.getByRole("slider", { name: "Plafond" });
+    expect(limiter).toBeEnabled();
+    if (!limiter.matches(":checked")) await userEvent.click(limiter);
+    expect(ceiling).toBeEnabled();
+    fireEvent.change(ceiling, { target: { value: "-2.5" } });
+    expect(ceiling).toHaveValue("-2.5");
+    const crossfeed = c.getByRole("slider", { name: "Crossfeed casque" });
+    fireEvent.change(crossfeed, { target: { value: "0.3" } });
+    expect(c.getByText("30 %")).toBeVisible();
+    const crossfade = c.getByRole("slider", { name: "Fondu entre les morceaux" });
+    fireEvent.input(crossfade, { target: { value: "3500" } });
+    expect(c.getByText("3.5 s")).toBeVisible();
     c.getByText("Casque, protection et enchaînements").click();
     const actions = canvasElement.querySelector(".playback-view-actions")!;
     expect(content.getBoundingClientRect().top).toBeGreaterThanOrEqual(
@@ -235,6 +277,40 @@ export const Inactive: Story = {
     await userEvent.click(c.getByRole("button", { name: "Activer le mode DSP" }));
     expect(bass).toBeEnabled();
     canvasElement.dataset.playbackDspChecked = "passed";
+  },
+};
+
+export const EqualizerScroll: Story = {
+  ...Workspace,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const content = canvasElement.querySelector<HTMLElement>(".dsp-workspace-content")!;
+    const editor = content.querySelector<HTMLElement>(".equalizer-editor")!;
+    const plot = await c.findByRole("group", { name: "Courbe de réponse" });
+    const heading = c.getByRole("heading", { name: "Égalisation et traitements avancés" });
+    heading.scrollIntoView({ block: "start" });
+    const start = content.scrollTop;
+    // The dedicated workspace heading must not collapse the whole editor.
+    (editor.querySelector<HTMLElement>(":scope > summary") ?? heading).click();
+    expect(start).toBeGreaterThan(0);
+    expect(plot).toBeVisible();
+    expect(Math.abs(content.scrollTop - start)).toBeLessThan(1);
+
+    const gain = c.getByRole("spinbutton", { name: "Bande 8 Gain" });
+    c.getByText("Document JSON du profil — avancé").click();
+    const json = c.getByRole("textbox", { name: "Document JSON du profil — avancé" });
+    gain.scrollIntoView({ block: "center", inline: "nearest" });
+    const before = content.scrollTop;
+    const bass = c.getByRole("slider", { name: /^Graves/ });
+    fireEvent.input(bass, { target: { value: "2.5" } });
+    expect(plot).toBeVisible();
+    expect(content.querySelector(".equalizer-curve svg")).toBe(plot);
+    expect(Math.abs(content.scrollTop - before)).toBeLessThan(1);
+    await waitFor(() => expect(gain).toBeEnabled());
+    expect(c.getByRole("spinbutton", { name: "Bande 8 Gain" })).toBe(gain);
+    expect(c.getByRole("textbox", { name: "Document JSON du profil — avancé" })).toBe(json);
+    expect(Math.abs(content.scrollTop - before)).toBeLessThan(1);
+    canvasElement.dataset.equalizerScrollChecked = "passed";
   },
 };
 

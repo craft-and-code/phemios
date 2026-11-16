@@ -23,14 +23,11 @@
   margin: 0;
   font-size: 24px;
 }
-.dsp-workspace-heading p {
-  margin: 8px 0 0;
-  color: var(--muted);
-}
-.dsp-workspace-overview {
+.dsp-workspace-profiles {
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
-  gap: 16px;
+  column-gap: 16px;
 }
 .dsp-workspace-card {
   min-inline-size: 0;
@@ -50,6 +47,10 @@
 }
 .dsp-workspace-card :is(.equalizer-editor, .preset-library, .profile-editor) {
   margin-block: 12px 0;
+}
+.dsp-workspace-card > .equalizer-editor {
+  border: 0;
+  padding: 0;
 }
 .dsp-workspace-card :is(.equalizer-editor, .preset-library, .profile-editor, .album-dsp-settings) {
   max-inline-size: 100%;
@@ -74,17 +75,31 @@
   border: 0;
   background: transparent;
 }
-.dsp-quick-controls > label {
+.dsp-normalization {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 16px;
+}
+.dsp-normalization > label,
+.dsp-quick-more > label:not(.phemios-checkbox-row) {
   display: grid;
   gap: 8px;
-  margin-block: 16px 8px;
 }
-.dsp-quick-controls > .phemios-checkbox-row {
+.dsp-normalization > label {
+  flex: 0 1 14rem;
+  margin: 0;
+}
+.dsp-normalization > p {
   display: flex;
+  align-items: center;
+  flex: 1 1 14rem;
+  min-block-size: var(--form-control-height, 36px);
+  margin: 0;
 }
 .dsp-slider-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
   gap: 16px;
   margin-block: 16px;
 }
@@ -111,6 +126,15 @@
 .dsp-quick-controls input[type="range"] {
   inline-size: 100%;
   margin: 0;
+}
+.dsp-quick-more {
+  margin-block-start: 16px;
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 12px;
+}
+.dsp-quick-more > label:not(.phemios-checkbox-row) {
+  max-inline-size: 24rem;
+  margin-block: 12px 8px;
 }
 .dsp-workspace-notice {
   border: 1px solid var(--border);

@@ -13,7 +13,7 @@ export function PlaybackEqualizer() {
   const label = createEqualizerLabels();
   return (
     <EqualizerEditor
-      initiallyOpen
+      embedded
       live
       audio={{
         get playing() {
@@ -24,6 +24,7 @@ export function PlaybackEqualizer() {
         },
       }}
       scope={scope()}
+      scopeOwner={scope().owner}
       disabled={
         !isNative() ||
         library.player.busy() ||
