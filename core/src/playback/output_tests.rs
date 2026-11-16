@@ -509,14 +509,23 @@ fn reset_discards_the_old_reserve_and_holds_the_new_segment() {
 }
 
 #[test]
-fn brief_producer_stalls_fit_the_existing_ring_without_losing_samples_or_clock() {
-    for rate in [8000, 48000, 192000] {
-        let (mut producer, mut consumer) = RingBuffer::new((rate / 2) as usize);
+fn brief_producer_stalls_fit_both_playback_reserves_without_losing_samples_or_clock() {
+    let cases = [8000, 48000, 192000]
+        .into_iter()
+        .flat_map(|rate| [100, 500].map(|buffer_ms| (rate, buffer_ms)));
+    for (rate, buffer_ms) in cases {
+        let settings = aede_audio::playback::RenderSettings {
+            buffer_ms,
+            ..Default::default()
+        };
+        let (mut producer, mut consumer) = RingBuffer::new(settings.buffer_frames(rate).unwrap());
         let signals = Signals::default();
         signals.paused.store(false, Ordering::Relaxed);
         let consumed = AtomicU64::new(0);
         let mut spectrum = super::super::spectrum::Spectrum::new(rate);
-        let mut transport = super::super::transport::Transport::new(rate, Arc::default());
+        let mut transport = super::super::transport::Transport::new(rate, Arc::default())
+            .with_reserve_frames(settings.prefill_frames(rate).unwrap())
+            .unwrap();
         let mut samples = [0_f32; 512];
         let cycle = (rate / 256 / 5).max(2) as usize;
         let stall = (rate / 256 / 25).max(1) as usize;

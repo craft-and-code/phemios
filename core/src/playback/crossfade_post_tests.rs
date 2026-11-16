@@ -109,6 +109,28 @@ fn live_control_voice() -> Voice {
 }
 
 #[test]
+fn native_dsp_keeps_only_a_short_reserve_of_source_processed_audio() {
+    for rate in [44100, 48000] {
+        let mut voice = live_control_voice();
+        voice.independent = true;
+        voice.format.as_mut().unwrap().rate = rate;
+        voice
+            .raw
+            .resize(8192, crate::playback::bus_test_support::stereo([0.125; 2]));
+        for _ in 0..8 {
+            voice.process_own().unwrap();
+        }
+        assert!((1024..=3072).contains(&voice.frames.len()));
+        assert!(voice.raw.len() > 4096);
+        let available = voice.frames.len();
+        voice.frames.clear();
+        voice.process_own().unwrap();
+        assert!(voice.frames.len() < available);
+        assert!(!voice.frames.is_empty());
+    }
+}
+
+#[test]
 fn live_controls_refresh_gain_and_headroom_observed_for_the_same_source() {
     let mut voice = live_control_voice();
     let original = voice.source_controls().unwrap().unwrap();
@@ -209,7 +231,7 @@ fn future_voice_controls_are_retained_without_overwriting_the_observed_source() 
     assert_eq!(voice.settings.preamp, -3.);
     assert_eq!(post.diagnostics().source_gain_db, Some(original.gain_db));
     let captured = voice.source_controls().unwrap().unwrap();
-    assert!((captured.gain_db + 6.).abs() < 1e-5);
+    assert_eq!(captured.gain_db, -3.);
     processing
         .begin_output(voice.token, 48000, captured.tone, captured.gain_db, true)
         .unwrap();
@@ -282,7 +304,7 @@ fn pending_source_retains_validated_controls_before_its_format_arrives() {
         captured.tone,
         aede_audio::dsp::ToneControls::new(6., -4.).unwrap()
     );
-    assert!((captured.gain_db + 6.).abs() < 1e-5);
+    assert_eq!(captured.gain_db, -3.);
     assert_eq!(
         post.diagnostics().source_gain_db,
         Some(original.gain_db),
@@ -309,9 +331,11 @@ fn a_running_legacy_neutral_stream_can_enable_its_first_eq_with_pending_normaliz
     assert_eq!(effective.normalize, captured.normalize);
     assert_eq!(effective.render, captured.render);
     post.transition_to(effective.effects.clone()).unwrap();
-    let input = crate::playback::bus_test_support::stereo([0.1, -0.1]);
+    let frequency = f64::from(desired.effects.equalizer.bands[2].frequency_hz);
     let mut frames = Vec::new();
-    for _ in 0..4096 {
+    for i in 0..4096 {
+        let phase = std::f64::consts::TAU * frequency * f64::from(i) / 48000.;
+        let input = crate::playback::bus_test_support::stereo([0.1, 0.1 * phase.sin() as f32]);
         post.push(input, 0.5).unwrap();
         while let Some(frame) = post.pop() {
             frames.push(frame);
@@ -322,10 +346,18 @@ fn a_running_legacy_neutral_stream_can_enable_its_first_eq_with_pending_normaliz
         frames.push(frame);
     }
     assert_eq!(frames.len(), 4096);
+    let settled = &frames[3000..];
+    assert!(settled.iter().all(|frame| (frame[0] - 0.05).abs() < 1e-5));
+    let band_peak = settled
+        .iter()
+        .map(|frame| frame[1].abs())
+        .fold(0., f32::max);
+    assert!((band_peak - 0.05 * 10_f32.powf(6. / 20.)).abs() < 1e-3);
     assert!(
-        frames.last().unwrap()[0] < 0.05,
-        "live EQ needs its protective output gain"
+        post.stats().is_none(),
+        "pending true-peak settings need a reopen"
     );
+    assert_eq!(post.guarded_samples(), 0);
     assert_eq!(post.active_profile(), &effective.effects);
 }
 

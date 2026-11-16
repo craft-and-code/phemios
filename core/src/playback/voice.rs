@@ -256,12 +256,21 @@ impl Voice {
             .map(|frame| mapper.frame(frame))
             .collect()
     }
+    pub(super) fn needs_processing(&self) -> bool {
+        // Keep decoded input available while limiting how much audio already
+        // carries the old tone/preamp. One converted block can cross this watermark.
+        let watermark = if self.policy == Policy::Dsp {
+            self.output_rate.div_ceil(25).max(1024) as usize
+        } else {
+            16384
+        };
+        self.format.is_some()
+            && self.failure.is_none()
+            && !self.sealed
+            && self.frames.len() < watermark
+    }
     pub fn process_own(&mut self) -> Result<(), String> {
-        if self.format.is_none()
-            || self.failure.is_some()
-            || self.frames.len() >= 16384
-            || self.sealed
-        {
+        if !self.needs_processing() {
             return Ok(());
         }
         let mut p = self.own.take().unwrap_or_else(|| {

@@ -5,7 +5,7 @@
 use super::{Command, Policy, State, output::Signals, protocol, socket, update};
 use crate::network::Client;
 use aede_audio::{
-    integer_output::{NetworkOutput, Settings},
+    integer_output::NetworkOutput,
     integer_transport::{Context, start_request},
 };
 use serde_json::{Value, json};
@@ -122,9 +122,9 @@ pub(super) fn stream(
     signals: &Arc<Signals>,
 ) -> Result<Option<Command>, String> {
     let device = device(device_id)?;
-    let (queue, index, buffer) = {
+    let (queue, index, render) = {
         let s = state.lock().map_err(|_| "État audio indisponible.")?;
-        (s.queue_id, s.index, s.dsp.render.buffer_ms)
+        (s.queue_id, s.index, s.dsp.render)
     };
     let current = || {
         let s = state.lock().map_err(|_| "État audio indisponible.")?;
@@ -141,14 +141,11 @@ pub(super) fn stream(
     };
     current()?;
     update(state, |s| s.retirement_confirmed = true)?;
-    let settings = Settings {
-        buffer_ms: buffer,
-        prefill_ms: buffer / 5,
-    };
+    let settings = render.into();
     let mut socket = socket::connect(client)?;
     socket
         .send(Message::Text(
-            start_request(reference, true, buffer.saturating_add(500).max(1000))?.into(),
+            start_request(reference, true, render.transport_window_ms())?.into(),
         ))
         .map_err(|_| "Lancement PCM entier interrompu.".to_string())?;
     let mut output: Option<NetworkOutput> = None;

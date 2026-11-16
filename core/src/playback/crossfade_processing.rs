@@ -2,11 +2,7 @@
 use super::{Mixer, Voice};
 use crate::playback::processing::{Part, Processing};
 fn feed(voice: &mut Voice, processing: &mut Processing) -> Result<Vec<Part>, String> {
-    if voice.format.is_none()
-        || voice.failure.is_some()
-        || voice.frames.len() >= 16384
-        || voice.sealed
-    {
+    if !voice.needs_processing() {
         return Ok(Vec::new());
     }
     let mut parts = Vec::new();
