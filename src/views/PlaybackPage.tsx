@@ -1,5 +1,7 @@
+import type { AirPlayRoute } from "../platform/airplay";
 import { PlaybackDsp, PlaybackDspReset } from "../components/PlaybackDsp";
 import { PlaybackDetails } from "../components/PlaybackDetails";
+import { AirPlayControl } from "../components/AirPlayControl";
 import { PlaybackViewActions } from "../components/PlaybackViewActions";
 import { useViewSession } from "../navigation/ViewSession";
 import { Feedback } from "../components/Feedback";
@@ -31,6 +33,7 @@ import { Artwork } from "../components/Artwork";
 import type { PlaybackPresentation } from "../visualizer/layers";
 /** Optional playback workspace; the queue and visuals use the same native clock as the footer. */
 export function PlaybackPage(props: {
+  airplay?: AirPlayRoute | undefined;
   onYear: (year: number) => void;
   dspAlbum?: string | undefined;
 }) {
@@ -189,6 +192,9 @@ export function PlaybackPage(props: {
           onExpand={() => setExpanded(!expanded())}
           onQueue={() => setQueue(!queue())}
         >
+          <Show when={props.airplay}>
+            {(route) => <AirPlayControl route={route()} onPresent={() => setExpanded(true)} />}
+          </Show>
           <Show when={scene() === "dsp"}>
             <PlaybackDspReset />
           </Show>

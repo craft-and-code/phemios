@@ -203,3 +203,15 @@ it("admits one virtual HQPlayer route alongside 64 physical outputs, never 65 ph
   expect(() => parseOutputs([...outputs, { ...hq, id: "fixture:over-limit" }])).toThrow();
   expect(() => parseOutputs([hq, hq])).toThrow();
 });
+
+it("distinguishes observed Mac AirPlay PCM routes from similarly named devices and exclusive modes", () => {
+  const other = { id: "coreaudio:wired", name: "AirPlay", default: false };
+  const route = { id: "coreaudio:route", name: "Living room", default: true, airplay: true };
+  expect(parseOutputs([other, route])).toEqual([other, route]);
+  for (const invalid of [
+    { ...route, id: "@hqplayer" },
+    { ...route, airplay: "true" },
+    { ...route, id: "@dop/coreaudio:route", dop: true },
+  ])
+    expect(() => parseOutputs([invalid])).toThrow();
+});

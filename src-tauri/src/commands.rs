@@ -25,6 +25,8 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
         capabilities: &[
             #[cfg(target_os = "macos")]
             "media_keys_v1",
+            #[cfg(target_os = "macos")]
+            "macos_airplay_v1",
             "native_session_read",
             "diagnostic_export",
             "support_host_v1",

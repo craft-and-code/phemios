@@ -3,6 +3,8 @@
 #[cfg(test)]
 mod account_test_support;
 mod aede;
+#[cfg(target_os = "macos")]
+mod airplay;
 mod alarms;
 mod analysis_import;
 mod articles;
@@ -159,6 +161,8 @@ pub fn run() -> Result<(), tauri::Error> {
             server_profile::aede_import_profile,
             concerts::concerts_config,
             concerts::concerts_events,
+            #[cfg(target_os = "macos")]
+            airplay::airplay_settings,
             commands::external_open,
             encyclopedia::encyclopedia_search,
             encyclopedia::encyclopedia_article,

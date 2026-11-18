@@ -1,3 +1,4 @@
+import type { AirPlayRoute } from "../platform/airplay";
 import { GlobalSearchPage } from "./GlobalSearchPage";
 import { HomePage } from "./HomePage";
 import { FavouritesPage } from "./FavouritesPage";
@@ -40,6 +41,7 @@ import { PlayersPage } from "./PlayersPage";
 import { AnalysisPage } from "./AnalysisPage";
 /** Section services stay reactive while navigation keeps the same workspace owner. */
 export function WorkspacePage(props: {
+  airplay?: AirPlayRoute | undefined;
   collectionMenu?:
     | {
         error?: string | undefined;
@@ -117,7 +119,7 @@ export function WorkspacePage(props: {
           <PlaylistsPage query={props.query} />
         </Match>
         <Match when={props.section === "playback"}>
-          <PlaybackPage onYear={props.onYear} dspAlbum={props.dspAlbum} />
+          <PlaybackPage airplay={props.airplay} onYear={props.onYear} dspAlbum={props.dspAlbum} />
         </Match>
         <Match when={props.section === "moods"}>
           <MoodsPage query={props.query} />

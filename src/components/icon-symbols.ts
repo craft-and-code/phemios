@@ -69,6 +69,7 @@ import Menu from "lucide-solid/icons/menu";
 import MicVocal from "lucide-solid/icons/mic-vocal";
 import Minus from "lucide-solid/icons/minus";
 import MonitorOff from "lucide-solid/icons/monitor-off";
+import Airplay from "lucide-solid/icons/airplay";
 import MonitorPlay from "lucide-solid/icons/monitor-play";
 import Mountain from "lucide-solid/icons/mountain";
 import Music2 from "lucide-solid/icons/eighth-note";
@@ -123,6 +124,7 @@ import type { LucideIcon } from "lucide-solid";
 // Preserve semantic names used by navigation, saved menus and device descriptions.
 const symbols = new Map<string, LucideIcon>(
   Object.entries({
+    airplay: Airplay,
     dsp: CircleGauge,
     ipod: Smartphone,
     "ipod-nano": RectangleVertical,

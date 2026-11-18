@@ -480,6 +480,9 @@ export const readCachedBiography = (language: import("../i18n").Language, title:
 export const readEncyclopediaTitle = (language: import("../i18n").Language, title: string) =>
   nativeCall<unknown>("encyclopedia_title", { language, title });
 
+/** Open one of the two system-owned AirPlay routing panels on a capable Mac. */
+export const openAirPlaySettings = (pane: "sound" | "displays") =>
+  nativeCall<void>("airplay_settings", { pane });
 /** Explicit source-link activation uses a bounded HTTPS-only native browser handoff. */
 export const openExternalLink = (url: string) => nativeCall<void>("external_open", { url });
 

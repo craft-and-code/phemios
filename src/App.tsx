@@ -95,6 +95,7 @@ import { SettingsPage } from "./views/SettingsPage";
 import { sourceLabel, referenceSource } from "./library/sources";
 import { createScopedFilters } from "./navigation/scoped-filters";
 import { parseRoute, artistCatalog, navigationLabel, type Route } from "./navigation/routes";
+import { airPlayRoute } from "./platform/airplay";
 import { getRuntimeInfo } from "./platform/desktop";
 import { LibraryPage } from "./views/LibraryPage";
 import { ArtistPage } from "./views/ArtistPage";
@@ -178,6 +179,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   const filterOwner = createMemo(() => ({ session: library.session(), source: library.source() }));
   const [labelTitle, setLabelTitle] = createSignal("");
   const [runtime] = createResource(getRuntimeInfo);
+  const airplay = () => airPlayRoute(runtime()?.capabilities, navigator);
   const navigationHost = browserNavigationHost();
   const navigation = createNavigation(
     navigationHost,
@@ -1024,6 +1026,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                                 when={section() === "tags"}
                                 fallback={
                                   <WorkspacePage
+                                    airplay={airplay()}
                                     onNavigate={(hash) => navigation.navigate(hash)}
                                     searchQuery={route.kind === "section" ? route.query : undefined}
                                     searchSource={
@@ -1283,7 +1286,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
         fallback={
           <Show
             when={footer() === "radio"}
-            fallback={<PlayerBar playbackView={activePage("playback")} />}
+            fallback={<PlayerBar airplay={airplay()} playbackView={activePage("playback")} />}
           >
             <RadioPlayerBar />
           </Show>

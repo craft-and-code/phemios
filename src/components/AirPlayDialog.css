@@ -1,0 +1,27 @@
+.airplay-dialog {
+  inline-size: min(32rem, calc(100% - 2rem));
+  max-block-size: calc(100% - 2rem);
+  overflow: auto;
+}
+.airplay-dialog section {
+  display: grid;
+  justify-items: start;
+  gap: var(--control-gap);
+  margin-block-start: 1rem;
+}
+.airplay-dialog :is(h3, p) {
+  margin: 0;
+}
+.airplay-dialog .airplay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+}
+.playback-main:has(.playback-view-actions [aria-haspopup="dialog"]) .playback-view-header {
+  padding-inline-end: 9.5rem;
+}
+@container playback-main (max-width: 340px) {
+  .playback-main:has(.playback-view-actions [aria-haspopup="dialog"]) .playback-view-header {
+    padding-inline-end: 0;
+  }
+}

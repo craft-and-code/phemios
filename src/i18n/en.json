@@ -4593,5 +4593,18 @@
   "Ajouter {0} aux favoris": "Add {0} to favourites",
   "Retirer {0} des favoris": "Remove {0} from favourites",
   "Modifier la note de {0}": "Change the rating for {0}",
-  "Répartition indisponible pour le moment. Les filtres restent utilisables.": "Breakdown unavailable for now. You can still use the filters."
+  "Répartition indisponible pour le moment. Les filtres restent utilisables.": "Breakdown unavailable for now. You can still use the filters.",
+  "Diffuser le son": "Stream audio",
+  "Dans Son → Sortie, choisissez l’enceinte ou l’Apple TV. Ce choix change aussi la sortie du Mac.": "Select the speaker or Apple TV in Sound → Output. This also changes the Mac’s output.",
+  "Ouvrir les réglages Son": "Open Sound settings",
+  "Actualiser les sorties": "Refresh outputs",
+  "Pour envoyer le son de Phémios, choisissez le mode DSP ou Sans DSP et quittez toute sortie réseau dédiée.": "To send audio from Phémios, choose DSP or Without DSP and leave any dedicated network output.",
+  "Utiliser {0}": "Use {0}",
+  "Aucune sortie AirPlay active dans CoreAudio.": "No active AirPlay output in CoreAudio.",
+  "Afficher la vue Lecture sur un téléviseur": "Show the Playback view on a TV",
+  "Dans Moniteurs, ajoutez l’Apple TV ou le téléviseur AirPlay. Partagez la fenêtre Phémios ou choisissez la recopie d’écran. La vue Lecture passe en plein écran.": "In Displays, add the Apple TV or AirPlay TV. Share the Phémios window or choose screen mirroring. The Playback view expands to fill the window.",
+  "Présenter la vue Lecture": "Present the Playback view",
+  "Impossible d’ouvrir les réglages AirPlay du Mac.": "Unable to open AirPlay settings on this Mac.",
+  "Ouvrez le centre de contrôle, puis choisissez votre enceinte ou votre téléviseur dans les sorties AirPlay.": "Open Control Centre, then select your speaker or TV from the AirPlay outputs.",
+  "Dans le centre de contrôle, ouvrez Recopie de l’écran et choisissez le téléviseur.": "Open Screen Mirroring in Control Centre and select your TV."
 }

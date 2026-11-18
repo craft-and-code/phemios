@@ -60,6 +60,7 @@ export interface PlaybackState {
   levels: readonly number[];
 }
 export interface AudioOutput {
+  airplay?: true;
   dop?: boolean;
   integer?: boolean;
   id: string;
@@ -273,6 +274,8 @@ export function parseOutputs(value: unknown): AudioOutput[] {
       (v.integer !== true && v.id.startsWith("@integer/")) ||
       (v.dop === true && !v.id.startsWith("@dop/")) ||
       (v.dop !== true && v.id.startsWith("@dop/")) ||
+      (v.airplay !== undefined &&
+        (v.airplay !== true || original || !v.id.startsWith("coreaudio:"))) ||
       seen.has(v.id) ||
       typeof v.name !== "string" ||
       typeof v.default !== "boolean"
@@ -283,6 +286,7 @@ export function parseOutputs(value: unknown): AudioOutput[] {
       id: v.id,
       name: v.name,
       default: v.default,
+      ...(v.airplay === true ? { airplay: true as const } : {}),
       ...(v.dop === undefined ? {} : { dop: v.dop as boolean }),
       ...(v.integer === undefined ? {} : { integer: v.integer as boolean }),
     };

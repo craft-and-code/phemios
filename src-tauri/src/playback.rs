@@ -10,6 +10,10 @@ fn discover_outputs(
     devices: impl FnOnce(&str) -> Result<Value, String>,
 ) -> Result<Value, String> {
     let mut outputs = devices(policy)?;
+    #[cfg(target_os = "macos")]
+    if matches!(policy, "without-effects" | "dsp") {
+        crate::airplay::annotate_outputs(&mut outputs);
+    }
     // The virtual entry advertises a change of mode even while listing original-bit DACs.
     if connected() {
         outputs

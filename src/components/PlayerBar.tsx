@@ -1,3 +1,5 @@
+import type { AirPlayRoute } from "../platform/airplay";
+import { AirPlayControl } from "./AirPlayControl";
 import { Feedback } from "./Feedback";
 import { PlaybackNormalizationSelect } from "./PlaybackNormalizationSelect";
 import { isNative } from "../platform/desktop";
@@ -26,7 +28,9 @@ const time = (ms: number | null) =>
     ? "—"
     : `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 /** The transport follows native consumed frames, independent of the open catalog page. */
-export function PlayerBar(props: { playbackView?: boolean } = {}) {
+export function PlayerBar(
+  props: { playbackView?: boolean; airplay?: AirPlayRoute | undefined } = {},
+) {
   let audioSettings: HTMLDetailsElement | undefined;
   const library = useLibrary(),
     player = library.player,
@@ -307,7 +311,9 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
                       .filter((output) => !direct() || output.id !== "@hqplayer")
                       .map((output) => ({
                         value: output.id,
-                        label: output.name + (output.default ? t(" (par défaut)") : ""),
+                        label:
+                          (output.airplay ? `AirPlay · ${output.name}` : output.name) +
+                          (output.default ? t(" (par défaut)") : ""),
                       })),
                     ...(player.outputUnavailable()
                       ? [
@@ -331,6 +337,7 @@ export function PlayerBar(props: { playbackView?: boolean } = {}) {
                 onRefresh={() => player.discover()}
               />
             </div>
+            <Show when={props.airplay}>{(route) => <AirPlayControl route={route()} />}</Show>
             <PlaybackModeSelect
               policy={player.policy()}
               busy={player.busy()}
