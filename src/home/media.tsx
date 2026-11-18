@@ -18,11 +18,13 @@ import { artistPresentationImage } from "../library/artist-presentation";
 import { referenceSource } from "../library/sources";
 import type { useLibrary } from "../library/context";
 import type { HomeMediaItem } from "../components/home-dashboard/types";
+import { openHomeMedia } from "./media-navigation";
 /** Home reuses resident artwork and the existing reference player; statistics do not invent external media URLs. */
 export function createHomeMedia(
   library: ReturnType<typeof useLibrary>,
   current: () => boolean,
   onGenre: ((genre: string) => void) | undefined,
+  onNavigate: (hash: string) => void,
 ) {
   const [pendingArtwork, setPendingArtwork] = createSignal(0);
   const albumIndex = createMemo(
@@ -187,22 +189,7 @@ export function createHomeMedia(
     );
   }
   function open(item: HomeMediaItem) {
-    if (!current()) return;
-    if (item.kind === "genre") {
-      if (onGenre) onGenre(item.title);
-      else window.location.hash = "#/genres";
-      return;
-    }
-    if (item.kind === "radio" || item.kind === "podcast") {
-      window.location.hash = item.kind === "radio" ? "#/radio" : "#/podcasts";
-      return;
-    }
-    if (
-      item.kind &&
-      ["album", "track", "artist"].includes(item.kind) &&
-      referenceSource(item.id) === library.source()
-    )
-      window.location.hash = `#/${item.kind}/${encodeURIComponent(item.id)}`;
+    if (current()) openHomeMedia(item, library.source(), onNavigate, onGenre);
   }
   function play(item: HomeMediaItem) {
     if (

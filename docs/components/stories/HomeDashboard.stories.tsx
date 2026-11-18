@@ -5,6 +5,7 @@ import { expect, userEvent, within, fireEvent, waitFor } from "storybook/test";
 import { HomeDashboardView } from "../../../src/components/HomeDashboardView";
 import { homeData, homeLayout } from "../fixtures/home-dashboard";
 import type { PlaybackAlarm } from "../../../src/library/alarm-model";
+import type { HomeAvatarInstrument } from "../../../src/home/avatar-instruments";
 const meta = {
   title: "Home/Dashboard",
   component: HomeDashboardView,
@@ -21,7 +22,8 @@ const meta = {
     onPlay: () => {},
     onAvatarFile: () => {},
     onAvatarUrl: () => true,
-    onAvatarClear: () => {},
+    onAvatarInstrument: () => true,
+    onAvatarClear: () => true,
     onWeatherConfigure: () => {},
     onWeatherLocate: () => {},
     onAlarmCreate: () => {},
@@ -31,12 +33,16 @@ const meta = {
     const [layout, setLayout] = createSignal(args.layout),
       [limits, setLimits] = createSignal(args.limits),
       [intent, setIntent] = createSignal(""),
+      [instrument, setInstrument] = createSignal<HomeAvatarInstrument | undefined>(
+        args.profile.avatarInstrument,
+      ),
       [identity, setIdentity] = createSignal(args.identity);
     return (
       <>
         <HomeDashboardView
           {...args}
           identity={identity()}
+          profile={{ ...args.profile, avatarInstrument: instrument() }}
           layout={layout()}
           limits={limits()}
           onLayoutChange={setLayout}
@@ -46,9 +52,18 @@ const meta = {
           onAvatarFile={(file) => setIntent(`file:${file.name}`)}
           onAvatarUrl={(url) => {
             setIntent(`url:${url}`);
+            setInstrument(undefined);
             return true;
           }}
-          onAvatarClear={() => setIntent("clear")}
+          onAvatarInstrument={(value) => {
+            setInstrument(value);
+            return true;
+          }}
+          onAvatarClear={() => {
+            setInstrument(undefined);
+            setIntent("clear");
+            return true;
+          }}
           onWeatherConfigure={() => setIntent("weather")}
           onWeatherLocate={() => setIntent("locate")}
           onAlarmCreate={() => setIntent("alarm")}
@@ -279,6 +294,42 @@ export const AvatarIntent: Story = {
       new File([new Uint8Array([4])], "old-owner.png", { type: "image/png" }),
     );
     expect(c.getByLabelText("Action demandée")).toHaveTextContent("file:portrait.png");
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+export const InstrumentMedallions: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole("button", { name: "Modifier ma photo de profil" });
+    await userEvent.click(trigger);
+    const dialog = within(document.body).getByRole("dialog", { name: "Photo de profil" });
+    const editor = within(dialog);
+    const choices = within(editor.getByRole("group", { name: "Instruments" }));
+    const medallions = choices.getAllByRole("button");
+    const rows = medallions.map((element) => element.getBoundingClientRect());
+    expect(rows).toHaveLength(8);
+    expect(rows.slice(0, 4).every((rect) => rect.top === rows[0]?.top)).toBe(true);
+    expect(rows.slice(4).every((rect) => rect.top === rows[4]?.top)).toBe(true);
+    expect(rows[4]!.top).toBeGreaterThanOrEqual(rows[0]!.bottom);
+    expect(rows[7]!.bottom).toBeLessThan(
+      editor.getByRole("button", { name: "Choisir sur mon appareil" }).getBoundingClientRect().top,
+    );
+    expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+
+    const sax = choices.getByRole("button", { name: "Saxophone", pressed: false });
+    sax.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(trigger).toHaveFocus();
+    expect(trigger.querySelector(".instrument-avatar")).not.toBeNull();
+    await userEvent.click(trigger);
+    expect(choices.getByRole("button", { name: "Saxophone", pressed: true })).toBeVisible();
+    await userEvent.click(editor.getByRole("button", { name: "Retirer le médaillon" }));
+    expect(trigger.querySelector(".instrument-avatar")).toBeNull();
+
+    await userEvent.click(trigger);
+    await userEvent.click(choices.getByRole("button", { name: "Violon" }));
+    await userEvent.click(trigger);
+    expect(choices.getByRole("button", { name: "Violon", pressed: true })).toBeVisible();
     canvasElement.dataset.homeDashboardChecked = "passed";
   },
 };
@@ -589,6 +640,11 @@ export const ListenLaterRemoval: Story = {
     const [items, setItems] = createSignal([
         { id: "release:first", title: "Premier album", kind: "album" as const },
         { id: "track:second", title: "Seconde piste", kind: "track" as const },
+        ...Array.from({ length: 12 }, (_, index) => ({
+          id: `release:queued-${index}`,
+          title: `Album en attente ${index + 1}`,
+          kind: "album" as const,
+        })),
       ]),
       [action, setAction] = createSignal("");
     return (
@@ -598,7 +654,11 @@ export const ListenLaterRemoval: Story = {
           data={{ ...args.data, listenLater: { status: "ready", value: items() } }}
           onListenLaterRemove={(item) => {
             setAction(`remove:${item.id}`);
-            setItems(items().filter((row) => row.id !== item.id));
+            setItems(
+              items()
+                .filter((row) => row.id !== item.id)
+                .map((row) => ({ ...row })),
+            );
           }}
           onOpen={(item) => setAction(`open:${item.id}`)}
           onPlay={(item) => setAction(`play:${item.id}`)}
@@ -613,7 +673,7 @@ export const ListenLaterRemoval: Story = {
       name: "Retirer Premier album de À écouter plus tard",
     });
     expect(first.querySelector(".lucide-trash")).not.toBeNull();
-    const list = first.closest("ol"),
+    const list = first.closest("ol")!,
       retained = canvas.getByRole("button", { name: "Seconde piste" });
     await userEvent.click(first);
     expect(canvasElement.querySelector(".home-listen-later .home-media-list")).toBe(list);
@@ -626,6 +686,19 @@ export const ListenLaterRemoval: Story = {
     );
     expect(canvas.queryByRole("button", { name: "Seconde piste" })).toBeNull();
     expect(canvas.getByLabelText("List action")).toHaveTextContent("remove:track:second");
+    const anchor = canvas.getByRole("button", { name: /^Album en attente 6$/ });
+    list.scrollTop =
+      anchor.closest("li")!.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    const scrollTop = list.scrollTop;
+    const anchorTop = anchor.getBoundingClientRect().top;
+    expect(scrollTop).toBeGreaterThan(0);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Retirer Album en attente 7 de À écouter plus tard" }),
+    );
+    expect(canvas.queryByRole("button", { name: /^Album en attente 7$/ })).toBeNull();
+    expect(canvas.getByRole("button", { name: /^Album en attente 6$/ })).toBe(anchor);
+    expect(list.scrollTop).toBeCloseTo(scrollTop);
+    expect(anchor.getBoundingClientRect().top).toBeCloseTo(anchorTop);
     canvasElement.dataset.homeDashboardChecked = "passed";
   },
 };

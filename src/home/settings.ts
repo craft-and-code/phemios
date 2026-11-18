@@ -2,6 +2,7 @@ import { t } from "../i18n";
 import { parseHomeWeatherLocation, type HomeWeatherLocation } from "./weather-location";
 import { homeWidgets } from "../components/home-dashboard/widgets";
 import type { HomeDashboardLimits, HomeWidgetLayout } from "../components/home-dashboard/types";
+import { isHomeAvatarInstrument, type HomeAvatarInstrument } from "./avatar-instruments";
 export const homePreferenceKey = "phemios.home.v1";
 /** Original local image budget, shared by the encoder and its visible file-picker hint. */
 export const homeAvatarMaximumMiB = 16;
@@ -13,6 +14,7 @@ export interface HomeSettings {
   layout: HomeWidgetLayout[];
   limits: HomeDashboardLimits;
   avatarUrl?: string;
+  avatarInstrument?: HomeAvatarInstrument;
   location?: HomeLocation;
 }
 export function defaultHomeSettings(): HomeSettings {
@@ -57,8 +59,11 @@ export function parseHomeSettings(raw: unknown): HomeSettings {
     Array.isArray(row) ||
     row.version !== 1 ||
     Object.keys(row).some(
-      (k) => !["version", "layout", "limits", "avatarUrl", "location"].includes(k),
+      (k) =>
+        !["version", "layout", "limits", "avatarUrl", "avatarInstrument", "location"].includes(k),
     ) ||
+    (row.avatarInstrument !== undefined &&
+      (!isHomeAvatarInstrument(row.avatarInstrument) || row.avatarUrl !== undefined)) ||
     !Array.isArray(row.layout) ||
     row.layout.length > homeWidgets.length + 1 ||
     !row.limits ||
@@ -180,6 +185,7 @@ export function parseHomeSettings(raw: unknown): HomeSettings {
       artists: Number(row.limits.artists) === 20 ? 25 : row.limits.artists,
     },
     ...(row.avatarUrl === undefined ? {} : { avatarUrl: homeAvatarUrl(row.avatarUrl) }),
+    ...(row.avatarInstrument === undefined ? {} : { avatarInstrument: row.avatarInstrument }),
     ...(row.location === undefined ? {} : { location: homeLocation(row.location) }),
   };
   if (new TextEncoder().encode(JSON.stringify(next)).byteLength > 8192) throw invalid();

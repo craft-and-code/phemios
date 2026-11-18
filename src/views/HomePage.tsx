@@ -41,6 +41,7 @@ import type { HomeWeatherLocation } from "../home/weather";
 import type { HomeResource, HomeWeather } from "../components/home-dashboard/types";
 /** The Home host reuses Aède facts, shared private preferences and the existing player/artwork services. */
 export function HomePage(props: {
+  onNavigate: (hash: string) => void;
   onGenre?: ((genre: string) => void) | undefined;
   onStartupReady?: (() => void) | undefined;
 }) {
@@ -305,6 +306,7 @@ export function HomePage(props: {
       !!library.session() &&
       (!!statistics.current() || !!library.listenLater?.supported(library.source())),
     props.onGenre,
+    props.onNavigate,
   );
   createEffect(() => {
     const ready = props.onStartupReady;
@@ -472,6 +474,7 @@ export function HomePage(props: {
           name: library.savedSettings.accountName() ?? t("Mon espace"),
           subtitle: sourceLabel(library.source()),
           avatarUrl: profile.value().avatarUrl,
+          avatarInstrument: profile.value().avatarInstrument,
         }}
         layout={profile.value().layout}
         limits={profile.value().limits}
@@ -516,14 +519,9 @@ export function HomePage(props: {
         onOpen={media.open}
         onPlay={media.play}
         onAvatarFile={(file) => void profile.avatar(file)}
-        onAvatarUrl={(avatarUrl) => profile.update((value) => ({ ...value, avatarUrl }))}
-        onAvatarClear={() => {
-          profile.update((value) => {
-            const next = { ...value };
-            delete next.avatarUrl;
-            return next;
-          });
-        }}
+        onAvatarUrl={(avatarUrl) => profile.setAvatar({ avatarUrl })}
+        onAvatarInstrument={(avatarInstrument) => profile.setAvatar({ avatarInstrument })}
+        onAvatarClear={() => profile.setAvatar({})}
         onWeatherConfigure={() => {
           setDialogError("");
           setWeatherOpen(true);

@@ -5,6 +5,37 @@ import { defaultHomeSettings } from "./settings";
 const settle = async () => {
   for (let i = 0; i < 12; i++) await Promise.resolve();
 };
+
+it("persists a built-in medallion and replaces either avatar source with the next choice", async () => {
+  const photo = "https://images.example/profile.jpg";
+  let dispose!: () => void;
+  let saved = JSON.stringify({ ...defaultHomeSettings(), avatarUrl: photo });
+  const profile = createRoot((end) => {
+    dispose = end;
+    return createHomeProfile({
+      identity: () => "account",
+      read: () => saved,
+      write: (value) => (saved = JSON.stringify(value)),
+      encode: async () => photo,
+    });
+  });
+  try {
+    await settle();
+    expect(profile.setAvatar({ avatarInstrument: "sax" })).toBe(true);
+    expect(JSON.parse(saved)).toEqual({ ...defaultHomeSettings(), avatarInstrument: "sax" });
+    profile.reload();
+    expect(profile.value().avatarInstrument).toBe("sax");
+    await profile.avatar({} as File);
+    expect(JSON.parse(saved)).toEqual({ ...defaultHomeSettings(), avatarUrl: photo });
+    expect(profile.setAvatar({ avatarInstrument: "violin" })).toBe(true);
+    expect(profile.setAvatar({ avatarUrl: photo })).toBe(true);
+    expect(profile.value().avatarInstrument).toBeUndefined();
+    expect(profile.setAvatar({})).toBe(true);
+    expect(JSON.parse(saved)).toEqual(defaultHomeSettings());
+  } finally {
+    dispose();
+  }
+});
 it("keeps confirmed Home settings after a refused local store write", async () => {
   let dispose!: () => void;
   const write = vi.fn(() => {

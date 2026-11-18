@@ -206,6 +206,7 @@
 }
 .home-avatar-editor {
   box-sizing: border-box;
+  padding-inline: clamp(16px, 5vw, 24px);
 }
 .home-avatar-editor[open] {
   display: grid;
@@ -217,6 +218,46 @@
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
+}
+.home-avatar-instruments {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 4px;
+}
+.home-avatar-instruments .home-avatar-instrument-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 3px 0;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.home-avatar-instruments .home-avatar-instrument-choice:focus-visible {
+  border-color: var(--accent);
+}
+.home-avatar-medallion {
+  display: grid;
+  place-items: center;
+  width: min(52px, 100%);
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--background);
+}
+.home-avatar-medallion > .instrument-avatar {
+  width: 70%;
+  height: 70%;
+}
+.home-avatar-instrument-choice:is(:hover:not(:disabled), [aria-pressed="true"])
+  .home-avatar-medallion {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--background));
 }
 .home-avatar-editor form {
   display: grid;

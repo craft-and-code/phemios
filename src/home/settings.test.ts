@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { defaultHomeSettings, homeAvatarUrl, homeLocation, parseHomeSettings } from "./settings";
 import type { HomeWidgetId } from "../components/home-dashboard/types";
+import { homeAvatarInstruments } from "./avatar-instruments";
 
 const formerDefaultIds: HomeWidgetId[] = [
   "profile",
@@ -70,6 +71,24 @@ it("refuses malformed or oversized settings instead of silently clearing the pro
     "https://images.example/photo.png",
   );
   expect(() => homeLocation({ name: "Example", latitude: 91, longitude: 0 })).toThrow();
+});
+
+it("keeps only recognized medallions and refuses a competing photo", () => {
+  const defaults = defaultHomeSettings();
+  for (const avatarInstrument of Object.keys(homeAvatarInstruments)) {
+    const value = { ...defaults, avatarInstrument };
+    expect(parseHomeSettings(JSON.parse(JSON.stringify(value)))).toEqual(value);
+  }
+  for (const avatarInstrument of [null, "constructor", "data:image/svg+xml,test", "flute"]) {
+    expect(() => parseHomeSettings({ ...defaults, avatarInstrument })).toThrow();
+  }
+  expect(() =>
+    parseHomeSettings({
+      ...defaults,
+      avatarInstrument: "sax",
+      avatarUrl: "https://images.example/profile.jpg",
+    }),
+  ).toThrow();
 });
 it("adds future registered widgets to an older valid layout without resetting existing order", () => {
   const value = defaultHomeSettings();

@@ -1,5 +1,5 @@
 import { AccountAvatarFace } from "../AccountAvatarFace";
-import { createEffect, createMemo, createSignal, Show, onCleanup } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show, onCleanup } from "solid-js";
 import { Portal } from "solid-js/web";
 import { Button } from "../../../packages/ui/Button";
 import { Icon } from "../Icon";
@@ -8,7 +8,12 @@ import type { HomeDashboardProps } from "./types";
 import { ListenLaterWidget } from "./ListenLaterWidget";
 import { dailyHomeQuote } from "./quotes";
 import { homeAvatarMaximumMiB, homeAvatarUrl } from "../../home/settings";
+import { homeAvatarInstruments, type HomeAvatarInstrument } from "../../home/avatar-instruments";
+import { InstrumentAvatar } from "../InstrumentAvatar";
 import { errorMessage } from "../../library/aede-availability";
+
+const instruments = Object.keys(homeAvatarInstruments) as HomeAvatarInstrument[];
+
 /** Picking an avatar is an explicit host intent; this editor never fetches a typed URL or saves data. */
 export function ProfileWidget(props: { host: HomeDashboardProps }) {
   const [editing, setEditing] = createSignal(false),
@@ -56,6 +61,7 @@ export function ProfileWidget(props: { host: HomeDashboardProps }) {
           <AccountAvatarFace
             name={props.host.profile.name}
             url={props.host.profile.avatarUrl}
+            instrument={props.host.profile.avatarInstrument}
             identity={props.host.identity}
           />
           <span class="home-avatar-edit">
@@ -118,11 +124,36 @@ export function ProfileWidget(props: { host: HomeDashboardProps }) {
             <button
               type="button"
               class="icon-button quiet"
+              autofocus
               aria-label={t("Fermer")}
               onClick={close}
             >
               <Icon name="close" />
             </button>
+          </div>
+          <div class="home-avatar-instruments" role="group" aria-label={t("Instruments")}>
+            <For each={instruments}>
+              {(instrument) => (
+                <button
+                  type="button"
+                  class="home-avatar-instrument-choice"
+                  aria-pressed={props.host.profile.avatarInstrument === instrument}
+                  disabled={props.host.busy}
+                  onClick={() => {
+                    if (
+                      editorOwner === props.host.identity &&
+                      props.host.onAvatarInstrument(instrument)
+                    )
+                      close();
+                  }}
+                >
+                  <span class="home-avatar-medallion">
+                    <InstrumentAvatar instrument={instrument} />
+                  </span>
+                  <span>{t(homeAvatarInstruments[instrument])}</span>
+                </button>
+              )}
+            </For>
           </div>
           <Button
             icon={<Icon name="upload" />}
@@ -178,15 +209,17 @@ export function ProfileWidget(props: { host: HomeDashboardProps }) {
             </Button>
           </form>
           <Button
-            disabled={props.host.busy || !props.host.profile.avatarUrl}
+            disabled={
+              props.host.busy ||
+              !(props.host.profile.avatarUrl || props.host.profile.avatarInstrument)
+            }
             onClick={() => {
-              if (editorOwner === props.host.identity) {
-                props.host.onAvatarClear();
-                close();
-              }
+              if (editorOwner === props.host.identity && props.host.onAvatarClear()) close();
             }}
           >
-            {t("Retirer la photo")}
+            {props.host.profile.avatarInstrument
+              ? t("Retirer le médaillon")
+              : t("Retirer la photo")}
           </Button>
         </dialog>
       </Portal>

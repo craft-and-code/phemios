@@ -1,4 +1,5 @@
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createComputed, createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createStore, reconcile } from "solid-js/store";
 import { Icon } from "../Icon";
 import { t } from "../../i18n";
 import type { HomeDashboardProps, HomeMediaItem } from "./types";
@@ -66,13 +67,23 @@ export function MediaList(props: {
   limit?: number | undefined;
   fallbackIcon?: string | undefined;
 }) {
+  const [rows, setRows] = createStore<HomeMediaItem[]>([]);
+  createComputed(() => {
+    // A refreshed snapshot has new objects even for rows still in the same scrollport.
+    setRows(
+      reconcile(
+        props.items.slice(0, props.limit ?? props.items.length).map((item) => ({ ...item })),
+        { key: "id" },
+      ),
+    );
+  });
   return (
     <Show
-      when={props.items.length}
+      when={rows.length}
       fallback={<p class="home-empty">{t("Aucune écoute enregistrée pour cette sélection.")}</p>}
     >
       <ol class="home-media-list" classList={{ "home-media-ranked": props.ranked }}>
-        <For each={props.items.slice(0, props.limit ?? props.items.length)}>
+        <For each={rows}>
           {(item, index) => (
             <li>
               <Show when={props.ranked}>

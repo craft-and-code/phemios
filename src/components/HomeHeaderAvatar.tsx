@@ -32,9 +32,11 @@ export function HomeHeaderAvatar(props: { active?: boolean | undefined }) {
       return undefined;
     try {
       const raw = interfacePreferences.getItem(homePreferenceKey);
+      const settings = raw === null ? undefined : parseHomeSettings(JSON.parse(raw));
       return {
         identity: interfaceProfileIdentity(),
-        avatarUrl: raw === null ? undefined : parseHomeSettings(JSON.parse(raw)).avatarUrl,
+        avatarUrl: settings?.avatarUrl,
+        avatarInstrument: settings?.avatarInstrument,
       };
     } catch {
       return undefined;
@@ -44,6 +46,7 @@ export function HomeHeaderAvatar(props: { active?: boolean | undefined }) {
     <HomeHeaderAvatarView
       name={library.savedSettings.accountName() ?? ""}
       avatarUrl={profile()?.avatarUrl}
+      avatarInstrument={profile()?.avatarInstrument}
       identity={profile()?.identity ?? identity()}
       active={props.active}
     />

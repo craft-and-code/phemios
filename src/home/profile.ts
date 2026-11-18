@@ -1,5 +1,14 @@
 import { createEffect, createSignal, onCleanup } from "solid-js";
 import { defaultHomeSettings, parseHomeSettings, type HomeSettings } from "./settings";
+
+type HomeAvatar = Pick<HomeSettings, "avatarUrl" | "avatarInstrument">;
+
+function withAvatar(settings: HomeSettings, avatar: HomeAvatar): HomeSettings {
+  const next = { ...settings };
+  delete next.avatarUrl;
+  delete next.avatarInstrument;
+  return { ...next, ...avatar };
+}
 /** Reuse the shared account-profile store; this controller owns only Home's validated projection and explicit intents. */
 export function createHomeProfile(options: {
   identity: () => unknown;
@@ -98,8 +107,9 @@ export function createHomeProfile(options: {
     avatar: (file: File) =>
       prepare(
         () => options.encode(file),
-        (latest, avatarUrl) => ({ ...latest, avatarUrl }),
+        (latest, avatarUrl) => withAvatar(latest, { avatarUrl }),
       ),
+    setAvatar: (avatar: HomeAvatar) => !busy() && commit((latest) => withAvatar(latest, avatar)),
     update: (change: (held: HomeSettings) => HomeSettings) => !busy() && commit(change),
   };
 }

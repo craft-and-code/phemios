@@ -87,7 +87,11 @@ export function WorkspacePage(props: {
           />
         </Match>
         <Match when={props.section === "home"}>
-          <HomePage onGenre={props.onHomeGenre} onStartupReady={props.onHomeReady} />
+          <HomePage
+            onNavigate={(hash) => props.onNavigate?.(hash)}
+            onGenre={props.onHomeGenre}
+            onStartupReady={props.onHomeReady}
+          />
         </Match>
         <Match when={props.collectionMenu}>
           {(target) => (

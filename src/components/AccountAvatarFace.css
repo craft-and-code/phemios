@@ -7,3 +7,12 @@
   letter-spacing: normal;
   text-align: center;
 }
+.instrument-avatar {
+  display: block;
+  color: var(--accent);
+}
+.home-avatar-button > .instrument-avatar,
+.header-home-avatar > .instrument-avatar {
+  width: 66%;
+  height: 66%;
+}

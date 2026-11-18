@@ -1,4 +1,5 @@
 import type { JSX } from "solid-js";
+import type { HomeAvatarInstrument } from "../../home/avatar-instruments";
 /** Presentation identities only; the host owns account scoping, source data and persistence. */
 export type HomeWidgetId =
   | "achievements"
@@ -112,7 +113,12 @@ export interface HomeDashboardProps {
   calendarError?: string | undefined;
   calendarPartial?: boolean | undefined;
   onCalendarConfigure?: (() => void) | undefined;
-  profile: { name: string; subtitle?: string | undefined; avatarUrl?: string | undefined };
+  profile: {
+    name: string;
+    subtitle?: string | undefined;
+    avatarUrl?: string | undefined;
+    avatarInstrument?: HomeAvatarInstrument | undefined;
+  };
   layout: readonly HomeWidgetLayout[];
   limits: HomeDashboardLimits;
   topMaximum?: { albums: number; tracks: number; artists: number } | undefined;
@@ -133,7 +139,8 @@ export interface HomeDashboardProps {
   onPlay?: ((item: HomeMediaItem) => void) | undefined;
   onAvatarFile: (file: File) => void;
   onAvatarUrl: (url: string) => boolean;
-  onAvatarClear: () => void;
+  onAvatarInstrument: (instrument: HomeAvatarInstrument) => boolean;
+  onAvatarClear: () => boolean;
   onWeatherConfigure: () => void;
   weatherLocating?: boolean | undefined;
   weatherLocationError?: string | undefined;
