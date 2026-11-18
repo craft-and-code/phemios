@@ -1,6 +1,6 @@
 import type { JSX } from "solid-js";
 
-/** Search text never opts into browser history suggestions or automatic text corrections. */
+/** Search edits keep native selection, with a double-click selecting the full query. */
 export function SearchInput(props: JSX.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
@@ -10,6 +10,14 @@ export function SearchInput(props: JSX.InputHTMLAttributes<HTMLInputElement>) {
       autocorrect="off"
       autocapitalize="none"
       spellcheck={false}
+      onDblClick={(event) => {
+        const listener = props.onDblClick;
+        if (typeof listener === "function") listener(event);
+        else listener?.[0](listener[1], event);
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        event.currentTarget.select();
+      }}
     />
   );
 }

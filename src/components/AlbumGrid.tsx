@@ -5,13 +5,13 @@ import { createKeyedRows } from "../library/keyed-rows";
 import { albumEntries } from "../library/album-order";
 import { t } from "../i18n";
 import { AlbumCard } from "./AlbumCard";
-import { For, Show, type JSX } from "solid-js";
+import { createMemo, For, Show, type JSX } from "solid-js";
 import type { Album } from "../library/types";
 
 /** Each local edition keeps its own identity and cover when opening details. */
 export function AlbumGrid(props: {
   albums: readonly Album[];
-  compact?: boolean | undefined;
+  withFavourite?: boolean | undefined;
   unplayed?: ((album: Album) => boolean) | undefined;
   coverSize?: number | undefined;
   missing?: readonly MissingAlbum[];
@@ -20,9 +20,11 @@ export function AlbumGrid(props: {
   emptyIcon?: string;
   rating?: (album: Album) => number;
   visibleArtwork?: boolean | undefined;
+  composerCredit?: ((album: Album) => string | undefined) | undefined;
   heading?: ((album: Album) => JSX.Element) | undefined;
   details?: ((album: Album) => JSX.Element) | undefined;
 }) {
+  const coverSize = createMemo(() => props.coverSize);
   const rows = createKeyedRows(
     () => albumEntries(props.albums, props.missing, props.chronological, props.reverse),
     (entry) => entry.album.reference,
@@ -38,7 +40,8 @@ export function AlbumGrid(props: {
     >
       <div
         class="album-grid"
-        style={props.coverSize ? { "--album-cover-min": `${props.coverSize}px` } : undefined}
+        classList={{ "album-grid-sized": !!coverSize() }}
+        style={coverSize() ? { "--album-cover-min": `${coverSize()}px` } : undefined}
       >
         <For each={rows.keys()}>
           {(reference) => {
@@ -50,9 +53,10 @@ export function AlbumGrid(props: {
                 fallback={
                   <AlbumCard
                     album={album()}
+                    composerCredit={props.composerCredit?.(album())}
                     heading={props.heading?.(album())}
                     details={props.details?.(album())}
-                    compact={props.compact}
+                    withFavourite={props.withFavourite}
                     priority={props.visibleArtwork}
                     unplayed={props.unplayed?.(album())}
                     rating={props.rating?.(album())}

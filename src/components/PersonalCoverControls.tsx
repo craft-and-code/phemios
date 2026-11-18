@@ -8,19 +8,20 @@ export function PersonalCoverControls(props: {
   mode: "ratings" | "favourites";
   title: string;
   rating: number | null;
+  favourite?: boolean | undefined;
   disabled?: boolean;
   error?: string;
   onRating: (rating: number | null) => void;
-  onRemove: () => void;
+  onFavourite: (selected: boolean) => void | Promise<void>;
 }) {
   return (
     <>
       <Show when={props.mode === "favourites"}>
         <CoverFavouriteButton
           title={props.title}
-          selected
+          selected={props.favourite ?? true}
           disabled={props.disabled}
-          onToggle={props.onRemove}
+          onToggle={props.onFavourite}
         />
       </Show>
       <Show when={props.mode === "ratings" || props.error}>

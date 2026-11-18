@@ -157,3 +157,25 @@ export const FocusNotifiesOnce: Story = {
     canvasElement.dataset.uiChecked = "passed";
   },
 };
+
+export const FilterDoubleClickSelectsQuery: Story = {
+  args: {
+    filter: { label: "Filtrer les choix", empty: "Aucun choix" },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: "Fictional source" }));
+    const filter = page.getByRole<HTMLInputElement>("combobox", { name: "Filtrer les choix" });
+    await userEvent.type(filter, "Bibliothèque locale");
+    await userEvent.dblClick(filter);
+    expect(filter.value.slice(filter.selectionStart!, filter.selectionEnd!)).toBe(
+      "Bibliothèque locale",
+    );
+    await userEvent.keyboard("Serveur");
+    expect(page.getByRole("option", { name: "Serveur Aède" })).toBeVisible();
+    await userEvent.keyboard("{Enter}");
+    expect(canvas.getByRole("status")).toHaveTextContent("server");
+    canvasElement.dataset.choiceFilterSelectionChecked = "passed";
+  },
+};

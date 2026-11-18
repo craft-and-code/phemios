@@ -4,7 +4,12 @@ import { expect, userEvent, within, fireEvent } from "storybook/test";
 import { PlaybackVisualControls } from "../../../src/components/PlaybackVisualControls";
 import { PlaybackLyrics } from "../../../src/components/PlaybackLyrics";
 import { FrequencyBars } from "../../../src/components/FrequencyBars";
-import { nextFrequencyMode, playbackWords, playbackLayers } from "../../../src/visualizer/layers";
+import {
+  defaultPlaybackPresentation,
+  nextFrequencyMode,
+  playbackWords,
+  playbackLayers,
+} from "../../../src/visualizer/layers";
 import type { PlaybackPresentation } from "../../../src/visualizer/layers";
 import { t } from "../../../src/i18n";
 const meta = {
@@ -71,6 +76,20 @@ const meta = {
 } satisfies Meta<typeof PlaybackVisualControls>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+export const DefaultFloating: Story = {
+  args: { scene: defaultPlaybackPresentation },
+  play: ({ canvasElement }) => {
+    const c = within(canvasElement);
+    expect(c.getByRole("button", { name: t("Paroles flottantes") })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(canvasElement.querySelector(".floating-lyrics")).toHaveTextContent(
+      "Le souffle de la nuit",
+    );
+    canvasElement.dataset.defaultFloatingChecked = "passed";
+  },
+};
 export const Cycle: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);

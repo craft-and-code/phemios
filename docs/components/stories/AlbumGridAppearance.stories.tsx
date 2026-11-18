@@ -69,10 +69,12 @@ export const SharedGrid: Story = {
       const accent = getComputedStyle(swatch).color;
       swatch.remove();
       for (const button of card.querySelectorAll<HTMLElement>("button.cover-play")) {
+        const resting = getComputedStyle(button).backgroundColor;
         await userEvent.hover(button);
         button.focus();
-        expect(getComputedStyle(button).backgroundColor).toBe(accent);
-        expect(getComputedStyle(button).color).not.toBe(accent);
+        expect(getComputedStyle(button).backgroundColor).toBe(resting);
+        expect(getComputedStyle(button).borderTopColor).toBe(accent);
+        expect(getComputedStyle(button).color).toBe(accent);
         expect(getComputedStyle(button.querySelector("svg")!).color).toBe(
           getComputedStyle(button).color,
         );

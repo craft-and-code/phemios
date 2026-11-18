@@ -1,4 +1,3 @@
-import { FavouriteCollectionResults } from "../../../src/components/FavouriteCollectionResults";
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
@@ -28,7 +27,8 @@ const meta = {
   args: { mode: "favourites", kind: "all", onKind: () => {} },
   render: (args) => {
     const [kind, setKind] = createSignal(args.kind),
-      [played, setPlayed] = createSignal("");
+      [played, setPlayed] = createSignal(""),
+      [grouped, setGrouped] = createSignal(false);
     const visible = () =>
       items.filter(
         (item) =>
@@ -46,9 +46,14 @@ const meta = {
           onKind={setKind}
           count={visible().length}
         />
+        <button type="button" aria-pressed={grouped()} onClick={() => setGrouped(!grouped())}>
+          Sections séparées par type
+        </button>
         <PersonalResults
           mode="favourites"
           kind={kind()}
+          grouped={grouped()}
+          sort="alphabetical"
           artists={visible().filter((item) => item.kind === "artist")}
           albums={visible().filter((item) => item.kind === "album")}
           tracks={visible().filter((item) => item.kind === "track")}
@@ -82,11 +87,13 @@ type Story = StoryObj<typeof meta>;
 export const AllKinds: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    expect(c.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
-      "Artistes",
-      "Albums",
-      "Titres",
-    ]);
+    expect(c.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
+    expect(canvasElement.querySelectorAll(".album-grid")).toHaveLength(1);
+    const labels = [...canvasElement.querySelectorAll(".personal-entity-kind")];
+    expect(labels.map((label) => label.textContent)).toEqual(["Album", "Artiste", "Titre"]);
+    const accent = getComputedStyle(labels[0]!).color;
+    expect(labels.every((label) => getComputedStyle(label).color === accent)).toBe(true);
+    expect(accent).not.toBe(getComputedStyle(canvasElement.querySelector(".album-year")!).color);
     expect(canvasElement.querySelector(".result-count")!).toHaveTextContent("3 résultat(s)");
     expect(canvasElement.querySelector(".rating-summary")).toBeNull();
     expect(c.queryByText("Note minimale")).not.toBeInTheDocument();
@@ -110,13 +117,28 @@ export const AllKinds: Story = {
     await userEvent.click(c.getByRole("button", { name: "Lire Titre favori" }));
     expect(c.getByLabelText("Lecture demandée")).toHaveTextContent("track:one");
     await choose("Tout");
+    expect(c.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
+    const group = c.getByRole("button", { name: "Sections séparées par type" });
+    await userEvent.click(group);
     expect(c.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
       "Artistes",
       "Albums",
       "Titres",
     ]);
+    await userEvent.click(group);
+    expect(c.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
     canvasElement.dataset.favouritesChecked = "passed";
   },
+};
+export const AllKindsNarrow: Story = {
+  ...AllKinds,
+  decorators: [
+    (Story) => (
+      <section style={{ width: "360px", "max-width": "100%" }}>
+        <Story />
+      </section>
+    ),
+  ],
 };
 export const EndSpacing: Story = {
   decorators: [
@@ -243,47 +265,46 @@ export const CollectionFilter: Story = {
               title={album.title}
               rating={null}
               onRating={() => {}}
-              onRemove={() => {}}
+              onFavourite={() => {}}
             />
           )}
-          collectionResults={
-            kind() === "collections" || (kind() === "all" && collections().length) ? (
-              <FavouriteCollectionResults
-                rows={collections()}
-                heading={kind() === "all"}
-                supported
-                artwork={() => undefined}
-                onOpen={setOpened}
-                coverActions={(row) => (
-                  <CollectionCoverActionsView
-                    row={{ ...row, listen_later: later() }}
-                    reference={row.id}
-                    canPlay
-                    canMark
-                    onPlay={async () => {
-                      setRequest(`play-${row.id}`);
-                    }}
-                    onFavourite={async () => {
-                      setCollections([]);
-                    }}
-                    onListenLater={async () => {
-                      setLater(!later());
-                    }}
-                    append={(className) => (
-                      <QueueAppendView
-                        reference={row.id}
-                        title={row.name}
-                        class={className}
-                        onAppend={async () => {
-                          setRequest(`append-${row.id}`);
-                          return 1;
-                        }}
-                      />
-                    )}
-                  />
-                )}
-              />
-            ) : undefined
+          collections={
+            kind() === "collections" || (kind() === "all" && collections().length)
+              ? {
+                  rows: collections(),
+                  supported: true,
+                  artwork: () => undefined,
+                  onOpen: setOpened,
+                  coverActions: (row) => (
+                    <CollectionCoverActionsView
+                      row={{ ...row, listen_later: later() }}
+                      reference={row.id}
+                      canPlay
+                      canMark
+                      onPlay={async () => {
+                        setRequest(`play-${row.id}`);
+                      }}
+                      onFavourite={async () => {
+                        setCollections([]);
+                      }}
+                      onListenLater={async () => {
+                        setLater(!later());
+                      }}
+                      append={(className) => (
+                        <QueueAppendView
+                          reference={row.id}
+                          title={row.name}
+                          class={className}
+                          onAppend={async () => {
+                            setRequest(`append-${row.id}`);
+                            return 1;
+                          }}
+                        />
+                      )}
+                    />
+                  ),
+                }
+              : undefined
           }
         />
         <output aria-label="Collection ouverte">{opened()}</output>
@@ -299,8 +320,16 @@ export const CollectionFilter: Story = {
       await userEvent.click(canvas.getByRole("combobox", { name: "Type de favori" }));
       await userEvent.click(within(document.body).getByRole("option", { name: value }));
     };
-    expect(canvas.getByRole("heading", { name: "Collections" })).toBeVisible();
+    expect(canvas.queryByRole("heading", { name: "Collections" })).toBeNull();
     expect(collection()).toBeVisible();
+    expect(collection().closest(".album-grid")).toBe(
+      canvas.getByRole("link", { name: /^Album favori/ }).closest(".album-grid"),
+    );
+    const kind = canvas.getByText("Collection", { exact: true });
+    expect(kind).toBeVisible();
+    const title = canvas.getByText("Musique du dimanche", { exact: true });
+    expect(kind.getBoundingClientRect().top).toBeGreaterThan(title.getBoundingClientRect().bottom);
+    expect(kind.getBoundingClientRect().left).toBeCloseTo(title.getBoundingClientRect().left);
     const expectSameCoverSize = () => {
       const album = canvas
         .getByRole("img", { name: "Pochette de l’album favori" })
@@ -309,7 +338,8 @@ export const CollectionFilter: Story = {
       expect(album.width).toBeGreaterThan(0);
       expect(mosaic.width).toBeCloseTo(album.width, 1);
       expect(mosaic.height).toBeCloseTo(album.height, 1);
-      expect(mosaic.left).toBeCloseTo(album.left, 1);
+      if (canvasElement.querySelector(".density-compact"))
+        expect(mosaic.left).toBeCloseTo(album.left, 1);
     };
     const actions = () => {
       const cover = within(collection().parentElement!);

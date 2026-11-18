@@ -1,3 +1,5 @@
+import { CATALOGUE_PREFETCH_LIMIT, CATALOGUE_RENDER_SIZE } from "../library/catalogue-window";
+import { CatalogueTail } from "../components/CatalogueTail";
 import { createKeyedRows } from "../library/keyed-rows";
 import { createCatalogueFacets } from "../library/catalogue-facets";
 import { Pagination } from "../components/Pagination";
@@ -9,14 +11,20 @@ import {
 } from "../library/demand-catalogue";
 import { referenceSource, type SourceId } from "../library/sources";
 import { annotateAlbum } from "../library/album-annotation";
-import { scrollToAlbum, visibleCatalogueRow } from "../library/alphabet";
+import { alignedCatalogueRow, scrollToAlbum, visibleCatalogueRow } from "../library/alphabet";
+import { navigationViewport } from "../navigation/scroll-position";
+import type { CatalogueViewportNavigation } from "../navigation/history";
 import { AlphabetRail } from "../components/AlphabetRail";
 import { albumInitial, alphabetVisible, albumAlphabetTitle } from "../library/alphabet";
 import { createToolPreferences } from "../library/tool-preferences";
 import { catalogAlbumsForView } from "../library/filtering";
 import { webEnabled } from "../web/runtime";
-import { composerAlbumOrder, composerAlbumNames } from "../library/composers";
-import { supportsCoverFlow, type CatalogueLayoutChange } from "../navigation/catalog-presentation";
+import { composerAlbumOrder, composerAlbumNames, composerAlbumCredits } from "../library/composers";
+import {
+  continuousAlbumCatalogue,
+  supportsCoverFlow,
+  type CatalogueLayoutChange,
+} from "../navigation/catalog-presentation";
 import { AlbumCount } from "../components/AlbumCount";
 import { ArtistGallery } from "../components/ArtistGallery";
 import type { ArtistView } from "../library/tool-preferences";
@@ -29,15 +37,31 @@ import { EmptyState } from "../components/EmptyState";
 import { locale } from "../i18n";
 import { t, countryName } from "../i18n";
 import { SourceBadge } from "../components/SourceBadge";
-import { batch, createEffect, createMemo, createSignal, onCleanup, For, Show } from "solid-js";
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  untrack,
+  For,
+  Show,
+} from "solid-js";
 import { CountryExplorer } from "../components/CountryExplorer";
+import { AlbumCardView } from "../components/AlbumCardView";
 import { AlbumGrid } from "../components/AlbumGrid";
 import { CoverPlay } from "../components/CoverPlay";
 import { Artwork } from "../components/Artwork";
 import { useLibrary } from "../library/context";
 import { browseArtists, selectCountries } from "../library/selection";
 import { catalogIndex, artistCardSelection } from "../library/index";
-import { filterAlbums, filterArtists, normalizeName, selectedGenres } from "../library/filtering";
+import {
+  compareAlbumTitles,
+  filterAlbums,
+  filterArtists,
+  normalizeName,
+  selectedGenres,
+} from "../library/filtering";
 import type { Album, Filters } from "../library/types";
 import type { TrackHistogram } from "../library/track-page";
 import {
@@ -62,6 +86,7 @@ export interface LibraryPageProps {
   bindCatalogueLayout?: (change: CatalogueLayoutChange) => () => void;
   baseAlbums?: readonly Album[] | undefined;
   label?: string | undefined;
+  navigation?: CatalogueViewportNavigation;
   onDemandCount?: (count: number | undefined) => void;
   onDemandHistogram?: (value: TrackHistogram | undefined) => void;
 }
@@ -89,9 +114,12 @@ export function LibraryPage(props: LibraryPageProps) {
     );
   };
   const principals = createMemo(() => browseArtists(library.artists(), library.albums()));
-  const continuousAlbums = () => props.section === "albums" && props.baseAlbums === undefined;
+  const continuousAlbums = () =>
+    props.baseAlbums === undefined && continuousAlbumCatalogue(props.section);
+  const scrollComposers = () => props.section === "composers" && props.baseAlbums === undefined;
   const continuousBrowse = () =>
-    continuousAlbums() || (!!props.coverFlow && supportsCoverFlow(props.section));
+    continuousAlbums() ||
+    (!scrollComposers() && !!props.coverFlow && supportsCoverFlow(props.section));
   const librarySize = () => {
     const artists = props.section === "artists";
     const cached = (artists ? principals() : baseAlbums()).filter(
@@ -106,15 +134,17 @@ export function LibraryPage(props: LibraryPageProps) {
       )
     );
   };
-  const railThreshold = () =>
+  const railThreshold = createMemo(() =>
     props.section === "artists"
       ? tools.value().artistAlphabetThreshold
-      : tools.value().albumAlphabetThreshold;
+      : tools.value().albumAlphabetThreshold,
+  );
   const railEligible = () =>
     props.baseAlbums === undefined &&
-    alphabetVisible(librarySize(), railThreshold(), !!props.coverFlow, props.section);
-  const [displayed, setDisplayed] = createSignal(150);
-  const displayedAlbums = () => (continuousAlbums() ? albums().slice(0, displayed()) : albums());
+    alphabetVisible(librarySize(), railThreshold(), false, props.section);
+  const renderInBatches = () => continuousAlbums() || scrollComposers();
+  const [displayed, setDisplayed] = createSignal(CATALOGUE_RENDER_SIZE);
+  const displayedAlbums = () => (renderInBatches() ? albums().slice(0, displayed()) : albums());
   const [albumTail, setAlbumTail] = createSignal<HTMLDivElement>();
   createEffect(() => {
     const tail = albumTail();
@@ -122,9 +152,9 @@ export function LibraryPage(props: LibraryPageProps) {
     if (!tail || typeof IntersectionObserver !== "function") return;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry?.isIntersecting) setDisplayed((limit) => limit + 150);
+        if (entry?.isIntersecting) setDisplayed((limit) => limit + CATALOGUE_RENDER_SIZE);
       },
-      { rootMargin: "320px" },
+      { root: tail.closest("[data-navigation-scroll], main"), rootMargin: "320px" },
     );
     observer.observe(tail);
     onCleanup(() => observer.disconnect());
@@ -146,6 +176,7 @@ export function LibraryPage(props: LibraryPageProps) {
                 : {}),
             },
             alphabet: !continuousBrowse() && railEligible(),
+            scroll: scrollComposers(),
             ...(props.section === "composers" && props.filters.composers
               ? { composers: props.filters.composers }
               : {}),
@@ -153,6 +184,7 @@ export function LibraryPage(props: LibraryPageProps) {
         : false,
     continuousBrowse,
     showHistogram,
+    props.navigation?.retainedCatalogue,
   );
   const deferredArtists = createDemandCatalogue(
     "artists",
@@ -174,6 +206,7 @@ export function LibraryPage(props: LibraryPageProps) {
         : false,
     false,
     showHistogram,
+    props.navigation?.retainedCatalogue,
   );
   const deferred = () => (artistCatalog(props.section) ? deferredArtists : deferredAlbums);
   onCleanup(() => {
@@ -301,7 +334,9 @@ export function LibraryPage(props: LibraryPageProps) {
     }
     return props.section === "composers"
       ? composerAlbumOrder(matched, library.artists(), props.filters.composers, props.reverse)
-      : [...matched].sort((a, b) => compare(a.title, b.title));
+      : [...matched].sort(
+          (a, b) => compareAlbumTitles(a.title, b.title, locale()) * (props.reverse ? -1 : 1),
+        );
   });
   const composerNames = createMemo(() =>
     props.section === "composers"
@@ -310,6 +345,11 @@ export function LibraryPage(props: LibraryPageProps) {
           library.artists(),
           props.filters.composers,
         )
+      : undefined,
+  );
+  const composerCredits = createMemo(() =>
+    props.section === "composers" && !props.coverFlow
+      ? composerAlbumCredits(albums(), library.artists(), props.filters.composers)
       : undefined,
   );
   const artistView = () => artistCatalog(props.section);
@@ -323,8 +363,8 @@ export function LibraryPage(props: LibraryPageProps) {
   });
   let results: HTMLDivElement | undefined;
   const hasAlphabet = () => {
-    if (!railEligible()) return false;
-    if (continuousAlbums()) return true;
+    if (props.coverFlow || !railEligible()) return false;
+    if (props.section === "albums" && continuousAlbums()) return true;
     const catalogue = deferred();
     const page = catalogue.current() ?? catalogue.pageDuringJump();
     const rows = props.section === "artists" ? artists() : albums();
@@ -341,10 +381,8 @@ export function LibraryPage(props: LibraryPageProps) {
       (row) => rowReference(row) === reference,
     );
   const browseInitial = (reference: string) =>
-    !continuousAlbums()
-      ? (artistView() ? deferredArtists.current() : displayedAlbumPage())?.browse.get(reference)
-          ?.initial
-      : undefined;
+    (artistView() ? deferredArtists.current() : displayedAlbumPage())?.browse.get(reference)
+      ?.initial;
   const alphabetTitle = (album: Album) => albumAlphabetTitle(props.section, album, composerNames());
   const alphabetInitials = createMemo(
     () =>
@@ -365,7 +403,12 @@ export function LibraryPage(props: LibraryPageProps) {
   ];
   const [requested, request] = createSignal<{
     target: NonNullable<ReturnType<ReturnType<typeof deferred>["jumpToLetter"]>>;
+    key: string | undefined;
   }>();
+  const activeRequest = () => {
+    const value = requested();
+    return value?.key === deferred().position()?.key ? value : undefined;
+  };
   const [layoutLanding, setLayoutLanding] = createSignal<{
     reference: string;
     filters: Filters;
@@ -378,23 +421,11 @@ export function LibraryPage(props: LibraryPageProps) {
         const reference = props.coverFlow
           ? props.coverPosition.current()
           : (row && rowReference(row)) || layoutLanding()?.reference;
-        const page = props.coverFlow && !continuousAlbums() ? displayedAlbumPage() : undefined;
-        // The selected source's local ordinal identifies its page even in a merged catalogue.
-        const source = reference && referenceSource(reference);
-        const at =
-          reference && page
-            ? page.items
-                .filter((item) => referenceSource(item.reference) === source)
-                .findIndex((item) => item.reference === reference)
-            : -1;
-
         batch(() => {
           if (reference && next === "cover-flow")
             props.coverPosition.select(reference, props.reverse);
           request(undefined);
           apply();
-          if (at >= 0 && !props.coverFlow)
-            deferredAlbums.setOffset(Math.floor(at / CATALOGUE_PAGE_SIZE) * CATALOGUE_PAGE_SIZE);
           setLayoutLanding(
             reference ? { reference, filters: props.filters, reverse: props.reverse } : undefined,
           );
@@ -416,10 +447,13 @@ export function LibraryPage(props: LibraryPageProps) {
       return;
     }
     if (at < 0) {
-      if (!deferred().loading()) setLayoutLanding(undefined);
+      if (deferred().pending()) return;
+      if (scrollComposers() && deferredAlbums.current()?.more && !deferredAlbums.error())
+        untrack(deferredAlbums.appendScroll);
+      else setLayoutLanding(undefined);
       return;
     }
-    if (continuousAlbums()) setDisplayed((limit) => Math.max(limit, at + 1));
+    if (renderInBatches()) setDisplayed((limit) => Math.max(limit, at + 1));
 
     const frame = requestAnimationFrame(() => {
       const node = rowFor(target.reference);
@@ -431,23 +465,89 @@ export function LibraryPage(props: LibraryPageProps) {
   const jumpIndexed = (letter: string) => {
     const target = deferred().jumpToLetter(letter);
     if (!target) return false;
-    request({ target });
+    request({ target, key: deferred().position()?.key });
     return true;
   };
   const landing = createMemo(() => {
-    const pending = requested(),
+    const pending = activeRequest(),
       page = deferred().current();
     if (!pending || pending.target !== page?.alphabetTarget) return;
     const refs = new Set(page.landing);
     const row = (artistView() ? artists() : albums()).find((row) => refs.has(row.reference));
     return row ? { reference: row.reference, letter: pending.target.letter } : undefined;
   });
+  createEffect(() => {
+    const target = landing();
+    if (scrollComposers() && target && !props.coverFlow) {
+      const at = albums().findIndex((row) => row.reference === target.reference);
+      setDisplayed((limit) => Math.max(limit, at + 1));
+    }
+    const needsTarget = activeRequest() && !target;
+    if (
+      scrollComposers() &&
+      (props.coverFlow || needsTarget) &&
+      deferredAlbums.current()?.more &&
+      !deferredAlbums.pending() &&
+      !deferredAlbums.error()
+    )
+      untrack(deferredAlbums.appendScroll);
+  });
+  if (props.navigation && props.baseAlbums === undefined) {
+    const viewportPosition = () =>
+      deferred().position() ?? {
+        key: JSON.stringify([
+          props.section,
+          props.reverse,
+          props.coverFlow,
+          props.artistView,
+          props.filters,
+        ]),
+        offset: 0,
+      };
+    onCleanup(
+      props.navigation.bindCatalogueViewport({
+        capture: () => {
+          const position = viewportPosition();
+          const shell = results?.closest<HTMLElement>("main");
+          const viewport = navigationViewport(shell ?? null);
+          const row =
+            results && shell && viewport
+              ? alignedCatalogueRow(results, shell, viewport, rowSelector())
+              : undefined;
+          const target = activeRequest()?.target;
+          if (target && !landing() && (deferred().pending() || deferred().current()?.more))
+            return { ...position, letter: target.letter, alignLetter: true };
+          return row ? { ...position, reference: rowReference(row) } : position;
+        },
+        align: (saved) => {
+          if (saved.key !== viewportPosition().key) return;
+          const page = deferred().current();
+          const reference = saved.reference ?? page?.landing[0];
+          const row = reference ? rowFor(reference) : undefined;
+          if (row) {
+            scrollToAlbum(row);
+            return true;
+          }
+          if (
+            scrollComposers() &&
+            !deferredAlbums.pending() &&
+            page?.more &&
+            !deferredAlbums.error()
+          )
+            deferredAlbums.appendScroll();
+          return deferred().error() || (page && !deferred().pending() && !page.more)
+            ? undefined
+            : false;
+        },
+      }),
+    );
+  }
   const jump = (letter: string) => {
     if (jumpIndexed(letter)) return false;
     const ordered = artistView() ? artists() : albums();
     const at = ordered.findIndex((row) => alphabetInitials().get(row.reference) === letter);
     if (at < 0) return false;
-    if (continuousAlbums()) setDisplayed((limit) => Math.max(limit, at + 1));
+    if (renderInBatches()) setDisplayed((limit) => Math.max(limit, at + 1));
     const node = rowFor(ordered[at]!.reference);
     if (node) scrollToAlbum(node);
     return !!node;
@@ -567,14 +667,15 @@ export function LibraryPage(props: LibraryPageProps) {
                         albums={
                           typeof IntersectionObserver === "function" ? displayedAlbums() : albums()
                         }
-                        compact={props.compact}
+                        withFavourite
+                        composerCredit={(album) => composerCredits()?.get(album.reference)}
                         visibleArtwork={deferredAlbums.active() || props.baseAlbums !== undefined}
                         unplayed={unplayed}
                         coverSize={props.coverSize}
                         reverse={props.reverse}
                         emptyIcon={sectionIcon(props.section)}
                       />
-                      <Show when={continuousAlbums() && displayed() < albums().length}>
+                      <Show when={renderInBatches() && displayed() < albums().length}>
                         <div
                           ref={(node) => {
                             setAlbumTail(node);
@@ -589,10 +690,14 @@ export function LibraryPage(props: LibraryPageProps) {
                 >
                   <CoverFlow
                     albums={albums()}
+                    withFavourite
                     visibleArtwork={deferredAlbums.active() || props.baseAlbums !== undefined}
                     unplayed={unplayed}
                     position={props.coverPosition}
-                    complete={!continuousBrowse() || !deferredAlbums.loading()}
+                    complete={
+                      !deferredAlbums.loading() &&
+                      (!scrollComposers() || !deferredAlbums.current()?.more)
+                    }
                     reverse={props.reverse}
                     alphabetTitle={alphabetTitle}
                     alphabetInitial={browseInitial}
@@ -613,7 +718,7 @@ export function LibraryPage(props: LibraryPageProps) {
               <Show
                 when={props.section === "artists"}
                 fallback={
-                  <ul class="artist-grid">
+                  <div class="album-grid">
                     <For each={artistRows.keys()}>
                       {(reference) => {
                         const artist = artistRows.row(reference);
@@ -628,95 +733,85 @@ export function LibraryPage(props: LibraryPageProps) {
                           return cover ? library.image(cover, "cover") : undefined;
                         };
                         return (
-                          <li>
-                            <div class="artist-card" data-artist-reference={reference}>
-                              <div class="artist-cover">
-                                <a
-                                  class="artist-cover-link"
-                                  href={`#/artist/${encodeURIComponent(reference)}`}
-                                >
+                          <AlbumCardView
+                            href={`#/artist/${encodeURIComponent(reference)}`}
+                            artistReference={reference}
+                            title={artist().name}
+                            year=""
+                            source={<SourceBadge reference={reference} />}
+                            metadata={
+                              <>
+                                <small>
+                                  {[
+                                    artist().genre,
+                                    countryName(artist().countryCode, artist().country),
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </small>
+                                <small>
+                                  <AlbumCount
+                                    value={
+                                      deferredArtists.active() && !cachedOnly(reference)
+                                        ? (artist().releaseRefs?.length ?? 0)
+                                        : releases().length
+                                    }
+                                  />
+                                </small>
+                              </>
+                            }
+                            artwork={
+                              <Show
+                                when={library.image(reference, "portrait")}
+                                fallback={
                                   <Show
-                                    when={library.image(reference, "portrait")}
+                                    when={selection().cover}
                                     fallback={
                                       <Show
-                                        when={selection().cover}
+                                        when={coverImage()}
                                         fallback={
-                                          <Show
-                                            when={coverImage()}
-                                            fallback={
-                                              <div
-                                                class="artwork missing-art"
-                                                aria-label={t("Pas de pochette disponible")}
-                                              >
-                                                ♪
-                                              </div>
-                                            }
+                                          <div
+                                            class="artwork missing-art"
+                                            aria-label={t("Pas de pochette disponible")}
                                           >
-                                            {(url) => (
-                                              <div class="artwork real-art">
-                                                <img
-                                                  src={url()}
-                                                  alt={t("Pochette : {0}", artist().name)}
-                                                />
-                                              </div>
-                                            )}
-                                          </Show>
+                                            ♪
+                                          </div>
                                         }
                                       >
-                                        {(album) => <Artwork album={album()} />}
+                                        {(url) => (
+                                          <div class="artwork real-art">
+                                            <img
+                                              src={url()}
+                                              alt={t("Pochette : {0}", artist().name)}
+                                            />
+                                          </div>
+                                        )}
                                       </Show>
                                     }
                                   >
-                                    {(url) => (
-                                      <div class="artwork real-art">
-                                        <img
-                                          src={url()}
-                                          alt={t("Portrait de {0}", artist().name)}
-                                        />
-                                      </div>
-                                    )}
+                                    {(album) => <Artwork album={album()} />}
                                   </Show>
-                                </a>
-                                <CoverPlay
-                                  reference={selection().reference}
-                                  title={selection().title}
-                                />
-                              </div>
-                              <a
-                                class="artist-card-link"
-                                href={`#/artist/${encodeURIComponent(reference)}`}
+                                }
                               >
-                                <div>
-                                  <h2>
-                                    {artist().name} <SourceBadge reference={reference} />
-                                  </h2>
-                                  <p>
-                                    {artist().genre} ·{" "}
-                                    {countryName(artist().countryCode, artist().country)}
-                                  </p>
-                                  <small>
-                                    <AlbumCount
-                                      value={
-                                        deferredArtists.active() && !cachedOnly(reference)
-                                          ? (artist().releaseRefs?.length ?? 0)
-                                          : releases().length
-                                      }
-                                    />
-                                  </small>
-                                </div>
-                              </a>
+                                {(url) => (
+                                  <div class="artwork real-art">
+                                    <img src={url()} alt={t("Portrait de {0}", artist().name)} />
+                                  </div>
+                                )}
+                              </Show>
+                            }
+                            actions={
                               <CoverPlay
-                                class="artist-list-play"
-                                append
                                 reference={selection().reference}
                                 title={selection().title}
+                                withFavourite
                               />
-                            </div>
-                          </li>
+                            }
+                          />
                         );
                       }}
                     </For>
-                  </ul>
+                  </div>
                 }
               >
                 <ArtistGallery artists={artists()} view={props.artistView} />
@@ -730,7 +825,24 @@ export function LibraryPage(props: LibraryPageProps) {
           </Show>
           <Show
             when={
+              scrollComposers() &&
+              (deferredAlbums.error() || (!props.coverFlow && deferredAlbums.current()?.more))
+            }
+          >
+            <CatalogueTail
+              busy={deferredAlbums.pending()}
+              prefetch={
+                (deferredAlbums.current()?.resultCount ?? Infinity) <= CATALOGUE_PREFETCH_LIMIT
+              }
+              error={deferredAlbums.error()}
+              onMore={deferredAlbums.appendScroll}
+              onRetry={deferredAlbums.retryScroll}
+            />
+          </Show>
+          <Show
+            when={
               !continuousBrowse() &&
+              !scrollComposers() &&
               deferred().active() &&
               (deferred().offset() || deferred().current()?.more)
             }

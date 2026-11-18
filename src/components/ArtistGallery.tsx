@@ -1,3 +1,4 @@
+import { PersonalCoverAnnotation } from "./PersonalCoverAnnotation";
 import { ListenLaterButton } from "./ListenLaterButton";
 import { createVisibleCardReads } from "../library/visible-card-reads";
 import { referenceSource, type SourceId } from "../library/sources";
@@ -238,7 +239,22 @@ export function ArtistGallery(props: { artists: readonly Artist[]; view: ArtistV
                   image={image()}
                   logo={library.image(reference, "logo")}
                   badge={<SourceBadge reference={reference} />}
-                  bookmark={<ListenLaterButton reference={reference} title={artist().name} />}
+                  bookmark={
+                    <Show when={props.view === "discography"}>
+                      <ListenLaterButton reference={reference} title={artist().name} />
+                    </Show>
+                  }
+                  pictureActions={
+                    <Show when={props.view === "editorial"}>
+                      <CoverPlay reference={reference} title={artist().name} />
+                      <PersonalCoverAnnotation
+                        mode="favourites"
+                        reference={reference}
+                        title={artist().name}
+                        favourite={false}
+                      />
+                    </Show>
+                  }
                   play={
                     <CoverPlay
                       bookmark={false}

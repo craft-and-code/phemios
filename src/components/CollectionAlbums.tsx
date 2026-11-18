@@ -4,11 +4,16 @@ import { collectionSummary, readCollectionRadios } from "../library/collection-c
 import { requestAede } from "../platform/desktop";
 import { LibraryPickerRow } from "./LibraryPickerRow";
 import { StationLogo } from "./StationLogo";
+import { Icon } from "./Icon";
+import { Feedback } from "./Feedback";
+import { createAccountRadioFavourites, radioFavouriteOwner } from "../radio/account-favourites";
 import { loadRadioLogo } from "../radio/logo-provider";
 import { ActionButton } from "./ActionButton";
 import { QueueAppendView } from "./QueueAppendView";
 import { t } from "../i18n";
 import { AlbumGrid } from "./AlbumGrid";
+import { LibraryCoverSize } from "./LibraryCoverSize";
+import { createToolPreferences } from "../library/tool-preferences";
 import { CoverFlow } from "./CoverFlow";
 import { createMemo } from "solid-js";
 import { filterAlbums } from "../library/filtering";
@@ -26,6 +31,8 @@ export function CollectionAlbums(props: {
   query?: string | undefined;
 }) {
   const library = useLibrary();
+  const preferences = createToolPreferences();
+  const coverSize = () => preferences.coverSize("collections");
   const { collectionDisplay } = useViewSession();
   const transientDisplay = createCollectionDisplay(props.compact);
   const display = createMemo(() => {
@@ -90,6 +97,14 @@ export function CollectionAlbums(props: {
       );
     },
   );
+  const radioFavourites = createAccountRadioFavourites(
+    () =>
+      radioRead.current()?.length
+        ? radioFavouriteOwner(library.source(), library.session())
+        : undefined,
+    (owner, method, body) =>
+      requestAede("/api/me/v1/preferences", {}, method, body ?? null, owner.source, owner.session),
+  );
   const filtered = createMemo(() => {
     const albums = read.current();
     return albums
@@ -110,6 +125,7 @@ export function CollectionAlbums(props: {
             <Show when={radioRead.current()?.length}>
               <section class="collection-radios">
                 <h2>{t("Radios")}</h2>
+                <Feedback error message={radioFavourites.error()} />
                 <For each={radioRead.current()}>
                   {(station) => (
                     <LibraryPickerRow
@@ -124,6 +140,24 @@ export function CollectionAlbums(props: {
                       }
                       action={
                         <div class="settings-actions">
+                          <button
+                            type="button"
+                            class="icon-button quiet radio-favourite"
+                            aria-label={
+                              radioFavourites.has(station.uuid)
+                                ? t("Retirer {0} des radios favorites", station.name)
+                                : t("Ajouter {0} aux radios favorites", station.name)
+                            }
+                            aria-pressed={radioFavourites.has(station.uuid)}
+                            disabled={
+                              !radioFavourites.available() ||
+                              radioFavourites.busy() ||
+                              library.session()?.account.role === "auditor"
+                            }
+                            onClick={() => void radioFavourites.toggle(station)}
+                          >
+                            <Icon name="heart" />
+                          </button>
                           <ActionButton
                             icon="play"
                             type="button"
@@ -151,9 +185,24 @@ export function CollectionAlbums(props: {
           albums={filtered()}
           loading={read.loading() || radioRead.loading()}
           error={read.error() || radioRead.error()}
-          grid={(albums, compact) => <AlbumGrid albums={albums} compact={compact} visibleArtwork />}
+          sizing={
+            <LibraryCoverSize
+              preferences={preferences}
+              section={"collections"}
+              disabled={state.presentation() === "cover-flow"}
+            />
+          }
+          grid={(albums) => (
+            <AlbumGrid albums={albums} coverSize={coverSize()} withFavourite visibleArtwork />
+          )}
           flow={(albums, position, reverse) => (
-            <CoverFlow albums={albums} position={position} reverse={reverse} visibleArtwork />
+            <CoverFlow
+              albums={albums}
+              position={position}
+              reverse={reverse}
+              withFavourite
+              visibleArtwork
+            />
           )}
           display={state}
           onBack={() => props.onBack?.()}

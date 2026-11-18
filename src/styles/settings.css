@@ -67,6 +67,25 @@
   align-items: center;
   gap: 8px;
 }
+.cover-size-settings {
+  max-inline-size: 650px;
+  min-inline-size: 0;
+  margin: 16px 0;
+  padding: 0;
+  border: 0;
+}
+.cover-size-settings > legend {
+  font-weight: 600;
+  padding: 0;
+}
+.cover-size-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(52%, 200px));
+  align-items: center;
+  gap: var(--control-gap);
+  padding-block: 6px;
+}
+
 .settings-card pre {
   max-height: 250px;
   overflow: auto;

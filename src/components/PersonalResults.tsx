@@ -1,5 +1,14 @@
-import { For, Show, type JSX } from "solid-js";
-import { PersonalItemGrid } from "./PersonalItemGrid";
+import { createMemo, For, Show, type JSX } from "solid-js";
+import { PersonalItemCard, PersonalItemGrid } from "./PersonalItemGrid";
+import {
+  FavouriteCollectionCard,
+  FavouriteCollectionFeedback,
+  FavouriteCollectionResults,
+  type FavouriteCollectionCards,
+} from "./FavouriteCollectionResults";
+import type { FavouriteCollection } from "../library/collection-card-actions";
+import { createKeyedRows } from "../library/keyed-rows";
+import { sortedPersonalRows, type PersonalSortMode } from "../library/personal-sort";
 import { RatingSummary } from "./RatingSummary";
 import { PageLoader } from "./PageLoader";
 import { EmptyState } from "./EmptyState";
@@ -22,7 +31,10 @@ export interface PersonalResultsProps {
   artwork: (item: PersonalItem) => JSX.Element;
   actions: (item: PersonalItem) => JSX.Element;
   source?: (item: PersonalItem) => JSX.Element;
-  collectionResults?: JSX.Element;
+  collections?: FavouriteCollectionCards | undefined;
+  grouped?: boolean;
+  sort?: PersonalSortMode;
+  reverse?: boolean;
   children?: JSX.Element;
 }
 /** Artists, albums, then tracks; unavailable track reads never hide accessible other groups. */
@@ -73,16 +85,19 @@ export function PersonalResults(props: PersonalResultsProps) {
       },
     },
   ];
-  const trackActivity = () => props.tracksPending || !!props.tracksError;
+  const trackActivity = () =>
+    (props.tracksPending || !!props.tracksError) && (favourite() || props.tracks.length === 0);
   const activity = (kind: "albums" | "artists" | "tracks") =>
     kind === "tracks" ? trackActivity() : props.catalogueActivity?.(kind);
   const trackFailure = (kind: PersonalKind) => kind === "tracks" && !!props.tracksError;
   const hasContent = (section: (typeof sections)[number]) =>
-    (!activity(section.kind) && section.items.length > 0) || trackFailure(section.kind);
+    (section.items.length > 0 &&
+      (!activity(section.kind) || (mixed() && section.kind === "tracks"))) ||
+    trackFailure(section.kind);
   const waiting = () =>
     (props.cataloguePending ||
       ((props.kind === "all" || props.kind === "tracks") && props.tracksPending)) &&
-    !props.collectionResults &&
+    !props.collections &&
     !sections.some(
       (section) => (props.kind === "all" || props.kind === section.kind) && hasContent(section),
     );
@@ -91,12 +106,57 @@ export function PersonalResults(props: PersonalResultsProps) {
       (section) => props.kind === section.kind || (props.kind === "all" && hasContent(section)),
     );
 
+  const mixed = () => props.kind === "all" && !props.grouped;
+  const rating = () =>
+    favourite()
+      ? undefined
+      : (item: PersonalItem) => <RatingSummary kind={item.kind} value={item.rating} />;
+  const trackError = () => (
+    <Show when={props.tracksError}>
+      <Feedback error message={props.tracksError} durationMs={0} />
+      <Button onClick={props.onRetry}>{t("Réessayer")}</Button>
+    </Show>
+  );
+  type MixedItem =
+    | PersonalItem
+    | {
+        kind: "collection";
+        reference: string;
+        title: string;
+        createdAt: number;
+        collection: FavouriteCollection;
+      };
+  const rows = createKeyedRows<MixedItem>(
+    () =>
+      mixed()
+        ? sortedPersonalRows<MixedItem>(
+            [
+              ...sections.flatMap((section) =>
+                section.kind === "tracks" || !activity(section.kind) ? section.items : [],
+              ),
+              ...(props.collections?.rows ?? []).map((collection) => ({
+                kind: "collection" as const,
+                reference: collection.id,
+                title: collection.name,
+                createdAt: collection.createdAt,
+                collection,
+              })),
+            ],
+            props.sort ?? "added",
+            !!props.reverse,
+            (row) => row.title,
+            (row) => row.createdAt,
+          )
+        : [],
+    (row) => row.reference,
+  );
+
   return (
     <Show when={!waiting()} fallback={<PageLoader />}>
       <Show
         when={
           props.kind !== "all" ||
-          !!props.collectionResults ||
+          !!props.collections ||
           sections.some((section) => section.items.length || activity(section.kind))
         }
         fallback={
@@ -107,41 +167,87 @@ export function PersonalResults(props: PersonalResultsProps) {
           </EmptyState>
         }
       >
-        <For each={visibleSections()}>
-          {(section) => (
-            <section class="rated-section" aria-label={section.title}>
-              <Show when={props.kind === "all"}>
-                <h2>{section.title}</h2>
+        <Show
+          when={mixed()}
+          fallback={
+            <>
+              <For each={visibleSections()}>
+                {(section) => (
+                  <section class="rated-section" aria-label={section.title}>
+                    <Show when={props.kind === "all"}>
+                      <h2>{section.title}</h2>
+                    </Show>
+                    <Show when={section.kind === "tracks"}>{trackError()}</Show>
+                    <Show when={!activity(section.kind)}>
+                      <Show
+                        when={section.items.length}
+                        fallback={
+                          <EmptyState icon={favourite() ? "heart" : "star"}>
+                            {section.empty}
+                          </EmptyState>
+                        }
+                      >
+                        <PersonalItemGrid
+                          items={section.items}
+                          summary={rating()}
+                          artwork={props.artwork}
+                          actions={props.actions}
+                          source={props.source}
+                        />
+                      </Show>
+                      <Show when={section.kind === "tracks"}>{props.children}</Show>
+                    </Show>
+                  </section>
+                )}
+              </For>
+              <Show when={props.collections}>
+                {(cards) => (
+                  <FavouriteCollectionResults cards={cards()} heading={props.kind === "all"} />
+                )}
               </Show>
-              <Show when={section.kind === "tracks" && props.tracksError}>
-                <Feedback error message={props.tracksError} durationMs={0} />
-                <Button onClick={props.onRetry}>{t("Réessayer")}</Button>
-              </Show>
-              <Show when={!activity(section.kind)}>
-                <Show
-                  when={section.items.length}
-                  fallback={
-                    <EmptyState icon={favourite() ? "heart" : "star"}>{section.empty}</EmptyState>
-                  }
-                >
-                  <PersonalItemGrid
-                    items={section.items}
-                    summary={
-                      favourite()
-                        ? undefined
-                        : (item) => <RatingSummary kind={item.kind} value={item.rating} />
-                    }
-                    artwork={props.artwork}
-                    actions={props.actions}
-                    source={props.source}
-                  />
-                </Show>
-                <Show when={section.kind === "tracks"}>{props.children}</Show>
-              </Show>
-            </section>
-          )}
-        </For>
-        {props.collectionResults}
+            </>
+          }
+        >
+          <section class="rated-section" aria-label={favourite() ? t("Favoris") : t("Notes")}>
+            <div class="album-grid">
+              <For each={rows.keys()}>
+                {(key) => {
+                  const row = createMemo(rows.row(key));
+                  const collection = createMemo(() => {
+                    const value = row();
+                    return value.kind === "collection" ? value.collection : undefined;
+                  });
+                  return (
+                    <Show
+                      when={collection()}
+                      fallback={
+                        <PersonalItemCard
+                          item={row() as PersonalItem}
+                          artwork={props.artwork}
+                          actions={props.actions}
+                          source={props.source}
+                          summary={rating()}
+                        />
+                      }
+                    >
+                      {(item) => {
+                        const cards = props.collections;
+                        return (
+                          cards && <FavouriteCollectionCard row={item()} cards={cards} showKind />
+                        );
+                      }}
+                    </Show>
+                  );
+                }}
+              </For>
+            </div>
+            <Show when={props.collections}>
+              {(cards) => <FavouriteCollectionFeedback cards={cards()} />}
+            </Show>
+            {trackError()}
+            {props.children}
+          </section>
+        </Show>
       </Show>
     </Show>
   );

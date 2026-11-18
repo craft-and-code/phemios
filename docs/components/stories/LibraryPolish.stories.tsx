@@ -161,6 +161,12 @@ export const RadioCovers: Story = {
       name: /Ajouter .* aux radios favorites/,
     })[0]!;
     expect(getComputedStyle(firstFavourite).opacity).toBe("0");
+    const resting = getComputedStyle(firstFavourite).backgroundColor;
+    const swatch = document.createElement("span");
+    swatch.style.color = "var(--accent)";
+    canvasElement.append(swatch);
+    const accent = getComputedStyle(swatch).color;
+    swatch.remove();
     await userEvent.hover(firstCover);
     firstCover.querySelector<HTMLButtonElement>("button")!.focus();
     expect(getComputedStyle(firstFavourite).opacity).toBe("1");
@@ -168,9 +174,15 @@ export const RadioCovers: Story = {
     const favourite = c.getByRole("button", {
       name: t("Retirer {0} des radios favorites", "Radio Horizons 1"),
     });
-    expect(getComputedStyle(favourite.querySelector("svg")!).fill).not.toBe(
-      getComputedStyle(favourite).backgroundColor,
-    );
+    expect(favourite).toHaveAttribute("aria-pressed", "true");
+    expect(getComputedStyle(favourite).backgroundColor).toBe(resting);
+    expect(getComputedStyle(favourite).borderTopColor).toBe(accent);
+    expect(getComputedStyle(favourite.querySelector(".lucide-heart")!).fill).toBe(accent);
+    await userEvent.tab();
+    favourite.focus();
+    const removal = favourite.querySelector(".lucide-heart-minus")!;
+    expect(getComputedStyle(removal).display).toBe("block");
+    expect(getComputedStyle(removal).fill).toBe("none");
     for (const card of canvasElement.querySelectorAll(".radio-cover-card")) {
       const cover = card.querySelector(".radio-cover")!.getBoundingClientRect();
       expect(Math.abs(cover.width - cover.height)).toBeLessThan(1);
@@ -183,8 +195,12 @@ export const RadioCovers: Story = {
       expect(Math.abs(buttons[0]!.left - cover.left - 8)).toBeLessThan(1);
       expect(Math.abs(cover.right - buttons[1]!.right - 8)).toBeLessThan(1);
       for (const button of card.querySelectorAll(".radio-cover-actions button")) {
+        const visibleGlyphs = [...button.querySelectorAll("svg")].filter(
+          (glyph) => getComputedStyle(glyph).display !== "none",
+        );
+        expect(visibleGlyphs).toHaveLength(1);
         const b = button.getBoundingClientRect(),
-          svg = button.querySelector("svg")!.getBoundingClientRect();
+          svg = visibleGlyphs[0]!.getBoundingClientRect();
         expect(Math.abs(b.left + b.width / 2 - svg.left - svg.width / 2)).toBeLessThan(0.6);
         expect(Math.abs(b.top + b.height / 2 - svg.top - svg.height / 2)).toBeLessThan(0.6);
       }

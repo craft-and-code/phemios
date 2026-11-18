@@ -389,7 +389,7 @@
   flex: 1;
   min-width: 0;
 }
-.radio-favourite[aria-pressed="true"] svg {
+.radio-favourite[aria-pressed="true"] svg:not(.cover-removal-icon) {
   fill: var(--accent);
   stroke: var(--accent);
 }

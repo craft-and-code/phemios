@@ -12,6 +12,7 @@ export function PersonalCoverAnnotation(props: {
   title: string;
   reference: string;
   rating?: number | null | undefined;
+  favourite?: boolean;
 }) {
   const library = useLibrary();
   const [busy, setBusy] = createSignal(false),
@@ -75,10 +76,11 @@ export function PersonalCoverAnnotation(props: {
           ? library.annotations[props.reference]!.rating
           : (props.rating ?? null)
       }
+      favourite={library.annotations[props.reference]?.loved ?? props.favourite ?? true}
       disabled={!writable() || busy()}
       error={error()}
       onRating={(rating) => void save({ rating })}
-      onRemove={() => void save({ loved: false })}
+      onFavourite={(loved) => save({ loved })}
     />
   );
 }

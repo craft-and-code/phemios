@@ -14,6 +14,7 @@ export interface PersonalFiltersProps {
   bounds?:
     | { minimum: number; maximum: number; onRange: (minimum: number, maximum: number) => void }
     | undefined;
+  sizing?: JSX.Element;
   children?: JSX.Element;
 }
 /** The count describes all admitted matches, including offscreen track pages. */
@@ -78,7 +79,9 @@ export function PersonalFilters(props: PersonalFiltersProps) {
           )}
         </Show>
       </div>
-      <SelectionFilterEnd count={props.count}>{props.children}</SelectionFilterEnd>
+      <SelectionFilterEnd count={props.count} sizing={props.sizing}>
+        {props.children}
+      </SelectionFilterEnd>
     </div>
   );
 }

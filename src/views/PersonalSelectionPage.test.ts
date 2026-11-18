@@ -15,13 +15,15 @@ const fixture = vi.hoisted(() => ({
   coverAnnotation: vi.fn(),
   library: vi.fn(),
   selection: vi.fn(),
-  favouriteCollections: vi.fn(),
   collectionRows: vi.fn(),
 }));
 vi.mock("solid-js/web", async (original) => ({
   ...(await original<typeof import("solid-js/web")>()),
   delegateEvents: () => {},
-  template: () => () => ({ classList: { toggle: () => {} } }),
+  template: () => () => ({
+    classList: { toggle: () => {} },
+    style: { setProperty: () => {} },
+  }),
   setAttribute: () => {},
   insert: (_parent: unknown, value: () => unknown) => {
     if (typeof value === "function") createEffect(() => void value());
@@ -37,9 +39,6 @@ vi.mock("../library/personal-selection", () => ({ createPersonalSelection: fixtu
 vi.mock("../library/album-visibility", () => ({ sourceCapabilities: async () => [] }));
 vi.mock("../library/collection-card-actions", () => ({
   readFavouriteCollections: fixture.collectionRows,
-}));
-vi.mock("../components/FavouriteCollectionResults", () => ({
-  FavouriteCollectionResults: fixture.favouriteCollections,
 }));
 vi.mock("../components/PersonalResults", () => ({
   PersonalResults: (props: PersonalResultsProps) => {
@@ -223,7 +222,6 @@ it("adds a favourite collection to navigation history with its source and the cu
   const error = () => "";
   const owner = {};
   const id = "collection-" + "a".repeat(64);
-  fixture.favouriteCollections.mockClear();
   fixture.collectionRows.mockResolvedValue({
     supported: true,
     rows: [{ id, name: "T", createdAt: 1 }],
@@ -257,11 +255,10 @@ it("adds a favourite collection to navigation history with its source and the cu
   });
   try {
     await vi.waitFor(() => {
-      runWithOwner(fixture.viewOwner, () => fixture.view!.collectionResults);
-      expect(fixture.favouriteCollections).toHaveBeenCalled();
+      expect(fixture.view?.collections?.rows[0]?.id).toBe(id);
     });
     setTop(300);
-    fixture.favouriteCollections.mock.calls.at(-1)![0].onOpen(id);
+    fixture.view!.collections!.onOpen(id);
     expect(nav.route()).toMatchObject({ targetCollection: id, targetSource: "server" });
     nav.navigate("#/album/release%3Afixture");
     nav.goBack();

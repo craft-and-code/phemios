@@ -48,6 +48,9 @@ export function RadioStationGallery(props: {
                     onClick={() => props.onFavourite?.(station)}
                   >
                     <Icon name="heart" />
+                    <Show when={props.favourite?.(station)}>
+                      <Icon name="heart-minus" class="cover-removal-icon" />
+                    </Show>
                   </button>
                 </Show>
                 <CoverPlayView

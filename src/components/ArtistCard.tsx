@@ -14,6 +14,7 @@ export function ArtistCard(props: {
   fallback: JSX.Element;
   badge?: JSX.Element;
   bookmark?: JSX.Element;
+  pictureActions?: JSX.Element;
   play: JSX.Element;
   children?: JSX.Element;
 }) {
@@ -32,12 +33,16 @@ export function ArtistCard(props: {
         </a>
       </Show>
       <div class="artist-presentation-identity">
-        <div class="artist-presentation-picture">
+        <div
+          class="artist-presentation-picture"
+          classList={{ "cover-corners": props.view === "editorial" }}
+        >
           <a href={props.href} aria-label={props.name}>
             <Show when={props.image} fallback={props.fallback}>
               {(url) => <img src={url()} alt="" loading="lazy" decoding="async" />}
             </Show>
           </a>
+          {props.pictureActions}
         </div>
         <a class="artist-presentation-name" href={props.href}>
           <h2>

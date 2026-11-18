@@ -115,10 +115,10 @@ export const CompactCatalogue: Story = {
       <main style={{ width: "200px", "max-width": "100%" }}>
         <Story />
         <div class="catalog-tools">
-          <RecentAlbumsFilter active={false} onToggle={() => {}} />
           <CoverSize value={150} disabled={false} onChange={() => {}} />
           <span />
           <CatalogActions
+            leading={<RecentAlbumsFilter active={false} onToggle={() => {}} />}
             reverse={false}
             compact={false}
             onCompact={() => {}}

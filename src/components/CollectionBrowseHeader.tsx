@@ -13,7 +13,7 @@ export function CollectionBrowseHeader(props: {
   onPresentation: (value: "grid" | "list" | "cover-flow") => void;
 }) {
   return (
-    <div class="collection-browse-header">
+    <header class="collection-toolbar collection-browse-header">
       <div class="collection-browse-title">
         <button
           class="icon-button"
@@ -23,7 +23,7 @@ export function CollectionBrowseHeader(props: {
         >
           <Icon name="back" />
         </button>
-        <h2>{props.name}</h2>
+        <h2 title={props.name}>{props.name}</h2>
         <Show when={props.count !== undefined}>
           <span class="muted">{t("{0} résultat(s)", props.count!)}</span>
         </Show>
@@ -37,6 +37,6 @@ export function CollectionBrowseHeader(props: {
         onGrid={() => props.onPresentation("grid")}
         onCoverFlow={() => props.onPresentation("cover-flow")}
       />
-    </div>
+    </header>
   );
 }

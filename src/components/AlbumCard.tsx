@@ -10,10 +10,11 @@ import { AlbumCardView } from "./AlbumCardView";
 /** Separate links and playback avoid nested interactive controls in grid and list layouts. */
 export function AlbumCard(props: {
   album: Album;
-  compact?: boolean | undefined;
+  withFavourite?: boolean | undefined;
   unplayed?: boolean | undefined;
   rating?: number | undefined;
   priority?: boolean | undefined;
+  composerCredit?: string | undefined;
   heading?: JSX.Element;
   details?: JSX.Element;
 }) {
@@ -23,6 +24,7 @@ export function AlbumCard(props: {
       href={href()}
       reference={props.album.reference}
       title={props.album.title}
+      composerCredit={props.composerCredit}
       heading={props.heading}
       details={props.details}
       audioFormat={albumFormatLabel(props.album.audioFormats)}
@@ -42,7 +44,7 @@ export function AlbumCard(props: {
         <CoverPlay
           reference={props.album.reference}
           title={props.album.title}
-          append={props.compact}
+          withFavourite={props.withFavourite}
         />
       }
     />

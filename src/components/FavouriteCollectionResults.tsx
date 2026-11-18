@@ -7,34 +7,70 @@ import { CollectionTitle } from "./CollectionTitle";
 import { EmptyState } from "./EmptyState";
 import { Feedback } from "./Feedback";
 
-/** The same collection mosaics are available in All and in the Collections filter. */
-export function FavouriteCollectionResults(props: {
+/** Artwork and actions are shared between mixed favourites and the Collections filter. */
+export interface FavouriteCollectionCards {
   rows: readonly FavouriteCollection[];
-  heading: boolean;
   supported: boolean;
   error?: string | undefined;
   retry?: (() => void) | undefined;
   artwork: (reference: string) => JSX.Element;
   onOpen: (id: string) => void;
   coverActions: (row: FavouriteCollection) => JSX.Element;
+}
+
+export function FavouriteCollectionCard(props: {
+  row: FavouriteCollection;
+  cards: FavouriteCollectionCards;
+  showKind?: boolean;
+}) {
+  return (
+    <CollectionCardView
+      name={props.row.name}
+      reference={props.row.id}
+      covers={props.row.covers}
+      renderCover={props.cards.artwork}
+      title={
+        <CollectionTitle name={props.row.name}>
+          <Show when={props.showKind}>
+            <small class="card-rating personal-entity-kind">{t("Collection")}</small>
+          </Show>
+        </CollectionTitle>
+      }
+      onOpen={() => props.cards.onOpen(props.row.id)}
+      coverActions={props.cards.coverActions(props.row)}
+    />
+  );
+}
+
+export function FavouriteCollectionFeedback(props: { cards: FavouriteCollectionCards }) {
+  return (
+    <>
+      <Show when={props.cards.error}>
+        {(message) => <Feedback error persistent message={message()} />}
+      </Show>
+      <Show when={props.cards.retry}>
+        {(retry) => <Button onClick={retry()}>{t("Réessayer")}</Button>}
+      </Show>
+    </>
+  );
+}
+
+export function FavouriteCollectionResults(props: {
+  cards: FavouriteCollectionCards;
+  heading: boolean;
 }) {
   return (
     <section class="rated-section" aria-label={t("Collections")}>
       <Show when={props.heading}>
         <h2>{t("Collections")}</h2>
       </Show>
-      <Show when={props.error}>
-        {(message) => <Feedback error persistent message={message()} />}
-      </Show>
-      <Show when={props.retry}>
-        {(retry) => <Button onClick={retry()}>{t("Réessayer")}</Button>}
-      </Show>
+      <FavouriteCollectionFeedback cards={props.cards} />
       <Show
-        when={props.rows.length}
+        when={props.cards.rows.length}
         fallback={
-          !props.error && (
+          !props.cards.error && (
             <EmptyState icon="heart">
-              {props.supported
+              {props.cards.supported
                 ? t("Aucune collection favorite dans cette sélection.")
                 : t("Mettez à jour Aède pour les actions sur les collections.")}
             </EmptyState>
@@ -42,17 +78,8 @@ export function FavouriteCollectionResults(props: {
         }
       >
         <div class="album-grid">
-          <For each={props.rows}>
-            {(row) => (
-              <CollectionCardView
-                name={row.name}
-                covers={row.covers}
-                renderCover={props.artwork}
-                title={<CollectionTitle name={row.name} />}
-                onOpen={() => props.onOpen(row.id)}
-                coverActions={props.coverActions(row)}
-              />
-            )}
+          <For each={props.cards.rows}>
+            {(row) => <FavouriteCollectionCard cards={props.cards} row={row} />}
           </For>
         </div>
       </Show>

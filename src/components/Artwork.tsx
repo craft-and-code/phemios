@@ -20,7 +20,8 @@ export function Artwork(props: {
     if (!props.priority || !root) return;
     if (typeof IntersectionObserver !== "function") return setVisible(true);
     const observer = new IntersectionObserver(([entry]) => setVisible(!!entry?.isIntersecting), {
-      rootMargin: "100px",
+      root: root.closest("[data-navigation-scroll], main"),
+      rootMargin: "320px 0px",
     });
     observer.observe(root);
     onCleanup(() => observer.disconnect());

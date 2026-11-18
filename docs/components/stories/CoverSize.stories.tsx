@@ -1,8 +1,16 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, fireEvent, userEvent, within } from "storybook/test";
 import { CoverSize } from "../../../src/components/CoverSize";
 import { controlledValue } from "../fixtures/controlled";
 import { t } from "../../../src/i18n";
+import { createSignal } from "solid-js";
+import { CoverSizeSettings } from "../../../src/components/CoverSizeSettings";
+import { LibraryCoverSize } from "../../../src/components/LibraryCoverSize";
+import {
+  createCoverSizing,
+  defaultCoverSizes,
+  type CoverSizes,
+} from "../../../src/library/cover-sizing";
 
 const meta = {
   title: "Controls/CoverSize",
@@ -123,4 +131,120 @@ export const RestingIconColor: Story = {
     const reference = canvasElement.querySelector(".icon-button")!;
     expect(getComputedStyle(reset).color).toBe(getComputedStyle(reference).color);
   },
+};
+
+export const SynchronizedPreferences: Story = {
+  render: () => {
+    const [saved, setSaved] = createSignal(defaultCoverSizes);
+    const save = (patch: Partial<CoverSizes>) => setSaved((current) => ({ ...current, ...patch }));
+    const library = createCoverSizing(saved, save);
+    const preferences = createCoverSizing(saved, save);
+    return (
+      <>
+        <section aria-label="Vues de la bibliothèque" class="settings-card">
+          <p>Albums</p>
+          <LibraryCoverSize preferences={library} section="albums" label="Taille dans Albums" />
+          <p>Collections</p>
+          <LibraryCoverSize
+            preferences={library}
+            section="collections"
+            label="Taille dans Collections"
+          />
+        </section>
+        <section id="settings-panel">
+          <div class="settings-card">
+            <h2>Affichage de la bibliothèque</h2>
+            <CoverSizeSettings preferences={preferences} />
+          </div>
+        </section>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const checkbox = canvas.getByRole("checkbox", {
+      name: "Synchroniser la taille des pochettes entre les vues",
+    });
+    const settings = within(canvas.getByRole("group", { name: "Taille des pochettes" }));
+    const slider = (name: string) => settings.getByRole("slider", { name });
+    const albums = canvas.getByRole("slider", { name: "Taille dans Albums" });
+    const collections = canvas.getByRole("slider", { name: "Taille dans Collections" });
+    const change = (control: HTMLElement, value: string) => {
+      fireEvent.input(control, { target: { value } });
+      fireEvent.change(control);
+    };
+
+    expect(checkbox).toBeChecked();
+    expect(settings.getAllByRole("slider")).toHaveLength(1);
+    fireEvent.input(albums, { target: { value: "220" } });
+    expect(collections).toHaveValue("220");
+    expect(slider("Taille générale des pochettes")).toHaveValue("150");
+    fireEvent.change(albums);
+    expect(slider("Taille générale des pochettes")).toHaveValue("220");
+    change(slider("Taille générale des pochettes"), "190");
+    expect(albums).toHaveValue("190");
+    expect(collections).toHaveValue("190");
+
+    checkbox.focus();
+    await userEvent.keyboard(" ");
+    expect(checkbox).not.toBeChecked();
+    expect(checkbox).toHaveFocus();
+    expect(settings.getAllByRole("slider")).toHaveLength(10);
+    for (const label of [
+      "Albums",
+      "Coffrets",
+      "Compilations",
+      "Genres",
+      "Compositeurs",
+      "Favoris",
+      "Notes",
+      "Étiquettes",
+      "Collections",
+    ]) {
+      expect(slider(`Taille des pochettes · ${label}`)).toHaveValue("190");
+    }
+    change(slider("Taille des pochettes · Collections"), "130");
+    expect(collections).toHaveValue("130");
+    expect(albums).toHaveValue("190");
+    change(albums, "250");
+    expect(slider("Taille des pochettes · Albums")).toHaveValue("250");
+    change(slider("Taille par défaut des pochettes"), "170");
+    expect(albums).toHaveValue("250");
+    expect(collections).toHaveValue("130");
+    expect(slider("Taille des pochettes · Étiquettes")).toHaveValue("170");
+
+    await userEvent.click(checkbox);
+    expect(settings.getAllByRole("slider")).toHaveLength(1);
+    expect(albums).toHaveValue("170");
+    expect(collections).toHaveValue("170");
+    await userEvent.click(checkbox);
+    expect(albums).toHaveValue("250");
+    expect(collections).toHaveValue("130");
+    const reset = settings.getByRole("button", {
+      name: "Réinitialiser · Taille des pochettes · Albums",
+    });
+    reset.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(albums).toHaveValue("170");
+
+    for (const row of canvasElement.querySelectorAll(".cover-size-setting")) {
+      const bounds = row.getBoundingClientRect();
+      const caption = row.firstElementChild!.getBoundingClientRect();
+      const control = row.lastElementChild!.getBoundingClientRect();
+      expect(caption.right).toBeLessThanOrEqual(control.left);
+      expect(control.right).toBeLessThanOrEqual(bounds.right + 1);
+    }
+    canvasElement.dataset.coverSyncChecked = "passed";
+  },
+};
+
+export const SynchronizedPreferencesNarrow: Story = {
+  ...SynchronizedPreferences,
+  decorators: [
+    (Story) => (
+      <div style={{ width: "360px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
 };

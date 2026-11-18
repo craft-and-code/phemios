@@ -2,7 +2,7 @@ import { releaseCategoryDetail } from "../library/release-types";
 import { albumDiscLabel } from "../library/album-format";
 import { ScrubRange } from "./ScrubRange";
 import { createCoverMotion, coverWindow } from "../visualizer/cover-motion";
-import { type CoverPosition } from "../visualizer/cover-position";
+import { coverAlphabetScale, type CoverPosition } from "../visualizer/cover-position";
 import { createCoverScrub } from "../visualizer/cover-scrub";
 import { createCoverCatalog } from "../visualizer/cover-catalog";
 import { focusCoverOnMount } from "../visualizer/cover-focus";
@@ -21,6 +21,7 @@ import { t } from "../i18n";
 import type { Album } from "../library/types";
 import { coverOpacity, coverDragTarget } from "../visualizer/cover-flow-policy";
 import { EmptyState } from "./EmptyState";
+import { PageLoader } from "./PageLoader";
 import { albumInitial, alphabetLetters } from "../library/alphabet";
 /** A bounded perspective window follows an interruptible fractional viewport, independent of catalog size. */
 export interface CoverFlowViewProps {
@@ -28,6 +29,8 @@ export interface CoverFlowViewProps {
   position: CoverPosition;
   reverse: boolean;
   complete?: boolean | undefined;
+  /** A non-alphabetical view can keep scrubbing in its displayed order. */
+  scrubByAlbum?: boolean | undefined;
   alphabetTitle?: ((album: Album) => string) | undefined;
   alphabetInitial?: ((reference: string) => string | undefined) | undefined;
   availableLetters?: readonly string[];
@@ -49,7 +52,16 @@ export function CoverFlowView(props: CoverFlowViewProps) {
     selected,
   );
   const { index, positions } = catalog;
-  const album = () => props.albums[index()];
+  const startingOrder = props.reverse;
+  const initialPosition = props.position;
+  const remembered = initialPosition.current(startingOrder);
+  const restoring = () =>
+    !!remembered &&
+    props.position === initialPosition &&
+    props.reverse === startingOrder &&
+    props.complete === false &&
+    !positions().has(remembered);
+  const album = () => (restoring() ? undefined : props.albums[index()]);
   const alphabetName = (row: Album) => props.alphabetTitle?.(row) ?? row.title;
   const letter = (row: Album) =>
     props.alphabetInitial?.(row.reference) ?? albumInitial(alphabetName(row));
@@ -62,11 +74,17 @@ export function CoverFlowView(props: CoverFlowViewProps) {
     return first;
   });
   const currentLetter = () => (album() ? letter(album()!) : undefined);
+  const scale = createMemo(() =>
+    props.scrubByAlbum ? undefined : coverAlphabetScale(props.albums.map(letter)),
+  );
+  const rangeValue = () => scale()?.coordinates[index()] ?? index();
+  let range: HTMLInputElement | undefined;
+  const [rangePointer, setRangePointer] = createSignal<number>();
   const window = createMemo(() =>
     coverWindow(visualIndex(), props.albums.length).map((at) => props.albums[at]!),
   );
   createEffect(
-    on([catalog.order, () => props.complete], () => {
+    on([catalog.order, () => props.complete, () => props.position], () => {
       scrub.cancel();
       setSelected(props.position.restore(props.albums, props.reverse, props.complete));
       motion.reset(index());
@@ -86,7 +104,10 @@ export function CoverFlowView(props: CoverFlowViewProps) {
       props.position.select(next.reference);
     }
   };
-  const scrub = createCoverScrub(choose);
+  const scrub = createCoverScrub((target) => {
+    choose(target);
+    if (range) range.value = String(rangeValue());
+  });
   createEffect(
     on(
       () => props.landing?.(),
@@ -103,9 +124,27 @@ export function CoverFlowView(props: CoverFlowViewProps) {
     cancel: scrub.cancel,
     choose,
   });
-  const finishScrub = () => {
+  function releaseRange() {
+    if (rangePointer() === undefined) return;
+    setRangePointer(undefined);
     scrub.finish();
-  };
+  }
+  function endRangePointer(event: PointerEvent) {
+    if (rangePointer() === event.pointerId) releaseRange();
+  }
+  createEffect(() => {
+    if (rangePointer() === undefined || !range) return;
+    const viewport = range.ownerDocument.defaultView;
+    if (!viewport) return;
+    viewport.addEventListener("pointerup", endRangePointer, true);
+    viewport.addEventListener("pointercancel", endRangePointer, true);
+    viewport.addEventListener("blur", releaseRange);
+    onCleanup(() => {
+      viewport.removeEventListener("pointerup", endRangePointer, true);
+      viewport.removeEventListener("pointercancel", endRangePointer, true);
+      viewport.removeEventListener("blur", releaseRange);
+    });
+  });
   onCleanup(() => {
     scrub.dispose();
     motion.dispose();
@@ -124,7 +163,14 @@ export function CoverFlowView(props: CoverFlowViewProps) {
   return (
     <Show
       when={album()}
-      fallback={<EmptyState icon="disc">{t("Aucun album dans cette sélection.")}</EmptyState>}
+      fallback={
+        <Show
+          when={restoring()}
+          fallback={<EmptyState icon="disc">{t("Aucun album dans cette sélection.")}</EmptyState>}
+        >
+          <PageLoader />
+        </Show>
+      }
     >
       <div
         ref={(element) => {
@@ -257,7 +303,6 @@ export function CoverFlowView(props: CoverFlowViewProps) {
               return (
                 <button
                   type="button"
-                  classList={{ current: letter === currentLetter() }}
                   aria-label={name()}
                   disabled={index() === undefined && !props.availableLetters?.includes(letter)}
                   aria-current={letter === currentLetter() ? "true" : undefined}
@@ -274,16 +319,32 @@ export function CoverFlowView(props: CoverFlowViewProps) {
           </For>
         </div>
         <ScrubRange
+          ref={(element) => {
+            range = element;
+            onCleanup(() => {
+              range = undefined;
+              setRangePointer(undefined);
+              scrub.cancel();
+            });
+          }}
+          data-scrubbing={rangePointer() === undefined ? undefined : ""}
           min="0"
-          max={Math.max(0, props.albums.length - 1)}
+          max={scale()?.max ?? Math.max(0, props.albums.length - 1)}
           step="1"
-          value={index()}
+          value={rangeValue()}
+          aria-valuetext={album()!.title + " · " + (index() + 1) + "/" + props.albums.length}
           aria-label={t("Parcourir les pochettes")}
-          onPointerUp={finishScrub}
-          onPointerCancel={finishScrub}
-          onLostPointerCapture={finishScrub}
-          onChange={finishScrub}
-          onInput={(event) => scrub.move(Number(event.currentTarget.value))}
+          onKeyDown={(event) => keyboard(event, true)}
+          onPointerDown={(event) => {
+            if (event.isPrimary && event.button === 0 && rangePointer() === undefined)
+              setRangePointer(event.pointerId);
+          }}
+          onLostPointerCapture={endRangePointer}
+          onChange={scrub.finish}
+          onInput={(event) => {
+            const value = event.currentTarget.valueAsNumber;
+            scrub.move(scale()?.index(value) ?? value);
+          }}
         />
       </div>
     </Show>

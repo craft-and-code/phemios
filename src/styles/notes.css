@@ -334,7 +334,7 @@
   opacity: 0;
   pointer-events: none;
 }
-:is(.album-cover, .cover-flow-card):is(:hover, :focus-within) > .personal-cover-controls {
+:is(.album-card, .cover-flow-card):is(:hover, :focus-within) .personal-cover-controls {
   opacity: 1;
   pointer-events: auto;
 }
@@ -342,6 +342,32 @@
   inline-size: 18px;
   flex-basis: 18px;
   block-size: 28px;
+}
+.density-compact .album-cover > .personal-cover-controls:has(.stars) {
+  inset-inline-start: var(--cover-corner-inset);
+  inset-block-end: var(--cover-corner-inset);
+  max-inline-size: calc(100% - var(--cover-corner-size) - 3 * var(--cover-corner-inset));
+  padding-inline: 2px;
+}
+.density-compact .personal-cover-controls .stars {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.density-compact .personal-cover-controls .stars button {
+  inline-size: 100%;
+  max-inline-size: 18px;
+  min-inline-size: 0;
+}
+.density-compact .personal-cover-controls .stars svg {
+  max-inline-size: 100%;
+}
+.rated-page.density-compact {
+  --album-cover-floor: 104px;
+}
+@media (pointer: coarse) {
+  .rated-page.density-compact {
+    --album-cover-floor: 144px;
+  }
 }
 .personal-cover-controls.personal-cover-error-only {
   inset-block: 52px auto;

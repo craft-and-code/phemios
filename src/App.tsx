@@ -38,7 +38,7 @@ import { ParentalNotice } from "./components/ParentalNotice";
 import { RecentAlbumsFilter } from "./components/RecentAlbumsFilter";
 import { ArtistViewActions } from "./components/ArtistViewActions";
 import { CatalogActions } from "./components/CatalogActions";
-import { CoverSize } from "./components/CoverSize";
+import { LibraryCoverSize } from "./components/LibraryCoverSize";
 import { StickyHeader } from "./components/StickyHeader";
 import { SidebarNavigation } from "./components/SidebarNavigation";
 import { createCoverPosition } from "./visualizer/cover-position";
@@ -63,6 +63,7 @@ import {
 import { LabelsPage } from "./views/LabelsPage";
 import { LabelPage } from "./views/LabelPage";
 import { createToolPreferences } from "./library/tool-preferences";
+import { catalogueCoverSections } from "./library/cover-sizing";
 import { t } from "./i18n";
 import {
   onMount,
@@ -177,8 +178,9 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   const filterOwner = createMemo(() => ({ session: library.session(), source: library.source() }));
   const [labelTitle, setLabelTitle] = createSignal("");
   const [runtime] = createResource(getRuntimeInfo);
+  const navigationHost = browserNavigationHost();
   const navigation = createNavigation(
-    browserNavigationHost(),
+    navigationHost,
     (hash) =>
       navigationLabel(
         parseRoute(hash),
@@ -250,7 +252,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   const browseBiographyYear = (year: number) => browseAlbumYear(year, true);
 
   const trackPaging = createTrackPaging(
-    () => filters().query,
+    () => scopedFilters.forSection("tracks").query,
     () => library.trackSources(),
     () => browsing.value().trackPageSize,
   );
@@ -270,8 +272,27 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
     () => navigation.collectionMenu() ?? navigation.section(),
   );
   const coverFlow = () => presentation.value() === "cover-flow";
-  const coverPosition = createCoverPosition();
+  const coverPositions = new Map<
+    ReturnType<typeof catalogScope>,
+    ReturnType<typeof createCoverPosition>
+  >();
+  let coverOwner = filterOwner();
+  const coverPosition = () => {
+    const owner = filterOwner();
+    if (coverOwner !== owner) {
+      coverOwner = owner;
+      coverPositions.clear();
+    }
+    const scope = catalogScope();
+    const saved = coverPositions.get(scope) ?? createCoverPosition();
+    coverPositions.delete(scope);
+    coverPositions.set(scope, saved);
+    if (coverPositions.size > 128) coverPositions.delete(coverPositions.keys().next().value!);
+    return saved;
+  };
   const compact = () => presentation.value() === "list";
+  const showGridControl = () =>
+    supportsCoverFlow(catalogSection()) || catalogSection() === "countries";
   let preserveCatalogueLayout: CatalogueLayoutChange | undefined;
   const bindCatalogueLayout = (change: CatalogueLayoutChange) => {
     preserveCatalogueLayout = change;
@@ -296,6 +317,8 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   const activePage = (page: "settings" | "playback") =>
     current().kind === "section" && section() === page;
   const catalogSection = () => (navigation.collectionMenu() ? "albums" : section());
+  const catalogCoverSection = () =>
+    catalogueCoverSections.find((scope) => scope === catalogSection());
   const pagedCatalog = () =>
     !navigation.collectionMenu() &&
     ["albums", "artists", "boxsets", "compilations", "countries", "genres", "composers"].includes(
@@ -360,6 +383,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
     return remote ? mergeTrackHistograms([local, remote]) : indexed ? undefined : local;
   });
   const albumCatalog: AlbumCatalogControls = {
+    navigation,
     get filters() {
       return filters();
     },
@@ -377,9 +401,11 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
       return coverFlow();
     },
     get coverSize() {
-      return browsing.value().coverSizes.albums ?? browsing.value().coverSize;
+      return browsing.coverSize("albums");
     },
-    coverPosition,
+    get coverPosition() {
+      return coverPosition();
+    },
     bindCatalogueLayout,
     onDemandCount: setDemandCount,
     onDemandHistogram: setDemandHistogram,
@@ -722,8 +748,14 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
       </Show>
       <main
         id="content"
+        data-restoring-scroll={navigationHost.restoring() ? "" : undefined}
         classList={{ "static-content": suppressContentSelection(navigation.route()) }}
       >
+        <Show when={navigationHost.restoring()}>
+          <div class="scroll-restore-loader">
+            <PageLoader />
+          </div>
+        </Show>
         <ParentalNotice />
         <Feedback message={externalError()} error onClose={() => setExternalError("")} />
         <Feedback message={browsing.error()} error />
@@ -829,39 +861,28 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                   </button>
                 )}
               </Show>
-              <Show when={hasFilters() && catalogSection() === "albums"}>
-                <RecentAlbumsFilter
-                  active={!!filters().recentOnly}
-                  onToggle={() => setFilters({ ...filters(), recentOnly: !filters().recentOnly })}
-                />
-              </Show>
-              <Show
-                when={
-                  hasFilters() &&
-                  ["albums", "boxsets", "compilations", "genres", "composers"].includes(
-                    catalogSection(),
-                  )
-                }
-              >
-                <CoverSize
-                  value={
-                    browsing.value().coverSizes[
-                      catalogSection() as
-                        "albums" | "boxsets" | "compilations" | "genres" | "composers"
-                    ] ?? browsing.value().coverSize
-                  }
-                  resetValue={browsing.value().coverSize}
-                  disabled={!presentation.resizable()}
-                  onChange={(value) =>
-                    browsing.update({
-                      coverSizes: { ...browsing.value().coverSizes, [catalogSection()]: value },
-                    })
-                  }
-                />
+              <Show when={hasFilters() && catalogCoverSection()}>
+                {(scope) => (
+                  <LibraryCoverSize
+                    preferences={browsing}
+                    section={scope()}
+                    disabled={!presentation.resizable()}
+                  />
+                )}
               </Show>
               <span>{library.busy() ? t("Synchronisation…") : ""}</span>
               <Show when={hasFilters()}>
                 <CatalogActions
+                  leading={
+                    <Show when={catalogSection() === "albums"}>
+                      <RecentAlbumsFilter
+                        active={!!filters().recentOnly}
+                        onToggle={() =>
+                          setFilters({ ...filters(), recentOnly: !filters().recentOnly })
+                        }
+                      />
+                    </Show>
+                  }
                   presentations={
                     section() === "artists" ? (
                       <ArtistViewActions
@@ -878,15 +899,9 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                   coverFlow={coverFlow()}
                   onReverse={() => setReverse(!reverse())}
                   onCompact={() =>
-                    selectPresentation(
-                      supportsCoverFlow(catalogSection()) || !compact() ? "list" : "grid",
-                    )
+                    selectPresentation(showGridControl() || !compact() ? "list" : "grid")
                   }
-                  onGrid={
-                    supportsCoverFlow(catalogSection())
-                      ? () => selectPresentation("grid")
-                      : undefined
-                  }
+                  onGrid={showGridControl() ? () => selectPresentation("grid") : undefined}
                   onCoverFlow={
                     current().kind === "section" && supportsCoverFlow(catalogSection())
                       ? () => selectPresentation("cover-flow")
@@ -1107,23 +1122,19 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                       when={section() === "albums"}
                       fallback={
                         <LibraryPage
+                          navigation={navigation}
                           onDemandCount={setDemandCount}
                           onDemandHistogram={setDemandHistogram}
                           artistView={browsing.value().artistView}
                           now={filters().recentOnly ? recentNow() : 0}
                           compact={compact()}
-                          coverSize={
-                            browsing.value().coverSizes[
-                              section() as
-                                "albums" | "boxsets" | "compilations" | "genres" | "composers"
-                            ] ?? browsing.value().coverSize
-                          }
+                          coverSize={browsing.coverSize(catalogCoverSection())}
                           section={section()}
                           filters={filters()}
                           setFilters={setFilters}
                           reverse={reverse()}
                           coverFlow={coverFlow()}
-                          coverPosition={coverPosition}
+                          coverPosition={coverPosition()}
                           bindCatalogueLayout={bindCatalogueLayout}
                         />
                       }
@@ -1206,6 +1217,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                 </Show>
                 <Show when={route.kind === "label"}>
                   <LabelPage
+                    navigation={navigation}
                     reference={(route as { reference: string }).reference}
                     onTitle={setLabelTitle}
                     onBiographyGenre={browseBiographyGenre}

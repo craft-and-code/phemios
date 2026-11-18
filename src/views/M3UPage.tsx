@@ -1,4 +1,4 @@
-import { SearchInput } from "../components/SearchField";
+import { M3USearchForm } from "../components/M3USearchForm";
 import { M3UToolbar } from "../components/M3UToolbar";
 import { M3UGallery } from "../components/M3UGallery";
 import { M3UPreview } from "../components/M3UPreview";
@@ -225,25 +225,16 @@ export function M3UPage(props: { query: string; navigation?: JSX.Element }) {
         />
       </Show>
       <Show when={!reads.selected()}>
-        <form
-          class="m3u-filter"
-          onSubmit={(event) => {
-            event.preventDefault();
+        <M3USearchForm
+          draft={draft()}
+          onDraft={setDraft}
+          onSearch={() =>
             batch(() => {
               setOffset(0);
               setQuery(draft().trim());
-            });
-          }}
-        >
-          <SearchInput
-            maxlength="120"
-            aria-label={t("Rechercher les listes M3U")}
-            placeholder={t("Rechercher les listes M3U")}
-            value={draft()}
-            onInput={(event) => setDraft(event.currentTarget.value)}
-          />
-          <button type="submit">{t("Rechercher")}</button>
-        </form>
+            })
+          }
+        />
       </Show>
       <Feedback message={playError()} error onClose={() => setPlayError("")} />
       <Feedback

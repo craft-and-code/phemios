@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
 
@@ -37,6 +37,9 @@ export function CoverFavouriteButton(props: {
       }}
     >
       <Icon name="heart" />
+      <Show when={props.selected}>
+        <Icon name="heart-minus" class="cover-removal-icon" />
+      </Show>
     </button>
   );
 }

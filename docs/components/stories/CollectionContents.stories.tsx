@@ -1,11 +1,15 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, userEvent, within, waitFor } from "storybook/test";
+import { expect, fireEvent, userEvent, within, waitFor } from "storybook/test";
 import { createSignal, For, Show } from "solid-js";
 import { createCoverPosition } from "../../../src/visualizer/cover-position";
+import { CoverSize } from "../../../src/components/CoverSize";
 import { CoverFlowView } from "../../../src/components/CoverFlowView";
+import { CoverFavouriteButton } from "../../../src/components/CoverFavouriteButton";
 import { AlbumCardView } from "../../../src/components/AlbumCardView";
 import type { Album } from "../../../src/library/types";
 import { CollectionAlbumsView } from "../../../src/components/CollectionAlbumsView";
+import { CollectionManagerToolbar } from "../../../src/components/CollectionManagerToolbar";
+import { StickyHeader } from "../../../src/components/StickyHeader";
 import { createViewSession } from "../../../src/navigation/view-session";
 import type { AccountSession } from "../../../src/library/server";
 
@@ -13,10 +17,34 @@ const owner: AccountSession = {
   server: "fixture",
   account: { id: "fixture", username: "fixture", role: "admin" },
 };
-function Contents(props: { waiting?: boolean; navigation?: boolean; longCatalogue?: boolean }) {
+function Contents(props: {
+  waiting?: boolean;
+  navigation?: boolean;
+  longCatalogue?: boolean;
+  manager?: boolean;
+}) {
   const [waiting, setWaiting] = createSignal(props.waiting ?? false);
   const [detail, setDetail] = createSignal(false);
+  const [opened, setOpened] = createSignal(!props.manager);
+  const [opening, setOpening] = createSignal(false);
+  const collectionName = props.manager
+    ? "Une très longue collection d’albums à parcourir sans faire grandir le header"
+    : "Horizons";
   const session = createViewSession();
+  const display = session.collectionDisplay(owner, "local", "collection-fixture", false);
+  const [size, setSize] = createSignal(110);
+  const [favourites, setFavourites] = createSignal<string[]>([]);
+  const favourite = (row: Album) => (
+    <CoverFavouriteButton
+      title={row.title}
+      selected={favourites().includes(row.reference)}
+      onToggle={(selected) => {
+        setFavourites((current) =>
+          selected ? [...current, row.reference] : current.filter((ref) => ref !== row.reference),
+        );
+      }}
+    />
+  );
   const titles = props.longCatalogue
     ? [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].flatMap((letter) =>
         Array.from({ length: 6 }, (_, index) => `${letter} ${index + 1}`),
@@ -42,7 +70,7 @@ function Contents(props: { waiting?: boolean; navigation?: boolean; longCatalogu
     <>
       <main id="content" style={{ height: "740px", width: "100%" }}>
         <section
-          class="page result-page personal-page"
+          class="page result-page personal-page collections-page"
           onClick={(event) => {
             if (!props.navigation || event.defaultPrevented) return;
             const link = (event.target as Element).closest('a[href^="#/album/"]');
@@ -52,52 +80,101 @@ function Contents(props: { waiting?: boolean; navigation?: boolean; longCatalogu
           }}
         >
           <Show
-            when={!detail()}
+            when={opened()}
             fallback={
-              <a
-                href="#/collections"
-                onClick={(event) => {
-                  event.preventDefault();
-                  setDetail(false);
-                }}
-              >
-                Collections
-              </a>
+              <>
+                <StickyHeader>
+                  <CollectionManagerToolbar
+                    kind="smart"
+                    reverse={false}
+                    compact={false}
+                    editing={false}
+                    waiting={opening()}
+                    canCreate={true}
+                    onKind={() => {}}
+                    onReverse={() => {}}
+                    onCompact={() => {}}
+                    onGrid={() => {}}
+                    onCreate={() => {}}
+                  />
+                </StickyHeader>
+                <Show
+                  when={opening()}
+                  fallback={
+                    <button type="button" onClick={() => setOpening(true)}>
+                      Ouvrir la collection
+                    </button>
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpened(true);
+                      setOpening(false);
+                    }}
+                  >
+                    Recevoir la collection
+                  </button>
+                </Show>
+              </>
             }
           >
-            <CollectionAlbumsView
-              name="Horizons"
-              albums={waiting() ? [] : albums}
-              grid={(rows) => (
-                <div class="album-grid">
-                  <For each={rows}>
-                    {(row) => (
-                      <AlbumCardView
-                        href={props.navigation ? `#/album/${row.reference}` : "#"}
-                        reference={row.reference}
-                        title={row.title}
-                        year="2026"
-                        artwork={artwork()}
-                        actions={null}
-                      />
-                    )}
-                  </For>
-                </div>
-              )}
-              flow={(rows, position, reverse) => (
-                <CoverFlowView
-                  albums={rows}
-                  position={position}
-                  reverse={reverse}
-                  artwork={artwork}
-                  source={() => null}
-                  actions={() => null}
-                />
-              )}
-              loading={props.waiting ?? false}
-              error=""
-              display={session.collectionDisplay(owner, "local", "collection-fixture", false)}
-            />
+            <Show
+              when={!detail()}
+              fallback={
+                <a
+                  href="#/collections"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    setDetail(false);
+                  }}
+                >
+                  Collections
+                </a>
+              }
+            >
+              <CollectionAlbumsView
+                name={collectionName}
+                onBack={() => setOpened(false)}
+                albums={waiting() ? [] : albums}
+                sizing={
+                  <CoverSize
+                    value={size()}
+                    disabled={display.presentation() === "cover-flow"}
+                    onChange={setSize}
+                  />
+                }
+                grid={(rows) => (
+                  <div class="album-grid" style={{ "--album-cover-min": `${size()}px` }}>
+                    <For each={rows}>
+                      {(row) => (
+                        <AlbumCardView
+                          href={props.navigation ? `#/album/${row.reference}` : "#"}
+                          reference={row.reference}
+                          title={row.title}
+                          year="2026"
+                          artwork={artwork()}
+                          actions={favourite(row)}
+                        />
+                      )}
+                    </For>
+                  </div>
+                )}
+                flow={(rows, position, reverse) => (
+                  <CoverFlowView
+                    albums={rows}
+                    position={position}
+                    reverse={reverse}
+                    artwork={artwork}
+                    source={() => null}
+                    actions={favourite}
+                  />
+                )}
+                loading={props.waiting ?? false}
+                error=""
+                display={display}
+              />
+            </Show>
           </Show>
         </section>
       </main>
@@ -144,7 +221,13 @@ export const Presentations: Story = {
     const c = within(canvasElement),
       first = () => canvasElement.querySelector(".album-card")!.getBoundingClientRect();
     const grid = first();
+    const heart = c.getByRole("button", { name: /Horizons (aux|des) favoris/ });
+    heart.focus();
+    expect(getComputedStyle(heart).opacity).toBe("1");
+    await userEvent.keyboard("{Enter}");
+    expect(heart).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(c.getByRole("button", { name: "Liste compacte" }));
+    expect(c.getByRole("button", { name: "Retirer Horizons des favoris" })).toBeEnabled();
     const row = first(),
       width = canvasElement.querySelector(".album-grid")!.getBoundingClientRect().width;
     expect(row.width).toBeGreaterThan(width - 2);
@@ -153,10 +236,35 @@ export const Presentations: Story = {
     expect(cover.width).toBeGreaterThan(80);
     expect(cover.width).toBeLessThanOrEqual(112);
     expect(Math.abs(cover.width - cover.height)).toBeLessThan(1);
+    const slider = c.getByRole("slider", { name: "Taille des pochettes" });
+    expect(slider).toBeEnabled();
+    const header = canvasElement.querySelector("header.collection-browse-header")!;
+    expect(header.contains(slider)).toBe(false);
+    const tools = canvasElement.querySelector(".selection-filter-tools")!;
+    const sizing = canvasElement.querySelector(".cover-size-control")!.getBoundingClientRect();
+    const cards = canvasElement.querySelector(".album-grid")!.getBoundingClientRect();
+    const separator = tools.getBoundingClientRect().top;
+    expect(sizing.top - separator).toBeCloseTo(13, 0);
+    expect(cards.top - sizing.bottom).toBeCloseTo(33, 0);
+    expect(sizing.left).toBeCloseTo(cards.left, 0);
+    fireEvent.input(slider, { target: { value: "190" } });
+    const resized = canvasElement.querySelector(".album-cover .artwork")!.getBoundingClientRect();
+    expect(slider).toHaveValue("190");
+    // Narrow rows cap artwork width to leave room for the title.
+    if (width > 560) expect(resized.width).toBeGreaterThan(cover.width + 50);
+    else expect(resized.width).toBeGreaterThanOrEqual(cover.width);
     await userEvent.click(c.getByRole("button", { name: "Cover Flow" }));
+    expect(slider).toBeDisabled();
     await waitFor(() =>
       expect(canvasElement.querySelector(".cover-flow-card.central")).not.toBeNull(),
     );
+    const flow = canvasElement.querySelector<HTMLElement>(".cover-flow-card.central")!;
+    const retainedHeart = within(flow).getByRole("button", {
+      name: "Retirer Horizons des favoris",
+    });
+    retainedHeart.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(retainedHeart).toHaveAttribute("aria-pressed", "false");
     const alphabet = canvasElement.querySelector(".cover-flow-alphabet")!;
     expect([...alphabet.querySelectorAll("button")].map((b) => b.textContent).join("")).toBe(
       "#ABCDEFGHIJKLMNOPQRSTUVWXYZ",
@@ -168,6 +276,19 @@ export const Presentations: Story = {
       within(alphabet as HTMLElement).getByRole("button", { name: "V · Voyages" }),
     );
     expect(canvasElement.querySelector(".cover-flow-title")).toHaveTextContent("Voyages");
+    const browse = c.getByRole("slider", { name: "Parcourir les pochettes" }) as HTMLInputElement;
+    const rail = alphabet.getBoundingClientRect();
+    const range = browse.getBoundingClientRect();
+    expect(getComputedStyle(browse).appearance).not.toBe("none");
+    expect(range.height).toBe(3);
+    expect(range.left).toBeCloseTo(rail.left, 0);
+    expect(range.right).toBeCloseTo(rail.right, 0);
+    const current = alphabet.querySelector('[aria-current="true"]')!.getBoundingClientRect();
+    const inset = parseFloat(getComputedStyle(alphabet).paddingInlineStart);
+    const thumb =
+      range.left + inset + (browse.valueAsNumber / Number(browse.max)) * (range.width - inset * 2);
+    expect(thumb).toBeGreaterThanOrEqual(current.left);
+    expect(thumb).toBeLessThanOrEqual(current.right);
     const stage = canvasElement.querySelector(".cover-flow-stage")!.getBoundingClientRect();
     expect(stage.height).toBeGreaterThan(350);
     await waitFor(() => {
@@ -197,6 +318,15 @@ export const RetainedAcrossLayouts: Story = {
       expect(row.bottom).toBeLessThanOrEqual(main.getBoundingClientRect().bottom + 1);
     };
 
+    const sizing = canvas.getByRole("group", { name: "Taille des pochettes" });
+    main.scrollTo({ top: 100, behavior: "instant" });
+    const stickyTop = sizing.getBoundingClientRect().top;
+    main.scrollTo({ top: 240, behavior: "instant" });
+    expect(main.scrollTop).toBeGreaterThan(100);
+    expect(sizing.getBoundingClientRect().top).toBeCloseTo(stickyTop, 0);
+    expect(stickyTop).toBeGreaterThanOrEqual(main.getBoundingClientRect().top);
+    main.scrollTo({ top: 0, behavior: "instant" });
+
     await userEvent.click(mode("Cover Flow"));
     await userEvent.click(mode("T · T 1"));
     await userEvent.click(mode("Liste compacte"));
@@ -206,8 +336,29 @@ export const RetainedAcrossLayouts: Story = {
     expect(main.querySelector(".cover-flow-title")).toHaveTextContent("T 1");
     await userEvent.click(mode("Vue en grille"));
     await waitFor(inView);
+
+    await userEvent.click(mode("Liste compacte"));
+    await waitFor(inView);
+    expect(main.scrollTop).toBeGreaterThan(0);
+    main.scrollTo({ top: 0, behavior: "instant" });
+    const first = canvas.getByRole("link", { name: /^A 1/ }).closest(".album-card")!;
+    expect(first.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      main.querySelector("header")!.getBoundingClientRect().bottom - 1,
+    );
+    expect(first.getBoundingClientRect().bottom).toBeLessThan(main.getBoundingClientRect().bottom);
     canvasElement.dataset.catalogueLayoutChecked = "passed";
   },
+};
+
+export const RetainedAcrossLayoutsNarrow: Story = {
+  ...RetainedAcrossLayouts,
+  decorators: [
+    (Story) => (
+      <div style={{ width: "360px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
 };
 
 export const Narrow = {
@@ -352,4 +503,48 @@ export const HorizontalGesture: Story = {
     expect(location.href).toBe(startingRoute);
     canvasElement.dataset.coverFlowWheelChecked = "passed";
   },
+};
+
+export const HeaderKeepsItsHeight: Story = {
+  render: () => <Contents manager />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const bar = () => canvasElement.querySelector(".page-sticky-header")!.getBoundingClientRect();
+    const manager = bar();
+    const open = () =>
+      userEvent.click(canvas.getByRole("button", { name: "Ouvrir la collection" }));
+    const receive = () =>
+      userEvent.click(canvas.getByRole("button", { name: "Recevoir la collection" }));
+    const create = canvas.getByRole("button", { name: "Créer une collection" });
+    await open();
+    expect(bar().height).toBeCloseTo(manager.height, 0);
+    create.focus();
+    expect(create).not.toHaveFocus();
+    await receive();
+    const separator = canvasElement.querySelector(".selection-filter-tools")!;
+    const detail = bar();
+    expect(detail.top).toBeCloseTo(manager.top, 0);
+    expect(separator.getBoundingClientRect().top + 1).toBeCloseTo(manager.bottom, 0);
+    expect(detail.right).toBeCloseTo(manager.right, 0);
+    expect(canvas.getByRole("slider", { name: "Taille des pochettes" })).toBeVisible();
+    const title = canvas.getByRole("heading", { name: /Une très longue collection/ });
+    expect(title.getBoundingClientRect().bottom).toBeLessThan(
+      separator.getBoundingClientRect().top,
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Retour aux collections" }));
+    expect(bar().bottom).toBeCloseTo(manager.bottom, 0);
+    await open();
+    await receive();
+    await userEvent.click(canvas.getByRole("button", { name: "Cover Flow" }));
+    expect(
+      canvasElement.querySelector(".selection-filter-tools")!.getBoundingClientRect().top + 1,
+    ).toBeCloseTo(manager.bottom, 0);
+    await userEvent.click(canvas.getByRole("button", { name: "Vue en grille" }));
+    canvasElement.dataset.collectionHeaderChecked = "passed";
+  },
+};
+
+export const HeaderKeepsItsHeightNarrow: Story = {
+  ...HeaderKeepsItsHeight,
+  decorators: Narrow.decorators,
 };

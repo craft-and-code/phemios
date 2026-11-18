@@ -5,7 +5,9 @@ import { useLibrary } from "../library/context";
 import { createPersonalSelection } from "../library/personal-selection";
 import type { PersonalItem, PersonalSelectionMode } from "../library/personal-items";
 import { personalCollectionExpression } from "../library/personal-collection";
-import { FavouriteCollectionResults } from "../components/FavouriteCollectionResults";
+import type { FavouriteCollectionCards } from "../components/FavouriteCollectionResults";
+import { createToolPreferences } from "../library/tool-preferences";
+import { CatalogueTail } from "../components/CatalogueTail";
 import { readFavouriteCollections } from "../library/collection-card-actions";
 import { CollectionCoverActions } from "../components/CollectionCoverActions";
 import { normalizeName } from "../library/filtering";
@@ -22,6 +24,7 @@ import { PersonalCoverAnnotation } from "../components/PersonalCoverAnnotation";
 import { Feedback } from "../components/Feedback";
 import { Button } from "../../packages/ui/Button";
 import { PageLoader } from "../components/PageLoader";
+import { LibraryCoverSize } from "../components/LibraryCoverSize";
 import { CatalogActions } from "../components/CatalogActions";
 import { SelectionCollection } from "../components/SelectionCollection";
 import { StickyHeader } from "../components/StickyHeader";
@@ -54,6 +57,11 @@ export function PersonalSelectionPage(props: {
     [minimum, setMinimum] = controls.control("ratedMinimum"),
     [maximum, setMaximum] = controls.control("ratedMaximum"),
     [flow, setFlow] = controls.control("favouritesFlow");
+  const preferences = createToolPreferences();
+  const coverSection = rated ? "rated" : "favourites";
+  const coverSize = createMemo(() => preferences.coverSize(coverSection));
+  const grouped = () => preferences.value().personalResultsView === "sections";
+  const continuousTracks = () => kind() === "all" && !grouped();
   async function supportsSort(
     source: ReturnType<typeof library.source>,
     owner: NonNullable<ReturnType<typeof library.session>>,
@@ -71,7 +79,16 @@ export function PersonalSelectionPage(props: {
   );
   const selection = createPersonalSelection(
     library,
-    { mode: props.mode, query: () => props.query, kind, minimum, maximum, reverse, order },
+    {
+      mode: props.mode,
+      query: () => props.query,
+      kind,
+      minimum,
+      maximum,
+      reverse,
+      order,
+      continuousTracks,
+    },
     async (scope, offset) =>
       requestAede(
         "/api/me/v1/search",
@@ -131,6 +148,31 @@ export function PersonalSelectionPage(props: {
   };
   const favouriteError = () =>
     favouriteRead.error() || (feedback()?.error ? feedback()?.message : undefined);
+  const collectionCards: FavouriteCollectionCards = {
+    get rows() {
+      return favouriteRows();
+    },
+    get supported() {
+      return favouriteRead.current()?.supported ?? false;
+    },
+    get error() {
+      return favouriteError();
+    },
+    get retry() {
+      return favouriteRead.error() ? favouriteRead.refetch : undefined;
+    },
+    artwork: (reference) => <CatalogueArtwork reference={reference} />,
+    onOpen: (id) => props.onNavigate?.(collectionHref(id, library.source())),
+    coverActions: (row) => (
+      <CollectionCoverActions
+        row={row}
+        onChanged={() => void favouriteRead.refetchAfterWrite()}
+        onFeedback={(message, error) =>
+          setCollectionFeedback({ scope: collectionScope(), message, error })
+        }
+      />
+    ),
+  };
   const connecting = () => library.restoringSessions() || (!library.session() && library.busy());
   const annotationStatus = () => library.annotationStatus(library.source());
   const needsAnnotations = () => kind() !== "tracks" && kind() !== "collections";
@@ -146,11 +188,12 @@ export function PersonalSelectionPage(props: {
   const catalogueActivity = (group: "artists" | "albums") => {
     const read = selection.catalogueRows[group];
     return (
-      connecting() ||
-      annotationStatus().pending ||
-      !!annotationStatus().error ||
-      read.pending() ||
-      !!read.error()
+      !(rated && read.current()) &&
+      (connecting() ||
+        annotationStatus().pending ||
+        !!annotationStatus().error ||
+        read.pending() ||
+        !!read.error())
     );
   };
   const trackIndex = createMemo(
@@ -225,13 +268,21 @@ export function PersonalSelectionPage(props: {
         page = element;
       }}
       class="page personal-item-page result-page personal-selection-page"
+      style={{ "--album-cover-min": coverSize() + "px" }}
       classList={{ "density-compact": compact(), "rated-page": rated, "favourites-page": !rated }}
     >
-      <StickyHeader visible={!!library.session()}>
+      <StickyHeader separator={false} visible={!!library.session()}>
         <PersonalFilters
           mode={props.mode}
           kind={kind()}
           onKind={setKind}
+          sizing={
+            <LibraryCoverSize
+              preferences={preferences}
+              section={coverSection}
+              disabled={flowing()}
+            />
+          }
           count={
             missingCount() ||
             (selection.includesTracks() && (selection.tracks.pending() || selection.tracks.error()))
@@ -328,34 +379,20 @@ export function PersonalSelectionPage(props: {
             <PersonalResults
               mode={props.mode}
               kind={kind()}
+              grouped={grouped()}
+              sort={order()}
+              reverse={reverse()}
               albums={selection.albumItems()}
               artists={selection.artists()}
               tracks={selection.trackItems()}
               catalogueActivity={catalogueActivity}
               cataloguePending={cataloguePending()}
-              collectionResults={
+              collections={
                 favouriteRows().length ||
                 favouriteError() ||
-                (kind() === "collections" && !favouriteRead.pending()) ? (
-                  <FavouriteCollectionResults
-                    rows={favouriteRows()}
-                    heading={kind() === "all"}
-                    supported={favouriteRead.current()?.supported ?? false}
-                    error={favouriteError()}
-                    retry={favouriteRead.error() ? favouriteRead.refetch : undefined}
-                    artwork={(reference) => <CatalogueArtwork reference={reference} />}
-                    onOpen={(id) => props.onNavigate?.(collectionHref(id, library.source()))}
-                    coverActions={(row) => (
-                      <CollectionCoverActions
-                        row={row}
-                        onChanged={() => void favouriteRead.refetchAfterWrite()}
-                        onFeedback={(message, error) => {
-                          setCollectionFeedback({ scope: collectionScope(), message, error });
-                        }}
-                      />
-                    )}
-                  />
-                ) : undefined
+                (kind() === "collections" && !favouriteRead.pending())
+                  ? collectionCards
+                  : undefined
               }
               tracksPending={selection.tracks.pending()}
               tracksError={selection.tracks.error()}
@@ -364,7 +401,7 @@ export function PersonalSelectionPage(props: {
               source={(item) => <SourceBadge reference={item.reference} />}
               actions={(item) => (
                 <>
-                  <CoverPlay reference={item.reference} title={item.title} append={compact()} />
+                  <CoverPlay reference={item.reference} title={item.title} />
                   <PersonalCoverAnnotation
                     mode={props.mode}
                     reference={item.reference}
@@ -374,7 +411,16 @@ export function PersonalSelectionPage(props: {
                 </>
               )}
             >
-              <Show when={selection.tracks.total() > 50}>
+              <Show
+                when={continuousTracks() && selection.tracks.more() && !selection.tracks.error()}
+              >
+                <CatalogueTail
+                  busy={selection.tracks.pending()}
+                  onMore={selection.tracks.append}
+                  onRetry={selection.tracks.refresh}
+                />
+              </Show>
+              <Show when={!continuousTracks() && selection.tracks.total() > 50}>
                 <Pagination
                   offset={selection.tracks.offset()}
                   size={50}
@@ -393,6 +439,7 @@ export function PersonalSelectionPage(props: {
               position={position}
               reverse={reverse()}
               albumArtwork={albumArtwork}
+              scrubByAlbum={order() === "added"}
               albumActions={(album) => (
                 <PersonalCoverAnnotation
                   mode="favourites"

@@ -5,7 +5,8 @@ import { QueueAppend } from "./QueueAppend";
 import { PlaybackActionsView } from "./PlaybackActionsView";
 import { useLibrary } from "../library/context";
 import { CoverPlayView } from "./CoverPlayView";
-/** Covers share three independent corners; lists and detail circles retain their existing action clusters. */
+import { PersonalCoverAnnotation } from "./PersonalCoverAnnotation";
+/** Covers share their corner actions; detail circles retain their existing action clusters. */
 export function CoverPlay(props: {
   reference: string;
   listenLaterReference?: string;
@@ -15,6 +16,7 @@ export function CoverPlay(props: {
   append?: boolean | "badge" | undefined;
   detail?: boolean;
   bookmark?: boolean;
+  withFavourite?: boolean | undefined;
   label?: string;
   onPlay?: (() => void | Promise<void>) | undefined;
 }) {
@@ -42,7 +44,7 @@ export function CoverPlay(props: {
           props.bookmark !== false &&
           !props.detail &&
           props.append !== true &&
-          /^(artist|release|track):/.test(props.listenLaterReference ?? props.reference)
+          /^(artist|release|track|label):/.test(props.listenLaterReference ?? props.reference)
         }
       >
         <ListenLaterButton
@@ -84,6 +86,14 @@ export function CoverPlay(props: {
           title={props.title}
           class="cover-play play-action cover-queue-append"
           disabled={props.disabled}
+        />
+      </Show>
+      <Show when={props.withFavourite}>
+        <PersonalCoverAnnotation
+          mode="favourites"
+          reference={props.reference}
+          title={props.title}
+          favourite={false}
         />
       </Show>
     </>

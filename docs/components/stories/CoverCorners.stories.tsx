@@ -2,12 +2,14 @@ import { createSignal, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within, waitFor } from "storybook/test";
 import { AlbumCardView } from "../../../src/components/AlbumCardView";
+import { CoverFavouriteButton } from "../../../src/components/CoverFavouriteButton";
 import { CoverPlayView } from "../../../src/components/CoverPlayView";
 import { ListenLaterButtonView } from "../../../src/components/ListenLaterButtonView";
 import { QueueAppendView } from "../../../src/components/QueueAppendView";
 /** Held acknowledgements expose each real cover action's transient state without a native account. */
-function CoverCorners(props: { flow?: boolean; disabled?: boolean }) {
-  const [selected, setSelected] = createSignal(false),
+function CoverCorners(props: { flow?: boolean; disabled?: boolean; selected?: boolean }) {
+  const [selected, setSelected] = createSignal(props.selected === true),
+    [favourite, setFavourite] = createSignal(props.selected === true),
     [requests, setRequests] = createSignal(0),
     [navigations, setNavigations] = createSignal(0);
   let complete = () => {};
@@ -32,6 +34,12 @@ function CoverCorners(props: { flow?: boolean; disabled?: boolean }) {
           await request();
           setSelected(!selected());
         }}
+      />
+      <CoverFavouriteButton
+        title="Horizons"
+        selected={favourite()}
+        disabled={props.disabled}
+        onToggle={setFavourite}
       />
       <CoverPlayView
         title="Horizons"
@@ -99,7 +107,23 @@ const interaction: Story["play"] = async ({ canvasElement }) => {
   const canvas = within(canvasElement),
     play = canvas.getByRole("button", { name: "Lire Horizons" }),
     later = canvas.getByRole("button", { name: "Ajouter Horizons à À écouter plus tard" }),
-    add = canvas.getByRole("button", { name: "Ajouter Horizons à la suite" });
+    add = canvas.getByRole("button", { name: "Ajouter Horizons à la suite" }),
+    favourite = canvas.getByRole("button", { name: "Ajouter Horizons aux favoris" });
+  const swatch = document.createElement("span");
+  swatch.style.color = "var(--accent)";
+  canvasElement.append(swatch);
+  const accent = getComputedStyle(swatch).color;
+  swatch.remove();
+  const resting = getComputedStyle(play).backgroundColor;
+  function expectAccent(button: HTMLElement) {
+    expect(getComputedStyle(button).backgroundColor).toBe(resting);
+    expect(getComputedStyle(button).borderTopColor).toBe(accent);
+    expect(getComputedStyle(button.querySelector("svg")!).color).toBe(accent);
+  }
+  for (const control of [later, play, add, favourite]) {
+    expect(getComputedStyle(control).borderTopColor).not.toBe(accent);
+    expect(getComputedStyle(control.querySelector("svg")!).color).not.toBe(accent);
+  }
   const p = play.getBoundingClientRect(),
     l = later.getBoundingClientRect(),
     a = add.getBoundingClientRect();
@@ -109,13 +133,14 @@ const interaction: Story["play"] = async ({ canvasElement }) => {
   expect(a.top).toBeGreaterThan(p.bottom);
   expect(Math.abs(l.top - p.top)).toBeLessThan(1);
   for (const [index, button] of [later, play, add].entries()) {
+    await userEvent.tab();
     button.focus();
-    const before = button.getBoundingClientRect(),
-      color = getComputedStyle(button).backgroundColor;
+    expectAccent(button);
+    const before = button.getBoundingClientRect();
     await userEvent.click(button);
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute("aria-busy", "true");
-    expect(getComputedStyle(button).backgroundColor).toBe(color);
+    expectAccent(button);
     expect(getComputedStyle(button).opacity).toBe("1");
     const after = button.getBoundingClientRect();
     expect([after.x, after.y, after.width, after.height]).toEqual([
@@ -131,8 +156,84 @@ const interaction: Story["play"] = async ({ canvasElement }) => {
     await waitFor(() => expect(button).toBeEnabled());
   }
   expect(add.querySelector(".lucide-check")).not.toBeNull();
+  expect(later).toHaveAttribute("aria-pressed", "true");
+  expectAccent(later);
+  const laterRemoval = later.querySelector(".lucide-minus")!;
+  expect(getComputedStyle(laterRemoval).display).toBe("none");
+  await userEvent.tab();
+  later.focus();
+  expect(later).toHaveAttribute("title", "Retirer Horizons de À écouter plus tard");
+  expect(getComputedStyle(later.querySelector("svg")!).display).toBe("none");
+  expect(getComputedStyle(laterRemoval).display).toBe("block");
+  later.blur();
+  expect(getComputedStyle(laterRemoval).display).toBe("none");
+  expect(getComputedStyle(later).opacity).toBe("1");
+  expect(getComputedStyle(later).pointerEvents).toBe("auto");
+  await userEvent.tab();
+  favourite.focus();
+  expectAccent(favourite);
+  await userEvent.click(favourite);
+  await waitFor(() => expect(favourite).toHaveAttribute("aria-pressed", "true"));
+  favourite.blur();
+  expectAccent(favourite);
+  expect(getComputedStyle(favourite).opacity).toBe("1");
+  expect(getComputedStyle(favourite).pointerEvents).toBe("auto");
+  expect(getComputedStyle(play).opacity).toBe("0");
+  expect(getComputedStyle(add).opacity).toBe("0");
+  const removal = favourite.querySelector(".lucide-heart-minus")!;
+  expect(getComputedStyle(removal).display).toBe("none");
+  await userEvent.tab();
+  favourite.focus();
+  expect(favourite).toHaveAttribute("title", "Retirer Horizons des favoris");
+  expect(getComputedStyle(favourite.querySelector("svg")!).display).toBe("none");
+  expect(getComputedStyle(removal).display).toBe("block");
+  expect(getComputedStyle(removal).fill).toBe("none");
+  await userEvent.click(favourite);
+  await waitFor(() => expect(favourite).toHaveAttribute("aria-pressed", "false"));
+  favourite.blur();
+  expect(getComputedStyle(favourite).borderTopColor).not.toBe(accent);
+  expect(getComputedStyle(favourite).opacity).toBe("0");
+  expect(getComputedStyle(later).opacity).toBe("1");
   canvasElement.dataset.coverCornersChecked = "passed";
 };
 export const Grid: Story = { play: interaction };
 export const CoverFlow: Story = { args: { flow: true }, play: interaction };
 export const Unavailable: Story = { args: { disabled: true } };
+
+export const PersonalGrid: Story = {
+  ...Grid,
+  decorators: [
+    (Story) => (
+      <section class="personal-selection-page">
+        <Story />
+      </section>
+    ),
+  ],
+};
+export const List: Story = {
+  ...Grid,
+  decorators: [
+    (Story) => (
+      <section class="density-compact">
+        <Story />
+      </section>
+    ),
+  ],
+};
+export const Selected: Story = {
+  args: { selected: true },
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const label of [
+      "Retirer Horizons des favoris",
+      "Retirer Horizons de À écouter plus tard",
+    ]) {
+      const button = canvas.getByRole("button", { name: label });
+      expect(getComputedStyle(button).opacity).toBe("1");
+      expect(getComputedStyle(button).pointerEvents).toBe("auto");
+    }
+    for (const label of ["Lire Horizons", "Ajouter Horizons à la suite"])
+      expect(getComputedStyle(canvas.getByRole("button", { name: label })).opacity).toBe("0");
+    canvasElement.dataset.selectedCoverCornersChecked = "passed";
+  },
+};

@@ -54,6 +54,7 @@ import HardDrive from "lucide-solid/icons/hard-drive";
 import Heading2 from "lucide-solid/icons/heading-2";
 import Image from "lucide-solid/icons/image";
 import Heart from "lucide-solid/icons/heart";
+import HeartMinus from "lucide-solid/icons/heart-minus";
 import History from "lucide-solid/icons/rotate-ccw-clock";
 import Italic from "lucide-solid/icons/italic";
 import Keyboard from "lucide-solid/icons/keyboard";
@@ -229,10 +230,12 @@ const symbols = new Map<string, LucideIcon>(
     "excluded-tracks": ListX,
     label: Bookmark,
     "listen-later": ClockPlus,
+    "listen-later-remove": Minus,
     note: Music2,
     genres: Piano,
     tags: Tags,
     heart: Heart,
+    "heart-minus": HeartMinus,
     library: Library,
     history: History,
     list: List,

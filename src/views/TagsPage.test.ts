@@ -18,6 +18,7 @@ vi.mock("solid-js/web", async (original) => ({
   template: () => () => {
     const node: Record<string, unknown> = {
       classList: { toggle: () => {} },
+      style: { setProperty: () => {} },
       addEventListener: () => {},
     };
     node.firstChild = node.nextSibling = node;

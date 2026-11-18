@@ -1,9 +1,18 @@
+import {
+  CATALOGUE_PREFETCH_LIMIT,
+  CATALOGUE_RENDER_SIZE,
+  scrollCatalogueLimit,
+} from "../library/catalogue-window";
+import { CatalogueTail } from "../components/CatalogueTail";
+import { createCatalogueScroll, joinCatalogueRows } from "../library/catalogue-scroll";
 import { AlbumCardView } from "../components/AlbumCardView";
 import { useViewSession } from "../navigation/ViewSession";
 import { createKeyedRows } from "../library/keyed-rows";
+import { LabelLogoCredit } from "../components/LabelLogoCredit";
 import { LabelLogo } from "../components/LabelLogo";
 import { Feedback } from "../components/Feedback";
 import { AlbumCount } from "../components/AlbumCount";
+import { ResultCount } from "../components/ResultCount";
 import { StickyHeader } from "../components/StickyHeader";
 import { PageLoader } from "../components/PageLoader";
 import { EmptyState } from "../components/EmptyState";
@@ -28,9 +37,11 @@ export function LabelsPage(props: { query: string }) {
   );
   const authority = createMemo(() =>
     JSON.stringify(
-      sources().map(({ source, online, identity, snapshot }) => [
+      sources().map(({ source, online, identity, snapshot, scannedAt }) => [
         source,
         online ? identity : [snapshot?.server, snapshot?.accountId],
+        scannedAt,
+        snapshot?.catalogueOnDemand?.revision,
       ]),
     ),
   );
@@ -52,14 +63,16 @@ export function LabelsPage(props: { query: string }) {
   };
   const setOffset = (offset: number) => setPagePosition({ selection: selection(), offset });
   const window = createMemo(() => ({ selection: selection(), offset: offset() }));
+  const limit = () => scrollCatalogueLimit(offset());
   const pages = createDiagnosticRead(
     () => (sources().length ? { window: window(), sources: sources() } : false),
-    ({ window: { selection: key, offset }, sources }) =>
-      Promise.all(
+    ({ window: { selection: key, offset }, sources }) => {
+      const size = scrollCatalogueLimit(offset);
+      return Promise.all(
         sources.map(async (source) => {
           try {
             const cached = () =>
-              cachedLabelPage(source.snapshot, key.query, offset, key.sort, key.descending);
+              cachedLabelPage(source.snapshot, key.query, offset, key.sort, key.descending, size);
             let page;
             const owner = key.owners[source.source];
             if (source.online && owner) {
@@ -69,7 +82,7 @@ export function LabelsPage(props: { query: string }) {
                   "/api/v1/labels",
                   {
                     offset: String(offset),
-                    limit: "50",
+                    limit: String(size),
                     sort: key.sort,
                     order: key.descending ? "desc" : "asc",
                     ...(key.query ? { q: key.query } : {}),
@@ -90,6 +103,7 @@ export function LabelsPage(props: { query: string }) {
                   source.source,
                   source.scannedAt,
                   source.snapshot?.catalogueOnDemand?.revision,
+                  size,
                 );
             } else page = cached();
             return { ...page, source: source.source };
@@ -102,18 +116,62 @@ export function LabelsPage(props: { query: string }) {
             };
           }
         }),
-      ),
+      );
+    },
     { retainWithin: (key) => key.window },
   );
-  const current = () => pages.current() ?? [];
+  const scroll = createCatalogueScroll(
+    selection,
+    offset,
+    () => {
+      const results = pages.current();
+      return results?.every((page) => !("error" in page))
+        ? { results, items: results.flatMap((page) => page.items) }
+        : undefined;
+    },
+    (previous, next) => {
+      if (
+        previous.results.length !== next.results.length ||
+        next.results.some(
+          (page, index) =>
+            previous.results[index]?.source !== page.source ||
+            previous.results[index]?.total !== page.total,
+        )
+      )
+        return;
+      const items = joinCatalogueRows(previous.items, next.items);
+      return items && { results: next.results, items };
+    },
+  );
+  const current = () => scroll.current()?.results ?? pages.current() ?? [];
+  const failure = () =>
+    scroll.error() ||
+    pages.error() ||
+    pages
+      .current()
+      ?.map((page) => ("error" in page ? `${sourceLabel(page.source)} · ${page.error}` : ""))
+      .filter(Boolean)
+      .join(" · ") ||
+    "";
+  const more = () => current().some((page) => page.total > offset() + limit());
+  const total = () => {
+    const results = current();
+    return results.length && results.every((page) => !("error" in page))
+      ? results.reduce((sum, page) => sum + page.total, 0)
+      : undefined;
+  };
+  const [displayed, setDisplayed] = createSignal(CATALOGUE_RENDER_SIZE);
+  const labels = () => scroll.current()?.items ?? current().flatMap((page) => page.items);
+  const buffered = () => displayed() < labels().length;
   const rows = createKeyedRows(
-    () => current().flatMap((page) => page.items),
+    () => labels().slice(0, displayed()),
     (label) => label.reference,
   );
   return (
     <section class="page labels-page">
       <StickyHeader>
         <div class="label-toolbar">
+          <ResultCount value={total()} />
           <button
             class="icon-button"
             title={t("Trier par nom")}
@@ -149,18 +207,8 @@ export function LabelsPage(props: { query: string }) {
       <Show when={(library.restoringSessions() || pages.loading()) && !current().length}>
         <PageLoader />
       </Show>
+      <Feedback error persistent message={failure()} />
       <div class="album-grid">
-        <For each={current()}>
-          {(page) => (
-            <Show when={"error" in page}>
-              <Feedback
-                error
-                persistent
-                message={"error" in page ? `${sourceLabel(page.source)} · ${page.error}` : ""}
-              />
-            </Show>
-          )}
-        </For>
         <For each={rows.keys()}>
           {(reference) => {
             const label = rows.row(reference);
@@ -171,6 +219,7 @@ export function LabelsPage(props: { query: string }) {
                 title={label().name}
                 year=""
                 rating={<AlbumCount value={label().releaseCount} />}
+                details={<LabelLogoCredit reference={label().reference} available={label().logo} />}
                 source={<SourceBadge reference={label().reference} />}
                 artwork={
                   <div class="artwork real-art label-card-artwork">
@@ -182,7 +231,9 @@ export function LabelsPage(props: { query: string }) {
                     />
                   </div>
                 }
-                actions={<CoverPlay reference={label().reference} title={label().name} append />}
+                actions={
+                  <CoverPlay reference={label().reference} title={label().name} withFavourite />
+                }
               />
             );
           }}
@@ -193,28 +244,18 @@ export function LabelsPage(props: { query: string }) {
       >
         <EmptyState icon="label">{t("Aucun label dans cette sélection.")}</EmptyState>
       </Show>
-      <Show when={current().some((page) => page.total > 50) || offset()}>
-        <nav class="page-controls" aria-label={t("Pages des labels")}>
-          <button
-            class="icon-button quiet"
-            aria-label={t("Précédent")}
-            title={t("Précédent")}
-            disabled={pages.pending() || !offset()}
-            onClick={() => setOffset(Math.max(0, offset() - 50))}
-          >
-            <Icon name="back" />
-          </button>
-          <span>{t("Page {0}", offset() / 50 + 1)}</span>
-          <button
-            class="icon-button quiet"
-            aria-label={t("Suivant")}
-            title={t("Suivant")}
-            disabled={pages.pending() || !current().some((page) => page.total > offset() + 50)}
-            onClick={() => setOffset(offset() + 50)}
-          >
-            <Icon name="forward" />
-          </button>
-        </nav>
+      <Show when={buffered() || more() || (pages.pending() && offset() > 0) || failure()}>
+        <CatalogueTail
+          busy={pages.pending()}
+          rendered={displayed()}
+          prefetch={more() && (total() ?? Infinity) <= CATALOGUE_PREFETCH_LIMIT}
+          error={failure()}
+          onMore={() => {
+            if (buffered()) setDisplayed((limit) => limit + CATALOGUE_RENDER_SIZE);
+            else setOffset(offset() + limit());
+          }}
+          onRetry={() => (scroll.error() ? setOffset(0) : pages.refetch())}
+        />
       </Show>
     </section>
   );

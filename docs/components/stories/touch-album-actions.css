@@ -1,0 +1,116 @@
+.touch-album-demo,
+.story-label-header {
+  width: min(100%, 780px);
+  container: album-actions / inline-size;
+}
+.touch-album-demo.touch-album-mobile {
+  width: min(100%, 356px);
+}
+.touch-album-demo.density-compact .album-grid {
+  gap: 0;
+}
+.touch-album-demo.density-compact .album-card {
+  grid-template-columns: clamp(48px, 14cqw, 72px) minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 6px 8px;
+}
+.touch-album-demo.density-compact .album-card .album-title-link {
+  gap: 2px;
+}
+.touch-album-demo.density-compact .album-card .album-title-link small {
+  margin: 0;
+  line-height: 1.25;
+}
+.touch-album-demo .story-album-cover {
+  display: grid;
+  align-content: end;
+  background:
+    radial-gradient(ellipse at 30% 25%, hsl(var(--cover-hue) 45% 56% / 0.65), transparent 68%),
+    hsl(var(--cover-hue) 34% 19%);
+}
+.touch-album-demo .story-album-cover span {
+  font-weight: 650;
+}
+.touch-album-demo.density-compact .album-card strong {
+  display: block;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.story-row-actions {
+  display: grid;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 0;
+  position: relative;
+  z-index: 2;
+}
+.touch-album-demo .story-row-actions > button.icon-button.cover-play {
+  position: relative;
+  inset: auto;
+  display: inline-grid;
+  place-items: center;
+  isolation: isolate;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  opacity: 1;
+  transform: none;
+}
+.touch-album-demo .story-row-actions > button.icon-button.cover-play::before {
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #111213dc;
+  content: "";
+}
+.touch-album-demo
+  .story-row-actions
+  > button.icon-button.cover-play:is(
+    :focus-visible,
+    :hover:not(:disabled),
+    [aria-pressed="true"],
+    [aria-busy="true"]
+  ) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent-text);
+  outline-offset: -5px;
+}
+.touch-album-demo
+  .story-row-actions
+  > button.icon-button.cover-play:is(
+    :focus-visible,
+    :hover:not(:disabled),
+    [aria-pressed="true"],
+    [aria-busy="true"]
+  )::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.story-row-actions > .icon-button.cover-play > svg {
+  width: 18px;
+  height: 18px;
+}
+@container album-actions (width < 320px) {
+  .story-row-actions {
+    grid-template-rows: repeat(2, auto);
+  }
+  .story-row-actions > :last-child {
+    grid-row: span 2;
+  }
+}
+.story-label-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.story-label-header .label-toolbar {
+  align-items: center;
+  margin: 0 0 0 auto;
+}

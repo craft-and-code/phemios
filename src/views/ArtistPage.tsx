@@ -410,7 +410,7 @@ export function ArtistPage(
                   >
                     {(rows, missing) => (
                       <AlbumGrid
-                        compact={props.compact}
+                        withFavourite={props.compact}
                         albums={rows}
                         missing={missing}
                         chronological
@@ -476,7 +476,7 @@ export function ArtistPage(
                   >
                     {(editions) => (
                       <AlbumGrid
-                        compact={props.compact}
+                        withFavourite={props.compact}
                         albums={editions}
                         heading={heading}
                         details={details}

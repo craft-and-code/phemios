@@ -30,16 +30,20 @@ type Story = StoryObj<typeof meta>;
 export const ContextAndRetainedQueries: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    const input = c.getByRole("searchbox", { name: "Rechercher dans toutes les sources" });
-    await userEvent.type(input, "Morning");
+    const input = c.getByRole<HTMLInputElement>("searchbox", {
+      name: "Rechercher dans toutes les sources",
+    });
+    await userEvent.type(input, "Morning Rain");
     await userEvent.click(c.getByRole("button", { name: "radio" }));
     expect(input).toBeEnabled();
-    expect(input).toHaveValue("Morning");
+    expect(input).toHaveValue("Morning Rain");
     expect(c.getByLabelText("Submitted")).toHaveTextContent("");
     expect(c.queryByRole("button", { name: "Lancer la recherche" })).toBeNull();
-    await userEvent.click(input);
-    await userEvent.keyboard("{Enter}");
-    expect(c.getByLabelText("Submitted")).toHaveTextContent("Morning");
+    await userEvent.dblClick(input);
+    expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe("Morning Rain");
+    expect(c.getByLabelText("Submitted")).toHaveTextContent("");
+    await userEvent.keyboard("Evening Rain{Enter}");
+    expect(c.getByLabelText("Submitted")).toHaveTextContent("Evening Rain");
     expect(c.getByRole("link", { name: "Recherche avancée" })).toHaveAttribute(
       "href",
       "#/advanced-search",

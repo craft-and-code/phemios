@@ -11,6 +11,7 @@ export function CoverFlow(
     albumArtwork?: (album: Album) => JSX.Element;
     albumActions?: (album: Album) => JSX.Element;
     visibleArtwork?: boolean | undefined;
+    withFavourite?: boolean | undefined;
   },
 ) {
   return (
@@ -26,7 +27,11 @@ export function CoverFlow(
       source={(row) => <SourceBadge reference={row.reference} />}
       actions={(row) => (
         <>
-          <CoverPlay reference={row.reference} title={row.title} />
+          <CoverPlay
+            reference={row.reference}
+            title={row.title}
+            withFavourite={props.withFavourite}
+          />
           {props.albumActions?.(row)}
         </>
       )}

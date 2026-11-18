@@ -24,6 +24,7 @@ export function TaggedCardView(props: {
   card: TagCard;
   artwork: JSX.Element;
   source?: JSX.Element;
+  details?: JSX.Element;
   actions: JSX.Element;
 }) {
   return (
@@ -31,10 +32,16 @@ export function TaggedCardView(props: {
       href={`#/${props.card.kind}/${encodeURIComponent(props.card.reference)}`}
       reference={props.card.reference}
       title={props.card.label}
-      year={props.card.kind === "label" ? t("Label") : entityKindLabel(props.card.kind)}
+      year=""
+      rating={
+        <small class="card-rating personal-entity-kind">
+          {props.card.kind === "label" ? t("Label") : entityKindLabel(props.card.kind)}
+        </small>
+      }
       audioFormat={props.card.audioFormat}
       artwork={props.artwork}
       source={props.source}
+      details={props.details}
       actions={props.actions}
     />
   );

@@ -102,13 +102,17 @@
   flex: 1 1 240px;
   min-width: 0;
 }
+.tags-filter-choices:empty {
+  display: none;
+}
 .tags-filter-choices .tag-choices {
   margin: 0;
 }
 
-/* Tagged compact results use larger shared covers, bounded by the narrow-row layout. */
+/* Compact card lists retain the shared baseline before a view supplies its chosen size. */
 .tags-page.density-compact,
 .personal-item-page.density-compact,
+.personal-selection-page.density-compact,
 .collection-album-results.density-compact {
   --album-cover-min: 112px;
 }

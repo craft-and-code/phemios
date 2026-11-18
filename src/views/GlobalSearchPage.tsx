@@ -1,5 +1,6 @@
 import { radioBrowseSession } from "../radio/browse-session";
 import { GlobalSearchArtwork } from "../components/GlobalSearchArtwork";
+import { CatalogueArtwork, queueSearchArtwork } from "../components/CatalogueArtwork";
 import { SelectionCollection } from "../components/SelectionCollection";
 import { collectionSearchInput } from "../library/search-input";
 import { SearchPlaylistRow } from "../components/SearchPlaylistRow";
@@ -328,15 +329,19 @@ export function GlobalSearchPage(props: {
           onKind={chooseKind}
           onPage={changePage}
           artwork={(category, item) => (
-            <GlobalSearchArtwork
-              kind={category}
-              title={item.title}
-              image={
-                (category === "artists"
-                  ? library.image(item.reference ?? "", "portrait")
-                  : undefined) ?? (item.release ? library.image(item.release, "cover") : undefined)
-              }
-            />
+            <Show
+              when={category === "artists" || category === "albums" ? item.reference : item.release}
+              fallback={<GlobalSearchArtwork kind={category} title={item.title} />}
+            >
+              {(reference) => (
+                <CatalogueArtwork
+                  reference={reference()}
+                  fallbackRelease={category === "artists" ? (item.release ?? undefined) : undefined}
+                  label={item.title}
+                  class="global-search-artwork"
+                />
+              )}
+            </Show>
           )}
           actions={(category, item) => (
             <Show when={item.reference && !isMusicSearchKind(category)}>
@@ -367,6 +372,7 @@ export function GlobalSearchPage(props: {
               <SearchPlaylistRow
                 title={item.title}
                 detail={`${item.detail} · ${sourceLabel(item.source)}`}
+                artwork={queueSearchArtwork(item)}
                 onPlay={() => {
                   const session = owners().find((row) => row.source === item.source)?.session;
                   if (!session) return;

@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { Icon } from "./Icon";
 import { t } from "../i18n";
 import "./ListenLaterButton.css";
@@ -43,6 +43,9 @@ export function ListenLaterButtonView(props: {
       }}
     >
       <Icon name="listen-later" />
+      <Show when={props.selected === true}>
+        <Icon name="listen-later-remove" class="cover-removal-icon" />
+      </Show>
     </button>
   );
 }

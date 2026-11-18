@@ -8,23 +8,40 @@ import type { QueueSearchItem } from "../library/queue-search";
 import type { PlayableSelection } from "../library/playback-selection";
 
 /** Known edition references can use the shared artwork cache without a resident album row. */
-export function CatalogueArtwork(props: { reference: string; class?: string }) {
+export function CatalogueArtwork(props: {
+  reference: string;
+  class?: string;
+  label?: string;
+  fallbackRelease?: string | undefined;
+}) {
   const library = useLibrary();
   const [visible, setVisible] = createSignal(false);
   const kind = () => (props.reference.startsWith("artist:") ? "portrait" : "cover");
+  const image = () => library.image(props.reference, kind());
   createEffect(() => {
     const ref = props.reference;
     if (!visible() || !library.sessionFor(ref)) return;
     onCleanup(untrack(() => library.prioritizeVisibleArtwork(ref, [kind()])));
+  });
+  createEffect(() => {
+    const fallback = props.fallbackRelease;
+    if (!visible() || !fallback || image() || !library.sessionFor(fallback)) return;
+    onCleanup(untrack(() => library.prioritizeVisibleArtwork(fallback, ["cover"])));
   });
   return (
     <PersonalArtwork reference={props.reference} observe={(_ref, visible) => setVisible(visible)}>
       <Show
         when={!props.class && library.albums().find((album) => album.reference === props.reference)}
         fallback={
-          <div class={["artwork real-art", props.class].filter(Boolean).join(" ")}>
+          <div
+            class={["artwork real-art", props.class].filter(Boolean).join(" ")}
+            role={props.label ? "img" : undefined}
+            aria-label={props.label}
+          >
             <Show
-              when={library.image(props.reference, kind())}
+              when={
+                image() ?? (props.fallbackRelease && library.image(props.fallbackRelease, "cover"))
+              }
               fallback={
                 <span class="cover-fallback">
                   <Icon name={kind() === "portrait" ? "users" : "disc"} />

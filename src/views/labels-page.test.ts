@@ -125,15 +125,16 @@ it("restarts a filtered Labels browse at the first page and retires a previous s
       async (_path, query: Record<string, string>, _method, _body, _source, login) => {
         const offset = Number(query.offset);
         const name = login && login !== session ? "current" : query.q ? "stale" : String(offset);
-        const total = 60;
+        const total = login && login !== session ? 1 : 60;
+        const limit = Number(query.limit);
         const result = {
-          items: Array.from({ length: Math.min(50, total - offset) }, (_, index) => ({
+          items: Array.from({ length: Math.min(limit, total - offset) }, (_, index) => ({
             reference: `label:@phemios/local/${name}${index ? `-${index}` : ""}`,
             name,
             release_count: 1,
           })),
           total,
-          limit: 50,
+          limit,
           offset,
           scanned_at: 1,
           catalog_revision: "9",
@@ -156,10 +157,11 @@ it("restarts a filtered Labels browse at the first page and retires a previous s
   });
   try {
     await vi.waitFor(() => expect(fixture.seen).toHaveBeenCalledWith("label:@phemios/local/0"));
-    const next = fixture.elements.filter((node) => node.$$click).at(-1);
-    expect(next?.$$click).toBeDefined();
-    next?.$$click?.();
     await vi.waitFor(() => expect(fixture.seen).toHaveBeenCalledWith("label:@phemios/local/50"));
+    expect(fixture.request.mock.calls.map((args) => [args[1]?.offset, args[1]?.limit])).toEqual([
+      ["0", "50"],
+      ["50", "200"],
+    ]);
     fixture.request.mockClear();
     setQuery("metal");
     await vi.waitFor(() => expect(completeOld).toBeDefined());

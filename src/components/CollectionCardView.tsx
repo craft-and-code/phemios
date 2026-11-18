@@ -4,6 +4,7 @@ import { t } from "../i18n";
 /** One card owns both cover-first gallery and compact shelf presentations. */
 export function CollectionCardView(props: {
   name: string;
+  reference?: string | undefined;
   covers: readonly string[];
   renderCover: (reference: string) => JSX.Element;
   title: JSX.Element;
@@ -12,7 +13,7 @@ export function CollectionCardView(props: {
   onOpen: () => void;
 }) {
   return (
-    <article class="collection-card">
+    <article class="collection-card" data-card-reference={props.reference}>
       <div class="album-cover collection-cover">
         <button
           type="button"

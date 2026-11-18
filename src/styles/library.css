@@ -39,6 +39,10 @@
 .album-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--album-cover-min, 150px)), 1fr));
 }
+.album-grid-sized,
+:is(.personal-selection-page, .tags-page) .album-grid {
+  grid-template-columns: repeat(auto-fill, min(100%, var(--album-cover-min, 150px)));
+}
 .album-card {
   display: block;
 }
@@ -1502,6 +1506,8 @@ button.metadata-link:hover {
 }
 .label-toolbar {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-bottom: 20px;
@@ -1555,13 +1561,14 @@ button.metadata-link:hover {
 }
 .cover-play.icon-button,
 .missing-dismiss.icon-button {
+  --cover-action-background: #111213dc;
   display: inline-grid;
   place-items: center;
   width: 30px;
   height: 30px;
   padding: 0;
-  border-radius: 50%;
-  background: #111213dc;
+  border-radius: var(--radius-sm);
+  background: var(--cover-action-background);
   border: 1px solid var(--border);
 }
 .album-cover > .cover-play,
@@ -1617,9 +1624,6 @@ button.metadata-link:hover {
   opacity: 1;
   pointer-events: auto;
 }
-.artist-card > .artist-list-play {
-  display: none;
-}
 .tagged-playable {
   position: relative;
 }
@@ -1653,10 +1657,6 @@ button.metadata-link:hover {
   inset: 0;
   z-index: 0;
 }
-.density-compact .artist-card > .artist-list-play {
-  position: relative;
-  z-index: 2;
-}
 .density-compact .artist-card:hover h2 {
   color: var(--accent);
 }
@@ -1668,15 +1668,6 @@ button.metadata-link:hover {
   width: 56px;
   flex-basis: 56px;
 }
-.density-compact .artist-cover > .cover-play {
-  display: none;
-}
-.density-compact .artist-card > .artist-list-play {
-  display: inline-flex;
-  position: static;
-  opacity: 1;
-  pointer-events: auto;
-}
 @container artist-grid (max-width: 280px) {
   :is(.artist-grid, .density-compact .artist-grid) .artist-card {
     flex-wrap: wrap;
@@ -1686,9 +1677,6 @@ button.metadata-link:hover {
   .artist-card-link {
     flex-basis: 90px;
     overflow-wrap: anywhere;
-  }
-  .density-compact .artist-card > .artist-list-play {
-    margin-inline-start: auto;
   }
 }
 .density-compact .tagged-playable .album-card {
@@ -1763,7 +1751,6 @@ button.metadata-link:hover {
 .artist-presentation-editorial .cover-play.icon-button,
 .density-compact .artist-card > .cover-play.icon-button,
 .density-compact .tagged-playable > .cover-play.icon-button {
-  border-radius: 7px;
   background: var(--surface);
 }
 
@@ -1945,12 +1932,16 @@ button.biography-link:hover:not(:disabled) {
   gap: 6px;
 }
 
+.catalog-actions > .recent-albums-filter {
+  margin-inline-end: var(--control-gap);
+}
+
 /* Keep cover density at the leading edge, apart from trailing catalog actions. */
 .cover-size-control {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  min-width: 0;
+  min-inline-size: 0;
   flex: 0 1 222px;
   color: var(--muted);
 }
@@ -2394,6 +2385,36 @@ main:has(> .album-catalog-state) > :not(.album-catalog-state) {
 
 .personal-entity-kind {
   user-select: none;
+  letter-spacing: normal;
+}
+/* Personal cards share the same title and secondary-line rhythm. */
+:is(.personal-selection-page, .tags-page) {
+  --personal-card-line-gap: 4px;
+  --personal-card-title-gap: 12px;
+}
+:is(.personal-selection-page, .tags-page) .album-card .album-title-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--personal-card-line-gap);
+}
+:is(.personal-selection-page, .tags-page):not(.density-compact) .album-title-link {
+  margin-block-start: var(--personal-card-title-gap);
+}
+:is(.personal-selection-page, .tags-page) .album-title-line,
+:is(.personal-selection-page, .tags-page) .album-card .album-audio-format {
+  margin: 0;
+}
+.personal-selection-page .collection-title:has(> .personal-entity-kind) {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--personal-card-line-gap);
+}
+.personal-selection-page .collection-title > .personal-entity-kind {
+  font-size: 11px;
+  line-height: inherit;
+}
+.personal-selection-page:not(.density-compact) .collection-card-information {
+  padding-block-start: var(--personal-card-title-gap);
 }
 
 .album-eyebrow-row {
@@ -2406,22 +2427,61 @@ main:has(> .album-catalog-state) > :not(.album-catalog-state) {
   margin: 0;
 }
 
-/* Shared cover actions use the same filled accent affordance in every catalogue. */
+/* Overlay actions keep their resting background when highlighted. */
+:where(
+    .album-cover,
+    .artist-cover,
+    .tagged-playable,
+    .cover-flow-card,
+    .cover-corners,
+    .detail-cover-actions,
+    .artist-presentation,
+    .artist-album-preview,
+    .artist-presentation-play,
+    .artist-presentation-play .circular-play-actions,
+    .radio-cover-actions
+  )
+  > button.cover-play.icon-button,
+button.missing-dismiss.icon-button {
+  --cover-action-highlight-background: var(--cover-action-background);
+  --cover-action-highlight-color: var(--accent);
+
+  &:is([aria-pressed="true"], .download-complete) {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+/* Selected personal actions remain visible independently of hover, focus or card presentation. */
+button.cover-play.icon-button:is(.cover-favourite, .cover-listen-later)[aria-pressed="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+button.cover-play > .cover-removal-icon {
+  display: none;
+}
+button.cover-play[aria-pressed="true"]:is(:hover, :focus-visible):enabled {
+  > svg:has(+ .cover-removal-icon) {
+    display: none;
+  }
+  > .cover-removal-icon {
+    display: block;
+  }
+}
 /* Pending commands keep their active paint while the native disabled guard rejects repeats. */
-button.cover-play.icon-button[aria-busy="true"] {
+button.cover-play.play-action.icon-button[aria-busy="true"] {
   opacity: 1;
   pointer-events: auto;
   cursor: progress;
 }
-button.cover-play.icon-button:is(:hover, :focus-visible):not(:disabled),
-button.cover-play.icon-button[aria-busy="true"] {
-  background: var(--accent);
+button:is(.cover-play, .missing-dismiss).icon-button:is(:hover, :focus-visible):not(:disabled),
+button.cover-play.play-action.icon-button[aria-busy="true"] {
+  background: var(--cover-action-highlight-background, var(--accent));
   border-color: var(--accent);
-  color: var(--accent-text);
-}
-button.cover-play.icon-button:is(:hover, :focus-visible):not(:disabled) > svg,
-button.cover-play.icon-button[aria-busy="true"] > svg {
-  color: currentColor;
+  color: var(--cover-action-highlight-color, var(--accent-text));
+
+  > svg {
+    color: currentColor;
+  }
 }
 .album-card strong {
   display: -webkit-box;
@@ -2430,9 +2490,26 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   overflow: hidden;
   line-height: 1.4;
 }
+.album-card .album-composer-credit {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.density-compact .album-card .album-composer-credit,
+.album-title-link:focus-visible .album-composer-credit {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .album-card .album-audio-format {
   overflow-wrap: anywhere;
   margin-top: 3px;
+}
+
+:is(.personal-selection-page, .tags-page) .album-title-link > .album-audio-format {
+  min-inline-size: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .density-compact .album-title-link .album-audio-format {
@@ -2498,6 +2575,29 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
   overflow-wrap: anywhere;
 }
 
+.collections-page {
+  container: collections / inline-size;
+}
+.collection-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: var(--control-gap);
+  min-block-size: var(--form-control-height);
+}
+.collection-manager-toolbar > .choice-select {
+  inline-size: min(100%, 10rem);
+}
+@container collections (max-width: 340px) {
+  .collection-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--form-control-height) auto;
+  }
+  .collection-toolbar > .catalog-actions {
+    flex-wrap: wrap;
+    justify-self: end;
+  }
+}
 .collection-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
@@ -2512,12 +2612,8 @@ button.cover-play.icon-button[aria-busy="true"] > svg {
 button.cover-play.cover-favourite {
   inset: auto auto 8px 8px;
 }
-.cover-favourite[aria-pressed="true"] > svg {
-  color: var(--accent);
+.cover-favourite[aria-pressed="true"] > svg:not(.cover-removal-icon) {
   fill: currentColor;
-}
-.cover-favourite[aria-pressed="true"]:is(:hover, :focus-visible) > svg {
-  color: var(--accent-text);
 }
 @media (hover: none) {
   .collection-cover > button.cover-play {
@@ -2673,7 +2769,8 @@ button.cover-play.cover-favourite {
   display: block;
   margin-top: 4px;
 }
-.global-m3u-row > button {
+.global-m3u-row > button,
+.global-m3u-artwork {
   flex: 0 0 auto;
 }
 .label-card-artwork .label-logo {
@@ -2704,22 +2801,31 @@ button.cover-play.cover-favourite {
   width: 18px;
   height: 18px;
 }
-.collection-browse-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
 .collection-browse-title {
   display: flex;
   align-items: center;
   min-width: 0;
   gap: 12px;
 }
+.collection-album-results:has(.collection-browse-controls > .selection-filter-tools) {
+  row-gap: 0;
+}
+.collection-browse-controls {
+  display: grid;
+  gap: 12px;
+}
+.collection-browse-title > .icon-button {
+  flex-shrink: 0;
+}
+.collection-browse-title > .muted {
+  white-space: nowrap;
+}
 .collection-browse-title h2 {
+  min-inline-size: 0;
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .collection-editor-dialog {
   width: min(920px, calc(100vw - 48px));
@@ -2818,13 +2924,14 @@ button.cover-play.cover-favourite {
 /* M3U gallery reuses the source-owned album mosaics at catalogue size. */
 .m3u-filter {
   display: flex;
+  max-inline-size: 25rem;
   flex-wrap: wrap;
   gap: var(--control-gap);
   margin-block: 16px 24px;
 }
 .m3u-filter > input {
-  flex: 1 1 min(12rem, 100%);
-  min-width: 0;
+  flex: 1 1 min(11rem, 100%);
+  min-inline-size: 0;
 }
 .result-page.m3u-page > .m3u-results {
   flex: 1 1 auto;
@@ -3032,8 +3139,8 @@ button.cover-play.cover-favourite {
 
 .global-search-artwork {
   display: grid;
-  place-items: center;
   place-content: center;
+  place-items: center;
 }
 .global-search-artwork > svg {
   display: block;

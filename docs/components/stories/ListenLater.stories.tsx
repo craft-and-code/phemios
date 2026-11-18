@@ -1,7 +1,7 @@
 import { ArtistCard } from "../../../src/components/ArtistCard";
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 import { ListenLaterButtonView } from "../../../src/components/ListenLaterButtonView";
 import { CoverPlayView } from "../../../src/components/CoverPlayView";
 const meta = {
@@ -100,7 +100,9 @@ export const ArtistPlacement: Story = {
       control.focus();
       await userEvent.hover(control);
       await new Promise<void>((resolve) => setTimeout(resolve, 200));
-      expect(getComputedStyle(control).backgroundColor).toBe(getComputedStyle(expected).color);
+      expect(getComputedStyle(control).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+      expect(getComputedStyle(control).borderTopColor).toBe(getComputedStyle(expected).color);
+      expect(getComputedStyle(control).color).toBe(getComputedStyle(expected).color);
       expect(getComputedStyle(control.querySelector("svg")!).color).toBe(
         getComputedStyle(control).color,
       );
@@ -169,5 +171,58 @@ export const EditorialPortrait: Story = {
     expect(canvas.getByLabelText("Navigation")).toHaveTextContent("0");
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
     canvasElement.dataset.listenLaterChecked = "passed";
+  },
+};
+
+export const HeaderToggle: Story = {
+  render: (args) => {
+    const [selected, setSelected] = createSignal(false);
+    return (
+      <div class="album-eyebrow-row">
+        <p class="eyebrow">ALBUM</p>
+        <ListenLaterButtonView
+          {...args}
+          placement="header"
+          selected={selected()}
+          onToggle={async () => {
+            setSelected(!selected());
+          }}
+        />
+        <button type="button">Leave action</button>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const button = canvas.getByRole("button", { name: "Ajouter Horizons à À écouter plus tard" });
+    const resting = getComputedStyle(button).backgroundColor;
+    const frame = button.getBoundingClientRect();
+    const swatch = document.createElement("span");
+    swatch.style.color = "var(--accent)";
+    canvasElement.append(swatch);
+    const accent = getComputedStyle(swatch).color;
+    swatch.remove();
+    await userEvent.tab();
+    button.focus();
+    expect(getComputedStyle(button).backgroundColor).toBe(resting);
+    expect(getComputedStyle(button).borderTopColor).toBe(accent);
+    expect(getComputedStyle(button.querySelector("svg")!).color).toBe(accent);
+    await userEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute("aria-pressed", "true"));
+    await userEvent.click(canvas.getByRole("button", { name: "Leave action" }));
+    expect(getComputedStyle(button).backgroundColor).toBe(resting);
+    expect(getComputedStyle(button).borderTopColor).toBe(accent);
+    expect(getComputedStyle(button.querySelector("svg")!).color).toBe(accent);
+    await userEvent.tab();
+    button.focus();
+    expect(getComputedStyle(button.querySelector(".cover-removal-icon")!).display).toBe("block");
+    expect(button.getBoundingClientRect().width).toBe(frame.width);
+    expect(button.getBoundingClientRect().height).toBe(frame.height);
+    await userEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute("aria-pressed", "false"));
+    await userEvent.click(canvas.getByRole("button", { name: "Leave action" }));
+    expect(button.querySelector(".cover-removal-icon")).toBeNull();
+    expect(getComputedStyle(button).borderTopColor).not.toBe(accent);
+    canvasElement.dataset.headerToggleChecked = "passed";
   },
 };

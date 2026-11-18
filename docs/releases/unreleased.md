@@ -17,6 +17,9 @@ This reviewed change list is the preparation source for the next version-specifi
 
 ## Fixed
 
+- Register native playback with macOS media controls and route system commands to the active transport. With macOS Accessibility permission, resume a prepared queue using the keyboard Play key before the first playback in the foreground.
+- Load linked artwork in global search results through the shared catalogue image cache.
+
 - Shorten PCM seek buffering through the shared Aède transport and retire obsolete voices without blocking the current seek on pending history replies. Preserve the resume ramp, full starvation reserve and late history failures.
 - Retain restored waveform/cursor visibility before Play and relax cumulative-listening widget spacing without normal-width overflow.
 - Align the footer track number, measured audio bars and title on one vertical center; remove the separator dot while retaining title truncation.

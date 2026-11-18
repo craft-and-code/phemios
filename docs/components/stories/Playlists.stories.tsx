@@ -35,6 +35,7 @@ function Demo(props: { count: number; connected?: boolean; query?: string }) {
           <QueueTrackRow
             position={order().indexOf(index) + 1}
             total={order().length}
+            standalone
             row={{
               index,
               reference: `track:${index}`,

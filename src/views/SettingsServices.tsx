@@ -222,13 +222,17 @@ export function SettingsServices() {
       <Feedback error persistent message={statusRead.error()} />
       <p class="muted">
         {t(
-          "MusicBrainz, Cover Art Archive, Wikipédia, Wikidata et Discogs ne demandent pas de clé API pour les passes utilisées par Aède.",
+          "MusicBrainz, Cover Art Archive, Wikipédia et Wikidata ne demandent pas de clé API pour les passes utilisées par Aède.",
         )}
       </p>
       <p class="muted">
         {t(
-          "Discogs fournit les biographies des labels sans article Wikipédia, à partir de leur lien MusicBrainz. La récupération est lancée uniquement avec l’enrichissement.",
+          "Discogs fournit les biographies des labels sans article Wikipédia, à partir de leur lien MusicBrainz. Le repli pour les logos nécessite le jeton AEDE_DISCOGS_TOKEN dans l’environnement d’Aède.",
         )}
+      </p>
+      <p class="muted">
+        This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by
+        Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.
       </p>
       <SettingsJamBase />
       <SettingsSourceReview />

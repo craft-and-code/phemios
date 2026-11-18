@@ -6,7 +6,7 @@ import { Icon } from "../components/Icon";
 import { ActionButton } from "../components/ActionButton";
 import { ImageCacheSettings } from "../components/ImageCacheSettings";
 import { ServerCacheSettings } from "../components/ServerCacheSettings";
-import { CoverSize } from "../components/CoverSize";
+import { CoverSizeSettings } from "../components/CoverSizeSettings";
 import { ServerRoots } from "../components/ServerRoots";
 import { Feedback } from "../components/Feedback";
 import { artistSlideshowSeconds, createToolPreferences } from "../library/tool-preferences";
@@ -117,6 +117,20 @@ export function SettingsLibraries() {
           onChange={(artistPublicationView) => prefs.update({ artistPublicationView })}
         />
         <label>
+          {t("Présentation de « Tout » dans Favoris et Notes")}
+          <ChoiceSelect
+            label={t("Présentation de « Tout » dans Favoris et Notes")}
+            value={prefs.value().personalResultsView}
+            onChange={(value) =>
+              prefs.update({ personalResultsView: value === "sections" ? "sections" : "mixed" })
+            }
+            options={[
+              { value: "mixed", label: t("Résultats mélangés") },
+              { value: "sections", label: t("Sections séparées par type") },
+            ]}
+          />
+        </label>
+        <label>
           {t("Durée d’affichage des images du diaporama")}
           <ChoiceSelect
             label={t("Durée d’affichage des images du diaporama")}
@@ -128,17 +142,7 @@ export function SettingsLibraries() {
             }))}
           />
         </label>
-        <p>{t("Taille générale des pochettes")}</p>
-        <CoverSize
-          value={prefs.value().coverSize}
-          disabled={false}
-          onChange={(coverSize) => prefs.update({ coverSize, coverSizes: {} })}
-        />
-        <p class="muted">
-          {t(
-            "Ce réglage s’applique à Albums, Compilations et Genres. Leurs réglettes permettent ensuite une taille différente par vue.",
-          )}
-        </p>
+        <CoverSizeSettings preferences={prefs} />
         <label>
           {t("Afficher l’index des albums à partir de")}
           <input

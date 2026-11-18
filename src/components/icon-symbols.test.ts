@@ -30,3 +30,7 @@ it("shares the requested Radio, Podcasts and Streaming glyphs across every calle
   expect(resolveIcon("podcast")).toBe(MicSignal);
   expect(resolveIcon("streaming")).toBe(Radio);
 });
+
+it("uses a plain minus for removing listen-later items instead of an alarm glyph", () => {
+  expect(resolveIcon("listen-later-remove")).toBe(resolveIcon("minus"));
+});

@@ -1,3 +1,5 @@
+import type { CollectionKindFilter } from "../../../src/library/collection-kind-filter";
+import { CollectionKindSelect } from "../../../src/components/CollectionKindSelect";
 import { DeleteCollectionView } from "../../../src/components/DeleteCollectionView";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal, For } from "solid-js";
@@ -12,18 +14,26 @@ import { PersonalArtwork } from "../../../src/components/PersonalArtwork";
 import { t } from "../../../src/i18n";
 function Scene() {
   const [compact, setCompact] = createSignal(false),
+    [kind, setKind] = createSignal<CollectionKindFilter>("all"),
     [selected, setSelected] = createSignal(""),
     [action, setAction] = createSignal("");
   return (
     <div>
-      <CatalogActions
-        reverse={false}
-        compact={compact()}
-        onCompact={() => setCompact(true)}
-        onGrid={() => setCompact(false)}
-      />
+      <div class="personal-selection-actions collections-toolbar">
+        <CollectionKindSelect value={kind()} onChange={setKind} />
+        <CatalogActions
+          reverse={false}
+          compact={compact()}
+          onCompact={() => setCompact(true)}
+          onGrid={() => setCompact(false)}
+        />
+      </div>
       <div class="collection-cards" classList={{ "collection-cards-list": compact() }}>
-        <For each={[1, 2, 3, 4]}>
+        <For
+          each={[1, 2, 3, 4].filter(
+            (count) => kind() === "all" || (count % 2 ? "smart" : "manual") === kind(),
+          )}
+        >
           {(count) => {
             const [favourite, setFavourite] = createSignal(false);
             const [later, setLater] = createSignal(false);
@@ -147,6 +157,9 @@ export const Switching: Story = {
     const later = first.getByRole("button", { name: "Ajouter Collection 1 à À écouter plus tard" });
     const favourite = first.getByRole("button", { name: "Ajouter Collection 1 aux favoris" });
     const checkCorners = () => {
+      for (const action of [play, append, later, favourite]) {
+        expect(getComputedStyle(action).borderRadius).toBe("5px");
+      }
       const box = mosaic.getBoundingClientRect();
       const a = play.getBoundingClientRect(),
         b = append.getBoundingClientRect();
@@ -287,5 +300,30 @@ export const DeleteConfirmation: Story = {
     expect(canvas.getByLabelText("Suppression")).toHaveTextContent("Confirmée");
     expect(frame()).toEqual(before);
     canvasElement.dataset.collectionDeleteChecked = "passed";
+  },
+};
+
+export const FilterKinds: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const filter = c.getByRole("combobox", { name: "Type de collection" });
+    const list = c.getByRole("button", { name: "Liste compacte" });
+    expect(filter).toHaveTextContent("Tout");
+    expect(filter.getBoundingClientRect().right).toBeLessThan(list.getBoundingClientRect().left);
+    async function select(name: string) {
+      await userEvent.click(filter);
+      await userEvent.click(within(document.body).getByRole("option", { name }));
+    }
+    await select("Intelligentes");
+    expect(c.getByRole("button", { name: "Voir les albums de Collection 1" })).toBeVisible();
+    expect(c.queryByRole("button", { name: "Voir les albums de Collection 2" })).toBeNull();
+    await userEvent.click(list);
+    expect(filter).toHaveTextContent("Intelligentes");
+    await select("Manuelles");
+    expect(c.queryByRole("button", { name: "Voir les albums de Collection 1" })).toBeNull();
+    expect(c.getByRole("button", { name: "Voir les albums de Collection 2" })).toBeVisible();
+    await select("Tout");
+    expect(canvasElement.querySelectorAll(".collection-card")).toHaveLength(4);
+    canvasElement.dataset.collectionsKindChecked = "passed";
   },
 };

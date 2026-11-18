@@ -5,7 +5,7 @@ export function RecentAlbumsFilter(props: { active: boolean; onToggle: () => voi
   return (
     <button
       type="button"
-      class="icon-button"
+      class="icon-button recent-albums-filter"
       aria-pressed={props.active}
       aria-label={t("Ajoutés ces 30 derniers jours")}
       title={t("Ajoutés ces 30 derniers jours")}

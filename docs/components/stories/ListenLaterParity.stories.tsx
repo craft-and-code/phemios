@@ -4,7 +4,8 @@ import { expect, userEvent } from "storybook/test";
 import { AlbumCardView } from "../../../src/components/AlbumCardView";
 import { CoverPlayView } from "../../../src/components/CoverPlayView";
 import { ListenLaterButtonView } from "../../../src/components/ListenLaterButtonView";
-import { RelationsEntry } from "../../../src/components/RelationsEntry";
+import { AlbumFormatBadges } from "../../../src/components/AlbumFormatBadges";
+import { DetailTitle } from "../../../src/components/DetailTitle";
 const meta = {
   title: "Controls/ListenLaterParity",
   component: ListenLaterButtonView,
@@ -86,16 +87,34 @@ export const AlbumHeading: Story = {
                 <p class="eyebrow">ALBUM</p>
                 <ListenLaterButtonView {...args} placement="header" />
               </div>
-              <div class="detail-title">
-                <h1>{title}</h1>
+              <DetailTitle title={title} />
+              <div class="detail-badges">
                 <span class="source-badge">Local</span>
-                <RelationsEntry reference="release:fixture" />
               </div>
-              <p>Artiste de démonstration · 2026</p>
+              <p class="album-edition-line">
+                <a href="#/artist/artist%3Afixture">Camille Laurent</a>
+                <span>·</span>
+                <button type="button" class="metadata-link">
+                  2026
+                </button>
+                <AlbumFormatBadges
+                  formats={[
+                    {
+                      container: "flac",
+                      codec: "flac",
+                      sample_rate: 44100,
+                      bit_depth: 16,
+                    },
+                  ]}
+                />
+              </p>
             </div>
           </div>
         )}
       </For>
+      <section class="annotation-panel">
+        <h2>Annotations de l’album</h2>
+      </section>
       <section class="album-tracks">
         <div class="section-heading">
           <h2>Pistes · Durée totale 4:34:10</h2>
@@ -136,19 +155,34 @@ export const AlbumHeading: Story = {
       const caption = hero.querySelector(".eyebrow")!.getBoundingClientRect(),
         button = hero.querySelector(".cover-listen-later")!.getBoundingClientRect();
       const action = hero.querySelector<HTMLElement>(".cover-listen-later")!;
-      const relations = hero.querySelector(".relations-entry")!.getBoundingClientRect();
       expect(frame.right).toBeCloseTo(tracks.right, 0);
-      expect(relations.right).toBeCloseTo(tracks.right, 0);
+      expect(hero.querySelector(".relations-entry")).toBeNull();
+      const edition = hero.querySelector(".album-edition-line")!;
+      const source = hero.querySelector(".detail-badges")!.getBoundingClientRect();
+      const titleBounds = hero.querySelector("h1")!.getBoundingClientRect();
+      expect(source.top - titleBounds.bottom).toBeLessThanOrEqual(8);
+      expect(edition.getBoundingClientRect().top - source.bottom).toBeLessThanOrEqual(8);
+      const year = edition.querySelector("button")!.getBoundingClientRect();
+      const format = edition.querySelector(".album-format-badges")!.getBoundingClientRect();
+      expect(edition).toHaveTextContent("Camille Laurent");
+      expect(edition).toHaveTextContent("2026FLACQualité CD");
+      if (text.width >= 280) {
+        expect(format.left).toBeGreaterThan(year.right);
+        expect(Math.abs(format.y + format.height / 2 - year.y - year.height / 2)).toBeLessThan(1);
+      }
+      expect(edition.scrollWidth).toBeLessThanOrEqual(edition.clientWidth);
       expect(button.width).toBeGreaterThanOrEqual(40);
       expect(action.querySelector("svg")!.getBoundingClientRect().width).toBeGreaterThanOrEqual(22);
+      const resting = getComputedStyle(action).backgroundColor;
       await userEvent.hover(action);
       action.focus();
       const swatch = document.createElement("span");
       swatch.style.color = "var(--accent)";
       hero.append(swatch);
-      expect(getComputedStyle(action).backgroundColor).toBe(getComputedStyle(swatch).color);
+      expect(getComputedStyle(action).backgroundColor).toBe(resting);
+      expect(getComputedStyle(action).color).toBe(getComputedStyle(swatch).color);
+      expect(getComputedStyle(action).borderTopColor).toBe(getComputedStyle(swatch).color);
       swatch.remove();
-      expect(getComputedStyle(action).color).not.toBe(getComputedStyle(action).backgroundColor);
       action.blur();
       await userEvent.unhover(action);
       expect(Math.abs(text.right - frame.right)).toBeLessThan(1);
@@ -162,6 +196,7 @@ export const AlbumHeading: Story = {
       expect(text.left).toBeGreaterThanOrEqual(frame.left);
       expect(text.width).toBeGreaterThanOrEqual(Math.min(280, frame.width));
     }
+    expect(canvasElement.querySelector(".annotation-panel .relations-entry")).toBeNull();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
     canvasElement.dataset.listenLaterChecked = "passed";
   },

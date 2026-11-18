@@ -855,10 +855,11 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
 }
 
 .cover-flow {
+  --cover-flow-thumb-space: 16px;
   --cover-size: clamp(180px, min(28vw, calc(100dvh - 570px)), 340px);
   outline: none;
   overscroll-behavior-x: contain;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 .cover-flow-stage {
   position: relative;
@@ -953,11 +954,15 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
   flex: 0 0 auto;
 }
 
-.cover-flow > input {
+.cover-flow > input[type="range"] {
   display: block;
-  width: min(460px, 80%);
-  margin: 0 auto;
+  /* Preserve the navigation row around the shared 3px native range. */
+  margin-block: calc((var(--cover-flow-thumb-space) - 3px) / 2);
+  accent-color: var(--muted);
+}
+.cover-flow > input[type="range"]:is(:hover, :focus-visible, [data-scrubbing]) {
   accent-color: var(--accent);
+  opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
   .cover-flow-card {
@@ -1017,19 +1022,6 @@ main:has(> .playback-page) > :not(.playback-page) {
   transition:
     transform 350ms cubic-bezier(0.2, 0.7, 0.2, 1),
     opacity 350ms ease;
-}
-.cover-flow input[type="range"] {
-  height: 3px;
-  opacity: 0.45;
-  accent-color: var(--muted);
-}
-.cover-flow input[type="range"]:hover,
-.cover-flow input[type="range"]:focus-visible {
-  opacity: 1;
-}
-.cover-flow input[type="range"]::-webkit-slider-thumb {
-  width: 9px;
-  height: 9px;
 }
 .playing-track-link {
   color: inherit;
@@ -1509,11 +1501,16 @@ a.phemios-button::after {
 .cover-flow-card > a:focus-visible {
   outline: none;
 }
+.cover-flow > :is(.cover-flow-alphabet, input[type="range"]) {
+  inline-size: min(560px, calc(100% - 24px));
+  margin-inline: auto;
+}
 .cover-flow-alphabet {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(18px, 1fr));
-  width: min(560px, calc(100% - 24px));
-  margin: 0 auto 3px;
+  grid-template-columns: repeat(27, minmax(0, 1fr));
+  /* The range thumb travels between its own centre points, inset by half its width. */
+  padding-inline: calc(var(--cover-flow-thumb-space) / 2);
+  margin-block-end: 3px;
   color: var(--muted);
   font-size: 10px;
 }
@@ -1526,9 +1523,15 @@ a.phemios-button::after {
   color: inherit;
   font: inherit;
 }
-.cover-flow-alphabet button:not(:disabled):hover,
-.cover-flow-alphabet .current {
+.cover-flow-alphabet button:not(:disabled, [aria-current="true"]):hover {
+  color: var(--text);
+}
+.cover-flow-alphabet button[aria-current="true"] {
   color: var(--accent);
+}
+.cover-flow-alphabet button:focus-visible {
+  outline: 1px solid var(--text);
+  outline-offset: -1px;
 }
 .cover-flow-alphabet button:disabled {
   opacity: 0.35;
@@ -2192,6 +2195,16 @@ textarea,
 #content {
   position: relative;
 }
+#content[data-restoring-scroll] > :not(.scroll-restore-loader) {
+  visibility: hidden;
+  opacity: 0;
+}
+.scroll-restore-loader {
+  position: sticky;
+  top: 50%;
+  block-size: 0;
+  pointer-events: none;
+}
 .page-loader {
   position: absolute;
   inset: 0;
@@ -2231,7 +2244,7 @@ main:has(> .library-page .cover-flow) > :not(.library-page) {
   flex: 1;
   display: flex;
   flex-direction: column;
-  min-height: 360px;
+  min-height: 0;
 }
 .library-page:has(.cover-flow) > div,
 .library-results:has(> .cover-flow) {
@@ -2248,12 +2261,12 @@ main:has(> .library-page .cover-flow) > :not(.library-page) {
 }
 .cover-flow-stage {
   flex: 1;
-  min-height: 230px;
+  min-height: 0;
   container-type: size;
   perspective: 1200px;
 }
 .cover-flow-card {
-  --cover-size: min(84cqw, clamp(180px, min(36cqw, calc(100cqh - 48px)), 560px));
+  --cover-size: min(84cqw, clamp(180px, 36cqw, 560px), calc(100cqh - min(48px, 25cqh)));
   top: 50%;
   transform: translateX(calc(-50% + var(--offset) * var(--cover-size) * 0.6)) translateY(-50%)
     translateZ(calc(var(--depth) * -110px)) rotateY(calc(clamp(-1, var(--offset), 1) * -48deg));
@@ -2556,6 +2569,9 @@ main:has(> .tracks-page) {
 }
 .tracks-results > .track-list {
   margin-top: 0;
+}
+.tracks-results > .track-list > li:first-child {
+  border-block-start: 0;
 }
 
 .m3u-actions {

@@ -10,6 +10,7 @@ export function TagsFilters(props: {
   selected: readonly string[];
   onSelect: (tags: readonly string[]) => void;
   count?: number | undefined;
+  sizing?: JSX.Element;
   children?: JSX.Element;
 }) {
   return (
@@ -48,7 +49,9 @@ export function TagsFilters(props: {
           </div>
         </Show>
       </div>
-      <SelectionFilterEnd count={props.count}>{props.children}</SelectionFilterEnd>
+      <SelectionFilterEnd count={props.count} sizing={props.sizing}>
+        {props.children}
+      </SelectionFilterEnd>
     </div>
   );
 }

@@ -3,11 +3,12 @@ import {
   createCardLayoutRetention,
   type CatalogPresentation,
 } from "../navigation/catalog-presentation";
+import { compareAlbumTitles } from "../library/filtering";
 import type { Album } from "../library/types";
 import type { CoverPosition } from "../visualizer/cover-position";
 import type { CollectionDisplay } from "../navigation/view-session";
 import { CollectionBrowseHeader } from "./CollectionBrowseHeader";
-import { StickyHeader } from "./StickyHeader";
+import "./SelectionFilterEnd.css";
 import { Feedback } from "./Feedback";
 import { EmptyState } from "./EmptyState";
 import { PageLoader } from "./PageLoader";
@@ -15,6 +16,7 @@ import { t } from "../i18n";
 /** The complete collection presentation owns both its controls and the geometry they select. */
 export function CollectionAlbumsView(props: {
   extra?: JSX.Element;
+  sizing?: JSX.Element;
   hasExtra?: boolean;
   name: string;
   albums: readonly Album[] | undefined;
@@ -38,7 +40,9 @@ export function CollectionAlbumsView(props: {
     );
   };
   const rows = createMemo(() =>
-    [...(props.albums ?? [])].sort((a, b) => a.title.localeCompare(b.title) * (reverse() ? -1 : 1)),
+    [...(props.albums ?? [])].sort(
+      (a, b) => compareAlbumTitles(a.title, b.title) * (reverse() ? -1 : 1),
+    ),
   );
   return (
     <section
@@ -47,7 +51,10 @@ export function CollectionAlbumsView(props: {
       data-loading={waiting()}
       classList={{ "density-compact": presentation() === "list" }}
     >
-      <StickyHeader>
+      <div
+        class="sticky-header page-sticky-header collection-browse-controls"
+        data-separator={props.sizing ? "hidden" : undefined}
+      >
         <CollectionBrowseHeader
           name={props.name}
           count={!waiting() && props.albums ? rows().length : undefined}
@@ -57,7 +64,10 @@ export function CollectionAlbumsView(props: {
           onReverse={() => setReverse(!reverse())}
           onPresentation={changePresentation}
         />
-      </StickyHeader>
+        <Show when={props.sizing}>
+          <div class="catalog-tools selection-filter-tools">{props.sizing}</div>
+        </Show>
+      </div>
       <div
         class="collection-album-content"
         ref={(element) => {

@@ -458,17 +458,9 @@
   border: 1px solid var(--accent);
 }
 
-.radio-cover-actions > .radio-favourite[aria-pressed="true"] {
-  color: var(--accent);
-  background: var(--surface);
-}
-.radio-cover-actions > .radio-favourite[aria-pressed="true"] svg {
+.radio-cover-actions > .radio-favourite[aria-pressed="true"] > svg:not(.cover-removal-icon) {
   fill: currentColor;
   stroke: currentColor;
-}
-.radio-cover-actions > .radio-favourite[aria-pressed="true"]:is(:hover, :focus-visible) {
-  color: var(--accent-text);
-  background: var(--accent);
 }
 @media (pointer: coarse) {
   .radio-cover-actions > .cover-play {

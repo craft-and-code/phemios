@@ -269,9 +269,11 @@ export const StartingPoints: Story = {
     await fireEvent.input(field, { target: { value: "Alex" }, isComposing: true });
     await fireEvent.compositionEnd(field, { data: "Alex" });
     expect(search).toBeEnabled();
-    field.select();
-    expect(field.selectionStart).toBe(0);
-    expect(field.selectionEnd).toBe("Alex".length);
+    await userEvent.type(field, "{End} Thomas");
+    await userEvent.dblClick(field);
+    expect(field.value.slice(field.selectionStart!, field.selectionEnd!)).toBe("Alex Thomas");
+    await userEvent.keyboard("Alex");
+    expect(field).toHaveValue("Alex");
     expect(group).not.toBeInTheDocument();
     await canvas.findByRole("link", { name: "Alex Thomas · Artiste" });
     expect(canvas.getByRole("link", { name: "Alex · Album" })).toHaveAttribute(

@@ -5,8 +5,11 @@ import { Show, type JSX } from "solid-js";
 export function AlbumCardView(props: {
   href: string;
   reference?: string | undefined;
+  artistReference?: string | undefined;
   title: string;
+  composerCredit?: string | undefined;
   heading?: JSX.Element;
+  metadata?: JSX.Element;
   details?: JSX.Element;
   year: string | number;
   discCount?: number | undefined;
@@ -18,7 +21,11 @@ export function AlbumCardView(props: {
   actions: JSX.Element;
 }) {
   return (
-    <article class="album-card" data-album-reference={props.reference}>
+    <article
+      class="album-card"
+      data-album-reference={props.reference}
+      data-artist-reference={props.artistReference}
+    >
       <Show when={props.heading}>
         <div class="album-card-heading">{props.heading}</div>
       </Show>
@@ -33,26 +40,42 @@ export function AlbumCardView(props: {
           <strong title={props.title}>{props.title}</strong>
           {props.source}
         </span>
+        <Show when={props.composerCredit}>
+          {(credit) => (
+            <small class="album-composer-credit" title={credit()}>
+              {credit()}
+            </small>
+          )}
+        </Show>
+        {props.metadata}
         {props.rating}
-        <small class="album-year">
-          {props.year}
-          <Show when={albumDiscLabel(props.discCount)}>
-            {(label) => (
-              <>
-                {" "}
-                · <span class="album-disc-count">{label()}</span>
-              </>
-            )}
-          </Show>
-          <Show when={releaseCategoryDetail(props.releaseCategory)}>
-            {(label) => (
-              <>
-                {" · "}
-                <span class="album-release-type">{label()}</span>
-              </>
-            )}
-          </Show>
-        </small>
+        <Show
+          when={
+            props.year !== "" ||
+            albumDiscLabel(props.discCount) ||
+            releaseCategoryDetail(props.releaseCategory)
+          }
+        >
+          <small class="album-year">
+            {props.year}
+            <Show when={albumDiscLabel(props.discCount)}>
+              {(label) => (
+                <>
+                  {" "}
+                  · <span class="album-disc-count">{label()}</span>
+                </>
+              )}
+            </Show>
+            <Show when={releaseCategoryDetail(props.releaseCategory)}>
+              {(label) => (
+                <>
+                  {" · "}
+                  <span class="album-release-type">{label()}</span>
+                </>
+              )}
+            </Show>
+          </small>
+        </Show>
         <Show when={props.audioFormat}>
           {(format) => (
             <small class="album-audio-format" title={format()}>

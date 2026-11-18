@@ -4,7 +4,7 @@ import { expect, userEvent, within } from "storybook/test";
 import { M3UGallery } from "../../../src/components/M3UGallery";
 import { M3UPreview } from "../../../src/components/M3UPreview";
 import { M3UToolbar } from "../../../src/components/M3UToolbar";
-import { SearchInput } from "../../../src/components/SearchField";
+import { M3USearchForm } from "../../../src/components/M3USearchForm";
 import { CoverPlayView } from "../../../src/components/CoverPlayView";
 import { QueueAppendView } from "../../../src/components/QueueAppendView";
 import { DownloadButton } from "../../../src/components/DownloadButton";
@@ -29,6 +29,8 @@ const rows: M3URow[] = ["Horizons", "Deux albums", "Trois rencontres", "Quatre s
 function Scene() {
   const [selected, select] = createSignal<M3URow>(),
     [played, setPlayed] = createSignal("");
+  const [draft, setDraft] = createSignal("");
+  const [submitted, setSubmitted] = createSignal("");
   const pictures = (row: M3URow) => row.artwork?.albums.map((n) => covers[Number(n)]);
   const actions = (row: M3URow) => (
     <>
@@ -45,7 +47,11 @@ function Scene() {
     </>
   );
   return (
-    <main style={{ height: "740px", width: "100%" }}>
+    <main
+      class="static-content"
+      style={{ height: "740px", width: "100%" }}
+      data-submitted-query={submitted()}
+    >
       <section class="page result-page m3u-page">
         <M3UToolbar
           kind="files"
@@ -63,13 +69,11 @@ function Scene() {
           }
         />
         <Show when={!selected()}>
-          <form class="m3u-filter">
-            <SearchInput
-              aria-label="Rechercher les listes M3U"
-              placeholder="Rechercher les listes M3U"
-            />
-            <button>Rechercher</button>
-          </form>
+          <M3USearchForm
+            draft={draft()}
+            onDraft={setDraft}
+            onSearch={() => setSubmitted(draft().trim())}
+          />
         </Show>
         <div class="m3u-results">
           <Show
@@ -151,7 +155,7 @@ export const Gallery: Story = {
     canvasElement.dataset.m3uGalleryChecked = "passed";
   },
 };
-export const Narrow: Story = {
+export const Narrow = {
   ...Gallery,
   decorators: [
     (Story) => (
@@ -160,7 +164,7 @@ export const Narrow: Story = {
       </div>
     ),
   ],
-};
+} satisfies Story;
 export const Compact: Story = {
   decorators: [
     (Story) => (
@@ -193,3 +197,34 @@ export const Compact: Story = {
     canvasElement.dataset.m3uCompactChecked = "passed";
   },
 };
+
+export const SearchEditing: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole<HTMLInputElement>("searchbox", {
+      name: "Rechercher les listes M3U",
+    });
+    const submit = canvas.getByRole("button", { name: "Rechercher" });
+    const main = canvas.getByRole("main");
+    const form = input.form!;
+    await userEvent.type(input, "Rock progressif");
+    await userEvent.dblClick(input);
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(input.value.length);
+    expect(getComputedStyle(input).userSelect).toBe("text");
+    expect(main).toHaveAttribute("data-submitted-query", "");
+    await userEvent.keyboard("Jazz{Enter}");
+    expect(input).toHaveValue("Jazz");
+    expect(main).toHaveAttribute("data-submitted-query", "Jazz");
+    const row = form.getBoundingClientRect();
+    const field = input.getBoundingClientRect();
+    const button = submit.getBoundingClientRect();
+    expect(row.width).toBeLessThanOrEqual(
+      25 * parseFloat(getComputedStyle(document.documentElement).fontSize) + 1,
+    );
+    expect(field.right).toBeLessThan(button.left);
+    expect(button.right).toBeLessThanOrEqual(row.right + 1);
+    canvasElement.dataset.m3uSearchEditingChecked = "passed";
+  },
+};
+export const SearchEditingNarrow: Story = { ...SearchEditing, decorators: Narrow.decorators };

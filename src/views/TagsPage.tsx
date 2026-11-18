@@ -1,3 +1,4 @@
+import { LabelLogoCredit } from "../components/LabelLogoCredit";
 import { LabelLogo } from "../components/LabelLogo";
 import { CatalogueArtwork } from "../components/CatalogueArtwork";
 import { TaggedCardPlaceholder, TaggedCardView } from "../components/TaggedCardView";
@@ -5,6 +6,8 @@ import { useViewSession } from "../navigation/ViewSession";
 import { createCardLayoutRetention } from "../navigation/catalog-presentation";
 import { Feedback } from "../components/Feedback";
 import { createDiagnosticRead } from "../library/diagnostic-read";
+import { createToolPreferences } from "../library/tool-preferences";
+import { LibraryCoverSize } from "../components/LibraryCoverSize";
 import { CatalogActions } from "../components/CatalogActions";
 import { PersonalSortSelect } from "../components/PersonalSortSelect";
 import { sortedPersonalRows } from "../library/personal-sort";
@@ -47,6 +50,8 @@ export function TagsPage(props: {
     [order, setOrder] = controls.control("tagsSort"),
     [reverse, setReverse] = controls.control("tagsReverse"),
     [compact, setCompact] = controls.control("tagsCompact");
+  const preferences = createToolPreferences();
+  const coverSize = createMemo(() => preferences.coverSize("tags"));
   let page: HTMLElement | undefined;
   const changeLayout = createCardLayoutRetention(() => page, ".tagged-card");
   const vocabulary = createMemo(() => tagCatalog(annotations()));
@@ -160,14 +165,16 @@ export function TagsPage(props: {
         page = element;
       }}
       class="page result-page tags-page"
+      style={{ "--album-cover-min": coverSize() + "px" }}
       classList={{ "density-compact": compact() }}
     >
-      <StickyHeader visible={connected()}>
+      <StickyHeader separator={false} visible={connected()}>
         <TagsFilters
           query={props.query}
           vocabulary={vocabulary()}
           selected={props.selected}
           onSelect={props.onSelect}
+          sizing={<LibraryCoverSize preferences={preferences} section={"tags"} />}
           count={waiting() || annotationFailures().length ? undefined : entries().length}
         >
           <CatalogActions
@@ -234,7 +241,7 @@ export function TagsPage(props: {
       <div class="album-grid tagged-grid">
         <For each={targets()}>
           {(target) => (
-            <div class="tagged-card">
+            <div class="tagged-card" data-card-reference={target.reference}>
               <Show
                 when={card(target.reference)}
                 fallback={
@@ -288,12 +295,13 @@ export function TagsPage(props: {
                       </Show>
                     }
                     source={<SourceBadge reference={target.reference} />}
+                    details={
+                      <Show when={value().kind === "label"}>
+                        <LabelLogoCredit reference={target.reference} available={value().logo} />
+                      </Show>
+                    }
                     actions={
-                      <CoverPlay
-                        reference={target.reference}
-                        title={value().label}
-                        append={compact()}
-                      />
+                      <CoverPlay reference={target.reference} title={value().label} withFavourite />
                     }
                   />
                 )}

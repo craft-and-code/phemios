@@ -74,3 +74,13 @@
   align-items: center;
   gap: 8px;
 }
+
+.selection-filter-row > .selection-filter-tools {
+  flex: 0 0 calc(100% + 24px);
+}
+.selection-filter-tools {
+  min-inline-size: 0;
+  margin-inline: -12px;
+  border-block-start: 1px solid var(--border);
+  padding: 12px 12px 0;
+}

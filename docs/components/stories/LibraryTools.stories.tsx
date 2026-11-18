@@ -3,6 +3,7 @@ import { createSignal } from "solid-js";
 import { expect, within, userEvent } from "storybook/test";
 import { LibraryToolsView } from "../../../src/components/LibraryToolsView";
 import { CreditEditorView, CreditEditorPanel } from "../../../src/components/CreditEditorView";
+import { CatalogueDisclosure } from "../../../src/components/CatalogueDisclosure";
 import { RefreshButton } from "../../../src/components/RefreshButton";
 import type { CreditPage, DocumentPreview } from "../../../src/library/library-tools";
 import "../../../src/components/LibraryTools.css";
@@ -207,10 +208,13 @@ export const CompactCreditDisclosure: Story = {
       <CreditEditorPanel refresh={<RefreshButton busy={false} onRefresh={() => {}} />}>
         <p>Example editable credits</p>
       </CreditEditorPanel>
-      <details class="catalogue-relation credit-neighbour">
-        <summary>Provenance de l’enrichissement</summary>
-        <p>Example source evidence</p>
-      </details>
+      <div class="artist-content">
+        <div class="artist-metadata-section">
+          <CatalogueDisclosure class="credit-neighbour" heading="Provenance de l’enrichissement">
+            <p>Example source evidence</p>
+          </CatalogueDisclosure>
+        </div>
+      </div>
     </section>
   ),
   play: async ({ canvasElement }) => {
@@ -220,6 +224,10 @@ export const CompactCreditDisclosure: Story = {
     expect(
       Math.abs(panel.getBoundingClientRect().height - neighbour.getBoundingClientRect().height),
     ).toBeLessThan(1);
+    expect(getComputedStyle(panel).backgroundColor).toBe(
+      getComputedStyle(neighbour).backgroundColor,
+    );
+    expect(getComputedStyle(panel).backdropFilter).toBe(getComputedStyle(neighbour).backdropFilter);
     await userEvent.click(c.getByText("Corriger les crédits"));
     const summary = panel.querySelector("summary")!.getBoundingClientRect(),
       refresh = c.getByRole("button", { name: "Actualiser" }).getBoundingClientRect();

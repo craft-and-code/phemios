@@ -4,6 +4,7 @@ import { AnnotationPanel } from "../components/AnnotationPanel";
 import { CatalogueProvenance } from "../components/CatalogueEvidence";
 
 import { BiographyLanguageNotice } from "../components/BiographyLanguageNotice";
+import { LabelLogoCredit } from "../components/LabelLogoCredit";
 import { LabelLogo } from "../components/LabelLogo";
 import { BiographyMore } from "../components/BiographyMore";
 import {
@@ -21,7 +22,8 @@ import {
 } from "../platform/desktop";
 import { Feedback } from "../components/Feedback";
 import { BiographyText } from "../components/BiographyText";
-import { createMemo, Show } from "solid-js";
+import { createMemo, onCleanup, Show } from "solid-js";
+import type { CatalogueViewportNavigation } from "../navigation/history";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
@@ -36,6 +38,7 @@ import { SourceBadge } from "../components/SourceBadge";
 export function LabelPage(
   props: BiographyReaderNavigation & {
     reference: string;
+    navigation?: CatalogueViewportNavigation;
     onTitle: (name: string) => void;
   },
 ) {
@@ -100,10 +103,15 @@ export function LabelPage(
     props.retainedBiography,
   );
   bindBiographyNavigation(biography, () => detail()?.name ?? "", props);
-  const deferred = createDemandCatalogue("albums", () => ({
-    source: source(),
-    query: { label: props.reference },
-  }));
+  const deferred = createDemandCatalogue(
+    "albums",
+    () => ({ source: source(), query: { label: props.reference } }),
+    false,
+    undefined,
+    props.navigation?.retainedCatalogue,
+  );
+  if (props.navigation)
+    onCleanup(props.navigation.bindCatalogueViewport({ capture: deferred.position }));
   const albums = createMemo(() => {
     if (deferred.active()) return deferred.current()?.items ?? [];
     const references = detail()?.releases;
@@ -138,6 +146,7 @@ export function LabelPage(
                       <h1>{row().name}</h1>
                       <SourceBadge reference={props.reference} />
                     </div>
+                    <LabelLogoCredit reference={props.reference} available={row().logo} />
                     <Show when={row().logoCredit}>
                       {(credit) => (
                         <p class="muted">
@@ -213,6 +222,7 @@ export function LabelPage(
           <AnnotationPanel reference={props.reference} kind="label" />
           <AlbumGrid
             albums={albums()}
+            withFavourite
             chronological
             emptyIcon="label"
             visibleArtwork={deferred.active()}

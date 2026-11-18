@@ -9,6 +9,7 @@ import {
   onCleanup,
 } from "solid-js";
 import { Portal } from "solid-js/web";
+import { SearchInput } from "./SearchInput";
 import "./ChoiceSelect.css";
 import { nextChoice, createChoiceTypeahead, normalizeChoiceLabel } from "./choice-policy";
 /** Themed single choice with keyboard selection, outside dismissal and a viewport-bound popup. */
@@ -242,12 +243,11 @@ export function ChoiceSelect(props: ChoiceSelectProps) {
           >
             <Show when={props.filter}>
               {(filter) => (
-                <input
+                <SearchInput
                   ref={(element) => {
                     filterInput = element;
                   }}
                   class="choice-filter"
-                  type="search"
                   role="combobox"
                   aria-label={filter().label}
                   aria-autocomplete="list"
@@ -255,8 +255,6 @@ export function ChoiceSelect(props: ChoiceSelectProps) {
                   aria-controls={`${id}-choices`}
                   aria-activedescendant={activeId()}
                   placeholder={filter().label}
-                  autocomplete="off"
-                  spellcheck={false}
                   value={filterText()}
                   onInput={(event) => {
                     setFilterText(event.currentTarget.value);
