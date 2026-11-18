@@ -5,7 +5,7 @@ import type { Album, Artist } from "./types";
 import type { AccountSession, Snapshot } from "./server";
 import type { SourceId } from "./sources";
 import { catalogOrigins, referenceSource } from "./sources";
-import { normalizeName } from "./filtering";
+import { compareAlbumTitles, normalizeName } from "./filtering";
 import { parseTrackPage } from "./track-page";
 import { parseM3UPage } from "./m3u-files";
 import { validCollectionId } from "../navigation/collection-menu";
@@ -191,7 +191,11 @@ export async function searchQueue(
                   detail: t("Discographie"),
                   source,
                 }));
-        rows.sort((a, b) => a.title.localeCompare(b.title));
+        rows.sort((a, b) =>
+          scope.category === "albums"
+            ? compareAlbumTitles(a.title, b.title)
+            : a.title.localeCompare(b.title),
+        );
         more ||= rows.length > scope.offset + 50;
         items.push(...rows.slice(scope.offset, scope.offset + 50));
       } else if (!session) {

@@ -29,6 +29,16 @@ it("excludes the account name from portable settings and refuses an injected nam
   snapshot.values[accountNameKey] = "Camille";
   expect(() => parsePreferenceBackup(JSON.stringify(snapshot))).toThrow();
 });
+it("exports floating lyrics by default and keeps a saved playback scene", () => {
+  const storage = store();
+  expect(parsePreferenceBackup(exportPreferenceBackup(storage))["phemios.visualizer"]).toBe(
+    "floating",
+  );
+  storage.setItem("phemios.visualizer", JSON.stringify("sphere"));
+  expect(parsePreferenceBackup(exportPreferenceBackup(storage))["phemios.visualizer"]).toBe(
+    "sphere",
+  );
+});
 it("round-trips renamed menus, hidden order, shortcuts and language without native credentials", () => {
   const from = store(),
     to = store();
@@ -88,12 +98,17 @@ it("restores earlier values if one write fails and keeps unrelated data intact",
   expect([...destination.values]).toEqual(previous);
 });
 
-it("round-trips default and per-view cover sizes in the account-safe backup", () => {
+it("round-trips the cover-size mode and sizes in the account-safe backup", () => {
   const from = store(),
     to = store();
-  saveToolPreferences(from, { coverSize: 180, coverSizes: { albums: 240, genres: 120 } });
+  saveToolPreferences(from, {
+    coverSizesLinked: false,
+    coverSize: 180,
+    coverSizes: { albums: 240, genres: 120 },
+  });
   applyPreferenceBackup(to, parsePreferenceBackup(exportPreferenceBackup(from)));
   expect(readToolPreferences(to)).toMatchObject({
+    coverSizesLinked: false,
     coverSize: 180,
     coverSizes: { albums: 240, genres: 120 },
   });

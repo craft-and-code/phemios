@@ -49,6 +49,7 @@ export function createScopedFilters(
   }
   return {
     value: () => read(section()),
+    forSection: read,
     yearDomain: (): Interval => {
       const bounds = domain();
       const held = saved()[section()];

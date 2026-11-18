@@ -7,16 +7,23 @@ import { validAnalysisSections, type AnalysisSection } from "../analysis-report/
 import { interfacePreferences } from "./account-preferences";
 import { announceSetting } from "./saved-settings";
 import { getOwner, onCleanup } from "solid-js";
-import { createSignal } from "solid-js";
+import { batch, createSignal } from "solid-js";
 import { t } from "../i18n";
+import {
+  coverSections,
+  createCoverSizing,
+  defaultCoverSizes,
+  type CoverSizes,
+} from "./cover-sizing";
 export const pageSizes = [25, 50, 100, 200] as const;
 export const artistSlideshowSeconds = [1, 2, 3.5, 5, 8, 10, 15, 30] as const;
 export type ArtistView = "discography" | "editorial";
-export interface ToolPreferences {
+export interface ToolPreferences extends CoverSizes {
   spectrogram?: SpectrogramSettings;
   analysisSections: AnalysisSection[];
   artistView: ArtistView;
   artistPublicationView: "filters" | "sections";
+  personalResultsView: "mixed" | "sections";
   artistSlideshowSeconds: number;
   full: boolean;
   threads: number;
@@ -32,18 +39,15 @@ export interface ToolPreferences {
   excluded: ("local" | "server")[];
   trackPageSize: number;
   showMissingAlbums: boolean;
-  coverSize: number;
   albumAlphabetThreshold: number;
   artistAlphabetThreshold: number;
-  coverSizes: Partial<
-    Record<"albums" | "boxsets" | "compilations" | "genres" | "composers", number>
-  >;
 }
 export const defaultToolPreferences: ToolPreferences = {
   spectrogram: defaultSpectrogramSettings,
   analysisSections: [],
   artistView: "discography",
   artistPublicationView: "filters",
+  personalResultsView: "mixed",
   artistSlideshowSeconds: 3.5,
   full: false,
   threads: 0,
@@ -59,12 +63,11 @@ export const defaultToolPreferences: ToolPreferences = {
   excluded: [],
   trackPageSize: 50,
   showMissingAlbums: true,
-  coverSize: 150,
+  ...defaultCoverSizes,
   albumAlphabetThreshold: 1000,
   artistAlphabetThreshold: 200,
-  coverSizes: {},
 };
-/** Cover rails use bounded pixel steps; only catalogue sections may override the default. */
+/** Cover rails use bounded pixel steps; each supported view can override the default. */
 function validCoverSize(value: unknown): value is number {
   return (
     typeof value === "number" &&
@@ -80,9 +83,7 @@ function validCoverOverrides(value: unknown): boolean {
     typeof value === "object" &&
     !Array.isArray(value) &&
     Object.entries(value).every(
-      ([key, size]) =>
-        ["albums", "boxsets", "compilations", "genres", "composers"].includes(key) &&
-        validCoverSize(size),
+      ([key, size]) => coverSections.some((section) => section === key) && validCoverSize(size),
     )
   );
 }
@@ -97,6 +98,7 @@ function validate(raw: unknown): ToolPreferences {
     Array.isArray(row) ||
     ![
       row.showMissingAlbums === undefined ? true : row.showMissingAlbums,
+      row.coverSizesLinked === undefined ? true : row.coverSizesLinked,
       row.full,
       row.summaries,
       row.discography === undefined ? false : row.discography,
@@ -116,6 +118,8 @@ function validate(raw: unknown): ToolPreferences {
     ) ||
     (row.artistPublicationView !== undefined &&
       !["filters", "sections"].includes(row.artistPublicationView)) ||
+    (row.personalResultsView !== undefined &&
+      !["mixed", "sections"].includes(row.personalResultsView)) ||
     (row.artistSlideshowSeconds !== undefined &&
       !artistSlideshowSeconds.some((seconds) => seconds === row.artistSlideshowSeconds)) ||
     !validAnalysisSections(row.analysisSections === undefined ? [] : row.analysisSections) ||
@@ -144,9 +148,11 @@ function validate(raw: unknown): ToolPreferences {
     analysisSections: row.analysisSections === undefined ? [] : row.analysisSections,
     artistView: artistView === "editorial" ? "editorial" : "discography",
     artistPublicationView: row.artistPublicationView ?? "filters",
+    personalResultsView: row.personalResultsView ?? "mixed",
     artistSlideshowSeconds:
       row.artistSlideshowSeconds ?? defaultToolPreferences.artistSlideshowSeconds,
     coverSize: row.coverSize === undefined ? 150 : row.coverSize,
+    coverSizesLinked: row.coverSizesLinked ?? defaultToolPreferences.coverSizesLinked,
     albumAlphabetThreshold: row.albumAlphabetThreshold ?? 1000,
     artistAlphabetThreshold: row.artistAlphabetThreshold ?? 200,
     coverSizes: row.coverSizes === undefined ? {} : row.coverSizes,
@@ -197,23 +203,26 @@ export function createToolPreferences(storage: Store = interfacePreferences) {
         setError(String(failure));
       }
     };
+    const reloadProfile = () =>
+      batch(() => {
+        sizing.clearCoverSizePreview();
+        reload();
+      });
     window.addEventListener("phemios-tools-saved", reload);
-    window.addEventListener("phemios-settings-loaded", reload);
+    window.addEventListener("phemios-settings-loaded", reloadProfile);
     onCleanup(() => {
       window.removeEventListener("phemios-tools-saved", reload);
-      window.removeEventListener("phemios-settings-loaded", reload);
+      window.removeEventListener("phemios-settings-loaded", reloadProfile);
     });
   }
-  return {
-    value,
-    error,
-    update: (patch: Partial<ToolPreferences>) => {
-      try {
-        setValue(saveToolPreferences(storage, patch));
-        setError("");
-      } catch (failure) {
-        setError(String(failure));
-      }
-    },
+  const update = (patch: Partial<ToolPreferences>) => {
+    try {
+      setValue(saveToolPreferences(storage, patch));
+      setError("");
+    } catch (failure) {
+      setError(String(failure));
+    }
   };
+  const sizing = createCoverSizing(value, update);
+  return { value, error, update, ...sizing };
 }

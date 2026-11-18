@@ -1,4 +1,4 @@
-import { normalizeName } from "./filtering";
+import { compareAlbumTitles } from "./filtering";
 import { missingAlbum, type MissingAlbum } from "./missing";
 import type { Album } from "./types";
 export interface AlbumEntry {
@@ -26,8 +26,7 @@ export function albumEntries(
       : 0;
     return (
       (Number.isNaN(years) ? 0 : years) ||
-      normalizeName(a.album.title).localeCompare(normalizeName(b.album.title)) *
-        (reverse ? -1 : 1) ||
+      compareAlbumTitles(a.album.title, b.album.title) * (reverse ? -1 : 1) ||
       a.album.reference.localeCompare(b.album.reference)
     );
   });

@@ -56,7 +56,22 @@ const settle = async () => {
 };
 it("combines direct favourite identities and a private track-only query", async () => {
   let dispose!: () => void;
-  const read = vi.fn(async (_scope: PersonalTrackScope, _offset: number) => page());
+  const [presentation, setPresentation] = createSignal({ continuous: true, coverSize: 150 });
+  const read = vi.fn(async (_scope: PersonalTrackScope, _offset: number) => {
+    const response = page();
+    return {
+      ...response,
+      items: [
+        {
+          ...response.items[0],
+          release: "release:b",
+          album_title: "An edition",
+          album: { reference: "release:b", track_count: 1, year: 2004 },
+          audio_format: { container: "wav", codec: "pcm", sample_rate: 96000, bit_depth: 24 },
+        },
+      ],
+    };
+  });
   const rows = createRoot((end) => {
     dispose = end;
     const controls = createViewSession();
@@ -89,6 +104,7 @@ it("combines direct favourite identities and a private track-only query", async 
         minimum: () => 1,
         maximum: () => 5,
         reverse: () => false,
+        continuousTracks: () => presentation().continuous,
       },
       read,
     );
@@ -98,12 +114,21 @@ it("combines direct favourite identities and a private track-only query", async 
     expect(rows.artists().map((row) => row.reference)).toEqual(["artist:a"]);
     expect(rows.albumItems().map((row) => row.reference)).toEqual(["release:b"]);
     expect(rows.trackItems().map((row) => row.reference)).toEqual(["track:0"]);
-    expect(rows.albumItems()[0]?.audioFormat).toBe("FLAC · 44,1 kHz / 16 bits");
+    expect(rows.albumItems()[0]?.audioFormat).toBe("2000 · FLAC · 44,1 kHz / 16 bits");
+    expect(rows.trackItems()[0]).toMatchObject({
+      audioFormat: "2004 · WAV · 96 kHz / 24 bits",
+      metadata: "An edition",
+    });
     expect(rows.count()).toBe(3);
     expect(read.mock.calls[0]?.[0].sort).toBe("annotation_created");
     expect(read.mock.calls[0]?.[0].expression).toBe("track.loved:true");
     expect(read.mock.calls[0]?.[0].owner).toBe(owner);
     expect(read.mock.calls[0]?.[0].source).toBe("server");
+    const displayedTrack = rows.tracks.items()[0];
+    setPresentation({ continuous: true, coverSize: 200 });
+    await settle();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(rows.tracks.items()[0]).toBe(displayedTrack);
   } finally {
     dispose();
   }
@@ -228,5 +253,63 @@ it("uses both sort modes and directions in Notes and Favourites including All", 
     } finally {
       dispose();
     }
+  }
+});
+
+it("retains one continuous track result in mixed All, with independent grouped paging", async () => {
+  let release: (() => void) | undefined;
+  const read = vi.fn(async (_scope: PersonalTrackScope, offset: number) => {
+    if (offset)
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    return { ...page(offset, 51), tracks_revision: "1" };
+  });
+  const view = createRoot((dispose) => {
+    const [continuousTracks, setContinuous] = createSignal(true);
+    const selection = createPersonalSelection(
+      {
+        source: () => "server",
+        session: () => owner,
+        trackSources: () => [{ source: "server", identity: "fixture", scannedAt: 7 }],
+        artists: () => [],
+        albums: () => [],
+        annotations: { "track:0": { ...annotation("track:0"), created_at: 10 } },
+      },
+      {
+        mode: "favourites",
+        kind: () => "all",
+        reverse: () => false,
+        query: () => "",
+        minimum: () => 1,
+        maximum: () => 5,
+        continuousTracks,
+      },
+      read,
+    );
+    return { dispose, setContinuous, selection };
+  });
+  try {
+    const { tracks, trackItems } = view.selection;
+    await vi.waitFor(() => expect(tracks.items()).toHaveLength(50));
+    expect(trackItems()[0]?.createdAt).toBe(10);
+    tracks.append();
+    tracks.append();
+    await vi.waitFor(() => expect(release).toBeDefined());
+    expect(tracks.items()).toHaveLength(50);
+    expect(tracks.total()).toBe(51);
+    expect(read.mock.calls.map(([, offset]) => offset)).toEqual([0, 50]);
+    release?.();
+    await vi.waitFor(() => expect(tracks.items()).toHaveLength(51));
+    expect(tracks.more()).toBe(false);
+    expect(tracks.items()[0]?.reference).toBe("track:0");
+    expect(tracks.items()[50]?.reference).toBe("track:50");
+    view.setContinuous(false);
+    await vi.waitFor(() => expect(tracks.items()).toHaveLength(50));
+    expect(tracks.offset()).toBe(0);
+    expect(read.mock.calls.map(([, offset]) => offset)).toEqual([0, 50, 0]);
+  } finally {
+    release?.();
+    view.dispose();
   }
 });

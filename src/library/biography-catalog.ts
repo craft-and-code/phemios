@@ -7,6 +7,8 @@ import { createDiagnosticRead } from "./diagnostic-read";
 import { sourceCapabilities } from "./album-visibility";
 import { requestAede } from "../platform/desktop";
 import { t } from "../i18n";
+import { readingTypography } from "./biography-reading";
+import type { WikipediaArticle } from "../encyclopedia/wikipedia";
 
 type Artists = Parameters<typeof biographyLinker>[0];
 type LinkedBiography = Required<BiographyCatalog> & { artists: Artists };
@@ -107,26 +109,28 @@ export function biographyQueries(prose: string): string[] {
 
 /** One admitted lookup per biography or article, never a request per paragraph. */
 export function createBiographyLinker(
-  reference: Accessor<string>,
+  reference: Accessor<string | undefined>,
   supplied: Accessor<((text: string) => BiographyPart[]) | undefined> = () => undefined,
   text?: Accessor<string>,
   article?: Accessor<object>,
 ) {
   const library = useLibrary();
+  const catalogueSource = (entity: string | undefined) =>
+    entity ? referenceSource(entity) : library.source();
   const selection =
     text &&
     createMemo<ReadScope | false>(() => {
       const prose = text();
       if (supplied() || !prose.trim() || library.demo) return false;
       const entity = reference();
-      const source = referenceSource(entity);
+      const source = catalogueSource(entity);
       const owner = source === "local" ? library.localSession() : library.serverSession();
       const snapshot = library.publicSnapshot(source);
       return owner && snapshot?.catalogueOnDemand
         ? {
             source,
             owner,
-            entity,
+            entity: entity ?? "",
             prose,
             revision: snapshot.catalogueOnDemand.revision,
             scope: library.parental.viewScope(),
@@ -183,18 +187,43 @@ export function createBiographyLinker(
   return createMemo(() => {
     const override = supplied();
     if (override) return override;
+    const entity = reference();
+    const source = catalogueSource(entity);
     const indexed = retainedMatches(selection?.()) ?? lookup?.current();
     if (indexed)
-      return biographyLinker(indexed.artists, reference(), {
-        ...indexed,
-        years: [
-          ...indexed.years,
-          ...library.albums().flatMap(({ year }) => (year == null ? [] : [year])),
-        ],
-      });
-    return biographyLinker(library.artists(), reference(), {
-      albums: library.albums(),
-      tracks: library.publicSnapshot(referenceSource(reference()))?.tracks ?? [],
-    });
+      return biographyLinker(
+        indexed.artists,
+        entity ?? "",
+        {
+          ...indexed,
+          years: [
+            ...indexed.years,
+            ...library.albums().flatMap(({ year }) => (year == null ? [] : [year])),
+          ],
+        },
+        source,
+      );
+    return biographyLinker(
+      library.artists(),
+      entity ?? "",
+      {
+        albums: library.albums(),
+        tracks: library.publicSnapshot(source)?.tracks ?? [],
+      },
+      source,
+    );
   });
+}
+
+/** Match the formatted text as a whole and retain its catalogue links across history traversal. */
+export function createBiographyArticleLinker(
+  article: Accessor<WikipediaArticle>,
+  reference: Accessor<string | undefined> = () => undefined,
+) {
+  return createBiographyLinker(
+    reference,
+    undefined,
+    () => readingTypography(article().text, article().language),
+    article,
+  );
 }

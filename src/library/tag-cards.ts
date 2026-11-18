@@ -1,4 +1,4 @@
-import { albumFormatLabel } from "./album-format";
+import { audioMetadataLine, parseAlbumFormats } from "./album-format";
 import { parseLabelDetail } from "./labels";
 import { t } from "../i18n";
 import type { Album, Artist } from "./types";
@@ -31,7 +31,7 @@ export function cachedTagCard(
       label: album.title,
       kind: "album",
       cover: reference,
-      ...(album.audioFormats?.length ? { audioFormat: albumFormatLabel(album.audioFormats) } : {}),
+      audioFormat: audioMetadataLine(album.year, album.audioFormats),
     };
   return undefined;
 }
@@ -57,9 +57,16 @@ export function parseTagCard(value: unknown, reference: string): TagCard {
     typeof (row.name ?? row.title) !== "string"
   )
     throw new Error(t("Élément tagué indisponible."));
+  const formats =
+    kind === "track" && row.properties
+      ? parseAlbumFormats([row.properties]).filter(
+          (row) => row.container || row.codec || row.sample_rate || row.bit_depth,
+        )
+      : undefined;
   return {
     reference,
     label: String(row.name ?? row.title),
+    audioFormat: audioMetadataLine(kind === "track" ? row.album_year : row.year, formats),
     kind,
     cover:
       kind === "album"

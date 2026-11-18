@@ -33,3 +33,18 @@ it("does not fabricate artist album or track cards for other valid annotated ent
     );
   }
 });
+
+it("shows the tagged track's own source format with its release year", () => {
+  const reference = "track:example";
+  const row = {
+    reference,
+    title: "Example",
+    release: "release:edition",
+    properties: { codec: "flac", container: "flac", sample_rate: 44100, bit_depth: 16 },
+  };
+  expect(parseTagCard({ ...row, album_year: 2004 }, reference)).toMatchObject({
+    audioFormat: "2004 · FLAC · 44,1 kHz / 16 bits",
+    cover: "release:edition",
+  });
+  expect(parseTagCard(row, reference).audioFormat).toBe("FLAC · 44,1 kHz / 16 bits");
+});

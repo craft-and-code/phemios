@@ -51,6 +51,7 @@ it("reads the latest private rule and plays only matching tracks in server order
         release: album.reference,
         number: 8,
         album_total: 8,
+        duration_ms: 5000,
       },
       {
         reference: "track:2",
@@ -58,6 +59,7 @@ it("reads the latest private rule and plays only matching tracks in server order
         release: album.reference,
         number: 2,
         album_total: 8,
+        duration_ms: 5000,
       },
     ],
   });

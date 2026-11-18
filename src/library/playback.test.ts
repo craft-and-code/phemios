@@ -3780,7 +3780,7 @@ it.each([
       expect(second.state().index).toBe(order[0]);
       expect(second.current()?.reference).toBe(tracks[order[0]!]!.reference);
       expect(second.state().position_ms).toBe(0);
-      expect(second.state().duration_ms).toBeNull();
+      expect(second.state().duration_ms).toBe(tracks[order[0]!]!.duration_ms);
       expect(playbackStart).not.toHaveBeenCalled();
       expect(playbackControl).not.toHaveBeenCalled();
       await second.action("next");

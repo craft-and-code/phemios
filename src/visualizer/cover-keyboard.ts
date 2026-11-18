@@ -9,7 +9,7 @@ export function createCoverKeyboard(options: {
   cancel: () => void;
   choose: (index: number) => void;
 }) {
-  return (event: CoverKey) => {
+  return (event: CoverKey, vertical = false) => {
     if (
       event.defaultPrevented ||
       event.metaKey ||
@@ -20,9 +20,9 @@ export function createCoverKeyboard(options: {
     )
       return;
     const next =
-      event.key === "ArrowLeft"
+      event.key === "ArrowLeft" || (vertical && event.key === "ArrowDown")
         ? options.index() - 1
-        : event.key === "ArrowRight"
+        : event.key === "ArrowRight" || (vertical && event.key === "ArrowUp")
           ? options.index() + 1
           : event.key === "Home"
             ? 0

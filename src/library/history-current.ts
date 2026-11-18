@@ -6,12 +6,10 @@ export function currentHistoryListen(input: {
   owner: AccountSession | undefined;
   session: AccountSession | undefined;
   status: string;
-  offset: number;
 }) {
   return input.item &&
     input.session &&
     input.owner === input.session &&
-    input.offset === 0 &&
     ["playing", "paused"].includes(input.status)
     ? input.item
     : undefined;

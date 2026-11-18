@@ -1,3 +1,4 @@
+import { createMemo } from "solid-js";
 import { t } from "../i18n";
 export interface Lyrics {
   source: string;
@@ -50,4 +51,14 @@ export function activeLyricIndex(cues: readonly { time: number }[], position: nu
     else end = middle;
   }
   return start - 1;
+}
+
+/** Share the current synchronized cue without updating consumers on every playback tick. */
+export function createTimedLyricPlayback(
+  lyrics: () => Lyrics | null | undefined,
+  position: () => number,
+) {
+  const cues = createMemo(() => timedLyricCues(lyrics()));
+  const index = createMemo(() => activeLyricIndex(cues(), position()));
+  return { cues, index, cue: createMemo(() => cues()[index()]) };
 }

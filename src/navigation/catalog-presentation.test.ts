@@ -2,6 +2,7 @@ import { createRoot, createSignal } from "solid-js";
 import { expect, it } from "vitest";
 import {
   createCatalogPresentation,
+  continuousAlbumCatalogue,
   supportsCoverFlow,
   catalogShellCompact,
 } from "./catalog-presentation";
@@ -100,3 +101,8 @@ it.each(["labels", "collections"] as const)(
     expect(catalogShellCompact("label", "albums", true)).toBe(false);
   },
 );
+
+it("uses continuous catalogue browsing for albums, boxsets and compilations in every mode", () => {
+  const sections = ["albums", "boxsets", "compilations", "genres", "composers", "labels"] as const;
+  expect(sections.filter(continuousAlbumCatalogue)).toEqual(["albums", "boxsets", "compilations"]);
+});

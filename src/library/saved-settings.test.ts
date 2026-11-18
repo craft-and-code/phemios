@@ -360,9 +360,14 @@ it("does not expose Alice's interface profile to logout or Bob's partial prefere
   }
 });
 
-it("synchronizes cover sizes to the captured Aède account and restores them in the interface projection", async () => {
+it("synchronizes cover sizes and their mode to the captured Aède account", async () => {
   const session = account("cover-owner");
-  const stored = { ...defaultToolPreferences, coverSize: 180, coverSizes: { albums: 220 } };
+  const stored = {
+    ...defaultToolPreferences,
+    coverSizesLinked: false,
+    coverSize: 180,
+    coverSizes: { albums: 220 },
+  };
   vi.mocked(requestAede).mockImplementation(async (path, _query, method) =>
     path.endsWith("status")
       ? { capabilities: ["account_preferences"] }
@@ -381,15 +386,16 @@ it("synchronizes cover sizes to the captured Aède account and restores them in 
   await settle();
   expect(readToolPreferences(interfacePreferences)).toMatchObject({
     coverSize: 180,
+    coverSizesLinked: false,
     coverSizes: { albums: 220 },
   });
-  saveToolPreferences(interfacePreferences, { coverSizes: { albums: 240 } });
+  saveToolPreferences(interfacePreferences, { coverSizesLinked: true, coverSize: 200 });
   await settle();
   expect(requestAede).toHaveBeenCalledWith(
     "/api/me/v1/preferences",
     {},
     "PATCH",
-    { values: { "phemios.tools.v1": { ...stored, coverSizes: { albums: 240 } } } },
+    { values: { "phemios.tools.v1": { ...stored, coverSizesLinked: true, coverSize: 200 } } },
     "server",
     session,
   );

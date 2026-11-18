@@ -1611,6 +1611,7 @@ export function createPlayback(
           title: track.title,
           album,
           artist,
+          durationMs: track.duration_ms,
           number: offset + 1,
           albumTotal: tracks.length,
         })),

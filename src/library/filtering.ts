@@ -19,6 +19,16 @@ export function normalizeName(value: string): string {
     .toLocaleUpperCase("fr");
 }
 
+/** Alphabetical album lists place leading punctuation first, consistently with Aède. */
+export function compareAlbumTitles(left: string, right: string, locale?: string): number {
+  const startsWithPunctuation = (title: string) => /^[^\p{L}\p{N}]/u.test(title.trimStart());
+  const a = normalizeName(left);
+  const b = normalizeName(right);
+  const marked = startsWithPunctuation(left);
+  const punctuationOrder = Number(startsWithPunctuation(right)) - Number(marked);
+  return punctuationOrder || (marked ? (a < b ? -1 : a > b ? 1 : 0) : a.localeCompare(b, locale));
+}
+
 /** Nonletter or empty initials belong to the explicit # bucket. */
 export function initialIndex(name: string): number {
   const first = normalizeName(name).charCodeAt(0);

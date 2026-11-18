@@ -391,3 +391,45 @@ it("serializes collection cover writes with item writes and publishes their conf
     dispose();
   }
 });
+
+it("toggles a partial label only when its source supports label bookmarks", async () => {
+  const label = "label:@phemios/local/instruments";
+  const ownerSession = owner();
+  const response = {
+    ...snapshot(true),
+    labels: [{ reference: label, selected: false, partial: true }],
+  };
+  vi.mocked(requestAede).mockResolvedValue(response);
+  let dispose!: () => void;
+  const list = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createListenLater({
+      session: (source) => (source === "local" ? ownerSession : undefined),
+      publication: () => 1,
+      checkpoint: () => "0",
+      failure: vi.fn(),
+    });
+  });
+  await settle();
+  expect(list.state(label)).toBeUndefined();
+  await list.toggle(label);
+  expect(requestAede).toHaveBeenCalledTimes(1);
+  vi.mocked(sourceCapabilities).mockResolvedValue(["listen_later_v1", "listen_later_label_v1"]);
+  await list.refresh("local");
+  expect(list.state(label)).toBe("mixed");
+  vi.mocked(requestAede).mockResolvedValueOnce({
+    ...response,
+    labels: [{ reference: label, selected: true, partial: false }],
+  });
+  await list.toggle(label);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/listen-later",
+    {},
+    "POST",
+    { reference: label, selected: true },
+    "local",
+    ownerSession,
+  );
+  expect(list.state(label)).toBe(true);
+  dispose();
+});

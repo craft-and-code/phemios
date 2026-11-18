@@ -202,3 +202,14 @@ it.each(["boxsets", "compilations"] as const)("starts %s with both rails closed"
     dispose();
   });
 });
+
+it("reads the saved Tracks query while another catalogue has the focus", () =>
+  createRoot((dispose) => {
+    const [section, setSection] = createSignal<Section>("tracks");
+    const filters = createScopedFilters(section, () => [1980, 2026]);
+    filters.set({ ...filters.value(), query: "nacre" });
+    setSection("albums");
+    expect(filters.value().query).toBe("");
+    expect(filters.forSection("tracks").query).toBe("nacre");
+    dispose();
+  }));

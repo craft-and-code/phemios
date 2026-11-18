@@ -1,9 +1,11 @@
 import { t } from "../i18n";
+import { parseAlbumFormats, type AlbumAudioFormat } from "./album-format";
 import type { Track } from "./server";
 export interface CatalogTrack extends Track {
   release: string | null;
   album_title: string | null;
-  album?: { reference: string; track_count: number };
+  album?: { reference: string; track_count: number; year?: number | null };
+  audio_format?: AlbumAudioFormat;
   disc_no: number | null;
   track_no: number | null;
   album_position: number | null;
@@ -91,11 +93,15 @@ export function parseCatalogTrack(value: unknown): CatalogTrack {
     (album.reference !== r.release ||
       typeof r.release !== "string" ||
       !nonnegative(album.track_count) ||
-      album.track_count < 1)
+      album.track_count < 1 ||
+      (album.year !== undefined && !ordinal(album.year)))
   )
     throw Error(t("Piste Aède invalide."));
+  const audioFormat =
+    r.audio_format === undefined ? undefined : parseAlbumFormats([r.audio_format])[0];
   return {
-    ...(album ? { album: album as { reference: string; track_count: number } } : {}),
+    ...(album ? { album: album as NonNullable<CatalogTrack["album"]> } : {}),
+    ...(audioFormat ? { audio_format: audioFormat } : {}),
     reference: r.reference,
     title: r.title,
     release: r.release as string | null,

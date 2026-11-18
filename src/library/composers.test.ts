@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { composerExpression, composerAlbumOrder, composerAlbumNames } from "./composers";
+import {
+  composerExpression,
+  composerAlbumOrder,
+  composerAlbumNames,
+  composerAlbumCredits,
+} from "./composers";
 import { filterAlbums } from "./filtering";
 import { distributions } from "./distribution";
 import type { Album, Artist, Filters } from "./types";
@@ -66,4 +71,15 @@ it("uses the identical credited name for ordering, caption and composer alphabet
   const row = { ...album, composers: ["artist:b", "artist:a"] };
   expect(composerAlbumNames([row], writers).get(row.reference)).toBe("Aaron");
   expect(composerAlbumNames([row], writers, ["artist:b"]).get(row.reference)).toBe("Björk");
+});
+
+it("shows all known selected credits even when their artist cards have not loaded", () => {
+  const writers = [{ ...artist, reference: "artist:b", name: "Björk" }];
+  const row = {
+    ...album,
+    composers: ["artist:b", "artist:a", "artist:unknown", "artist:alias"],
+    composerNames: { "artist:a": "Aaron", "artist:alias": "Aaron" },
+  };
+  expect(composerAlbumCredits([row], writers).get(row.reference)).toBe("Aaron · Björk");
+  expect(composerAlbumCredits([row], writers, ["artist:b"]).get(row.reference)).toBe("Björk");
 });

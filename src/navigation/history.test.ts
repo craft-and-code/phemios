@@ -81,6 +81,25 @@ it.each(["artist", "label"])(
   },
 );
 
+it("returns from a catalogue link to the exact encyclopedia article and scroll position", () =>
+  createRoot((dispose) => {
+    try {
+      const { host, setTop, top } = navigationTestHost("#/encyclopedia");
+      const nav = createNavigation(host, () => "Encyclopedia");
+      const reading = { article, source: "local" };
+      nav.retainBiography(reading);
+      setTop(730);
+      nav.navigate("#/genres", { fromBiography: true, resetScroll: true });
+      expect(nav.retainedBiography()).toBeUndefined();
+      expect(nav.backLink()?.label).toBe("Encyclopedia");
+      nav.goBack();
+      expect(nav.retainedBiography()).toBe(reading);
+      expect(top()).toBe(730);
+    } finally {
+      dispose();
+    }
+  }));
+
 it("keeps the return destination and reading position of each successive biography link", () =>
   createRoot((dispose) => {
     try {
@@ -240,3 +259,36 @@ it("returns from a track to its exact Relations card, rather than the Relations 
     dispose();
   });
 });
+
+it("keeps a catalogue jump through sidebar navigation, Back and an interrupted return", () =>
+  createRoot((dispose) => {
+    try {
+      const { host, flush, setTop } = navigationTestHost("#/composers", true);
+      let restoring = false;
+      host.prepareRestore = (waiting) => (restoring = waiting);
+      host.restoring = () => restoring;
+      const nav = createNavigation(host, () => "Catalogue");
+      const position = { key: "composers", offset: 0, letter: "V", reference: "release:violet" };
+      const unbind = nav.bindCatalogueViewport({ capture: () => position, align: () => true });
+      setTop(240);
+      nav.navigate("#/compilations");
+      unbind();
+      flush();
+
+      nav.navigate("#/composers");
+      expect(nav.retainedCatalogue()).toBe(position);
+      expect(restoring).toBe(true);
+      setTop(0);
+      nav.navigate("#/albums");
+      flush();
+      nav.goBack();
+      expect(nav.retainedCatalogue()).toBe(position);
+      expect(restoring).toBe(true);
+
+      nav.navigate("#/composers", { resetScroll: true });
+      expect(nav.retainedCatalogue()).toBeUndefined();
+      expect(restoring).toBe(false);
+    } finally {
+      dispose();
+    }
+  }));

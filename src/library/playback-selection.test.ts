@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { playbackSelection, queueAdditionSelection } from "./playback-selection";
+import { queueDuration } from "./queue-duration";
 const album = {
   reference: "release:one",
   title: "First",
@@ -144,4 +145,23 @@ it("uses the server's matching album projection when the paginated client has no
       [],
     ),
   ).toThrow(/resynchronisez/);
+});
+
+it("totals projected occurrences when no catalogue tracks are cached", () => {
+  const track = {
+    reference: "track:one",
+    title: "First",
+    release: null,
+    number: 1,
+    album_total: 1,
+  };
+  const known = { ...track, duration_ms: 123456 };
+  const rows = playbackSelection(
+    { items: [known, known, { ...track, duration_ms: null }] },
+    [],
+    [],
+  );
+  expect(rows.map((row) => row.durationMs)).toEqual([123456, 123456, null]);
+  expect(queueDuration(rows)).toEqual({ milliseconds: 246912, unknown: 1 });
+  expect(playbackSelection({ items: [track] }, [], [])[0]?.durationMs).toBeUndefined();
 });

@@ -203,7 +203,11 @@ it("publishes an artist's albums when remembering them recreates the annotated a
   );
 });
 
-it("keeps composer ordering when Cover Flow streams beyond the first page", async () => {
+it.each<{ view: string; filters: Record<string, string> }>([
+  { view: "Composer Cover Flow", filters: { view: "composers" } },
+  { view: "Boxsets", filters: { boxset: "true" } },
+  { view: "Compilations", filters: { compilation: "true" } },
+])("keeps $view ordering and filters across catalogue batches", async ({ filters }) => {
   const session: AccountSession = {
     server: "https://test.invalid",
     account: { id: "user", role: "user", username: "user" },
@@ -255,7 +259,7 @@ it("keeps composer ordering when Cover Flow streams beyond the first page", asyn
     dispose,
     catalogue: createDemandCatalogue(
       "albums",
-      () => ({ query: { sort: "name", view: "composers" } }),
+      () => ({ query: { sort: "name", ...filters } }),
       flowing,
     ),
   }));
@@ -278,6 +282,9 @@ it("keeps composer ordering when Cover Flow streams beyond the first page", asyn
     });
     expect(view.catalogue.current()?.more).toBe(false);
     expect(transport.mock.calls.map(([, query]) => query?.offset)).toEqual(["0", "0", "50", "250"]);
+    for (const [, query] of transport.mock.calls) {
+      expect(query).toMatchObject(filters);
+    }
     expect(useLibrary().rememberCatalogue).toHaveBeenNthCalledWith(
       1,
       "server",
@@ -462,6 +469,38 @@ it("jumps to independently ranked pages in both libraries and retires landmarks 
     ]);
     expect(view.read.current()?.browse.get("release:100")?.initial).toBe("E");
 
+    const position = view.read.position();
+    expect(position).toMatchObject({ letter: "Z", offset: 0 });
+    vi.mocked(requestAede).mockClear();
+    const reopened = createRoot((dispose) => ({
+      dispose,
+      read: createDemandCatalogue(
+        "albums",
+        () => ({ query: { sort: "name", boxset: "true" }, alphabet: true }),
+        false,
+        undefined,
+        () => position,
+      ),
+    }));
+    try {
+      await vi.waitFor(() =>
+        expect(reopened.read.current()?.landing).toEqual([
+          "release:@phemios/local/52",
+          "release:104",
+        ]),
+      );
+      expect(
+        vi
+          .mocked(requestAede)
+          .mock.calls.some(
+            ([path, query]) =>
+              path.endsWith("/albums") && query?.offset === "0" && query.limit === "50",
+          ),
+      ).toBe(false);
+    } finally {
+      reopened.dispose();
+    }
+
     firstLocalZ = 152;
     setLocalSnapshot({ ...snapshot(local), scannedAt: 43 });
     expect(view.read.current()?.landing).toEqual(["release:@phemios/local/52", "release:104"]);
@@ -479,6 +518,147 @@ it("jumps to independently ranked pages in both libraries and retires landmarks 
     expect(view.read.offset()).toBe(0);
     await vi.waitFor(() => expect(view.read.availableLetters()).toEqual(["E"]));
     expect(view.read.current()?.landing).toEqual([]);
+  } finally {
+    view.dispose();
+  }
+});
+
+it("loads composer windows on demand and retains the confirmed list across a retry", async () => {
+  const session: AccountSession = {
+    server: "https://test.invalid",
+    account: { id: "user", role: "user", username: "user" },
+  };
+  const snapshot: Snapshot = {
+    artists: [],
+    albums: [],
+    server: session.server,
+    accountId: session.account.id,
+    scannedAt: 42,
+    catalogueOnDemand: {
+      artists: 300,
+      albums: 83334,
+      labels: 5000,
+      tracks: 1000000,
+      revision: "7",
+    },
+  };
+  useLibrary.mockReturnValue({
+    publicSnapshot: (source: string) => (source === "server" ? snapshot : undefined),
+    localSession: () => undefined,
+    serverSession: () => session,
+    parental: { viewScope: () => "" },
+    rememberCatalogue: vi.fn(),
+  });
+  let failed = false;
+  const transport = vi
+    .mocked(requestAede)
+    .mockReset()
+    .mockImplementation(async (path, query) => {
+      if (path === "/api/v1/status") return { capabilities: ["catalogue_alphabet_v1"] };
+      const offset = Number(query?.offset),
+        limit = Number(query?.limit);
+      if (offset === 50 && !failed) {
+        failed = true;
+        throw new Error("Fixture interruption");
+      }
+      return {
+        scanned_at: 42,
+        catalog_revision: "7",
+        offset,
+        limit,
+        total: 5000,
+        ...(query?.alphabet && {
+          alphabet: [
+            { letter: "A", offset: 0, count: 252 },
+            { letter: "V", offset: 252, count: 4748 },
+          ],
+        }),
+        items: Array.from({ length: limit }, (_, index) => ({
+          reference: `release:${query?.q ?? "all"}-${offset + index}`,
+          title: `Fixture ${offset + index}`,
+          artist: null,
+          year: null,
+          tags: [],
+          browse_initial: offset + index < 252 ? "A" : "V",
+          browse_sort_name: offset + index < 252 ? "alice" : "violette",
+          browse_sort_title: `fixture ${offset + index}`,
+        })),
+      };
+    });
+  const [filter, setFilter] = createSignal("");
+  const view = createRoot((dispose) => ({
+    dispose,
+    catalogue: createDemandCatalogue("albums", () => ({
+      query: { sort: "name", view: "composers", ...(filter() ? { q: filter() } : {}) },
+      scroll: true,
+      alphabet: true,
+    })),
+  }));
+  const pages = () =>
+    transport.mock.calls.filter(([path, query]) => path.endsWith("/albums") && !query?.alphabet);
+  try {
+    await vi.waitFor(() => {
+      expect(view.catalogue.current()?.items).toHaveLength(50);
+      expect(view.catalogue.availableLetters()).toEqual(["A", "V"]);
+    });
+    expect(pages()).toHaveLength(1);
+    expect(view.catalogue.jumpToLetter("V")).toBeDefined();
+    expect(view.catalogue.offset()).toBe(0);
+    expect(view.catalogue.current()?.items[0]?.reference).toBe("release:all-0");
+    expect(view.catalogue.current()?.resultCount).toBe(5000);
+
+    view.catalogue.appendScroll();
+    await vi.waitFor(() => expect(view.catalogue.error()).toBe("Fixture interruption"));
+    expect(view.catalogue.current()?.items).toHaveLength(50);
+
+    view.catalogue.retryScroll();
+    await vi.waitFor(() => expect(view.catalogue.current()?.items).toHaveLength(250));
+    expect(pages().map(([, query]) => query?.offset)).toEqual(["0", "50", "50"]);
+    expect(view.catalogue.current()?.items.at(-1)?.reference).toBe("release:all-249");
+    expect(view.catalogue.current()?.resultCount).toBe(5000);
+    view.catalogue.appendScroll();
+    await vi.waitFor(() => expect(view.catalogue.current()?.items).toHaveLength(450));
+    expect(pages().at(-1)?.[1]).toMatchObject({ offset: "250", limit: "200" });
+    expect(view.catalogue.current()?.landing).toEqual(["release:all-252"]);
+    expect(view.catalogue.current()?.items[0]?.reference).toBe("release:all-0");
+
+    const saved = view.catalogue.position();
+    expect(saved).toMatchObject({ offset: 0, letter: "V" });
+    const reopened = createRoot((dispose) => ({
+      dispose,
+      catalogue: createDemandCatalogue(
+        "albums",
+        () => ({ query: { sort: "name", view: "composers" }, scroll: true, alphabet: true }),
+        false,
+        undefined,
+        () => saved,
+      ),
+    }));
+    try {
+      await vi.waitFor(() => expect(reopened.catalogue.current()?.items).toHaveLength(50));
+      expect(reopened.catalogue.current()?.items[0]?.reference).toBe("release:all-0");
+      reopened.catalogue.appendScroll();
+      await vi.waitFor(() => expect(reopened.catalogue.current()?.items).toHaveLength(250));
+      reopened.catalogue.appendScroll();
+      await vi.waitFor(() =>
+        expect(reopened.catalogue.current()?.landing).toEqual(["release:all-252"]),
+      );
+      expect(reopened.catalogue.current()?.items[0]?.reference).toBe("release:all-0");
+    } finally {
+      reopened.dispose();
+    }
+
+    const requestsBeforeJump = pages().length;
+    expect(view.catalogue.jumpToLetter("A")).toBeDefined();
+    expect(view.catalogue.current()?.landing).toEqual(["release:all-0"]);
+    expect(pages()).toHaveLength(requestsBeforeJump);
+
+    setFilter("new");
+    await vi.waitFor(() =>
+      expect(view.catalogue.current()?.items[0]?.reference).toBe("release:new-0"),
+    );
+    expect(view.catalogue.current()?.items).toHaveLength(50);
+    expect(pages().at(-1)?.[1]?.offset).toBe("0");
   } finally {
     view.dispose();
   }

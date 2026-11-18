@@ -554,3 +554,60 @@ it("starts a fresh collection read after a write and rejects the older list", as
     reads.dispose();
   }
 });
+
+it("uses the selected history limit with the edition and credited performer from Aède", async () => {
+  const [size, setSize] = createSignal(25);
+  const primary = { reference: "artist:credited", name: "Credited performer" };
+  const guest = { reference: "artist:guest", name: "Guest performer" };
+  const request = vi.fn(async (_path: string, query: Record<string, string>) => ({
+    items: [{ track: "track:one", at: 100, ms_played: null, completed: true }],
+    tracks: [
+      {
+        track: "track:one",
+        title: "Example track",
+        artist: "Credited performer · Guest performer",
+        artists: [
+          primary,
+          query.limit === "200" ? { ...guest, reference: "artist:@phemios/local/guest" } : guest,
+        ],
+        album: "Example edition",
+        release: "release:one",
+      },
+    ],
+    total: 1,
+    limit: Number(query.limit),
+    offset: 0,
+  }));
+  let dispose!: () => void;
+  const reads = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createPersonalReads(
+      () => "history",
+      () => account,
+      () => 0,
+      request,
+      {
+        source: () => "server",
+        historySize: size,
+      },
+    );
+  });
+  try {
+    await settle();
+    expect(request.mock.calls[0]?.[1].limit).toBe("25");
+    expect(reads.history()[0]).toMatchObject({
+      artist: "Credited performer · Guest performer",
+      artists: [primary, guest],
+      album: "Example edition",
+    });
+    setSize(100);
+    await settle();
+    expect(request.mock.calls.map(([, query]) => query.limit)).toEqual(["25", "100"]);
+    setSize(200);
+    await settle();
+    expect(reads.page()?.error).toContain("invalide");
+    expect(reads.history()).toEqual([]);
+  } finally {
+    dispose();
+  }
+});

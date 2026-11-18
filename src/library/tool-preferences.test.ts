@@ -1,5 +1,6 @@
 import { createRoot } from "solid-js";
 import { expect, it, vi } from "vitest";
+import { coverSections } from "./cover-sizing";
 import {
   createToolPreferences,
   readToolPreferences,
@@ -98,6 +99,7 @@ it("migrates cover sizing and persists bounded per-view overrides without losing
     { coverSize: 90 },
     { coverSize: 151 },
     { coverSize: 290 },
+    { coverSizesLinked: "true" },
     { coverSizes: { albums: 1000 } },
     { coverSizes: { radio: 150 } },
   ])
@@ -113,7 +115,7 @@ it("migrates cover sizing and persists bounded per-view overrides without losing
   });
 });
 
-it("updates mounted cover controls when settings change elsewhere without sending a second write", () => {
+it("keeps independent settings scoped to each view", () => {
   vi.stubGlobal("window", new EventTarget());
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   const storage = store();
@@ -122,10 +124,23 @@ it("updates mounted cover controls when settings change elsewhere without sendin
     dispose = cleanup;
     return [createToolPreferences(storage), createToolPreferences(storage)] as const;
   });
-  first.update({ coverSizes: { albums: 220 } });
-  expect(second.value().coverSizes.albums).toBe(220);
+  first.update({ coverSizesLinked: false });
+  first.previewCoverSize("albums", 210);
+  expect(first.coverSize("albums")).toBe(210);
+  expect(second.coverSize("albums")).toBe(150);
+  expect(readToolPreferences(storage).coverSizes).toEqual({});
+  first.setCoverSize("albums", 220);
+  first.setCoverSize("favourites", 200);
+  second.setCoverSize("rated", 190);
+  first.setCoverSize("tags", 120);
+  expect(second.coverSize("albums")).toBe(220);
+  expect(second.coverSize("favourites")).toBe(200);
+  expect(first.coverSize("rated")).toBe(190);
+  expect(second.coverSize("tags")).toBe(120);
+  expect(first.coverSize("genres")).toBe(150);
   second.update({ coverSize: 180, coverSizes: {} });
   expect(first.value()).toMatchObject({ coverSize: 180, coverSizes: {} });
+  expect(first.coverSize("tags")).toBe(180);
   dispose();
   vi.unstubAllGlobals();
 });
@@ -253,6 +268,22 @@ it("migrates artist publication filters and retains an explicit section layout",
   expect(readToolPreferences(storage).artistPublicationView).toBe("filters");
 });
 
+it("defaults to mixed personal results and keeps the saved section choice across other edits", () => {
+  const storage = store();
+  expect(readToolPreferences(storage).personalResultsView).toBe("mixed");
+  saveToolPreferences(storage, { personalResultsView: "sections" });
+  saveToolPreferences(storage, { threads: 4 });
+  expect(readToolPreferences(storage)).toMatchObject({
+    personalResultsView: "sections",
+    threads: 4,
+  });
+  expect(() => saveToolPreferences(storage, { personalResultsView: "invalid" as never })).toThrow();
+  const legacy = JSON.parse(storage.getItem()!);
+  delete legacy.personalResultsView;
+  storage.setItem("", JSON.stringify(legacy));
+  expect(readToolPreferences(storage).personalResultsView).toBe("mixed");
+});
+
 it("keeps the old slideshow duration for legacy accounts and persists an explicit duration", () => {
   const storage = store();
   saveToolPreferences(storage, { artistPublicationView: "sections" });
@@ -276,4 +307,51 @@ it("keeps Music credits opt-in, including legacy preferences", () => {
   storage.setItem("", JSON.stringify(legacy));
   expect(readToolPreferences(storage).credits).toBe(false);
   expect(() => saveToolPreferences(storage, { credits: 42 as unknown as boolean })).toThrow();
+});
+
+it("shares cover sizes by default and restores earlier per-view choices after unlinking", () => {
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+  const storage = store();
+  saveToolPreferences(storage, { coverSize: 170, coverSizes: { albums: 240, tags: 130 } });
+  const legacy = JSON.parse(storage.getItem()!);
+  delete legacy.coverSizesLinked;
+  storage.setItem("", JSON.stringify(legacy));
+  const write = vi.spyOn(storage, "setItem");
+  createRoot((dispose) => {
+    try {
+      const albums = createToolPreferences(storage);
+      const preferences = createToolPreferences(storage);
+      expect(readToolPreferences(storage).coverSizesLinked).toBe(true);
+      expect(albums.coverSize("albums")).toBe(170);
+      albums.previewCoverSize("albums", 230);
+      expect(albums.coverSize("albums")).toBe(230);
+      expect(write).not.toHaveBeenCalled();
+      albums.setCoverSize("albums", 230);
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(preferences.coverSize()).toBe(230);
+      for (const section of coverSections) expect(preferences.coverSize(section)).toBe(230);
+      expect(albums.coverSizeDefault("tags")).toBe(150);
+      preferences.update({ coverSizesLinked: false });
+      expect(albums.coverSize("albums")).toBe(240);
+      expect(albums.coverSize("tags")).toBe(130);
+      expect(albums.coverSize("collections")).toBe(230);
+      expect(albums.coverSizeDefault("tags")).toBe(230);
+      preferences.setCoverSize("rated", 210);
+      preferences.setCoverSize(undefined, 180);
+      expect(albums.coverSize("rated")).toBe(210);
+      expect(albums.coverSize("collections")).toBe(180);
+      preferences.update({ coverSizesLinked: true });
+      expect(albums.coverSize("rated")).toBe(180);
+      expect(albums.coverSize("albums")).toBe(180);
+      expect(readToolPreferences(storage).coverSizes).toEqual({
+        albums: 240,
+        tags: 130,
+        rated: 210,
+      });
+    } finally {
+      dispose();
+      vi.unstubAllGlobals();
+    }
+  });
 });

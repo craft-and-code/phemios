@@ -8,6 +8,7 @@ export interface PersonalItem {
   kind: PersonalItemKind;
   title: string;
   metadata: string;
+  createdAt?: number | undefined;
   audioFormat?: string;
   rating?: number | null | undefined;
 }

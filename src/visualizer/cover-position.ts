@@ -1,3 +1,4 @@
+import { alphabetLetters } from "../library/alphabet";
 import { normalizeName } from "../library/filtering";
 interface Cover {
   reference: string;
@@ -8,7 +9,7 @@ export function createCoverPosition() {
   let reference = "",
     reversed: boolean | undefined;
   return {
-    current: () => reference,
+    current: (reverse = reversed) => (reverse === reversed ? reference : ""),
     restore(rows: readonly Cover[], reverse: boolean, complete = true): string {
       if (reversed !== reverse) reference = "";
       reversed = reverse;
@@ -38,3 +39,37 @@ export function coverLetterStops<Row extends Pick<Cover, "title">>(
   });
 }
 export type CoverPosition = ReturnType<typeof createCoverPosition>;
+
+/** Give every initial an equal band and distribute its albums inside that band. */
+export function coverAlphabetScale(initials: readonly string[]) {
+  const groups = new Map(alphabetLetters.map((letter) => [letter, [] as number[]]));
+  initials.forEach((letter, index) => (groups.get(letter) ?? groups.get("#")!).push(index));
+  const stride = Math.max(2, ...Array.from(groups.values(), (group) => group.length + 1));
+  const coordinates: number[] = [];
+  const stops: { index: number; at: number }[] = [];
+  alphabetLetters.forEach((letter, band) => {
+    const group = groups.get(letter)!;
+    group.forEach((index, ordinal) => {
+      const at = band * stride + Math.round(((ordinal + 1) * stride) / (group.length + 1));
+      coordinates[index] = at;
+      stops.push({ index, at });
+    });
+  });
+  return {
+    coordinates,
+    max: alphabetLetters.length * stride,
+    index(value: number) {
+      let low = 0;
+      let high = stops.length;
+      while (low < high) {
+        const mid = (low + high) >>> 1;
+        if (stops[mid]!.at < value) low = mid + 1;
+        else high = mid;
+      }
+      const before = stops[low - 1];
+      const after = stops[low];
+      if (!before) return after?.index ?? 0;
+      return !after || value - before.at <= after.at - value ? before.index : after.index;
+    },
+  };
+}

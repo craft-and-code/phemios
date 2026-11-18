@@ -95,9 +95,9 @@ export function biographyLinker(
   artists: readonly NamedArtist[],
   current: string,
   catalog?: BiographyCatalog,
+  source = referenceSource(current),
 ): (text: string) => BiographyPart[] {
-  const source = referenceSource(current),
-    own = (reference: string) => referenceSource(reference) === source,
+  const own = (reference: string) => referenceSource(reference) === source,
     names = new Map<string, NamedArtist[]>(),
     targets = new Map<string, { name: string; target: BiographyTarget }>();
   for (const artist of artists) {

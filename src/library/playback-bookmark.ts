@@ -62,7 +62,7 @@ export function parsePlaybackBookmark(raw: string, owner: string): PlaybackBookm
       row.number < 1 ||
       !count(row.albumTotal) ||
       row.albumTotal < row.number ||
-      (row.durationMs !== undefined && !count(row.durationMs))
+      (row.durationMs != null && !count(row.durationMs))
     )
       throw invalid();
     if (row.radio && row.album !== null) throw invalid();

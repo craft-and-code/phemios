@@ -37,6 +37,31 @@ it("retires retained track links when a source projection disappears or the biog
   });
 });
 
+it("links encyclopedia prose to the current catalogue without inventing a subject", () =>
+  createRoot((dispose) => {
+    try {
+      const [source, selectSource] = createSignal<"local" | "server">("local");
+      const local = "artist:@phemios/local/aurora";
+      const remote = "artist:aurora";
+      vi.mocked(useLibrary).mockReturnValue({
+        source,
+        artists: () => [
+          { reference: local, name: "Aurore magnétique" },
+          { reference: remote, name: "Aurore magnétique" },
+        ],
+        albums: () => [],
+        publicSnapshot: () => undefined,
+      } as unknown as ReturnType<typeof useLibrary>);
+      const link = createBiographyLinker(() => undefined);
+      const target = () => link()("Aurore magnétique")[0]?.target;
+      expect(target()).toEqual({ kind: "artist", reference: local });
+      selectSource("server");
+      expect(target()).toEqual({ kind: "artist", reference: remote });
+    } finally {
+      dispose();
+    }
+  }));
+
 it("reuses a supplied long-reader index and admits a subsequent switch to the resident catalogue", () => {
   createRoot((dispose) => {
     const supplied = (text: string) => [{ text }];

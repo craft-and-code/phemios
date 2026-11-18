@@ -1,4 +1,4 @@
-import { albumFormatLabel } from "./album-format";
+import { audioMetadataLine } from "./album-format";
 import { createMemo, type Accessor } from "solid-js";
 import { t } from "../i18n";
 import type { Album, Artist } from "./types";
@@ -23,6 +23,7 @@ export interface PersonalSelectionSource {
   session: Accessor<AccountSession | undefined>;
   trackSources: Accessor<readonly TrackSource[]>;
   publicSnapshot?: (source: SourceId) => Snapshot | undefined;
+  parental?: { viewScope: () => unknown };
 }
 /** Aède owns query semantics; both views share scoping, page admission and presentation metadata. */
 export function createPersonalSelection(
@@ -35,6 +36,7 @@ export function createPersonalSelection(
     maximum: Accessor<number>;
     reverse: Accessor<boolean>;
     order?: Accessor<PersonalSortMode>;
+    continuousTracks?: Accessor<boolean>;
   },
   read: (scope: PersonalTrackScope, offset: number) => Promise<unknown>,
 ) {
@@ -87,9 +89,10 @@ export function createPersonalSelection(
     albums().map((album) => ({
       reference: album.reference,
       kind: "album",
-      ...(album.audioFormats?.length ? { audioFormat: albumFormatLabel(album.audioFormats) } : {}),
+      audioFormat: audioMetadataLine(album.year, album.audioFormats) || t("Année inconnue"),
       title: album.title,
-      metadata: album.year?.toString() ?? t("Année inconnue"),
+      createdAt: library.annotations[album.reference]?.created_at,
+      metadata: "",
       rating: rated ? albumRating(album, library.annotations) : undefined,
     })),
   );
@@ -107,6 +110,7 @@ export function createPersonalSelection(
         reference: artist.reference,
         kind: "artist" as const,
         title: artist.name,
+        createdAt: library.annotations[artist.reference]?.created_at,
         metadata: artist.genre,
         rating: rated ? library.annotations[artist.reference]?.rating : undefined,
       }));
@@ -125,20 +129,33 @@ export function createPersonalSelection(
               ([ref]) => ref.startsWith("track:") && referenceSource(ref) === library.source(),
             )
             .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-            .map(([ref, value]) => [
-              ref,
-              rated ? value?.rating : value?.loved,
-              order() === "added" ? value?.created_at : undefined,
-            ]),
+            .map(([ref, value]) => {
+              const created = order() === "added" ? value?.created_at : undefined;
+              if (!rated) return [ref, value?.loved, created];
+              const rating = value?.rating ?? 0;
+              const matches = rating >= minimum() && rating <= maximum();
+              return [ref, matches, matches ? created : undefined];
+            }),
         )
       : "",
   );
   const sourceInfo = createMemo(() =>
     library.trackSources().find((row) => row.source === library.source()),
   );
-  const catalogue = createMemo(() => JSON.stringify(sourceInfo()));
+  const catalogue = createMemo(() =>
+    JSON.stringify(
+      rated
+        ? [
+            sourceInfo(),
+            library.publicSnapshot?.(library.source())?.catalogueOnDemand?.revision,
+            library.parental?.viewScope(),
+          ]
+        : sourceInfo(),
+    ),
+  );
   const scannedAt = createMemo(() => sourceInfo()?.scannedAt);
-  const scope = createMemo<PersonalTrackScope | undefined>(() => {
+  const continuous = createMemo(() => options.continuousTracks?.() === true);
+  const criteria = createMemo<Omit<PersonalTrackScope, "annotations"> | undefined>(() => {
     const owner = library.session();
     return includesTracks() && owner
       ? {
@@ -148,9 +165,13 @@ export function createPersonalSelection(
           sort: personalTrackOrder(order(), reverse()),
           catalogue: catalogue() ?? "",
           scannedAt: scannedAt(),
-          annotations: annotations(),
+          ...(continuous() && { continuous: true }),
         }
       : undefined;
+  });
+  const scope = createMemo<PersonalTrackScope | undefined>(() => {
+    const held = criteria();
+    return held && { ...held, annotations: annotations(), ...(rated && { selection: held }) };
   });
   const tracks = createPersonalTracks(scope, read);
   const trackItems = createMemo<PersonalItem[]>(() =>
@@ -158,7 +179,9 @@ export function createPersonalSelection(
       reference: track.reference,
       kind: "track",
       title: track.title,
+      createdAt: library.annotations[track.reference]?.created_at,
       metadata: track.album_title ?? t("Titre sans album"),
+      audioFormat: audioMetadataLine(track.album?.year, track.audio_format && [track.audio_format]),
       rating: rated ? library.annotations[track.reference]?.rating : undefined,
     })),
   );

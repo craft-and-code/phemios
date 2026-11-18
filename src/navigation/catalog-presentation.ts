@@ -1,6 +1,7 @@
 import type { Route, Section } from "./routes";
 import { createSignal, onCleanup, type Accessor } from "solid-js";
-import { scrollToAlbum, visibleCatalogueRow } from "../library/alphabet";
+import { catalogueCardOffset, scrollToAlbum, visibleCatalogueRow } from "../library/alphabet";
+import { navigationViewport } from "./scroll-position";
 import { isCollectionMenuId } from "./collection-menu";
 import type { FilterScope } from "./scoped-filters";
 export type CatalogPresentation = "list" | "grid" | "cover-flow";
@@ -18,23 +19,41 @@ export function createCardLayoutRetention(
   onCleanup(cancel);
   return (apply: () => void, flowReference?: string, enterFlow?: (reference: string) => void) => {
     cancel();
-    const row = flowReference === undefined ? visibleCatalogueRow(content(), selector) : undefined;
-    const reference = flowReference || row?.dataset.albumReference;
+    const root = content();
+    const viewport = navigationViewport(root?.closest("main,[data-alphabet-viewport]") ?? null);
+    const top = viewport?.scrollTop ?? 0;
+    const row =
+      flowReference === undefined && (top > 1 || enterFlow)
+        ? visibleCatalogueRow(root, selector)
+        : undefined;
+    const reference = flowReference || row?.dataset.cardReference || row?.dataset.albumReference;
+    const offset = row ? catalogueCardOffset(row) : 0;
     if (enterFlow && reference) enterFlow(reference);
     apply();
-    if ((!row && !reference) || enterFlow) return;
+    if (enterFlow || !viewport) return;
 
     frame = requestAnimationFrame(() => {
       frame = undefined;
-      const target = row?.isConnected
-        ? row
-        : reference &&
-          content()?.querySelector<HTMLElement>(
-            `[data-album-reference="${CSS.escape(reference)}"]`,
-          );
-      if (target) scrollToAlbum(target);
+      const target =
+        row?.isConnected && content()?.contains(row)
+          ? row
+          : reference &&
+            Array.from(content()?.querySelectorAll<HTMLElement>(selector) ?? []).find(
+              (card) => (card.dataset.cardReference ?? card.dataset.albumReference) === reference,
+            );
+      if (target) {
+        const height = target.getBoundingClientRect().height;
+        scrollToAlbum(target, Math.max(2 - height, offset));
+      } else if (viewport?.isConnected && viewport.scrollTop !== top) {
+        viewport.scrollTo({ top, behavior: "instant" });
+      }
     });
   };
+}
+
+/** These catalogue views share continuous browsing in every presentation. */
+export function continuousAlbumCatalogue(section: Section): boolean {
+  return ["albums", "boxsets", "compilations"].includes(section);
 }
 
 /** Only album catalogs expose three presentations; other lists retain list/grid selection. */

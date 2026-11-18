@@ -8,6 +8,7 @@ import { parseShortcuts } from "../navigation/shortcuts-policy";
 import { parseAudioPreferences } from "./audio-preferences";
 import { readPreferences } from "./preferences";
 import { readToolPreferences } from "./tool-preferences";
+import { defaultPlaybackPresentation } from "../visualizer/layers";
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 export type PreferenceBackup = Record<string, unknown>;
 const empty = { getItem: () => null, setItem: () => {} };
@@ -22,7 +23,7 @@ export function exportPreferenceBackup(storage: Pick<Storage, "getItem">): strin
     "phemios.audio.v1": parseAudioPreferences(null),
     "phemios.duration": false,
     "phemios.keep-awake": true,
-    "phemios.visualizer": "sphere",
+    "phemios.visualizer": defaultPlaybackPresentation,
     "phemios.spectrum": false,
     "phemios.spectrum-style": "gradient",
   };

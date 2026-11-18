@@ -1,6 +1,9 @@
 import type { Scene } from "./particles";
 /** One mutually exclusive presentation is retained for the Playback workspace. */
 export type PlaybackPresentation = Scene | "cover" | "dsp";
+/** Initial scene for a profile without an explicit playback preference. */
+export const defaultPlaybackPresentation: PlaybackPresentation = "floating";
+
 /** Account import and live restoration admit the same presentation set and legacy mapping. */
 export function parsePlaybackPresentation(value: unknown): PlaybackPresentation | undefined {
   if (value === "dust") return "sphere";

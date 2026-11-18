@@ -92,14 +92,23 @@ export function visibleCatalogueRow(content: HTMLElement | undefined, selector: 
   return rows[first];
 }
 
+/** Position of a card relative to the reading edge of its catalogue. */
+export function catalogueCardOffset(node: HTMLElement): number {
+  const shell = node.closest<HTMLElement>("main,[data-alphabet-viewport]");
+  const viewport = navigationViewport(shell);
+  return shell && viewport
+    ? node.getBoundingClientRect().top - rowReadingEdge(node, shell, viewport)
+    : 0;
+}
+
 /** Align the matching row below the measured sticky header. */
-export function scrollToAlbum(node: HTMLElement): void {
+export function scrollToAlbum(node: HTMLElement, offset = 0): void {
   const shell = node.closest<HTMLElement>("main,[data-alphabet-viewport]");
   const viewport = navigationViewport(shell);
   if (!shell || !viewport) return;
   const align = (edge: number) =>
     viewport.scrollTo({
-      top: viewport.scrollTop + node.getBoundingClientRect().top - edge,
+      top: viewport.scrollTop + node.getBoundingClientRect().top - edge - offset,
       behavior: "instant",
     });
   const edge = rowReadingEdge(node, shell, viewport);

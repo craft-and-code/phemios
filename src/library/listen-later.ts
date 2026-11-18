@@ -9,6 +9,7 @@ import { parseListenLater, type ListenLaterSnapshot } from "./listen-later-model
 import { t } from "../i18n";
 import { validCollectionId } from "../navigation/collection-menu";
 const clearCapability = "listen_later_clear_v1";
+const labelCapability = "listen_later_label_v1";
 type CollectionUpdate = { collection_id: string; revision: string; selected: boolean };
 type Update = { reference: string; selected: boolean } | CollectionUpdate | { clear: true };
 /** One library-owned source/account coordinator, shared by every cover and Home. */
@@ -33,6 +34,7 @@ export function createListenLater(options: {
       data: ListenLaterSnapshot;
       supported: boolean;
       clearSupported: boolean;
+      labelSupported: boolean;
       error: string;
     }>();
     const [pending, setPending] = createSignal<{ scope: Scope; count: number }>();
@@ -74,6 +76,14 @@ export function createListenLater(options: {
             );
             if (!caps || !started()) return false;
             const clearSupported = caps.includes(clearCapability);
+            const labelSupported = caps.includes(labelCapability);
+            if (
+              update &&
+              "reference" in update &&
+              update.reference.startsWith("label:") &&
+              !labelSupported
+            )
+              throw Error(t("Mettez à jour Aède pour À écouter plus tard."));
             if (clearing && !clearSupported)
               throw Error(t("Mettez à jour Aède pour vider la liste À écouter plus tard."));
             if (
@@ -88,6 +98,7 @@ export function createListenLater(options: {
                 data: { items: [], artists: [] },
                 supported: false,
                 clearSupported: false,
+                labelSupported: false,
                 error: "",
               });
               return false;
@@ -103,14 +114,20 @@ export function createListenLater(options: {
               );
             const raw = update ? await read() : await afterAedeReadContention(read, started);
             if (!started()) return false;
-            const data = parseListenLater(raw, source);
-            if (clearing && (data.items.length || data.artists.length))
+            const previous = value();
+            const data = parseListenLater(
+              raw,
+              source,
+              previous?.scope === held ? previous.data.items : undefined,
+            );
+            if (clearing && (data.items.length || data.artists.length || data.labels?.length))
               throw Error(t("Liste À écouter plus tard Aède invalide."));
             setValue({
               scope: held,
               data,
               supported: true,
               clearSupported,
+              labelSupported,
               error: "",
             });
             return true;
@@ -123,6 +140,7 @@ export function createListenLater(options: {
               data: old?.scope === held ? old.data : { items: [], artists: [] },
               supported: old?.scope === held && old.supported,
               clearSupported: old?.scope === held && old.clearSupported,
+              labelSupported: old?.scope === held && old.labelSupported,
               error,
             });
             if (update && !clearing) report(error);
@@ -156,7 +174,9 @@ export function createListenLater(options: {
       const data = admitted()?.data;
       return {
         items: new Set(data?.items.map((row) => row.reference)),
-        artists: new Map(data?.artists.map((row) => [row.reference, row])),
+        groups: new Map(
+          [...(data?.artists ?? []), ...(data?.labels ?? [])].map((row) => [row.reference, row]),
+        ),
       };
     });
     const writable = () => publication() !== undefined && scope()?.owner.account.role !== "auditor";
@@ -198,9 +218,11 @@ export function createListenLater(options: {
   function state(reference: string): boolean | "mixed" | undefined {
     const value = service(reference).admitted();
     if (!value?.supported) return undefined;
-    const { items, artists } = service(reference).selections();
-    if (reference.startsWith("artist:")) {
-      const row = artists.get(reference);
+    const label = reference.startsWith("label:");
+    if (label && !value.labelSupported) return undefined;
+    const { items, groups } = service(reference).selections();
+    if (label || reference.startsWith("artist:")) {
+      const row = groups.get(reference);
       return row?.partial ? "mixed" : (row?.selected ?? false);
     }
     return items.has(reference);

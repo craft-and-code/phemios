@@ -129,3 +129,26 @@ it("retires a subscription that reports a reachable position synchronously", () 
   expect(cleaned).toBe(1);
   expect(extraSubscriptions).toBe(0);
 });
+
+it("keeps a returning view concealed until its saved scroll position is reachable", () => {
+  const view = viewport(300);
+  const revealed: number[] = [];
+  restorePosition(view.target, 1200, () => revealed.push(view.moves.at(-1)!));
+  view.grow(600);
+  expect(revealed).toEqual([]);
+  view.grow(1600);
+  expect(revealed).toEqual([1200]);
+});
+
+it("waits for the exact alphabet row, even when the saved offset is already reachable", () => {
+  const view = viewport(150);
+  let row = false;
+  const revealed: number[] = [];
+  restorePosition({ ...view.target, align: () => row && (view.target.move(75), true) }, 0, () =>
+    revealed.push(view.moves.at(-1)!),
+  );
+  expect(revealed).toEqual([]);
+  row = true;
+  view.grow(200);
+  expect(revealed).toEqual([75]);
+});

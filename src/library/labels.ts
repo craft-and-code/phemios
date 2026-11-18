@@ -1,3 +1,4 @@
+import { CATALOGUE_PAGE_SIZE } from "./catalogue-window";
 import { t } from "../i18n";
 import { referenceSource, type SourceId } from "./sources";
 export interface LabelSummary {
@@ -103,6 +104,7 @@ export function parseLabelPage(
   source: SourceId,
   epoch?: number,
   revision?: string,
+  limit = CATALOGUE_PAGE_SIZE,
 ) {
   const page = raw as {
     items: unknown[];
@@ -115,12 +117,12 @@ export function parseLabelPage(
   if (
     !page ||
     !Array.isArray(page.items) ||
-    page.limit !== 50 ||
+    page.limit !== limit ||
     !Number.isSafeInteger(page.total) ||
     page.total < 0 ||
     !Number.isSafeInteger(page.scanned_at) ||
     page.scanned_at < 0 ||
-    page.items.length !== Math.min(50, Math.max(0, page.total - offset)) ||
+    page.items.length !== Math.min(limit, Math.max(0, page.total - offset)) ||
     page.offset !== offset ||
     (epoch !== undefined && page.scanned_at !== epoch) ||
     (revision !== undefined && page.catalog_revision !== revision)

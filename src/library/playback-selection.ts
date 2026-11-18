@@ -9,8 +9,8 @@ export interface PlayableSelection {
   title: string;
   album: Album | null;
   artist: string;
-  /** Known duration for temporary native sources outside the catalogue. */
-  durationMs?: number;
+  /** Catalogue or native duration. Omitted by legacy selections, null when explicitly unknown. */
+  durationMs?: number | null;
   number: number;
   albumTotal: number;
 }
@@ -72,9 +72,14 @@ export function playbackSelection(
       Number(r.number) > Number(r.album_total)
     )
       throw new Error(t("Sélection modifiée ; resynchronisez la bibliothèque."));
+    const duration = r.duration_ms;
     return {
       reference: r.reference,
       title: r.title,
+      ...(duration === null ||
+      (typeof duration === "number" && Number.isSafeInteger(duration) && duration >= 0)
+        ? { durationMs: duration }
+        : {}),
       album,
       artist:
         artistNames.get(album?.artist ?? "") ??

@@ -1,3 +1,5 @@
+import { sourceCapabilities } from "./album-visibility";
+import { readCollectionKindPage, type CollectionKindFilter } from "./collection-kind-filter";
 import { retryAedeReadOnRecovery } from "./aede-availability";
 import { t } from "../i18n";
 import {
@@ -18,6 +20,11 @@ interface Page {
   offset?: number;
   limit?: number;
 }
+export interface HistoryArtist {
+  reference: string;
+  name: string;
+}
+
 export interface HistoryRow {
   track: string;
   at: number;
@@ -26,9 +33,32 @@ export interface HistoryRow {
   completed: boolean | null;
   title: string;
   release: string | null;
+  artist?: string | null | undefined;
+  artists?: readonly HistoryArtist[] | undefined;
+  album?: string | null | undefined;
   error?: string;
 }
-type HistoryTrack = Pick<HistoryRow, "title" | "release" | "error">;
+type HistoryTrack = Pick<
+  HistoryRow,
+  "title" | "release" | "artist" | "artists" | "album" | "error"
+>;
+function sameHistoryArtists(
+  previous: readonly HistoryArtist[] | undefined,
+  next: readonly HistoryArtist[] | undefined,
+) {
+  return (
+    previous === next ||
+    (!!previous &&
+      !!next &&
+      previous.length === next.length &&
+      previous.every(
+        (artist, index) =>
+          artist.reference === next[index]?.reference && artist.name === next[index]?.name,
+      ))
+  );
+}
+const optionalName = (value: unknown): value is string | null | undefined =>
+  value == null || typeof value === "string";
 function historyTracks(
   data: unknown,
   visits: readonly HistoryRow[],
@@ -45,10 +75,24 @@ function historyTracks(
       !valid(row.track, "track") ||
       !expected.delete(row.track) ||
       typeof row.title !== "string" ||
+      !optionalName(row.artist) ||
+      (row.artists !== undefined &&
+        (!Array.isArray(row.artists) ||
+          row.artists.some(
+            (artist: HistoryArtist | null) =>
+              !artist || !valid(artist.reference, "artist") || typeof artist.name !== "string",
+          ))) ||
+      !optionalName(row.album) ||
       !(row.release === null || valid(row.release, "release"))
     )
       throw invalid();
-    tracks.set(row.track, { title: row.title, release: row.release });
+    tracks.set(row.track, {
+      title: row.title,
+      release: row.release,
+      artist: row.artist,
+      artists: row.artists,
+      album: row.album,
+    });
   }
   return tracks;
 }
@@ -65,7 +109,13 @@ export function createPersonalReads(
   session: Accessor<AccountSession | undefined>,
   offset: Accessor<number>,
   request: Request,
-  options?: { source: Accessor<SourceId>; scope?: Accessor<string>; enabled?: Accessor<boolean> },
+  options?: {
+    source: Accessor<SourceId>;
+    scope?: Accessor<string>;
+    enabled?: Accessor<boolean>;
+    historySize?: Accessor<number>;
+    collectionKind?: Accessor<CollectionKindFilter>;
+  },
 ) {
   const scope = createMemo(() => {
     if (options?.enabled?.() === false) return false;
@@ -78,7 +128,17 @@ export function createPersonalReads(
     )[section()];
     const account = session();
     return account && path
-      ? { path, account, offset: offset(), source: options?.source(), policy: options?.scope?.() }
+      ? {
+          path,
+          account,
+          offset: offset(),
+          source: options?.source(),
+          policy: options?.scope?.(),
+          collectionKind: path.endsWith("/collections")
+            ? (options?.collectionKind?.() ?? "all")
+            : "all",
+          limit: path.endsWith("/history") ? (options?.historySize?.() ?? 50) : 50,
+        }
       : false;
   });
   type Scope = Exclude<ReturnType<typeof scope>, false>;
@@ -96,24 +156,31 @@ export function createPersonalReads(
     const current = () => !disposed && ticket === serial && same(input, scope());
     setPending(true);
     try {
-      const value = (await request(
-        input.path,
-        {
-          offset: String(input.offset),
-          limit: "50",
-        },
-        input.account,
-        input.source,
-      )) as Page;
+      const source = input.source;
+      const query = { offset: String(input.offset), limit: String(input.limit) };
+      const read = (parameters: Record<string, string>) =>
+        request(input.path, parameters, input.account, source);
+      const value = (await (input.collectionKind !== "all" && source
+        ? readCollectionKindPage(
+            input.collectionKind,
+            query,
+            read,
+            async () =>
+              (await sourceCapabilities(source, input.account)).includes(
+                "collection_kind_filter_v1",
+              ),
+            current,
+          )
+        : read(query))) as Page;
       if (!current()) return;
       if (
         !value ||
         !Array.isArray(value.items) ||
-        value.items.length > 50 ||
+        value.items.length > input.limit ||
         !Number.isSafeInteger(value.total) ||
-        value.items.length !== Math.min(50, Math.max(0, value.total - input.offset)) ||
+        value.items.length !== Math.min(input.limit, Math.max(0, value.total - input.offset)) ||
         (value.offset !== undefined && value.offset !== input.offset) ||
-        (value.limit !== undefined && value.limit !== 50)
+        (value.limit !== undefined && value.limit !== input.limit)
       )
         throw new Error(t("Page Aède invalide."));
       if (input.path.endsWith("/history")) {
@@ -193,6 +260,9 @@ export function createPersonalReads(
               row.position_ms === item.position_ms &&
               row.title === details.title &&
               row.release === details.release &&
+              row.artist === details.artist &&
+              sameHistoryArtists(row.artists, details.artists) &&
+              row.album === details.album &&
               row.error === details.error,
           );
           if (previous) available.delete(previous);
@@ -260,7 +330,8 @@ export function createPersonalReads(
       const answer = currentPage();
       if (!answer?.data || answer.scope.offset === 0 || answer.scope.offset < answer.data.total)
         return;
-      return Math.floor(Math.max(0, answer.data.total - 1) / 50) * 50;
+      const size = answer.scope.limit;
+      return Math.floor(Math.max(0, answer.data.total - 1) / size) * size;
     },
     history: () =>
       !disposed && section() === "history" && same(resolved()?.scope, scope())

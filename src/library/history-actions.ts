@@ -1,3 +1,4 @@
+import type { AccountSession } from "./server";
 import type { HistoryRow } from "./personal-reads";
 /** History visits retain their underlying playback identity independently of album membership. */
 export function historyTrackAction(
@@ -16,4 +17,9 @@ export function historyTrackAction(
         : (row.position_ms ?? 0),
     disabled: !!row.error,
   };
+}
+
+/** The selected account can reset its own history on either Aède source. */
+export function historyResetAllowed(owner: AccountSession | undefined) {
+  return owner?.account.role === "user" || owner?.account.role === "admin";
 }

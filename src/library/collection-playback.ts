@@ -65,6 +65,7 @@ export async function readCollectionPlayback(
     release: string | null;
     number: number;
     album_total: number;
+    duration_ms?: number | null;
     album?: unknown;
   }[] = [];
   const seen = new Set<string>();
@@ -120,6 +121,7 @@ export async function readCollectionPlayback(
         release: row.release,
         number,
         album_total: total,
+        duration_ms: row.duration_ms,
         ...(row.album ? { album: row.album } : {}),
       });
     }

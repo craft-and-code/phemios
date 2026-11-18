@@ -10,6 +10,7 @@ import {
   onCleanup,
   type Accessor,
 } from "solid-js";
+import type { CataloguePosition } from "../library/catalogue-window";
 import { navigationViewport, restoreElementPosition } from "./scroll-position";
 import { parseRoute, sections, type Section } from "./routes";
 interface Entry {
@@ -18,6 +19,7 @@ interface Entry {
   section?: Section;
   collectionMenu?: CollectionMenuId;
   biographyKey?: number;
+  catalogueKey?: number;
   origin?: { href: string; label: string; fromBiography?: true };
 }
 type NavigationOptions = { resetScroll?: boolean; fromBiography?: boolean };
@@ -28,7 +30,9 @@ export interface NavigationHost {
   replace: (state: unknown, hash?: string) => void;
   back: () => void;
   top: () => number;
-  restore: (top: number) => void;
+  restore: (top: number, align?: () => boolean | undefined) => void;
+  prepareRestore?: (waiting: boolean) => void;
+  restoring?: () => boolean;
   cancelRestore?: () => void;
   defer: (fn: () => void) => void;
   listen: (fn: () => void) => () => void;
@@ -56,6 +60,9 @@ function read(hash: string, state: unknown): Entry {
         : {}),
       ...(value.section === "collections" && isCollectionMenuId(value.collectionMenu)
         ? { collectionMenu: value.collectionMenu }
+        : {}),
+      ...(typeof value.catalogueKey === "number" && Number.isSafeInteger(value.catalogueKey)
+        ? { catalogueKey: value.catalogueKey }
         : {}),
       ...(typeof value.biographyKey === "number" && Number.isSafeInteger(value.biographyKey)
         ? { biographyKey: value.biographyKey }
@@ -97,7 +104,22 @@ export function createNavigation(
     const route = parseRoute(hash);
     return route.kind === "section" && route.section === "search" ? "#/search" : hash;
   };
-  const positions = new Map<string, number>();
+  const positions = new Map<string, Pick<Entry, "top" | "catalogueKey">>();
+  const cataloguePositions = new Map<number, CataloguePosition>();
+  let nextCatalogueKey = 0;
+  let catalogueViewport:
+    | {
+        capture: () => CataloguePosition | undefined;
+        align?: (position: CataloguePosition) => boolean | undefined;
+      }
+    | undefined;
+  const retainedCatalogue = () => cataloguePositions.get(entry().catalogueKey ?? 0);
+  function bindCatalogueViewport(viewport: NonNullable<typeof catalogueViewport>) {
+    catalogueViewport = viewport;
+    return () => {
+      if (catalogueViewport === viewport) catalogueViewport = undefined;
+    };
+  }
   // The browser stores only a session key. Keep the exact article that was on screen in memory.
   const biographies = new Map<number, { hash: string; reading: RetainedBiography }>();
   let nextBiographyKey = 0;
@@ -109,8 +131,13 @@ export function createNavigation(
   };
   function retainBiography(reading: RetainedBiography | undefined) {
     const current = entry();
-    const kind = route().kind;
-    if (kind !== "artist" && kind !== "label") return;
+    const currentRoute = route();
+    if (
+      currentRoute.kind !== "artist" &&
+      currentRoute.kind !== "label" &&
+      !(currentRoute.kind === "section" && currentRoute.section === "encyclopedia")
+    )
+      return;
     const { biographyKey, ...other } = current;
     if (!reading && biographyKey === undefined) return;
     if (biographyKey !== undefined) biographies.delete(biographyKey);
@@ -137,23 +164,40 @@ export function createNavigation(
   host.replace(wrapped(entry()));
   function restore(next: Entry) {
     host.cancelRestore?.();
+    const position = cataloguePositions.get(next.catalogueKey ?? 0);
+    const align =
+      position?.reference || position?.alignLetter
+        ? () => catalogueViewport?.align?.(position)
+        : undefined;
+    host.prepareRestore?.(next.top > 0 || !!align);
     const ticket = ++restoration;
     host.defer(() => {
       if (alive && ticket === restoration && entry().hash === next.hash) {
-        host.restore(next.top);
+        host.restore(next.top, align);
         epochResetPending = false;
       }
     });
   }
   function remember() {
-    const top = epochResetPending ? 0 : host.top();
+    const { catalogueKey: previousKey, ...previous } = entry();
+    const restoring = host.restoring?.();
+    const top = epochResetPending ? 0 : restoring ? previous.top : host.top();
+    const position = !restoring && !epochResetPending ? catalogueViewport?.capture() : undefined;
+    let catalogueKey = restoring && !epochResetPending ? previousKey : undefined;
+    if (position) {
+      catalogueKey = ++nextCatalogueKey;
+      cataloguePositions.set(catalogueKey, position);
+      if (cataloguePositions.size > 128)
+        cataloguePositions.delete(cataloguePositions.keys().next().value!);
+    }
     const current = {
-      ...entry(),
+      ...previous,
       top: Number.isFinite(top) ? Math.max(0, Math.min(2 ** 24, top)) : 0,
+      ...(catalogueKey === undefined ? {} : { catalogueKey }),
     };
     if (parseRoute(current.hash).kind === "section") {
       positions.delete(current.hash);
-      positions.set(current.hash, current.top);
+      positions.set(current.hash, { top: current.top, ...(catalogueKey && { catalogueKey }) });
       if (positions.size > 128) positions.delete(positions.keys().next().value!);
     }
     return current;
@@ -166,6 +210,7 @@ export function createNavigation(
           positionEpoch = crypto.randomUUID();
           epochResetPending = true;
           positions.clear();
+          cataloguePositions.clear();
           biographies.clear();
           pendingDestination = backPending
             ? { hash: retireSearch(entry().hash), options: { resetScroll: true } }
@@ -201,6 +246,7 @@ export function createNavigation(
     alive = false;
     restoration++;
     positions.clear();
+    cataloguePositions.clear();
     biographies.clear();
     pendingDestination = undefined;
     host.cancelRestore?.();
@@ -215,7 +261,8 @@ export function createNavigation(
     if (hash === entry().hash) {
       if (options.resetScroll) {
         positions.delete(hash);
-        const next = { ...entry(), top: 0 };
+        const { catalogueKey: _, ...current } = entry();
+        const next = { ...current, top: 0 };
         host.replace(wrapped(next));
         setEntry(next);
         restore(next);
@@ -226,7 +273,7 @@ export function createNavigation(
     host.replace(wrapped(current));
     const next: Entry = {
       hash,
-      top: options.resetScroll ? 0 : (positions.get(hash) ?? 0),
+      ...(options.resetScroll ? { top: 0 } : (positions.get(hash) ?? { top: 0 })),
       section: activeSection(),
       ...(collectionMenu() ? { collectionMenu: collectionMenu()! } : {}),
       origin: {
@@ -289,6 +336,8 @@ export function createNavigation(
     section: activeSection,
     collectionMenu,
     backLink,
+    retainedCatalogue,
+    bindCatalogueViewport,
     retainedBiography,
     retainBiography,
     navigate,
@@ -297,8 +346,14 @@ export function createNavigation(
   };
 }
 
+export type CatalogueViewportNavigation = Pick<
+  ReturnType<typeof createNavigation>,
+  "retainedCatalogue" | "bindCatalogueViewport"
+>;
+
 /** Native and browser hash histories share the same origin/scroll contract. */
-export function browserNavigationHost(): NavigationHost {
+export function browserNavigationHost() {
+  const [restoring, setRestoring] = createSignal(false);
   let cancelRestore = () => {};
   return {
     current: () => ({ hash: window.location.hash, state: window.history.state }),
@@ -306,22 +361,31 @@ export function browserNavigationHost(): NavigationHost {
     replace: (state, hash) => window.history.replaceState(state, "", hash),
     back: () => window.history.back(),
     top: () => navigationViewport(document.getElementById("content"))?.scrollTop ?? 0,
-    restore: (top) => {
-      cancelRestore();
+    prepareRestore: setRestoring,
+    restoring,
+    restore: (top, align) => {
       const element = navigationViewport(document.getElementById("content"));
-      cancelRestore = element ? restoreElementPosition(element, top) : () => {};
+      const finish = () => setRestoring(false);
+      if (element) cancelRestore = restoreElementPosition(element, top, finish, align);
+      else finish();
     },
-    cancelRestore: () => cancelRestore(),
+    cancelRestore: () => {
+      cancelRestore();
+      setRestoring(false);
+    },
     defer: (fn) => {
       requestAnimationFrame(fn);
     },
     listen: (fn) => {
+      const scrollRestoration = window.history.scrollRestoration;
+      window.history.scrollRestoration = "manual";
       window.addEventListener("popstate", fn);
       window.addEventListener("hashchange", fn);
       return () => {
         window.removeEventListener("popstate", fn);
         window.removeEventListener("hashchange", fn);
+        window.history.scrollRestoration = scrollRestoration;
       };
     },
-  };
+  } satisfies NavigationHost;
 }

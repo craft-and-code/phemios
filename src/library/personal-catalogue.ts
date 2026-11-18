@@ -60,6 +60,7 @@ export function createPersonalCatalogue(
       async ({ held, keys }, admission) => {
         return readCatalogueReferences(kind, held, JSON.parse(keys), admission.current, readNext);
       },
+      options.rated ? { retainWithin: ({ held }) => held } : undefined,
     );
   }
   const artists = group("artists", "artist:"),

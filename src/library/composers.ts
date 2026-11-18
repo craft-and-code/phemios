@@ -1,6 +1,7 @@
-import type { Filters } from "./types";
+import type { Album, Artist, Filters } from "./types";
 import { referenceSource, type SourceId } from "./sources";
 import { t } from "../i18n";
+import { compareAlbumTitles } from "./filtering";
 /** A collection belongs to one source, and keeps original stable composer identities. */
 export function composerExpression(filters: Filters, source: SourceId): string {
   const composers = (filters.composers ?? []).map((reference) => {
@@ -15,27 +16,59 @@ export function composerExpression(filters: Filters, source: SourceId): string {
   return `browse-v1:${JSON.stringify({ ...criteria, composers, view: "composers" })}`;
 }
 
-/** The same primary credited name orders albums, identifies their alphabet landmark and labels the front cover. */
-export function composerAlbumNames(
-  albums: readonly import("./types").Album[],
-  artists: readonly import("./types").Artist[],
+function composerNamesByAlbum(
+  albums: readonly Album[],
+  artists: readonly Artist[],
+  selected: readonly string[],
+  keepUnknown: boolean,
+) {
+  const names = new Map(artists.map((artist) => [artist.reference, artist.name]));
+  const filter = new Set(selected);
+  return albums.map((album) => {
+    const credits = (album.composers ?? [])
+      .filter((reference) => !filter.size || filter.has(reference))
+      .map(
+        (reference) =>
+          album.composerNames?.[reference] ??
+          names.get(reference) ??
+          (keepUnknown ? reference : ""),
+      )
+      .sort((a, b) => a.localeCompare(b));
+    return { reference: album.reference, credits };
+  });
+}
+
+/** Show published composer names, including credits whose artist card has not loaded. */
+export function composerAlbumCredits(
+  albums: readonly Album[],
+  artists: readonly Artist[],
   selected: readonly string[] = [],
 ): ReadonlyMap<string, string> {
-  const names = new Map(artists.map((artist) => [artist.reference, artist.name]));
   return new Map(
-    albums.map((album) => [
-      album.reference,
-      (album.composers ?? [])
-        .filter((reference) => !selected.length || selected.includes(reference))
-        .map((reference) => album.composerNames?.[reference] ?? names.get(reference) ?? reference)
-        .sort((a, b) => a.localeCompare(b))[0] ?? "",
+    composerNamesByAlbum(albums, artists, selected, false).map(({ reference, credits }) => [
+      reference,
+      [...new Set(credits.filter(Boolean))].join(" · "),
+    ]),
+  );
+}
+
+/** The same primary credited name orders albums, identifies their alphabet landmark and labels the front cover. */
+export function composerAlbumNames(
+  albums: readonly Album[],
+  artists: readonly Artist[],
+  selected: readonly string[] = [],
+): ReadonlyMap<string, string> {
+  return new Map(
+    composerNamesByAlbum(albums, artists, selected, true).map(({ reference, credits }) => [
+      reference,
+      credits[0] ?? "",
     ]),
   );
 }
 /** The first selected credited name orders editions; titles break ties deterministically. */
 export function composerAlbumOrder(
-  albums: readonly import("./types").Album[],
-  artists: readonly import("./types").Artist[],
+  albums: readonly Album[],
+  artists: readonly Artist[],
   selected: readonly string[] = [],
   reverse = false,
 ) {
@@ -43,7 +76,7 @@ export function composerAlbumOrder(
   return [...albums].sort(
     (a, b) =>
       ((keys.get(a.reference) ?? "").localeCompare(keys.get(b.reference) ?? "") ||
-        a.title.localeCompare(b.title) ||
+        compareAlbumTitles(a.title, b.title) ||
         a.reference.localeCompare(b.reference)) * (reverse ? -1 : 1),
   );
 }

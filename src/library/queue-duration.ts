@@ -1,6 +1,6 @@
 /** Sum occurrences, including repeats, without treating an unavailable duration as zero. */
 export function queueDuration(
-  rows: readonly { reference: string; durationMs?: number | undefined }[],
+  rows: readonly { reference: string; durationMs?: number | null | undefined }[],
   durations?: ReadonlyMap<string, number | null>,
 ): { milliseconds: number; unknown: number } {
   let milliseconds = 0,

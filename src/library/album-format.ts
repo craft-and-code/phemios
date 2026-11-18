@@ -64,6 +64,15 @@ export function albumFormatLabel(formats: readonly AlbumAudioFormat[] | undefine
     .join(" ; ");
 }
 
+/** Keep known release and source audio data on the same line. */
+export function audioMetadataLine(
+  year: unknown,
+  formats: readonly AlbumAudioFormat[] | undefined,
+): string {
+  const date = typeof year === "number" && Number.isInteger(year) && year > 0 ? year : "";
+  return [date, albumFormatLabel(formats)].filter(Boolean).join(" · ");
+}
+
 /** A missing legacy count never invents a single-disc fact. */
 export function albumDiscLabel(count: number | undefined): string {
   return count !== undefined && count > 1 ? t("{0} CD", count) : "";

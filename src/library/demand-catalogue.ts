@@ -6,14 +6,21 @@ import { sourceCapabilities } from "./album-visibility";
 import { afterAedeReadContention } from "./aede-read-contention";
 import { useLibrary } from "./context";
 import { createDiagnosticRead } from "./diagnostic-read";
+import { createCatalogueScroll, joinCatalogueRows } from "./catalogue-scroll";
 import { normalizeName } from "./filtering";
 import { recentAlbumStart } from "./recent-albums";
 import type { BrowseOrder, CatalogueLandmark, Kind, CatalogueRow } from "./catalogue-page";
 import { demandPage } from "./catalogue-request";
+import {
+  CATALOGUE_PAGE_SIZE,
+  CATALOGUE_APPEND_SIZE,
+  scrollCatalogueLimit,
+  type CataloguePosition,
+} from "./catalogue-window";
 import { engineReference, referenceSource, type SourceId } from "./sources";
 import type { Filters } from "./types";
 
-export const CATALOGUE_PAGE_SIZE = 50;
+export { CATALOGUE_PAGE_SIZE } from "./catalogue-window";
 export { demandPage };
 
 export function catalogueFilters(filters: Filters, reverse: boolean, now?: number) {
@@ -64,9 +71,11 @@ export function createDemandCatalogue<K extends Kind>(
         source?: SourceId;
         composers?: readonly string[];
         alphabet?: boolean;
+        scroll?: boolean;
       },
   continuous: boolean | (() => boolean) = false,
   showHistogram?: () => boolean,
+  retainedPosition?: () => CataloguePosition | undefined,
 ) {
   const library = useLibrary();
   const isContinuous = () => (typeof continuous === "function" ? continuous() : continuous);
@@ -77,7 +86,13 @@ export function createDemandCatalogue<K extends Kind>(
         input && {
           ...input,
           continuous: isContinuous(),
-          key: JSON.stringify([input.query, input.composers, input.alphabet, isContinuous()]),
+          key: JSON.stringify([
+            input.query,
+            input.composers,
+            input.alphabet,
+            input.scroll,
+            isContinuous(),
+          ]),
         }
       );
     },
@@ -103,7 +118,15 @@ export function createDemandCatalogue<K extends Kind>(
       const current = scope();
       if (!current) return;
       return {
-        key: current.key,
+        key: current.scroll
+          ? JSON.stringify([
+              current.key,
+              current.sources.map(({ snapshot }) => [
+                snapshot.scannedAt,
+                snapshot.catalogueOnDemand?.revision,
+              ]),
+            ])
+          : current.key,
         policy: library.parental.viewScope(),
         sessions: current.sources.map(({ source, session }) => ({ source, session })),
       };
@@ -124,6 +147,25 @@ export function createDemandCatalogue<K extends Kind>(
           )),
     },
   );
+  const positionKey = createMemo(() => {
+    const input = scope();
+    if (!input) return;
+    return JSON.stringify([
+      input.key,
+      library.parental.viewScope(),
+      input.sources.map(({ source, session, snapshot }) => [
+        source,
+        session?.server,
+        session?.account.id,
+        snapshot.scannedAt,
+        snapshot.catalogueOnDemand?.revision,
+      ]),
+    ]);
+  });
+  const resumed = () => {
+    const saved = retainedPosition?.();
+    return saved?.key === positionKey() ? saved : undefined;
+  };
   const sourceQuery = (
     input: {
       query: Record<string, string>;
@@ -290,16 +332,24 @@ export function createDemandCatalogue<K extends Kind>(
   }>();
   const selectedAnchor = createMemo(() => {
     const value = anchor();
-    return value?.selected === selection() ? value : undefined;
+    if (value?.selected === selection() && value) return value;
+    const letter = resumed()?.letter;
+    return letter ? { selected: selection(), letter } : undefined;
   });
   const activeAnchor = createMemo(() => {
     const chosen = selectedAnchor();
     const target = chosen && landmarks().get(chosen.letter);
     return target && { target, start: Math.max(...target.entries.map(({ offset }) => offset)) };
   });
+  const scrolling = () => {
+    const input = query();
+    return !!input && !!input.scroll;
+  };
+  // Continuous lists keep the prefix. A landmark there names a row to reveal, not a new window.
+  const requestAnchor = () => (scrolling() ? undefined : activeAnchor());
   // A new publication can move the letter in either source, even if the query did not change.
   const awaitingAnchor = () =>
-    !!selectedAnchor() && alphabet.current() === undefined && !alphabet.error();
+    !scrolling() && !!selectedAnchor() && alphabet.current() === undefined && !alphabet.error();
   const pageForSource = (
     source: SourceId,
     offset: number,
@@ -312,11 +362,20 @@ export function createDemandCatalogue<K extends Kind>(
     selection: ReturnType<typeof selection>;
     offset: number;
   }>();
-  const relativeOffset = () => (paging()?.selection === selection() ? (paging()?.offset ?? 0) : 0);
-  const offset = () => Math.max(0, (activeAnchor()?.start ?? 0) + relativeOffset());
+  const relativeOffset = () => {
+    const current = paging();
+    return current && current.selection === selection() ? current.offset : (resumed()?.offset ?? 0);
+  };
+  const offset = () => Math.max(0, (requestAnchor()?.start ?? 0) + relativeOffset());
   const window = createMemo(() => {
     const selected = selection();
-    return selected && { selected, offset: relativeOffset(), anchor: selectedAnchor() };
+    return (
+      selected && {
+        selected,
+        offset: relativeOffset(),
+        anchor: scrolling() ? undefined : selectedAnchor(),
+      }
+    );
   });
   const [progress, setProgress] = createSignal<{
     window: ReturnType<typeof window>;
@@ -329,7 +388,13 @@ export function createDemandCatalogue<K extends Kind>(
     () => {
       const current = scope();
       return current && !awaitingAnchor()
-        ? { ...current, offset: offset(), window: window(), anchor: activeAnchor() }
+        ? {
+            ...current,
+            offset: offset(),
+            limit: current.scroll ? scrollCatalogueLimit(relativeOffset()) : CATALOGUE_PAGE_SIZE,
+            window: window(),
+            anchor: requestAnchor(),
+          }
         : false;
     },
     async (key, admission) => {
@@ -382,7 +447,7 @@ export function createDemandCatalogue<K extends Kind>(
                 browse: undefined,
                 error: undefined,
               })
-            : readPage(source, at, CATALOGUE_PAGE_SIZE);
+            : readPage(source, at, key.limit);
         }),
       );
       const items = pages.flatMap((page) => page.items);
@@ -410,7 +475,7 @@ export function createDemandCatalogue<K extends Kind>(
         landing: landing || [],
         alphabetTarget: key.anchor?.target,
         more: pages.some(
-          (page, index) => page.total > Math.max(0, sourceOffsets[index]! + CATALOGUE_PAGE_SIZE),
+          (page, index) => page.total > Math.max(0, sourceOffsets[index]! + key.limit),
         ),
         total: pages.length === 1 ? pages[0]!.total : undefined,
         resultCount: pages.reduce((total, page) => total + page.total, 0),
@@ -431,12 +496,12 @@ export function createDemandCatalogue<K extends Kind>(
       for (
         let offset = CATALOGUE_PAGE_SIZE;
         offset < Math.max(...pages.map((page) => page.total));
-        offset += 200
+        offset += CATALOGUE_APPEND_SIZE
       ) {
         for (const [index, source] of key.sources.entries()) {
           if (!admission.current()) return state;
           if (offset >= pages[index]!.total) continue;
-          const page = await readPage(source, offset, 200);
+          const page = await readPage(source, offset, CATALOGUE_APPEND_SIZE);
           if (!admission.current()) return state;
           if (
             page.error ||
@@ -470,6 +535,43 @@ export function createDemandCatalogue<K extends Kind>(
       return { ...state, more: false };
     },
   );
+  const scrollScope = () => (scrolling() ? selection() : undefined);
+  const scroll = createCatalogueScroll(
+    scrollScope,
+    relativeOffset,
+    () => {
+      const page = read.current();
+      return page && !page.error ? page : undefined;
+    },
+    (previous, next) => {
+      const items =
+        previous.resultCount === next.resultCount
+          ? joinCatalogueRows(previous.items, next.items)
+          : undefined;
+      return items
+        ? { ...next, items, browse: new Map([...previous.browse, ...next.browse]) }
+        : undefined;
+    },
+  );
+  const scrollPage = createMemo(() => {
+    if (!scrolling()) return;
+    const page = scroll.current() ?? read.current();
+    const target = activeAnchor()?.target;
+    if (!page || !target) return page;
+    const landing: string[] = [];
+    const start = page.window?.offset ?? 0;
+    const end = start + scrollCatalogueLimit(start);
+    for (const { source, row } of target.entries) {
+      if (!row) continue;
+      if (row.offset >= end) return page;
+      const item = page.items.filter((item) => referenceSource(item.reference) === source)[
+        row.offset
+      ];
+      if (!item || page.browse.get(item.reference)?.initial !== target.letter) return page;
+      landing.push(item.reference);
+    }
+    return { ...page, landing, alphabetTarget: target };
+  });
   const [retained, setRetained] = createSignal<ReturnType<typeof read.current>>();
   const [lastGoodPage, setLastGoodPage] = createSignal<ReturnType<typeof read.current>>();
   createEffect(() => {
@@ -484,10 +586,22 @@ export function createDemandCatalogue<K extends Kind>(
     if (retained()?.window !== window()) setRetained(undefined);
     if (lastGoodPage()?.window?.selected !== selection()) setLastGoodPage(undefined);
   });
+  const setOffset = (value: number) =>
+    setPaging({ selection: selection(), offset: value - (requestAnchor()?.start ?? 0) });
   return {
     ...read,
+    appendScroll() {
+      const page = scroll.current();
+      if (!page?.more || page.window?.offset !== relativeOffset() || scroll.error()) return;
+      setOffset(offset() + scrollCatalogueLimit(relativeOffset()));
+    },
+    retryScroll() {
+      if (scroll.error()) setPaging({ selection: selection(), offset: 0 });
+      else void read.refetch();
+    },
     current: () => {
       const current = read.current();
+      if (scrolling()) return scrollPage();
       const saved = retained();
       if ((!current || current.error) && saved && saved.window === window()) return saved;
       const partial = progressing();
@@ -508,16 +622,12 @@ export function createDemandCatalogue<K extends Kind>(
           : undefined)
       );
     },
-    error: () => read.current()?.error || read.error(),
+    error: () => scroll.error() || read.current()?.error || read.error(),
     loading: () => read.loading() || awaitingAnchor(),
     pending: () => read.pending() || awaitingAnchor(),
     active: () => !!scope(),
     offset,
-    setOffset: (offset: number) =>
-      setPaging({
-        selection: selection(),
-        offset: offset - (activeAnchor()?.start ?? 0),
-      }),
+    setOffset,
     // Keep a keyboard-operated Cover Flow mounted while the requested letter is loading.
     pageDuringJump: () => {
       const held = lastGoodPage();
@@ -528,15 +638,23 @@ export function createDemandCatalogue<K extends Kind>(
         ? held
         : undefined;
     },
+    position(): CataloguePosition | undefined {
+      const key = positionKey(),
+        input = query(),
+        anchor = selectedAnchor();
+      if (key === undefined || !input) return;
+      const offset = input.scroll || input.continuous ? 0 : relativeOffset();
+      return { key, offset, ...(anchor && { letter: anchor.letter }) };
+    },
     availableLetters: () => [...landmarks().keys()],
     histogram,
     jumpToLetter(letter: string) {
       const target = landmarks().get(letter);
       if (!target) return;
-      if (selectedAnchor()?.letter !== letter || relativeOffset() !== 0)
+      if (selectedAnchor()?.letter !== letter || (!scrolling() && relativeOffset() !== 0))
         batch(() => {
           setAnchor({ selected: selection(), letter });
-          setPaging({ selection: selection(), offset: 0 });
+          if (!scrolling()) setPaging({ selection: selection(), offset: 0 });
         });
       return target;
     },

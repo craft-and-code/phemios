@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { albumEntries } from "./album-order";
+import { compareAlbumTitles } from "./filtering";
 import type { Album } from "./types";
 import type { MissingAlbum } from "./missing";
 it("interleaves missing and owned discography entries from oldest to newest, retaining unknown years last", () => {
@@ -53,4 +54,16 @@ it("reverses dated discographies without promoting unknown years", () => {
       true,
     ).map((row) => row.album.title),
   ).toEqual(["Newer", "Older", "Unknown"]);
+});
+
+it("places albums beginning with punctuation before numbers and letters", () => {
+  const titles = ["Zebra", "Alpha", "1984", "~Fin", "...and Death Smiled"];
+  expect([...titles].sort(compareAlbumTitles)).toEqual([
+    "...and Death Smiled",
+    "~Fin",
+    "1984",
+    "Alpha",
+    "Zebra",
+  ]);
+  expect([...titles].sort((a, b) => compareAlbumTitles(b, a)).at(-1)).toBe("...and Death Smiled");
 });

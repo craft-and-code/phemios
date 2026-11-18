@@ -89,12 +89,21 @@ it("retains personal track paging across unchanged selection values and reordere
       await settle();
       expect(host.rows.tracks.offset()).toBe(50);
       expect(read).toHaveBeenCalledTimes(2);
+      if (mode === "ratings") {
+        host.setAnnotations({
+          "track:0": { ...annotation("track:0"), rating: 5 },
+          "track:1": annotation("track:1"),
+        });
+        await settle();
+        expect(host.rows.tracks.offset()).toBe(50);
+        expect(read).toHaveBeenCalledTimes(2);
+      }
       host.setAnnotations({
         "track:1": annotation("track:1"),
         "track:0": { ...annotation("track:0"), loved: false, rating: null },
       });
       await settle();
-      expect(host.rows.tracks.offset()).toBe(0);
+      expect(host.rows.tracks.offset()).toBe(mode === "ratings" ? 50 : 0);
       expect(read).toHaveBeenCalledTimes(3);
     } finally {
       dispose();
@@ -150,9 +159,81 @@ it.each(["ratings", "favourites"] as const)(
       expect(host.rows.tracks.offset()).toBe(0);
       expect(host.rows.tracks.total()).toBe(0);
       expect(host.rows.trackItems()).toEqual([]);
-      expect(read).toHaveBeenCalledTimes(3);
+      expect(read.mock.calls.map(([, offset]) => offset)).toEqual(
+        mode === "ratings" ? [0, 50, 50, 0] : [0, 50, 0],
+      );
     } finally {
       dispose();
     }
   },
 );
+
+it("keeps all loaded Notes windows until a membership edit has been revalidated", async () => {
+  let edited = false;
+  let release: (() => void) | undefined;
+  const read = vi.fn(async (_scope: PersonalTrackScope, offset: number) => {
+    const references = Array.from({ length: 101 }, (_, index) => index).filter(
+      (index) => !edited || index !== 70,
+    );
+    if (edited && offset === 50) await new Promise<void>((resolve) => (release = resolve));
+    return {
+      ...page(offset),
+      total: references.length,
+      items: references.slice(offset, offset + 50).map((index) => ({
+        ...page(0).items[0],
+        reference: `track:${index}`,
+        title: `Track ${index}`,
+      })),
+    };
+  });
+  const view = createRoot((dispose) => {
+    const [held, setHeld] = createSignal({ "track:70": annotation("track:70") });
+    const owner = {
+      server: "https://music.example",
+      account: { id: "listener", username: "listener", role: "user" as const },
+    };
+    const rows = createPersonalSelection(
+      {
+        albums: () => [],
+        artists: () => [],
+        source: () => "server",
+        session: () => owner,
+        trackSources: () => [{ source: "server", identity: "fixture", scannedAt: 7 }],
+        get annotations() {
+          return held();
+        },
+      },
+      {
+        mode: "ratings",
+        kind: () => "all",
+        query: () => "",
+        minimum: () => 1,
+        maximum: () => 5,
+        reverse: () => false,
+        continuousTracks: () => true,
+      },
+      read,
+    );
+    return { rows, setHeld, dispose };
+  });
+  try {
+    const { tracks } = view.rows;
+    for (const count of [50, 100, 101]) {
+      await vi.waitFor(() => expect(tracks.items()).toHaveLength(count));
+      tracks.append();
+    }
+    edited = true;
+    view.setHeld({ "track:70": { ...annotation("track:70"), rating: null } });
+    await vi.waitFor(() => expect(release).toBeDefined());
+    expect(tracks.items()).toHaveLength(101);
+    expect(tracks.items()[100]?.reference).toBe("track:100");
+    release?.();
+    await vi.waitFor(() => expect(tracks.items()).toHaveLength(100));
+    expect(tracks.items()[99]?.reference).toBe("track:100");
+    expect(tracks.items().some((row) => row.reference === "track:70")).toBe(false);
+    expect(read.mock.calls.map(([, offset]) => offset)).toEqual([0, 50, 100, 0, 50]);
+  } finally {
+    release?.();
+    view.dispose();
+  }
+});

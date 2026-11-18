@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { createCoverPosition, coverLetterStops } from "./cover-position";
+import { createCoverPosition, coverLetterStops, coverAlphabetScale } from "./cover-position";
 it("restores the front reference after remount, even when rows are recreated", () => {
   const memory = createCoverPosition();
   const rows = [
@@ -55,4 +55,14 @@ it("uses the actual composer ordering for letter landmarks instead of repeating 
     { letter: "B", index: 0 },
     { letter: "A", index: 2 },
   ]);
+});
+
+it("keeps albums in the band of their letter with uneven totals and reverse order", () => {
+  const initials = ["Z", "P", "A", "A", "A", "#"];
+  const scale = coverAlphabetScale(initials);
+  const band = scale.max / 27;
+  expect(scale.coordinates.map((value) => Math.floor(value / band))).toEqual([26, 16, 1, 1, 1, 0]);
+  expect(scale.coordinates.map(scale.index)).toEqual([0, 1, 2, 3, 4, 5]);
+  expect(scale.index(0)).toBe(5);
+  expect(scale.index(scale.max)).toBe(0);
 });

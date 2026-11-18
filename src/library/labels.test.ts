@@ -104,3 +104,19 @@ it("rejects truncated and mismatched page windows even when their revisions agre
     [],
   );
 });
+
+it("accepts the same 200-row continuation limit as Albums", () => {
+  const page = {
+    total: 59,
+    offset: 50,
+    limit: 200,
+    scanned_at: 3,
+    items: Array.from({ length: 9 }, (_, index) => ({
+      reference: `label:${index}`,
+      name: `Label ${index}`,
+      release_count: 1,
+    })),
+  };
+  expect(parseLabelPage(page, 50, "server", 3, undefined, 200).items).toHaveLength(9);
+  expect(() => parseLabelPage(page, 50, "server", 3)).toThrow();
+});

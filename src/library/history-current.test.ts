@@ -14,17 +14,12 @@ const item = {
   albumTotal: 1,
 };
 it("shows the actual active owner's output without waiting for a saved visit", () => {
-  expect(
-    currentHistoryListen({ item, owner: session, session, status: "playing", offset: 0 }),
-  ).toBe(item);
-  expect(currentHistoryListen({ item, owner: session, session, status: "paused", offset: 0 })).toBe(
-    item,
-  );
+  expect(currentHistoryListen({ item, owner: session, session, status: "playing" })).toBe(item);
+  expect(currentHistoryListen({ item, owner: session, session, status: "paused" })).toBe(item);
 });
 it("never exposes another owner's current track, signed-out output or completed visits as active", () => {
-  const input = { item, owner: session, session, status: "playing", offset: 0 };
+  const input = { item, owner: session, session, status: "playing" };
   expect(currentHistoryListen({ ...input, session: undefined })).toBeUndefined();
   expect(currentHistoryListen({ ...input, owner: { ...session } })).toBeUndefined();
   expect(currentHistoryListen({ ...input, status: "ended" })).toBeUndefined();
-  expect(currentHistoryListen({ ...input, offset: 50 })).toBeUndefined();
 });

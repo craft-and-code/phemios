@@ -1,3 +1,4 @@
+import { compareAlbumTitles } from "./filtering";
 import type { Album, Artist } from "./types";
 import type { ArtistView } from "./tool-preferences";
 /** Only principal releases form artist previews, matching chronological discography playback. */
@@ -7,7 +8,7 @@ export function artistDiscography(artist: Pick<Artist, "reference">, related: re
     .sort(
       (a, b) =>
         (a.year ?? Infinity) - (b.year ?? Infinity) ||
-        a.title.localeCompare(b.title) ||
+        compareAlbumTitles(a.title, b.title) ||
         a.reference.localeCompare(b.reference),
     );
 }
@@ -38,7 +39,7 @@ export function featuredArtistAlbums(albums: readonly Album[]): Album[] {
         (b.rating ?? 0) - (a.rating ?? 0) ||
         (hasRatings ? favourites(a, b) || covers(a, b) : covers(a, b) || favourites(a, b)) ||
         (a.year ?? Infinity) - (b.year ?? Infinity) ||
-        a.title.localeCompare(b.title) ||
+        compareAlbumTitles(a.title, b.title) ||
         a.reference.localeCompare(b.reference),
     )
     .slice(0, 2);

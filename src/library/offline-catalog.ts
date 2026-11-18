@@ -1,3 +1,4 @@
+import { CATALOGUE_PAGE_SIZE } from "./catalogue-window";
 import { t } from "../i18n";
 import { normalizeName } from "./filtering";
 import type { Snapshot } from "./server";
@@ -69,6 +70,7 @@ export function cachedLabelPage(
   offset: number,
   sort: "name" | "albums",
   descending: boolean,
+  limit = CATALOGUE_PAGE_SIZE,
 ) {
   if (snapshot?.catalogueOnDemand)
     throw new Error(t("Reconnectez Aède pour consulter les labels de cette bibliothèque."));
@@ -86,5 +88,5 @@ export function cachedLabelPage(
         normalizeName(left.name).localeCompare(normalizeName(right.name)) ||
       left.reference.localeCompare(right.reference),
   );
-  return { items: rows.slice(offset, offset + 50), total: rows.length };
+  return { items: rows.slice(offset, offset + limit), total: rows.length };
 }

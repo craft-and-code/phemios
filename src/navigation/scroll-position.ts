@@ -5,10 +5,16 @@ export interface ScrollPositionTarget {
   changed: (retry: () => void) => () => void;
   interrupted: (cancel: () => void) => () => void;
   expire: (cancel: () => void) => () => void;
+  align?: () => boolean | undefined;
+  ready?: () => boolean;
 }
 
 /** Restore when reachable; user input, expiry or navigation retires pending work. */
-export function restorePosition(target: ScrollPositionTarget, top: number): () => void {
+export function restorePosition(
+  target: ScrollPositionTarget,
+  top: number,
+  finish?: () => void,
+): () => void {
   const wanted = Number.isFinite(top) ? Math.max(0, Math.min(2 ** 24, top)) : 0;
   const cleanups: (() => void)[] = [];
   let active = true;
@@ -16,12 +22,15 @@ export function restorePosition(target: ScrollPositionTarget, top: number): () =
     if (!active) return;
     active = false;
     for (const cleanup of cleanups.splice(0)) cleanup();
+    finish?.();
   }
   function attempt() {
     if (!active) return;
     const maximum = Math.max(0, target.maximum());
     target.move(Math.min(wanted, maximum));
-    if (maximum >= wanted) cancel();
+    if (target.ready?.() === false) return;
+    const aligned = target.align?.();
+    if (aligned === true || (aligned === undefined && maximum >= wanted)) cancel();
   }
   function subscribe(start: () => () => void) {
     if (!active) return;
@@ -36,11 +45,23 @@ export function restorePosition(target: ScrollPositionTarget, top: number): () =
   return cancel;
 }
 
-/** Observe only the viewport and its direct layout children, never every catalogue row. */
-export function restoreElementPosition(element: HTMLElement, top: number): () => void {
+/** Measure the viewport and its direct children; also retry when a loader or target row arrives. */
+export function restoreElementPosition(
+  element: HTMLElement,
+  top: number,
+  finish?: () => void,
+  align?: () => boolean | undefined,
+): () => void {
+  const shell = element.closest("main") ?? element;
   return restorePosition(
     {
       maximum: () => element.scrollHeight - element.clientHeight,
+      ...(align && { align }),
+      ready: () =>
+        !(top > 0 || align) ||
+        !shell.querySelector(
+          ".page-loader:not(.page-loader-inline, .scroll-restore-loader .page-loader)",
+        ),
       move: (value) => element.scrollTo({ top: value, behavior: "instant" }),
       changed: (retry) => {
         const sizes = new ResizeObserver(retry);
@@ -63,7 +84,7 @@ export function restoreElementPosition(element: HTMLElement, top: number): () =>
           observe();
           retry();
         });
-        children.observe(element, { childList: true });
+        children.observe(shell, { childList: true, subtree: true });
         return () => {
           sizes.disconnect();
           children.disconnect();
@@ -89,6 +110,7 @@ export function restoreElementPosition(element: HTMLElement, top: number): () =>
       },
     },
     top,
+    finish,
   );
 }
 
