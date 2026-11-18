@@ -2200,6 +2200,17 @@ main:has(> .album-catalog-state) > :not(.album-catalog-state) {
   flex: 0 0 64px;
   color: var(--muted);
 }
+.discogs-logo-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.discogs-logo-credit {
+  display: block;
+  margin-block-start: 4px;
+  font-size: 11px;
+}
 .label-logo > img {
   display: block;
   min-width: 0;

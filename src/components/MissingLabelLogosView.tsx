@@ -3,6 +3,9 @@ import { ActionButton } from "./ActionButton";
 import { Feedback } from "./Feedback";
 import { Pagination } from "./Pagination";
 import { t } from "../i18n";
+import type { TemporaryDiscogsLogo } from "../library/discogs-label-logo";
+import { LabelLogoView } from "./LabelLogoView";
+import { DiscogsLogoCredit } from "./DiscogsLogoCredit";
 
 export type MissingLabel = { reference: string; name: string; searchable: boolean };
 export type MissingLabelPage = {
@@ -24,6 +27,8 @@ export function MissingLabelLogosView(props: {
   active?: string | undefined;
   error: string;
   message: string;
+  discogs?: { reference: string; url: string } | undefined;
+  preview?: (row: MissingLabel) => TemporaryDiscogsLogo | undefined;
   onPage: (offset: number) => void;
   onSearch: (label: MissingLabel) => void;
   onImport: (label: MissingLabel, file: File) => void;
@@ -72,6 +77,32 @@ export function MissingLabelLogosView(props: {
                             >
                               {label.name}
                             </a>
+                            <Show when={props.preview?.(label)}>
+                              {(logo) => (
+                                <div class="discogs-logo-preview">
+                                  <LabelLogoView name={label.name} url={logo().url} />
+                                  <DiscogsLogoCredit source={logo().source} />
+                                </div>
+                              )}
+                            </Show>
+                            <Show
+                              when={
+                                props.discogs?.reference === label.reference &&
+                                !props.preview?.(label) &&
+                                props.discogs.url
+                              }
+                            >
+                              {(url) => (
+                                <a
+                                  class="metadata-link"
+                                  href={url()}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  {t("Consulter le label sur Discogs")}
+                                </a>
+                              )}
+                            </Show>
                             <Show when={props.writable && !label.searchable}>
                               <small>
                                 {t("Recherche automatique indisponible pour ce label.")}

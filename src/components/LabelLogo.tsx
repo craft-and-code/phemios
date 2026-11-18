@@ -1,4 +1,5 @@
 import { useLibrary } from "../library/context";
+import { discogsLabelLogo } from "../library/discogs-label-logo";
 import { LabelLogoView } from "./LabelLogoView";
 import { createEffect, createSignal, onCleanup, onMount, untrack } from "solid-js";
 import { referenceSource } from "../library/sources";
@@ -16,7 +17,8 @@ export function LabelLogo(props: {
   onMount(() => {
     if (typeof IntersectionObserver !== "function") return setVisible(true);
     const observer = new IntersectionObserver(([entry]) => setVisible(!!entry?.isIntersecting), {
-      rootMargin: "100px",
+      root: root.closest("[data-navigation-scroll], main"),
+      rootMargin: "320px 0px",
     });
     observer.observe(root);
     onCleanup(() => observer.disconnect());
@@ -34,7 +36,11 @@ export function LabelLogo(props: {
       }}
       name={props.name}
       large={props.large ?? false}
-      url={props.available === true ? library.image(props.reference, "logo") : undefined}
+      url={
+        props.available === true
+          ? library.image(props.reference, "logo")
+          : discogsLabelLogo(props.reference, library.sessionFor(props.reference))?.url
+      }
     />
   );
 }

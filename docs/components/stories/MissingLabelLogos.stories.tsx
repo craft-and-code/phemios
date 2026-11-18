@@ -30,11 +30,22 @@ export const SearchAndImport: Story = {
           active={active()}
           error=""
           message={imported()}
+          discogs={
+            imported() === "Search finished"
+              ? { reference: "label:example", url: "https://www.discogs.com/label/33088" }
+              : undefined
+          }
           onPage={() => undefined}
           onSearch={(row) => setActive(row.reference)}
           onImport={(row, file) => setImported(`${row.name} · ${file.name}`)}
         />
-        <button type="button" onClick={() => setActive(undefined)}>
+        <button
+          type="button"
+          onClick={() => {
+            setActive(undefined);
+            setImported("Search finished");
+          }}
+        >
           End search
         </button>
       </section>
@@ -46,7 +57,13 @@ export const SearchAndImport: Story = {
     expect(canvas.getByRole("button", { name: "Rechercher un logo" })).toBeDisabled();
     expect(canvas.getByText("Opération en cours…")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "End search" }));
+    const fallback = canvas.getByRole("link", { name: "Consulter le label sur Discogs" });
+    expect(fallback).toHaveAttribute("href", "https://www.discogs.com/label/33088");
+    expect(fallback.closest("li")).toContainElement(
+      canvas.getByRole("link", { name: "Example Records" }),
+    );
     const row = within(canvas.getByRole("link", { name: "Independent Music" }).closest("li")!);
+    expect(row.queryByRole("link", { name: "Consulter le label sur Discogs" })).toBeNull();
     expect(row.queryByRole("button", { name: "Rechercher un logo" })).toBeNull();
     const trigger = row.getByRole("button", { name: "Importer une image" });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -121,5 +138,50 @@ export const EngineUpdate: Story = {
     expect(within(report).queryByRole("button", { name: "Rechercher un logo" })).toBeNull();
     expect(report.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
     canvasElement.dataset.labelLogosChecked = "passed";
+  },
+};
+
+export const TemporaryDiscogsPreview: Story = {
+  render: () => {
+    const [preview, setPreview] = createSignal(false);
+    const label = { name: "Example Records", reference: "label:example", searchable: true };
+    return (
+      <MissingLabelLogosView
+        loading={false}
+        writable
+        error=""
+        message=""
+        page={{
+          offset: 0,
+          limit: 50,
+          total: 1,
+          items: [label],
+          max_import_bytes: 1048576,
+          import_supported: true,
+        }}
+        onPage={() => {}}
+        onSearch={() => setPreview(true)}
+        onImport={() => {}}
+        preview={() =>
+          preview()
+            ? {
+                source: "https://www.discogs.com/label/33088",
+                url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='28'%3E%3Crect width='64' height='28' fill='%23395d5f'/%3E%3C/svg%3E",
+              }
+            : undefined
+        }
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.queryByRole("link", { name: "Data provided by Discogs." })).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Rechercher un logo" }));
+    const logo = canvas.getByRole("img", { name: "Logo de Example Records" });
+    const credit = canvas.getByRole("link", { name: "Data provided by Discogs." });
+    expect(logo).toBeVisible();
+    expect(credit).toHaveAttribute("href", "https://www.discogs.com/label/33088");
+    expect(logo.closest("li")).toBe(credit.closest("li"));
+    canvasElement.dataset.discogsPreviewChecked = "passed";
   },
 };
