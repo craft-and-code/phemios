@@ -354,11 +354,13 @@
 .library-page {
   container-type: inline-size;
 }
+.country-library {
+  padding-block-start: var(--control-gap);
+}
 .country-layout {
   display: grid;
-  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
-  align-items: start;
 }
 .library-results {
   min-width: 0;
@@ -376,11 +378,53 @@
   flex: 1;
 }
 .country-exploration {
-  position: sticky;
-  top: 12px;
-  max-height: calc(100dvh - 180px);
-  overflow-y: auto;
-  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  min-inline-size: 0;
+}
+.country-exploration > .choice-chips {
+  align-items: flex-start;
+  align-content: flex-start;
+  min-block-size: 0;
+  max-block-size: clamp(160px, 30dvb, 240px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  padding: 2px 8px 2px 2px;
+}
+@container (inline-size >= 640px) {
+  .country-exploration > .choice-chips {
+    align-self: stretch;
+    max-block-size: none;
+    contain: size;
+  }
+  .country-exploration:has(> .choice-chips) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  .country-exploration > .globe-panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "globe country" "globe caption";
+    align-items: start;
+  }
+  .country-exploration .radio-globe-country {
+    grid-area: country;
+    padding-block-end: 8px;
+  }
+  .country-exploration .globe-display {
+    grid-area: globe;
+  }
+  .country-exploration .globe-caption {
+    grid-area: caption;
+    padding: 0 16px 12px;
+  }
+}
+.country-exploration > .globe-panel,
+.country-exploration > .choice-chips {
+  margin: 0;
 }
 .globe-panel,
 .globe-panel * {
@@ -446,32 +490,58 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* The inert sizing copy keeps the native disclosure's expanded, wrapped footprint. */
+.globe-help-frame {
+  display: grid;
+}
+.globe-help-frame > * {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+}
+/* Inert, hidden sizing copy retains native details behavior without measuring or fixing a height. */
+.globe-help-reservation {
+  visibility: hidden;
+  pointer-events: none;
+  font-size: 12px;
+}
 .globe-help {
   color: #b0c1c2;
   font-size: 12px;
 }
-.globe-help > p:last-child {
+.globe-help > p:last-child,
+.globe-help-reservation > p:last-child {
   margin-bottom: 0;
 }
 .globe-help summary {
   cursor: pointer;
 }
-.country-exploration > .choices {
-  margin-bottom: 0;
-}
 @container (max-width: 700px) {
-  .country-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-  }
-  .country-exploration {
-    position: static;
-    max-height: none;
-    overflow: visible;
-  }
   .globe-display canvas {
     height: 240px;
   }
+}
+.country-exploration .globe-display {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  min-inline-size: 0;
+}
+.country-exploration .globe-display canvas {
+  flex: 1 0 auto;
+  block-size: clamp(200px, 30dvb, 240px);
+}
+.country-exploration .globe-caption {
+  padding-inline: 16px;
+}
+.country-exploration .globe-zoom {
+  position: static;
+  justify-content: flex-start;
+  gap: var(--control-gap);
+  margin-block: 12px 0;
+}
+.country-exploration .globe-caption .globe-country {
+  block-size: auto;
+  margin-block: 4px 8px;
 }
 .real-art {
   background: #202526 !important;

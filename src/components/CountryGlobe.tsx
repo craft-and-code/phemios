@@ -32,6 +32,12 @@ export function CountryGlobe(props: {
   directory?: boolean;
   /** Fixed source illustration: no selection, focus, rotation or zoom controls. */
   readonly?: boolean;
+  /** Show the explorer's usage guidance on first render; native disclosure toggling stays available. */
+  helpInitiallyOpen?: boolean;
+  /** Reserve the expanded help's natural responsive height while the native disclosure is closed. */
+  reserveHelpSpace?: boolean;
+  /** Country browsing groups its controls below the caption, beside the sphere. */
+  controlsInCaption?: boolean;
   focus?: string | undefined;
   onReset?: () => string;
   /** Optional local geometry loader; the app defaults to its bundled HTTP asset. */
@@ -229,6 +235,53 @@ export function CountryGlobe(props: {
       motion.start(flingVelocity(held.samples, performance.now(), zoom()));
     }
   }
+  const helpHeading = () => (
+    <>
+      <Icon name="chevron-right" />
+      <span>{t("Comment utiliser le globe")}</span>
+    </>
+  );
+  const helpText = () => (
+    <p>
+      {t(
+        "Tournez le globe, zoomez et choisissez un pays. Les pays représentés dans la bibliothèque sont illuminés.",
+      )}{" "}
+      {isMac() ? t("⌘ + clic") : t("Ctrl + clic")}{" "}
+      {t("pour ajouter ou retirer un pays de la sélection.")}{" "}
+    </p>
+  );
+  const zoomControls = () => (
+    <div class="globe-zoom">
+      <button
+        class="icon-button"
+        aria-label={props.readonly ? t("Globe du pays d’origine") : t("Agrandir le globe")}
+        onClick={() => zoomBy(0.2)}
+      >
+        <Icon name="plus" />
+      </button>
+      <button
+        class="icon-button"
+        aria-label={props.readonly ? t("Globe du pays d’origine") : t("Réduire le globe")}
+        onClick={() => zoomBy(-0.2)}
+      >
+        <Icon name="minus" />
+      </button>
+      <button
+        class="icon-button"
+        aria-label={props.readonly ? t("Globe du pays d’origine") : t("Réinitialiser le globe")}
+        onClick={() => {
+          motion.stop();
+          drag = undefined;
+          setCenter([8, 22]);
+          setZoom(1);
+          setHover(undefined);
+          if (props.onReset) focusCountry(props.onReset());
+        }}
+      >
+        <Icon name="refresh" />
+      </button>
+    </div>
+  );
   return (
     <div class="globe-panel" classList={{ "globe-readonly": props.readonly }}>
       <Show when={!props.readonly && countries()?.length}>
@@ -324,40 +377,7 @@ export function CountryGlobe(props: {
             }
           }}
         />
-        <Show when={!props.readonly}>
-          <div class="globe-zoom">
-            <button
-              class="icon-button"
-              aria-label={props.readonly ? t("Globe du pays d’origine") : t("Réduire le globe")}
-              onClick={() => zoomBy(-0.2)}
-            >
-              <Icon name="minus" />
-            </button>
-            <button
-              class="icon-button"
-              aria-label={props.readonly ? t("Globe du pays d’origine") : t("Agrandir le globe")}
-              onClick={() => zoomBy(0.2)}
-            >
-              <Icon name="plus" />
-            </button>
-            <button
-              class="icon-button"
-              aria-label={
-                props.readonly ? t("Globe du pays d’origine") : t("Réinitialiser le globe")
-              }
-              onClick={() => {
-                motion.stop();
-                drag = undefined;
-                setCenter([8, 22]);
-                setZoom(1);
-                setHover(undefined);
-                if (props.onReset) focusCountry(props.onReset());
-              }}
-            >
-              <Icon name="refresh" />
-            </button>
-          </div>
-        </Show>
+        <Show when={!props.readonly && !props.controlsInCaption}>{zoomControls()}</Show>
       </div>
       <Show when={!props.readonly}>
         <div class="globe-caption">
@@ -365,24 +385,24 @@ export function CountryGlobe(props: {
           <p class="globe-country" aria-live="polite">
             {hover() ? displayCountry(hover()!.code, hover()!.name) : t("Explorez les pays")}
           </p>
-          <details class="globe-help">
-            <summary>
-              <Icon name="chevron-right" />
-              <span>{t("Comment utiliser le globe")}</span>
-            </summary>
-            <p>
-              {t(
-                "Tournez le globe, zoomez et choisissez un pays. Les pays représentés dans la bibliothèque sont illuminés.",
-              )}{" "}
-              {isMac() ? t("⌘ + clic") : t("Ctrl + clic")}{" "}
-              {t("pour ajouter ou retirer un pays de la sélection.")}{" "}
-            </p>
-          </details>
+          <div class="globe-help-frame">
+            <details class="globe-help" open={props.helpInitiallyOpen}>
+              <summary>{helpHeading()}</summary>
+              {helpText()}
+            </details>
+            <Show when={props.reserveHelpSpace}>
+              <div class="globe-help-reservation" aria-hidden="true" inert>
+                <div class="globe-help-heading">{helpHeading()}</div>
+                {helpText()}
+              </div>
+            </Show>
+          </div>
           <Show when={countries.error}>
             <p role="alert">
               {t("Impossible de charger les frontières. Utilisez les boutons de pays.")}
             </p>
           </Show>
+          <Show when={props.controlsInCaption}>{zoomControls()}</Show>
         </div>
       </Show>
       <Show when={props.readonly && countries.error}>

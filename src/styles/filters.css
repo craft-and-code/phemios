@@ -325,7 +325,8 @@
     white-space: normal;
   }
 }
-.globe-help summary {
+.globe-help summary,
+.globe-help-heading {
   list-style: none;
   display: flex;
   align-items: center;
@@ -334,7 +335,8 @@
 .globe-help summary::-webkit-details-marker {
   display: none;
 }
-.globe-help summary > svg {
+.globe-help summary > svg,
+.globe-help-heading > svg {
   flex: 0 0 12px;
   width: 12px;
   height: 12px;

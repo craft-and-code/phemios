@@ -22,6 +22,9 @@ export function CountryExplorer(props: {
   return (
     <aside class="country-exploration" aria-label={t("Exploration des pays")}>
       <CountryGlobe
+        helpInitiallyOpen
+        reserveHelpSpace
+        controlsInCaption
         loadCountries={props.loadCountries}
         artists={props.artists}
         selected={props.selected}
