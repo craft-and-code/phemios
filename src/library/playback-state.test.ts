@@ -65,6 +65,10 @@ it("rejects invalid meters and preserves measured levels without inventing activ
   expect(() => parsePlayback({ ...state, levels: [0.1, 0.2] })).toThrow();
   expect(() => parsePlayback({ ...state, levels: [0, 0, 0, 1.1] })).toThrow();
   expect(parsePlayback(state).levels).toEqual([0, 0, 0, 0]);
+  expect(parsePlayback(state).ppm_levels).toBeUndefined();
+  expect(parsePlayback({ ...state, ppm_levels: [0.125, 1.02] }).ppm_levels).toEqual([0.125, 1.02]);
+  for (const ppm_levels of [[0.1], [0, 1.1], [-0.1, 0], [0, Infinity], null])
+    expect(() => parsePlayback({ ...state, ppm_levels })).toThrow();
 });
 it("validates seek acknowledgements and the FlacCompagnon output level", () => {
   expect(parsePlayback(state).seek_id).toBe(0);

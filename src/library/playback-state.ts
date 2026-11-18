@@ -58,6 +58,8 @@ export interface PlaybackState {
   queue_id: number;
   level: number;
   levels: readonly number[];
+  /** Linear quasi-peak amplitudes of the first native PCM channel pair. */
+  ppm_levels?: readonly number[];
 }
 export interface AudioOutput {
   airplay?: true;
@@ -146,6 +148,15 @@ export function parsePlayback(value: unknown): PlaybackState {
     (!Array.isArray(v.levels) ||
       v.levels.length !== 4 ||
       !v.levels.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1))
+  )
+    throw new Error(t("Niveaux audio invalides."));
+  if (
+    v.ppm_levels !== undefined &&
+    (!Array.isArray(v.ppm_levels) ||
+      v.ppm_levels.length !== 2 ||
+      !v.ppm_levels.every(
+        (n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1.025,
+      ))
   )
     throw new Error(t("Niveaux audio invalides."));
   if (

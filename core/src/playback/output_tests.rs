@@ -66,6 +66,12 @@ fn meters_follow_consumed_stereo_samples_and_clear_on_pause_or_starvation() {
         .each_ref()
         .map(|v| f32::from_bits(v.load(Ordering::Relaxed)));
     assert_eq!(levels, [0.5, 0.5, 0.25, 0.25]);
+    let [left, right] = signals
+        .ppm_levels
+        .each_ref()
+        .map(|level| f32::from_bits(level.load(Ordering::Relaxed)));
+    assert!(left > 0. && left < 0.5);
+    assert_eq!(left / 2., right);
     assert_eq!(output, [0.; 4]);
     render(
         &mut output,
@@ -475,6 +481,7 @@ fn reset_discards_the_old_reserve_and_holds_the_new_segment() {
         &mut spectrum,
         &mut transport,
     );
+    assert!(f32::from_bits(signals.ppm_levels[0].load(Ordering::Relaxed)) > 0.25);
     signals.paused.store(true, Ordering::Relaxed);
     reset.requested.store(1, Ordering::Release);
     render(
@@ -485,6 +492,10 @@ fn reset_discards_the_old_reserve_and_holds_the_new_segment() {
         &consumed,
         &mut spectrum,
         &mut transport,
+    );
+    assert_eq!(
+        signals.ppm_levels[0].load(Ordering::Relaxed),
+        0_f32.to_bits()
     );
     assert_eq!(reset.applied.load(Ordering::Acquire), 1);
     assert_eq!(reset.consumed.load(Ordering::Relaxed), 256);

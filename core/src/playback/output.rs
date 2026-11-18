@@ -24,6 +24,7 @@ pub(super) struct Signals {
     pub latency: aede_audio::latency::OutputLatency,
     pub level: AtomicU32,
     pub levels: [AtomicU32; 4],
+    pub ppm_levels: [AtomicU32; 2],
     pub spectrum: [AtomicU32; 24],
 }
 impl Default for Signals {
@@ -42,6 +43,7 @@ impl Default for Signals {
             latency: Default::default(),
             level: AtomicU32::new(0_f32.to_bits()),
             levels: std::array::from_fn(|_| AtomicU32::new(0_f32.to_bits())),
+            ppm_levels: std::array::from_fn(|_| AtomicU32::new(0_f32.to_bits())),
             spectrum: std::array::from_fn(|_| AtomicU32::new(0_f32.to_bits())),
         }
     }
@@ -179,6 +181,7 @@ fn render<T: DeviceSample>(
             }
         };
         let sample = input.unwrap_or([0.; 8]);
+        transport.ppm.push([sample[0], sample[1]]);
         let mut audible = transport.sample(input, paused);
         let factor = if input.is_none() && signals.sleep.wake_pending() {
             0.
@@ -220,8 +223,12 @@ fn render<T: DeviceSample>(
     if transport.flush(ring, consumed) {
         let _ = spectrum.finish();
         let _ = spectrum.finish();
+        transport.ppm.reset();
     }
     for (target, value) in signals.spectrum.iter().zip(spectrum.finish()) {
+        target.store(value.to_bits(), Ordering::Relaxed);
+    }
+    for (target, value) in signals.ppm_levels.iter().zip(transport.ppm.levels()) {
         target.store(value.to_bits(), Ordering::Relaxed);
     }
     let count = (output.len() / channels) as f64;
@@ -367,7 +374,7 @@ impl Output {
         signals.driver_xruns.store(0, Ordering::Relaxed);
         signals.latency.clear();
         signals.level.store(0_f32.to_bits(), Ordering::Relaxed);
-        for level in &signals.levels {
+        for level in signals.levels.iter().chain(&signals.ppm_levels) {
             level.store(0_f32.to_bits(), Ordering::Relaxed);
         }
         for level in &signals.spectrum {
