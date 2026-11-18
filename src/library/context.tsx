@@ -609,7 +609,10 @@ export function LibraryProvider(props: ParentProps) {
     beforeStart: async () => {
       radio.stop();
       podcast.stop();
-      await prepareNetworkPlayback(player, t("Arrêtez la lecture locale avant UPnP."));
+      await prepareNetworkPlayback(
+        player,
+        t("Arrêtez la lecture locale avant la diffusion réseau."),
+      );
     },
   });
   const lyricsTiming = createLyricsTiming();

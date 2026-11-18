@@ -26,7 +26,7 @@ afterEach(() => {
   vi.useRealTimers();
   request.mockReset();
 });
-function setup() {
+function setup(tracks = ["track:one"]) {
   return createRoot((end) => {
     dispose = end;
     const [session, setSession] = createSignal<AccountSession | undefined>(owner);
@@ -34,7 +34,7 @@ function setup() {
     const audio = createNetworkAudio({
       source: () => "server",
       session: () => session(),
-      queue: () => [{ reference: "track:one" }],
+      queue: () => tracks.map((reference) => ({ reference })),
       beforeStart,
     });
     return { audio, setSession, beforeStart };
@@ -349,7 +349,16 @@ it("Cast requires the current inspected fingerprint before stopping local audio"
   request.mockResolvedValueOnce({ sha256: pin });
   await audio.inspect(key);
   await audio.start("192.168.1.10", key, { pin });
-  expect(request).toHaveBeenLastCalledWith(
+  expect(audio.runDevice()).toMatchObject({
+    protocol: "googlecast",
+    endpoint: "192.168.1.21:8009",
+  });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(audio.runDevice()).toMatchObject({
+    protocol: "googlecast",
+    endpoint: "192.168.1.21:8009",
+  });
+  expect(request).toHaveBeenCalledWith(
     "/api/admin/v1/network-audio/play",
     {},
     "POST",
@@ -511,3 +520,23 @@ it.each(["discovery", "inspection"] as const)(
     expect(vi.getTimerCount()).toBe(0);
   },
 );
+
+it.each([{ capabilities: [] }, { capabilities: ["network_audio_upnp"] }])(
+  "explains an unsupported engine before searching it for Cast receivers",
+  async (info) => {
+    const { audio } = setup();
+    request.mockResolvedValueOnce(info);
+    await audio.discover("192.168.1.10", true);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(audio.error()).toContain("Chromecast");
+    expect(audio.discoveredBind()).toBe("");
+  },
+);
+it("keeps local playback when a network queue contains a live radio", async () => {
+  const { audio, beforeStart } = setup(["track:one", "radio:live"]);
+  await discoverProfiles(audio);
+  await audio.start("192.168.1.10", "openhome:http://192.168.1.20/device.xml");
+  expect(beforeStart).not.toHaveBeenCalled();
+  expect(audio.active()).toBe(false);
+  expect(audio.error()).toContain("64");
+});

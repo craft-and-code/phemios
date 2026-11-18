@@ -1,0 +1,47 @@
+.receiver-dialog {
+  inline-size: min(32rem, calc(100% - 2rem));
+  max-block-size: calc(100% - 2rem);
+  overflow: auto;
+}
+.receiver-dialog > section:not(.network-audio-settings) {
+  display: grid;
+  justify-items: start;
+  gap: var(--control-gap);
+  margin-block-start: 1rem;
+}
+.receiver-dialog :is(h3, p) {
+  margin: 0;
+}
+.receiver-dialog .airplay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+}
+.playback-main:has(.playback-view-actions [aria-haspopup="dialog"]) .playback-view-header {
+  padding-inline-end: 9.5rem;
+}
+@container playback-main (max-width: 340px) {
+  .playback-main:has(.playback-view-actions [aria-haspopup="dialog"]) .playback-view-header {
+    padding-inline-end: 0;
+  }
+}
+
+.receiver-dialog .network-audio-settings {
+  border-block-start: 0;
+}
+.receiver-dialog .network-audio-settings :is(input:not([type="checkbox"]), select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.receiver-dialog .network-audio-certificate {
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
+}
+.receiver-dialog .network-audio-settings label {
+  min-inline-size: 0;
+}
+@container playback-main (min-width: 341px) {
+  .playback-main:has(.cast-control):has([aria-label="AirPlay"]) .playback-view-header {
+    padding-inline-end: 12rem;
+  }
+}

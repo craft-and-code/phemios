@@ -1,6 +1,7 @@
 import type { AirPlayRoute } from "../platform/airplay";
 import { PlaybackDsp, PlaybackDspReset } from "../components/PlaybackDsp";
 import { PlaybackDetails } from "../components/PlaybackDetails";
+import { ChromecastControl } from "../components/ChromecastControl";
 import { AirPlayControl } from "../components/AirPlayControl";
 import { PlaybackViewActions } from "../components/PlaybackViewActions";
 import { useViewSession } from "../navigation/ViewSession";
@@ -192,6 +193,7 @@ export function PlaybackPage(props: {
           onExpand={() => setExpanded(!expanded())}
           onQueue={() => setQueue(!queue())}
         >
+          <ChromecastControl onPresent={() => setExpanded(true)} />
           <Show when={props.airplay}>
             {(route) => <AirPlayControl route={route()} onPresent={() => setExpanded(true)} />}
           </Show>

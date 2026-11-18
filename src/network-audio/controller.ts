@@ -22,6 +22,7 @@ export function createNetworkAudio(options: {
   }));
   type Scope = ReturnType<typeof scope>;
   const [devices, setDevices] = createSignal<Device[]>([]),
+    [runDevice, setRunDevice] = createSignal<Device>(),
     [profiles, setProfiles] = createSignal(false),
     [observed, setObserved] = createSignal<{ key: string; sha256: string }>(),
     [discoveredBind, setDiscoveredBind] = createSignal(""),
@@ -40,6 +41,7 @@ export function createNetworkAudio(options: {
     clearTimeout(timer);
     setDevices([]);
     setProfiles(false);
+    setRunDevice(undefined);
     setObserved(undefined);
     setDiscoveredBind("");
     setRun(undefined);
@@ -113,6 +115,8 @@ export function createNetworkAudio(options: {
   }
   return {
     devices,
+    discoveredBind,
+    runDevice,
     profiles,
     observed,
     run,
@@ -130,7 +134,7 @@ export function createNetworkAudio(options: {
       setBusy(false);
       if (active()) poll(scope(), serial);
     },
-    discover: (bind: string) =>
+    discover: (bind: string, castOnly = false) =>
       perform(async (held, ticket) => {
         const info = await requestAede<{ capabilities?: string[] }>(
           "/api/v1/status",
@@ -141,9 +145,11 @@ export function createNetworkAudio(options: {
           held.owner,
         );
         if (!current(held, ticket)) return;
+        const modern = info.capabilities?.includes("network_audio_profiles") === true;
+        if (castOnly && !modern)
+          throw new Error(t("Mettez à jour Aède pour rechercher des Chromecast."));
         if (!info.capabilities?.includes("network_audio_upnp"))
           throw new Error(t("Mettez à jour puis redémarrez Aède pour les sorties UPnP."));
-        const modern = info.capabilities?.includes("network_audio_profiles") === true;
         const raw = await requestAede<unknown>(
           `${root}/discover`,
           {},
@@ -217,7 +223,7 @@ export function createNetworkAudio(options: {
           active() ||
           !tracks.length ||
           tracks.length > 64 ||
-          tracks.some((ref) => referenceSource(ref) !== held.source)
+          tracks.some((ref) => !ref.startsWith("track:") || referenceSource(ref) !== held.source)
         )
           throw new Error(
             t("Sélectionnez de 1 à 64 pistes de la même bibliothèque pour le lecteur réseau."),
@@ -262,6 +268,7 @@ export function createNetworkAudio(options: {
           ).catch(() => {});
           return;
         }
+        setRunDevice(device);
         setRun(value);
       }),
     stop: () =>

@@ -5,7 +5,7 @@ import { PlaybackNormalizationSelect } from "./PlaybackNormalizationSelect";
 import { isNative } from "../platform/desktop";
 import { PlaybackModeSelect } from "./PlaybackModeSelect";
 import { PlayButton } from "../../packages/ui";
-import { webEnabled } from "../web/runtime";
+import { webEnabled, webMode } from "../web/runtime";
 import { RefreshButton } from "./RefreshButton";
 import { NetworkAudio } from "./NetworkAudio";
 import { cdReference } from "../cd/model";
@@ -410,7 +410,9 @@ export function PlayerBar(
             <Show when={!webEnabled()}>
               <small>{t("Activez le mode DSP pour utiliser le fondu.")}</small>
             </Show>
-            <NetworkAudio />
+            <Show when={!webEnabled() || webMode() === "personal"}>
+              <NetworkAudio />
+            </Show>
           </div>
         </details>
         <button

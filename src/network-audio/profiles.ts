@@ -7,7 +7,7 @@ export interface Device {
 }
 export const protocolNames: Record<Protocol, string> = {
   openhome: "OpenHome",
-  googlecast: "Cast",
+  googlecast: "Chromecast",
   slimproto: "SlimProto",
   upnp: "UPnP",
 };

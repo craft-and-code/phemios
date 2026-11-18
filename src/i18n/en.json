@@ -4606,5 +4606,13 @@
   "Présenter la vue Lecture": "Present the Playback view",
   "Impossible d’ouvrir les réglages AirPlay du Mac.": "Unable to open AirPlay settings on this Mac.",
   "Ouvrez le centre de contrôle, puis choisissez votre enceinte ou votre téléviseur dans les sorties AirPlay.": "Open Control Centre, then select your speaker or TV from the AirPlay outputs.",
-  "Dans le centre de contrôle, ouvrez Recopie de l’écran et choisissez le téléviseur.": "Open Screen Mirroring in Control Centre and select your TV."
+  "Dans le centre de contrôle, ouvrez Recopie de l’écran et choisissez le téléviseur.": "Open Screen Mirroring in Control Centre and select your TV.",
+  "Mettez à jour Aède pour rechercher des Chromecast.": "Update Aède to discover Chromecast receivers.",
+  "Diffuser la file audio": "Cast the audio queue",
+  "Rechercher des Chromecast": "Discover Chromecast receivers",
+  "Aucun Chromecast trouvé sur le réseau d’Aède.": "No Chromecast receivers found on Aède’s network.",
+  "Choisissez de 1 à 64 pistes de la même bibliothèque. Aède envoie les fichiers originaux au Chromecast, qui règle le volume.": "Choose 1 to 64 tracks from the same library. Aède sends the original files to the Chromecast, which controls the volume.",
+  "Dans le menu de Chrome, choisissez Caster… puis Sources → Caster l’onglet pour partager l’image et le son de cette page.": "In the Chrome menu choose Cast…, then Sources → Cast tab to share this page’s picture and sound.",
+  "Dans Chrome sur cet ordinateur, ouvrez Caster… puis Sources → Caster l’écran et choisissez l’écran de Phémios. Pour partager aussi le son, ouvrez Phémios Web dans Chrome et castez son onglet.": "In Chrome on this computer choose Cast…, then Sources → Cast screen and select the display showing Phémios. To share audio as well, open Phémios Web in Chrome and cast its tab.",
+  "Arrêtez la lecture locale avant la diffusion réseau.": "Stop local playback before casting to a network receiver."
 }
