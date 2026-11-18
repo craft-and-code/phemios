@@ -15,7 +15,7 @@ afterEach(() => {
   vi.clearAllTimers();
   vi.useRealTimers();
 });
-function setup() {
+function setup(synchronizedRevision?: () => string | undefined) {
   const [session, setSession] = createSignal<AccountSession | undefined>(account);
   const [busy, setBusy] = createSignal(false);
   const read = vi.fn(
@@ -28,6 +28,7 @@ function setup() {
       releases: number;
       tracks: number;
       artwork_revision?: string;
+      indexed_catalogue_revision?: string;
     }> => ({
       catalog_revision: "0",
       scanned_at: 1,
@@ -43,6 +44,7 @@ function setup() {
       busy,
       read,
       refresh,
+      ...(synchronizedRevision && { synchronizedRevision }),
     });
   });
   return { setSession, setBusy, read, refresh };
@@ -55,6 +57,31 @@ it("reloads once per confirmed publication, including equal scan dates and track
   await vi.advanceTimersByTimeAsync(5000);
   expect(test.refresh).toHaveBeenCalledTimes(1);
   test.read.mockResolvedValue({ catalog_revision: "1", scanned_at: 1, releases: 1, tracks: 2 });
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(test.refresh).toHaveBeenCalledTimes(2);
+});
+
+it("seeds a matching indexed catalogue without hiding artwork publications", async () => {
+  const test = setup(() => "7");
+  const current = {
+    catalog_revision: "4",
+    indexed_catalogue_revision: "7",
+    scanned_at: 1,
+    releases: 1,
+    tracks: 2,
+  };
+  test.read.mockResolvedValue({ ...current, artwork_revision: "0" });
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(test.refresh).not.toHaveBeenCalled();
+  test.read.mockResolvedValue({ ...current, artwork_revision: "1" });
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(test.refresh).toHaveBeenCalledOnce();
+  test.read.mockResolvedValue({
+    ...current,
+    catalog_revision: "5",
+    indexed_catalogue_revision: "8",
+    artwork_revision: "1",
+  });
   await vi.advanceTimersByTimeAsync(5000);
   expect(test.refresh).toHaveBeenCalledTimes(2);
 });

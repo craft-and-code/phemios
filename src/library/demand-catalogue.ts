@@ -10,7 +10,7 @@ import { createCatalogueScroll, joinCatalogueRows } from "./catalogue-scroll";
 import { normalizeName } from "./filtering";
 import { recentAlbumStart } from "./recent-albums";
 import type { BrowseOrder, CatalogueLandmark, Kind, CatalogueRow } from "./catalogue-page";
-import { demandPage } from "./catalogue-request";
+import { browseCataloguePage, demandPage } from "./catalogue-request";
 import {
   CATALOGUE_PAGE_SIZE,
   CATALOGUE_APPEND_SIZE,
@@ -238,7 +238,7 @@ export function createDemandCatalogue<K extends Kind>(
             const criteria = JSON.parse(key) as Record<string, string>;
             const page = await afterAedeReadContention(
               () =>
-                demandPage(
+                browseCataloguePage(
                   kind,
                   source,
                   selected.session,
@@ -246,6 +246,7 @@ export function createDemandCatalogue<K extends Kind>(
                   { ...criteria, histogram: "true" },
                   0,
                   1,
+                  selected.policy,
                 ),
               admission.current,
             );
@@ -268,7 +269,7 @@ export function createDemandCatalogue<K extends Kind>(
         selected = selection();
       return input && input.alphabet && selected ? { input, selected } : false;
     },
-    async ({ input }, admission) => {
+    async ({ input, selected }, admission) => {
       const sources = await Promise.all(
         input.sources
           .map(async ({ source, session, snapshot }) => {
@@ -282,7 +283,16 @@ export function createDemandCatalogue<K extends Kind>(
               return;
             const page = await afterAedeReadContention(
               () =>
-                demandPage(kind, source, session, snapshot, { ...query, alphabet: "true" }, 0, 1),
+                browseCataloguePage(
+                  kind,
+                  source,
+                  session,
+                  snapshot,
+                  { ...query, alphabet: "true" },
+                  0,
+                  1,
+                  selected.policy,
+                ),
               admission.current,
             );
             return page && { source, total: page.total, landmarks: page.alphabet ?? [] };
@@ -422,7 +432,16 @@ export function createDemandCatalogue<K extends Kind>(
           if (!admission.current()) return { items: [], total: 0 };
           const query = sourceQuery(key, source);
           if (!query) return { items: [], total: 0 };
-          return await demandPage(kind, source, session, snapshot, query, offset, limit);
+          return await browseCataloguePage(
+            kind,
+            source,
+            session,
+            snapshot,
+            query,
+            offset,
+            limit,
+            key.window?.selected.policy,
+          );
         } catch (failure) {
           return {
             items: [],

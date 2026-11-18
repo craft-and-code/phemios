@@ -2,7 +2,8 @@ import { PersonalCoverAnnotation } from "./PersonalCoverAnnotation";
 import { ListenLaterButton } from "./ListenLaterButton";
 import { createVisibleCardReads } from "../library/visible-card-reads";
 import { referenceSource, type SourceId } from "../library/sources";
-import { CATALOGUE_PAGE_SIZE, demandPage } from "../library/demand-catalogue";
+import { CATALOGUE_PAGE_SIZE } from "../library/catalogue-window";
+import { browseCataloguePage } from "../library/catalogue-request";
 import { annotateAlbum } from "../library/album-annotation";
 import { Feedback } from "./Feedback";
 import {
@@ -72,7 +73,7 @@ export function ArtistGallery(props: { artists: readonly Artist[]; view: ArtistV
         ref,
         CATALOGUE_PAGE_SIZE,
         (offset, limit) =>
-          demandPage(
+          browseCataloguePage(
             "albums",
             source,
             session,
@@ -80,6 +81,7 @@ export function ArtistGallery(props: { artists: readonly Artist[]; view: ArtistV
             { artist: ref, sort: "name" },
             offset,
             limit,
+            scope.policy,
           ),
         current,
       );

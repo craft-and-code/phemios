@@ -97,10 +97,12 @@ it("promotes visible preview covers without re-registering albums of an already 
       },
     ],
   }));
-  const dispose = createRoot((dispose) => {
-    ArtistGallery({ artists, view: "discography" });
-    return dispose;
-  });
+  const mount = () =>
+    createRoot((dispose) => {
+      ArtistGallery({ artists, view: "discography" });
+      return dispose;
+    });
+  let dispose = mount();
   try {
     await vi.waitFor(() => expect(visible).toHaveLength(3));
     notify(
@@ -118,6 +120,18 @@ it("promotes visible preview covers without re-registering albums of an already 
     ]);
     expect(priority).toHaveBeenCalledWith("release:artist:first", ["cover"]);
     expect(priority).toHaveBeenCalledWith("release:artist:second", ["cover"]);
+
+    dispose();
+    visible.length = 0;
+    register.mockClear();
+    dispose = mount();
+    await vi.waitFor(() => expect(visible).toHaveLength(3));
+    notify(
+      visible.map((target) => ({ target, isIntersecting: true }) as IntersectionObserverEntry),
+      {} as IntersectionObserver,
+    );
+    await vi.waitFor(() => expect(register).toHaveBeenCalledTimes(2));
+    expect(fixture.request).toHaveBeenCalledTimes(2);
   } finally {
     dispose();
     vi.unstubAllGlobals();

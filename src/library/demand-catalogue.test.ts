@@ -6,6 +6,7 @@ import {
   createDemandEntity,
   demandPage,
 } from "./demand-catalogue";
+import { browseCataloguePage } from "./catalogue-request";
 import { requestAede } from "../platform/desktop";
 import { recentAlbumStart } from "./recent-albums";
 import type { Filters } from "./types";
@@ -53,6 +54,47 @@ it("requests only the chosen album window and refuses rows from a newer catalogu
   await expect(demandPage("albums", "server", session, snapshot, query, 50, 50)).rejects.toThrow(
     /resynchronisez/,
   );
+});
+
+it("reuses browse windows across visits and leaves a new publication, policy or login independent", async () => {
+  const session: AccountSession = {
+    server: "https://browse-cache.test",
+    account: { id: "reader", role: "user", username: "reader" },
+  };
+  const snapshot: Snapshot = {
+    artists: [],
+    albums: [],
+    server: session.server,
+    accountId: session.account.id,
+    scannedAt: 42,
+    catalogueOnDemand: { artists: 1, albums: 51, labels: 1, tracks: 1_000_000, revision: "7" },
+  };
+  const response = {
+    scanned_at: 42,
+    catalog_revision: "7",
+    offset: 50,
+    limit: 50,
+    total: 51,
+    items: [{ reference: "release:last", artist: null, title: "Last", year: null, tags: [] }],
+  };
+  const read = (publication = snapshot, owner = session, policy = "allowed") =>
+    browseCataloguePage("albums", "server", owner, publication, { sort: "name" }, 50, 50, policy);
+
+  vi.mocked(requestAede).mockReset().mockResolvedValue(response);
+  const initial = read();
+  expect(read()).toBe(initial);
+  expect((await initial).items[0]?.title).toBe("Last");
+  expect(await read()).toBe(await initial);
+  expect(requestAede).toHaveBeenCalledTimes(1);
+  await read({ ...snapshot });
+  await read(snapshot, { ...session });
+  await read(snapshot, session, "changed");
+  expect(requestAede).toHaveBeenCalledTimes(4);
+
+  vi.mocked(requestAede).mockRejectedValueOnce(new Error("busy"));
+  await expect(read(snapshot, session, "retry")).rejects.toThrow("busy");
+  await expect(read(snapshot, session, "retry")).resolves.toMatchObject({ total: 51 });
+  expect(requestAede).toHaveBeenCalledTimes(6);
 });
 
 it("adds a bounded recent-date interval only for album catalogue queries", () => {
@@ -281,7 +323,7 @@ it.each<{ view: string; filters: Record<string, string> }>([
       title: "fixture 274",
     });
     expect(view.catalogue.current()?.more).toBe(false);
-    expect(transport.mock.calls.map(([, query]) => query?.offset)).toEqual(["0", "0", "50", "250"]);
+    expect(transport.mock.calls.map(([, query]) => query?.offset)).toEqual(["0", "50", "250"]);
     for (const [, query] of transport.mock.calls) {
       expect(query).toMatchObject(filters);
     }

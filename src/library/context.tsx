@@ -1060,6 +1060,10 @@ export function LibraryProvider(props: ParentProps) {
     busy: () => busy() || synchronizing,
     read: (owner, session) => requestAede("/api/v1/library", {}, "GET", null, owner, session),
     refresh: (owner) => synchronize(owner, true),
+    synchronizedRevision: (owner) =>
+      lastSynchronizedAt(owner) === undefined
+        ? undefined
+        : admittedSnapshot(owner)?.catalogueOnDemand?.revision,
   });
   createEffect(() => {
     parentalEpochs.local[0]();

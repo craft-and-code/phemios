@@ -36,6 +36,7 @@ export function createCatalogWatch(options: {
   busy: () => boolean;
   read: (source: SourceId, owner: AccountSession) => Promise<unknown>;
   refresh: (source: SourceId) => Promise<boolean>;
+  synchronizedRevision?: (source: SourceId) => string | undefined;
 }) {
   for (const source of ["local", "server"] as const)
     createEffect(() => {
@@ -52,9 +53,25 @@ export function createCatalogWatch(options: {
         timer = undefined;
         try {
           if (!current() || options.busy()) return;
-          const next = marker(await options.read(source, owner!));
+          const publication = await options.read(source, owner!);
+          const next = marker(publication);
           if (!current() || options.busy() || next === confirmed) return;
-          // The first probe refreshes too: a publication may have changed since login's snapshot.
+          // Revision zero means this server has not published an artwork-only change.
+          // A first probe matching a freshly synchronized catalogue can seed the watcher.
+          const synchronized = options.synchronizedRevision?.(source);
+          const summary = publication as {
+            indexed_catalogue_revision?: unknown;
+            artwork_revision?: unknown;
+          };
+          if (
+            confirmed === undefined &&
+            synchronized !== undefined &&
+            summary.indexed_catalogue_revision === synchronized &&
+            summary.artwork_revision === "0"
+          ) {
+            confirmed = next;
+            return;
+          }
           if (await options.refresh(source)) {
             if (current()) confirmed = next;
           }
