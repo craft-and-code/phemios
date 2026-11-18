@@ -7,10 +7,12 @@ import {
 import { ScrollToTop } from "../components/ScrollToTop";
 import { DownloadButton } from "../components/DownloadButton";
 import { Icon } from "../components/Icon";
-import { createMemo, For, Show } from "solid-js";
-import { t, locale } from "../i18n";
+import { createMemo, For, Show, type JSX } from "solid-js";
+import { t } from "../i18n";
+import { WikipediaAttribution } from "../components/WikipediaAttribution";
+import { readingTypography } from "../library/biography-reading";
 import { ActionButton } from "../components/ActionButton";
-import { wikipediaBlocks, wikipediaLinks, type WikipediaArticle } from "./wikipedia";
+import { wikipediaBlocks, type WikipediaArticle } from "./wikipedia";
 /** Plain-text reading retains revision, author history and licence even when offline. */
 export function WikipediaReader(props: {
   identity?: unknown;
@@ -28,11 +30,14 @@ export function WikipediaReader(props: {
   onRefresh: () => void;
   onCancel?: () => void;
   onRemove: () => void;
+  renderText?: ((text: string) => JSX.Element) | undefined;
 }) {
   let reader!: HTMLElement;
-  const links = () => wikipediaLinks(props.article);
   const reading = createMemo(() =>
-    linkResourceBlocks(wikipediaBlocks(props.article.text), props.article.externalLinks),
+    linkResourceBlocks(
+      wikipediaBlocks(readingTypography(props.article.text, props.article.language)),
+      props.article.externalLinks,
+    ),
   );
   const blocks = () => reading().blocks;
   const headings: (HTMLHeadingElement | undefined)[] = [];
@@ -93,23 +98,7 @@ export function WikipediaReader(props: {
         </div>
       </div>
       <h2 tabindex="-1">{props.article.title}</h2>
-      <div class="wikipedia-attribution">
-        <a href={links().article} target="_blank" rel="noreferrer">
-          {t("Article original")}
-        </a>
-        <a href={links().authors} target="_blank" rel="noreferrer">
-          {t("Auteurs et historique")}
-        </a>
-        <a href={links().revision} target="_blank" rel="noreferrer">
-          {t("Révision {0}", props.article.revision)}
-        </a>
-        <a href={links().license} target="_blank" rel="noreferrer">
-          CC BY-SA 4.0
-        </a>
-        <span>
-          {t("Consulté le {0}", new Date(props.article.retrievedAt).toLocaleDateString(locale()))}
-        </span>
-      </div>
+      <WikipediaAttribution article={props.article} />
       <p class="wikipedia-extract-note">
         {t(
           "Texte extrait par Wikipédia, sans images ni tableaux. Consultez l’original pour ses références et sa mise en page complète.",
@@ -139,14 +128,14 @@ export function WikipediaReader(props: {
           </ol>
         </nav>
       </Show>
-      <div class="wikipedia-prose">
+      <div class="wikipedia-prose" lang={props.article.language}>
         <For each={blocks()}>
           {(block, index) => (
             <Show
               when={block.heading}
               fallback={
                 <p>
-                  <WikipediaResourceText parts={block.parts} />
+                  <WikipediaResourceText parts={block.parts} renderText={props.renderText} />
                 </p>
               }
             >

@@ -531,6 +531,12 @@ main:has(> .artist-featured-library) > :not(.library-page) {
   min-width: 0;
   max-width: none;
 }
+.artist-introduction .biography > p {
+  max-inline-size: calc(
+    var(--document-page-width) - 2 * (var(--page-inline-padding) + var(--reading-padding))
+  );
+  overflow-wrap: anywhere;
+}
 .artist-facts-card {
   min-width: 0;
   background: var(--surface);

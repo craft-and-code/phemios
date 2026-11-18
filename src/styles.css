@@ -35,6 +35,8 @@
   --page-inline-padding: 36px;
   --detail-heading-offset: 6px;
   --detail-panel-width: 60rem;
+  --document-page-width: 52rem;
+  --reading-padding: clamp(12px, 4vw, 24px);
   --unplayed-color: #d54646;
   --album-unplayed-size: 30px;
   --header-summary-size: 0.85rem;
@@ -1342,9 +1344,18 @@ a.phemios-button::after {
   align-items: center;
   gap: 10px;
 }
+:is(.artist-biography-reader, .wikipedia-reader) {
+  inline-size: 100%;
+  max-inline-size: calc(var(--document-page-width) - 2 * var(--page-inline-padding));
+  margin-inline: auto;
+  padding: var(--reading-padding);
+}
+.artist-biography-reader {
+  inline-size: calc(100% - 2 * var(--page-inline-padding));
+}
 .wikipedia-reader {
   flex-shrink: 0;
-  margin: 20px 0 0;
+  margin-block: 20px 0;
 }
 .wikipedia-reader-actions {
   display: flex;
@@ -1384,7 +1395,6 @@ a.phemios-button::after {
   margin-top: 18px;
 }
 .wikipedia-prose {
-  max-width: 82ch;
   line-height: 1.75;
   overflow-wrap: anywhere;
 }

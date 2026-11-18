@@ -8,8 +8,11 @@ import { t, locale } from "../i18n";
 import { encyclopediaRows } from "../encyclopedia/catalog";
 import { WikipediaPanel } from "../encyclopedia/WikipediaPanel";
 import { EmptyState } from "../components/EmptyState";
+import type { BiographyReaderNavigation } from "../library/biography-navigation";
 /** Curated bilingual reference material stays available without an Aède account. */
-export function EncyclopediaPage(props: { query: string }) {
+export function EncyclopediaPage(
+  props: { query: string } & Omit<BiographyReaderNavigation, "onBiographyNavigation">,
+) {
   const [mode, setMode] = useViewSession().control("encyclopediaMode");
   const [editionBusy, setEditionBusy] = createSignal(false);
   const [language, setLanguage] = useViewSession().control("encyclopediaLanguage");
@@ -57,6 +60,10 @@ export function EncyclopediaPage(props: { query: string }) {
         fallback={
           <WikipediaPanel
             query={props.query}
+            retainedBiography={props.retainedBiography}
+            onRetainBiography={props.onRetainBiography}
+            onBiographyGenre={props.onBiographyGenre}
+            onBiographyYear={props.onBiographyYear}
             language={language()}
             onLanguageUnavailable={setLanguage}
             onBusy={setEditionBusy}

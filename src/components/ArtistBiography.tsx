@@ -10,13 +10,10 @@ import { ScrollToTop } from "./ScrollToTop";
 import { Feedback } from "./Feedback";
 import { wikipediaBlocks, type WikipediaArticle } from "../encyclopedia/wikipedia";
 import { readingTypography } from "../library/biography-reading";
-import { createBiographyLinker } from "../library/biography-catalog";
-import type { BiographyPart } from "../library/biography-links";
 /** Literal-text reading keeps private saves and file downloads as separate controlled actions. */
 export function ArtistBiography(props: {
   article: WikipediaArticle;
-  reference?: string | undefined;
-  renderText?: (text: string, linker?: (text: string) => BiographyPart[]) => JSX.Element;
+  renderText?: ((text: string) => JSX.Element) | undefined;
   artist: string;
   photos: readonly string[];
   error?: string;
@@ -30,14 +27,6 @@ export function ArtistBiography(props: {
   onDownload?: ((article: WikipediaArticle) => Promise<unknown>) | undefined;
 }) {
   let reader!: HTMLElement;
-  const linker = props.reference
-    ? createBiographyLinker(
-        () => props.reference ?? "",
-        undefined,
-        () => readingTypography(props.article.text, props.article.language),
-        () => props.article,
-      )
-    : undefined;
   const [downloadError, setDownloadError] = createSignal("");
   createEffect(
     on(
@@ -142,7 +131,7 @@ export function ArtistBiography(props: {
           </figure>
         )}
       </Show>
-      <div class="wikipedia-prose">
+      <div class="wikipedia-prose" lang={props.article.language}>
         <For each={blocks()}>
           {(block, index) => (
             <>
@@ -150,14 +139,7 @@ export function ArtistBiography(props: {
                 when={block.heading}
                 fallback={
                   <p>
-                    <WikipediaResourceText
-                      parts={block.parts}
-                      renderText={
-                        props.renderText
-                          ? (text) => props.renderText?.(text, linker?.())
-                          : undefined
-                      }
-                    />
+                    <WikipediaResourceText parts={block.parts} renderText={props.renderText} />
                   </p>
                 }
               >

@@ -1029,6 +1029,12 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                                       route.kind === "section" ? route.targetSource : undefined
                                     }
                                     onYear={browseAlbumYear}
+                                    encyclopediaNavigation={{
+                                      retainedBiography: navigation.retainedBiography(),
+                                      onRetainBiography: navigation.retainBiography,
+                                      onBiographyGenre: browseBiographyGenre,
+                                      onBiographyYear: browseBiographyYear,
+                                    }}
                                     collectionMenu={collectionTarget()}
                                     collectionRead={collectionRead}
                                     albumCatalog={albumCatalog}

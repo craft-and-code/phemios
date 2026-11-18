@@ -2123,14 +2123,6 @@ button.biography-more .biography-more-icon .spinner,
 .wikipedia-reader .wikipedia-prose h3 {
   scroll-margin-top: 90px;
 }
-.artist-biography-reader {
-  width: min(100%, 80ch);
-  margin: 0 auto;
-  padding: 24px;
-}
-.artist-biography-reader .wikipedia-prose {
-  max-width: 80ch;
-}
 .artist-biography-reader h2 {
   margin-top: 2em;
 }

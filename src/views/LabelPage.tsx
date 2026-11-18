@@ -12,6 +12,7 @@ import {
 } from "../library/biography-navigation";
 import { ArtistBiography } from "../components/ArtistBiography";
 import { createBiographyReading } from "../library/biography-reading-state";
+import { createBiographyArticleLinker } from "../library/biography-catalog";
 import {
   downloadEncyclopedia,
   readEncyclopediaTitle,
@@ -229,26 +230,28 @@ export function LabelPage(
         </LabelAlbumsView>
       }
     >
-      {(article) => (
-        <ArtistBiography
-          article={article()}
-          reference={props.reference}
-          onDownload={hasWebServices() ? downloadEncyclopedia : undefined}
-          artist={detail()?.name ?? ""}
-          renderText={(text, linker) => (
-            <BiographyText
-              onYear={props.onBiographyYear}
-              reference={props.reference}
-              text={text}
-              linker={linker}
-              onGenre={props.onBiographyGenre}
-            />
-          )}
-          photos={[]}
-          error={biography.error()}
-          onDismissError={biography.clearError}
-        />
-      )}
+      {(article) => {
+        const linker = createBiographyArticleLinker(article, () => props.reference);
+        return (
+          <ArtistBiography
+            article={article()}
+            onDownload={hasWebServices() ? downloadEncyclopedia : undefined}
+            artist={detail()?.name ?? ""}
+            renderText={(text) => (
+              <BiographyText
+                onYear={props.onBiographyYear}
+                reference={props.reference}
+                text={text}
+                linker={linker()}
+                onGenre={props.onBiographyGenre}
+              />
+            )}
+            photos={[]}
+            error={biography.error()}
+            onDismissError={biography.clearError}
+          />
+        );
+      }}
     </Show>
   );
 }

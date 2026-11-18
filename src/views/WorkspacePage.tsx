@@ -10,6 +10,7 @@ import { useLibrary } from "../library/context";
 import { EmptyState } from "../components/EmptyState";
 import { PageLoader } from "../components/PageLoader";
 import { EncyclopediaPage } from "./EncyclopediaPage";
+import type { BiographyReaderNavigation } from "../library/biography-navigation";
 import { AchievementsPage } from "./AchievementsPage";
 import { AdvancedSearchPage } from "./AdvancedSearchPage";
 
@@ -65,6 +66,7 @@ export function WorkspacePage(props: {
   onHomeGenre?: (genre: string) => void;
   onHomeReady?: (() => void) | undefined;
   onYear: (year: number) => void;
+  encyclopediaNavigation: Omit<BiographyReaderNavigation, "onBiographyNavigation">;
   onStatisticsBrowse: Parameters<typeof StatisticsPage>[0]["onBrowse"];
 }) {
   const library = useLibrary();
@@ -103,7 +105,7 @@ export function WorkspacePage(props: {
           )}
         </Match>
         <Match when={props.section === "encyclopedia"}>
-          <EncyclopediaPage query={props.query} />
+          <EncyclopediaPage query={props.query} {...props.encyclopediaNavigation} />
         </Match>
         <Match when={props.section === "achievements"}>
           <AchievementsPage />

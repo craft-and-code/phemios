@@ -42,9 +42,15 @@ export const Reading: Story = {
     expect(canvas.getByRole("heading", { name: "Sur scène" })).toHaveFocus();
     expect(canvas.queryByRole("button", { name: "The Northern Lights" })).toBeNull();
     expect(canvasElement.textContent).toContain("fictive\u00a0:");
-    expect(
-      canvasElement.querySelector(".wikipedia-prose")!.getBoundingClientRect().width,
-    ).toBeLessThanOrEqual(900);
+    const reader = canvasElement.querySelector(".artist-biography-reader")!;
+    const prose = reader.querySelector(".wikipedia-prose")!;
+    const host = reader.parentElement!;
+    const gutter = parseFloat(getComputedStyle(reader).getPropertyValue("--page-inline-padding"));
+    const pageWidth = 52 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const column = reader.getBoundingClientRect();
+    expect(column.width).toBeCloseTo(Math.min(host.clientWidth, pageWidth) - 2 * gutter, 0);
+    expect(prose.scrollWidth).toBeLessThanOrEqual(prose.clientWidth);
+    canvasElement.dataset.biographyReadingChecked = "passed";
   },
 };
 

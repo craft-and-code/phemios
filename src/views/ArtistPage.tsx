@@ -26,6 +26,7 @@ import {
 
 import { ArtistBiography } from "../components/ArtistBiography";
 import { createBiographyReading } from "../library/biography-reading-state";
+import { createBiographyArticleLinker } from "../library/biography-catalog";
 import {
   downloadEncyclopedia,
   readArticleState,
@@ -554,6 +555,7 @@ export function ArtistPage(
       }
     >
       {(article) => {
+        const linker = createBiographyArticleLinker(article, () => props.artist.reference);
         const saved = createAccountSavedArticles(
           () => (hasWebServices() ? library.session() : undefined),
           library.source,
@@ -565,7 +567,6 @@ export function ArtistPage(
         return (
           <ArtistBiography
             article={article()}
-            reference={props.artist.reference}
             onSave={(row) => {
               void saved.save(row);
             }}
@@ -579,12 +580,12 @@ export function ArtistPage(
             }
             saveError={saved.error()}
             onDownload={hasWebServices() ? downloadEncyclopedia : undefined}
-            renderText={(text, linker) => (
+            renderText={(text) => (
               <BiographyText
                 onYear={props.onBiographyYear}
                 reference={props.artist.reference}
                 text={text}
-                linker={linker}
+                linker={linker()}
                 onGenre={props.onBiographyGenre}
               />
             )}

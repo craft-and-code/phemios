@@ -17,6 +17,10 @@ it("makes no request on creation, offline reading or language reset; saving is e
   expect(storage.getItem()).toBe(null);
   state.save();
   expect(state.retained()).toBe(true);
+  const restored = createWikipediaExplorer(api, () => "fr", storage, article);
+  expect(restored.article()).toBe(article);
+  expect(restored.retained()).toBe(true);
+  expect(api.read).toHaveBeenCalledTimes(1);
   state.reset();
   await state.open({ pageId: 42, title: article.title });
   expect(api.read).toHaveBeenCalledTimes(1);

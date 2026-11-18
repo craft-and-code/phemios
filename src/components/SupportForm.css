@@ -1,5 +1,5 @@
 .support-page {
-  width: min(100%, 52rem);
+  inline-size: min(100%, var(--document-page-width));
   margin-inline: auto;
   box-sizing: border-box;
 }

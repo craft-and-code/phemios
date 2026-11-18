@@ -23,15 +23,17 @@ export function createWikipediaExplorer(
   api: WikipediaApi,
   language: () => Language,
   storage: ArticleStorage | SavedArticleCollection,
+  initialArticle?: WikipediaArticle,
 ) {
   const saved: SavedArticleCollection = "rows" in storage ? storage : createSavedArticles(storage);
   const [hits, setHits] = createSignal<WikipediaHit[]>([]),
-    [article, setArticle] = createSignal<WikipediaArticle | null>(null),
+    [article, setArticle] = createSignal<WikipediaArticle | null>(initialArticle ?? null),
     [busy, setBusy] = createSignal<"" | "search" | "article" | "download">(""),
     [error, setError] = createSignal(""),
     [searched, setSearched] = createSignal(false),
     [notice, setNotice] = createSignal("");
   const editions = new Map<Language, WikipediaArticle>();
+  if (initialArticle) editions.set(initialArticle.language, initialArticle);
   let submittedTerm = "";
   let generation = 0,
     disposed = false;

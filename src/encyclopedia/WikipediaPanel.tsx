@@ -21,14 +21,19 @@ import { Feedback } from "../components/Feedback";
 import { Icon } from "../components/Icon";
 import { createWikipediaExplorer } from "./explore";
 import { WikipediaReader } from "./WikipediaReader";
-/** Public exploration is explicit and account-independent; saved reading performs no request. */
-export function WikipediaPanel(props: {
-  query: string;
-  mode: "search" | "saved";
-  language: Language;
-  onLanguageUnavailable: (language: Language) => void;
-  onBusy: (busy: boolean) => void;
-}) {
+import { BiographyTextView } from "../components/BiographyTextView";
+import { createBiographyArticleLinker } from "../library/biography-catalog";
+import type { BiographyReaderNavigation } from "../library/biography-navigation";
+/** Wikipedia acquisition is explicit; saved text can be read with the resident catalogue. */
+export function WikipediaPanel(
+  props: Omit<BiographyReaderNavigation, "onBiographyNavigation"> & {
+    query: string;
+    mode: "search" | "saved";
+    language: Language;
+    onLanguageUnavailable: (language: Language) => void;
+    onBusy: (busy: boolean) => void;
+  },
+) {
   const library = useLibrary();
   const saved = createAccountSavedArticles(library.session, library.source, {
     read: readArticleState,
@@ -36,6 +41,7 @@ export function WikipediaPanel(props: {
   });
   const [term, setTerm] = createSignal(props.query);
   const language = () => props.language;
+  const retained = props.retainedBiography;
   const state = createWikipediaExplorer(
     {
       search: searchEncyclopedia,
@@ -45,6 +51,9 @@ export function WikipediaPanel(props: {
     },
     language,
     saved,
+    retained?.source === library.source() && retained.article.language === language()
+      ? retained.article
+      : undefined,
   );
   let alive = true;
   createEffect(
@@ -60,12 +69,13 @@ export function WikipediaPanel(props: {
     ),
   );
   createEffect(() => props.onBusy(!!state.busy() || saved.pending()));
-  createEffect(() => {
-    library.session();
-    library.source();
-    state.reset();
-  });
-  createEffect(on(() => props.mode, state.back));
+  createEffect(on([library.session, library.source], state.reset, { defer: true }));
+  createEffect(on(() => props.mode, state.back, { defer: true }));
+  createEffect(
+    on(state.article, (article) =>
+      props.onRetainBiography(article ? { source: library.source(), article } : undefined),
+    ),
+  );
   onCleanup(() => {
     alive = false;
     state.dispose();
@@ -203,25 +213,35 @@ export function WikipediaPanel(props: {
           </>
         }
       >
-        {(article) => (
-          <WikipediaReader
-            identity={library.session()}
-            article={article()}
-            retained={state.retained()}
-            busy={!!state.busy() || saved.pending()}
-            writable={saved.writable()}
-            saving={saved.pending()}
-            loading={state.busy() === "article"}
-            downloading={state.busy() === "download"}
-            native={hasWebServices()}
-            onBack={state.back}
-            onSave={() => void state.save()}
-            onDownload={state.download}
-            onCancel={state.cancel}
-            onRefresh={() => state.open(article(), true)}
-            onRemove={() => void state.saved.remove(article())}
-          />
-        )}
+        {(article) => {
+          const linker = createBiographyArticleLinker(article);
+          return (
+            <WikipediaReader
+              identity={library.session()}
+              article={article()}
+              retained={state.retained()}
+              busy={!!state.busy() || saved.pending()}
+              writable={saved.writable()}
+              saving={saved.pending()}
+              loading={state.busy() === "article"}
+              downloading={state.busy() === "download"}
+              native={hasWebServices()}
+              onBack={state.back}
+              onSave={() => void state.save()}
+              onDownload={state.download}
+              onCancel={state.cancel}
+              onRefresh={() => state.open(article(), true)}
+              onRemove={() => void state.saved.remove(article())}
+              renderText={(text) => (
+                <BiographyTextView
+                  parts={linker()(text)}
+                  onGenre={props.onBiographyGenre}
+                  onYear={props.onBiographyYear}
+                />
+              )}
+            />
+          );
+        }}
       </Show>
     </section>
   );

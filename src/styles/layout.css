@@ -269,9 +269,11 @@ legend {
   .sidebar-hidden {
     grid-template-columns: 0 minmax(0, 1fr);
   }
+  :is(.page, .catalog-tools, .artist-biography-reader) {
+    --page-inline-padding: 24px;
+  }
   .page,
   .catalog-tools {
-    --page-inline-padding: 24px;
     padding-left: var(--page-inline-padding);
     padding-right: var(--page-inline-padding);
   }
