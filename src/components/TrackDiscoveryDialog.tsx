@@ -24,7 +24,7 @@ import "./TrackDiscovery.css";
 export function TrackDiscoveryLink(props: { reference: string; onOpen: () => void }) {
   return (
     <a
-      class="metadata-link"
+      class="phemios-button"
       href={musicEntityLink(props.reference) + "?discover=1"}
       aria-haspopup="dialog"
       onClick={(event) => {

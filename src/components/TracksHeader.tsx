@@ -1,7 +1,7 @@
 import { Show } from "solid-js";
 import type { JSX } from "solid-js";
 import { t } from "../i18n";
-import { ChoiceSelect } from "./ChoiceSelect";
+import { TrackPageSize } from "./TrackPageSize";
 import { RefreshButton } from "./RefreshButton";
 import { StickyHeader } from "./StickyHeader";
 /** Page size and read admission stay above the independent track scroller. */
@@ -23,15 +23,7 @@ export function TracksHeader(props: {
     <StickyHeader>
       <div class="section-heading tracks-heading">
         <div class="tracks-header-controls">
-          <div class="track-page-size">
-            <span>{t("Pistes par page")}</span>
-            <ChoiceSelect
-              label={t("Pistes par page")}
-              value={props.size}
-              onChange={(value) => props.onSize(Number(value))}
-              options={props.sizes.map((size) => ({ value: String(size), label: String(size) }))}
-            />
-          </div>
+          <TrackPageSize value={props.size} sizes={props.sizes} onChange={props.onSize} />
           <RefreshButton
             identity={props.identity}
             busy={props.busy}

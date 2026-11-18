@@ -1027,15 +1027,6 @@ pre {
   display: grid;
   gap: 8px;
 }
-.history-confirm {
-  margin: 16px 0;
-  padding: 18px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-.history-confirm button {
-  margin-right: 12px;
-}
 .artist-body {
   position: relative;
   isolation: isolate;
@@ -2337,17 +2328,23 @@ main:has(> .album-catalog-state) > :not(.album-catalog-state) {
 
 /* Keep artwork Play proportional without enlarging list or detail transport controls. */
 .album-cover,
-.artist-album-preview {
+.artist-album-preview,
+.track-hero > .detail-cover-actions {
   container-type: inline-size;
 }
+.track-hero > .detail-cover-actions {
+  inline-size: clamp(170px, 24vw, 260px);
+}
 .album-cover > button.cover-play.icon-button,
-.artist-presentation .artist-album-preview > button.cover-play.icon-button {
+.artist-presentation .artist-album-preview > button.cover-play.icon-button,
+.track-hero > .detail-cover-actions > button.cover-play.icon-button {
   width: clamp(30px, 16cqw, 48px);
   height: clamp(30px, 16cqw, 48px);
   padding: clamp(6px, 3.2cqw, 10px);
 }
 .album-cover > button.cover-play.icon-button > svg,
-.artist-presentation .artist-album-preview > button.cover-play.icon-button > svg {
+.artist-presentation .artist-album-preview > button.cover-play.icon-button > svg,
+.track-hero > .detail-cover-actions > button.cover-play.icon-button > svg {
   width: 100%;
   height: 100%;
 }
@@ -2964,11 +2961,31 @@ button.cover-play.cover-favourite {
 .label-logo > span > svg {
   display: block;
 }
+.album-page .detail-title h1 {
+  margin-block-end: var(--compact-control-gap);
+}
+.album-page .detail-badges {
+  margin-block: var(--compact-control-gap);
+}
+.album-page .album-edition-line {
+  margin-block-start: var(--compact-control-gap);
+}
+.album-edition-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--control-gap);
+  max-inline-size: var(--detail-panel-width);
+  margin-block: 12px;
+}
+.album-edition-actions > .action-button {
+  margin-inline-start: auto;
+}
 .album-edition-line {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 8px 12px;
 }
 .album-format-badges,
 .album-format-pair {
@@ -3067,4 +3084,73 @@ button.cover-play.cover-favourite {
 }
 .global-search-page .global-search-source + .global-search-source {
   margin-top: 24px;
+}
+
+/* Detail facts share one spacing owner; optional rows add no empty margins. */
+.track-hero {
+  margin-block-end: 16px;
+}
+.track-hero > .detail-hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--compact-control-gap);
+}
+.track-hero > .detail-hero-text > :is(p, .detail-badges, .track-position),
+.track-hero > .detail-hero-text > .detail-title h1 {
+  margin-block: 0;
+}
+.track-hero .detail-badges {
+  column-gap: 12px;
+}
+/* Give transport its own breathing room while keeping the compact text-row gap. */
+.track-hero .circular-play-actions {
+  align-self: flex-start;
+  margin-block-start: var(--control-gap);
+}
+.track-navigation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--control-gap);
+  margin-block: 16px 24px;
+}
+.track-navigation-actions:empty {
+  display: none;
+}
+.track-navigation-actions > a:hover {
+  text-decoration: none;
+}
+
+.track-metadata-badges {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  line-height: normal;
+}
+
+/* Album badges stay with the album identity when the track controls wrap. */
+.track-position-album-info {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-inline-size: 0;
+}
+
+/* Text rows keep one compact rhythm; track arrows occupy their own following row. */
+.track-position:has(> .track-position-album-info) {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--compact-control-gap);
+  line-height: 1.6;
+}
+/* Text and compact navigation share a line box, including larger interface fonts. */
+.track-hero .album-edition-line {
+  line-height: max(24px, 1.6em);
+}
+.track-navigation > .icon-button {
+  inline-size: max(24px, 1.6em);
+  block-size: max(24px, 1.6em);
+  padding: 0;
 }

@@ -85,6 +85,21 @@ main > .playlist-page {
   object-fit: cover;
 }
 
+.queue-track-controls {
+  display: contents;
+}
+.playback-queue .queue-remove-column {
+  display: grid;
+  justify-items: center;
+  align-self: start;
+}
+.playback-queue .queue-remove-column .queue-track-state {
+  min-block-size: 12px;
+}
+.playback-page .playback-queue .queue-track:has(> .queue-track-description:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @container queue (max-width: 250px) {
   .playlist-page .playback-queue li,
   .playlist-page .playback-queue li.queue-row-with-cover {
@@ -107,14 +122,8 @@ main > .playlist-page {
     grid-area: 1 / 2;
     justify-self: start;
   }
-  .playlist-page .playback-queue .queue-remove {
+  .playlist-page .playback-queue .queue-remove-column {
     grid-area: 1 / 3;
-  }
-  .playlist-page .playback-queue li:not(.current) .queue-track {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .playlist-page .playback-queue li:not(.current) .queue-track-state {
-    display: none;
   }
 }
 
@@ -151,8 +160,10 @@ main:has(> .history-page) {
   overflow-y: auto;
   scrollbar-gutter: stable;
   container: history / inline-size;
+  margin-inline-end: calc(8px - var(--page-inline-padding));
+  padding-inline-end: max(0px, calc(var(--page-inline-padding) - 8px));
 }
-.history-page > .pagination-controls {
+.history-page > :is(.history-current, .pagination-controls) {
   flex-shrink: 0;
 }
 

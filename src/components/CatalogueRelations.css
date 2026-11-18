@@ -59,6 +59,20 @@ details.catalogue-relation:not([open]) > :not(summary) {
   margin-block: 1rem;
   overflow-wrap: anywhere;
 }
+.catalogue-disclosure-group {
+  display: grid;
+  gap: 8px;
+  margin-block: 8px;
+}
+.catalogue-disclosure-group:empty {
+  display: none;
+}
+.catalogue-disclosure-group > .catalogue-relation {
+  margin-block: 0;
+}
+.artist-content .catalogue-disclosure-group > .catalogue-relation {
+  max-inline-size: none;
+}
 .catalogue-evidence textarea {
   inline-size: 100%;
   box-sizing: border-box;
@@ -170,4 +184,28 @@ figure.contributor-portrait {
 }
 .catalogue-evidence .file-tags ol > li {
   padding: 0;
+}
+
+.recording-credit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--control-gap);
+  margin-block: 12px;
+}
+.recording-credit-actions:empty {
+  display: none;
+}
+.recording-credit-actions > .credit-job {
+  align-items: flex-start;
+  margin-block: 0;
+}
+
+.artist-introduction .catalogue-relation,
+.artist-metadata-section .catalogue-relation,
+.artist-introduction .artist-facts-card,
+.catalogue-relation.credit-editor-panel {
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
 }

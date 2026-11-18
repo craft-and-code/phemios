@@ -1,8 +1,8 @@
 import { CollectionCardView } from "../components/CollectionCardView";
 import { CatalogueArtwork } from "../components/CatalogueArtwork";
-import { CatalogActions } from "../components/CatalogActions";
 import { createCardLayoutRetention } from "../navigation/catalog-presentation";
 import { HistoryTrackRow } from "../components/HistoryTrackRow";
+import { HistoryNowPlaying } from "../components/HistoryNowPlaying";
 import { useViewSession } from "../navigation/ViewSession";
 import { collectionHref, validCollectionId } from "../navigation/collection-menu";
 import { CollectionEditor } from "../components/CollectionEditor";
@@ -11,32 +11,39 @@ import { CollectionMode } from "../components/CollectionMode";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { createManualCollection, readCollectionSummary } from "../library/collection-content";
 import { Pagination } from "../components/Pagination";
+import { TrackPageSize } from "../components/TrackPageSize";
+import { pageSizes } from "../library/tool-preferences";
 import { collectionCardCovers } from "../library/collection-card-actions";
+import { CollectionManagerToolbar } from "../components/CollectionManagerToolbar";
 import { CollectionCoverActions } from "../components/CollectionCoverActions";
 import { PageLoader } from "../components/PageLoader";
 import { CoverPlay } from "../components/CoverPlay";
 import { historyTrackAction } from "../library/history-actions";
 import { currentHistoryListen } from "../library/history-current";
+import { createTrackLyrics } from "../library/track-lyrics";
+import { createTimedLyricPlayback } from "../library/lyrics";
+import { readCatalogueReferences } from "../library/catalogue-references";
+import { engineReference } from "../library/sources";
 import { AccountNotice } from "../components/AccountNotice";
 import { collectionDuration } from "../library/detail-format";
 import { StickyHeader } from "../components/StickyHeader";
 import { Feedback } from "../components/Feedback";
 import { ChoiceSelect } from "../components/ChoiceSelect";
-import { Icon } from "../components/Icon";
 import { RenameCollection } from "../components/RenameCollection";
 import { DeleteCollection } from "../components/DeleteCollection";
 import { EmptyState } from "../components/EmptyState";
 import { locale } from "../i18n";
 import { t } from "../i18n";
-import { createSignal, createEffect, on, For, Show } from "solid-js";
+import { batch, createSignal, createEffect, createMemo, on, For, Show } from "solid-js";
 import { HistoryReset } from "../components/HistoryReset";
 import { CollectionAlbums } from "../components/CollectionAlbums";
 import { useLibrary } from "../library/context";
+import type { Album } from "../library/types";
 import { normalizeName } from "../library/filtering";
 import { JobControls } from "../components/JobControls";
 import { M3UExport, downloadM3U, type M3UFile } from "../components/M3UExport";
 import { requestAede } from "../platform/desktop";
-import { createPersonalReads } from "../library/personal-reads";
+import { createPersonalReads, type HistoryRow } from "../library/personal-reads";
 import { createPersonalActions } from "../library/personal-actions";
 import { createSavedCollection } from "../library/collection-save";
 import { sectionIcon, type Section } from "../navigation/routes";
@@ -75,6 +82,7 @@ export function PersonalPage(props: {
     [name, setName] = createSignal(""),
     [collectionsReverse, setCollectionsReverse] = useViewSession().control("collectionsReverse"),
     [collectionsCompact, setCollectionsCompact] = useViewSession().control("collectionsCompact"),
+    [collectionsKind, setCollectionsKind] = useViewSession().control("collectionsKind"),
     [expression, setExpression] = createSignal(""),
     [collectionKind, setCollectionKind] = createSignal("smart"),
     [freezeAtCreation, setFreezeAtCreation] = createSignal(false),
@@ -84,8 +92,15 @@ export function PersonalPage(props: {
     [coverFeedback, setCoverFeedback] = createSignal({ message: "", error: false }),
     [saving, setSaving] = createSignal(false),
     [legacyCollection, setLegacyCollection] = createSignal<{ name: string }>(),
-    [offset, setOffset] = createSignal(0);
+    [offset, setOffset] = createSignal(0),
+    [historySize, setHistorySize] = useViewSession().control("historySize");
+  const pageSize = () => (props.section === "history" ? historySize() : 50);
   let nameInput: HTMLInputElement | undefined;
+  let historyResults: HTMLDivElement | undefined;
+  const goToPage = (next: number) => {
+    if (props.section === "history" && historyResults) historyResults.scrollTop = 0;
+    setOffset(next);
+  };
   const actions = createPersonalActions(
     () => props.section,
     library.session,
@@ -134,6 +149,8 @@ export function PersonalPage(props: {
     (path, query, owner, source) => requestAede(path, query, "GET", null, source, owner),
     {
       source: library.source,
+      historySize,
+      collectionKind: collectionsKind,
       scope: library.parental.viewScope,
       enabled: () => !props.initialCollection || !!target.error(),
     },
@@ -146,14 +163,85 @@ export function PersonalPage(props: {
   const openedCollection = () => (props.initialCollection ? target.current() : legacyCollection());
   const browsing = () => !openedCollection() && !target.loading();
   const history = reads.history;
+  const legacyReleases = createMemo(() =>
+    JSON.stringify([
+      ...new Set(
+        history().flatMap((row) =>
+          row.release &&
+          (row.album === undefined || row.artist === undefined || row.artists === undefined)
+            ? [row.release]
+            : [],
+        ),
+      ),
+    ]),
+  );
+  const legacyHistoryAlbums = createDiagnosticRead(
+    () => {
+      const refs = JSON.parse(legacyReleases()) as string[];
+      if (!refs.length) return false;
+      const source = library.source();
+      const owner = library.session();
+      const snapshot = library.publicSnapshot(source);
+      return owner && snapshot?.catalogueOnDemand ? { source, owner, snapshot, refs } : false;
+    },
+    (held, admission) =>
+      readCatalogueReferences(
+        "albums",
+        held,
+        held.refs.map((ref) => engineReference(ref, held.source)),
+        admission.current,
+      ),
+  );
+  const historyAlbums = createMemo<ReadonlyMap<string, Album>>(() => {
+    if (legacyReleases() === "[]") return new Map();
+    return new Map(
+      [...library.albums(), ...(legacyHistoryAlbums.current() ?? [])].map((row) => [
+        row.reference,
+        row,
+      ]),
+    );
+  });
+  const historyArtists = createMemo<ReadonlyMap<string, string>>(() => {
+    if (legacyReleases() === "[]") return new Map();
+    return new Map(library.artists().map((artist) => [artist.reference, artist.name]));
+  });
+  function historyDetails(row: HistoryRow): HistoryRow {
+    if (
+      !row.release ||
+      (row.artist !== undefined && row.album !== undefined && row.artists !== undefined)
+    )
+      return row;
+    const album = historyAlbums().get(row.release);
+    if (!album) return row;
+    const albumArtist = album.artistName ?? historyArtists().get(album.artist ?? "");
+    const artist = row.artist === undefined ? albumArtist : row.artist;
+    return {
+      ...row,
+      artist,
+      artists:
+        row.artists ??
+        (album.artist && artist && artist === albumArtist
+          ? [{ reference: album.artist, name: artist }]
+          : undefined),
+      album: row.album === undefined ? album.title : row.album,
+    };
+  }
   const listening = () =>
     currentHistoryListen({
       item: library.player.current(),
       owner: library.sessionFor(library.player.current()?.reference ?? ""),
       session: library.session(),
       status: library.player.state().status,
-      offset: offset(),
     });
+  const words = createTrackLyrics({
+    timing: library.lyricsTiming,
+    reference: () => (props.section === "history" ? (listening()?.reference ?? "") : ""),
+    available: () => undefined,
+    session: library.session,
+    jobs: library.tasks.jobs,
+    detail: true,
+  });
+  const { cue } = createTimedLyricPlayback(words.lyrics, library.player.seekPosition);
   const refreshAfterWrite = reads.refetchAfterWrite;
   const album = () => library.albums().find((item) => item.reference === selected());
   const matches = (value: string) => normalizeName(value).includes(normalizeName(props.query));
@@ -219,39 +307,40 @@ export function PersonalPage(props: {
         pageElement = element;
       }}
       class="page result-page personal-page"
-      classList={{ "history-page": props.section === "history" }}
+      classList={{
+        "history-page": props.section === "history",
+        "collections-page": props.section === "collections",
+      }}
     >
       <Show when={props.section === "collections"}>
-        <StickyHeader visible={!!library.session() && browsing()}>
-          <div class="personal-selection-actions">
-            <CatalogActions
-              reverse={collectionsReverse()}
-              compact={collectionsCompact()}
-              onReverse={() => setCollectionsReverse(!collectionsReverse())}
-              onCompact={() => {
-                if (!collectionsCompact()) changeLayout(() => setCollectionsCompact(true));
-              }}
-              onGrid={() => {
-                if (collectionsCompact()) changeLayout(() => setCollectionsCompact(false));
-              }}
-            />
-            <button
-              class="icon-button collection-create"
-              title={t("Créer une collection")}
-              aria-label={t("Créer une collection")}
-              aria-expanded={editingCollection()}
-              aria-controls="collection-editor"
-              disabled={!library.session() || library.session()?.account.role === "auditor"}
-              onClick={() => {
-                if (saving()) return;
-                const open = !editingCollection();
-                setEditingCollection(open);
-                if (open) queueMicrotask(() => nameInput?.focus());
-              }}
-            >
-              <Icon name="library" />
-            </button>
-          </div>
+        <StickyHeader visible={!!library.session() && !openedCollection()}>
+          <CollectionManagerToolbar
+            kind={collectionsKind()}
+            reverse={collectionsReverse()}
+            compact={collectionsCompact()}
+            editing={editingCollection()}
+            waiting={target.loading()}
+            canCreate={library.session()?.account.role !== "auditor"}
+            onKind={(kind) =>
+              batch(() => {
+                goToPage(0);
+                setCollectionsKind(kind);
+              })
+            }
+            onReverse={() => setCollectionsReverse(!collectionsReverse())}
+            onCompact={() => {
+              if (!collectionsCompact()) changeLayout(() => setCollectionsCompact(true));
+            }}
+            onGrid={() => {
+              if (collectionsCompact()) changeLayout(() => setCollectionsCompact(false));
+            }}
+            onCreate={() => {
+              if (saving()) return;
+              const open = !editingCollection();
+              setEditingCollection(open);
+              if (open) queueMicrotask(() => nameInput?.focus());
+            }}
+          />
         </StickyHeader>
         <AccountNotice connected={!!library.session()} />
         <Show when={editingCollection()}>
@@ -363,6 +452,7 @@ export function PersonalPage(props: {
               {(row) => (
                 <CollectionCardView
                   name={row.name}
+                  reference={row.id ?? row.name}
                   covers={collectionCardCovers(row.release_refs)}
                   onOpen={() => {
                     setEditingCollection(false);
@@ -509,11 +599,18 @@ export function PersonalPage(props: {
         </ul>
       </Show>
       <Show when={props.section === "history"}>
-        <StickyHeader
-          visible={!!library.session()}
-          separator={(page()?.total ?? 0) > 0 || !!listening()}
-        >
+        <StickyHeader visible={!!library.session()}>
           <div class="personal-selection-actions history-selection-actions">
+            <TrackPageSize
+              value={historySize()}
+              sizes={pageSizes}
+              onChange={(size) =>
+                batch(() => {
+                  goToPage(0);
+                  setHistorySize(size);
+                })
+              }
+            />
             <Show when={(page()?.total ?? 0) > 0}>
               <div class="history-reset">
                 <HistoryReset
@@ -526,40 +623,38 @@ export function PersonalPage(props: {
             </Show>
           </div>
         </StickyHeader>
-        <div class="history-results">
+        <Show when={listening()}>
+          {(row) => (
+            <HistoryNowPlaying
+              item={row()}
+              paused={library.player.state().status === "paused"}
+              disabled={library.player.busy() || !library.player.canStart(row().reference)}
+              onResume={() => void library.player.action("resume")}
+              lyric={cue()?.text.trim()}
+            />
+          )}
+        </Show>
+        <div
+          class="history-results"
+          ref={(element) => {
+            historyResults = element;
+          }}
+        >
           <AccountNotice connected={!!library.session()} />
-          <Show when={listening()}>
-            {(row) => (
-              <div class="history-current">
-                <Icon name={library.player.state().status === "playing" ? "volume" : "pause"} />
-                <div>
-                  <small>{t("Écoute en cours")}</small>
-                  <button
-                    class="history-title"
-                    disabled={library.player.busy() || !library.player.canStart(row().reference)}
-                    onClick={() => {
-                      if (library.player.state().status === "paused")
-                        void library.player.action("resume");
-                    }}
-                  >
-                    {row().title}
-                  </button>
-                  <small>
-                    {row().artist} · {row().album?.title}
-                  </small>
-                </div>
-              </div>
-            )}
-          </Show>
           <ul class="personal-list">
             <For
-              each={history()?.filter((row) =>
-                matches(`${row.title} ${new Date(row.at * 1000).toLocaleString(locale())}`),
-              )}
+              each={history().filter((row) => {
+                const { title, artist, album, at } = historyDetails(row);
+                return matches(
+                  [title, artist, album, new Date(at * 1000).toLocaleString(locale())]
+                    .filter(Boolean)
+                    .join(" "),
+                );
+              })}
             >
               {(row) => (
                 <HistoryTrackRow
-                  row={row}
+                  row={historyDetails(row)}
                   disabled={
                     historyTrackAction(row).disabled ||
                     library.player.busy() ||
@@ -604,14 +699,14 @@ export function PersonalPage(props: {
           {t("Aucun élément enregistré dans cette rubrique.")}
         </EmptyState>
       </Show>
-      <Show when={browsing() && ((page()?.total ?? 0) > 50 || offset() > 0)}>
+      <Show when={browsing() && ((page()?.total ?? 0) > pageSize() || offset() > 0)}>
         <Pagination
           offset={offset()}
-          size={50}
+          size={pageSize()}
           total={page()?.total ?? 0}
           count={page()?.items.length ?? 0}
           busy={reads.loading()}
-          onOffset={setOffset}
+          onOffset={goToPage}
         />
       </Show>
       <Feedback message={message()} />

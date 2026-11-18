@@ -1,5 +1,7 @@
 import { MusicGroupPage } from "./MusicGroupPage";
 import { RelationsEntry } from "./RelationsEntry";
+import { MusicBrainzContribution } from "./MusicBrainzContribution";
+import { RecordingHero } from "./RecordingHero";
 import { For, Show, type JSX } from "solid-js";
 import { t } from "../i18n";
 import {
@@ -44,6 +46,7 @@ export function MusicEntityView(props: {
   portrait?: JSX.Element;
   corrections?: JSX.Element;
   recordingAlbum?: Pick<Album, "reference" | "title"> | undefined;
+  recordingCover?: JSX.Element;
   recordingCredits?: (CreditDetails & { reference: string; title: string }) | undefined;
   recordingCreditsLoading?: boolean | undefined;
   recordingCreditError?: string | undefined;
@@ -55,6 +58,10 @@ export function MusicEntityView(props: {
       props.kind === "contributor" || props.kind === "participations" ? "artist" : props.kind,
       props.entity.mbid ?? "",
     );
+  const contributionMbid = () =>
+    props.kind === "recording" && props.recordingCredits?.credit_status !== "untrusted" && source()
+      ? props.entity.mbid
+      : undefined;
   const isrcSearch = () => {
     const code = props.entity.isrc?.replace(/[\s-]/g, "").toUpperCase() ?? "";
     return /^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$/.test(code)
@@ -63,19 +70,27 @@ export function MusicEntityView(props: {
   };
   return (
     <article class="page music-entity-page">
-      <p class="eyebrow">{t(titles[props.kind])}</p>
-      <h1>{props.entity.title}</h1>
-      {props.portrait}
-      <div class="music-entity-actions">
-        <Show when={props.kind === "recording" && props.recordingAlbum}>
-          {(album) => (
-            <a class="metadata-link" href={musicEntityLink(album().reference)}>
-              {t("Ouvrir l’album {0}", album().title)}
-            </a>
-          )}
-        </Show>
-        <RelationsEntry reference={props.entity.reference} />
-      </div>
+      <Show
+        when={props.kind === "recording"}
+        fallback={
+          <>
+            <p class="eyebrow">{t(titles[props.kind])}</p>
+            <h1>{props.entity.title}</h1>
+            {props.portrait}
+            <div class="music-entity-actions">
+              <RelationsEntry reference={props.entity.reference} />
+            </div>
+          </>
+        }
+      >
+        <RecordingHero
+          reference={props.entity.reference}
+          title={props.entity.title}
+          album={props.recordingAlbum}
+          cover={props.recordingCover}
+        />
+        {props.portrait}
+      </Show>
       <Show when={props.entity.isrc}>
         <p class="muted music-entity-isrc">
           ISRC ·{" "}
@@ -179,12 +194,32 @@ export function MusicEntityView(props: {
           props.recordingCredits ||
           props.recordingCreditsLoading ||
           props.recordingCreditError ||
-          props.entity.external_credits?.length
+          props.entity.external_credits?.length ||
+          contributionMbid()
         }
       >
         <section>
           <h2>{t("Crédits")}</h2>
-          {props.creditAction}
+          <div class="recording-credit-actions">
+            <Show when={contributionMbid()}>
+              {(mbid) => (
+                <MusicBrainzContribution
+                  kind="recording"
+                  title={props.entity.title}
+                  mbid={mbid()}
+                  credits={[
+                    ...(props.recordingCredits?.credits ?? []),
+                    ...(
+                      props.recordingCredits?.external_credits ??
+                      props.entity.external_credits ??
+                      []
+                    ).filter((credit) => !credit.work),
+                  ]}
+                />
+              )}
+            </Show>
+            {props.creditAction}
+          </div>
           <Show when={props.recordingCreditsLoading && !props.recordingCredits}>
             <PageLoader label={t("Chargement des crédits…")} />
           </Show>

@@ -6,6 +6,7 @@ import { AlbumEditionCard } from "./AlbumEditionCard";
 import { TrackCreditsView } from "./TrackCreditsView";
 import { Feedback } from "./Feedback";
 import { MusicBrainzContribution } from "./MusicBrainzContribution";
+import { RelationsEntry } from "./RelationsEntry";
 
 /** Reuse the Album page's detail response; a malformed edition never hides its label links. */
 export function AlbumEditionDetails(props: {
@@ -39,13 +40,18 @@ export function AlbumEditionDetails(props: {
       </Show>
       <Show when={parsed().edition}>
         {(edition) => (
-          <>
-            <AlbumEditionCard
-              edition={edition()}
-              title={props.title}
-              artist={props.artist}
-              onYear={props.onYear}
-            />
+          <AlbumEditionCard
+            edition={edition()}
+            title={props.title}
+            artist={props.artist}
+            onYear={props.onYear}
+          />
+        )}
+      </Show>
+      <div class="album-edition-actions">
+        <RelationsEntry reference={props.reference} buttonStyle />
+        <Show when={parsed().edition}>
+          {(edition) => (
             <MusicBrainzContribution
               kind="release"
               title={props.title}
@@ -53,14 +59,18 @@ export function AlbumEditionDetails(props: {
               credits={[...edition().credits, ...(edition().external_credits ?? [])]}
               initiallyOpen={props.contribute}
             />
-            <Show when={edition().external_credits?.length}>
-              <TrackCreditsView
-                edition
-                credits={edition().credits}
-                externalCredits={edition().external_credits}
-              />
-            </Show>
-          </>
+          )}
+        </Show>
+      </div>
+      <Show when={parsed().edition}>
+        {(edition) => (
+          <Show when={edition().external_credits?.length}>
+            <TrackCreditsView
+              edition
+              credits={edition().credits}
+              externalCredits={edition().external_credits}
+            />
+          </Show>
         )}
       </Show>
     </>

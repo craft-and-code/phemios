@@ -3,7 +3,9 @@ import { TrackAuthenticityBadges } from "../components/TrackAuthenticityBadges";
 import { shortcutTargetIsEditing } from "../navigation/shortcut-target";
 import { TrackPosition } from "../components/TrackPosition";
 import { TrackAnalysisActions } from "../components/TrackAnalysisActions";
-import { DetailTitle } from "../components/DetailTitle";
+import { TrackHero } from "../components/TrackHero";
+import { ListenLaterButton } from "../components/ListenLaterButton";
+import { CatalogueDisclosureGroup } from "../components/CatalogueDisclosure";
 import { TrackDiscovery } from "../components/TrackDiscovery";
 import { RelationsEntry } from "../components/RelationsEntry";
 import { musicEntityLink } from "../library/music-entity";
@@ -104,41 +106,44 @@ export function TrackPage(props: {
       <Show when={!detailRead.error() && detail()}>
         {(row) => (
           <>
-            <div class="album-hero">
-              <Show when={album()}>
-                {(a) => (
-                  <div class="detail-cover-actions">
-                    <a href={`#/album/${encodeURIComponent(a().reference)}`}>
-                      <Artwork album={a()} priority />
-                    </a>
-                    <CoverPlay
-                      listenLaterReference={props.reference}
-                      reference={a().reference}
-                      title={a().title}
-                      label={t("Lire l’album à partir de ce titre")}
-                      disabled={
-                        siblingRead.loading() ||
-                        !!siblingRead.error() ||
-                        !siblings()?.some((track) => track.reference === props.reference)
-                      }
-                      onPlay={() =>
-                        library.player.start(
-                          siblings() ?? [],
-                          a(),
-                          albumArtist()?.name ?? t("Artistes divers"),
-                          (siblings() ?? []).findIndex(
-                            (track) => track.reference === props.reference,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                )}
-              </Show>
-              <div class="detail-hero-text">
-                <p class="eyebrow">{t("PISTE")}</p>
-                <DetailTitle title={row().title}>
-                  <RelationsEntry reference={props.reference} />
+            <TrackHero
+              title={row().title}
+              cover={
+                <Show when={album()}>
+                  {(a) => (
+                    <div class="detail-cover-actions">
+                      <a href={`#/album/${encodeURIComponent(a().reference)}`}>
+                        <Artwork album={a()} priority />
+                      </a>
+                      <ListenLaterButton reference={props.reference} title={row().title} />
+                      <CoverPlay
+                        bookmark={false}
+                        reference={a().reference}
+                        title={a().title}
+                        label={t("Lire l’album à partir de ce titre")}
+                        disabled={
+                          siblingRead.loading() ||
+                          !!siblingRead.error() ||
+                          !siblings()?.some((track) => track.reference === props.reference)
+                        }
+                        onPlay={() =>
+                          library.player.start(
+                            siblings() ?? [],
+                            a(),
+                            albumArtist()?.name ?? t("Artistes divers"),
+                            (siblings() ?? []).findIndex(
+                              (track) => track.reference === props.reference,
+                            ),
+                          )
+                        }
+                      />
+                    </div>
+                  )}
+                </Show>
+              }
+              actions={
+                <>
+                  <RelationsEntry reference={props.reference} buttonStyle />
                   <TrackDiscovery
                     reference={props.reference}
                     title={row().title}
@@ -156,63 +161,77 @@ export function TrackPage(props: {
                   <Show when={row().recording}>
                     {(ref) => (
                       <a
-                        class="metadata-link"
+                        class="phemios-button"
                         href={`${musicEntityLink(ref())}?${new URLSearchParams({ track: props.reference })}`}
                       >
                         {t("Ouvrir la fiche Enregistrement")}
                       </a>
                     )}
                   </Show>
-                </DetailTitle>
-                <div class="detail-badges">
-                  <SourceBadge reference={props.reference} />
-                  <AlbumFormatBadges formats={[row().properties]}>
-                    <TrackAuthenticityBadges analyses={row().analyses} />
-                  </AlbumFormatBadges>
-                </div>
-                <Show when={artists().length}>
-                  <p class="album-edition-line">
-                    <For each={artists()}>
-                      {(artist, index) => (
-                        <>
-                          <Show when={index()}> · </Show>
-                          <a class="album-artist-link" href={musicEntityLink(artist.reference)}>
-                            {artist.name}
-                          </a>
-                        </>
-                      )}
-                    </For>
-                  </p>
-                </Show>
-                <Show when={row().release === null}>
-                  <p>{t("Sans album")}</p>
-                </Show>
-                <Feedback error message={albumRead.error()} />
-                <Show when={album()}>
-                  {(a) => (
-                    <TrackPosition
-                      album={a()}
-                      track={row().track_no}
-                      disc={hasMultipleDiscs(siblings() ?? []) ? row().disc_no : undefined}
-                      previous={neighbor(-1)}
-                      next={neighbor(1)}
-                    />
-                  )}
-                </Show>
-                <Show when={siblingRead.error()}>
-                  <small role="alert">
-                    {t("Pistes indisponibles :")} {String(siblingRead.error())}
-                  </small>
-                </Show>
-                <CoverPlay
-                  detail
-                  append="badge"
-                  reference={props.reference}
-                  title={row().title}
-                  label={t("Lire uniquement ce titre")}
-                />
-              </div>
-            </div>
+                </>
+              }
+            >
+              <Show when={artists().length}>
+                <p class="album-edition-line">
+                  <For each={artists()}>
+                    {(artist, index) => (
+                      <>
+                        <Show when={index()}> · </Show>
+                        <a class="album-artist-link" href={musicEntityLink(artist.reference)}>
+                          {artist.name}
+                        </a>
+                      </>
+                    )}
+                  </For>
+                </p>
+              </Show>
+              <Feedback error message={albumRead.error()} />
+              <Show
+                when={album()}
+                fallback={
+                  <div class="track-position album-edition-line">
+                    <Show when={row().release === null}>
+                      <span>{t("Sans album")}</span>
+                    </Show>
+                    <span class="track-metadata-badges">
+                      <AlbumFormatBadges formats={[row().properties]}>
+                        <TrackAuthenticityBadges analyses={row().analyses} />
+                      </AlbumFormatBadges>
+                      <SourceBadge reference={props.reference} />
+                    </span>
+                  </div>
+                }
+              >
+                {(a) => (
+                  <TrackPosition
+                    album={a()}
+                    track={row().track_no}
+                    disc={hasMultipleDiscs(siblings() ?? []) ? row().disc_no : undefined}
+                    previous={neighbor(-1)}
+                    next={neighbor(1)}
+                  >
+                    <span class="track-metadata-badges">
+                      <AlbumFormatBadges formats={[row().properties]}>
+                        <TrackAuthenticityBadges analyses={row().analyses} />
+                      </AlbumFormatBadges>
+                      <SourceBadge reference={props.reference} />
+                    </span>
+                  </TrackPosition>
+                )}
+              </Show>
+              <Show when={siblingRead.error()}>
+                <small role="alert">
+                  {t("Pistes indisponibles :")} {String(siblingRead.error())}
+                </small>
+              </Show>
+              <CoverPlay
+                detail
+                append="badge"
+                reference={props.reference}
+                title={row().title}
+                label={t("Lire uniquement ce titre")}
+              />
+            </TrackHero>
             <AnnotationPanel reference={props.reference} kind="track" />
             <section class="track-file-details">
               <h2>{t("Fichier et format")}</h2>
@@ -335,13 +354,20 @@ export function TrackPage(props: {
                 />
               </section>
             </Show>
-            <Show when={row().track_versions}>
-              {(versions) => <TrackVersionsView versions={versions()} />}
-            </Show>
-            <Show when={row().acoustic_identity}>
-              {(identity) => <TrackIdentification identity={identity()} />}
-            </Show>
-            <CatalogueProvenance reference={props.reference} />
+            <CatalogueProvenance
+              reference={props.reference}
+              wrap={(_hasProvenance, panel) => (
+                <CatalogueDisclosureGroup>
+                  <Show when={row().track_versions}>
+                    {(versions) => <TrackVersionsView versions={versions()} />}
+                  </Show>
+                  <Show when={row().acoustic_identity}>
+                    {(identity) => <TrackIdentification identity={identity()} />}
+                  </Show>
+                  {panel}
+                </CatalogueDisclosureGroup>
+              )}
+            />
           </>
         )}
       </Show>

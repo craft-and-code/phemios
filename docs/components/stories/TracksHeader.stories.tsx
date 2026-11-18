@@ -27,9 +27,15 @@ export const FixedWhileScrolling: Story = {
       <section class="page result-page tracks-page">
         <TracksHeader {...args} />
         <div class="tracks-results" tabIndex={0}>
-          {Array.from({ length: 50 }, (_, i) => (
-            <p>Example track {i + 1}</p>
-          ))}
+          <ol class="track-list">
+            {Array.from({ length: 50 }, (_, i) => (
+              <li class="track-row">
+                <div class="track-main-row">
+                  <div class="track-heading">Piste {i + 1}</div>
+                </div>
+              </li>
+            ))}
+          </ol>
         </div>
         <Pagination
           {...(args.total === undefined ? {} : { total: args.total })}
@@ -45,6 +51,9 @@ export const FixedWhileScrolling: Story = {
     const header = canvasElement.querySelector(".page-sticky-header")!,
       scroller = canvasElement.querySelector<HTMLElement>(".tracks-results")!,
       controls = canvasElement.querySelector(".tracks-header-controls")!;
+    const [first, second] = scroller.querySelectorAll(".track-list > .track-row");
+    expect(getComputedStyle(first!).borderTopWidth).toBe("0px");
+    expect(getComputedStyle(second!).borderTopWidth).toBe("1px");
     const top = header.getBoundingClientRect().top;
     scroller.scrollTop = 200;
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -53,14 +62,15 @@ export const FixedWhileScrolling: Story = {
     expect(getComputedStyle(controls).gap).toBe("8px");
     expect(getComputedStyle(controls).marginTop).toBe("0px");
     expect(header.contains(canvasElement.querySelector(".pagination-controls"))).toBe(false);
-    const arrows = canvasElement.querySelectorAll(".pagination-controls button svg path");
-    expect(arrows[0]?.getAttribute("d")).toBe("M19 12H5m7-7-7 7 7 7");
-    expect(arrows[1]?.getAttribute("d")).toBe("M5 12h14m-7-7 7 7-7 7");
+    const arrows = canvasElement.querySelectorAll(".pagination-controls button svg");
+    expect(arrows[0]).toHaveClass("lucide-arrow-left");
+    expect(arrows[1]).toHaveClass("lucide-arrow-right");
     expect(header.contains(canvasElement.querySelector(".track-page-size"))).toBe(true);
     expect(
       header.querySelectorAll("button[title='Précédentes'], button[title='Suivantes']").length,
     ).toBe(0);
     expect(parseFloat(getComputedStyle(scroller).paddingRight)).toBeGreaterThanOrEqual(12);
+    canvasElement.dataset.trackDividersChecked = "passed";
   },
 };
 

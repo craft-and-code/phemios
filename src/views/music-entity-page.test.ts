@@ -1,11 +1,13 @@
 import { createRoot, createSignal } from "solid-js";
 import { expect, it, vi } from "vitest";
 import type { MusicEntityView } from "../components/MusicEntityView";
+import type { RecordingCover } from "../components/RecordingCover";
 import type { AccountSession } from "../library/server";
 import { MusicEntityPage } from "./MusicEntityPage";
 
 const held = vi.hoisted(() => ({
   view: undefined as Parameters<typeof MusicEntityView>[0] | undefined,
+  cover: undefined as Parameters<typeof RecordingCover>[0] | undefined,
   policy: (): string => "",
   available: (): boolean => true,
   request: vi.fn(),
@@ -34,6 +36,12 @@ vi.mock("../library/context", () => {
 vi.mock("../platform/desktop", () => ({ requestAede: held.request }));
 vi.mock("../components/PageLoader", () => ({ PageLoader: () => undefined }));
 vi.mock("../components/Feedback", () => ({ Feedback: () => undefined }));
+vi.mock("../components/RecordingCover", () => ({
+  RecordingCover: (props: Parameters<typeof RecordingCover>[0]) => {
+    held.cover = props;
+    return "recording-cover";
+  },
+}));
 vi.mock("../components/MusicEntityView", () => ({
   MusicEntityView: (props: Parameters<typeof MusicEntityView>[0]) => {
     held.view = props;
@@ -114,106 +122,114 @@ it("recovers an emptied page and reads fresh participations when visibility chan
   }
 });
 
-it("loads the opening track's credits and refuses tracks from another recording", async () => {
-  const reference = "recording:@phemios/local/session";
-  const first = "track:@phemios/local/first",
-    second = "track:@phemios/local/second";
-  const album = { reference: "release:@phemios/local/second-edition", title: "Second edition" };
-  held.albums = [];
-  held.snapshot = {
-    artists: [],
-    albums: [],
-    server: "https://music.example",
-    accountId: "tester",
-    scannedAt: 12,
-    catalogueOnDemand: { artists: 3, albums: 3, labels: 0, tracks: 4, revision: "15" },
-  };
-  const [track, setTrack] = createSignal(second);
-  held.policy = () => "";
-  held.available = () => true;
-  held.request.mockImplementation(async (path: string, query: Record<string, string>) => {
-    if (path === "/api/v1/music")
+it.each([true, false])(
+  "loads recording media with explicit track %s and refuses another recording",
+  async (explicit) => {
+    const reference = "recording:@phemios/local/session";
+    const first = "track:@phemios/local/first",
+      second = "track:@phemios/local/second";
+    const album = { reference: "release:@phemios/local/second-edition", title: "Second edition" };
+    held.albums = [];
+    held.snapshot = {
+      artists: [],
+      albums: [],
+      server: "https://music.example",
+      accountId: "tester",
+      scannedAt: 12,
+      catalogueOnDemand: { artists: 3, albums: 3, labels: 0, tracks: 4, revision: "15" },
+    };
+    const selected = explicit ? second : first;
+    const [track, setTrack] = createSignal<string | undefined>(explicit ? selected : undefined);
+    held.policy = () => "";
+    held.available = () => true;
+    held.request.mockImplementation(async (path: string, query: Record<string, string>) => {
+      if (path === "/api/v1/music")
+        return {
+          reference,
+          title: "Session",
+          mbid: null,
+          groups: [
+            {
+              kind: "tracks",
+              total: 2,
+              items: [first, second].map((reference) => ({
+                reference,
+                title: "Session",
+                detail: "Album",
+              })),
+            },
+          ],
+        };
+      if (path === "/api/v1/presentation/albums") {
+        expect(query.ref).toBe(album.reference);
+        return {
+          scanned_at: 12,
+          catalog_revision: "15",
+          total: 1,
+          offset: 0,
+          limit: 1,
+          items: [{ ...album, year: null, artist: null, tags: [], track_count: 1 }],
+        };
+      }
       return {
-        reference,
+        reference: query.ref,
         title: "Session",
-        mbid: null,
-        groups: [
+        release: album.reference,
+        recording: query.ref === selected ? reference : "recording:@phemios/local/other",
+        duration_ms: null,
+        disc_no: null,
+        track_no: null,
+        size: 0,
+        spectrum_available: false,
+        analyses: [],
+        tags: {},
+        properties: {
+          codec: "flac",
+          container: "FLAC",
+          sample_rate: null,
+          bit_depth: null,
+          channels: null,
+          bitrate_kbps: null,
+          lossless: true,
+        },
+        credits: [
           {
-            kind: "tracks",
-            total: 2,
-            items: [first, second].map((reference) => ({
-              reference,
-              title: "Session",
-              detail: "Album",
-            })),
+            name: "Camille",
+            reference: "artist:@phemios/local/camille",
+            role: "main",
+            source: "tags",
           },
         ],
+        external_credits: [],
+        credit_status: "waiting",
       };
-    if (path === "/api/v1/presentation/albums") {
-      expect(query.ref).toBe(album.reference);
-      return {
-        scanned_at: 12,
-        catalog_revision: "15",
-        total: 1,
-        offset: 0,
-        limit: 1,
-        items: [{ ...album, year: null, artist: null, tags: [], track_count: 1 }],
-      };
-    }
-    return {
-      reference: query.ref,
-      title: "Session",
-      release: album.reference,
-      recording: query.ref === second ? reference : "recording:@phemios/local/other",
-      duration_ms: null,
-      disc_no: null,
-      track_no: null,
-      size: 0,
-      spectrum_available: false,
-      analyses: [],
-      tags: {},
-      properties: {
-        codec: "flac",
-        container: "FLAC",
-        sample_rate: null,
-        bit_depth: null,
-        channels: null,
-        bitrate_kbps: null,
-        lossless: true,
-      },
-      credits: [
-        {
-          name: "Camille",
-          reference: "artist:@phemios/local/camille",
-          role: "main",
-          source: "tags",
+    });
+    const dispose = createRoot((dispose) => {
+      MusicEntityPage({
+        kind: "recording",
+        reference,
+        get trackReference() {
+          return track();
         },
-      ],
-      external_credits: [],
-      credit_status: "waiting",
-    };
-  });
-  const dispose = createRoot((dispose) => {
-    MusicEntityPage({
-      kind: "recording",
-      reference,
-      get trackReference() {
-        return track();
-      },
+      });
+      return dispose;
     });
-    return dispose;
-  });
-  try {
-    await vi.waitFor(() => expect(held.view?.recordingCredits?.credits[0]?.name).toBe("Camille"));
-    expect(held.view?.recordingCredits?.reference).toBe(second);
-    await vi.waitFor(() => expect(held.view?.recordingAlbum).toMatchObject(album));
-    setTrack(first);
-    await vi.waitFor(() => {
-      expect(held.view?.recordingCredits).toBeUndefined();
-      expect(held.view?.recordingAlbum).toBeUndefined();
-      expect(held.view?.recordingCreditError).toBeTruthy();
-    });
-  } finally {
-    dispose();
-  }
-});
+    try {
+      await vi.waitFor(() => expect(held.view?.recordingCredits?.credits[0]?.name).toBe("Camille"));
+      expect(held.view?.recordingCredits?.reference).toBe(selected);
+      await vi.waitFor(() => expect(held.view?.recordingAlbum).toMatchObject(album));
+      expect(held.view?.recordingCover).toBe("recording-cover");
+      expect(held.cover?.track.reference).toBe(selected);
+      expect(held.cover?.album?.reference).toBe(album.reference);
+      setTrack(selected === first ? second : first);
+      await vi.waitFor(() => {
+        expect(held.view?.recordingCredits).toBeUndefined();
+        expect(held.view?.recordingAlbum).toBeUndefined();
+        expect(held.view?.recordingCover).toBeUndefined();
+        expect(held.view?.recordingCreditError).toBeTruthy();
+      });
+    } finally {
+      dispose();
+    }
+  },
+);

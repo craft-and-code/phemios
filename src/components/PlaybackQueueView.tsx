@@ -10,7 +10,7 @@ export function PlaybackQueueView(props: {
   headerVisible?: boolean | undefined;
   count: number;
   matchedCount?: number | undefined;
-  duration?: string;
+  duration?: string | undefined;
   actions: JSX.Element;
   search?: JSX.Element;
   notices?: JSX.Element;

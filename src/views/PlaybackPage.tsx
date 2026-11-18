@@ -9,13 +9,14 @@ import { createUntimedLyrics } from "../visualizer/untimed-lyrics";
 import { PlaybackVisualControls } from "../components/PlaybackVisualControls";
 import { interfacePreferences } from "../library/account-preferences";
 import { lyricAct } from "../visualizer/lyric-treatment";
-import { createMemo, createSignal, createEffect, on, Show, onMount, onCleanup } from "solid-js";
+import { createSignal, createEffect, on, Show, onMount, onCleanup } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { createTrackLyrics } from "../library/track-lyrics";
 import { announceSetting } from "../library/saved-settings";
-import { activeLyricIndex, timedLyricCues } from "../library/lyrics";
+import { createTimedLyricPlayback } from "../library/lyrics";
 import {
+  defaultPlaybackPresentation,
   playbackLayers,
   playbackWords,
   nextFrequencyMode,
@@ -41,7 +42,7 @@ export function PlaybackPage(props: {
     [ordinaryLyrics, setOrdinaryLyrics] = useViewSession().control("ordinaryLyrics"),
     [floatingLyrics, setFloatingLyrics] = useViewSession().control("floatingLyrics"),
     [barStyle, setBarStyle] = createSignal<"gradient" | "terminal">("gradient"),
-    [scene, setScene] = createSignal<PlaybackPresentation>("sphere"),
+    [scene, setScene] = createSignal<PlaybackPresentation>(defaultPlaybackPresentation),
     [error, setError] = createSignal("");
   onMount(() => {
     const toggleQueue = () => setQueue((value) => !value);
@@ -60,7 +61,7 @@ export function PlaybackPage(props: {
     function restore() {
       setSpectrum(false);
       setBarStyle("gradient");
-      setScene("sphere");
+      setScene(defaultPlaybackPresentation);
       setError("");
       try {
         const savedBands = interfacePreferences.getItem("phemios.spectrum");
@@ -110,9 +111,11 @@ export function PlaybackPage(props: {
   const manual = createUntimedLyrics(() => player.current()?.reference, lyrics),
     phrase = manual.index,
     plain = manual.lines;
-  const timedCues = createMemo(() => timedLyricCues(lyrics()));
-  const timedIndex = createMemo(() => activeLyricIndex(timedCues(), player.seekPosition()));
-  const timedCue = createMemo(() => timedCues()[timedIndex()]);
+  const {
+    cues: timedCues,
+    index: timedIndex,
+    cue: timedCue,
+  } = createTimedLyricPlayback(lyrics, player.seekPosition);
   const active = () =>
     !!player.current() && ["playing", "paused", "connecting"].includes(player.state().status);
   const visualScene = () =>

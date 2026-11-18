@@ -67,6 +67,7 @@ function Demo(props: {
                 row={row}
                 position={(props.numberingMax ?? rows().length) - rows().length + index() + 1}
                 total={props.numberingMax ?? rows().length}
+                standalone={!!props.numberingMax}
                 cover={
                   props.covers ? (
                     alternateArtwork() ? (
@@ -377,6 +378,17 @@ export const LongTrackNumbers: Story = {
     expect(box.right).toBeLessThanOrEqual(remove.left + 0.5);
     expect(title.left).toBeGreaterThanOrEqual(cover.right);
     expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
+    const canvas = within(canvasElement);
+    const activeRemove = canvas.getByRole("button", {
+      name: "Retirer Northern Lights de la liste de lecture",
+    });
+    const activity = canvas.getByRole("img", { name: "Niveau audio du titre en lecture" });
+    const cross = activeRemove.getBoundingClientRect();
+    const bars = activity.getBoundingClientRect();
+    expect(bars.left + bars.width / 2).toBeCloseTo(cross.left + cross.width / 2, 0);
+    expect(bars.top).toBeGreaterThanOrEqual(cross.bottom);
+    await userEvent.click(activity);
+    expect(canvas.getByLabelText("Starts")).toHaveTextContent("0");
     canvasElement.dataset.queueLongNumberChecked = "passed";
   },
 };

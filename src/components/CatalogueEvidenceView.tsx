@@ -2,7 +2,7 @@ import { For, Show } from "solid-js";
 import { locale, t } from "../i18n";
 import type { AcousticIdentity, Observation } from "../library/catalogue-evidence";
 import { creditSourceLink } from "../library/track-detail";
-import "./CatalogueRelations.css";
+import { CatalogueDisclosure } from "./CatalogueDisclosure";
 function receivedAt(seconds: number) {
   return new Date(seconds * 1000).toLocaleString(locale(), {
     dateStyle: "medium",
@@ -13,8 +13,7 @@ function receivedAt(seconds: number) {
 /** Chromaprint measures the local file; AcoustID supplies the candidate and its score. */
 export function TrackIdentification(props: { identity: AcousticIdentity }) {
   return (
-    <details class="catalogue-relation catalogue-evidence">
-      <summary>{t("Identification acoustique")}</summary>
+    <CatalogueDisclosure class="catalogue-evidence" heading={t("Identification acoustique")}>
       <Show when={props.identity.fingerprint}>
         {(print) => (
           <>
@@ -61,7 +60,7 @@ export function TrackIdentification(props: { identity: AcousticIdentity }) {
           );
         }}
       </Show>
-    </details>
+    </CatalogueDisclosure>
   );
 }
 
@@ -144,10 +143,13 @@ export function SourceObservation(props: { claim: Observation }) {
       "aede-artist-display": t("Saisie dans Aède"),
     })[props.claim.source] ?? props.claim.source;
   return (
-    <details class="catalogue-relation">
-      <summary>
-        {title()} · {receivedAt(props.claim.fetched_at)}
-      </summary>
+    <CatalogueDisclosure
+      heading={
+        <>
+          {title()} · {receivedAt(props.claim.fetched_at)}
+        </>
+      }
+    >
       <p>
         {props.claim.confidence === "identified"
           ? t("Identité exacte")
@@ -187,6 +189,6 @@ export function SourceObservation(props: { claim: Observation }) {
       <Show when={props.claim.facts_truncated}>
         <p>{t("Cette réponse est trop longue pour être affichée en entier.")}</p>
       </Show>
-    </details>
+    </CatalogueDisclosure>
   );
 }

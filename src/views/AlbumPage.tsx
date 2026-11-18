@@ -3,7 +3,6 @@ import { AlbumDspIndicator } from "../components/AlbumDspIndicator";
 import { AlbumEac } from "./AlbumEac";
 import { CreditEditor } from "./CreditEditor";
 import { DetailTitle } from "../components/DetailTitle";
-import { RelationsEntry } from "../components/RelationsEntry";
 import { AlbumEditionDetails } from "../components/AlbumEditionDetails";
 import { AlbumFormatBadges } from "../components/AlbumFormatBadges";
 import { AlbumStorage } from "../components/AlbumStorage";
@@ -169,14 +168,7 @@ export function AlbumPage(props: {
               placement="header"
             />
           </div>
-          <DetailTitle title={props.album.title}>
-            <RelationsEntry reference={props.album.reference} />
-          </DetailTitle>
-          <div class="detail-badges">
-            <SourceBadge reference={props.album.reference} />
-            <AlbumFormatBadges formats={props.album.audioFormats} />
-            <AlbumDspIndicator reference={props.album.reference} />
-          </div>
+          <DetailTitle title={props.album.title} />
           <p class="album-edition-line">
             <Show when={props.album.artist === null}>
               <span>{t("Artistes divers")}</span>
@@ -201,6 +193,9 @@ export function AlbumPage(props: {
                 {props.album.year}
               </button>
             </Show>
+            <AlbumFormatBadges formats={props.album.audioFormats} />
+            <SourceBadge reference={props.album.reference} />
+            <AlbumDspIndicator reference={props.album.reference} />
           </p>
           <AlbumMetadata
             album={props.album}

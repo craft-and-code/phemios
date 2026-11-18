@@ -1,6 +1,7 @@
 import { For, Show, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { Pagination } from "./Pagination";
+import { CatalogueDisclosure } from "./CatalogueDisclosure";
 import { ActionButton } from "./ActionButton";
 import type { CreditPage, CreditRow } from "../library/library-tools";
 /** Shared disclosure keeps its refresh action aligned with the heading in every detail view. */
@@ -10,22 +11,24 @@ export function CreditEditorPanel(props: {
   onToggle?: (open: boolean) => void;
 }) {
   return (
-    <details
-      class="catalogue-relation library-tools-panel credit-editor-panel"
+    <CatalogueDisclosure
+      class="library-tools-panel credit-editor-panel"
       onToggle={(event) => props.onToggle?.(event.currentTarget.open)}
+      heading={
+        <>
+          <span>{t("Corriger les crédits")}</span>
+          <span
+            class="credit-editor-refresh"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            {props.refresh}
+          </span>
+        </>
+      }
     >
-      <summary>
-        <span>{t("Corriger les crédits")}</span>
-        <span
-          class="credit-editor-refresh"
-          onClick={(event) => event.stopPropagation()}
-          onKeyDown={(event) => event.stopPropagation()}
-        >
-          {props.refresh}
-        </span>
-      </summary>
       {props.children}
-    </details>
+    </CatalogueDisclosure>
   );
 }
 /** A compact correction surface; tags remain immutable and exclusions retain source evidence. */

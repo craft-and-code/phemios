@@ -1,6 +1,7 @@
-import { Show, type JSX } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 import { locale, t } from "../i18n";
 import type { HistoryRow } from "../library/personal-reads";
+import { HistoryMetadataLink } from "./HistoryMetadataLink";
 /** Resume behavior and actions stay with the owner-aware host; the row owns readable visit geometry. */
 export function HistoryTrackRow(props: {
   row: HistoryRow;
@@ -10,14 +11,38 @@ export function HistoryTrackRow(props: {
 }) {
   return (
     <li class="history-row">
-      <button
-        class="history-title"
-        title={props.row.title}
-        disabled={props.disabled}
-        onClick={props.onPlay}
-      >
-        {props.row.title}
-      </button>
+      <div class="history-music">
+        <Show when={props.row.artist || props.row.artists?.length}>
+          <span class="history-artist" title={props.row.artist ?? undefined}>
+            <Show when={props.row.artists?.length} fallback={props.row.artist}>
+              <For each={props.row.artists}>
+                {(artist, index) => (
+                  <>
+                    {index() > 0 ? " · " : ""}
+                    <HistoryMetadataLink name={artist.name} reference={artist.reference} />
+                  </>
+                )}
+              </For>
+            </Show>
+          </span>
+        </Show>
+        <button
+          class="history-title"
+          type="button"
+          title={props.row.title}
+          disabled={props.disabled}
+          onClick={props.onPlay}
+        >
+          <span>{props.row.title}</span>
+        </button>
+        <Show when={props.row.album}>
+          {(name) => (
+            <small class="history-album" title={name()}>
+              <HistoryMetadataLink name={name()} reference={props.row.release} />
+            </small>
+          )}
+        </Show>
+      </div>
       <div class="history-visit">
         <small>
           {new Date(props.row.at * 1000).toLocaleString(locale())} ·{" "}

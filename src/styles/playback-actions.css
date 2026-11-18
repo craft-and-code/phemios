@@ -81,40 +81,116 @@
   width: var(--row-action-icon-size);
   height: var(--row-action-icon-size);
 }
-/* Cover-local sizing follows the actual, responsively capped list artwork. */
-.density-compact .album-cover {
+/* List covers share the collection corners, scaled to the actual artwork. */
+:is(
+  .density-compact .album-cover,
+  .collection-cards-list .album-cover,
+  .density-compact .artist-cover,
+  .cover-corners
+) {
+  position: relative;
   container-type: inline-size;
   z-index: 1;
+  --cover-corner-inset: clamp(2px, 5.33cqw, 8px);
+  --cover-corner-size: min(clamp(30px, 16cqw, 48px), calc(50cqw - var(--cover-corner-inset) - 2px));
 }
-.density-compact .album-cover > .media-actions {
-  top: 50%;
-  right: 50%;
-  transform: translate(50%, -50%);
-  gap: clamp(2px, 4cqw, 8px);
+:is(
+    .density-compact .album-cover,
+    .collection-cards-list .album-cover,
+    .density-compact .artist-cover,
+    .cover-corners
+  )
+  > button.cover-play.icon-button {
+  position: absolute;
+  inset: var(--cover-corner-inset) var(--cover-corner-inset) auto auto;
+  z-index: 2;
+  inline-size: var(--cover-corner-size);
+  block-size: var(--cover-corner-size);
+  padding: 0;
+  border-radius: var(--radius-sm);
   opacity: 0;
   pointer-events: none;
 }
-.density-compact .album-cover:hover > .media-actions,
-.density-compact .album-cover:focus-within > .media-actions {
+:is(
+    .density-compact .album-cover,
+    .collection-cards-list .album-cover,
+    .density-compact .artist-cover,
+    .cover-corners
+  )
+  > button.cover-play.icon-button
+  > svg {
+  inline-size: 62%;
+  block-size: 62%;
+}
+:is(
+    .density-compact .album-cover,
+    .collection-cards-list .album-cover,
+    .density-compact .artist-cover,
+    .cover-corners
+  )
+  > button.cover-listen-later.icon-button {
+  inset: var(--cover-corner-inset) auto auto var(--cover-corner-inset);
+}
+:is(
+    .density-compact .album-cover,
+    .collection-cards-list .album-cover,
+    .density-compact .artist-cover,
+    .cover-corners
+  )
+  > button.cover-queue-append.icon-button {
+  inset: auto var(--cover-corner-inset) var(--cover-corner-inset) auto;
+}
+:is(
+    .density-compact .album-cover,
+    .collection-cards-list .album-cover,
+    .density-compact .artist-cover,
+    .cover-corners
+  )
+  > button.cover-favourite.icon-button {
+  inset: auto auto var(--cover-corner-inset) var(--cover-corner-inset);
+}
+:is(.album-card, .collection-card, .artist-card, .artist-presentation):is(:hover, :focus-within)
+  :is(
+    .density-compact .album-cover,
+    .collection-cards-list .album-cover,
+    .density-compact .artist-cover,
+    .cover-corners
+  )
+  > button.cover-play.icon-button {
   opacity: 1;
   pointer-events: auto;
 }
-.density-compact .album-card .album-cover > .media-actions > button.icon-button {
-  display: inline-grid;
-  place-items: center;
-  width: clamp(22px, 32cqw, 64px);
-  height: clamp(22px, 32cqw, 64px);
-  padding: 0;
-  border-radius: 50%;
-}
-.density-compact .album-card .album-cover > .media-actions > button.icon-button > svg {
-  width: 55%;
-  height: 55%;
-}
 @media (hover: none) {
-  .density-compact .album-cover > .media-actions {
+  :is(
+      .density-compact .album-cover,
+      .collection-cards-list .album-cover,
+      .density-compact .artist-cover,
+      .cover-corners
+    )
+    > button.cover-play.icon-button {
     opacity: 1;
     pointer-events: auto;
+  }
+}
+
+.density-compact {
+  --album-cover-floor: 48px;
+}
+@media (pointer: coarse) {
+  .density-compact {
+    --album-cover-floor: 108px;
+  }
+  .density-compact .artist-card > .artist-cover {
+    width: 108px;
+    flex-basis: 108px;
+  }
+  :is(
+    .density-compact .album-cover,
+    .collection-cards-list .album-cover,
+    .density-compact .artist-cover,
+    .cover-corners
+  ) {
+    --cover-corner-size: 44px;
   }
 }
 

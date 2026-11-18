@@ -1,5 +1,6 @@
-import { Show, type JSX } from "solid-js";
+import { createUniqueId, Show, type JSX } from "solid-js";
 import { t } from "../i18n";
+import { CatalogueDisclosureGroup } from "./CatalogueDisclosure";
 
 /** The footer has a heading only while at least one disclosure is available. */
 export function ArtistMetadataSection(props: {
@@ -7,11 +8,12 @@ export function ArtistMetadataSection(props: {
   hasProvenance: boolean;
   children: JSX.Element;
 }) {
+  const heading = createUniqueId();
   return (
     <Show when={props.hasNames || props.hasProvenance}>
-      <section>
-        <h2>{t("Métadonnées de l’artiste")}</h2>
-        {props.children}
+      <section class="artist-metadata-section" aria-labelledby={heading}>
+        <h2 id={heading}>{t("Métadonnées de l’artiste")}</h2>
+        <CatalogueDisclosureGroup>{props.children}</CatalogueDisclosureGroup>
       </section>
     </Show>
   );

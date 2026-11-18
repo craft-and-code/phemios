@@ -1,0 +1,18 @@
+.recording-hero-actions {
+  flex-wrap: wrap;
+}
+.recording-hero-actions > a:hover {
+  text-decoration: none;
+}
+.track-hero .artwork.recording-artwork-placeholder {
+  display: grid;
+  place-content: center;
+  place-items: center;
+  aspect-ratio: 1;
+  background: var(--surface);
+  color: var(--muted);
+}
+.recording-artwork-placeholder > svg {
+  inline-size: 40px;
+  block-size: 40px;
+}

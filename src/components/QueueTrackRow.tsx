@@ -12,6 +12,7 @@ export function QueueTrackRow(props: {
   row: PlayableSelection & { index: number };
   position: number;
   total: number;
+  standalone?: boolean | undefined;
   /** Resident decorative artwork is supplied by the standalone editor only. */
   cover?: JSX.Element;
   status?: "playing" | "paused" | "connecting" | undefined;
@@ -41,6 +42,17 @@ export function QueueTrackRow(props: {
     props.row.radio
       ? t("Radio en direct")
       : [props.row.artist, props.row.album?.title].filter(Boolean).join(" · ");
+  const activity = () => (
+    <span class="queue-track-state" onClick={(event) => event.stopPropagation()}>
+      <Show when={props.status}>
+        <PlayingBarsView
+          reference={props.row.reference}
+          playing={props.status === "playing"}
+          level={props.level ?? 0}
+        />
+      </Show>
+    </span>
+  );
   return (
     <li
       data-queue-index={props.row.index}
@@ -83,12 +95,15 @@ export function QueueTrackRow(props: {
         <Icon name="grip" />
       </button>
       <QueueTrackLeading position={props.position} total={props.total} {...props.words} />
-      <QueueRemoveButton
-        title={props.row.title}
-        disabled={props.removeDisabled}
-        reason={props.removeReason}
-        onRemove={props.onRemove}
-      />
+      <div class="queue-track-controls" classList={{ "queue-remove-column": props.standalone }}>
+        <QueueRemoveButton
+          title={props.row.title}
+          disabled={props.removeDisabled}
+          reason={props.removeReason}
+          onRemove={props.onRemove}
+        />
+        <Show when={props.standalone && props.status}>{activity()}</Show>
+      </div>
       <Show when={cover()}>
         <div class="queue-track-cover" aria-hidden="true">
           {cover()}
@@ -99,15 +114,7 @@ export function QueueTrackRow(props: {
           <strong>{props.row.title}</strong>
           <Show when={description()}>{(value) => <small>{value()}</small>}</Show>
         </span>
-        <span class="queue-track-state" onClick={(event) => event.stopPropagation()}>
-          <Show when={props.status}>
-            <PlayingBarsView
-              reference={props.row.reference}
-              playing={props.status === "playing"}
-              level={props.level ?? 0}
-            />
-          </Show>
-        </span>
+        <Show when={!props.standalone}>{activity()}</Show>
       </button>
     </li>
   );

@@ -6,6 +6,7 @@ import { parseProvenance } from "../library/catalogue-evidence";
 import { referenceSource } from "../library/sources";
 import { requestAede } from "../platform/desktop";
 import { SourceObservation } from "./CatalogueEvidenceView";
+import { CatalogueDisclosure } from "./CatalogueDisclosure";
 export { TrackIdentification } from "./CatalogueEvidenceView";
 /** Discover saved claims near the technical footer, without launching an online lookup. */
 export function CatalogueProvenance(props: {
@@ -57,11 +58,11 @@ export function CatalogueProvenance(props: {
       {(page) => {
         const [open, setOpen] = createSignal(false);
         return (
-          <details
-            class="catalogue-relation catalogue-evidence"
+          <CatalogueDisclosure
+            class="catalogue-evidence"
+            heading={t("Provenance de l’enrichissement")}
             onToggle={(event) => setOpen(event.currentTarget.open)}
           >
-            <summary>{t("Provenance de l’enrichissement")}</summary>
             <Show when={open()}>
               <div class="provenance-records">
                 <For each={page.records}>{(claim) => <SourceObservation claim={claim} />}</For>
@@ -70,7 +71,7 @@ export function CatalogueProvenance(props: {
                 <p>{t("{0} réponses affichées sur {1}", page.records.length, page.total)}</p>
               </Show>
             </Show>
-          </details>
+          </CatalogueDisclosure>
         );
       }}
     </Show>

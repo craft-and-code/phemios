@@ -4,7 +4,7 @@ import { loadRadioLogo } from "../radio/logo-provider";
 import { queueSearch } from "../library/personal-search";
 import { AccountNotice } from "./AccountNotice";
 import { collectionDuration } from "../library/detail-format";
-import { queueDuration } from "../library/queue-duration";
+import { createQueueDurationRead } from "../library/queue-duration-read";
 import { createMemo } from "solid-js";
 import { PlaybackQueueView } from "./PlaybackQueueView";
 import { QueueTrackRow } from "./QueueTrackRow";
@@ -34,15 +34,8 @@ export function PlaybackQueue(props: {
     [visible, setVisible] = createSignal(100),
     [adding, setAdding] = createSignal(false);
   onMount(lyrics.revalidate);
-  const durations = createMemo(
-    () =>
-      new Map(
-        (["local", "server"] as const).flatMap((source) =>
-          (library.publicSnapshot(source)?.tracks ?? []).map(
-            (row) => [row.reference, row.duration_ms] as const,
-          ),
-        ),
-      ),
+  const duration = createQueueDurationRead(player.queue, library.publicSnapshot, (source) =>
+    source === "local" ? library.localSession() : library.serverSession(),
   );
   const connected = () =>
     player.activeMixedQueue() ||
@@ -53,15 +46,9 @@ export function PlaybackQueue(props: {
     () => new Map(player.queue().map((row, index) => [row.index, index + 1])),
   );
   const matched = createMemo(() => queueSearch(player.queue(), props.query ?? ""));
-  const duration = createMemo(() => {
-    const queue = player.queue();
-    return queueDuration(
-      queue,
-      queue.some((row) => row.durationMs === undefined) ? durations() : undefined,
-    );
-  });
   const durationLabel = () => {
-    const total = duration();
+    if (!duration.hasTracks() || duration.pending()) return;
+    const total = duration.total();
     const label = collectionDuration(total.milliseconds);
     return total.unknown ? `${label} · ${t("{0} durées inconnues", total.unknown)}` : label;
   };
@@ -197,6 +184,7 @@ export function PlaybackQueue(props: {
               row={row}
               position={positions().get(row.index)!}
               total={player.queue().length}
+              standalone={props.standalone}
               cover={
                 row.radio ? (
                   <StationLogo uuid={row.radio.uuid} image={row.radio.image} load={loadRadioLogo} />

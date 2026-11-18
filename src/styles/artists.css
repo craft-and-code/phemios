@@ -299,25 +299,15 @@ main:has(> .artist-featured-library) > :not(.library-page) {
   margin-bottom: 2px;
 }
 .artist-presentation-discography .artist-presentation-play .cover-play.icon-button {
+  --cover-action-background: transparent;
   width: 40px;
   height: 40px;
-  border-radius: 50%;
   border-color: var(--text);
-  background: transparent;
   opacity: 1;
 }
-/* Artist Play and Listen later share one contrasting accent hover/focus treatment. */
-.artist-presentation button.play-action.icon-button:is(:hover, :focus-visible):not(:disabled) {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
+.artist-presentation-play .circular-play-actions > .queue-append.icon-button {
+  border-radius: var(--radius-sm);
 }
-.artist-presentation
-  button.play-action.icon-button:is(:hover, :focus-visible):not(:disabled)
-  > svg {
-  color: currentColor;
-}
-
 /* Editorial rows match the wide-photo reference while retaining independent album links. */
 .artist-presentations-editorial {
   --artist-row-height: clamp(168px, 17cqw, 244px);
@@ -495,14 +485,21 @@ main:has(> .artist-featured-library) > :not(.library-page) {
   container-type: inline-size;
   container-name: artist-details;
 }
-.artist-introduction {
+.artist-introduction,
+.artist-metadata-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 32px;
+  column-gap: 32px;
   align-items: start;
+}
+.artist-introduction {
   margin-block-end: 28px;
 }
-.artist-introduction:not(:has(> .artist-facts-card)) {
+.artist-metadata-section > * {
+  grid-column: 1;
+}
+.artist-introduction:not(:has(> .artist-facts-card)),
+.artist-content:not(:has(.artist-introduction > .artist-facts-card)) .artist-metadata-section {
   grid-template-columns: minmax(0, 1fr);
 }
 .artist-introduction-main {
@@ -520,12 +517,6 @@ main:has(> .artist-featured-library) > :not(.library-page) {
 }
 .artist-introduction .catalogue-relation {
   max-width: none;
-}
-.artist-introduction .catalogue-relation,
-.artist-introduction .artist-facts-card {
-  background: color-mix(in srgb, var(--surface) 58%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
 }
 .artist-introduction .biography {
   min-width: 0;
@@ -632,7 +623,8 @@ main:has(> .artist-featured-library) > :not(.library-page) {
   font-size: 16px;
 }
 @container artist-details (max-width:780px) {
-  .artist-introduction {
+  .artist-introduction,
+  .artist-metadata-section {
     grid-template-columns: minmax(0, 1fr);
   }
   .artist-facts-card {

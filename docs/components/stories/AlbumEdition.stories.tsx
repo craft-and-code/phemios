@@ -43,7 +43,12 @@ const edition: AlbumEdition = {
     person("photography", "Noa Vidal"),
   ],
 };
-function Example(props: { localOnly?: boolean; singleCredit?: boolean; noBarcode?: boolean }) {
+function Example(props: {
+  localOnly?: boolean;
+  singleCredit?: boolean;
+  noBarcode?: boolean;
+  missing?: boolean;
+}) {
   const reference = "release:story-album";
   const detail = () => ({
     reference,
@@ -62,7 +67,7 @@ function Example(props: { localOnly?: boolean; singleCredit?: boolean; noBarcode
         title="Horizons"
         artist="Camille Laurent"
         onYear={() => {}}
-        detail={detail()}
+        detail={props.missing ? undefined : detail()}
       />
     </main>
   );
@@ -75,6 +80,23 @@ type Story = StoryObj<typeof meta>;
 export const Credits: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const relations = canvas.getByRole("link", { name: "Explorer dans Relations" });
+    expect(relations).toHaveClass("phemios-button");
+    expect(relations.querySelector("svg")).not.toBeNull();
+    const contribution = canvas.getByRole("button", { name: "Contribuer à MusicBrainz" });
+    const actions = relations.parentElement!.getBoundingClientRect();
+    const card = canvasElement.querySelector(".album-edition-card")!.getBoundingClientRect();
+    const link = relations.getBoundingClientRect(),
+      button = contribution.getBoundingClientRect();
+    expect(actions.top).toBeGreaterThanOrEqual(card.bottom);
+    expect(actions.right).toBeCloseTo(card.right, 0);
+    expect(link.left).toBeCloseTo(card.left, 0);
+    expect(Math.abs(link.height - button.height)).toBeLessThan(1);
+    if (actions.width >= 500) {
+      expect(button.right).toBeCloseTo(card.right, 0);
+      expect(link.right).toBeLessThan(button.left);
+      expect(link.top).toBeCloseTo(button.top, 0);
+    }
     expect(canvas.getByText("1981-07")).toBeVisible();
     expect(canvas.getByText("2018-03-14")).toBeVisible();
     expect(canvas.getByRole("heading", { name: "Visuels" })).toBeVisible();
@@ -172,6 +194,18 @@ export const NoBarcode: Story = {
     );
     expect(c.getByRole("link", { name: "Voir cette édition sur MusicBrainz" })).toBeVisible();
     expect(c.queryByText("Code-barres")).toBeNull();
+    canvasElement.dataset.editionChecked = "passed";
+  },
+};
+
+export const WithoutEdition: Story = {
+  args: { missing: true },
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const relations = canvas.getByRole("link", { name: "Explorer dans Relations" });
+    expect(relations).toHaveClass("phemios-button");
+    expect(canvas.queryByRole("button", { name: "Contribuer à MusicBrainz" })).toBeNull();
+    expect(canvas.queryByRole("heading", { name: "Édition" })).toBeNull();
     canvasElement.dataset.editionChecked = "passed";
   },
 };

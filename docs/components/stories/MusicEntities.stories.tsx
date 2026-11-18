@@ -2,6 +2,9 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal } from "solid-js";
 import { expect, userEvent, within } from "storybook/test";
 import { MusicEntityView } from "../../../src/components/MusicEntityView";
+import { CreditEditorPanel } from "../../../src/components/CreditEditorView";
+import { RefreshButton } from "../../../src/components/RefreshButton";
+import "../../../src/components/LibraryTools.css";
 import { CreditJobProgress } from "../../../src/components/CreditJobProgress";
 import type { Job } from "../../../src/library/jobs";
 import { CollectionCreateView } from "../../../src/components/CollectionCreateView";
@@ -333,7 +336,7 @@ export const RecordingCredits: Story = {
         entity={{
           reference: "recording:session",
           title: "Session",
-          mbid: null,
+          mbid: "11111111-1111-4111-8111-111111111111",
           isrc: "GB-ABC-23-12345",
           groups: [],
         }}
@@ -356,6 +359,11 @@ export const RecordingCredits: Story = {
             },
           ],
         }}
+        corrections={
+          <CreditEditorPanel refresh={<RefreshButton busy={false} onRefresh={() => {}} />}>
+            <p>Example editable recording credits</p>
+          </CreditEditorPanel>
+        }
         creditAction={
           <CreditJobProgress
             job={job()}
@@ -383,6 +391,18 @@ export const RecordingCredits: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     const action = c.getByRole("button", { name: "Récupérer les crédits" });
+    const contribution = c.getByRole("button", { name: "Contribuer à MusicBrainz" });
+    expect(contribution.closest("section")).toBe(action.closest("section"));
+    const left = contribution.getBoundingClientRect(),
+      right = action.getBoundingClientRect();
+    expect(left.width).toBeLessThan(300);
+    if (Math.abs(left.top - right.top) < 1) {
+      expect(right.left - left.right).toBeGreaterThanOrEqual(8);
+      expect(left.height).toBeCloseTo(right.height, 0);
+    } else {
+      expect(right.top - left.bottom).toBeGreaterThanOrEqual(8);
+      expect(right.left).toBeCloseTo(left.left, 0);
+    }
     const isrc = c.getByRole("link", { name: "GB-ABC-23-12345" });
     expect(new URL(isrc.getAttribute("href")!).searchParams.get("query")).toBe("isrc:GBABC2312345");
     expect(isrc).toHaveAttribute("target", "_blank");
@@ -392,9 +412,15 @@ export const RecordingCredits: Story = {
     expect(album).toHaveAttribute("href", "#/album/release%3Asession-first");
     const a = album.getBoundingClientRect(),
       b = relations.getBoundingClientRect();
-    expect(a.right).toBeLessThan(b.left);
-    expect(Math.abs(a.top + a.height / 2 - b.top - b.height / 2)).toBeLessThan(1);
-    expect(Math.abs(b.right - album.parentElement!.getBoundingClientRect().right)).toBeLessThan(1);
+    const row = album.parentElement!.getBoundingClientRect();
+    if (Math.abs(a.top - b.top) < 1) {
+      expect(a.right).toBeLessThan(b.left);
+      expect(Math.abs(a.top + a.height / 2 - b.top - b.height / 2)).toBeLessThan(1);
+    } else {
+      expect(b.top - a.bottom).toBeGreaterThanOrEqual(8);
+      expect(b.left).toBeCloseTo(a.left, 0);
+    }
+    expect(b.right).toBeLessThanOrEqual(row.right + 1);
     expect(c.getByRole("link", { name: "Première édition" })).toHaveAttribute(
       "href",
       "#/track/track%3Asession",
@@ -403,6 +429,10 @@ export const RecordingCredits: Story = {
     await userEvent.click(c.getByText("Vérifier les crédits locaux"));
     expect(c.getByRole("link", { name: "Camille" })).toBeVisible();
     await userEvent.click(action);
+    const cancel = c.getByRole("button", { name: "Annuler la recherche" });
+    const activeLeft = contribution.getBoundingClientRect(),
+      activeRight = cancel.getBoundingClientRect();
+    if (activeRight.left > activeLeft.right) expect(activeRight.top).toBeCloseTo(activeLeft.top, 0);
     expect(c.getByRole("progressbar", { name: "Progression des crédits" })).toHaveAttribute(
       "value",
       "1",
@@ -440,6 +470,8 @@ export const RecordingIdentity: Story = {
     const canvas = within(canvasElement);
     const isrc = canvas.getByRole("link", { name: "FRABC2600001" });
     const source = canvas.getByRole("link", { name: "MusicBrainz" }).closest("small")!;
+    expect(canvas.getByRole("button", { name: "Contribuer à MusicBrainz" })).toBeVisible();
+    expect(canvas.queryByRole("button", { name: "Récupérer les crédits" })).toBeNull();
     const gap =
       source.getBoundingClientRect().top - isrc.closest("p")!.getBoundingClientRect().bottom;
     expect(gap).toBeGreaterThanOrEqual(0);
@@ -466,4 +498,30 @@ export const RecordingIdentityNarrow: Story = {
       </div>
     ),
   ],
+};
+
+export const UntrustedRecordingCredits: Story = {
+  render: () => (
+    <MusicEntityView
+      kind="recording"
+      entity={{
+        reference: "recording:example",
+        title: "Session",
+        mbid: "11111111-1111-4111-8111-111111111111",
+        groups: [],
+      }}
+      recordingCredits={{
+        reference: "track:example",
+        title: "Session",
+        credits: [],
+        credit_status: "untrusted",
+      }}
+    />
+  ),
+  play: ({ canvasElement }) => {
+    expect(
+      within(canvasElement).queryByRole("button", { name: "Contribuer à MusicBrainz" }),
+    ).toBeNull();
+    canvasElement.dataset.untrustedRecordingChecked = "passed";
+  },
 };

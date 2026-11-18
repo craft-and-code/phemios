@@ -7,6 +7,7 @@ import { requestAede } from "../platform/desktop";
 import { Feedback } from "./Feedback";
 import { Button } from "../../packages/ui";
 import { ArtistDisplayNamesForm } from "./ArtistDisplayNamesForm";
+import { CatalogueDisclosure } from "./CatalogueDisclosure";
 
 export function ArtistDisplayNames(props: {
   reference: string;
@@ -77,8 +78,7 @@ export function ArtistDisplayNames(props: {
   }
   return (
     <Show when={writable() || props.value.sort_name || props.value.aliases.length}>
-      <details class="catalogue-relation catalogue-evidence">
-        <summary>{t("Noms de l’artiste")}</summary>
+      <CatalogueDisclosure class="catalogue-evidence" heading={t("Noms de l’artiste")}>
         <Show
           when={editing()}
           fallback={
@@ -114,7 +114,7 @@ export function ArtistDisplayNames(props: {
           />
         </Show>
         <Feedback error persistent message={error()} />
-      </details>
+      </CatalogueDisclosure>
     </Show>
   );
 }

@@ -8,7 +8,7 @@ import type {
 } from "../library/catalogue-relations";
 import { creditSourceLink, trackCreditDescription, trackCreditLink } from "../library/track-detail";
 import { musicEntityLink } from "../library/music-entity";
-import "./CatalogueRelations.css";
+import { CatalogueDisclosure, CatalogueDisclosureGroup } from "./CatalogueDisclosure";
 
 function previewCount(shown: number, total: number) {
   return t("{0} sur {1} affichés", shown, total);
@@ -20,10 +20,13 @@ function LinkList(props: {
 }) {
   return (
     <Show when={props.page.items.length}>
-      <details class="catalogue-relation">
-        <summary>
-          {props.label} <small>({props.page.total})</small>
-        </summary>
+      <CatalogueDisclosure
+        heading={
+          <>
+            {props.label} <small>({props.page.total})</small>
+          </>
+        }
+      >
         <ul>
           <For each={props.page.items}>
             {(row) => (
@@ -57,7 +60,7 @@ function LinkList(props: {
         <Show when={props.page.total > props.page.items.length}>
           <small>{previewCount(props.page.items.length, props.page.total)}</small>
         </Show>
-      </details>
+      </CatalogueDisclosure>
     </Show>
   );
 }
@@ -73,8 +76,7 @@ function membershipDates(row: Membership): string {
 function MembershipList(props: { title: string; rows: Membership[] }) {
   return (
     <Show when={props.rows.length}>
-      <details class="catalogue-relation">
-        <summary>{props.title}</summary>
+      <CatalogueDisclosure heading={props.title}>
         <ul>
           <For each={props.rows}>
             {(row) => {
@@ -119,7 +121,7 @@ function MembershipList(props: { title: string; rows: Membership[] }) {
             }}
           </For>
         </ul>
-      </details>
+      </CatalogueDisclosure>
     </Show>
   );
 }
@@ -127,7 +129,7 @@ function MembershipList(props: { title: string; rows: Membership[] }) {
 /** Display the existing Aède relations as compact disclosures with local navigation. */
 export function ArtistRelationsView(props: { relations: ArtistRelations }) {
   return (
-    <>
+    <CatalogueDisclosureGroup>
       <Show when={props.relations.memberships}>
         {(page) => (
           <>
@@ -153,7 +155,7 @@ export function ArtistRelationsView(props: { relations: ArtistRelations }) {
           </>
         )}
       </Show>
-    </>
+    </CatalogueDisclosureGroup>
   );
 }
 
