@@ -179,6 +179,14 @@ it.each(
     );
     expect(audio.player.startReference).not.toHaveBeenCalled();
     expect(audio.player.action).not.toHaveBeenCalled();
+    if (status === "playing") {
+      vi.clearAllMocks();
+      await toggleAudioShortcut(audio, "release:contextual", { intent: "play" });
+      expect(audio[source].pause).not.toHaveBeenCalled();
+      await toggleAudioShortcut(audio, "release:contextual", { intent: "pause" });
+      expect(audio[source].pause).toHaveBeenCalledExactlyOnceWith();
+      expect(audio.player.togglePlayback).not.toHaveBeenCalled();
+    }
   },
 );
 

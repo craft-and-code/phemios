@@ -2,6 +2,7 @@ import { createRoot, createSignal } from "solid-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createWindowPlacement } from "./window-placement";
 import { parseWindowPlacement } from "./window-placement-model";
+import { interfacePreferences } from "./account-preferences";
 import { readWindowPlacement, applyWindowPlacement, getRuntimeInfo } from "../platform/desktop";
 vi.mock("../platform/desktop", () => ({
   isNative: () => true,
@@ -12,7 +13,7 @@ vi.mock("../platform/desktop", () => ({
 vi.mock("./account-preferences", () => ({
   interfaceProfileIdentity: () => identity,
   interfaceProfileOwner: () => "fixture",
-  interfacePreferences: { getItem: () => null, setItem: vi.fn() },
+  interfacePreferences: { getItem: vi.fn(), setItem: vi.fn() },
 }));
 vi.mock("./saved-settings", () => ({ announceSetting: vi.fn() }));
 let identity = {};
@@ -27,6 +28,7 @@ const placement = {
 };
 beforeEach(() => {
   identity = {};
+  vi.mocked(interfacePreferences.getItem).mockReturnValue(null);
   vi.mocked(getRuntimeInfo).mockResolvedValue({
     bridgeVersion: 1,
     name: "Phémios",
@@ -108,3 +110,95 @@ it("keeps a failed account placement pending and republishes it after restart in
   expect(flush).toHaveBeenCalledOnce();
   expect(values.has("phemios.window.v1.pending:fixture")).toBe(false);
 });
+
+const settle = async () => {
+  for (let i = 0; i < 32; i++) await Promise.resolve();
+};
+
+it("preserves fullscreen dimensions when the local engine reconnects to its profile", async () => {
+  const [ready, setReady] = createSignal(true);
+  let fullscreen = false;
+  const size = { width: placement.width, height: placement.height };
+  vi.mocked(interfacePreferences.getItem).mockReturnValue(JSON.stringify(placement));
+  vi.mocked(readWindowPlacement).mockImplementation(async () => (fullscreen ? null : placement));
+  vi.mocked(applyWindowPlacement).mockImplementation(async (value) => {
+    size.width = value.width;
+    size.height = value.height;
+  });
+  createRoot((cleanup) => {
+    dispose = cleanup;
+    createWindowPlacement({ ready, flush: async () => {}, failure: vi.fn() });
+  });
+  await settle();
+  expect(applyWindowPlacement).toHaveBeenCalledOnce();
+  fullscreen = true;
+  size.width = 2560;
+  size.height = 1600;
+  setReady(false);
+  identity = {};
+  setReady(true);
+  await settle();
+  expect(size).toEqual({ width: 2560, height: 1600 });
+  expect(applyWindowPlacement).toHaveBeenCalledOnce();
+});
+
+it("keeps fullscreen dimensions while restoring both device and account placement at startup", async () => {
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => (key.endsWith(".boot") ? JSON.stringify(placement) : null),
+    setItem: vi.fn(),
+  });
+  vi.mocked(interfacePreferences.getItem).mockReturnValue(JSON.stringify(placement));
+  vi.mocked(readWindowPlacement).mockResolvedValue(null);
+  createRoot((cleanup) => {
+    dispose = cleanup;
+    createWindowPlacement({ ready: () => true, flush: async () => {}, failure: vi.fn() });
+  });
+  await settle();
+  expect(applyWindowPlacement).not.toHaveBeenCalled();
+});
+
+it("reports unavailable native window state without applying saved dimensions", async () => {
+  const failure = vi.fn();
+  vi.mocked(interfacePreferences.getItem).mockReturnValue(JSON.stringify(placement));
+  vi.mocked(readWindowPlacement).mockRejectedValue(Error("Native state unavailable"));
+  createRoot((cleanup) => {
+    dispose = cleanup;
+    createWindowPlacement({ ready: () => true, flush: async () => {}, failure });
+  });
+  await settle();
+  expect(applyWindowPlacement).not.toHaveBeenCalled();
+  expect(failure).toHaveBeenCalledWith("Native state unavailable");
+});
+
+it.each(["profile replacement", "disposal"] as const)(
+  "retires a pending native window check after %s",
+  async (retirement) => {
+    const [ready, setReady] = createSignal(true);
+    let finish!: (value: unknown) => void;
+    vi.mocked(interfacePreferences.getItem).mockReturnValue(JSON.stringify(placement));
+    vi.mocked(readWindowPlacement)
+      .mockResolvedValue(placement)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+    createRoot((cleanup) => {
+      dispose = cleanup;
+      createWindowPlacement({ ready, flush: async () => {}, failure: vi.fn() });
+    });
+    await settle();
+    expect(applyWindowPlacement).not.toHaveBeenCalled();
+    if (retirement === "disposal") dispose();
+    else {
+      setReady(false);
+      identity = {};
+      setReady(true);
+      await settle();
+    }
+    finish(placement);
+    await settle();
+    expect(applyWindowPlacement).toHaveBeenCalledTimes(retirement === "disposal" ? 0 : 1);
+  },
+);

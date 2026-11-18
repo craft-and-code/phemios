@@ -34,11 +34,16 @@ export function createWindowPlacement(options: {
     interfacePreferences.setItem(windowPlacementKey, raw);
     announceSetting(windowPlacementKey, raw);
   };
+  async function restore(raw: string, current = () => !disposed) {
+    const placement = parseWindowPlacement(JSON.parse(raw));
+    // A null native capture means fullscreen/minimized: keep the current window geometry.
+    if ((await readWindowPlacement()) !== null && current()) await applyWindowPlacement(placement);
+  }
   const boot = supported
     .then(async (enabled) => {
       if (!enabled || disposed) return;
       const raw = localStorage.getItem(windowPlacementKey + ".boot");
-      if (raw !== null) await applyWindowPlacement(parseWindowPlacement(JSON.parse(raw)));
+      if (raw !== null) await restore(raw);
     })
     .catch(fail);
   createEffect(() => {
@@ -59,7 +64,11 @@ export function createWindowPlacement(options: {
       const key = pendingKey(),
         pending = localStorage.getItem(key);
       const raw = pending ?? interfacePreferences.getItem(windowPlacementKey);
-      if (raw !== null) await applyWindowPlacement(parseWindowPlacement(JSON.parse(raw)));
+      if (raw !== null)
+        await restore(
+          raw,
+          () => !disposed && held === generation && owner === interfaceProfileIdentity(),
+        );
       if (
         pending !== null &&
         !disposed &&

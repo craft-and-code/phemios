@@ -25,6 +25,8 @@ mod library_folders;
 mod local;
 mod local_lifecycle;
 #[cfg(target_os = "macos")]
+mod media_keys;
+#[cfg(target_os = "macos")]
 mod menu;
 mod notes;
 mod personal_backup;
@@ -64,6 +66,8 @@ pub fn run() -> Result<(), tauri::Error> {
             diagnostics::install(app.handle());
             #[cfg(target_os = "macos")]
             menu::install(app)?;
+            #[cfg(target_os = "macos")]
+            media_keys::install();
             app.manage(std::sync::Arc::new(calendar::Calendars(
                 std::sync::Mutex::new(phemios_core::calendar::Store::new(
                     app.path().app_data_dir()?.join("private"),
@@ -134,6 +138,10 @@ pub fn run() -> Result<(), tauri::Error> {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(target_os = "macos")]
+            media_keys::media_keys_listen,
+            #[cfg(target_os = "macos")]
+            media_keys::media_keys_update,
             commands::runtime_info,
             alarms::alarm_job,
             calendar::calendar_sources,

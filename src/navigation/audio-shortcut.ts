@@ -41,11 +41,15 @@ type ToggleAudio = {
   >;
 };
 /** Prepared-list priority is independent of the visible page's contextual Play target. */
-export async function toggleAudioShortcut(audio: ToggleAudio, reference: string) {
+export async function toggleAudioShortcut(
+  audio: ToggleAudio,
+  reference: string,
+  system?: { intent: "toggle" | "play" | "pause" },
+) {
   const player = audio.player;
   if (player.busy()) return;
   const keyboardTransport = footerTransport({
-    queueView: true,
+    queueView: !system,
     queued: player.queue().length > 0,
     podcast: !!audio.podcast.episode(),
     radio: !!audio.radio.station(),
@@ -56,6 +60,12 @@ export async function toggleAudioShortcut(audio: ToggleAudio, reference: string)
       : keyboardTransport === "radio"
         ? audio.radio
         : undefined;
+  const status = media?.status() ?? player.state().status;
+  if (
+    (system?.intent === "play" && status === "playing") ||
+    (system?.intent === "pause" && status !== "playing")
+  )
+    return;
   if (media) {
     if (media.status() === "playing") media.pause();
     else if (media.status() !== "connecting") await media.resume();

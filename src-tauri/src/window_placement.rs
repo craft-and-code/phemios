@@ -49,6 +49,14 @@ pub(crate) fn window_placement_apply(
         return Err("Fenêtre indisponible.".into());
     }
     let placement = Placement::parse(&placement)?;
+    // A profile can be readmitted after an engine reconnect while macOS stays in fullscreen.
+    // Never apply a normal frame to that fullscreen window, even if the client read was earlier.
+    if window
+        .is_fullscreen()
+        .map_err(|_| "Fenêtre indisponible.")?
+    {
+        return Ok(());
+    }
     let monitors = window
         .available_monitors()
         .map_err(|_| "Écrans indisponibles.")?;

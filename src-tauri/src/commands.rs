@@ -23,6 +23,8 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
         os_alarms: serde_json::json!({"supported":phemios_core::os_alarms::supported(),"wakeId":phemios_core::os_alarms::wake_id(std::env::args_os()),"wakeSource":phemios_core::os_alarms::wake_source(std::env::args_os())}),
         support_available: phemios_core::support::available(),
         capabilities: &[
+            #[cfg(target_os = "macos")]
+            "media_keys_v1",
             "native_session_read",
             "diagnostic_export",
             "support_host_v1",

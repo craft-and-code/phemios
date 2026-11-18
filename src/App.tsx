@@ -3,7 +3,7 @@ import { PageLoader } from "./components/PageLoader";
 import { suppressContentSelection } from "./navigation/content-selection";
 import { collectionSearchInput } from "./library/search-input";
 import { MusicEntityPage } from "./views/MusicEntityPage";
-import { listenDiagnosticFaults } from "./platform/desktop";
+import { listenDiagnosticFaults, listenForMediaKeys, publishMediaKeys } from "./platform/desktop";
 import { catalogAlbumsForView } from "./library/filtering";
 import { webEnabled, webUnavailable } from "./web/runtime";
 import { WebStatus } from "./web/WebStatus";
@@ -463,7 +463,69 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
           : ""),
     );
   });
+  const playShortcutReference = () =>
+    contextualReference(
+      library.player.target(),
+      Array.from(document.querySelectorAll<HTMLButtonElement>("main [data-play-reference]")).map(
+        (button) => ({
+          reference: button.dataset.playReference ?? "",
+          disabled: button.disabled,
+          central: !!button.closest(".cover-flow-card.central"),
+          visible: button.getClientRects().length > 0,
+        }),
+      ),
+    );
+  const [mediaKeysReady, setMediaKeysReady] = createSignal(false);
+  const nativeMediaTitle = createMemo(() => {
+    const player = library.player;
+    return (
+      library.podcast.episode()?.title ??
+      library.radio.station()?.name ??
+      player.current()?.title ??
+      (player.queue().length || player.target() ? "Phémios" : null)
+    );
+  });
+  const nativeMediaPlaying = createMemo(() =>
+    library.podcast.episode()
+      ? library.podcast.status() === "playing"
+      : library.radio.station()
+        ? library.radio.status() === "playing"
+        : library.player.state().status === "playing",
+  );
+  const nativeMediaCanResume = createMemo(() => {
+    const { player, radio, podcast } = library;
+    return (
+      player.queue().length > 0 &&
+      !radio.station() &&
+      !podcast.episode() &&
+      ["idle", "paused"].includes(player.state().status) &&
+      player.canTogglePlayback()
+    );
+  });
+  createEffect(() => {
+    if (mediaKeysReady())
+      void publishMediaKeys(nativeMediaTitle(), nativeMediaPlaying(), nativeMediaCanResume()).catch(
+        console.error,
+      );
+  });
   onMount(() => {
+    let mounted = true;
+    if (isNative()) {
+      void listenForMediaKeys((action) => {
+        if (!mounted) return;
+        if (action === "toggle" || action === "play" || action === "pause") {
+          void toggleAudioShortcut(library, playShortcutReference(), { intent: action });
+        } else void controlAudioShortcut(action, library);
+      })
+        .then((ready) => {
+          if (mounted) setMediaKeysReady(ready);
+        })
+        .catch(console.error);
+    }
+    onCleanup(() => {
+      mounted = false;
+      if (mediaKeysReady()) void publishMediaKeys(null, false).catch(console.error);
+    });
     const recentClock = window.setInterval(
       () => setRecentNow(Math.floor(Date.now() / 1000)),
       60000,
@@ -492,21 +554,8 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
         action === "previous"
       ) {
         void controlAudioShortcut(action, library);
-      } else if (!player.busy()) {
-        if (action === "toggle") {
-          const reference = contextualReference(
-            player.target(),
-            Array.from(
-              document.querySelectorAll<HTMLButtonElement>("main [data-play-reference]"),
-            ).map((button) => ({
-              reference: button.dataset.playReference ?? "",
-              disabled: button.disabled,
-              central: !!button.closest(".cover-flow-card.central"),
-              visible: button.getClientRects().length > 0,
-            })),
-          );
-          void toggleAudioShortcut(library, reference);
-        }
+      } else if (!player.busy() && action === "toggle") {
+        void toggleAudioShortcut(library, playShortcutReference());
       }
     }
     window.addEventListener("keydown", key);

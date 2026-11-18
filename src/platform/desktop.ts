@@ -711,6 +711,20 @@ export async function listenForPlaybackClose(
 export const finishPlaybackClose = (ticket: number) =>
   nativeCall<void>("playback_finish_close", { ticket });
 
+export type MediaKey = "toggle" | "play" | "pause" | "next" | "previous" | "stop";
+
+/** macOS delivers session commands through a dedicated main-window channel. */
+export async function listenForMediaKeys(callback: (action: MediaKey) => void): Promise<boolean> {
+  if (!(await getRuntimeInfo()).capabilities?.includes("media_keys_v1")) return false;
+  const channel = new Channel<MediaKey>();
+  channel.onmessage = callback;
+  await nativeCall<void>("media_keys_listen", { channel });
+  return true;
+}
+
+export const publishMediaKeys = (title: string | null, playing: boolean, canResume = false) =>
+  nativeCall<void>("media_keys_update", { title, playing, canResume });
+
 /** Narrow main-window placement operations; native code validates and fits connected screens. */
 export const readWindowPlacement = () => nativeCall<unknown | null>("window_placement_read");
 export const applyWindowPlacement = (
