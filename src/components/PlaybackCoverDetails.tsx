@@ -15,6 +15,7 @@ import {
   type JSX,
 } from "solid-js";
 import { ChannelMeters } from "./ChannelMeters";
+import type { PlaybackMeterMode } from "../library/playback-meter-preference";
 import { Feedback } from "./Feedback";
 import { pointerCoverTilt, audioCoverScale } from "../visualizer/cover-tilt";
 import { t } from "../i18n";
@@ -37,6 +38,8 @@ export function PlaybackCoverDetails(props: {
   levels: readonly number[];
   mono: boolean;
   metersAvailable: boolean;
+  meterMode?: PlaybackMeterMode;
+  ppmLevels?: readonly number[] | undefined;
   playing: boolean;
   clipping?: boolean;
   loading?: boolean;
@@ -178,6 +181,8 @@ export function PlaybackCoverDetails(props: {
           </div>
           <ChannelMeters
             levels={props.levels}
+            mode={props.meterMode ?? "rms-peak"}
+            ppmLevels={props.ppmLevels}
             mono={props.mono}
             available={props.metersAvailable}
             clipping={props.clipping ?? false}

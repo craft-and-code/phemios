@@ -2,6 +2,7 @@ import { AlbumNormalizationSettingsView } from "../components/AlbumNormalization
 import { HqPlayerSettingsView } from "../components/HqPlayerSettingsView";
 import { PlaybackCompatibilityView } from "../components/PlaybackCompatibilityView";
 import { DisplayAwakeSettings } from "../components/DisplayAwakeSettings";
+import { PlaybackMeterSettings } from "../components/PlaybackMeterSettings";
 import { createSignal, Show } from "solid-js";
 import { t } from "../i18n";
 import { connectHqPlayer, disconnectHqPlayer, isNative } from "../platform/desktop";
@@ -75,6 +76,11 @@ export function SettingsPlayback() {
         onChange={library.displayAwake.setEnabled}
       />
       <Show when={isNative()}>
+        <PlaybackMeterSettings
+          mode={library.playbackMeter.mode()}
+          error={library.playbackMeter.error()}
+          onChange={library.playbackMeter.choose}
+        />
         <AlbumNormalizationSettingsView
           enabled={library.player.measureAlbumNormalization()}
           disabled={

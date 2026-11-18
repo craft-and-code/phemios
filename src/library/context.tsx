@@ -15,6 +15,7 @@ import { demoArtwork } from "../web/catalog";
 import { activeNativeSessionConflict } from "./connection-recovery";
 import { createNetworkAudio } from "../network-audio/controller";
 import { prepareNetworkPlayback } from "../network-audio/local-handoff";
+import { createPlaybackMeterPreference } from "./playback-meter-preference";
 import { createDisplayAwake, anyAudioPlaying } from "./display-awake";
 import { cdReference } from "../cd/model";
 import { createAlbumLyrics } from "./album-lyrics";
@@ -80,6 +81,7 @@ interface Library {
   sleepTimer: ReturnType<typeof createPlaybackSleepTimer>;
   alarms: ReturnType<typeof createAlarmPlayback>;
   displayAwake: ReturnType<typeof createDisplayAwake>;
+  playbackMeter: ReturnType<typeof createPlaybackMeterPreference>;
   parental: ReturnType<typeof createParentalAccess>;
   queueLyrics: ReturnType<typeof createQueueLyrics>;
   lyricsTiming: ReturnType<typeof createLyricsTiming>;
@@ -1331,6 +1333,7 @@ export function LibraryProvider(props: ParentProps) {
     sleepTimer,
     alarms,
     displayAwake,
+    playbackMeter: createPlaybackMeterPreference(),
     radio,
     podcast,
     podcastListened,

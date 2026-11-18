@@ -830,3 +830,55 @@ it("keeps two nearby covers in flight ahead of background artwork and reuses the
     stopNext();
   }
 });
+
+it("changes meter scales during playback without issuing a transport command or resetting telemetry", async () => {
+  const library = mountLibrary();
+  await library.enableLocal();
+  const reference = "track:@phemios/local/one";
+  const album = {
+    reference: "release:@phemios/local/one",
+    title: "Fixture Release",
+    artist: null,
+    year: null,
+    compilation: false,
+    tags: [],
+  };
+  let position = 200;
+  let ppmLevels = [0.63, 0.65];
+  vi.mocked(playbackStart).mockResolvedValue(undefined);
+  vi.mocked(playbackControl).mockResolvedValue(undefined);
+  vi.mocked(playbackState).mockImplementation(async () => ({
+    ...idlePlayback,
+    status: "playing",
+    total: 1,
+    queue: [0],
+    queue_id: 12,
+    reference,
+    position_ms: position,
+    ppm_levels: ppmLevels,
+  }));
+  await library.player.start(
+    [{ reference, title: "First", duration_ms: 1000, analyses: [] }],
+    album,
+    "Fixture Artist",
+  );
+  const commands = vi.mocked(playbackControl).mock.calls.length;
+  const starts = vi.mocked(playbackStart).mock.calls.length;
+  for (const mode of ["ppm-iia", "ppm-iib", "rms-peak"]) {
+    library.playbackMeter.choose(mode);
+    expect(library.playbackMeter.mode()).toBe(mode);
+    expect(library.player.state().ppm_levels).toEqual(ppmLevels);
+    position += 60;
+    ppmLevels = ppmLevels.map((amplitude) => amplitude + 0.05);
+    await vi.advanceTimersByTimeAsync(60);
+    expect(library.player.state()).toMatchObject({
+      status: "playing",
+      reference,
+      queue_id: 12,
+      position_ms: position,
+      ppm_levels: ppmLevels,
+    });
+  }
+  expect(playbackControl).toHaveBeenCalledTimes(commands);
+  expect(playbackStart).toHaveBeenCalledTimes(starts);
+});

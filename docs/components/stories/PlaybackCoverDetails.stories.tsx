@@ -4,6 +4,9 @@ import { PlaybackViewActions } from "../../../src/components/PlaybackViewActions
 import { createJSXDecorator, type Meta, type StoryObj } from "storybook-solidjs-vite";
 import { expect, fireEvent, waitFor, userEvent, within } from "storybook/test";
 import { PlaybackCoverDetails } from "../../../src/components/PlaybackCoverDetails";
+import { PlaybackMeterSettings } from "../../../src/components/PlaybackMeterSettings";
+import { createPlaybackMeterPreference } from "../../../src/library/playback-meter-preference";
+import "../../../src/styles/settings.css";
 const meta = {
   title: "Media/PlaybackCoverDetails",
   component: PlaybackCoverDetails,
@@ -439,4 +442,87 @@ export const NarrowFullscreenRoundTrip: Story = {
       </div>
     ),
   ],
+};
+
+export const ProgrammeMeters: Story = {
+  render: (args) => {
+    let saved: string | null = null;
+    const preference = createPlaybackMeterPreference({
+      getItem: () => saved,
+      setItem: (_key, value) => {
+        saved = value;
+      },
+    });
+    const [admitted, setAdmitted] = createSignal(true);
+    const [rightDbfs, setRightDbfs] = createSignal(-4);
+    return (
+      <div>
+        <PlaybackMeterSettings
+          mode={preference.mode()}
+          error={preference.error()}
+          onChange={preference.choose}
+        />
+        <button onClick={() => setAdmitted(!admitted())}>Simuler une sortie sans PPM</button>
+        <button onClick={() => setRightDbfs(-2)}>Augmenter le signal test</button>
+        <PlaybackCoverDetails
+          {...args}
+          meterMode={preference.mode()}
+          ppmLevels={admitted() ? [10 ** (-18 / 20), 10 ** (rightDbfs() / 20)] : undefined}
+        />
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const select = view.getByRole("combobox", { name: "Indicateur sous la pochette" });
+    expect(select).toHaveValue("rms-peak");
+    expect(view.getByRole("meter", { name: "Niveau gauche" })).toHaveAttribute(
+      "aria-valuemin",
+      "-60",
+    );
+    await userEvent.selectOptions(select, "ppm-iia");
+    const left = view.getByRole("meter", { name: "Niveau gauche" });
+    expect(left).toHaveAttribute("aria-valuetext", "4.0 PPM");
+    const filled = left.querySelector("i")!;
+    const right = view.getByRole("meter", { name: "Niveau droit" });
+    expect(right).toHaveAttribute("aria-valuetext", "Au-delà de 7 PPM · −4.0 dBFS");
+    const rightFill = right.querySelector("i")!;
+    const before = rightFill.style.clipPath;
+    expect(before).not.toBe("inset(0px)");
+    expect(getComputedStyle(rightFill).backgroundImage).toContain("linear-gradient");
+    await userEvent.click(view.getByRole("button", { name: "Augmenter le signal test" }));
+    expect(right).toHaveAttribute("aria-valuetext", "Au-delà de 7 PPM · −2.0 dBFS");
+    expect(rightFill.style.clipPath).not.toBe(before);
+    const changed = rightFill.style.clipPath;
+    await userEvent.selectOptions(select, "ppm-iib");
+    expect(left).toHaveAttribute("aria-valuetext", "0.0 dBr");
+    expect(filled.style.clipPath).toContain("60%");
+    expect(right).toHaveAttribute("aria-valuetext", "+16.0 dBr");
+    expect(right).toHaveAttribute("data-overload", "true");
+    expect(rightFill.style.clipPath).toBe(changed);
+    const scale = canvasElement.querySelector<HTMLElement>(".programme-meter-scale")!;
+    const midpoint = within(scale).getByText("Test").getBoundingClientRect();
+    const track = left.getBoundingClientRect();
+    expect(
+      Math.abs(midpoint.x + midpoint.width / 2 - track.x - track.width * 0.4),
+    ).toBeLessThanOrEqual(2);
+    expect(scale.scrollWidth).toBeLessThanOrEqual(scale.clientWidth + 1);
+    const lastTick = within(scale).getByText("+12").getBoundingClientRect();
+    expect(lastTick.height).toBeLessThanOrEqual(midpoint.height);
+    const fullScale = within(scale).getByText("0 dBFS").getBoundingClientRect();
+    expect(fullScale.top).toBeGreaterThan(lastTick.top);
+    expect(fullScale.top + 1).toBeGreaterThanOrEqual(lastTick.bottom);
+    expect(fullScale.right).toBeLessThanOrEqual(scale.getBoundingClientRect().right + 1);
+    await userEvent.click(view.getByRole("button", { name: "Simuler une sortie sans PPM" }));
+    expect(view.queryByRole("meter")).toBeNull();
+    expect(view.getByText("Mesure de niveau indisponible pour cette sortie.")).toBeVisible();
+    await userEvent.selectOptions(select, "rms-peak");
+    expect(view.getByRole("meter", { name: "Niveau gauche" })).toHaveAttribute(
+      "aria-valuemin",
+      "-60",
+    );
+    await userEvent.click(view.getByRole("button", { name: "Simuler une sortie sans PPM" }));
+    await userEvent.selectOptions(select, "ppm-iib");
+    canvasElement.dataset.programmeMetersChecked = "passed";
+  },
 };

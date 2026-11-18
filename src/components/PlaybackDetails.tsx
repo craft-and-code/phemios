@@ -109,6 +109,8 @@ export function PlaybackDetails(props: { onYear: (year: number) => void }) {
       externalCredits={detail.current()?.external_credits}
       creditStatus={detail.current()?.credit_status}
       levels={player.state().levels}
+      meterMode={library.playbackMeter.mode()}
+      ppmLevels={player.state().ppm_levels}
       mono={detail.current()?.properties.channels === 1}
       playing={player.state().status === "playing"}
       metersAvailable={
