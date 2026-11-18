@@ -607,7 +607,7 @@ export function LibraryPage(props: LibraryPageProps) {
           <Feedback error persistent message={deferred().current()?.error || deferred().error()} />
           <Feedback error persistent message={facets.current()?.error || facets.error()} />
           <Show when={cataloguePending() && !(props.coverFlow && deferredAlbums.pageDuringJump())}>
-            <PageLoader />
+            <PageLoader deferred />
           </Show>
           <Show
             when={

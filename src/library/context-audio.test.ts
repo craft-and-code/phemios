@@ -772,3 +772,61 @@ it.each([false, true])(
     );
   },
 );
+
+it("keeps two nearby covers in flight ahead of background artwork and reuses the same decoded URL", async () => {
+  const library = mountLibrary();
+  const releaseHome = library.waitForHomeArtwork();
+  const albums = ["offscreen", "next", "nearest"].map((title) => ({
+    reference: "release:@phemios/local/" + title,
+    title,
+    artist: null,
+    year: null,
+    compilation: false,
+    tags: [],
+    cover: true,
+  }));
+  vi.mocked(syncAede).mockResolvedValue({
+    server: "https://fixture.example",
+    accountId: "fixture-admin",
+    scannedAt: 1,
+    artists: [],
+    albums,
+  });
+  vi.stubGlobal(
+    "Image",
+    class {
+      src = "";
+    },
+  );
+  const callbacks = new Map<string, (data: ArrayBuffer) => void>();
+  const bytes = new Uint8Array([137]).buffer;
+  vi.mocked(artworkAede).mockImplementation(
+    (reference) => new Promise((resolve) => callbacks.set(reference, resolve)),
+  );
+  await library.enableLocal();
+  const [offscreen, next, nearest] = albums.map((album) => album.reference) as [
+    string,
+    string,
+    string,
+  ];
+  const stop = library.prioritizeVisibleArtwork(nearest, ["cover"]);
+  const stopNext = library.prioritizeVisibleArtwork(next, ["cover"]);
+  releaseHome();
+  try {
+    await vi.waitFor(() => expect([...callbacks.keys()]).toEqual([nearest, next]));
+    callbacks.get(nearest)!(bytes);
+    callbacks.get(next)!(bytes);
+    await vi.waitFor(() => expect(callbacks.has(offscreen)).toBe(true));
+    callbacks.get(offscreen)!(bytes);
+    const url = library.image(nearest, "cover");
+    expect(url).toBeTruthy();
+    stop();
+    const revisit = library.prioritizeVisibleArtwork(nearest, ["cover"]);
+    expect(library.image(nearest, "cover")).toBe(url);
+    expect(artworkAede).toHaveBeenCalledTimes(3);
+    revisit();
+  } finally {
+    callbacks.forEach((finish) => finish(bytes));
+    stopNext();
+  }
+});

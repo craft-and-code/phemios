@@ -358,6 +358,7 @@ it("promotes only visible artist pictures before album thumbnails and reuses res
   expect(art.mock.calls).toEqual([[inFlight, "logo"]]);
   const hide = library.prioritizeVisibleArtwork(offscreen, ["portrait", "background"]);
   hide();
+  const stopNearby = library.prioritizeVisibleArtwork(thumbnail, ["cover"], true);
   const stop = library.prioritizeVisibleArtwork(primary, ["background", "portrait"]);
   finish(bytes);
   await settle();
@@ -373,6 +374,7 @@ it("promotes only visible artist pictures before album thumbnails and reuses res
   const resident = library.image(primary, "background");
   expect(resident).toBeTruthy();
   stop();
+  stopNearby();
   library.prioritizeVisibleArtwork(primary, ["background", "portrait"])();
   await library.warmImage(primary, "background");
   expect(library.image(primary, "background")).toBe(resident);

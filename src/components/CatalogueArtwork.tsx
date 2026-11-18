@@ -31,7 +31,11 @@ export function CatalogueArtwork(props: {
   return (
     <PersonalArtwork reference={props.reference} observe={(_ref, visible) => setVisible(visible)}>
       <Show
-        when={!props.class && library.albums().find((album) => album.reference === props.reference)}
+        when={
+          library.demo &&
+          !props.class &&
+          library.albums().find((album) => album.reference === props.reference)
+        }
         fallback={
           <div
             class={["artwork real-art", props.class].filter(Boolean).join(" ")}
@@ -43,7 +47,7 @@ export function CatalogueArtwork(props: {
                 image() ?? (props.fallbackRelease && library.image(props.fallbackRelease, "cover"))
               }
               fallback={
-                <span class="cover-fallback">
+                <span class="cover-fallback" title={library.imageError(props.reference, kind())}>
                   <Icon name={kind() === "portrait" ? "users" : "disc"} />
                 </span>
               }

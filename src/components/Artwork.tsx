@@ -4,8 +4,9 @@ import { Icon } from "./Icon";
 import { Show, createEffect, createSignal, onMount, onCleanup, untrack } from "solid-js";
 import { referenceSource } from "../library/sources";
 import type { Album } from "../library/types";
+import { observeArtwork } from "../library/artwork-visibility";
 import { useLibrary } from "../library/context";
-/** Stable squares reuse resident object URLs; scrolling never fetches a cover. */
+/** Stable artwork boxes reuse resident object URLs and admit nearby thumbnails early. */
 export function Artwork(props: {
   album: Album;
   compact?: boolean;
@@ -16,21 +17,18 @@ export function Artwork(props: {
   const library = useLibrary();
   let root: HTMLDivElement | undefined;
   const [visible, setVisible] = createSignal(false);
+  const [nearby, setNearby] = createSignal(false);
   onMount(() => {
     if (!props.priority || !root) return;
-    if (typeof IntersectionObserver !== "function") return setVisible(true);
-    const observer = new IntersectionObserver(([entry]) => setVisible(!!entry?.isIntersecting), {
-      root: root.closest("[data-navigation-scroll], main"),
-      rootMargin: "320px 0px",
-    });
-    observer.observe(root);
-    onCleanup(() => observer.disconnect());
+    onCleanup(observeArtwork(root, setNearby));
+    onCleanup(observeArtwork(root, setVisible, false));
   });
   createEffect(() => {
-    if (!visible() || !props.album.cover || library.demo) return;
+    const inViewport = visible();
+    if ((!inViewport && !nearby()) || !props.album.cover || library.demo) return;
     const ref = props.album.reference;
     if (!library.sessionFor(ref) || !library.publicSnapshot(referenceSource(ref))) return;
-    onCleanup(untrack(() => library.prioritizeVisibleArtwork(ref, ["cover"])));
+    onCleanup(untrack(() => library.prioritizeVisibleArtwork(ref, ["cover"], !inViewport)));
   });
   const index = () =>
     ["blue", "islands", "edges", "dawn", "first", "lines"].indexOf(props.album.reference);

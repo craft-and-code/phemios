@@ -160,8 +160,12 @@ interface Library {
   imageError: (reference: string, kind: string) => string | undefined;
   warmImage: (reference: string, kind: string) => Promise<void>;
   prioritizeImage: (reference: string, kind: string) => void;
-  /** Promote a visible card's images until it leaves the viewport. */
-  prioritizeVisibleArtwork: (reference: string, kinds: readonly string[]) => () => void;
+  /** Promote images for visible cards, with nearby cards queued behind them. */
+  prioritizeVisibleArtwork: (
+    reference: string,
+    kinds: readonly string[],
+    nearby?: boolean,
+  ) => () => void;
   /** Visible Home reads lead the shared worker, including references outside the current page. */
   prioritizeHomeArtwork: (reference: string, kind: string) => () => void;
   /** Give the initial Home data a bounded window to publish before background images begin. */
@@ -626,6 +630,15 @@ export function LibraryProvider(props: ParentProps) {
   const pending = new Map<string, Promise<void>>(),
     resident = new Map<string, HTMLImageElement>();
   let generation = 0;
+  const decodeBudget = 16 * 1024 * 1024; // Pixels, roughly 64 MiB RGBA.
+  let decodedPixels = 0;
+  const pixels = (image: HTMLImageElement) => image.naturalWidth * image.naturalHeight || 0;
+  function forgetDecoded(id: string) {
+    const image = resident.get(id);
+    if (!image) return;
+    decodedPixels -= pixels(image);
+    resident.delete(id);
+  }
   const [demandRows, setDemandRows] = createSignal<
     Partial<
       Record<
@@ -646,9 +659,13 @@ export function LibraryProvider(props: ParentProps) {
     warmArtwork = true,
   ) {
     if (admittedSnapshot(owner) !== snapshot || !rows.length) return;
+    let changed = false;
     setDemandRows((all) => {
       const held = all[owner];
       const previous = held?.snapshot === snapshot ? held : { artists: [], albums: [] };
+      const retained = new Set<Artist | Album>(previous[kind]);
+      if (rows.every((row) => retained.has(row))) return all;
+      changed = true;
       const fresh = new Set(rows.map((row) => row.reference));
       return {
         ...all,
@@ -661,7 +678,7 @@ export function LibraryProvider(props: ParentProps) {
         },
       };
     });
-    if (warmArtwork) void warmCovers();
+    if (changed && warmArtwork) void warmCovers();
   }
   const retainedDemand = <K extends "artists" | "albums">(kind: K) =>
     (["local", "server"] as const).flatMap((owner): readonly Snapshot[K][number][] => {
@@ -688,6 +705,7 @@ export function LibraryProvider(props: ParentProps) {
   });
   const priorityImages = new Set<string>();
   const visibleArtwork = new Map<string, number>();
+  const nearbyArtwork = new Map<string, number>();
   const homeArtwork = new Map<string, number>();
   let releaseHomeArtwork: (() => void) | undefined;
   let wakeHomeArtwork: (() => void) | undefined;
@@ -722,16 +740,17 @@ export function LibraryProvider(props: ParentProps) {
     if (priorityImages.size >= 128) priorityImages.delete(priorityImages.values().next().value!);
     priorityImages.add(id);
   }
-  function prioritizeVisibleArtwork(reference: string, kinds: readonly string[]) {
+  function prioritizeVisibleArtwork(reference: string, kinds: readonly string[], nearby = false) {
+    const priority = nearby ? nearbyArtwork : visibleArtwork;
     const ids = kinds.map((kind) => key(reference, kind));
-    for (const id of ids) visibleArtwork.set(id, (visibleArtwork.get(id) ?? 0) + 1);
+    for (const id of ids) priority.set(id, (priority.get(id) ?? 0) + 1);
     // Indexed label/album rows may not be present in the resident catalogue.
     if (!artworkWorker && ids.some((id) => !images[id] && !imageErrors[id])) void warmCovers();
     return () => {
       for (const id of ids) {
-        const count = visibleArtwork.get(id);
-        if (count === 1) visibleArtwork.delete(id);
-        else if (count !== undefined) visibleArtwork.set(id, count - 1);
+        const count = priority.get(id);
+        if (count === 1) priority.delete(id);
+        else if (count !== undefined) priority.set(id, count - 1);
       }
     };
   }
@@ -764,7 +783,11 @@ export function LibraryProvider(props: ParentProps) {
         await image.decode?.();
         if (!current()) return;
         const previous = images[id];
+        forgetDecoded(id);
         resident.set(id, image);
+        decodedPixels += pixels(image);
+        while (decodedPixels > decodeBudget || resident.size > 192)
+          forgetDecoded(resident.keys().next().value!);
         setImages(id, url);
         setImageErrors(id, "");
         refreshingImages.delete(id);
@@ -802,7 +825,7 @@ export function LibraryProvider(props: ParentProps) {
         setImages(id, undefined);
       }
       for (const id of Object.keys(imageErrors)) if (belongs(id)) setImageErrors(id, undefined);
-      for (const id of resident.keys()) if (belongs(id) && !retain?.has(id)) resident.delete(id);
+      for (const id of resident.keys()) if (belongs(id) && !retain?.has(id)) forgetDecoded(id);
       for (const id of pending.keys()) if (belongs(id)) pending.delete(id);
       return;
     }
@@ -815,6 +838,7 @@ export function LibraryProvider(props: ParentProps) {
     for (const id of Object.keys(images)) setImages(id, undefined);
     for (const id of Object.keys(imageErrors)) setImageErrors(id, undefined);
     resident.clear();
+    decodedPixels = 0;
     pending.clear();
   }
   async function warmCovers() {
@@ -849,8 +873,15 @@ export function LibraryProvider(props: ParentProps) {
     const worker = (async () => {
       await previous;
       if (!current()) return;
-      setMediaProgress([0, total]);
       const eligible = (id: string) => !images[id] || refreshingImages.has(id);
+      for (const id of queue.keys()) if (!eligible(id)) queue.delete(id);
+      const reportProgress = () => {
+        const done = total - queue.size;
+        setMediaProgress((previous) =>
+          previous[0] === done && previous[1] === total ? previous : [done, total],
+        );
+      };
+      reportProgress();
       const attemptedHome = new Set<string>();
       const attemptedVisible = new Set<string>();
       const background = queue.keys();
@@ -878,19 +909,27 @@ export function LibraryProvider(props: ParentProps) {
           wakeHomeArtwork = undefined;
           continue;
         }
-        const visible = [...visibleArtwork.keys()].find(
-          (id) =>
-            !queue.has(id) &&
-            (!images[id] || refreshingImages.has(id)) &&
-            !imageErrors[id] &&
-            !attemptedHome.has(id) &&
-            !attemptedVisible.has(id) &&
-            !!admittedSnapshot(referenceSource(id.slice(id.indexOf(":") + 1))),
-        );
-        if (visible) {
-          attemptedVisible.add(visible);
-          const split = visible.indexOf(":");
-          await warmImage(visible.slice(split + 1), visible.slice(0, split));
+        const visible = [...new Set([...visibleArtwork.keys(), ...nearbyArtwork.keys()])]
+          .filter(
+            (id) =>
+              eligible(id) &&
+              !imageErrors[id] &&
+              !attemptedHome.has(id) &&
+              !attemptedVisible.has(id) &&
+              !!admittedSnapshot(referenceSource(id.slice(id.indexOf(":") + 1))),
+          )
+          .slice(0, 2);
+        if (visible.length) {
+          await Promise.all(
+            visible.map((id) => {
+              queue.delete(id);
+              attemptedVisible.add(id);
+              priorityImages.delete(id);
+              const split = id.indexOf(":");
+              return warmImage(id.slice(split + 1), id.slice(0, split));
+            }),
+          );
+          if (current()) reportProgress();
           continue;
         }
         if (!queue.size) {
@@ -899,16 +938,13 @@ export function LibraryProvider(props: ParentProps) {
           artworkWorker = undefined;
           return;
         }
-        const id =
-          nextArtworkPriority(queue, visibleArtwork.keys(), eligible) ??
-          nextArtworkPriority(queue, priorityImages, eligible) ??
-          background.next().value!;
+        const id = nextArtworkPriority(queue, priorityImages, eligible) ?? background.next().value!;
         const row = queue.get(id)!;
         queue.delete(id);
         attemptedVisible.add(id);
         priorityImages.delete(id);
         if (!attemptedHome.has(id)) await warmImage(row.ref, row.kind);
-        if (current()) setMediaProgress([total - queue.size, total]);
+        if (current()) reportProgress();
       }
     })();
     artworkWorker = worker;
