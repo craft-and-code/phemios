@@ -43,7 +43,16 @@ function onRejection(event: PromiseRejectionEvent) {
 window.addEventListener("error", onError);
 window.addEventListener("unhandledrejection", onRejection);
 void import("./main")
-  .then((app) => app.startupReady)
+  .then(async (app) => {
+    await app.startupReady;
+    if (document.hidden) return;
+    // A fast first view can become ready before the short wordmark entrance ends.
+    const reveal = document
+      .getElementById("startup-signal")
+      ?.querySelector("h1")
+      ?.getAnimations()[0];
+    await reveal?.finished.catch(() => {});
+  })
   .catch(fail)
   .finally(() => {
     stopSignal();

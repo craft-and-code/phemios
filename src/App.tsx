@@ -766,7 +766,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
       >
         <Show when={navigationHost.restoring()}>
           <div class="scroll-restore-loader">
-            <PageLoader />
+            <PageLoader deferred />
           </div>
         </Show>
         <ParentalNotice />

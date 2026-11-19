@@ -14,7 +14,9 @@ function StartupSignal(props: { reducedMotion?: boolean }) {
     <>
       <style>
         {props.reducedMotion
-          ? startupCss.replace("(prefers-reduced-motion: reduce)", "all")
+          ? startupCss
+              .replace("(prefers-reduced-motion: reduce)", "all")
+              .replace("(prefers-reduced-motion: no-preference)", "not all")
           : startupCss}
       </style>
       {signal}
@@ -34,6 +36,20 @@ export const Loading: Story = {
     const logo = signal.querySelector<HTMLImageElement>(".startup-signal-wordmark")!;
     await waitFor(() => expect(logo.naturalWidth).toBeGreaterThan(0));
     expect(logo.alt).toBe("Phémios");
+    const caption = signal.querySelector("p")!;
+    const initialWidth = caption.getBoundingClientRect().width;
+    expect(getComputedStyle(caption).animationName).toBe("none");
+    expect(getComputedStyle(caption).fontSize).toBe("13px");
+    signal.style.setProperty("--font-ui", "monospace");
+    expect(getComputedStyle(caption).fontFamily).toMatch(/system-ui/);
+    expect(caption.getBoundingClientRect().width).toBe(initialWidth);
+    signal.style.removeProperty("--font-ui");
+    const reveal = logo.parentElement!.getAnimations()[0]?.effect as KeyframeEffect;
+    const frames = reveal.getKeyframes();
+    expect(Number(frames[0]!.opacity)).toBe(0);
+    expect(new DOMMatrixReadOnly(String(frames[0]!.transform)).m42).toBeGreaterThanOrEqual(20);
+    expect(Number(frames.at(-1)!.opacity)).toBe(1);
+    expect(new DOMMatrixReadOnly(String(frames.at(-1)!.transform)).m42).toBe(0);
     expect(logo.naturalWidth / logo.naturalHeight).toBeCloseTo(384.42 / 98.6, 1);
     const bars = signal.querySelectorAll<HTMLElement>(".startup-signal-wave span");
     expect(bars).toHaveLength(13);

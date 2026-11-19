@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 type TestElement = { tag: string; textContent: string; onclick?: () => void };
 
-function environment() {
+function environment(reveal?: Animation) {
   const root = {
     className: "",
     inert: true,
@@ -16,6 +16,7 @@ function environment() {
   };
   let removed = false;
   const signal = {
+    querySelector: () => ({ getAnimations: () => (reveal ? [reveal] : []) }),
     remove: vi.fn(() => {
       removed = true;
     }),
@@ -126,4 +127,26 @@ it("keeps the mounted interface covered and inert until first-view preparation s
   await vi.waitFor(() => expect(signal.remove).toHaveBeenCalledOnce());
   expect(root.inert).toBe(false);
   expect(listeners.size).toBe(0);
+});
+
+it("keeps the startup logo visible through its entrance when the first view is ready early", async () => {
+  let finish!: () => void;
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const { root, signal, listeners } = environment({ finished } as unknown as Animation);
+  const ready = vi.fn(() => Promise.resolve());
+  vi.doMock("./main", () => ({
+    get startupReady() {
+      return ready();
+    },
+  }));
+  await import("./bootstrap");
+  await vi.waitFor(() => expect(ready).toHaveBeenCalledOnce());
+  expect(signal.remove).not.toHaveBeenCalled();
+  expect(root.inert).toBe(true);
+  finish();
+  await vi.waitFor(() => expect(listeners.size).toBe(0));
+  expect(signal.remove).toHaveBeenCalledOnce();
+  expect(root.inert).toBe(false);
 });

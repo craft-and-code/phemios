@@ -26,7 +26,7 @@
   padding: 24px;
   background: var(--background, #111213);
   color: var(--text, #f1f0eb);
-  font-family: var(--font-ui, system-ui, sans-serif);
+  font-family: system-ui, sans-serif;
   text-align: center;
 }
 .startup-signal-content {
@@ -122,7 +122,6 @@
   font-size: clamp(36px, 7vw, 44px);
   font-weight: 500;
   letter-spacing: -0.055em;
-  animation: startup-signal-reveal 900ms ease-out;
 }
 .startup-signal-wordmark {
   display: block;
@@ -132,10 +131,11 @@
 }
 .startup-signal p {
   margin: 12px 0 0;
-  font-size: 13px;
-  line-height: 1.5;
+  font:
+    400 13px/1.5 system-ui,
+    sans-serif;
+  letter-spacing: normal;
   color: var(--muted, #a4a6a7);
-  animation: startup-signal-reveal 900ms ease-out;
 }
 /* Matched endpoints and offset cycles keep the loop moving without a shared rest. */
 @keyframes startup-signal-pulse {
@@ -156,7 +156,7 @@
 @keyframes startup-signal-reveal {
   from {
     opacity: 0;
-    transform: translateY(7px);
+    transform: translateY(22px);
   }
   to {
     opacity: 1;
@@ -164,9 +164,12 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .startup-signal-wave span,
-  .startup-signal h1,
-  .startup-signal p {
+  .startup-signal-wave span {
     animation: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .startup-signal h1 {
+    animation: startup-signal-reveal 650ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
   }
 }
