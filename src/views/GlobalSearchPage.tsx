@@ -1,3 +1,4 @@
+import { TidalAlbums, type TidalLibrary } from "../components/TidalAlbums";
 import { radioBrowseSession } from "../radio/browse-session";
 import { GlobalSearchArtwork } from "../components/GlobalSearchArtwork";
 import { CatalogueArtwork, queueSearchArtwork } from "../components/CatalogueArtwork";
@@ -59,6 +60,7 @@ const labels = {
 export function GlobalSearchPage(props: {
   query: string;
   initialSource?: SourceId | undefined;
+  tidal?: TidalLibrary | undefined;
   onNavigate: (hash: string) => void;
 }) {
   const [runtime] = createResource(getRuntimeInfo);
@@ -74,7 +76,21 @@ export function GlobalSearchPage(props: {
     source = createMemo(() => props.initialSource ?? readSource()),
     external = createMemo(readExternal);
   const [pages, setPages] = createSignal<Record<string, number>>({});
+  const [tidalRevision, setTidalRevision] = createSignal(0);
   const query = () => rule()?.query ?? props.query.trim();
+  const tidalQuery = createMemo(() => {
+    const text = query();
+    return props.tidal?.catalogue &&
+      !props.initialSource &&
+      source() === "all" &&
+      !rule() &&
+      (kind() === "all" || kind() === "albums") &&
+      text &&
+      [...text].length <= 256 &&
+      !/[\p{Cc}]/u.test(text)
+      ? text
+      : undefined;
+  });
   const music = () => kind() === "all" || globalKinds.includes(kind() as GlobalKind);
   const musicKind = (): GlobalKind | "all" => (music() ? (kind() as GlobalKind | "all") : "all");
   const providerKey = (name: string) => `${query()}:${source()}:${name}`;
@@ -265,6 +281,7 @@ export function GlobalSearchPage(props: {
               void lists.refetch();
               void radios.refetch();
               void podcasts.refetch();
+              setTidalRevision((revision) => revision + 1);
             }}
           >
             <Icon name="refresh" />
@@ -507,6 +524,19 @@ export function GlobalSearchPage(props: {
             </button>
           </Show>
         </section>
+      </Show>
+      <Show when={props.tidal} keyed>
+        {(service) => (
+          <Show when={tidalQuery()} keyed>
+            {(text) => (
+              <TidalAlbums
+                request={{ kind: "search", query: text }}
+                service={service}
+                revision={tidalRevision()}
+              />
+            )}
+          </Show>
+        )}
       </Show>
       <Show when={waiting()}>
         <PageLoader result />

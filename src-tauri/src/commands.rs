@@ -45,6 +45,14 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "radio_now_playing",
             "radio_current_track",
             "radio_store_listing",
+            #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+            "tidal_oauth_test_v1",
+            #[cfg(target_os = "macos")]
+            "tidal_collection_v1",
+            #[cfg(target_os = "macos")]
+            "tidal_catalogue_v1",
+            #[cfg(target_os = "macos")]
+            "tidal_status_v1",
             "radio_headlines",
             "radio_headlines_search",
             "global_search_v1",

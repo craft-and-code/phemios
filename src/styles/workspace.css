@@ -770,14 +770,67 @@ dialog::backdrop {
   white-space: pre-line;
 }
 
+.tidal-connection-form,
+.tidal-connection-field {
+  display: grid;
+  gap: 12px;
+}
+.tidal-connection-field {
+  gap: 4px;
+}
+.tidal-connection-field input {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+.tidal-connection-status {
+  margin: 0;
+}
+
 .streaming-services {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 24px;
-  margin-top: 24px;
+  padding-block-start: 20px;
 }
 .streaming-services .settings-card {
+  position: relative;
   margin: 0;
+}
+
+.streaming-services .streaming-service-selected {
+  border-color: var(--accent);
+}
+.streaming-select-service {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius, 8px);
+  background: transparent;
+  cursor: pointer;
+}
+.streaming-select-service::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+.streaming-service-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+}
+.streaming-service-actions > .action-button {
+  position: relative;
+  max-inline-size: 100%;
+  padding-inline: 10px;
+  white-space: normal;
+}
+.streaming-page .streaming-content-tabs {
+  margin-block-start: 16px;
 }
 
 .streaming-service-brand {
@@ -883,4 +936,65 @@ dialog::backdrop {
 }
 .collection-radios .settings-actions {
   margin: 0;
+}
+
+.tidal-albums {
+  margin-block-start: 24px;
+}
+.tidal-albums-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+  margin-block-end: 16px;
+}
+.tidal-albums-header h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+  margin: 0;
+}
+.tidal-search-logo {
+  inline-size: 80px;
+  block-size: auto;
+}
+.tidal-album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 16px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.tidal-album {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.tidal-album-artwork {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  margin-block-end: 4px;
+  overflow: hidden;
+  border-radius: var(--radius, 8px);
+  background: var(--surface-raised);
+  color: var(--muted);
+}
+.tidal-album-artwork img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.tidal-album-artwork svg {
+  inline-size: 36px;
+  block-size: 36px;
+}
+.tidal-albums-more,
+.tidal-albums-notice {
+  margin-block: 16px;
 }

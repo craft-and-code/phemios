@@ -1,3 +1,5 @@
+import { createTidalReads } from "./tidal-reads";
+import type { TidalLibrary, TidalPage, TidalRequest } from "../components/TidalAlbums";
 import type { RecognitionReply } from "../library/track-recognition";
 import type { RadioTrack } from "../radio/now-playing";
 import { webEnabled } from "../web/runtime";
@@ -99,6 +101,76 @@ async function nativeCall<T>(command: string, args: Record<string, unknown> = {}
     throw new Error(typeof error === "string" ? t(error) : t("Opération native impossible."));
   }
 }
+let tidalTestId = 0;
+type TidalOwner = { source: SourceId; session: string };
+function authorizeTidal(clientId: string, account?: TidalOwner) {
+  const requestId = ++tidalTestId;
+  const finished = new Promise<void>((resolve, reject) => {
+    const result = new Channel<string | null>((failure) => {
+      if (failure === null) resolve();
+      else reject(new Error(t(failure)));
+    });
+    void (
+      account
+        ? nativeCall("tidal_connect_start", { request: { requestId, clientId, account }, result })
+        : nativeCall("tidal_test_start", { requestId, clientId, result })
+    ).catch(reject);
+  });
+  return {
+    finished,
+    cancel: () => {
+      void nativeCall("tidal_test_cancel", { requestId }).catch(() => {});
+    },
+  };
+}
+
+/** Start the legacy one-shot profile test without retaining tokens. */
+export const testTidalConnection = (clientId: string) => authorizeTidal(clientId);
+
+const tidalOwners = new Map<
+  SourceId,
+  { session: string; library: TidalLibrary; clear: () => void }
+>();
+function retireTidalOwner(source: SourceId, session?: string) {
+  const owner = tidalOwners.get(source);
+  if (owner && owner.session !== session) {
+    owner.clear();
+    tidalOwners.delete(source);
+  }
+}
+
+/** Retain the exact native account through OAuth, pagination and Keychain deletion. */
+export function tidalCollection(source: SourceId, session: string, status: boolean): TidalLibrary {
+  retireTidalOwner(source, session);
+  const existing = tidalOwners.get(source);
+  if (existing) return existing.library;
+  const account = { source, session };
+  const reads = createTidalReads((query: TidalRequest, cursor?: string) =>
+    query.kind === "albums"
+      ? nativeCall<TidalPage | null>("tidal_albums", { account, cursor })
+      : nativeCall<TidalPage | null>("tidal_catalogue", { request: { account, query, cursor } }),
+  );
+  const library: TidalLibrary = {
+    connect: (clientId) => {
+      const actions = authorizeTidal(clientId, account);
+      return {
+        ...actions,
+        finished: actions.finished.then(() => reads.clear()),
+      };
+    },
+    albums: (cursor) => reads.read({ kind: "albums" }, cursor),
+    catalogue: reads.read,
+    cached: reads.cached,
+    ...(status && { status: () => nativeCall<boolean>("tidal_status", { account }) }),
+    disconnect: async () => {
+      await nativeCall<void>("tidal_disconnect", { account });
+      reads.clear();
+    },
+  };
+  tidalOwners.set(source, { session, library, clear: reads.clear });
+  return library;
+}
+
 const nativeSessions: Partial<Record<SourceId, string>> = {};
 const sessionOperations: Record<SourceId, number> = { local: 0, server: 0 };
 /** An opaque non-secret process ticket binds queued IPC to its original session, not a caller-supplied owner. */
@@ -108,6 +180,7 @@ function rememberNativeSession(
 ) {
   if (typeof account.nativeSession === "string") nativeSessions[source] = account.nativeSession;
   else delete nativeSessions[source];
+  retireTidalOwner(source, nativeSessions[source]);
   aedeAvailability.owner(source, nativeSessions[source]);
   aedeDiagnostics.owner(source, nativeSessions[source]);
 }
@@ -132,6 +205,7 @@ export async function restoreAedeSession(
   if (operation !== sessionOperations[source]) return;
   if (value === null) {
     delete nativeSessions[source];
+    retireTidalOwner(source);
     aedeAvailability.owner(source);
     aedeDiagnostics.owner(source);
     return;
@@ -203,6 +277,7 @@ export const downloadAnalysisAede = (reference: string) =>
 export function logoutAede() {
   sessionOperations.server++;
   delete nativeSessions.server;
+  retireTidalOwner("server");
   aedeAvailability.owner("server");
   aedeDiagnostics.owner("server");
   return nativeCall<void>("aede_logout");
@@ -423,6 +498,7 @@ export async function startLocal() {
 export function stopLocal() {
   sessionOperations.local++;
   delete nativeSessions.local;
+  retireTidalOwner("local");
   aedeAvailability.owner("local");
   aedeDiagnostics.owner("local");
   return nativeCall<void>("local_stop");

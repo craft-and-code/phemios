@@ -1100,6 +1100,21 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                                 when={section() === "tags"}
                                 fallback={
                                   <WorkspacePage
+                                    tidalAvailable={
+                                      runtime()?.capabilities?.includes("tidal_oauth_test_v1") ===
+                                      true
+                                    }
+                                    tidalCollectionAvailable={
+                                      runtime()?.capabilities?.includes("tidal_collection_v1") ===
+                                      true
+                                    }
+                                    tidalStatusAvailable={
+                                      runtime()?.capabilities?.includes("tidal_status_v1") === true
+                                    }
+                                    tidalCatalogueAvailable={
+                                      runtime()?.capabilities?.includes("tidal_catalogue_v1") ===
+                                      true
+                                    }
                                     airplay={airplay()}
                                     onNavigate={(hash) => navigation.navigate(hash)}
                                     searchQuery={route.kind === "section" ? route.query : undefined}

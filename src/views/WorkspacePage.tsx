@@ -17,7 +17,7 @@ import { AdvancedSearchPage } from "./AdvancedSearchPage";
 
 import { PlaybackPage } from "./PlaybackPage";
 
-import { Switch, Match, lazy, Suspense, Show } from "solid-js";
+import { Switch, Match, lazy, Suspense, Show, createMemo } from "solid-js";
 import { t } from "../i18n";
 const CdPage = lazy(() => import("./CdPage").then((module) => ({ default: module.CdPage })));
 // This small view must remain available without a second module fetch after shell startup.
@@ -29,6 +29,7 @@ const MoodsPage = lazy(() =>
 import { type DoctorReport, type Section } from "../navigation/routes";
 import { RatedPage } from "./RatedPage";
 import { StreamingPage } from "./StreamingPage";
+import { testTidalConnection, tidalCollection } from "../platform/desktop";
 import { PodcastsPage } from "./PodcastsPage";
 import { RadioPage } from "./RadioPage";
 import { SupportPage } from "./SupportPage";
@@ -42,6 +43,10 @@ import { AnalysisPage } from "./AnalysisPage";
 /** Section services stay reactive while navigation keeps the same workspace owner. */
 export function WorkspacePage(props: {
   airplay?: AirPlayRoute | undefined;
+  tidalAvailable?: boolean;
+  tidalCollectionAvailable?: boolean;
+  tidalCatalogueAvailable?: boolean;
+  tidalStatusAvailable?: boolean;
   collectionMenu?:
     | {
         error?: string | undefined;
@@ -72,6 +77,19 @@ export function WorkspacePage(props: {
   onStatisticsBrowse: Parameters<typeof StatisticsPage>[0]["onBrowse"];
 }) {
   const library = useLibrary();
+  const tidal = createMemo(() => {
+    if (!props.tidalCollectionAvailable) return undefined;
+    const source = library.source();
+    const value = library.session();
+    if (
+      !value?.nativeSession ||
+      !library.parental.available(source) ||
+      library.parental.status(source)?.policy.enabled ||
+      (value.account.role !== "admin" && value.account.role !== "user")
+    )
+      return undefined;
+    return tidalCollection(source, value.nativeSession, props.tidalStatusAvailable === true);
+  });
   return (
     <Suspense
       fallback={
@@ -87,6 +105,7 @@ export function WorkspacePage(props: {
           <GlobalSearchPage
             query={props.searchQuery ?? ""}
             initialSource={props.searchSource}
+            tidal={props.tidalCatalogueAvailable ? tidal() : undefined}
             onNavigate={(hash) => props.onNavigate?.(hash)}
           />
         </Match>
@@ -128,7 +147,12 @@ export function WorkspacePage(props: {
           <RatedPage query={props.query} />
         </Match>
         <Match when={props.section === "streaming"}>
-          <StreamingPage />
+          <StreamingWorkspace
+            test={props.tidalAvailable}
+            collection={props.tidalCollectionAvailable}
+            tidalCatalogue={props.tidalCatalogueAvailable}
+            tidalLibrary={tidal()}
+          />
         </Match>
         <Match when={props.section === "podcasts"}>
           <Show
@@ -201,5 +225,39 @@ export function WorkspacePage(props: {
         </Match>
       </Switch>
     </Suspense>
+  );
+}
+
+function StreamingWorkspace(props: {
+  test?: boolean | undefined;
+  collection?: boolean | undefined;
+  tidalCatalogue?: boolean | undefined;
+  tidalLibrary?: ReturnType<typeof tidalCollection> | undefined;
+}) {
+  const library = useLibrary();
+  const account = () => library.session();
+  return (
+    <Show
+      when={props.collection}
+      fallback={<StreamingPage testTidal={props.test ? testTidalConnection : undefined} />}
+    >
+      <Show
+        when={props.tidalLibrary}
+        keyed
+        fallback={
+          <StreamingPage
+            tidalUnavailable={
+              account()
+                ? t("TIDAL est indisponible pour ce compte Phémios.")
+                : t("Connectez-vous à Aède pour afficher votre collection TIDAL.")
+            }
+          />
+        }
+      >
+        {(service) => (
+          <StreamingPage tidalLibrary={service} tidalCatalogue={props.tidalCatalogue} />
+        )}
+      </Show>
+    </Show>
   );
 }

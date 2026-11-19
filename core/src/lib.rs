@@ -53,6 +53,8 @@ pub mod encyclopedia;
 /// Validated system-browser handoff for explicit public source links.
 pub mod external_links;
 
+pub mod tidal_auth;
+
 /// Explicit upcoming live music claims from a configured public provider.
 pub mod concerts;
 

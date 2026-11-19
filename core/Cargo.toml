@@ -11,10 +11,14 @@ aede-audio = { workspace = true, features = ["queue", "dop-output", "profiles-js
 phemios-cd = { path = "../crates/phemios-cd" }
 ureq = "=3.4.0"
 serde_json = "1"
+serde = { version = "1", features = ["derive"] }
 
 cpal = "=0.18.1"
 tungstenite = { version = "=0.30.0", features = ["rustls-tls-native-roots"] }
 getrandom = "=0.4.3"
+base64 = "=0.22.1"
+ring = "=0.17.14"
+httparse = "=1.10.1"
 quick-xml = "=0.42.0"
 rcgen = { version = "=0.14.10", default-features = false, features = ["crypto", "ring", "pem"] }
 rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }

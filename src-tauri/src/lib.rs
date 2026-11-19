@@ -45,6 +45,7 @@ mod share_card;
 mod snapshots;
 mod support;
 mod themes;
+mod tidal;
 mod transfer;
 mod transfer_folder;
 mod volumes;
@@ -56,6 +57,7 @@ pub fn run() -> Result<(), tauri::Error> {
     let app = tauri::Builder::default()
         .manage(playback_close::Close::default())
         .manage(library_documents::Documents::default())
+        .manage(tidal::ConnectionTest::default())
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
                 && window
@@ -131,6 +133,8 @@ pub fn run() -> Result<(), tauri::Error> {
             app.manage(encyclopedia::Encyclopedia::new(
                 app.path().app_data_dir()?.join("public-biographies"),
             ));
+            #[cfg(target_os = "macos")]
+            app.manage(tidal::library::Credentials::default());
             app.manage(concerts::Concerts::default());
             app.manage(radio::Radio::default());
             app.manage(podcast::Podcasts {
@@ -151,6 +155,18 @@ pub fn run() -> Result<(), tauri::Error> {
             #[cfg(target_os = "macos")]
             recognition::recognition_cancel,
             commands::runtime_info,
+            tidal::tidal_test_start,
+            tidal::tidal_test_cancel,
+            #[cfg(target_os = "macos")]
+            tidal::library::tidal_connect_start,
+            #[cfg(target_os = "macos")]
+            tidal::library::tidal_albums,
+            #[cfg(target_os = "macos")]
+            tidal::library::tidal_catalogue,
+            #[cfg(target_os = "macos")]
+            tidal::library::tidal_disconnect,
+            #[cfg(target_os = "macos")]
+            tidal::library::tidal_status,
             alarms::alarm_job,
             calendar::calendar_sources,
             calendar::calendar_feed,
