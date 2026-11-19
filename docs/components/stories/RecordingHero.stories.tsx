@@ -117,14 +117,16 @@ export const HeaderAndActions: StoryObj = {
     expect(relations).toHaveAttribute("href", "#/relations?ref=recording%3Aexample");
     expect(relations.querySelector("svg")).not.toBeNull();
     expect(album.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      h1.getBoundingClientRect().bottom + 4,
+      h1.getBoundingClientRect().bottom + 12,
     );
     expect(album.getBoundingClientRect().left).toBeCloseTo(h1.getBoundingClientRect().left, 0);
-    if (album.parentElement!.getBoundingClientRect().width >= 400)
-      expect(album.getBoundingClientRect().top).toBeCloseTo(
-        relations.getBoundingClientRect().top,
-        0,
-      );
+    expect(relations.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      album.getBoundingClientRect().bottom + 4,
+    );
+    expect(relations.getBoundingClientRect().left).toBeCloseTo(
+      album.getBoundingClientRect().left,
+      0,
+    );
     expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
     await userEvent.click(
       canvas.getByRole("button", { name: `Ajouter ${title} à À écouter plus tard` }),

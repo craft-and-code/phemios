@@ -1,5 +1,7 @@
-.recording-hero-actions {
-  flex-wrap: wrap;
+.music-entity-actions.recording-hero-actions {
+  margin-block-start: var(--control-gap);
+  flex-direction: column;
+  align-items: flex-start;
 }
 .recording-hero-actions > a:hover {
   text-decoration: none;

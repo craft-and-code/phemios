@@ -144,10 +144,6 @@ figure.contributor-portrait {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-.music-entity-actions > a:not(.relations-entry) + .relations-entry {
-  margin-inline-start: auto;
-  text-align: end;
-}
 
 .music-entity-isrc {
   margin-block-end: 4px;
