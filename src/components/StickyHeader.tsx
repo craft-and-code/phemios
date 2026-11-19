@@ -3,6 +3,7 @@ import { onMount, onCleanup, Show, type ParentProps } from "solid-js";
 export function StickyHeader(
   props: ParentProps<{
     shell?: boolean;
+    measurePageHeader?: boolean;
     class?: string;
     separator?: boolean;
     visible?: boolean | undefined;
@@ -10,14 +11,15 @@ export function StickyHeader(
 ) {
   let header!: HTMLElement;
   onMount(() => {
-    if (!props.shell) return;
-    const main = header.closest("main");
+    if (!props.shell && !props.measurePageHeader) return;
+    const main = props.shell ? header.closest("main") : null;
+    const target = props.shell ? main : header.parentElement;
+    if (!target) return;
+    const property = props.shell ? "--catalog-header-height" : "--page-header-height";
     const measure = () => {
-      main?.style.setProperty(
-        "--catalog-header-height",
-        `${header.getBoundingClientRect().height}px`,
-      );
-      main?.style.setProperty("--content-height", `${main.getBoundingClientRect().height}px`);
+      target.style.setProperty(property, `${header.getBoundingClientRect().height}px`);
+      if (main)
+        main.style.setProperty("--content-height", `${main.getBoundingClientRect().height}px`);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(header);
@@ -25,7 +27,7 @@ export function StickyHeader(
     measure();
     onCleanup(() => {
       observer.disconnect();
-      main?.style.removeProperty("--catalog-header-height");
+      target.style.removeProperty(property);
       main?.style.removeProperty("--content-height");
     });
   });

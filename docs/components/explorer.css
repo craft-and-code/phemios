@@ -21,7 +21,7 @@ body {
   border-radius: 10px;
   background: var(--background);
 }
-.component-frame:has(.recording-identity-host) {
+.component-frame:has(.analysis-page, .recording-identity-host) {
   max-width: 1290px;
 }
 .recording-identity-host {

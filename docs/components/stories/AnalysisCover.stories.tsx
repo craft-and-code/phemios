@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, within } from "storybook/test";
+import { For } from "solid-js";
+import { AnalysisTableScroll } from "../../../src/components/AnalysisTableScroll";
+import { StickyHeader } from "../../../src/components/StickyHeader";
 import { AnalysisCover } from "../../../src/components/AnalysisCover";
 
 const image =
@@ -62,5 +65,77 @@ export const Placeholder: Story = {
     await expect(getComputedStyle(square, "::after").display).toBe("none");
     await expect(loaded.firstElementChild?.getBoundingClientRect().width).toBe(rect.width);
     canvasElement.dataset.analysisCoverChecked = "passed";
+  },
+};
+
+export const ScrollingHeaders: Story = {
+  render: () => (
+    <main style={{ height: "420px", overflow: "auto", "--content-height": "420px" }}>
+      <section class="analysis-page">
+        <StickyHeader measurePageHeader>
+          <p>Résultats enregistrés</p>
+        </StickyHeader>
+        <h2>Votre collection</h2>
+        <AnalysisTableScroll>
+          <table class="analysis-table">
+            <thead>
+              <tr>
+                <th scope="col">Album</th>
+                <For
+                  each={[
+                    "Présentes",
+                    "Manquantes",
+                    "Périmées",
+                    "Échecs",
+                    "Spectres",
+                    "MD5 / CRC",
+                    "Actions",
+                  ]}
+                >
+                  {(label) => <th scope="col">{label}</th>}
+                </For>
+              </tr>
+            </thead>
+            <tbody>
+              <For each={Array.from({ length: 30 }, (_, i) => i + 1)}>
+                {(i) => (
+                  <tr class="coverage-row">
+                    <td>Album {i}</td>
+                    <For each={[i, 0, 0, 0, i, "✓", "—"]}>{(value) => <td>{value}</td>}</For>
+                  </tr>
+                )}
+              </For>
+            </tbody>
+          </table>
+        </AnalysisTableScroll>
+      </section>
+    </main>
+  ),
+  play: async ({ canvasElement }) => {
+    const main = canvasElement.querySelector("main")!;
+    const wrap = within(main).getByRole("region", { name: "Tableau des analyses" });
+    expect(wrap.tabIndex).toBe(0);
+    const heading = wrap.querySelector("th")!;
+    const toolbar = main.querySelector("header")!;
+    const narrow = main.clientWidth < 940;
+    expect(wrap.scrollHeight > wrap.clientHeight).toBe(narrow);
+    if (narrow) {
+      wrap.scrollTop = 310;
+      wrap.scrollLeft = 110;
+      expect(wrap.scrollTop).toBeGreaterThan(0);
+      expect(heading.getBoundingClientRect().top).toBeCloseTo(wrap.getBoundingClientRect().top, 0);
+    } else {
+      main.scrollTop = 310;
+      expect(main.scrollTop).toBeGreaterThan(0);
+      expect(heading.getBoundingClientRect().top).toBeCloseTo(
+        toolbar.getBoundingClientRect().bottom,
+        0,
+      );
+    }
+    expect(heading.getBoundingClientRect().left).toBeCloseTo(
+      wrap.querySelector("td")!.getBoundingClientRect().left,
+      0,
+    );
+    canvasElement.dataset.analysisHeaderChecked = "passed";
   },
 };

@@ -1,10 +1,21 @@
+.analysis-page {
+  container-type: inline-size;
+}
 .analysis-table-wrap {
-  overflow-x: auto;
+  overflow: auto;
+  max-block-size: max(
+    10rem,
+    calc(
+      var(--content-height, 100dvh) - var(--catalog-header-height, 0px) -
+        var(--page-header-height, 0px) - 4rem
+    )
+  );
   margin-top: 24px;
 }
 .analysis-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   table-layout: fixed;
   min-width: 940px;
 }
@@ -16,8 +27,22 @@
   white-space: nowrap;
 }
 .analysis-table th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--background);
   font-size: 12px;
   color: var(--muted);
+}
+/* When the columns fit, the shell remains the table's only scrollport. */
+@container (min-width: 940px) {
+  .analysis-table-wrap {
+    overflow: visible;
+    max-block-size: none;
+  }
+  .analysis-table th {
+    inset-block-start: calc(var(--catalog-header-height, 0px) + var(--page-header-height, 0px));
+  }
 }
 .analysis-table td:first-child {
   overflow: hidden;

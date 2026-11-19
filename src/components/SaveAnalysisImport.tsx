@@ -11,6 +11,7 @@ import { Feedback } from "./Feedback";
 /** Keep the selected report bound to the destination shown when the picker opened. */
 export function SaveAnalysisImport(props: {
   source: SourceId;
+  label?: string;
   owner: AccountSession;
   current: () => boolean;
   archiveFor?: string;
@@ -50,7 +51,7 @@ export function SaveAnalysisImport(props: {
     <Show when={isNative() && owner.account.role === "admin"}>
       <AnalysisImportView
         select={importAnalysis}
-        label={t("Importer un rapport JSON")}
+        label={props.label ?? t("Importer un rapport JSON")}
         disabled={!!props.disabled || !!unavailable()}
         title={
           presence.current()?.reportPresent

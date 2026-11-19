@@ -21,6 +21,7 @@ import { EmptyState } from "../components/EmptyState";
 import { JobControls } from "../components/JobControls";
 import { AnalysisDownload } from "../components/AnalysisDownload";
 import { Icon } from "../components/Icon";
+import { AnalysisTableScroll } from "../components/AnalysisTableScroll";
 import { AnalysisCover } from "../components/AnalysisCover";
 import { CatalogueArtwork } from "../components/CatalogueArtwork";
 import { CoverPlay } from "../components/CoverPlay";
@@ -65,7 +66,7 @@ export function AnalysisPage(props: { query: string }) {
   });
   return (
     <section class="page result-page analysis-page">
-      <StickyHeader>
+      <StickyHeader measurePageHeader>
         <div class="page-heading">
           <span>
             {t(
@@ -76,6 +77,7 @@ export function AnalysisPage(props: { query: string }) {
           </span>
           <div class="analysis-page-actions">
             <AnalysisImport
+              label={t("Voir une analyse FlacCompagnon")}
               onImport={(files) => {
                 read.cancel();
                 setImported(files);
@@ -86,6 +88,7 @@ export function AnalysisPage(props: { query: string }) {
             <Show when={!imported() && catalogue()} keyed>
               {(scope) => (
                 <SaveAnalysisImport
+                  label={t("Importer une analyse de FlacCompagnon")}
                   owner={scope.session}
                   source={scope.source}
                   current={() => catalogue() === scope}
@@ -178,7 +181,7 @@ export function AnalysisPage(props: { query: string }) {
                       <EmptyState icon="wave">{t("Aucun album dans cette sélection.")}</EmptyState>
                     }
                   >
-                    <div class="analysis-table-wrap">
+                    <AnalysisTableScroll>
                       <table class="analysis-table">
                         <thead>
                           <tr>
@@ -197,6 +200,7 @@ export function AnalysisPage(props: { query: string }) {
                             >
                               {([column, label]) => (
                                 <th
+                                  scope="col"
                                   aria-sort={
                                     sort().column === column
                                       ? sort().direction === "asc"
@@ -226,7 +230,7 @@ export function AnalysisPage(props: { query: string }) {
                                 </th>
                               )}
                             </For>
-                            <th>{t("Actions")}</th>
+                            <th scope="col">{t("Actions")}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -333,7 +337,7 @@ export function AnalysisPage(props: { query: string }) {
                           </For>
                         </tbody>
                       </table>
-                    </div>
+                    </AnalysisTableScroll>
                   </Show>
                   <Show when={value().total > 50}>
                     <Pagination
