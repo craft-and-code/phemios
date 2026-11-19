@@ -8,6 +8,8 @@ This development-only Storybook mounts the actual SolidJS presentation component
 
 `Media/PlaybackVisualControls/CoverDetails` verifies disabled lyrics/frequency overlays in Cover/detail and DSP presentations, unchanged control geometry, and restoration of the retained lyric visibility and terminal-band style when returning to a visual scene. Browser acceptance includes a narrow host. The same scenario and `DspDisabled` verify neutral computed colours for unavailable retained selections, with the accent restored on enabled selection.
 
+The **Library/Identification** scenario exercises the recognition button at the start of the top bar, microphone cancellation and the local album and Apple Music result links with a fictional identification.
+
 ## Run and build
 
 From the repository root, run `npm run components:dev`, then open `http://127.0.0.1:6006`. The listener is loopback-only, opens no browser automatically and refuses an occupied port. Storybook telemetry and version checks are disabled. Stop it with Ctrl+C.

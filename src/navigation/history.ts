@@ -292,7 +292,7 @@ export function createNavigation(
     const kind = current.kind;
     const origin = entry().origin;
     if (kind === "section") {
-      if (origin?.fromBiography) return origin;
+      if (origin?.fromBiography || current.section === "identify") return origin;
       return current.section === "relations" && current.relationReference
         ? (origin ?? { href: "#/relations", label: t("Relations") })
         : undefined;

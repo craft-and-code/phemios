@@ -1,0 +1,55 @@
+.recognition-page {
+  max-inline-size: 56rem;
+  margin-inline: auto;
+}
+
+.recognition-card,
+.recognition-result,
+.recognition-actions {
+  display: flex;
+  gap: 1rem;
+}
+.recognition-card {
+  flex-direction: column;
+}
+.recognition-listening {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.recognition-card :is(h2, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.recognition-result > div:last-child {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.recognition-artwork {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(4rem, 20vw, 8rem);
+  aspect-ratio: 1;
+  flex: none;
+  align-self: start;
+}
+.recognition-artwork img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.recognition-actions {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.recognition-actions > :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: start;
+}
+.recognition-actions svg {
+  flex: none;
+}

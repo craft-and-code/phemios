@@ -27,6 +27,10 @@ import { controlAudioShortcut, toggleAudioShortcut } from "./navigation/audio-sh
 import { shortcutForTarget } from "./navigation/shortcut-target";
 import { ConnectionNotice } from "./components/ConnectionNotice";
 import type { BiographyReturn } from "./library/biography-navigation";
+import { createRecognition } from "./navigation/recognition";
+import { songRecognitionEnabled } from "./library/track-recognition";
+import { RecognitionButton } from "./components/RecognitionButton";
+import { RecognitionPage } from "./views/RecognitionPage";
 import { CatalogSearch } from "./components/CatalogSearch";
 import { searchContext } from "./navigation/search-context";
 import { AlbumCount } from "./components/AlbumCount";
@@ -200,6 +204,22 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
       ),
     filterOwner,
   );
+  const recognitionSupported = () =>
+    runtime()?.capabilities?.includes("macos_shazam_v1") === true &&
+    library.parental.available() &&
+    !library.parental.status()?.policy.enabled;
+  const recognitionAvailable = () => songRecognitionEnabled && recognitionSupported();
+  const recognition = createRecognition({
+    available: recognitionAvailable,
+    visible: () => navigation.route().kind === "section" && navigation.section() === "identify",
+    scope: () => library.source() + library.parental.viewScope(),
+    owners: () =>
+      (["local", "server"] as const).flatMap((source) => {
+        const session = source === "local" ? library.localSession() : library.serverSession();
+        return session && library.parental.available(source) ? [{ source, session }] : [];
+      }),
+    navigate: navigation.navigate,
+  });
   const [collectionSettingsOpen, setCollectionSettingsOpen] = createSignal(false);
   const collectionsNeeded = createMemo(
     () =>
@@ -228,7 +248,8 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   });
   const [globalQuery, setGlobalQuery] = createSignal("");
   createEffect(on(filterOwner, () => setGlobalQuery(""), { defer: true }));
-  const [sidebar, setSidebar] = createSignal(true);
+  const [sidebarOpen, setSidebar] = createSignal(true);
+  const sidebar = () => recognitionSupported() || sidebarOpen();
   const scopedFilters = createScopedFilters(
     () => navigation.collectionMenu() ?? navigation.section(),
     yearDomain,
@@ -577,10 +598,11 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
         shortcuts.value(),
         event.target instanceof Element ? event.target : null,
       );
-      if (!action) return;
+      if (!action || (action === "identify" && !recognitionAvailable())) return;
       event.preventDefault();
       const player = library.player;
       if (action === "search") globalSearchField?.focus({ preventScroll: true });
+      else if (action === "identify") void recognition.start();
       else if (action === "advanced") navigation.navigate("#/advanced-search");
       else if (action === "settings") navigation.navigate("#/settings");
       else if (action === "playback") navigation.navigate("#/playback");
@@ -663,14 +685,25 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
       }}
     >
       <header class="topbar">
-        <button
-          class="icon-button"
-          aria-label={sidebar() ? t("Masquer la navigation") : t("Afficher la navigation")}
-          aria-expanded={sidebar()}
-          onClick={() => setSidebar(!sidebar())}
+        <Show
+          when={recognitionSupported()}
+          fallback={
+            <button
+              class="icon-button"
+              aria-label={sidebar() ? t("Masquer la navigation") : t("Afficher la navigation")}
+              aria-expanded={sidebar()}
+              onClick={() => setSidebar(!sidebar())}
+            >
+              <Icon name="menu" />
+            </button>
+          }
         >
-          <Icon name="menu" />
-        </button>
+          <RecognitionButton
+            disabled={!recognitionAvailable()}
+            symbol={runtime()?.shazamSymbol}
+            onStart={() => void recognition.start()}
+          />
+        </Show>
         <a class="wordmark" href="#/home" aria-label={t("Accueil")}>
           <BrandWordmark />
         </a>
@@ -981,6 +1014,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
               "cd",
               "settings",
               "relations",
+              "identify",
               "players",
               "support",
             ].includes(section()) &&
@@ -1032,7 +1066,19 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                 <Show when={route.kind === "section" && section() === "labels"}>
                   <LabelsPage query={filters().query} />
                 </Show>
-                <Show when={route.kind === "section" && section() !== "labels"}>
+                <Show when={route.kind === "section" && section() === "identify"}>
+                  <RecognitionPage
+                    available={recognitionAvailable()}
+                    state={recognition.state()}
+                    onStart={() => void recognition.start()}
+                    onCancel={recognition.stop}
+                  />
+                </Show>
+                <Show
+                  when={
+                    route.kind === "section" && section() !== "labels" && section() !== "identify"
+                  }
+                >
                   <Show
                     when={[
                       "artists",

@@ -1,3 +1,4 @@
+import type { RecognitionReply } from "../library/track-recognition";
 import type { RadioTrack } from "../radio/now-playing";
 import { webEnabled } from "../web/runtime";
 import { aedeAvailability } from "../library/aede-availability";
@@ -18,6 +19,7 @@ export interface RuntimeInfo {
   version: string;
   native: boolean;
   capabilities?: readonly string[];
+  shazamSymbol?: string;
   supportAvailable?: boolean;
   osAlarms?: { supported: boolean; wakeId: string | null; wakeSource?: SourceId | null };
   embedded?: { aede: string; flaccompagnon: string };
@@ -528,6 +530,16 @@ export const readEncyclopediaTitle = (language: import("../i18n").Language, titl
 export const openAirPlaySettings = (pane: "sound" | "displays") =>
   nativeCall<void>("airplay_settings", { pane });
 /** Explicit source-link activation uses a bounded HTTPS-only native browser handoff. */
+/** A one-shot native capture reports its terminal outcome separately from command admission. */
+export function startRecognition(requestId: number): Promise<RecognitionReply> {
+  return new Promise((resolve, reject) => {
+    const result = new Channel<RecognitionReply>(resolve);
+    void nativeCall("recognition_start", { requestId, result }).catch(reject);
+  });
+}
+export const cancelRecognition = (requestId: number) =>
+  nativeCall<void>("recognition_cancel", { requestId });
+
 export const openExternalLink = (url: string) => nativeCall<void>("external_open", { url });
 
 /** Follow a verified interlanguage link rather than searching by the displayed article title. */

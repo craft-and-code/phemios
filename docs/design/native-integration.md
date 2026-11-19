@@ -529,3 +529,18 @@ Playback groups Chromecast and supported Apple AirPlay controls on the right of 
 The Chromecast button filters the existing Aède network-player selector to Google Cast receivers. Discovery is explicit and runs on the selected engine’s network. A named administrator chooses the engine’s LAN IPv4 address, selects a receiver, inspects and confirms its certificate, then sends a queue of 1–64 catalogue tracks from that library. Original files go directly to the Default Media Receiver. File support and volume belong to the receiver. Phémios’ local DSP and visualizer do not process that stream. Remote Stop and status remain tied to the same login and receiver when the dialog is reopened. The generic selector in audio settings continues to support the other protocols.
 
 To show the actual Playback view with sound, use Phémios Web in desktop Chrome, choose **Present the Playback view**, then cast the tab from Chrome’s menu. A native desktop window can be shown by casting its display from Chrome; system audio capture varies by OS. These are separate playback paths: keep playback local while sharing the tab. Starting a network queue hands the audio to the receiver. No Google account, Cast application ID or third-party SDK is used by Phémios. Receiver interoperability and actual sound and picture still require hardware acceptance.
+
+## Identification d’un morceau sur macOS
+
+The toolbar action and shortcut are temporarily disabled pending validation in a signed build.
+
+Le symbole Shazam fourni par macOS, à la place du bouton de navigation en haut à gauche, et le raccourci modifiable **⌘⇧M** ouvrent la vue Identifier un morceau et démarrent ShazamKit sous macOS 12 ou une version ultérieure. La vue affiche le résultat, le conserve en mémoire pour le retour depuis l’album et arrête l’identification en quittant la vue ou en cliquant sur Annuler. La capture est indépendante de la lecture et limitée à 20 secondes après l’accès au micro. ShazamKit compare une signature acoustique. Phémios ne conserve pas le son du micro.
+
+Seules les métadonnées du résultat servent à demander à Aède une édition dans les bibliothèques connectées. La recherche utilise l’ISRC des enregistrements connus, puis le titre et l’artiste exacts. Phémios ouvre l’album quand la recherche aboutit à une seule correspondance et propose les éditions trouvées quand elle en retourne plusieurs. Le lien Apple Music est proposé lorsqu’il est fourni par ShazamKit.
+
+### Activer le catalogue Shazam
+
+1. Dans [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list), sélectionner l’App ID explicite **fr.craftandcode.phemios**, ou l’enregistrer dans l’équipe Apple Developer qui signera Phémios.
+2. Dans **App Services**, cocher **ShazamKit**, puis enregistrer. Régénérer les profils de provisionnement qui utilisaient cet identifiant si la distribution en utilise. [Instructions Apple](https://developer.apple.com/help/account/services/shazamkit/)
+3. Pour le prochain paquet de test, utiliser un certificat de cette équipe au lieu de la signature ad hoc actuelle. Tauri accepte **Apple Development** pour un test local et **Developer ID Application** pour une distribution macOS hors App Store, via la configuration de signature ou **APPLE_SIGNING_IDENTITY**. L’autorisation d’entrée audio macOS est déjà déclarée. L’intégration Apple native ne demande pas de clé API ShazamKit à saisir dans Phémios. [Signature macOS avec Tauri](https://v2.tauri.app/distribute/sign/macos/)
+4. Au premier essai, autoriser le microphone quand macOS le demande. En cas de refus, ouvrir **Réglages Système → Confidentialité et sécurité → Microphone**. Tester un morceau joué par une source externe, puis les cas sans correspondance, Annuler et Retour.

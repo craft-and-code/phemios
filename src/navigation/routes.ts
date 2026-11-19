@@ -7,6 +7,7 @@ import { t } from "../i18n";
 import { podcastUrl } from "../podcasts/feed";
 export type Section =
   | "search"
+  | "identify"
   | "home"
   | "cd"
   | "concerts"
@@ -188,6 +189,7 @@ export function parseRoute(hash: string): Route {
       : { kind: "not-found" };
   }
   if (path === "playback") return { kind: "section", section: "playback" };
+  if (path === "identify") return { kind: "section", section: "identify" };
   if (path === "advanced-search") return { kind: "section", section: "advanced-search" };
   if (path === "settings/aede") return { kind: "section", section: "settings", tab: "aede" };
   if (path === "settings/services")
@@ -275,6 +277,7 @@ export function navigationLabel(
 ): string {
   if (route.kind === "section") {
     if (route.section === "search") return t("Recherche");
+    if (route.section === "identify") return t("Identifier un morceau");
     if (route.section === "home") return t("Accueil");
     if (route.section === "playback") return t("Lecture");
     if (route.section === "advanced-search") return t("Recherche avancée");

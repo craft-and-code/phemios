@@ -28,3 +28,11 @@ it("refuses conflicting/corrupt preferences instead of silently resetting saved 
   expect(() => parseShortcuts("broken")).toThrow();
   expect(parseShortcuts(JSON.stringify({ ...defaultShortcuts, mute: "" })).mute).toBe("");
 });
+
+it("adds recognition without replacing existing keyboard bindings", () => {
+  const { identify: _, ...legacy } = defaultShortcuts;
+  expect(parseShortcuts(JSON.stringify(legacy)).identify).toBe("Mod+Shift+KeyM");
+  const customized = parseShortcuts(JSON.stringify({ ...legacy, mute: "Mod+Shift+KeyM" }));
+  expect(customized.mute).toBe("Mod+Shift+KeyM");
+  expect(customized.identify).toBe("");
+});

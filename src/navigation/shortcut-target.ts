@@ -8,7 +8,7 @@ export function shortcutForTarget(
 ) {
   if (event.isComposing) return;
   const action = shortcutAction(event, bindings, false);
-  if (action === "search" && (event.metaKey || event.ctrlKey))
+  if ((action === "search" || action === "identify") && (event.metaKey || event.ctrlKey))
     return target?.closest("dialog[open]") ? undefined : action;
   return action && !shortcutTargetIsEditing(event, target) ? action : undefined;
 }

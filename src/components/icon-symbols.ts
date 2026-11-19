@@ -94,6 +94,7 @@ import Repeat from "lucide-solid/icons/repeat";
 import Repeat1 from "lucide-solid/icons/repeat-1";
 import Scan from "lucide-solid/icons/scan";
 import Search from "lucide-solid/icons/search";
+import ScanSearch from "lucide-solid/icons/scan-search";
 import Settings from "lucide-solid/icons/settings";
 import ShieldCheck from "lucide-solid/icons/shield-check";
 import Shuffle from "lucide-solid/icons/shuffle";
@@ -181,6 +182,7 @@ const symbols = new Map<string, LucideIcon>(
     "chevron-down": ChevronDown,
     check: Check,
     podcast: MicSignal,
+    recognition: ScanSearch,
     gear: Settings,
     sparkles: Sparkles,
     snowflake: Snowflake,

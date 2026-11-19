@@ -8,6 +8,7 @@ export const defaultShortcuts = {
   mute: "KeyM",
   search: "Mod+KeyF",
   advanced: "Mod+Shift+KeyF",
+  identify: "Mod+Shift+KeyM",
   playback: "Mod+KeyL",
   settings: "Mod+Comma",
   queue: "KeyQ",
@@ -32,11 +33,12 @@ export function parseShortcuts(raw: string | null): Shortcuts {
     !value ||
     typeof value !== "object" ||
     Array.isArray(value) ||
-    Object.keys(value).length !== Object.keys(defaultShortcuts).length
+    Object.keys(value).some((action) => !Object.hasOwn(defaultShortcuts, action))
   )
     throw new Error(t("Raccourcis invalides."));
   const used = new Set<string>();
   for (const action of Object.keys(defaultShortcuts) as ShortcutAction[]) {
+    if (action === "identify" && !Object.hasOwn(value, action)) continue;
     const binding = value[action];
     if (
       typeof binding !== "string" ||
@@ -47,7 +49,12 @@ export function parseShortcuts(raw: string | null): Shortcuts {
       throw new Error(t("Ce raccourci est invalide ou déjà utilisé."));
     if (binding) used.add(binding);
   }
-  return { ...value };
+  // Keep saved bindings from before song recognition, including any existing use of its key.
+  return {
+    ...value,
+    identify:
+      value.identify ?? (used.has(defaultShortcuts.identify) ? "" : defaultShortcuts.identify),
+  };
 }
 export function shortcutAction(
   event: KeyEvent,

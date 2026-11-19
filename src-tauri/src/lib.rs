@@ -37,6 +37,8 @@ mod playback_close;
 mod playback_routing;
 mod podcast;
 mod radio;
+#[cfg(target_os = "macos")]
+mod recognition;
 mod server_profile;
 mod sessions;
 mod share_card;
@@ -144,6 +146,10 @@ pub fn run() -> Result<(), tauri::Error> {
             media_keys::media_keys_listen,
             #[cfg(target_os = "macos")]
             media_keys::media_keys_update,
+            #[cfg(target_os = "macos")]
+            recognition::recognition_start,
+            #[cfg(target_os = "macos")]
+            recognition::recognition_cancel,
             commands::runtime_info,
             alarms::alarm_job,
             calendar::calendar_sources,

@@ -21,6 +21,20 @@
 .wordmark span {
   color: var(--accent);
 }
+.recognition-trigger {
+  flex: none;
+}
+
+.recognition-trigger .recognition-symbol {
+  inline-size: 18px;
+  block-size: 18px;
+  flex: none;
+  background-color: currentColor;
+  mask-image: var(--recognition-symbol);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
 .search {
   display: flex;
   align-items: center;

@@ -10,11 +10,18 @@ pub(crate) struct RuntimeInfo {
     os_alarms: serde_json::Value,
     embedded: serde_json::Value,
     support_available: bool,
-    capabilities: &'static [&'static str],
+    capabilities: Vec<&'static str>,
+    #[cfg(target_os = "macos")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    shazam_symbol: Option<String>,
 }
 
 #[tauri::command]
 pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
+    #[cfg(target_os = "macos")]
+    let recognition = crate::recognition::available().then_some("macos_shazam_v1");
+    #[cfg(not(target_os = "macos"))]
+    let recognition = None;
     Ok(RuntimeInfo {
         bridge_version: phemios_core::BRIDGE_VERSION,
         name: "Phémios",
@@ -22,7 +29,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
         native: true,
         os_alarms: serde_json::json!({"supported":phemios_core::os_alarms::supported(),"wakeId":phemios_core::os_alarms::wake_id(std::env::args_os()),"wakeSource":phemios_core::os_alarms::wake_source(std::env::args_os())}),
         support_available: phemios_core::support::available(),
-        capabilities: &[
+        capabilities: [
             #[cfg(target_os = "macos")]
             "media_keys_v1",
             #[cfg(target_os = "macos")]
@@ -57,7 +64,12 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "local_exclusion_picker",
             "library_folder_actions",
             "library_folder_download",
-        ],
+        ]
+        .into_iter()
+        .chain(recognition)
+        .collect(),
+        #[cfg(target_os = "macos")]
+        shazam_symbol: crate::recognition::symbol(),
         embedded: serde_json::from_str(include_str!("../binaries/versions.json"))
             .map_err(|_| "Embedded version metadata is invalid".to_string())?,
     })

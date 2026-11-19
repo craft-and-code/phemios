@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>NSMicrophoneUsageDescription</key>
-<string>Record an explicitly requested room response to preview speaker correction.</string>
+<string>Use the microphone when you ask Phémios to identify a song or measure your room for speaker correction.</string>
 <key>NSLocationUsageDescription</key>
 <string>Use your location for the weather widget only when you choose My location.</string>
 <key>NSLocationWhenInUseUsageDescription</key>

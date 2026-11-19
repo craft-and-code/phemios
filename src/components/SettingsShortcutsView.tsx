@@ -5,6 +5,7 @@ import { Feedback } from "./Feedback";
 import { Icon } from "./Icon";
 /** Keyboard capture and labels are independent of account preference storage. */
 export function SettingsShortcutsView(props: {
+  recognitionAvailable?: boolean;
   value: Shortcuts;
   error: string;
   onUpdate: (action: ShortcutAction, binding: string) => void;
@@ -19,6 +20,7 @@ export function SettingsShortcutsView(props: {
     mute: "Couper / rétablir le son",
     search: "Recherche",
     advanced: "Recherche avancée",
+    identify: "Identifier un morceau",
     playback: "Vue Lecture",
     settings: "Paramètres",
     queue: "Afficher ou masquer la liste de lecture",
@@ -46,7 +48,11 @@ export function SettingsShortcutsView(props: {
         )}
       </p>
       <div class="shortcut-rows">
-        <For each={Object.keys(labels) as ShortcutAction[]}>
+        <For
+          each={(Object.keys(labels) as ShortcutAction[]).filter(
+            (action) => action !== "identify" || props.recognitionAvailable,
+          )}
+        >
           {(action) => (
             <div class="shortcut-row">
               <label for={`${prefix}-${action}`}>{t(labels[action])}</label>
