@@ -1,3 +1,6 @@
+import { PlaybackRadio } from "../../../src/components/PlaybackRadio";
+import { HistoryNowPlaying } from "../../../src/components/HistoryNowPlaying";
+import { HistoryExternalRow } from "../../../src/components/HistoryExternalRow";
 import { RadioEditorial } from "../../../src/components/RadioEditorial";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within, waitFor } from "storybook/test";
@@ -451,5 +454,96 @@ export const PersonalNotesNarrow: Story = {
     expect(notes.queryByText(/Retrouver la session acoustique/)).toBeNull();
     expect(canvas.queryByRole("textbox")).toBeNull();
     canvasElement.dataset.radioNotesChecked = "passed";
+  },
+};
+
+export const Listening: Story = {
+  render: () => {
+    const [onAir, setOnAir] = createSignal("");
+    const [replays, setReplays] = createSignal(0);
+    return (
+      <>
+        <button onClick={() => setOnAir(onAir() ? "" : "Passage")}>Programme</button>
+        <button onClick={() => setOnAir("Sans pochette")}>Sans pochette</button>
+        <div class="playback-main" style={{ height: "min(72vh, 620px)" }}>
+          <div class="playback-stage">
+            <PlaybackRadio
+              station={{
+                uuid: "fixture",
+                name: "Radio Exemple",
+                country: "France",
+                tags: "rock",
+                codec: "AAC",
+                bitrate: 128,
+              }}
+              track={onAir() ? { title: "Exemple - " + onAir(), source: "icy" } : undefined}
+              loadLogo={() => stationLogoBytes()}
+              lookup={async (_artist, title) =>
+                title === "Passage"
+                  ? {
+                      url: "https://music.apple.com/fr/album/example/1",
+                      artwork:
+                        "data:image/svg+xml," +
+                        encodeURIComponent(
+                          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><rect width="240" height="240" fill="#17354a"/><circle cx="158" cy="91" r="50" fill="#dcba86"/><path fill="#477479" d="M0 175L106 80L160 140L190 119L240 160V240H0Z"/><text x="14" y="218" fill="white" font-family="sans-serif" font-size="25">PASSAGE</text></svg>',
+                        ),
+                    }
+                  : null
+              }
+            />
+          </div>
+        </div>
+        <HistoryNowPlaying
+          item={{ title: "Radio Exemple" }}
+          kind="radio"
+          context={onAir() ? "Exemple — " + onAir() : undefined}
+          paused={false}
+          disabled={false}
+          onResume={() => {}}
+        />
+        <ul class="personal-list">
+          <HistoryExternalRow
+            kind="radio"
+            name="Radio Exemple"
+            onPlay={() => setReplays(replays() + 1)}
+            at={1700000000}
+            duration={4000}
+            items={["Exemple — Passage"]}
+          />
+        </ul>
+        <output aria-label="Station relancée">{replays()}</output>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole("heading", { name: "Radio Exemple" });
+    expect(c.getByText("Radio en direct").innerText).toBe("RADIO EN DIRECT");
+    const station = within(canvasElement.querySelector(".history-external-row")!);
+    await userEvent.click(station.getByRole("button", { name: "Radio Exemple" }));
+    expect(c.getByLabelText("Station relancée")).toHaveTextContent("1");
+    const details = canvasElement.querySelector("details")!;
+    expect(details.open).toBe(false);
+    await userEvent.click(c.getByText("Titres diffusés"));
+    expect(details.open).toBe(true);
+    await userEvent.click(c.getByRole("button", { name: "Programme" }));
+    await c.findByRole("heading", { name: "Passage" });
+    const current = within(canvasElement.querySelector(".history-current")!);
+    expect(current.getByText("Écoute en cours")).toBeVisible();
+    expect(current.getByText("Exemple — Passage")).toBeVisible();
+    await c.findByRole("link", { name: "Voir ce titre sur l’iTunes Store" });
+    await userEvent.click(c.getByRole("button", { name: "Sans pochette" }));
+    await c.findByRole("heading", { name: "Sans pochette" });
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector<HTMLImageElement>(".external-programme-art .station-logo img")
+          ?.naturalWidth,
+      ).toBe(40),
+    );
+    expect(c.queryByRole("link", { name: "Voir ce titre sur l’iTunes Store" })).toBeNull();
+    await userEvent.click(c.getByRole("button", { name: "Programme" }));
+    await c.findByRole("heading", { name: "Radio Exemple" });
+    expect(c.queryByRole("link", { name: "Voir ce titre sur l’iTunes Store" })).toBeNull();
+    canvasElement.dataset.radioProgramme = "passed";
   },
 };

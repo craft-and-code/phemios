@@ -355,6 +355,21 @@ function readRadioCapabilities() {
       throw error;
     }));
 }
+/** Artwork is requested only by the active radio presentation and never by the sound callback. */
+export async function radioStoreListing(
+  artist: string,
+  title: string,
+  album: string,
+  country: string,
+) {
+  if (!isNative() || !(await readRadioCapabilities()).includes("radio_store_listing")) return null;
+  return nativeCall<{ artwork: string; url: string } | null>("radio_store_listing", {
+    artist,
+    title,
+    album,
+    country,
+  });
+}
 export async function radioHeadlinesAvailable() {
   return isNative() && (await readRadioCapabilities()).includes("radio_headlines");
 }

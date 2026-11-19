@@ -2091,18 +2091,21 @@ export function createPlayback(
       });
     },
   });
+  function pauseForHandoff(current = () => true) {
+    return waitForPlaybackPause({
+      current,
+      busy,
+      status: () => state().status,
+      pause: () => action("pause"),
+      refresh: async () => {
+        clearTimeout(timer);
+        timer = undefined;
+        await refresh(generation);
+      },
+    });
+  }
   bindPlaybackClose({
-    pause: () =>
-      waitForPlaybackPause({
-        busy,
-        status: () => state().status,
-        pause: () => action("pause"),
-        refresh: async () => {
-          clearTimeout(timer);
-          timer = undefined;
-          await refresh(generation);
-        },
-      }),
+    pause: pauseForHandoff,
     save: async () => {
       resumePersistence.flush();
       await localCd?.beforeClose?.();
@@ -2110,6 +2113,7 @@ export function createPlayback(
     failure: (failure) => setError(message(failure)),
   });
   return {
+    pauseForHandoff,
     isCd,
     setDiscTarget,
     startDisc,

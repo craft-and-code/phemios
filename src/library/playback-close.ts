@@ -46,23 +46,25 @@ export function bindPlaybackClose(options: {
 
 /** Command admission is not a pause acknowledgement: wait for the actor's terminal clock. */
 export async function waitForPlaybackPause(options: {
+  current?: () => boolean;
   busy: () => boolean;
   status: () => string;
   pause: () => Promise<unknown>;
   refresh: () => Promise<void>;
 }) {
-  const deadline = Date.now() + 3000;
+  const deadline = performance.now() + 3000;
+  const current = options.current ?? (() => true);
   const active = () => ["playing", "connecting"].includes(options.status());
   const tick = async () => {
-    if (Date.now() >= deadline)
-      throw Error(t("La pause avant fermeture n’a pas pu être confirmée."));
+    if (performance.now() >= deadline)
+      throw Error(t("La mise en pause de la lecture n’a pas pu être confirmée."));
     await new Promise<void>((resolve) => setTimeout(resolve, 25));
   };
-  while (options.busy()) await tick();
-  if (!active()) return;
+  while (current() && options.busy()) await tick();
+  if (!current() || !active()) return;
   await options.pause();
-  while (active()) {
+  while (current() && active()) {
     await tick();
-    await options.refresh();
+    if (current()) await options.refresh();
   }
 }

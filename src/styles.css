@@ -532,6 +532,7 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
   gap: 4px;
   max-height: calc(100% - 24px);
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .scene-controls .icon-button {
   width: 36px;
@@ -1289,7 +1290,7 @@ a.phemios-button::after {
 .edition-switch[aria-checked="true"] span:last-child {
   color: var(--accent-text);
 }
-.player-options .playback-view-action {
+.player-options :is(.playback-view-action, .audio-settings-disabled) {
   border: 0;
   background: transparent;
 }
@@ -1949,6 +1950,36 @@ textarea,
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content max-content;
   gap: 16px;
+}
+.history-external-row details {
+  margin-block-start: 0.5rem;
+}
+.history-external-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.personal-list .history-external-row .history-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.history-external-name svg {
+  width: 20px;
+  height: 20px;
+}
+.personal-list .history-external-row details li:last-child {
+  border-block-end: 0;
+  padding-block-end: 0;
+}
+@media (max-width: 520px) {
+  .personal-list .history-row.history-external-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .history-row.history-external-row > .history-visit {
+    grid-column: 1;
+    text-align: start;
+  }
 }
 .history-music {
   display: grid;
@@ -2826,13 +2857,28 @@ main:has(> .tracks-page) {
   flex: 1;
   min-height: 0;
 }
-.playback-view-actions {
+.playback-top-controls {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  display: flex;
-  gap: 8px;
+  inset-block-start: 16px;
+  inset-inline: 0 16px;
   z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+  pointer-events: none;
+}
+.playback-receivers,
+.playback-view-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+  pointer-events: auto;
+}
+.playback-receivers:not(:has(> button)) {
+  display: none;
+}
+.playback-view-actions {
+  margin-inline-start: auto;
 }
 .playback-view-actions > button {
   position: relative;
@@ -2841,9 +2887,11 @@ main:has(> .tracks-page) {
   padding-right: 100px;
 }
 @container playback-main (max-width: 340px) {
-  .playback-view-actions {
+  .playback-top-controls {
     inset-inline-end: 0;
-    max-inline-size: 100%;
+  }
+  .playback-receivers,
+  .playback-view-actions {
     gap: var(--compact-control-gap);
   }
   .playback-main .playback-view-header {
@@ -2858,6 +2906,19 @@ main:has(> .tracks-page) {
   }
   .playback-view-header > div {
     flex: 1 1 80px;
+  }
+}
+@container playback-main (max-width: 204px) {
+  .playback-view-actions:has(.playback-receivers > button),
+  .playback-receivers {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .playback-top-controls:has(.playback-receivers > button) + .playback-stage {
+    --playback-stage-top: 104px;
+  }
+  .playback-stage > .playback-view-header {
+    padding-block-start: var(--playback-stage-top, 60px);
   }
 }
 .playback-page.is-immersive {

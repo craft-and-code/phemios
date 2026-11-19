@@ -37,6 +37,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "podcast_directory",
             "radio_now_playing",
             "radio_current_track",
+            "radio_store_listing",
             "radio_headlines",
             "radio_headlines_search",
             "global_search_v1",

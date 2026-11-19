@@ -174,6 +174,12 @@ export function createAccountPodcasts(
     /** Explicit restoration reload; stale reads/mutation replies cannot replace the new snapshot. */
     reload: () => setRevision((value) => value + 1),
     feeds: () => admitted()?.feeds ?? [],
+    /** Recent episode snapshots also include unsubscribed previews. */
+    positions: () => {
+      const saved = admitted()?.positions ?? [];
+      const live = scope()?.positions;
+      return live?.size ? [...saved, ...live.values()] : saved;
+    },
     has: (feed: string, id: string) =>
       admitted()?.episodes.some((row) => row.feed === feed && row.id === id) ?? false,
     error,

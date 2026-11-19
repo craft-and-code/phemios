@@ -3,6 +3,8 @@
 mod apple;
 #[path = "podcast_directory.rs"]
 mod directory;
+#[path = "radio_store_listing.rs"]
+mod song;
 use std::net::IpAddr;
 use std::time::Duration;
 use ureq::http::Uri;
@@ -80,6 +82,7 @@ impl Resolver for PublicResolver {
 pub struct FeedClient {
     agent: ureq::Agent,
     directory: directory::Cache,
+    song_cache: Option<(String, std::time::Instant, Option<serde_json::Value>)>,
 }
 impl Default for FeedClient {
     fn default() -> Self {
@@ -91,6 +94,7 @@ impl Default for FeedClient {
         Self {
             agent: ureq::Agent::with_parts(config, DefaultConnector::default(), PublicResolver),
             directory: directory::Cache::default(),
+            song_cache: None,
         }
     }
 }

@@ -62,7 +62,9 @@ import { createAccountPodcasts } from "../podcasts/account-store";
 import { createPodcastDirectory } from "../podcasts/directory";
 import { browserPodcastMedia, createPodcastPlayback } from "../podcasts/playback";
 import { browserRadioMedia, createRadioPlayback } from "../radio/playback";
-import { resolveRadio, browsePodcastDirectory } from "../platform/desktop";
+import { radioSongQuery } from "../radio/song-art";
+import { createRadioNowPlaying } from "../radio/now-playing";
+import { readRadioNowPlaying, resolveRadio, browsePodcastDirectory } from "../platform/desktop";
 import { createPlayback } from "./playback";
 import { connectionMonitor } from "./connection";
 import { createLibraryScan } from "./library-scan";
@@ -108,6 +110,7 @@ interface Library {
   /** Durable native history notice from the selected authority, including a confirmed Stop. */
   listeningCheckpoint: (source: SourceId) => string | undefined;
   radio: ReturnType<typeof createRadioPlayback>;
+  radioTrack: ReturnType<typeof createRadioNowPlaying>;
   podcast: ReturnType<typeof createPodcastPlayback>;
   podcastListened: ReturnType<typeof createAccountPodcasts>;
   podcastDirectory: ReturnType<typeof createPodcastDirectory>;
@@ -488,15 +491,11 @@ export function LibraryProvider(props: ParentProps) {
   });
   const radio = createRadioPlayback(
     resolveRadio,
-    async () => {
+    async (current) => {
       const selected = radio.station();
       if (selected) externalListening.beginRadio(selected);
       podcast.stop();
-      await prepareNetworkPlayback(
-        nativePlayer,
-        t("Arrêtez la lecture de la bibliothèque avant de lancer la radio."),
-        "pause",
-      );
+      await nativePlayer.pauseForHandoff(current);
     },
     browserRadioMedia,
     player.settledVolume,
@@ -509,6 +508,18 @@ export function LibraryProvider(props: ParentProps) {
     player.rememberVolume,
     player.unmutedVolume,
   );
+  const radioTrack = createRadioNowPlaying(
+    () =>
+      isNative() && radio.status() === "playing" && radio.station()
+        ? radio.station()!.uuid + ":" + radio.revision()
+        : undefined,
+    (visit) => readRadioNowPlaying(visit.split(":")[0]!),
+  );
+  createEffect(() => {
+    const song = radioSongQuery(radioTrack());
+    if (song && radio.station())
+      externalListening.broadcast(radio.station()!.uuid, song.artist + " — " + song.title);
+  });
   const podcastListened = createAccountPodcasts(session, source);
   const podcastDirectoryOwner = createMemo(() => ({
     session: session(),
@@ -517,17 +528,13 @@ export function LibraryProvider(props: ParentProps) {
   }));
   const podcastDirectory = createPodcastDirectory(podcastDirectoryOwner, browsePodcastDirectory);
   const podcast = createPodcastPlayback(
-    async () => {
+    async (current) => {
       mixed?.suspendMixedQueue();
       const feed = podcast.podcast(),
         selected = podcast.episode();
       if (feed && selected) externalListening.beginPodcast(feed, selected);
       radio.stop();
-      await prepareNetworkPlayback(
-        nativePlayer,
-        t("Arrêtez la lecture de la bibliothèque avant de lancer le podcast."),
-        "pause",
-      );
+      await nativePlayer.pauseForHandoff(current);
     },
     browserPodcastMedia,
     (feed, id) => {
@@ -1342,6 +1349,7 @@ export function LibraryProvider(props: ParentProps) {
     displayAwake,
     playbackMeter: createPlaybackMeterPreference(),
     radio,
+    radioTrack,
     podcast,
     podcastListened,
     podcastDirectory,

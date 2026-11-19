@@ -14,6 +14,10 @@ export function browserRadioMedia(
     source: MediaElementAudioSourceNode | undefined,
     output: GainNode | undefined,
     released = false,
+    graphAudible = false,
+    rampScheduled = false,
+    buffering = false,
+    fade: { start: number; duration: number; level: number } | undefined,
     plain = false,
     played = false,
     url = "",
@@ -25,9 +29,50 @@ export function browserRadioMedia(
   audio.preload = "none";
   function clearAudio() {
     audio.onplaying = audio.onwaiting = audio.onerror = audio.onpause = audio.onended = null;
+    audio.ontimeupdate = null;
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
+  }
+  // A station can redirect to native HLS: WebKit may play it while its analyser stays silent.
+  // Keep the element in control until this voice delivers real samples to Web Audio.
+  const probe = new Float32Array(256);
+  function applyGain() {
+    if (analyser && output && !graphAudible && context?.state === "running") {
+      analyser.getFloatTimeDomainData(probe);
+      graphAudible = probe.some((sample) => sample !== 0);
+    }
+    if (graphAudible && output) {
+      output.gain.value = level;
+      if (audio.muted || audio.volume !== 1) setMediaGain(audio, 1);
+    } else {
+      setMediaGain(audio, level);
+      // Some media elements ignore fractional gain. Keep the graph effective on those hosts.
+      if (output) output.gain.value = audio.volume === level ? 1 : level;
+    }
+  }
+  function playedMs() {
+    const ranges = audio.played;
+    let seconds = 0;
+    for (let i = 0; i < ranges.length; i++) seconds += ranges.end(i) - ranges.start(i);
+    return seconds * 1000;
+  }
+  function cancelRamp() {
+    if (rampScheduled) output?.gain.cancelScheduledValues(0);
+    rampScheduled = false;
+  }
+  function updateFade() {
+    if (!fade) return;
+    const remaining = Math.max(0, fade.duration - Math.max(0, playedMs() - fade.start));
+    level = (fade.level * remaining) / fade.duration;
+    if (rampScheduled) return;
+    applyGain();
+    if (graphAudible && output && context?.state === "running" && !buffering && remaining > 0) {
+      const now = context.currentTime;
+      output.gain.setValueAtTime(level, now);
+      output.gain.linearRampToValueAtTime(0, now + remaining / 1000);
+      rampScheduled = true;
+    }
   }
   function tap() {
     if (released || !played) return;
@@ -37,12 +82,11 @@ export function browserRadioMedia(
         analyser = context.createAnalyser();
         analyser.fftSize = 2048;
         output = context.createGain();
-        output.gain.value = level;
         source = context.createMediaElementSource(audio);
         source.connect(output);
         output.connect(context.destination);
         source.connect(analyser);
-        setMediaGain(audio, 1);
+        applyGain();
       } catch {
         // A refused optional graph must leave the original radio playback available.
         if (source && context) {
@@ -75,14 +119,21 @@ export function browserRadioMedia(
     }
   }
   function bind() {
+    audio.ontimeupdate = updateFade;
     audio.onplaying = () => {
       if (released) return;
       played = true;
+      buffering = false;
       tap();
+      updateFade();
       playing();
     };
     audio.onwaiting = () => {
-      if (!released) waiting();
+      if (released) return;
+      buffering = true;
+      cancelRamp();
+      updateFade();
+      waiting();
     };
     audio.onerror = () => {
       if (!released && (plain || played)) failure();
@@ -94,12 +145,7 @@ export function browserRadioMedia(
   bind();
   return {
     prepare,
-    playedMs() {
-      const ranges = audio.played;
-      let seconds = 0;
-      for (let i = 0; i < ranges.length; i++) seconds += ranges.end(i) - ranges.start(i);
-      return seconds * 1000;
-    },
+    playedMs,
     source(value, direct = false) {
       url = value;
       // Alarm URLs may redirect to HLS. Keep their gain on the audible system player.
@@ -111,10 +157,22 @@ export function browserRadioMedia(
       audio.crossOrigin = plain ? null : "anonymous";
       audio.src = value;
     },
+    fadeVolume(value, remainingMs) {
+      if (remainingMs > 0) {
+        fade ??= { start: playedMs(), duration: remainingMs, level: value };
+        updateFade();
+      } else {
+        fade = undefined;
+        cancelRamp();
+        level = 0;
+        applyGain();
+      }
+    },
     volume(value) {
+      fade = undefined;
+      cancelRamp();
       level = value;
-      if (source && output) output.gain.value = value;
-      else setMediaGain(audio, value);
+      applyGain();
     },
     async play() {
       if (released) return;

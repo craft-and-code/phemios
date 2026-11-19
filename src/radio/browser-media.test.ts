@@ -9,9 +9,19 @@ function fixture(fails = false) {
     getFloatTimeDomainData: vi.fn((target: Float32Array) => target.fill(0.3)),
   };
   const source = { connect: vi.fn(), disconnect: vi.fn() },
-    gain = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() };
+    gain = {
+      gain: {
+        value: 1,
+        setValueAtTime: vi.fn(),
+        linearRampToValueAtTime: vi.fn(),
+        cancelScheduledValues: vi.fn(),
+      },
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    };
   const context = {
     state: "running",
+    currentTime: 42,
     destination: {},
     resume: vi.fn(async () => {}),
     close: vi.fn(async () => {}),
@@ -164,3 +174,66 @@ it("keeps an alarm stream on direct media even when HLS is hidden behind its URL
   expect(f.audios[0]?.muted).toBe(false);
   media.release();
 });
+
+it("fades the audible media when a station plays outside its silent Web Audio graph", async () => {
+  const f = fixture();
+  f.analyser.getFloatTimeDomainData.mockImplementation((samples) => samples.fill(0));
+  const media = browserRadioMedia({
+    audio: f.factory,
+    context: () => f.context as unknown as AudioContext,
+  });
+  media.volume(0.8);
+  media.source("https://radio.example.org/listen");
+  await media.play();
+  for (const level of [0.8, 0.6, 0.4, 0.2, 0]) {
+    media.volume(level);
+    expect(f.audios[0]!.volume).toBeCloseTo(level);
+  }
+  expect(f.audios[0]!.muted).toBe(true);
+  media.release();
+});
+
+it.each(["progressive", "HLS", "redirect", "CORS retry"])(
+  "continues a %s sleep fade without a single UI timer tick",
+  async (route) => {
+    const f = fixture(route === "CORS retry");
+    if (route === "redirect")
+      f.analyser.getFloatTimeDomainData.mockImplementation((samples) => samples.fill(0));
+    const media = browserRadioMedia({
+      audio: f.factory,
+      context: () => f.context as unknown as AudioContext,
+    });
+    media.volume(0.8);
+    media.source(
+      route === "HLS" ? "https://radio.example/live.m3u8" : "https://radio.example/live",
+    );
+    await media.play();
+    const audio = f.audios.at(-1)!;
+    let played = 12;
+    Object.defineProperty(audio, "played", {
+      value: { length: 1, start: () => 0, end: () => played },
+    });
+    media.fadeVolume!(0.8, 10000);
+    if (route === "progressive") {
+      expect(f.gain.gain.linearRampToValueAtTime).toHaveBeenCalledExactlyOnceWith(0, 52);
+      played += 2;
+      audio.onwaiting?.(new Event("waiting"));
+      expect(f.gain.gain.cancelScheduledValues).toHaveBeenCalledOnce();
+      expect(f.gain.gain.value).toBeCloseTo(0.64);
+      f.context.currentTime += 4;
+      audio.onplaying?.(new Event("playing"));
+      expect(f.gain.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(0, 54);
+    } else {
+      for (const volume of [0.6, 0.4, 0.2, 0]) {
+        played += 2.5;
+        audio.ontimeupdate?.(new Event("timeupdate"));
+        expect(audio.volume).toBeCloseTo(volume);
+      }
+    }
+    media.volume(0.7);
+    audio.ontimeupdate?.(new Event("timeupdate"));
+    expect(route === "progressive" ? f.gain.gain.value : audio.volume).toBeCloseTo(0.7);
+    media.release();
+    expect(audio.ontimeupdate).toBeNull();
+  },
+);

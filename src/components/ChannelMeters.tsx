@@ -125,13 +125,9 @@ export function ChannelMeters(props: {
                   {tick === fullScaleRelative ? (
                     <span class="programme-meter-full-scale">0 dBFS</span>
                   ) : tick % 4 === 0 ? (
-                    bbc() ? (
-                      bbcUnits(tick)
-                    ) : tick === 0 ? (
-                      "Test"
-                    ) : (
-                      signed(tick)
-                    )
+                    <span class="programme-meter-tick-label">
+                      {bbc() ? bbcUnits(tick) : tick === 0 ? "Test" : signed(tick)}
+                    </span>
                   ) : (
                     ""
                   )}

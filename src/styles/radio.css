@@ -129,6 +129,17 @@
   overflow: clip;
   white-space: nowrap;
 }
+.radio-now-playing-viewport.is-draggable {
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.radio-now-playing:not(.radio-now-playing-static) > .radio-now-playing-viewport.is-draggable {
+  touch-action: pan-y pinch-zoom;
+}
+.radio-now-playing-viewport.is-dragging {
+  cursor: grabbing;
+}
 .radio-ticker-music {
   color: var(--accent);
 }
@@ -173,6 +184,11 @@
   .radio-now-playing-scroll {
     animation: radio-title-scroll var(--radio-title-duration) linear infinite;
   }
+  .radio-now-playing-viewport:is(.is-dragging, :focus-visible) .radio-now-playing-scroll {
+    animation-play-state: paused;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .radio-now-playing:hover .radio-now-playing-scroll {
     animation-play-state: paused;
   }
@@ -320,6 +336,53 @@
 }
 .radio-credit a {
   text-decoration: underline;
+}
+@media (max-width: 780px) {
+  .player-bar:is(.radio-player, .podcast-player) {
+    grid-template-columns: minmax(0, 1fr) minmax(110px, 170px) max-content;
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .player-bar:is(.radio-player, .podcast-player) .player-options {
+    gap: 4px;
+  }
+}
+@media (max-width: 520px) {
+  .player-bar:is(.radio-player, .podcast-player) {
+    grid-template:
+      "station options" 36px
+      "transport transport" 38px / minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    padding-block: 4px;
+  }
+  :is(.radio-player, .podcast-player) .now-playing {
+    grid-area: station;
+    gap: 8px;
+  }
+  :is(.radio-player, .podcast-player) .now-playing .idle-cover {
+    width: 32px;
+    height: 32px;
+    flex-basis: 32px;
+  }
+  :is(.radio-player, .podcast-player) .player-options {
+    grid-area: options;
+  }
+  .player-bar:is(.radio-player, .podcast-player) .transport {
+    grid-area: transport;
+    grid-template-rows: 38px;
+  }
+  .player-bar.podcast-player .transport {
+    display: flex;
+    gap: 12px;
+  }
+  .podcast-player .playback-progress {
+    flex: 1;
+    min-width: 0;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .player-bar:is(.radio-player, .podcast-player) .radio-live {
+    display: none;
+  }
 }
 .radio-player .radio-live {
   display: grid;

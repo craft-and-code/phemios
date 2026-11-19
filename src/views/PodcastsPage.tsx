@@ -117,10 +117,16 @@ export function PodcastsPage(props: { query: string; initialShow?: string | unde
     on(
       () => props.initialShow,
       (show) => {
-        if (show) {
-          setDiscover(true);
-          void load(show, "preview");
+        if (!show) return;
+        const saved = subscriptions.feeds().find((row) => row.url === show);
+        if (saved && library.parental.podcastAllowed(saved.url)) {
+          setSelected(saved.url);
+          setDiscover(false);
+          setFocused(true);
+          return;
         }
+        setDiscover(true);
+        void load(show, "preview");
       },
     ),
   );

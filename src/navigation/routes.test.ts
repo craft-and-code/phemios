@@ -157,6 +157,16 @@ it("keeps global search literals separate from the origin route and admits only 
   });
 });
 
+it("opens the exact podcast feed and rejects private or ambiguous feed destinations", () => {
+  const url = "https://example.org/podcast/rss?show=1&lang=fr";
+  const href = "#/podcasts?feed=" + encodeURIComponent(url);
+  expect(parseRoute(href)).toEqual({ kind: "section", section: "podcasts", podcastShow: url });
+  expect(parseRoute(href + "&show=another")).toEqual({ kind: "not-found" });
+  expect(parseRoute("#/podcasts?feed=http%3A%2F%2F127.0.0.1%2Ffeed")).toEqual({
+    kind: "not-found",
+  });
+});
+
 it("preserves the recording's exact opening track without admitting another source", () => {
   const recording = "#/recording/recording%3A%40phemios%2Flocal%2Fone";
   const track = "track:@phemios/local/file?mix=live";

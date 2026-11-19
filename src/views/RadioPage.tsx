@@ -12,7 +12,7 @@ import {
 import { sourceCapabilities } from "../library/album-visibility";
 import { RadioStreamChips } from "../components/RadioStreamChips";
 import { stationsByStream, type StreamFilters } from "../radio/stream-filters";
-import { createRadioNowPlaying, radioTrackTitle } from "../radio/now-playing";
+import { radioTrackTitle } from "../radio/now-playing";
 import { RadioGenreChips } from "../components/RadioGenreChips";
 import { radioGenres, radiosInGenre } from "../radio/genres";
 import { loadRadioLogo } from "../radio/logo-provider";
@@ -65,7 +65,6 @@ import {
   readEncyclopediaTitle,
   readCachedBiography,
   radioStatistics,
-  readRadioNowPlaying,
   readRadioHeadlines,
   searchRadio,
   requestAede,
@@ -182,19 +181,7 @@ export function RadioPage(props: { query: string }) {
   const chosen = () => stations()[selected()];
   const liveStation = () => activeRadioStation(radio.station(), radio.status());
   const displayed = () => liveStation() ?? chosen();
-  const dialVisit = createMemo<string | undefined>((previous) => {
-    const uuid = radio.station()?.uuid;
-    if (!isNative() || !visible() || !uuid) return;
-    const detail = inspected();
-    if (detail && detail.uuid !== uuid) return;
-    const visit = `${uuid}:${radio.revision()}`;
-    return radio.status() === "playing" || (radio.status() === "connecting" && previous === visit)
-      ? visit
-      : undefined;
-  });
-  const streamTrack = createRadioNowPlaying(dialVisit, (visit) =>
-    readRadioNowPlaying(visit.split(":")[0]!),
-  );
+  const streamTrack = library.radioTrack;
   const streamTitle = () => {
     const track = streamTrack();
     return track && radioTrackTitle(track);
@@ -627,7 +614,7 @@ export function RadioPage(props: { query: string }) {
       {(station) => (
         <RadioStationDetail
           station={station()}
-          track={streamTrack()}
+          track={station().uuid === liveStation()?.uuid ? streamTrack() : undefined}
           presentation={
             isNative() ? (
               <RadioEditorial station={station()} services={radioEditorialServices} />

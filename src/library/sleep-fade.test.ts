@@ -78,3 +78,25 @@ it.each([-86400000, 86400000])(
     expect(pause).toHaveBeenCalledOnce();
   },
 );
+
+it("counts audible radio time across buffering before pausing at zero", async () => {
+  vi.useFakeTimers();
+  let played = 120000;
+  const gain = vi.fn(),
+    pause = vi.fn();
+  const pending = mediaSleepTarget({
+    current: () => true,
+    gain,
+    pause,
+    playedMs: () => played,
+  }).fade(10000, new AbortController().signal);
+  played += 4000;
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(gain).toHaveBeenLastCalledWith(0.6, 6000);
+  expect(pause).not.toHaveBeenCalled();
+  played += 6000;
+  await vi.advanceTimersByTimeAsync(25);
+  await pending;
+  expect(gain).toHaveBeenNthCalledWith(gain.mock.calls.length - 1, 0, 0);
+  expect(pause).toHaveBeenCalledOnce();
+});

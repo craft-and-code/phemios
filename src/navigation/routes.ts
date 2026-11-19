@@ -4,6 +4,7 @@ import { referenceSource } from "../library/sources";
 import { collectionSearchInput, validSearchInput } from "../library/search-input";
 import { isCollectionMenuId, validCollectionId, type CollectionMenuId } from "./collection-menu";
 import { t } from "../i18n";
+import { podcastUrl } from "../podcasts/feed";
 export type Section =
   | "search"
   | "home"
@@ -138,11 +139,14 @@ export function parseRoute(hash: string): Route {
   }
   if (path.startsWith("podcasts?")) {
     const params = new URLSearchParams(path.slice(9));
+    if (params.size !== 1) return { kind: "not-found" };
+    const feed = params.get("feed");
     const show = params.get("show");
     try {
+      if (feed !== null)
+        return { kind: "section", section: "podcasts", podcastShow: podcastUrl(feed) };
       const url = new URL(show ?? "");
       if (
-        params.size === 1 &&
         url.protocol === "https:" &&
         url.hostname === "podcasts.apple.com" &&
         !url.username &&

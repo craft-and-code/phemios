@@ -13,6 +13,8 @@ const meta = {
     status: "playing",
     error: "",
     volume: 0.5,
+    onPrevious: () => {},
+    onNext: () => {},
     onPause: () => {},
     onResume: () => {},
     onStop: () => {},
@@ -41,9 +43,20 @@ export const Failed: Story = {
 export const StableGeometry: Story = {
   render: (args) => {
     const [status, change] = createSignal(args.status),
-      [volume, setVolume] = createSignal(args.volume);
+      [volume, setVolume] = createSignal(args.volume),
+      [viewOpen, setViewOpen] = createSignal(false);
     return (
-      <>
+      <section
+        onClick={(event) => {
+          if (
+            event.target instanceof Element &&
+            event.target.closest("[data-view-toggle='playback']")
+          ) {
+            event.preventDefault();
+            setViewOpen(!viewOpen());
+          }
+        }}
+      >
         <div class="component-controls">
           <button onClick={() => change("connecting")}>Connecting</button>
           <button onClick={() => change("playing")}>Playing</button>
@@ -53,6 +66,7 @@ export const StableGeometry: Story = {
           {...args}
           status={status()}
           volume={volume()}
+          playbackView={viewOpen()}
           error={
             status() === "error"
               ? "A fictional error long enough to wrap across several lines without moving the controls."
@@ -89,7 +103,7 @@ export const StableGeometry: Story = {
             </button>
           </div>
         </footer>
-      </>
+      </section>
     );
   },
   play: async ({ canvasElement }) => {
@@ -103,7 +117,37 @@ export const StableGeometry: Story = {
         return rect.top + rect.height / 2 - footer.top;
       });
     };
-    const baseline = geometry(reference);
+    const baseline = geometry(matchMedia("(max-width: 520px)").matches ? radio : reference);
+    const link = within(radio).getByRole("link", { name: "Ouvrir la vue Lecture" });
+    expect(link).toHaveAttribute("href", "#/playback");
+    expect(link).toHaveAttribute("data-view-toggle", "playback");
+    await userEvent.click(link);
+    expect(link).toHaveAttribute("aria-current", "page");
+    await userEvent.click(link);
+    expect(link).not.toHaveAttribute("aria-current");
+    const settings = within(radio).getByRole("button", { name: "Réglages audio" });
+    expect(settings).toBeDisabled();
+    expect(getComputedStyle(settings).borderTopWidth).toBe("0px");
+    const bounds = radio.getBoundingClientRect();
+    const controls = Array.from(
+      radio.querySelectorAll(
+        ".now-playing > a, .transport-buttons button:not(.transport-stop), .player-options > a, .player-options > button",
+      ),
+    );
+    const boxes = controls.map((control) => control.getBoundingClientRect());
+    for (const box of boxes) {
+      expect(box.left).toBeGreaterThanOrEqual(bounds.left);
+      expect(box.right).toBeLessThanOrEqual(bounds.right);
+    }
+    for (const [i, a] of boxes.entries()) {
+      for (const b of boxes.slice(i + 1)) {
+        expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).toBe(
+          false,
+        );
+      }
+    }
+    await userEvent.click(settings);
+    expect(radio.querySelector(".audio-settings-panel")).toBeNull();
     for (const name of ["Connecting", "Playing", "Error"]) {
       await userEvent.click(canvas.getByRole("button", { name }));
       const actual = geometry(radio);
@@ -134,8 +178,9 @@ export const StationLogo: Story = {
     const link = within(canvasElement).getByRole("link", { name: "Ouvrir Radio" });
     expect(link).toHaveAttribute("href", "#/radio");
     const rect = link.getBoundingClientRect();
-    expect(rect.width).toBe(48);
-    expect(rect.height).toBe(48);
+    const size = matchMedia("(max-width: 520px)").matches ? 32 : 48;
+    expect(rect.width).toBe(size);
+    expect(rect.height).toBe(size);
     canvasElement.dataset.radioLogoChecked = "passed";
   },
 };

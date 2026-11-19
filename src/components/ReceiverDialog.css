@@ -17,15 +17,6 @@
   flex-wrap: wrap;
   gap: var(--control-gap);
 }
-.playback-main:has(.playback-view-actions [aria-haspopup="dialog"]) .playback-view-header {
-  padding-inline-end: 9.5rem;
-}
-@container playback-main (max-width: 340px) {
-  .playback-main:has(.playback-view-actions [aria-haspopup="dialog"]) .playback-view-header {
-    padding-inline-end: 0;
-  }
-}
-
 .receiver-dialog .network-audio-settings {
   border-block-start: 0;
 }
@@ -39,9 +30,4 @@
 }
 .receiver-dialog .network-audio-settings label {
   min-inline-size: 0;
-}
-@container playback-main (min-width: 341px) {
-  .playback-main:has(.cast-control):has([aria-label="AirPlay"]) .playback-view-header {
-    padding-inline-end: 12rem;
-  }
 }

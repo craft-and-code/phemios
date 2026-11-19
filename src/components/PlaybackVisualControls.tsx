@@ -28,7 +28,8 @@ export function PlaybackVisualControls(props: {
   return (
     <div
       onWheel={(event) => {
-        event.preventDefault();
+        if (event.currentTarget.scrollHeight <= event.currentTarget.clientHeight)
+          event.preventDefault();
         event.stopPropagation();
       }}
       class="scene-controls"

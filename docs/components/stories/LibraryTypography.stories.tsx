@@ -207,7 +207,6 @@ export const ScrollableHistory: Story = {
       >
         <HistoryNowPlaying
           item={{
-            reference: "track:echo",
             title: "Écho",
             artist: "Camille Laurent",
             album: {
@@ -218,8 +217,6 @@ export const ScrollableHistory: Story = {
               compilation: false,
               tags: [],
             },
-            number: 1,
-            albumTotal: 1,
           }}
           paused={false}
           disabled={false}

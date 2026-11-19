@@ -15,6 +15,8 @@ export interface RadioMedia {
   playedMs: () => number;
   source: (url: string, direct?: boolean) => void;
   volume: (value: number) => void;
+  /** Schedule the remaining sleep ramp on the audible output when supported. */
+  fadeVolume?: (value: number, remainingMs: number) => void;
   play: () => Promise<void>;
   release: () => void;
   callbacks: (
@@ -35,7 +37,7 @@ type QueuedVisit = {
  */
 export function createRadioPlayback(
   resolve: (uuid: string) => Promise<unknown>,
-  beforePlay: () => Promise<void>,
+  beforePlay: (current: () => boolean) => Promise<void>,
   createMedia = browserRadioMedia,
   initialVolume?: () => number | Promise<number>,
   authorize?:
@@ -83,9 +85,11 @@ export function createRadioPlayback(
       setError("");
     });
   }
-  const sleepGain = (factor: number) => {
+  const sleepGain = (factor: number, remainingMs?: number) => {
     sleepLevel = Math.max(0, Math.min(1, factor));
-    applyVolume();
+    if (remainingMs !== undefined && media?.fadeVolume && wakeLevel === 1)
+      media.fadeVolume(volume() * sleepLevel, remainingMs);
+    else applyVolume();
   };
   function pause() {
     sleepLevel = 1;
@@ -117,7 +121,7 @@ export function createRadioPlayback(
       const audio = createMedia();
       media = audio;
       if (!fadeIn) audio.prepare?.();
-      await beforePlay();
+      await beforePlay(() => alive && held === epoch && (!visit || visit.current()));
       if (held !== epoch) return;
       if (inheritVolume && initialVolume) {
         const initial = initialVolume();
@@ -233,6 +237,7 @@ export function createRadioPlayback(
   });
   return {
     sleepGain,
+    playedMs: () => media?.playedMs() ?? 0,
     sleepIdentity: () => `${revision()}:${volumeRevision}`,
     station,
     sample(target: Float32Array<ArrayBuffer>) {

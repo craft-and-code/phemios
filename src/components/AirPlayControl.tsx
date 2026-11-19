@@ -3,7 +3,7 @@ import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { useLibrary } from "../library/context";
 import { openAirPlaySettings } from "../platform/desktop";
 import { AirPlayDialog } from "./AirPlayDialog";
-import { Icon } from "./Icon";
+import { ReceiverButton } from "./ReceiverDialog";
 
 /** The native output picker and the Playback stage use the same current playback owner. */
 export function AirPlayControl(props: { route: AirPlayRoute; onPresent?: () => void }) {
@@ -17,20 +17,14 @@ export function AirPlayControl(props: { route: AirPlayRoute; onPresent?: () => v
   onCleanup(() => window.removeEventListener("focus", refresh));
   return (
     <>
-      <button
-        type="button"
-        class={props.onPresent ? "icon-button quiet" : "action-button action-button-with-icon"}
-        aria-label="AirPlay"
-        title="AirPlay"
-        aria-haspopup="dialog"
-        onClick={() => {
+      <ReceiverButton
+        receiver="AirPlay"
+        withLabel={!props.onPresent}
+        onOpen={() => {
           setOpened(true);
           refresh();
         }}
-      >
-        <Icon name="airplay" />
-        <Show when={!props.onPresent}>AirPlay</Show>
-      </button>
+      />
       <Show when={opened()}>
         <AirPlayDialog
           systemPicker={props.route === "control-center"}

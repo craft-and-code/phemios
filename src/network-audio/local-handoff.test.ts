@@ -192,7 +192,8 @@ it("resumes the interrupted album position after a radio is stopped", async () =
   const { createRadioPlayback } = await import("../radio/playback");
   await createRoot(async (dispose) => {
     let status: "playing" | "paused" | "idle" = "playing",
-      position = 87000;
+      position = 87000,
+      remainingPauseReads = -1;
     let radio: ReturnType<typeof createRadioPlayback> | undefined;
     const album = {
       reference: "release:one",
@@ -203,20 +204,23 @@ it("resumes the interrupted album position after a radio is stopped", async () =
       tags: [],
     };
     vi.mocked(playbackStart).mockResolvedValue(undefined);
-    vi.mocked(playbackState).mockImplementation(async () => ({
-      ...idlePlayback,
-      status,
-      position_ms: position,
-      reference: "track:one",
-      total: 1,
-      queue: [0],
-    }));
+    vi.mocked(playbackState).mockImplementation(async () => {
+      if (remainingPauseReads >= 0 && remainingPauseReads-- === 0) status = "paused";
+      return {
+        ...idlePlayback,
+        status,
+        position_ms: position,
+        reference: "track:one",
+        total: 1,
+        queue: [0],
+      };
+    });
     vi.mocked(playbackControl).mockImplementation(async (command) => {
       if (command === "stop") {
         status = "idle";
         position = 0;
       }
-      if (command === "pause") status = "paused";
+      if (command === "pause") remainingPauseReads = 2;
       if (command === "resume") status = "playing";
     });
     const player = createPlayback(
@@ -239,7 +243,7 @@ it("resumes the interrupted album position after a radio is stopped", async () =
     let playing = () => {};
     radio = createRadioPlayback(
       async (uuid) => ({ stationuuid: uuid, url: "https://radio.example/live" }),
-      () => prepareNetworkPlayback(player, "Pause failed", "pause"),
+      player.pauseForHandoff,
       () => ({
         prepare: () => {},
         playedMs: () => 0,

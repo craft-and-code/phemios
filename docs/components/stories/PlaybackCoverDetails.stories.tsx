@@ -480,16 +480,22 @@ export const ProgrammeMeters: Story = {
       "aria-valuemin",
       "-60",
     );
+    const red = "rgb(255, 59, 48)";
+    const rmsFill = view.getByRole("meter", { name: "Niveau droit" }).querySelector("i")!;
+    expect(getComputedStyle(rmsFill).backgroundImage).toContain(red);
     await userEvent.selectOptions(select, "ppm-iia");
     const left = view.getByRole("meter", { name: "Niveau gauche" });
     expect(left).toHaveAttribute("aria-valuetext", "4.0 PPM");
+    const one = view.getByText("1", { exact: true }).getBoundingClientRect();
+    expect(Math.abs(one.left + one.width / 2 - left.getBoundingClientRect().left)).toBeLessThan(2);
     const filled = left.querySelector("i")!;
     const right = view.getByRole("meter", { name: "Niveau droit" });
     expect(right).toHaveAttribute("aria-valuetext", "Au-delà de 7 PPM · −4.0 dBFS");
     const rightFill = right.querySelector("i")!;
     const before = rightFill.style.clipPath;
     expect(before).not.toBe("inset(0px)");
-    expect(getComputedStyle(rightFill).backgroundImage).toContain("linear-gradient");
+    expect(getComputedStyle(rightFill).backgroundImage).toContain(red);
+    expect(getComputedStyle(canvasElement.querySelector("[data-permitted]")!).color).toBe(red);
     await userEvent.click(view.getByRole("button", { name: "Augmenter le signal test" }));
     expect(right).toHaveAttribute("aria-valuetext", "Au-delà de 7 PPM · −2.0 dBFS");
     expect(rightFill.style.clipPath).not.toBe(before);
@@ -500,6 +506,8 @@ export const ProgrammeMeters: Story = {
     expect(right).toHaveAttribute("aria-valuetext", "+16.0 dBr");
     expect(right).toHaveAttribute("data-overload", "true");
     expect(rightFill.style.clipPath).toBe(changed);
+    expect(getComputedStyle(rightFill).backgroundImage).toContain(red);
+    expect(getComputedStyle(canvasElement.querySelector("[data-permitted]")!).color).toBe(red);
     const scale = canvasElement.querySelector<HTMLElement>(".programme-meter-scale")!;
     const midpoint = within(scale).getByText("Test").getBoundingClientRect();
     const track = left.getBoundingClientRect();

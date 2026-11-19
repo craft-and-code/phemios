@@ -8,7 +8,8 @@ import { PlaybackDspBasics } from "./PlaybackDspBasics";
 import { PlaybackEqualizer } from "./PlaybackEqualizer";
 import { PlaybackPresets } from "./PlaybackPresets";
 import { AlbumDspSettings } from "./AlbumDspSettings";
-import { createPlaybackDspScope } from "./playback-dsp-scope";
+import { createCatalogueEntity } from "../library/demand-catalogue";
+import { createPlaybackDspScope, playbackDspOutput } from "./playback-dsp-scope";
 import { createDspLabels } from "./playbackDspLabels";
 import { ActionButton } from "./ActionButton";
 import { Feedback } from "./Feedback";
@@ -18,30 +19,43 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
     player = library.player,
     labels = createDspLabels();
   const scope = createMemo(createPlaybackDspScope(player));
-  const enabled = () =>
-    player.policy() === "dsp" && player.device() !== "@hqplayer" && !player.isCd();
-  const disabled = () => !isNative() || !enabled() || player.busy();
-  const unavailable = () =>
-    !isNative()
-      ? t("Les réglages DSP nécessitent l’application desktop.")
-      : player.isCd()
-        ? t("Ces réglages ne s’appliquent pas à la lecture directe d’un CD audio.")
-        : player.device() === "@hqplayer"
-          ? t(
-              "HQPlayer assure le traitement de cette sortie. Choisissez une sortie DSP locale pour utiliser ces réglages.",
-            )
-          : !enabled()
-            ? t(
-                "Le DSP est désactivé pour cette sortie. Activez le mode DSP pour appliquer ces réglages.",
-              )
-            : "";
+  const output = () => playbackDspOutput(library, isNative());
+  const disabled = () => output() !== "local" || player.busy();
+  const unavailable = () => {
+    switch (output()) {
+      case "network":
+        return t(
+          "Le lecteur réseau reçoit le fichier original. Les réglages DSP s’appliquent à la lecture locale.",
+        );
+      case "web":
+        return t("Les réglages DSP nécessitent l’application desktop.");
+      case "stream":
+        return t(
+          "La radio et les podcasts utilisent la sortie multimédia de l’application. Les réglages DSP s’appliquent aux pistes de la bibliothèque.",
+        );
+      case "cd":
+        return t("Ces réglages ne s’appliquent pas à la lecture directe d’un CD audio.");
+      case "hqplayer":
+        return t(
+          "HQPlayer assure le traitement de cette sortie. Choisissez une sortie DSP locale pour utiliser ces réglages.",
+        );
+      case "off":
+        return t(
+          "Le DSP est désactivé pour cette sortie. Activez le mode DSP pour appliquer ces réglages.",
+        );
+      default:
+        return "";
+    }
+  };
+  const requestedAlbum = createCatalogueEntity("albums", () => props.albumReference);
   const album = () =>
     props.albumReference
-      ? library.albums().find((row) => row.reference === props.albumReference)
+      ? requestedAlbum.current()
       : !player.isCd() && player.current()?.album?.reference.startsWith("release:")
         ? player.current()?.album
         : undefined;
   const hasFeedback = () =>
+    output() === "local" &&
     player.state().dsp_processing_active &&
     !!(
       player.state().protection ||
@@ -55,13 +69,7 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
       <Feedback error persistent message={player.error()} />
       <PlaybackDspView
         unavailable={unavailable()}
-        canActivate={
-          isNative() &&
-          !player.busy() &&
-          !player.isCd() &&
-          player.device() !== "@hqplayer" &&
-          player.policy() !== "dsp"
-        }
+        canActivate={output() === "off" && !player.busy()}
         onActivate={() => void player.choosePolicy("dsp")}
         basics={
           <PlaybackDspBasics
@@ -74,12 +82,12 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
         }
         presets={
           <Show when={isNative()}>
-            <PlaybackPresets />
+            <PlaybackPresets disabled={disabled()} />
           </Show>
         }
         editor={
           <Show when={isNative()}>
-            <PlaybackEqualizer />
+            <PlaybackEqualizer disabled={disabled()} />
           </Show>
         }
         impulse={
@@ -212,7 +220,8 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
 
 /** One reset uses the canonical shared profile; the playback toolbar owns its placement. */
 export function PlaybackDspReset() {
-  const player = useLibrary().player,
+  const library = useLibrary(),
+    player = library.player,
     [resetting, setResetting] = createSignal(false);
   return (
     <ActionButton
@@ -222,13 +231,7 @@ export function PlaybackDspReset() {
       title={t("Réinitialiser les réglages globaux")}
       class="dsp-reset"
       busy={resetting()}
-      disabled={
-        !isNative() ||
-        player.busy() ||
-        player.policy() !== "dsp" ||
-        player.device() === "@hqplayer" ||
-        player.isCd()
-      }
+      disabled={player.busy() || playbackDspOutput(library, isNative()) !== "local"}
       onClick={() => {
         setResetting(true);
         void player.resetDsp().finally(() => setResetting(false));

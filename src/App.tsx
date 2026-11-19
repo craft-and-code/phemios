@@ -1288,11 +1288,11 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
             when={footer() === "radio"}
             fallback={<PlayerBar airplay={airplay()} playbackView={activePage("playback")} />}
           >
-            <RadioPlayerBar />
+            <RadioPlayerBar playbackView={activePage("playback")} />
           </Show>
         }
       >
-        <PodcastPlayerBar />
+        <PodcastPlayerBar playbackView={activePage("playback")} />
       </Show>
     </div>
   );

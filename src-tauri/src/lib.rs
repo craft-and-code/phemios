@@ -224,6 +224,7 @@ pub fn run() -> Result<(), tauri::Error> {
             radio::radio_resolve,
             radio::radio_now_playing,
             radio::radio_current_track,
+            radio::radio_store_listing,
             radio::radio_headlines,
             playback::playback_devices,
             playback::playback_state,

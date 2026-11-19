@@ -475,3 +475,11 @@
     height: 44px;
   }
 }
+
+.podcast-player .idle-cover .podcast-directory-artwork > svg {
+  width: 22px;
+  height: 22px;
+}
+.podcast-player .idle-cover .podcast-directory-artwork {
+  border-radius: inherit;
+}

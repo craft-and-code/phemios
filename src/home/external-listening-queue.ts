@@ -17,6 +17,7 @@ export type ExternalListeningInput = {
   session: (source: ExternalOwner["source"]) => ExternalOwner["owner"] | undefined;
   report?: (message: string) => void;
   supported?: (scope: ExternalOwner) => Promise<boolean>;
+  programmesSupported?: (scope: ExternalOwner, kind: ExternalKind) => Promise<boolean>;
   post?: (scope: ExternalOwner, report: ExternalReport) => Promise<unknown>;
   randomId?: () => string;
 };
@@ -39,6 +40,10 @@ export function createExternalListeningQueue(input: ExternalListeningInput) {
     input.supported ??
     (async (scope: ExternalOwner) =>
       (await sourceCapabilities(scope.source, scope.owner)).includes("external_listening_v1"));
+  const programmesSupported =
+    input.programmesSupported ??
+    (async (scope: ExternalOwner, kind: ExternalKind) =>
+      (await sourceCapabilities(scope.source, scope.owner)).includes(kind + "_history_v1"));
   const post =
     input.post ??
     ((scope: ExternalOwner, body: ExternalReport) =>
@@ -112,7 +117,14 @@ export function createExternalListeningQueue(input: ExternalListeningInput) {
         }
         record.key ??= await externalKey(record.selection);
         if (!current(record.scope) || records.get(record.event_id) !== record) continue;
+        const withLabels =
+          record.selection.broadcasts?.length &&
+          (await programmesSupported(record.scope, record.selection.kind));
+        if (!current(record.scope) || records.get(record.event_id) !== record) continue;
+        // Duration and programme can both advance while the feature check is in flight.
+        const labels = withLabels ? record.selection.broadcasts : undefined;
         const body: ExternalReport = {
+          ...(labels?.length ? { broadcasts: labels } : {}),
           kind: record.selection.kind,
           event_id: record.event_id,
           key: record.key,

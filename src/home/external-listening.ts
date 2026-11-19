@@ -1,6 +1,7 @@
-import { onCleanup } from "solid-js";
+import { createSignal, onCleanup, untrack } from "solid-js";
 import { createParentalConsumption } from "../library/parental-media-clock";
 import {
+  listeningLabel,
   podcastListening,
   radioListening,
   externalDay,
@@ -24,7 +25,15 @@ type Event = {
 /** Client-declared playing intervals; media positions and Aède's verified music history stay separate. */
 export function createExternalListening(input: ExternalListeningInput) {
   const queue = createExternalListeningQueue(input);
-  const active = new Map<ExternalKind, Event>();
+  const [active, setActive] = createSignal(new Map<ExternalKind, Event>());
+  function setVisit(kind: ExternalKind, visit?: Event) {
+    setActive((current) => {
+      const next = new Map(current);
+      if (visit) next.set(kind, visit);
+      else next.delete(kind);
+      return next;
+    });
+  }
   const statuses = new Map<ExternalKind, Status>();
   const rollAfter = externalDay - 3_600_000;
   let alive = true,
@@ -59,14 +68,28 @@ export function createExternalListening(input: ExternalListeningInput) {
       held.sent = duration;
   }
   function finish(kind: ExternalKind) {
-    const held = active.get(kind);
+    const held = untrack(active).get(kind);
     if (!held) return;
     held.clock.playing(false);
     sample(held);
-    active.delete(kind);
+    setVisit(kind);
   }
+  const initialSamples = new Map<ExternalKind, ReturnType<typeof setTimeout>>();
   function audible(held: Event, playing: boolean) {
-    if (playing && held.started === undefined) held.started = Math.floor(Date.now() / 1000);
+    if (playing && held.started === undefined) {
+      held.started = Math.floor(Date.now() / 1000);
+      const kind = held.selection.kind;
+      clearTimeout(initialSamples.get(kind));
+      initialSamples.set(
+        kind,
+        setTimeout(() => {
+          initialSamples.delete(kind);
+          if (!alive || untrack(active).get(kind) !== held || held.sent) return;
+          sample(held);
+          void queue.flush();
+        }, 1_000),
+      );
+    }
     held.clock.playing(playing);
   }
   function rotate(kind: ExternalKind, held: Event) {
@@ -76,12 +99,14 @@ export function createExternalListening(input: ExternalListeningInput) {
     )
       return held;
     finish(kind);
-    const next = event(held.scope, held.selection);
-    if (next) active.set(kind, next);
+    const selection = { ...held.selection };
+    if (kind === "radio") delete selection.broadcasts;
+    const next = event(held.scope, selection);
+    if (next) setVisit(kind, next);
     return next;
   }
   function begin(scope: ExternalOwner, selection: ExternalSelection) {
-    const held = active.get(selection.kind);
+    const held = untrack(active).get(selection.kind);
     if (
       held &&
       held.scope.owner === scope.owner &&
@@ -93,7 +118,7 @@ export function createExternalListening(input: ExternalListeningInput) {
     } else {
       finish(selection.kind);
       const next = event(scope, selection);
-      if (next) active.set(selection.kind, next);
+      if (next) setVisit(selection.kind, next);
     }
     void queue.flush();
   }
@@ -114,10 +139,10 @@ export function createExternalListening(input: ExternalListeningInput) {
   function observe(kind: ExternalKind, status: Status) {
     statuses.set(kind, status);
     if (!alive) return;
-    let held = active.get(kind);
+    let held = untrack(active).get(kind);
     if (!held) return;
     if (!queue.current(held.scope)) {
-      active.delete(kind);
+      setVisit(kind);
       queue.prune();
       return;
     }
@@ -131,16 +156,16 @@ export function createExternalListening(input: ExternalListeningInput) {
     if (status !== "playing") void queue.flush();
   }
   function retire() {
-    for (const [kind, held] of active)
+    for (const [kind, held] of untrack(active))
       if (!queue.current(held.scope)) {
         held.clock.playing(false);
-        active.delete(kind);
+        setVisit(kind);
       }
     queue.prune();
   }
   function flush() {
     retire();
-    for (const [kind, initial] of active) {
+    for (const [kind, initial] of untrack(active)) {
       const held = rotate(kind, initial);
       if (!held) continue;
       if (held !== initial) audible(held, statuses.get(kind) === "playing" && !suspended);
@@ -151,14 +176,14 @@ export function createExternalListening(input: ExternalListeningInput) {
   function suspend() {
     if (!alive || suspended) return;
     suspended = true;
-    for (const held of active.values()) held.clock.playing(false);
+    for (const held of untrack(active).values()) held.clock.playing(false);
     void flush();
   }
   function resume() {
     if (!alive || !suspended) return;
     suspended = false;
     retire();
-    for (const [kind, initial] of active) {
+    for (const [kind, initial] of untrack(active)) {
       const held = rotate(kind, initial);
       if (held) audible(held, statuses.get(kind) === "playing");
     }
@@ -169,13 +194,22 @@ export function createExternalListening(input: ExternalListeningInput) {
   function dispose() {
     if (!alive) return;
     clearInterval(timer);
-    for (const kind of active.keys()) finish(kind);
+    for (const timer of initialSamples.values()) clearTimeout(timer);
+    for (const kind of untrack(active).keys()) finish(kind);
     void queue.flush();
     alive = false;
     queue.dispose();
   }
   onCleanup(dispose);
   return {
+    currentOwner: (kind: ExternalKind) => active().get(kind)?.scope,
+    broadcast(uuid: string, value: string) {
+      const held = untrack(active).get("radio");
+      if (!held || !queue.current(held.scope) || held.selection.identity !== uuid) return;
+      const label = listeningLabel(value, "", 256);
+      const rows = held.selection.broadcasts ?? [];
+      if (label && rows.at(-1) !== label) held.selection.broadcasts = [...rows.slice(-31), label];
+    },
     beginRadio: (station: Parameters<typeof radioListening>[0]) =>
       capture("radio", () => radioListening(station)),
     beginPodcast: (

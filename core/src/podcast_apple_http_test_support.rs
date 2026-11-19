@@ -74,6 +74,7 @@ impl Server {
                 .build()
                 .into(),
             directory: Default::default(),
+            song_cache: None,
         }
     }
 }

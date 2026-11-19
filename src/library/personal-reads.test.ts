@@ -611,3 +611,34 @@ it("uses the selected history limit with the edition and credited performer from
     dispose();
   }
 });
+
+it("renders a radio visit without requesting a catalogue track", async () => {
+  const radio = {
+    name: "Station",
+    station: "example",
+    visit: "visit-one",
+    broadcasts: ["Artist — Song"],
+  };
+  const request = vi.fn().mockResolvedValue({
+    items: [{ radio, at: 100, ms_played: 42000, completed: false }],
+    tracks: [],
+    total: 1,
+  });
+  let dispose!: () => void;
+  const reads = createRoot((end) => {
+    dispose = end;
+    return createPersonalReads(
+      () => "history",
+      () => account,
+      () => 0,
+      request,
+    );
+  });
+  try {
+    await settle();
+    expect(reads.history()).toMatchObject([{ title: "Station", radio }]);
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    dispose();
+  }
+});

@@ -26,6 +26,8 @@ export interface HistoryArtist {
 }
 
 export interface HistoryRow {
+  radio?: { name: string; station: string; visit: string; broadcasts: string[] };
+  podcast?: { name: string; feed: string; episodes: string[] };
   track: string;
   at: number;
   ms_played: number | null;
@@ -192,9 +194,29 @@ export function createPersonalReads(
           (input.source === undefined || referenceSource(value) === input.source);
         for (const row of value.items) {
           const item = row as HistoryRow;
+          const podcast = item?.podcast;
+          const validPodcast =
+            podcast &&
+            !item.radio &&
+            item.track === undefined &&
+            typeof podcast.feed === "string" &&
+            typeof podcast.name === "string" &&
+            Array.isArray(podcast.episodes) &&
+            podcast.episodes.length <= 500 &&
+            podcast.episodes.every((label) => typeof label === "string");
           if (
             !item ||
-            !valid(item.track, "track") ||
+            !(podcast
+              ? validPodcast
+              : item.radio
+                ? item.track === undefined &&
+                  typeof item.radio.station === "string" &&
+                  typeof item.radio.visit === "string" &&
+                  typeof item.radio.name === "string" &&
+                  Array.isArray(item.radio.broadcasts) &&
+                  item.radio.broadcasts.length <= 32 &&
+                  item.radio.broadcasts.every((label) => typeof label === "string")
+                : valid(item.track, "track")) ||
             !Number.isSafeInteger(item.at) ||
             item.at < 0 ||
             !(
@@ -223,6 +245,24 @@ export function createPersonalReads(
         const rows: HistoryRow[] = [];
         for (const item of visits) {
           if (!current()) return;
+          if (item.radio || item.podcast) {
+            const previous = old.find(
+              (row) =>
+                row.at === item.at &&
+                row.ms_played === item.ms_played &&
+                JSON.stringify(row.radio ?? row.podcast) ===
+                  JSON.stringify(item.radio ?? item.podcast),
+            );
+            rows.push(
+              previous ?? {
+                ...item,
+                track: "",
+                title: item.radio?.name ?? item.podcast!.name,
+                release: null,
+              },
+            );
+            continue;
+          }
           let track = names.get(item.track);
           if (!track && !projected) {
             try {

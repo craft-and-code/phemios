@@ -524,6 +524,8 @@ In Playback, **Present the Playback view** expands the real stage and opens Disp
 
 ### Chromecast in Playback
 
+Playback groups Chromecast and supported Apple AirPlay controls on the right of the Playback stage, beside the fullscreen action. A network queue plays original files. While the receiver is playing and the local renderer is idle, the DSP workspace identifies that output and disables local processing controls. A system AirPlay output selected for local DSP playback carries the processed PCM.
+
 The Chromecast button filters the existing Aède network-player selector to Google Cast receivers. Discovery is explicit and runs on the selected engine’s network. A named administrator chooses the engine’s LAN IPv4 address, selects a receiver, inspects and confirms its certificate, then sends a queue of 1–64 catalogue tracks from that library. Original files go directly to the Default Media Receiver. File support and volume belong to the receiver. Phémios’ local DSP and visualizer do not process that stream. Remote Stop and status remain tied to the same login and receiver when the dialog is reopened. The generic selector in audio settings continues to support the other protocols.
 
 To show the actual Playback view with sound, use Phémios Web in desktop Chrome, choose **Present the Playback view**, then cast the tab from Chrome’s menu. A native desktop window can be shown by casting its display from Chrome; system audio capture varies by OS. These are separate playback paths: keep playback local while sharing the tab. Starting a network queue hands the audio to the receiver. No Google account, Cast application ID or third-party SDK is used by Phémios. Receiver interoperability and actual sound and picture still require hardware acceptance.

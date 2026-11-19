@@ -121,6 +121,7 @@ it.each(
       else if (retirement === "dispose") disposeLibrary();
       else successor = fixture.library.radio.start(successorStation);
       await held.finish();
+      await vi.advanceTimersByTimeAsync(25);
       await successor;
       expect(held.firstMedia.play).not.toHaveBeenCalled();
       if (retirement !== "second-start") expect(leaseActions("reserve")).toHaveLength(0);

@@ -1,6 +1,8 @@
 import { CollectionCardView } from "../components/CollectionCardView";
 import { CatalogueArtwork } from "../components/CatalogueArtwork";
 import { createCardLayoutRetention } from "../navigation/catalog-presentation";
+import { sourceCapabilities } from "../library/album-visibility";
+import { HistoryExternalRow } from "../components/HistoryExternalRow";
 import { HistoryTrackRow } from "../components/HistoryTrackRow";
 import { HistoryNowPlaying } from "../components/HistoryNowPlaying";
 import { useViewSession } from "../navigation/ViewSession";
@@ -19,7 +21,8 @@ import { CollectionCoverActions } from "../components/CollectionCoverActions";
 import { PageLoader } from "../components/PageLoader";
 import { CoverPlay } from "../components/CoverPlay";
 import { historyTrackAction } from "../library/history-actions";
-import { currentHistoryListen } from "../library/history-current";
+import { currentHistoryListen, historyIsAudibleOrPaused } from "../library/history-current";
+import { radioTrackTitle } from "../radio/now-playing";
 import { createTrackLyrics } from "../library/track-lyrics";
 import { createTimedLyricPlayback } from "../library/lyrics";
 import { readCatalogueReferences } from "../library/catalogue-references";
@@ -42,7 +45,10 @@ import type { Album } from "../library/types";
 import { normalizeName } from "../library/filtering";
 import { JobControls } from "../components/JobControls";
 import { M3UExport, downloadM3U, type M3UFile } from "../components/M3UExport";
-import { requestAede } from "../platform/desktop";
+import { hasWebServices, readPodcastFeed, requestAede } from "../platform/desktop";
+import { historyPodcastEpisode } from "../podcasts/history-replay";
+import { parsePodcastFeed } from "../podcasts/feed";
+import { validStationUuid } from "../radio/directory";
 import { createPersonalReads, type HistoryRow } from "../library/personal-reads";
 import { createPersonalActions } from "../library/personal-actions";
 import { createSavedCollection } from "../library/collection-save";
@@ -89,11 +95,14 @@ export function PersonalPage(props: {
     [editedCollection, setEditedCollection] = createSignal(""),
     [selected, setSelected] = createSignal(""),
     [message, setMessage] = createSignal(""),
+    [replayError, setReplayError] = createSignal(""),
+    [replayPending, setReplayPending] = createSignal(false),
     [coverFeedback, setCoverFeedback] = createSignal({ message: "", error: false }),
     [saving, setSaving] = createSignal(false),
     [legacyCollection, setLegacyCollection] = createSignal<{ name: string }>(),
     [offset, setOffset] = createSignal(0),
     [historySize, setHistorySize] = useViewSession().control("historySize");
+  const openExternalVisits = new Set<string>();
   const pageSize = () => (props.section === "history" ? historySize() : 50);
   let nameInput: HTMLInputElement | undefined;
   let historyResults: HTMLDivElement | undefined;
@@ -109,6 +118,9 @@ export function PersonalPage(props: {
       setOffset(0);
       setSelected("");
       setMessage("");
+      setReplayError("");
+      setReplayPending(false);
+      openExternalVisits.clear();
       setCoverFeedback({ message: "", error: false });
       setEditingCollection(false);
       setCollectionKind("smart");
@@ -142,11 +154,85 @@ export function PersonalPage(props: {
     (scope, admission) =>
       readCollectionSummary(scope.id, scope.source, scope.owner, admission.current),
   );
+  function replayRadio(visit: NonNullable<HistoryRow["radio"]>) {
+    if (!hasWebServices() || !library.parental.radioAllowed() || !validStationUuid(visit.station))
+      return;
+    setReplayError("");
+    const station = library.radio.station();
+    void library.radio.start(
+      station?.uuid === visit.station
+        ? station
+        : { uuid: visit.station, name: visit.name, country: "", codec: "", bitrate: 0, tags: "" },
+    );
+  }
+
+  async function replayPodcast(visit: NonNullable<HistoryRow["podcast"]>, episode: string) {
+    if (replayPending() || !hasWebServices() || !library.parental.podcastsAllowed()) return;
+    const current = actions.capture();
+    setReplayPending(true);
+    setReplayError("");
+    try {
+      const playing = library.podcast.podcast();
+      const scope = library.externalListening.currentOwner("podcast");
+      const feeds = [
+        ...library.podcastListened.positions().map((row) => row.podcast),
+        ...library.podcastSubscriptions.feeds(),
+      ];
+      if (playing && scope?.owner === library.session() && scope?.source === library.source())
+        feeds.push(playing);
+      const target = await historyPodcastEpisode(
+        visit.feed,
+        episode,
+        feeds.filter((feed) => library.parental.podcastAllowed(feed.url)),
+        async (url) =>
+          current() && library.parental.podcastAllowed(url)
+            ? parsePodcastFeed(await readPodcastFeed(url), url)
+            : undefined,
+      );
+      if (!current()) return;
+      if (!target || !library.parental.podcastAllowed(target.feed.url)) {
+        setReplayError(t("Impossible de retrouver cet épisode sur cet appareil."));
+        return;
+      }
+      await library.podcast.start(target.feed, target.episode);
+    } catch {
+      if (current()) setReplayError(t("Impossible de retrouver cet épisode sur cet appareil."));
+    } finally {
+      if (current()) setReplayPending(false);
+    }
+  }
+  const [podcastHistorySupport, setPodcastHistorySupport] = createSignal<{
+    owner: NonNullable<ReturnType<typeof library.session>>;
+    source: ReturnType<typeof library.source>;
+    available: boolean;
+  }>();
+  const outdatedPodcastHistory = () => {
+    const support = podcastHistorySupport();
+    return (
+      !!support &&
+      !support.available &&
+      support.owner === library.session() &&
+      support.source === library.source()
+    );
+  };
   const reads = createPersonalReads(
     () => props.section,
     library.session,
     offset,
-    (path, query, owner, source) => requestAede(path, query, "GET", null, source, owner),
+    async (path, query, owner, source) => {
+      if (path === "/api/me/v1/history" && source) {
+        const capabilities = await sourceCapabilities(source, owner);
+        const podcastHistory = capabilities.includes("podcast_history_v1");
+        if (owner === library.session() && source === library.source())
+          setPodcastHistorySupport({ owner, source, available: podcastHistory });
+        query = {
+          ...query,
+          ...(capabilities.includes("radio_history_v1") ? { radio: "true" } : {}),
+          ...(podcastHistory ? { podcast: "true" } : {}),
+        };
+      }
+      return requestAede(path, query, "GET", null, source, owner);
+    },
     {
       source: library.source,
       historySize,
@@ -226,13 +312,49 @@ export function PersonalPage(props: {
       album: row.album === undefined ? album.title : row.album,
     };
   }
-  const listening = () =>
-    currentHistoryListen({
-      item: library.player.current(),
-      owner: library.sessionFor(library.player.current()?.reference ?? ""),
+  const externalKind = (): "radio" | "podcast" | undefined => {
+    if (library.podcast.episode() && historyIsAudibleOrPaused(library.podcast.status()))
+      return "podcast";
+    if (library.radio.station() && historyIsAudibleOrPaused(library.radio.status())) return "radio";
+  };
+  const externalListen = () => {
+    const kind = externalKind();
+    if (!kind) return;
+    const transport = library[kind];
+    const scope = library.externalListening.currentOwner(kind);
+    const episode = library.podcast.episode();
+    const station = library.radio.station();
+    const title = kind === "podcast" ? episode?.title : station?.name;
+    const track = library.radioTrack();
+    return currentHistoryListen({
+      status: transport.status(),
+      owner: scope?.source === library.source() ? scope?.owner : undefined,
       session: library.session(),
-      status: library.player.state().status,
+      item: title
+        ? {
+            kind,
+            title,
+            context:
+              kind === "podcast"
+                ? library.podcast.podcast()?.title
+                : track
+                  ? radioTrackTitle(track)
+                  : undefined,
+            paused: transport.status() === "paused",
+            resume: () => void transport.resume(),
+          }
+        : undefined,
     });
+  };
+  const listening = () =>
+    !externalKind()
+      ? currentHistoryListen({
+          item: library.player.current(),
+          owner: library.sessionFor(library.player.current()?.reference ?? ""),
+          session: library.session(),
+          status: library.player.state().status,
+        })
+      : undefined;
   const words = createTrackLyrics({
     timing: library.lyricsTiming,
     reference: () => (props.section === "history" ? (listening()?.reference ?? "") : ""),
@@ -623,6 +745,18 @@ export function PersonalPage(props: {
             </Show>
           </div>
         </StickyHeader>
+        <Show when={externalListen()}>
+          {(row) => (
+            <HistoryNowPlaying
+              item={{ title: row().title }}
+              kind={row().kind}
+              context={row().context}
+              paused={row().paused}
+              disabled={false}
+              onResume={() => row().resume()}
+            />
+          )}
+        </Show>
         <Show when={listening()}>
           {(row) => (
             <HistoryNowPlaying
@@ -641,44 +775,98 @@ export function PersonalPage(props: {
           }}
         >
           <AccountNotice connected={!!library.session()} />
+          <Show when={externalListen()?.kind === "podcast" && outdatedPodcastHistory()}>
+            <p class="muted">
+              {t("Mettez Aède à jour pour enregistrer les podcasts dans l’historique.")}
+            </p>
+          </Show>
+          <Feedback message={replayError()} error />
           <ul class="personal-list">
             <For
               each={history().filter((row) => {
                 const { title, artist, album, at } = historyDetails(row);
                 return matches(
-                  [title, artist, album, new Date(at * 1000).toLocaleString(locale())]
+                  [
+                    title,
+                    artist,
+                    album,
+                    ...(row.radio?.broadcasts ?? row.podcast?.episodes ?? []),
+                    new Date(at * 1000).toLocaleString(locale()),
+                  ]
                     .filter(Boolean)
                     .join(" "),
                 );
               })}
             >
               {(row) => (
-                <HistoryTrackRow
-                  row={historyDetails(row)}
-                  disabled={
-                    historyTrackAction(row).disabled ||
-                    library.player.busy() ||
-                    !library.player.canStart(row.track)
-                  }
-                  onPlay={() =>
-                    void library.player.startReference(
-                      row.track,
-                      historyTrackAction(row).positionMs,
-                    )
-                  }
-                  actions={
-                    <CoverPlay
-                      reference={historyTrackAction(row).reference}
-                      title={row.title}
-                      disabled={historyTrackAction(row).disabled}
-                      class="history-play"
-                      onPlay={() =>
-                        library.player.startReference(row.track, historyTrackAction(row).positionMs)
+                <Show
+                  when={row.radio ?? row.podcast}
+                  fallback={
+                    <HistoryTrackRow
+                      row={historyDetails(row)}
+                      disabled={
+                        historyTrackAction(row).disabled ||
+                        library.player.busy() ||
+                        !library.player.canStart(row.track)
                       }
-                      append
+                      onPlay={() =>
+                        void library.player.startReference(
+                          row.track,
+                          historyTrackAction(row).positionMs,
+                        )
+                      }
+                      actions={
+                        <CoverPlay
+                          reference={historyTrackAction(row).reference}
+                          title={row.title}
+                          disabled={historyTrackAction(row).disabled}
+                          class="history-play"
+                          onPlay={() =>
+                            library.player.startReference(
+                              row.track,
+                              historyTrackAction(row).positionMs,
+                            )
+                          }
+                          append
+                        />
+                      }
                     />
                   }
-                />
+                >
+                  {(visit) => {
+                    const key = () =>
+                      row.radio ? "radio:" + row.radio.visit : "podcast:" + row.podcast!.feed;
+                    const play = (episode?: string) => {
+                      if (row.radio) replayRadio(row.radio);
+                      else if (row.podcast && episode) void replayPodcast(row.podcast, episode);
+                    };
+                    return (
+                      <HistoryExternalRow
+                        kind={row.radio ? "radio" : "podcast"}
+                        expanded={openExternalVisits.has(key())}
+                        onExpanded={(open) => {
+                          if (open) openExternalVisits.add(key());
+                          else openExternalVisits.delete(key());
+                        }}
+                        name={visit().name}
+                        disabled={
+                          replayPending() ||
+                          !hasWebServices() ||
+                          (row.radio
+                            ? !library.parental.radioAllowed() ||
+                              !validStationUuid(row.radio.station)
+                            : !library.parental.podcastsAllowed() ||
+                              library.podcastListened.loading())
+                        }
+                        onPlay={() => play(row.podcast?.episodes[0])}
+                        onEpisode={row.podcast ? play : undefined}
+                        items={row.radio?.broadcasts ?? row.podcast!.episodes}
+                        at={row.at}
+                        duration={row.ms_played ?? 0}
+                      />
+                    );
+                  }}
+                </Show>
               )}
             </For>
           </ul>
@@ -692,7 +880,9 @@ export function PersonalPage(props: {
         when={
           browsing() &&
           ((!library.session() && ["collections", "history"].includes(props.section)) ||
-            (page() && !page()?.items.length && (props.section !== "history" || !listening())))
+            (page() &&
+              !page()?.items.length &&
+              (props.section !== "history" || !(listening() || externalListen()))))
         }
       >
         <EmptyState icon={sectionIcon(props.section)}>

@@ -51,7 +51,7 @@ it("an EQ read from the preceding account cannot become the next account's draft
     const { context, setContext } = setup(),
       pending = deferred<string>(),
       inspect = vi.fn(async (text, rate) => view(text, rate));
-    PlaybackEqualizer();
+    PlaybackEqualizer({ disabled: false });
     const props = state.equalizer!;
     const model = new EqualizerController(
       {
@@ -77,7 +77,7 @@ it("a preset application retires when the account changes with identical legacy 
     const { context, setContext } = setup(),
       pending = deferred<string>(),
       commit = vi.fn();
-    PlaybackPresets();
+    PlaybackPresets({ disabled: false });
     const model = createPresetLibrary({
       get value() {
         return state.presets!.value;
@@ -103,7 +103,7 @@ it("unrelated telemetry keeps a pending preset application for the same owner", 
     const { context, setContext } = setup(),
       pending = deferred<string>(),
       commit = vi.fn();
-    PlaybackPresets();
+    PlaybackPresets({ disabled: false });
     const model = createPresetLibrary({
       get value() {
         return state.presets!.value;
@@ -132,7 +132,7 @@ it("a complete-profile replacement retires a preset reply even when legacy DSP c
     const { context, setContext } = setup(),
       pending = deferred<string>(),
       commit = vi.fn();
-    PlaybackPresets();
+    PlaybackPresets({ disabled: false });
     const model = createPresetLibrary({
       get value() {
         return state.presets!.value;

@@ -4,7 +4,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: 64px 0 0 56px;
+  padding: var(--playback-stage-top, 64px) 0 0 56px;
   flex: 1;
   user-select: none;
 }
@@ -190,8 +190,4 @@
 .album-dsp-indicator svg {
   inline-size: 11px;
   block-size: 11px;
-}
-
-.playback-view-actions {
-  align-items: center;
 }

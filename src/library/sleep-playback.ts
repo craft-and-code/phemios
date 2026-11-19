@@ -40,10 +40,12 @@ export function createPlaybackSleepTimer(options: {
       : t("Reconstruisez Phémios pour activer le fondu natif de la minuterie.");
   };
   function target(): SleepTarget | undefined {
-    if (radio.status() === "playing") {
+    if (radio.status() === "playing" || (radio.status() === "connecting" && radio.playedMs() > 0)) {
       const identity = radio.sleepIdentity();
       return mediaSleepTarget({
-        current: () => radio.sleepIdentity() === identity && radio.status() === "playing",
+        current: () =>
+          radio.sleepIdentity() === identity && ["playing", "connecting"].includes(radio.status()),
+        playedMs: radio.playedMs,
         gain: radio.sleepGain,
         pause: radio.pause,
       });

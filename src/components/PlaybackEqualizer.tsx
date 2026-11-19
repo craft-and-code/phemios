@@ -1,10 +1,10 @@
 import { EqualizerEditor } from "../../packages/ui";
 import { useLibrary } from "../library/context";
 import { createPlaybackDspScope } from "./playback-dsp-scope";
-import { isNative, playbackProfile } from "../platform/desktop";
+import { playbackProfile } from "../platform/desktop";
 import { createEqualizerLabels } from "./equalizer-labels";
 /** The common renderer edits complete Aède profiles; this host only supplies its owner. */
-export function PlaybackEqualizer() {
+export function PlaybackEqualizer(props: { disabled: boolean }) {
   const library = useLibrary();
   const scope = createPlaybackDspScope({
     dsp: () => null,
@@ -25,13 +25,7 @@ export function PlaybackEqualizer() {
       }}
       scope={scope()}
       scopeOwner={scope().owner}
-      disabled={
-        !isNative() ||
-        library.player.busy() ||
-        library.player.isCd() ||
-        library.player.policy() !== "dsp" ||
-        library.player.device() === "@hqplayer"
-      }
+      disabled={props.disabled}
       read={() => library.player.readProfile()}
       inspect={(text, rate) => playbackProfile(text, null, rate)}
       operate={(text, operation) => playbackProfile(text, null, null, operation)}

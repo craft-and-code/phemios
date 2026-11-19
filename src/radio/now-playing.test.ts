@@ -55,3 +55,26 @@ it("retries an empty initial probe promptly after a station switch", async () =>
     vi.useRealTimers();
   }
 });
+
+it("keeps the last on-air title during one missing sample and clears it if absence is confirmed", async () => {
+  vi.useFakeTimers();
+  const track: RadioTrack = { title: "Title", artist: "Example act", source: "azuracast" };
+  const read = vi.fn().mockResolvedValueOnce(track).mockResolvedValue(null);
+  const { close, current } = createRoot((close) => ({
+    close,
+    current: createRadioNowPlaying(() => "active-visit", read),
+  }));
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    expect(current()).toBe(track);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(current()).toBe(track);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(current()).toBeUndefined();
+  } finally {
+    close();
+    vi.useRealTimers();
+  }
+});

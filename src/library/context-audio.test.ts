@@ -78,7 +78,7 @@ it.each(
     (["configuration", "native-start"] as const).map((phase) => ({ source, phase })),
   ),
 )(
-  "refuses $source admission while an idle-looking music $phase is pending",
+  "waits for a pending music $phase before admitting $source in one click",
   async ({ source, phase }) => {
     const library = mountLibrary();
     await library.enableLocal();
@@ -121,16 +121,14 @@ it.each(
       await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
       expect(library.player.busy()).toBe(true);
       expect(library.player.state().status).toBe("idle");
-      await external();
+      const switching = external();
+      await Promise.resolve();
       expect(media.play).not.toHaveBeenCalled();
-      expect(library[source].error()).toBe(
-        "Arrêtez la lecture de la bibliothèque avant de lancer " +
-          (source === "radio" ? "la radio." : "le podcast."),
-      );
       finish();
       await starting;
-      expect(library.player.state().status).toBe("playing");
-      await external();
+      await vi.advanceTimersByTimeAsync(25);
+      await switching;
+      expect(library[source].error()).toBe("");
       expect(media.play).toHaveBeenCalledOnce();
       expect(library.player.state().status).toBe("paused");
       expect(library.player.state().position_ms).toBe(250);
@@ -772,6 +770,33 @@ it.each([false, true])(
     );
   },
 );
+
+it("fades a playing radio across a buffering interval and preserves its listening volume", async () => {
+  const library = mountLibrary();
+  await library.enableLocal();
+  const media = mockMedia();
+  let played = 1000;
+  media.playedMs = () => played;
+  await library.radio.start(station);
+  const [playing, waiting] = media.callbacks.mock.lastCall!;
+  playing();
+  library.radio.changeVolume(0.8);
+  expect(library.sleepTimer.start("1")).toBe(true);
+  // A brief stall overlaps the timer deadline.
+  await vi.advanceTimersByTimeAsync(59500);
+  waiting();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(library.sleepTimer.phase()).toBe("fading");
+  playing();
+  played += 5000;
+  await vi.advanceTimersByTimeAsync(25);
+  expect(media.volume).toHaveBeenLastCalledWith(0.4);
+  played += 5000;
+  await vi.advanceTimersByTimeAsync(25);
+  expect(media.volume).toHaveBeenLastCalledWith(0);
+  expect(library.radio.status()).toBe("paused");
+  expect(library.radio.volume()).toBe(0.8);
+});
 
 it("keeps two nearby covers in flight ahead of background artwork and reuses the same decoded URL", async () => {
   const library = mountLibrary();

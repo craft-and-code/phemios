@@ -12,7 +12,9 @@ export interface Station {
   bitrate: number;
 }
 let directoryCountryNames: Intl.DisplayNames | undefined;
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Only verified directory IDs may be used to resolve a station. */
+export const validStationUuid = (value: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const object = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Error(t("Réponse radio invalide."));
@@ -30,7 +32,7 @@ export function parseStations(value: unknown) {
     };
     const uuid = text("stationuuid");
     if (
-      !uuidPattern.test(uuid) ||
+      !validStationUuid(uuid) ||
       typeof row.bitrate !== "number" ||
       !Number.isSafeInteger(row.bitrate) ||
       row.bitrate < 0

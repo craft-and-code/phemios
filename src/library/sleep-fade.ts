@@ -2,13 +2,20 @@ import type { SleepTarget } from "./sleep-timer";
 /** A bounded serial browser-media fade uses a transient gain, never the saved volume preference. */
 export function mediaSleepTarget(port: {
   current: () => boolean;
-  gain: (factor: number) => void;
+  gain: (factor: number, remainingMs?: number) => void;
   pause: () => void;
+  playedMs?: () => number;
 }): SleepTarget {
   return {
     fade: async (duration, signal) => {
       try {
-        await mediaGainFade(duration, signal, port, false);
+        const envelope = port.playedMs
+          ? {
+              current: port.current,
+              gain: (factor: number) => port.gain(factor, factor * duration),
+            }
+          : port;
+        await mediaGainFade(duration, signal, envelope, false, port.playedMs);
         port.pause();
       } finally {
         if (port.current()) port.gain(1);

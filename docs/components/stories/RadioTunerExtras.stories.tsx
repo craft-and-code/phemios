@@ -227,7 +227,16 @@ export const Narrow: Story = {
       expect(first.getBoundingClientRect().right).toBeCloseTo(start.left - gap, 1);
       animation.currentTime = duration;
       expect(first.getBoundingClientRect().left).toBeCloseTo(start.left, 1);
+      const reader = canvas.getByRole("region", { name: "Texte du cadran radio" });
+      reader.focus({ preventScroll: true });
+      animation.currentTime = duration / 2;
+      const beforeArrow = first.getBoundingClientRect().left;
+      await userEvent.keyboard("{ArrowRight}");
+      expect(first.getBoundingClientRect().left).toBeLessThan(beforeArrow - 30);
+      await userEvent.keyboard("{ArrowLeft}");
+      expect(first.getBoundingClientRect().left).toBeCloseTo(beforeArrow, 1);
       animation.play();
+      stable();
       const pause = canvas.getByRole("button", { name: "Suspendre le défilement du cadran" });
       const dialBounds = dial.getBoundingClientRect();
       const pauseIcon = pause.querySelector("svg")!.getBoundingClientRect();

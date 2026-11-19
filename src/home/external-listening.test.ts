@@ -47,6 +47,7 @@ function fixture(overrides: Partial<ExternalListeningInput> = {}, production = f
       session: () => account,
       ...(production ? {} : { post, supported }),
       report,
+      programmesSupported: async () => true,
       randomId: () => "00000000-0000-4000-8000-" + String(++sequence).padStart(12, "0"),
       ...overrides,
     });
@@ -88,6 +89,27 @@ it("counts playing intervals only, retaining an event through pause and stalls",
   await f.listening.flush();
   expect(f.post).toHaveBeenCalledTimes(2);
   f.dispose();
+});
+it("records a live station promptly without counting its connection time", async () => {
+  const f = fixture();
+  try {
+    f.listening.beginRadio(station);
+    monotonic += 4_000;
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(f.post).not.toHaveBeenCalled();
+    const started = Date.now() / 1000;
+    f.listening.observe("radio", "playing");
+    monotonic += 1_000;
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(f.post).toHaveBeenCalledOnce();
+    expect(f.post.mock.calls[0]?.[1]).toMatchObject({
+      key: station.uuid,
+      started_at: started,
+      duration_ms: 1000,
+    });
+  } finally {
+    f.dispose();
+  }
 });
 it("batches continuous playback every thirty seconds without repeating an unchanged cumulative report", async () => {
   const f = fixture();
@@ -149,7 +171,7 @@ it("coalesces a final pause behind an in-flight acknowledgement without concurre
 it("groups episodes by a hashed feed while each episode retains a distinct event", async () => {
   const f = fixture();
   for (const id of ["episode-one", "episode-two"]) {
-    f.listening.beginPodcast(feed, { id });
+    f.listening.beginPodcast(feed, { id, title: id });
     f.listening.observe("podcast", "playing");
     step(2000);
     f.listening.observe("podcast", "ended");
@@ -163,6 +185,7 @@ it("groups episodes by a hashed feed while each episode retains a distinct event
   );
   expect(JSON.stringify(rows)).not.toContain(feed.url);
   expect(rows.map((row) => row.duration_ms)).toEqual([2000, 2000]);
+  expect(rows.map((row) => row.broadcasts)).toEqual([["episode-one"], ["episode-two"]]);
   f.dispose();
 });
 it("does not transfer an old owner's active clock or pending retry to another login", async () => {
@@ -431,8 +454,87 @@ it("keeps local statistics preparation failures out of the audio admission path"
   expect(() => f.listening.beginRadio(station)).not.toThrow();
   expect(f.listening.error()).toBe("local statistics unavailable");
   expect(() =>
-    f.listening.beginPodcast({ ...feed, url: "file:///private/feed.xml" }, { id: "episode" }),
+    f.listening.beginPodcast(
+      { ...feed, url: "file:///private/feed.xml" },
+      { id: "episode", title: "Episode" },
+    ),
   ).not.toThrow();
   expect(f.post).not.toHaveBeenCalled();
   f.dispose();
+});
+
+it("attributes distinct on-air titles only to the active radio and a compatible authority", async () => {
+  const compatible = vi.fn().mockResolvedValue(true);
+  const f = fixture({ programmesSupported: compatible });
+  try {
+    f.listening.beginRadio(station);
+    f.listening.observe("radio", "playing");
+    for (const label of ["Artist — One", "Artist — One", "Artist — Two"])
+      f.listening.broadcast(station.uuid, label);
+    f.listening.broadcast("former-station", "Stale");
+    step(2000);
+    await f.listening.flush();
+    expect(f.post.mock.calls[0]?.[1].broadcasts).toEqual(["Artist — One", "Artist — Two"]);
+    compatible.mockResolvedValue(false);
+    step(1000);
+    await f.listening.flush();
+    expect(f.post.mock.calls[1]?.[1]).not.toHaveProperty("broadcasts");
+  } finally {
+    f.dispose();
+  }
+});
+
+it("keeps a broadcast received while the cumulative report is waiting for capabilities", async () => {
+  let admit!: (supported: boolean) => void;
+  let requested!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    requested = resolve;
+  });
+  const available = new Promise<boolean>((resolve) => {
+    admit = resolve;
+  });
+  const f = fixture({
+    programmesSupported: () => {
+      requested();
+      return available;
+    },
+  });
+  try {
+    f.listening.beginRadio(station);
+    f.listening.observe("radio", "playing");
+    f.listening.broadcast(station.uuid, "Artist — First");
+    step(1_000);
+    const first = f.listening.flush();
+    await ready;
+    f.listening.broadcast(station.uuid, "Artist — Last");
+    step(1_000);
+    const final = f.listening.flush();
+    admit(true);
+    await Promise.all([first, final]);
+    expect(f.post).toHaveBeenCalledOnce();
+    expect(f.post.mock.calls[0]?.[1]).toMatchObject({
+      duration_ms: 2_000,
+      broadcasts: ["Artist — First", "Artist — Last"],
+    });
+  } finally {
+    f.dispose();
+  }
+});
+
+it("exposes the captured podcast owner for the current card while paused and retires it on login change", () => {
+  const account = owner();
+  const f = fixture();
+  try {
+    f.replace(account);
+    f.listening.beginPodcast(feed, { id: "example", title: "Example" });
+    f.listening.observe("podcast", "playing");
+    f.listening.observe("podcast", "paused");
+    expect(f.listening.currentOwner("podcast")?.owner).toBe(account);
+    expect(f.listening.currentOwner("radio")).toBeUndefined();
+    f.replace(owner("bob"));
+    f.listening.retire();
+    expect(f.listening.currentOwner("podcast")).toBeUndefined();
+  } finally {
+    f.dispose();
+  }
 });

@@ -6,7 +6,9 @@ import { HistoryMetadataLink } from "./HistoryMetadataLink";
 
 /** Current listening stays above the history pages, with only the current timed verse. */
 export function HistoryNowPlaying(props: {
-  item: PlayableSelection;
+  item: { title: string; artist?: string | undefined; album?: PlayableSelection["album"] };
+  context?: string | undefined;
+  kind?: "radio" | "podcast";
   paused: boolean;
   disabled: boolean;
   onResume: () => void;
@@ -14,7 +16,7 @@ export function HistoryNowPlaying(props: {
 }) {
   return (
     <div class="history-current">
-      <Icon name={props.paused ? "pause" : "volume"} />
+      <Icon name={props.paused ? "pause" : (props.kind ?? "volume")} />
       <div class="history-current-info">
         <small>{t("Écoute en cours")}</small>
         <button
@@ -27,9 +29,15 @@ export function HistoryNowPlaying(props: {
         >
           {props.item.title}
         </button>
+        <Show when={props.context}>
+          {(text) => <small class="history-current-context">{text()}</small>}
+        </Show>
         <Show when={props.item.artist || props.item.album}>
           <small class="history-current-context">
-            <HistoryMetadataLink name={props.item.artist} reference={props.item.album?.artist} />
+            <HistoryMetadataLink
+              name={props.item.artist ?? ""}
+              reference={props.item.album?.artist}
+            />
             <Show when={props.item.album}>
               {(album) => (
                 <>

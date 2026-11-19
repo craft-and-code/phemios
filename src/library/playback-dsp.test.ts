@@ -1,5 +1,5 @@
 import { readPlaybackProfile, writePlaybackProfile } from "./playback-profile";
-import { createPlaybackDspScope } from "../components/playback-dsp-scope";
+import { createPlaybackDspScope, playbackDspOutput } from "../components/playback-dsp-scope";
 import { createMemo, createRoot } from "solid-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createPlayback } from "./playback";
@@ -1142,4 +1142,64 @@ it("resets the complete global DSP document and crossfade without writing album 
     expect(p.crossfade()).toBe(0);
     dispose();
   });
+});
+
+it("applies local DSP only to a compatible output, including a system AirPlay device", () => {
+  const library = {
+    player: {
+      policy: () => "dsp",
+      device: () => "System AirPlay",
+      nativeState: () => ({ status: "idle" }),
+      isCd: () => false,
+    },
+    networkAudio: { active: () => false },
+    radio: { status: () => "idle" },
+    podcast: { status: () => "idle" },
+  };
+  expect(playbackDspOutput(library, true)).toBe("local");
+  expect(playbackDspOutput(library, false)).toBe("web");
+  library.networkAudio.active = () => true;
+  expect(playbackDspOutput(library, true)).toBe("network");
+  library.player.nativeState = () => ({ status: "playing" });
+  expect(playbackDspOutput(library, true)).toBe("local");
+  library.player.nativeState = () => ({ status: "idle" });
+  library.networkAudio.active = () => false;
+  library.radio.status = () => "playing";
+  expect(playbackDspOutput(library, true)).toBe("stream");
+  library.radio.status = () => "idle";
+  library.podcast.status = () => "connecting";
+  expect(playbackDspOutput(library, true)).toBe("stream");
+  library.podcast.status = () => "idle";
+  expect(playbackDspOutput(library, true)).toBe("local");
+  for (const policy of ["dop", "bit-perfect", "without-effects"]) {
+    library.player.policy = () => policy;
+    expect(playbackDspOutput(library, true)).toBe("off");
+  }
+  library.player.device = () => "@hqplayer";
+  expect(playbackDspOutput(library, true)).toBe("hqplayer");
+  library.player.isCd = () => true;
+  expect(playbackDspOutput(library, true)).toBe("cd");
+});
+
+it("uses the actual active DSP route during an output switch and the selected route at rest", () => {
+  let status = "playing",
+    actualDevice = "@hqplayer",
+    actualPolicy = "hqplayer";
+  const library = {
+    player: {
+      policy: () => "dsp",
+      device: () => "coreaudio:next",
+      isCd: () => false,
+      nativeState: () => ({ status, device: actualDevice, policy: actualPolicy }),
+    },
+    networkAudio: { active: () => false },
+    radio: { status: () => "idle" },
+    podcast: { status: () => "idle" },
+  };
+  expect(playbackDspOutput(library, true)).toBe("hqplayer");
+  actualDevice = "coreaudio:current";
+  actualPolicy = "bit-perfect";
+  expect(playbackDspOutput(library, true)).toBe("off");
+  status = "idle";
+  expect(playbackDspOutput(library, true)).toBe("local");
 });

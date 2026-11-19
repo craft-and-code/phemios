@@ -95,7 +95,7 @@ export function browserPodcastMedia(): PodcastMedia {
  * Podcast playback never records catalogue music history.
  */
 export function createPodcastPlayback(
-  beforePlay: () => Promise<void>,
+  beforePlay: (current: () => boolean) => Promise<void>,
   createMedia = browserPodcastMedia,
   completed: (feed: string, id: string) => void = () => {},
   initialVolume?: () => number | Promise<number>,
@@ -216,7 +216,7 @@ export function createPodcastPlayback(
     setDuration(row.duration ?? 0);
     try {
       const url = podcastUrl(row.url);
-      await beforePlay();
+      await beforePlay(() => epoch === held && attempt === playAttempt && ownerCurrent());
       if (epoch !== held || attempt !== playAttempt || !ownerCurrent()) return;
       if (inheritVolume && initialVolume) {
         const initial = initialVolume();

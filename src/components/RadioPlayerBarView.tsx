@@ -5,6 +5,8 @@ import { Feedback } from "./Feedback";
 import { PlayerTransport } from "./PlayerTransport";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
+import { PlaybackViewLink } from "./PlaybackViewLink";
+import { PlayerAudioSettings } from "./PlayerAudioSettings";
 /** Presentation-only radio footer; callbacks belong to the active transport owner. */
 export function RadioPlayerBarView(props: {
   station: { uuid: string; name: string; country: string; image?: string } | undefined;
@@ -12,6 +14,7 @@ export function RadioPlayerBarView(props: {
   status: "idle" | "connecting" | "playing" | "paused" | "error";
   error: string;
   volume: number;
+  playbackView?: boolean;
   onNext?: (() => void) | undefined;
   onPrevious?: (() => void) | undefined;
   onPause: () => void;
@@ -90,6 +93,14 @@ export function RadioPlayerBarView(props: {
         timeline={<small class="radio-live">{t("DIRECT · RADIO INTERNET")}</small>}
       />
       <div class="player-options">
+        <PlaybackViewLink
+          available={
+            !!props.playbackView || ["playing", "paused", "connecting"].includes(props.status)
+          }
+          current={!!props.playbackView}
+          playing={props.status === "playing"}
+        />
+        <PlayerAudioSettings disabled />
         <button
           class="speaker-button"
           aria-label={

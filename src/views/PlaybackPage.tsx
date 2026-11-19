@@ -1,6 +1,13 @@
+import { PlaybackPodcast } from "../components/PlaybackPodcast";
+import { PlaybackRadio } from "../components/PlaybackRadio";
+import { activeRadioStation } from "../radio/dial-transport";
+import { loadRadioLogo } from "../radio/logo-provider";
+import { radioStoreListing } from "../platform/desktop";
 import type { AirPlayRoute } from "../platform/airplay";
 import { PlaybackDsp, PlaybackDspReset } from "../components/PlaybackDsp";
 import { PlaybackDetails } from "../components/PlaybackDetails";
+import { playbackDspOutput } from "../components/playback-dsp-scope";
+import { isNative } from "../platform/desktop";
 import { ChromecastControl } from "../components/ChromecastControl";
 import { AirPlayControl } from "../components/AirPlayControl";
 import { PlaybackViewActions } from "../components/PlaybackViewActions";
@@ -12,7 +19,7 @@ import { createUntimedLyrics } from "../visualizer/untimed-lyrics";
 import { PlaybackVisualControls } from "../components/PlaybackVisualControls";
 import { interfacePreferences } from "../library/account-preferences";
 import { lyricAct } from "../visualizer/lyric-treatment";
-import { createSignal, createEffect, on, Show, onMount, onCleanup } from "solid-js";
+import { createSignal, createEffect, on, Match, Show, Switch, onMount, onCleanup } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { createTrackLyrics } from "../library/track-lyrics";
@@ -103,9 +110,11 @@ export function PlaybackPage(props: {
       },
     ),
   );
+  const station = () => activeRadioStation(library.radio.station(), library.radio.status());
+  const episode = () => library.podcast.episode();
   const words = createTrackLyrics({
     timing: library.lyricsTiming,
-    reference: () => player.current()?.reference ?? "",
+    reference: () => (station() || episode() ? "" : (player.current()?.reference ?? "")),
     available: () => undefined,
     session: () => library.sessionFor(player.current()?.reference ?? ""),
     jobs: library.tasks.jobs,
@@ -147,9 +156,7 @@ export function PlaybackPage(props: {
             library.annotations[player.current()!.album!.reference]?.album_dsp
           )
         }
-        correctionBypassed={
-          player.policy() !== "dsp" || player.device() === "@hqplayer" || player.isCd()
-        }
+        correctionBypassed={playbackDspOutput(library, isNative()) !== "local"}
         scene={scene()}
         lyricsVisible={playbackWords(scene(), ordinaryLyrics(), floatingLyrics())}
         synced={lyrics()?.synced}
@@ -188,153 +195,183 @@ export function PlaybackPage(props: {
     >
       <div class="playback-main">
         <PlaybackViewActions
+          receivers={
+            <>
+              <ChromecastControl onPresent={() => setExpanded(true)} />
+              <Show when={props.airplay}>
+                {(route) => <AirPlayControl route={route()} onPresent={() => setExpanded(true)} />}
+              </Show>
+            </>
+          }
           expanded={expanded()}
           queue={queue()}
           onExpand={() => setExpanded(!expanded())}
           onQueue={() => setQueue(!queue())}
         >
-          <ChromecastControl onPresent={() => setExpanded(true)} />
-          <Show when={props.airplay}>
-            {(route) => <AirPlayControl route={route()} onPresent={() => setExpanded(true)} />}
-          </Show>
-          <Show when={scene() === "dsp"}>
+          <Show when={!station() && !episode() && scene() === "dsp"}>
             <PlaybackDspReset />
           </Show>
         </PlaybackViewActions>
         <div class="playback-stage">
-          {visualControls()}
-          <Show
-            when={scene() === "dsp"}
+          <Switch
             fallback={
-              <Show
-                when={active()}
-                fallback={
-                  <div class="playback-idle">
-                    <EmptyState icon="visualizer">{t("Aucun morceau en lecture")}</EmptyState>
-                  </div>
-                }
-              >
+              <>
+                {visualControls()}
                 <Show
-                  when={scene() === "cover"}
+                  when={scene() === "dsp"}
                   fallback={
-                    <>
-                      <header class="playback-view-header">
-                        <Show when={player.current()?.album}>
-                          {(album) => (
-                            <a href={`#/album/${encodeURIComponent(album().reference)}`}>
-                              <Artwork album={album()} thumbnail />
-                            </a>
-                          )}
-                        </Show>
-                        <div>
-                          <h1>
-                            <a
-                              href={
-                                player.current()?.radio
-                                  ? "#/radio"
-                                  : cdReference(player.current()?.reference ?? "")
-                                    ? "#/cd"
-                                    : `#/track/${encodeURIComponent(player.current()?.reference ?? "")}`
-                              }
-                            >
-                              {player.current()?.title}
-                            </a>
-                          </h1>
-                          <p>
-                            <Show
-                              when={player.current()?.album?.artist}
-                              fallback={player.current()?.artist}
-                            >
-                              {(artist) => (
-                                <a href={`#/artist/${encodeURIComponent(artist())}`}>
-                                  {player.current()?.artist}
-                                </a>
-                              )}
-                            </Show>
-                          </p>
+                    <Show
+                      when={active()}
+                      fallback={
+                        <div class="playback-idle">
+                          <EmptyState icon="visualizer">{t("Aucun morceau en lecture")}</EmptyState>
                         </div>
-                      </header>
-                      <div class="playback-visuals">
-                        <Show
-                          when={
-                            playbackLayers(
-                              visualScene(),
-                              spectrum(),
-                              !!player.state().spectrum_hz?.length,
-                            ).frequencies
-                          }
-                        >
-                          <FrequencyBars
-                            levels={player.state().spectrum ?? []}
-                            frequencies={player.state().spectrum_hz ?? []}
-                            rate={player.state().sample_rate}
-                            style={barStyle()}
-                            position={player.seekPosition()}
-                            reference={player.current()?.reference ?? ""}
-                            playing={player.state().status === "playing"}
-                          />
-                        </Show>
-                        <Show when={scene() !== "off"}>
-                          <AudioScene
-                            scene={visualScene()}
-                            playing={player.state().status === "playing"}
-                            levels={player.state().levels}
-                          />
-                        </Show>
-                        <Show
-                          when={
-                            plain().length &&
-                            playbackWords(scene(), ordinaryLyrics(), floatingLyrics())
-                          }
-                        >
-                          <UntimedLyricsControls
-                            index={phrase()}
-                            total={plain().length}
-                            previous={manual.previous}
-                            next={manual.next}
-                          />
-                        </Show>
-                        <PlaybackLyrics
-                          audio={{
-                            levels: player.state().spectrum ?? [],
-                            frequencies: player.state().spectrum_hz ?? [],
-                            position: player.state().position_ms,
-                            reference: player.state().reference,
-                          }}
-                          playing={player.state().status === "playing"}
-                          hidden={!playbackWords(scene(), ordinaryLyrics(), floatingLyrics())}
-                          floating={scene() === "floating"}
-                          typography={{
-                            track: player.current()?.reference ?? "",
-                            phase: lyricAct(
-                              lyrics()?.synced === false ? phrase() : timedIndex(),
-                              lyrics()?.synced === false ? plain().length : timedCues().length,
-                            ),
-                          }}
-                          cue={`${player.current()?.reference}:${lyrics()?.synced === false ? phrase() : timedCue()?.time}`}
-                          text={
-                            lyrics()?.synced === false
-                              ? (plain()[phrase()] ?? "")
-                              : (timedCue()?.text ?? "")
-                          }
-                        />
-                      </div>
-                      <Show when={error()}>
-                        <Feedback error persistent message={error()} />
+                      }
+                    >
+                      <Show
+                        when={scene() === "cover"}
+                        fallback={
+                          <>
+                            <header class="playback-view-header">
+                              <Show when={player.current()?.album}>
+                                {(album) => (
+                                  <a href={`#/album/${encodeURIComponent(album().reference)}`}>
+                                    <Artwork album={album()} thumbnail />
+                                  </a>
+                                )}
+                              </Show>
+                              <div>
+                                <h1>
+                                  <a
+                                    href={
+                                      player.current()?.radio
+                                        ? "#/radio"
+                                        : cdReference(player.current()?.reference ?? "")
+                                          ? "#/cd"
+                                          : `#/track/${encodeURIComponent(player.current()?.reference ?? "")}`
+                                    }
+                                  >
+                                    {player.current()?.title}
+                                  </a>
+                                </h1>
+                                <p>
+                                  <Show
+                                    when={player.current()?.album?.artist}
+                                    fallback={player.current()?.artist}
+                                  >
+                                    {(artist) => (
+                                      <a href={`#/artist/${encodeURIComponent(artist())}`}>
+                                        {player.current()?.artist}
+                                      </a>
+                                    )}
+                                  </Show>
+                                </p>
+                              </div>
+                            </header>
+                            <div class="playback-visuals">
+                              <Show
+                                when={
+                                  playbackLayers(
+                                    visualScene(),
+                                    spectrum(),
+                                    !!player.state().spectrum_hz?.length,
+                                  ).frequencies
+                                }
+                              >
+                                <FrequencyBars
+                                  levels={player.state().spectrum ?? []}
+                                  frequencies={player.state().spectrum_hz ?? []}
+                                  rate={player.state().sample_rate}
+                                  style={barStyle()}
+                                  position={player.seekPosition()}
+                                  reference={player.current()?.reference ?? ""}
+                                  playing={player.state().status === "playing"}
+                                />
+                              </Show>
+                              <Show when={scene() !== "off"}>
+                                <AudioScene
+                                  scene={visualScene()}
+                                  playing={player.state().status === "playing"}
+                                  levels={player.state().levels}
+                                />
+                              </Show>
+                              <Show
+                                when={
+                                  plain().length &&
+                                  playbackWords(scene(), ordinaryLyrics(), floatingLyrics())
+                                }
+                              >
+                                <UntimedLyricsControls
+                                  index={phrase()}
+                                  total={plain().length}
+                                  previous={manual.previous}
+                                  next={manual.next}
+                                />
+                              </Show>
+                              <PlaybackLyrics
+                                audio={{
+                                  levels: player.state().spectrum ?? [],
+                                  frequencies: player.state().spectrum_hz ?? [],
+                                  position: player.state().position_ms,
+                                  reference: player.state().reference,
+                                }}
+                                playing={player.state().status === "playing"}
+                                hidden={!playbackWords(scene(), ordinaryLyrics(), floatingLyrics())}
+                                floating={scene() === "floating"}
+                                typography={{
+                                  track: player.current()?.reference ?? "",
+                                  phase: lyricAct(
+                                    lyrics()?.synced === false ? phrase() : timedIndex(),
+                                    lyrics()?.synced === false
+                                      ? plain().length
+                                      : timedCues().length,
+                                  ),
+                                }}
+                                cue={`${player.current()?.reference}:${lyrics()?.synced === false ? phrase() : timedCue()?.time}`}
+                                text={
+                                  lyrics()?.synced === false
+                                    ? (plain()[phrase()] ?? "")
+                                    : (timedCue()?.text ?? "")
+                                }
+                              />
+                            </div>
+                            <Show when={error()}>
+                              <Feedback error persistent message={error()} />
+                            </Show>
+                            <Show when={words.error()}>
+                              <Feedback error persistent message={words.error()} />
+                            </Show>
+                          </>
+                        }
+                      >
+                        <PlaybackDetails onYear={props.onYear} />
                       </Show>
-                      <Show when={words.error()}>
-                        <Feedback error persistent message={words.error()} />
-                      </Show>
-                    </>
+                    </Show>
                   }
                 >
-                  <PlaybackDetails onYear={props.onYear} />
+                  <PlaybackDsp albumReference={props.dspAlbum} />
                 </Show>
-              </Show>
+              </>
             }
           >
-            <PlaybackDsp albumReference={props.dspAlbum} />
-          </Show>
+            <Match when={episode()}>
+              {(playingEpisode) => (
+                <Show when={library.podcast.podcast()}>
+                  {(feed) => <PlaybackPodcast podcast={feed()} episode={playingEpisode()} />}
+                </Show>
+              )}
+            </Match>
+            <Match when={station()}>
+              {(radio) => (
+                <PlaybackRadio
+                  station={radio()}
+                  track={library.radioTrack()}
+                  lookup={radioStoreListing}
+                  loadLogo={loadRadioLogo}
+                />
+              )}
+            </Match>
+          </Switch>
         </div>
       </div>
       <Show when={queue()}>

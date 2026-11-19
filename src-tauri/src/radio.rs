@@ -179,3 +179,25 @@ pub(crate) async fn radio_headlines(
     })
     .await
 }
+
+/// Radio cover matching uses a separate bounded Apple client outside the stream worker.
+#[tauri::command]
+pub(crate) async fn radio_store_listing(
+    version: u32,
+    artist: String,
+    title: String,
+    album: String,
+    country: String,
+) -> Result<Option<Value>, String> {
+    crate::aede::bridge(version)?;
+    static CLIENT: std::sync::OnceLock<std::sync::Mutex<phemios_core::podcast::FeedClient>> =
+        std::sync::OnceLock::new();
+    crate::aede::blocking(move || {
+        let mut client = CLIENT
+            .get_or_init(Default::default)
+            .try_lock()
+            .map_err(|_| "Recherche iTunes en cours.")?;
+        client.song_listing(&artist, &title, &album, &country)
+    })
+    .await
+}
