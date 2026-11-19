@@ -1,3 +1,4 @@
+import { receiverFailure } from "../network-audio/profiles";
 import { parseDiagnosticTail } from "./diagnostic-stream";
 import { readPlaybackConnection, type PlaybackConnection } from "./playback-diagnostic-connection";
 import type { requestAede } from "../platform/desktop";
@@ -178,6 +179,7 @@ export function supportVersions(value: {
 
 export function supportPlayback(value: unknown, selectedPolicy: string) {
   const row = record(value),
+    feedback = record(row.dsp_feedback),
     evidence = record(row.playback_evidence),
     output = record(evidence.output);
   return {
@@ -189,6 +191,22 @@ export function supportPlayback(value: unknown, selectedPolicy: string) {
       "hqplayer",
     ]),
     status: label(row.status, ["idle", "connecting", "playing", "paused", "ended", "error"]),
+    actualPolicy: label(row.policy, ["dsp", "without-effects", "bit-perfect", "dop", "hqplayer"]),
+    producedPcm:
+      feedback.stage === "produced_pcm"
+        ? {
+            guardedSamples: number(feedback.guarded_samples),
+            transitionFrames: number(feedback.filter_transition_frames),
+            limiterLatencyFrames: number(feedback.limiter_latency_frames),
+            measuredPeak:
+              typeof feedback.measured_peak === "boolean" ? feedback.measured_peak : undefined,
+            preventiveHeadroomDb:
+              typeof feedback.preventive_headroom_db === "number" &&
+              Number.isFinite(feedback.preventive_headroom_db)
+                ? feedback.preventive_headroom_db
+                : undefined,
+          }
+        : undefined,
     sampleRate: number(row.sample_rate),
     sourceRate: number(row.source_rate),
     channels: number(output.channels),
@@ -199,11 +217,42 @@ export function supportPlayback(value: unknown, selectedPolicy: string) {
   };
 }
 
-/** Match the reported active player to the same state displayed in Diagnostics. */
+/** A current system default can differ from the device opened at the start of the track. */
+export function supportOutputRoute(
+  state: { status: string; device: string },
+  outputs: readonly { id: string; default: boolean; airplay?: true }[],
+) {
+  if (!["playing", "paused"].includes(state.status)) return undefined;
+  if (state.device === "@hqplayer") return { kind: "hqplayer", evidence: "player" };
+  const output = outputs.find((row) => (state.device ? row.id === state.device : row.default));
+  if (output?.airplay)
+    return {
+      kind: "airplay",
+      evidence: state.device ? "selected_device" : "current_system_default",
+    };
+  return undefined;
+}
+
+export function supportReceiver(status: unknown, protocol: unknown, failure?: unknown) {
+  const kind = label(protocol, ["googlecast", "upnp", "openhome", "slimproto"]);
+  const state = label(status, [
+    "running",
+    "stopping",
+    "stopped",
+    "completed",
+    "stop_unconfirmed",
+    "failed",
+  ]);
+  return kind && state
+    ? { protocol: kind, status: state, failure: receiverFailure(failure) }
+    : undefined;
+}
+
 export function supportActivePlayback(
   music: ReturnType<typeof supportPlayback>["status"],
   radio: string,
   podcast: string,
+  receiver?: { status: string; protocol?: string },
 ) {
   const statuses = ["idle", "connecting", "playing", "paused", "ended", "error"] as const;
   const players = [
@@ -211,8 +260,12 @@ export function supportActivePlayback(
     { kind: "podcast", status: label(podcast, statuses) },
     { kind: "music", status: music ?? "idle" },
   ] as const;
+  const remote = supportReceiver(receiver?.status, receiver?.protocol);
   return (
     players.find(({ status }) => status === "playing" || status === "connecting") ??
+    (remote?.status === "running"
+      ? { kind: remote.protocol, status: "playing" as const }
+      : undefined) ??
     players.find(({ status }) => status === "paused") ??
     players[2]
   );

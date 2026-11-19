@@ -31,13 +31,15 @@ function setup(tracks = ["track:one"]) {
     dispose = end;
     const [session, setSession] = createSignal<AccountSession | undefined>(owner);
     const beforeStart = vi.fn(async () => {});
+    const report = vi.fn();
     const audio = createNetworkAudio({
       source: () => "server",
       session: () => session(),
       queue: () => tracks.map((reference) => ({ reference })),
       beforeStart,
+      report,
     });
-    return { audio, setSession, beforeStart };
+    return { audio, setSession, beforeStart, report };
   });
 }
 it("performs no discovery until requested and binds commands to the exact session", async () => {
@@ -539,4 +541,80 @@ it("keeps local playback when a network queue contains a live radio", async () =
   expect(beforeStart).not.toHaveBeenCalled();
   expect(audio.active()).toBe(false);
   expect(audio.error()).toContain("64");
+});
+
+it("releases a replaced receiver session and stops polling without stopping the new owner", async () => {
+  const { audio } = setup();
+  await audio.discover("192.168.1.10");
+  await audio.start("192.168.1.10", "http://192.168.1.20/device.xml");
+  request.mockResolvedValueOnce({ id: 8, status: "running" });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(audio.active()).toBe(false);
+  expect(audio.runDevice()).toBeUndefined();
+  expect(audio.error()).toContain("changé");
+  request.mockClear();
+  await audio.stop();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("does not let an older in-flight poll resurrect a confirmed stop", async () => {
+  const { audio } = setup();
+  await audio.discover("192.168.1.10");
+  await audio.start("192.168.1.10", "http://192.168.1.20/device.xml");
+  let finishStop!: (value: unknown) => void, finishRead!: (value: unknown) => void;
+  request.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finishStop = resolve;
+      }),
+  );
+  const stopping = audio.stop();
+  request.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finishRead = resolve;
+      }),
+  );
+  await vi.advanceTimersByTimeAsync(1000);
+  finishStop({ id: 7, status: "stopped" });
+  await stopping;
+  finishRead({ id: 7, status: "running" });
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(audio.run()?.status).toBe("stopped");
+});
+
+it("journals a receiver failure once even when the server reports HTTP success", async () => {
+  const { audio, report } = setup();
+  await audio.discover("192.168.1.10");
+  await audio.start("192.168.1.10", "http://192.168.1.20/device.xml");
+  await vi.advanceTimersByTimeAsync(2000);
+  request.mockResolvedValueOnce({
+    id: 7,
+    status: "failed",
+    failure: "unreachable",
+    detail: "private-address",
+  });
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(report.mock.calls).toEqual([
+    ["upnp_receiver", "running"],
+    ["upnp_receiver", "failed"],
+    ["upnp_receiver", "unreachable"],
+  ]);
+  expect(JSON.stringify(audio.run())).not.toContain("private");
+});
+
+it("identifies partial discovery failures without journaling receiver text", async () => {
+  const { audio, report } = setup();
+  request
+    .mockResolvedValueOnce({ capabilities: ["network_audio_profiles", "network_audio_upnp"] })
+    .mockResolvedValueOnce({
+      items: [],
+      errors: ["Cast discovery failed", "UPnP/OpenHome discovery failed", "private-host"],
+    });
+  await audio.discover("192.168.1.10");
+  expect(report.mock.calls).toEqual([
+    ["googlecast_discovery", "error"],
+    ["upnp_discovery", "error"],
+  ]);
 });

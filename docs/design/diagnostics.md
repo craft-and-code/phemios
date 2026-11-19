@@ -16,6 +16,14 @@ Three fixed JSONL files are retained, each at most 512 KiB, with a build header 
 
 The first live read seeds a bounded memory tail through the same retained-file parser; subsequent reads do not reread the files. Revisions preserve the rendered text/selection when nothing changes. Queued replies are retired on pause, clear and unmount. Truncated/malformed records are skipped during export/live initialization, counted and marked incomplete; their original files are preserved. Clear is explicit and affects only the three journal files, retaining the current build header and the lock.
 
+## Investigating a beta audio report
+
+Ask for the local time of the incident, the output or receiver type, the action that triggered it and whether local playback also reproduced it. **Support** attaches the recent journal and current native playback, including selected and observed policy, output underruns and available generated-PCM protection measurements. The journal also retains the configured software buffer in milliseconds, requested resampling rate, equalizer layout and linked-channel setting. These describe the profile selected in Phémios. Refresh the report after reproducing an incident. **Diagnostic → Application status** can export a longer journal if the relevant events have already left the Support tail.
+
+For Chromecast and UPnP, follow discovery, certificate inspection when applicable, play, then the receiver state. Play can succeed over HTTP before the receiver rejects the media. A terminal state may include a bounded failure category. A replacement retires the old session without stopping the new controller. For HQPlayer the journal distinguishes connection, disconnection and covered connection failures. On macOS, opening AirPlay Sound or Displays settings records the system action. An identified CoreAudio AirPlay output during native playback gives separate route evidence. iOS Control Center and screen mirroring do not confirm remote rendering to Phémios.
+
+Submariner connects directly to Aède through Subsonic. For an incident on this path, enable `AEDE_REQUEST_LOG=1` on the server before reproducing it and collect the `AEDE_HTTP` lines around the reported time from its standard error. A protocol error can accompany HTTP 200. Remote server logs are collected separately from the application journal.
+
 ## Verification and activation
 
 Core tests cover privacy filtering, retained-record sanitization, restart, rotation, incomplete records, queue pressure, exclusive ownership, ordered export/clear and bounded live reads. A loopback HTTP integration reproduces `503 request_limit` while asserting the exported document excludes the fictional login, token, authority and selection. Frontend tests cover polling retirement, unchanged revisions, pause, retry, dialog cancellation, copy and late acknowledgements. Storybook uses production controls/styles for wide/narrow, live, busy and unavailable states.

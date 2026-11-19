@@ -1,5 +1,10 @@
 import { SystemStatusView } from "../components/SystemStatusView";
-import { readSupportLibrary, supportHostFacts, supportPlayback } from "../library/support-report";
+import {
+  readSupportLibrary,
+  supportHostFacts,
+  supportPlayback,
+  supportReceiver,
+} from "../library/support-report";
 import { createResource } from "solid-js";
 import { DiagnosticControls } from "../components/DiagnosticControls";
 import { ApplicationStatusView } from "../components/ApplicationStatusView";
@@ -98,7 +103,11 @@ export function ApplicationDiagnostic() {
         }
         analysis={connection.current()?.analysis}
         storage={connection.current()?.status?.storage}
-        playback={supportPlayback(library.player.state(), library.player.policy())}
+        playback={supportPlayback(library.player.nativeState(), library.player.policy())}
+        receiver={supportReceiver(
+          library.networkAudio.run()?.status,
+          library.networkAudio.runDevice()?.protocol,
+        )}
         radio={library.radio.status()}
         podcast={library.podcast.status()}
         refreshing={host.loading() || connection.loading()}

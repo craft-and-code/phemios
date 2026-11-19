@@ -54,17 +54,46 @@ async function nativeCall<T>(command: string, args: Record<string, unknown> = {}
     throw new Error(t("La connexion Aède nécessite l’application desktop."));
   }
   const started = performance.now();
+  const event =
+    command === "airplay_settings"
+      ? args.pane === "displays"
+        ? "airplay_display_settings"
+        : "airplay_sound_settings"
+      : command === "playback_control" && args.action === "dsp_profile"
+        ? "dsp_apply_profile"
+        : command === "playback_control" && args.action === "dsp_settings"
+          ? "dsp_apply_settings"
+          : command;
   if (
     (command.startsWith("playback_") && command !== "playback_state") ||
-    command === "local_start"
+    command === "local_start" ||
+    command === "airplay_settings" ||
+    command === "hqplayer_connect" ||
+    command === "hqplayer_disconnect"
   )
-    recordDiagnostic(command, "started");
+    recordDiagnostic(event, "started");
   try {
     const result = await invoke<T>(command, { version: 1, ...args });
-    if (command !== "playback_state") recordDiagnostic(command, "ok", performance.now() - started);
+    if (command !== "playback_state") recordDiagnostic(event, "ok", performance.now() - started);
     return result;
   } catch (error) {
-    recordDiagnostic(command, "error", performance.now() - started);
+    recordDiagnostic(event, "error", performance.now() - started);
+    if (command === "hqplayer_connect" && typeof error === "string") {
+      const cause = (
+        {
+          "Adresse HQPlayer invalide.": "invalid_address",
+          "Adresse HQPlayer introuvable.": "unreachable",
+          "HQPlayer nécessite une adresse locale ou réseau privé.": "invalid_address",
+          "Impossible de joindre HQPlayer. Activez le contrôle réseau dans HQPlayer.":
+            "unreachable",
+          "Réponse HQPlayer inattendue.": "invalid_response",
+          "Cette adresse ne répond pas comme HQPlayer.": "invalid_response",
+          "Réponse XML HQPlayer invalide ou interrompue.": "invalid_response",
+          "HQPlayer a refusé la commande.": "receiver_refused",
+        } as Record<string, string>
+      )[error];
+      if (typeof cause === "string") recordDiagnostic("hqplayer_connection_failure", cause);
+    }
     throw new Error(typeof error === "string" ? t(error) : t("Opération native impossible."));
   }
 }

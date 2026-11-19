@@ -4,6 +4,7 @@ import { diagnosticOwner } from "./diagnostic-read-test-fixtures";
 import {
   readSupportLibrary,
   supportActivePlayback,
+  supportOutputRoute,
   supportCatalogue,
   supportHostFacts,
   supportPlayback,
@@ -134,4 +135,36 @@ it("summarizes queued, active and idle tasks without exporting personal task out
     expect(reported?.analysis).toBe(expected);
     expect(JSON.stringify(reported)).not.toContain("/private");
   }
+});
+
+it("reports original-file receiver playback without exporting endpoint or session identifiers", () => {
+  expect(
+    supportActivePlayback("idle", "idle", "idle", { status: "running", protocol: "googlecast" }),
+  ).toEqual({ kind: "googlecast", status: "playing" });
+  expect(
+    supportActivePlayback("playing", "idle", "idle", { status: "running", protocol: "upnp" }),
+  ).toEqual({ kind: "music", status: "playing" });
+  expect(
+    supportActivePlayback("idle", "idle", "idle", { status: "failed", protocol: "private-host" }),
+  ).toEqual({ kind: "music", status: "idle" });
+});
+
+it("distinguishes explicit AirPlay selection from a system default observed later", () => {
+  const outputs = [{ id: "private-device-id", default: true, airplay: true as const }];
+  expect(supportOutputRoute({ status: "playing", device: "private-device-id" }, outputs)).toEqual({
+    kind: "airplay",
+    evidence: "selected_device",
+  });
+  expect(supportOutputRoute({ status: "playing", device: "" }, outputs)).toEqual({
+    kind: "airplay",
+    evidence: "current_system_default",
+  });
+  expect(supportOutputRoute({ status: "idle", device: "" }, outputs)).toBeUndefined();
+  expect(
+    supportOutputRoute({ status: "playing", device: "some-other-route" }, outputs),
+  ).toBeUndefined();
+  expect(supportOutputRoute({ status: "playing", device: "@hqplayer" }, outputs)).toEqual({
+    kind: "hqplayer",
+    evidence: "player",
+  });
 });

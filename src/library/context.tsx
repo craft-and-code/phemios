@@ -37,7 +37,13 @@ import { missingCoverAede } from "../platform/desktop";
 import { createMissingCatalog } from "./missing";
 import { t } from "../i18n";
 import { catalogOrigins, effectiveSource, referenceSource, type SourceId } from "./sources";
-import { startLocal, stopLocal, localStatus, setRequestSource } from "../platform/desktop";
+import {
+  startLocal,
+  stopLocal,
+  localStatus,
+  setRequestSource,
+  recordDiagnostic,
+} from "../platform/desktop";
 import {
   createContext,
   batch,
@@ -609,6 +615,7 @@ export function LibraryProvider(props: ParentProps) {
     playing: () => anyAudioPlaying(player.state().status, radio.status(), podcast.status()),
   });
   const networkAudio = createNetworkAudio({
+    report: recordDiagnostic,
     source,
     session: sessionAt,
     queue: player.queue,

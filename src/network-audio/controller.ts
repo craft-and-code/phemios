@@ -1,4 +1,4 @@
-import { parseDevices, deviceKey, slimprotoDevice, type Device } from "./profiles";
+import { parseDevices, deviceKey, slimprotoDevice, receiverFailure, type Device } from "./profiles";
 import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { requestAede } from "../platform/desktop";
 import { referenceSource, type SourceId } from "../library/sources";
@@ -7,6 +7,7 @@ import { t } from "../i18n";
 interface Run {
   id: number;
   status: string;
+  failure?: string | undefined;
 }
 const root = "/api/admin/v1/network-audio";
 /** Explicit network-device commands belong to one exact source/login; ordinary browsing never discovers LAN devices. */
@@ -15,6 +16,7 @@ export function createNetworkAudio(options: {
   session: (source: SourceId) => AccountSession | undefined;
   queue: () => readonly { reference: string }[];
   beforeStart: () => Promise<void>;
+  report?: (command: string, outcome: string) => void;
 }) {
   const scope = createMemo(() => ({
     source: options.source(),
@@ -65,27 +67,50 @@ export function createNetworkAudio(options: {
       )
     )
       throw new Error(t("Réponse audio réseau invalide."));
-    return row;
+    return { id: row.id, status: row.status, failure: receiverFailure(row.failure) };
   }
+  function publishRun(value: Run) {
+    const device = runDevice();
+    if (
+      device &&
+      (run()?.id !== value.id || run()?.status !== value.status || run()?.failure !== value.failure)
+    ) {
+      options.report?.(device.protocol + "_receiver", value.status);
+      if (value.failure) options.report?.(device.protocol + "_receiver", value.failure);
+    }
+    setRun(value);
+  }
+  function releaseRun(replaced: boolean) {
+    const device = runDevice();
+    if (device) options.report?.(device.protocol + "_receiver", replaced ? "replaced" : "released");
+    setReadError(replaced ? t("La session audio réseau a changé.") : "");
+    setRun(undefined);
+    setRunDevice(undefined);
+  }
+  let pollRevision = 0;
   function poll(held: Scope, ticket: number) {
+    const revision = ++pollRevision;
+    const accepted = () => current(held, ticket) && revision === pollRevision && active();
     clearTimeout(timer);
     timer = setTimeout(async () => {
-      if (!current(held, ticket)) return;
+      if (!accepted()) return;
       try {
         const raw = await requestAede(root, {}, "GET", null, held.source, held.owner);
-        if (!current(held, ticket)) return;
+        if (!accepted()) return;
         if (raw === null) {
-          setReadError("");
-          setRun(undefined);
+          releaseRun(false);
           return;
         }
         const value = checkedRun(raw);
-        if (value.id !== run()?.id) throw new Error(t("La session audio réseau a changé."));
+        if (value.id !== run()?.id) {
+          releaseRun(true);
+          return;
+        }
         setReadError("");
-        setRun(value);
+        publishRun(value);
         if (active()) poll(held, ticket);
       } catch (failure) {
-        if (current(held, ticket)) {
+        if (accepted()) {
           setReadError(String(failure));
           if (active()) poll(held, ticket);
         }
@@ -164,8 +189,13 @@ export function createNetworkAudio(options: {
         setDiscoveredBind(bind);
         setObserved(undefined);
         const errors = (raw as { errors?: unknown }).errors;
-        if (Array.isArray(errors) && errors.length)
+        if (Array.isArray(errors) && errors.length) {
+          if (errors.includes("Cast discovery failed"))
+            options.report?.("googlecast_discovery", "error");
+          if (errors.includes("UPnP/OpenHome discovery failed"))
+            options.report?.("upnp_discovery", "error");
           setError(t("La découverte de certains protocoles a échoué. Réessayez."));
+        }
       }),
     addSlimproto: (bind: string, ip: string) =>
       perform(async (held, ticket) => {
@@ -268,8 +298,9 @@ export function createNetworkAudio(options: {
           ).catch(() => {});
           return;
         }
+        setReadError("");
         setRunDevice(device);
-        setRun(value);
+        publishRun(value);
       }),
     stop: () =>
       perform(async (held, ticket) => {
@@ -278,7 +309,13 @@ export function createNetworkAudio(options: {
         const result = checkedRun(
           await requestAede(`${root}/stop`, {}, "POST", { id: value.id }, held.source, held.owner),
         );
-        if (current(held, ticket)) setRun(result);
+        if (!current(held, ticket) || run()?.id !== value.id) return;
+        if (result.id !== value.id) {
+          releaseRun(true);
+          return;
+        }
+        ++pollRevision;
+        publishRun(result);
       }),
   };
 }

@@ -106,3 +106,23 @@ fn generic_profile_bridge_exposes_shared_effects_without_a_new_native_command() 
     assert_eq!(reply["view"]["effects"]["sample_rate"], 48000);
     assert_eq!(reply["view"]["effects"]["crossfeed_preset_id"], "light");
 }
+
+#[test]
+fn snapshots_distinguish_the_configured_buffer_from_driver_measurements() {
+    let player = super::super::Player::default();
+    let mut profile = DspSettings::neutral();
+    profile.render.output_rate = Some(96000);
+    profile.effects.equalizer.mode = aede_audio::dsp::equalizer::Mode::Graphic31;
+    for ms in [100, 500] {
+        profile.render.buffer_ms = ms;
+        player
+            .control("dsp_profile", profile.document().unwrap())
+            .unwrap();
+        assert_eq!(
+            player.snapshot().unwrap()["dsp_configuration"],
+            json!({
+                "buffer_ms":ms,"requested_rate":96000,"eq_mode":"graphic_31","channels_linked":true
+            })
+        );
+    }
+}

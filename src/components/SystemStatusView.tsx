@@ -11,7 +11,9 @@ import {
   type supportDiskUsage,
   type supportHostFacts,
   type supportPlayback,
+  type supportReceiver,
 } from "../library/support-report";
+import { protocolNames } from "../network-audio/profiles";
 import "./SystemStatusView.css";
 
 const thermal = {
@@ -105,6 +107,7 @@ export function SystemStatusView(props: {
   libraryChecking?: boolean | undefined;
   radio: string;
   podcast: string;
+  receiver?: ReturnType<typeof supportReceiver>;
   summary?: ReturnType<typeof supportCatalogue> | undefined;
   storage?: "sqlite" | "json" | "none" | undefined;
   refreshing: boolean;
@@ -131,8 +134,14 @@ export function SystemStatusView(props: {
     hqplayer: "HQPlayer",
   } as const;
   const qty = (value: number | undefined) => value?.toLocaleString(locale());
-  const status = () => supportActivePlayback(props.playback.status, props.radio, props.podcast);
-  const sources = { music: "Musique", radio: "Radio", podcast: "Podcast" } as const;
+  const status = () =>
+    supportActivePlayback(props.playback.status, props.radio, props.podcast, props.receiver);
+  const sources = {
+    music: "Musique",
+    radio: "Radio",
+    podcast: "Podcast",
+    ...protocolNames,
+  } as const;
   const databases = {
     responding: "Répond",
     not_loaded: "Catalogue non chargé",

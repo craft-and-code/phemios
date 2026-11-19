@@ -152,3 +152,70 @@ fn native_refusals_keep_route_and_reason_without_error_payloads() {
     assert!(!private.to_string().contains("private"));
     assert_eq!(private["code"], "request_failed");
 }
+
+#[test]
+fn receiver_and_dsp_diagnostics_survive_retained_export_without_arguments() {
+    let request = http(
+        "POST",
+        "/api/admin/v1/network-audio/play?key=private",
+        Some(409),
+        Some("network_audio_busy"),
+        Duration::ZERO,
+    );
+    assert_eq!(request["route"], "/api/admin/v1/network-audio/play");
+    assert_eq!(request["code"], "network_audio_busy");
+    assert_eq!(
+        route("/api/admin/v1/network-audio/private"),
+        "/api/admin/v1/network-audio/…"
+    );
+    let event = playback(
+        &json!({"status":"playing", "policy":"dsp", "transport":"pcm","ramp_ms":80,"dsp_settings":{"bass":3,"treble":-4,"preamp":-2,"equalizer":{"enabled":true,"band_count":6},"impulse":"private/path"}}),
+    );
+    assert_eq!(event["dsp"]["bass"], 3.);
+    assert_eq!(event["dsp"]["treble"], -4.);
+    assert_eq!(event["dsp"]["preamp"], -2.);
+    assert_eq!(event["dsp"]["parametric_slots"], 6);
+    assert_eq!(event["transport"], "pcm");
+    assert_eq!(event["ramp_ms"], 80);
+    for (command, outcome) in [
+        ("airplay_sound_settings", "ok"),
+        ("hqplayer_connect", "error"),
+        ("googlecast_receiver", "stop_unconfirmed"),
+        ("upnp_receiver", "replaced"),
+        ("dsp_apply_profile", "ok"),
+    ] {
+        let row = ipc(command, outcome, 100);
+        assert_eq!(row["command"], command);
+        assert_eq!(row["outcome"], outcome);
+        assert_eq!(
+            clean_entry(&json!({"at":1,"event":row})).unwrap()["event"],
+            row
+        );
+    }
+    for row in [event, request] {
+        assert!(!row.to_string().contains("private"));
+        assert_eq!(
+            clean_entry(&json!({"at":1,"event":row})).unwrap()["event"],
+            row
+        );
+    }
+}
+
+#[test]
+fn retained_dsp_configuration_keeps_the_requested_buffer_and_eq_mode_without_unknown_data() {
+    for ms in [100, 500] {
+        let configuration = json!({"buffer_ms":ms,"requested_rate":96000,"eq_mode":"graphic_31","channels_linked":false});
+        let mut incoming = configuration.clone();
+        incoming["filename"] = json!("private");
+        let snapshot = playback(&json!({"dsp_configuration":incoming}));
+        assert_eq!(snapshot["dsp_configuration"], configuration);
+        assert_eq!(
+            clean_entry(&json!({"at":1,"event":snapshot})).unwrap()["event"],
+            snapshot
+        );
+    }
+    assert_eq!(
+        dsp_configuration(&json!({"buffer_ms":-1,"requested_rate":43,"eq_mode":"private"})),
+        dsp_configuration(&Value::Null)
+    );
+}

@@ -1,5 +1,18 @@
 import { t } from "../i18n";
 export type Protocol = "openhome" | "googlecast" | "slimproto" | "upnp";
+const failures = [
+  "tls_failed",
+  "unreachable",
+  "unsupported_media",
+  "session_changed",
+  "receiver_busy",
+  "timeout",
+  "receiver_refused",
+  "media_failed",
+  "worker_failed",
+  "receiver_failed",
+] as const;
+export const receiverFailure = (value: unknown) => failures.find((reason) => reason === value);
 export interface Device {
   name: string;
   endpoint: string;

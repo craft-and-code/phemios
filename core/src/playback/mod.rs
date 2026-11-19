@@ -255,6 +255,14 @@ impl Player {
                     .map(|level| f32::from_bits(level.load(Ordering::Relaxed)))
             );
         }
+        // Report configured intent alongside the separately observed DSP and output evidence.
+        let eq = &s.dsp.effects.equalizer;
+        value["dsp_configuration"] = json!({
+            "buffer_ms": s.dsp.render.buffer_ms,
+            "requested_rate": s.dsp.render.output_rate,
+            "eq_mode": eq.mode.as_str(),
+            "channels_linked": eq.channels_linked,
+        });
         if let Some(revision) = s.history_revision {
             value["history_revision"] = revision.into();
         }

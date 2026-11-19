@@ -5,6 +5,8 @@ import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import {
   supportActivePlayback,
+  supportReceiver,
+  supportOutputRoute,
   readSupportLibrary,
   supportHostFacts,
   supportJournal,
@@ -51,11 +53,19 @@ export function SupportPage() {
         policy: library.parental.viewScope(),
       },
     async ({ runtime, local, server }, { current }) => {
-      const playback = supportPlayback(library.player.state(), library.player.policy());
+      const state = library.player.nativeState();
+      const playback = supportPlayback(state, library.player.policy());
+      const receiver = supportReceiver(
+        library.networkAudio.run()?.status,
+        library.networkAudio.runDevice()?.protocol,
+        library.networkAudio.run()?.failure,
+      );
+      const outputRoute = supportOutputRoute(state, library.player.outputs());
       const activePlayback = supportActivePlayback(
         playback.status,
         library.radio.status(),
         library.podcast.status(),
+        receiver,
       );
       const engines = Promise.all(
         (["local", "server"] as const).map(async (source) => {
@@ -103,7 +113,7 @@ export function SupportPage() {
           versions: runtime && supportVersions(runtime),
           host: host ?? { logicalCpus: navigator.hardwareConcurrency },
           libraries,
-          playback: { ...playback, active: activePlayback },
+          playback: { ...playback, active: activePlayback, receiver, outputRoute },
           journal,
         },
         undefined,

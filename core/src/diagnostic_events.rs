@@ -35,6 +35,17 @@ fn route(path: &str) -> String {
     else {
         return "other".into();
     };
+    if prefix == "/api/admin/v1/"
+        && matches!(
+            rest,
+            "network-audio/discover"
+                | "network-audio/inspect"
+                | "network-audio/play"
+                | "network-audio/stop"
+        )
+    {
+        return path.into();
+    }
     let mut parts = rest.split('/');
     let root = label(
         parts.next().unwrap_or(""),
@@ -106,6 +117,9 @@ fn code(value: &str) -> &str {
     label(
         value,
         &[
+            "network_audio_busy",
+            "network_audio_unavailable",
+            "network_audio_discovery_failed",
             "request_limit",
             "transport_error",
             "tls_failure",
@@ -169,16 +183,133 @@ pub(super) fn request_failure(method: &str, path: &str, error: &str) -> Value {
     };
     json!({"category":"request","stage":"native_bridge","method":label(method,&["GET","POST","PUT","PATCH","DELETE","HEAD"]),"route":route(path),"code":code})
 }
+// Keep device identifiers, IR samples and track references out of local and exported journals.
+fn dsp_summary(profile: &Value) -> Value {
+    let db = |key: &str| {
+        profile[key]
+            .as_f64()
+            .filter(|value| (-12.0..=12.0).contains(value))
+    };
+    let eq = &profile["equalizer"];
+    let known_profile = db("bass").is_some() && db("treble").is_some() && db("preamp").is_some();
+    json!({
+        "bass":db("bass"), "treble":db("treble"), "preamp":db("preamp"),
+        "eq_enabled":eq["enabled"].as_bool().or(known_profile.then_some(false)), "parametric_slots":eq["band_count"].as_u64().filter(|n| (1..=32).contains(n)),
+        "true_peak":profile["true_peak"].as_bool().or(known_profile.then_some(false)),
+        "crossfeed":profile["crossfeed"].as_f64().filter(|v| (0.0..=1.0).contains(v)).or(known_profile.then_some(0.0))
+    })
+}
+
+fn dsp_configuration(value: &Value) -> Value {
+    use aede_audio::playback::{BUFFER_MS_LIMITS, OUTPUT_RATES};
+    let integer = |key: &str| value[key].as_u64().and_then(|n| u32::try_from(n).ok());
+    let mode = aede_audio::dsp::equalizer::Mode::ALL
+        .into_iter()
+        .map(|mode| mode.as_str())
+        .find(|mode| Some(*mode) == value["eq_mode"].as_str());
+    json!({
+        "buffer_ms": integer("buffer_ms").filter(|n| (BUFFER_MS_LIMITS[0]..=BUFFER_MS_LIMITS[1]).contains(n)),
+        "requested_rate": integer("requested_rate").filter(|rate| OUTPUT_RATES.contains(rate)),
+        "eq_mode": mode,
+        "channels_linked": value["channels_linked"].as_bool(),
+    })
+}
+
 pub(super) fn playback(snapshot: &Value) -> Value {
     let queue_length = snapshot["queue"]
         .as_array()
         .map(|queue| queue.len() as u64)
         .or_else(|| snapshot["queue_length"].as_u64())
         .filter(|length| *length <= 4096);
-    json!({"category":"playback","status":label(text(snapshot,"status"),&["idle","connecting","playing","paused","ended","error"]),"policy":label(text(snapshot,"policy"),&["without-effects","dsp","dop","bit-perfect"]),"rate":snapshot["sample_rate"].as_u64().filter(|rate|(8000..=24_576_000).contains(rate)),"underrun_frames":snapshot["underrun_frames"].as_u64(),"history_confirmed":snapshot["history_confirmed"].as_bool(),"has_error":snapshot["error"].as_str().is_some_and(|value|!value.is_empty()),"dsp_processing_active":snapshot["dsp_processing_active"].as_bool(),"normalization":label(text(&snapshot["dsp_settings"],"normalize"),&["off","track","album"]),"repeat":label(text(snapshot,"repeat"),&["off","one","all"]),"index":snapshot["index"].as_u64().filter(|index|*index<4096),"queue_length":queue_length})
+    json!({
+        "category": "playback",
+        "dsp": dsp_summary(&snapshot["dsp_settings"]),
+        "dsp_configuration": dsp_configuration(&snapshot["dsp_configuration"]),
+        "transport": label(text(snapshot,"transport"), &["pcm", "integer", "dop"]),
+        "ramp_ms": snapshot["ramp_ms"].as_u64().filter(|n| *n <= 10000),
+        "status": label(text(snapshot,"status"), &["idle", "connecting", "playing", "paused", "ended", "error"]),
+        "policy": label(text(snapshot,"policy"), &["without-effects", "dsp", "dop", "bit-perfect", "hqplayer"]),
+        "rate": snapshot["sample_rate"].as_u64().filter(|rate| (8000..=24_576_000).contains(rate)),
+        "underrun_frames": snapshot["underrun_frames"].as_u64(),
+        "history_confirmed": snapshot["history_confirmed"].as_bool(),
+        "has_error": snapshot["error"].as_str().is_some_and(|value| !value.is_empty()),
+        "dsp_processing_active": snapshot["dsp_processing_active"].as_bool(),
+        "normalization": label(text(&snapshot["dsp_settings"], "normalize"), &["off", "track", "album"]),
+        "repeat": label(text(snapshot,"repeat"), &["off", "one", "all"]),
+        "index": snapshot["index"].as_u64().filter(|index| *index < 4096),
+        "queue_length": queue_length
+    })
 }
 pub(super) fn ipc(command: &str, outcome: &str, elapsed_ms: u64) -> Value {
-    json!({"category":"ipc","command":label(command,&["playback_start","playback_control","playback_append","playback_devices","playback_state","playback_profile","playback_worker","local_start","local_stop","local_status","aede_login","aede_logout","aede_request","aede_sync","radio_start","radio_stop","podcast_start","room_capture","room_capture_cancel"]),"outcome":label(outcome,&["started","ok","error","cancelled"]),"elapsed_ms":elapsed_ms.min(86_400_000)})
+    let command = label(
+        command,
+        &[
+            "playback_start",
+            "playback_control",
+            "playback_append",
+            "playback_devices",
+            "playback_state",
+            "playback_profile",
+            "playback_worker",
+            "playback_presets",
+            "playback_impulse",
+            "dsp_apply_profile",
+            "dsp_apply_settings",
+            "airplay_sound_settings",
+            "airplay_display_settings",
+            "hqplayer_connect",
+            "hqplayer_disconnect",
+            "hqplayer_connection_failure",
+            "googlecast_discovery",
+            "upnp_discovery",
+            "googlecast_receiver",
+            "upnp_receiver",
+            "openhome_receiver",
+            "slimproto_receiver",
+            "local_start",
+            "local_stop",
+            "local_status",
+            "aede_login",
+            "aede_logout",
+            "aede_request",
+            "aede_sync",
+            "radio_start",
+            "radio_stop",
+            "podcast_start",
+            "room_capture",
+            "room_capture_cancel",
+        ],
+    );
+    let outcome = label(
+        outcome,
+        &[
+            "started",
+            "ok",
+            "error",
+            "cancelled",
+            "running",
+            "stopping",
+            "completed",
+            "stopped",
+            "stop_unconfirmed",
+            "failed",
+            "replaced",
+            "released",
+            "tls_failed",
+            "unreachable",
+            "unsupported_media",
+            "session_changed",
+            "receiver_busy",
+            "timeout",
+            "receiver_refused",
+            "media_failed",
+            "worker_failed",
+            "receiver_failed",
+            "invalid_address",
+            "invalid_response",
+        ],
+    );
+    json!({"category":"ipc","command":command,"outcome":outcome,"elapsed_ms":elapsed_ms.min(86_400_000)})
 }
 pub(super) fn lifecycle(raw_code: &str) -> Value {
     json!({"category":"lifecycle","code":label(raw_code,&["startup","shutdown","frontend_error","unhandled_rejection","native_panic","local_engine_start","local_engine_ready","local_engine_stopped","local_engine_failed"])})
@@ -267,7 +398,7 @@ pub(super) fn clean_entry(entry: &Value) -> Result<Value, String> {
         ),
         "lifecycle" => lifecycle(text(event, "code")),
         "playback" => {
-            let snapshot = json!({"status":event["status"],"policy":event["policy"],"sample_rate":event["rate"],"underrun_frames":event["underrun_frames"],"history_confirmed":event["history_confirmed"],"error":if event["has_error"]==true {"redacted"}else{""},"dsp_processing_active":event["dsp_processing_active"],"dsp_settings":{"normalize":event["normalization"]},"repeat":event["repeat"],"index":event["index"],"queue_length":event["queue_length"]});
+            let snapshot = json!({"dsp_configuration":event["dsp_configuration"],"status":event["status"],"policy":event["policy"],"sample_rate":event["rate"],"underrun_frames":event["underrun_frames"],"history_confirmed":event["history_confirmed"],"error":if event["has_error"]==true {"redacted"}else{""},"dsp_processing_active":event["dsp_processing_active"],"transport":event["transport"],"ramp_ms":event["ramp_ms"],"dsp_settings":{"normalize":event["normalization"],"bass":event["dsp"]["bass"],"treble":event["dsp"]["treble"],"preamp":event["dsp"]["preamp"],"equalizer":{"enabled":event["dsp"]["eq_enabled"],"band_count":event["dsp"]["parametric_slots"]},"true_peak":event["dsp"]["true_peak"],"crossfeed":event["dsp"]["crossfeed"]},"repeat":event["repeat"],"index":event["index"],"queue_length":event["queue_length"]});
             playback(&snapshot)
         }
         "build" => header(
