@@ -142,6 +142,33 @@ function ShareDialog(props: {
         >
           {t("Copier le texte")}
         </ActionButton>
+        <Show
+          when={
+            typeof ClipboardItem === "function" && typeof navigator.clipboard?.write === "function"
+          }
+        >
+          <ActionButton
+            type="button"
+            icon="copy"
+            disabled={!image()}
+            onClick={async () => {
+              const card = image();
+              if (!card) return;
+              setFailure("");
+              setNotice("");
+              try {
+                await navigator.clipboard.write([new ClipboardItem({ "image/png": card.blob })]);
+                setNotice(t("Image copiée. Collez-la dans votre publication."));
+              } catch {
+                setFailure(
+                  t("Le presse-papiers a refusé l’image. Téléchargez-la pour la joindre."),
+                );
+              }
+            }}
+          >
+            {t("Copier l’image")}
+          </ActionButton>
+        </Show>
         <Show when={typeof navigator.share === "function" && image()}>
           <ActionButton
             type="button"
