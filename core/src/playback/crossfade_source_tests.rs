@@ -791,8 +791,8 @@ fn native_eight_channel_packets_and_eof_acknowledge_frames_instead_of_samples() 
             let message: Value =
                 serde_json::from_str(socket.read().unwrap().to_text().unwrap()).unwrap();
             assert!(message["frames"].as_u64().unwrap() <= 3);
-            if message["type"] == "stop" {
-                assert_eq!(message["frames"], 3);
+            if message["frames"] == 3 {
+                assert_eq!(message["type"], "ack");
                 socket
                     .send(Message::Text(json!({"type":"saved"}).to_string().into()))
                     .unwrap();
@@ -894,4 +894,56 @@ fn explicitly_requested_album_measurement_refuses_an_unsupported_server_before_c
         Ok(_) => panic!("unsupported calculation cannot open a PCM visit"),
     }
     assert!(source.finish().is_err());
+}
+
+#[test]
+fn natural_end_requires_saved_but_not_a_second_transport_confirmation() {
+    for saved in [false, true] {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let client = crate::network::test_support::client(format!(
+            "http://{}",
+            listener.local_addr().unwrap()
+        ));
+        let server = std::thread::spawn(move || {
+            let tcp = listener.accept().unwrap().0;
+            tcp.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            let mut ws = tungstenite::accept(tcp).unwrap();
+            let _ = ws.read().unwrap();
+            let track = "track:last";
+            let format = json!({"type":"format","encoding":"f32le","track":track,"sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1});
+            ws.send(Message::Text(format.to_string().into())).unwrap();
+            ws.send(Message::Binary(vec![0; 16].into())).unwrap();
+            ws.send(Message::Text(
+                json!({"type":"eof","epoch":0,"frames":2})
+                    .to_string()
+                    .into(),
+            ))
+            .unwrap();
+            let ack: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
+            assert_eq!(ack, json!({"type":"ack","epoch":0,"frames":2}));
+            ws.send(Message::Text(
+                json!({"type":"recorded","track":track}).to_string().into(),
+            ))
+            .unwrap();
+            if saved {
+                ws.send(Message::Text(json!({"type":"saved"}).to_string().into()))
+                    .unwrap();
+            }
+            // Some transports drop TCP without a WebSocket closing handshake.
+        });
+        let mut source = Source::open(
+            &client,
+            "track:last".into(),
+            48000,
+            0,
+            Policy::WithoutEffects,
+        );
+        assert!(matches!(next_packet(&source).unwrap(), Packet::Format(_)));
+        assert!(matches!(next_packet(&source).unwrap(), Packet::Samples(_)));
+        assert!(matches!(next_packet(&source).unwrap(), Packet::End));
+        source.clock.consumed.store(2, Ordering::Release);
+        server.join().unwrap();
+        assert_eq!(source.finish().is_ok(), saved);
+        assert_eq!(source.clock.confirmed.load(Ordering::Acquire), saved);
+    }
 }

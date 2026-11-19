@@ -27,8 +27,8 @@ fn native_source_is_processed_locally_and_acknowledges_only_heard_source_frames(
         .unwrap();
         loop {
             let value: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
-            if value["type"] == "stop" {
-                assert_eq!(value["frames"], 441);
+            if value["frames"] == 441 {
+                assert_eq!(value["type"], "ack");
                 ws.send(Message::Text(json!({"type":"saved"}).to_string().into()))
                     .unwrap();
                 ws.close(None).unwrap();

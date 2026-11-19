@@ -45,7 +45,13 @@ impl Feedback {
         // count so a worker cannot stop with an earlier callback's local value.
         let stopping = clock.stop.load(Ordering::Acquire);
         let frames = clock.consumed.load(Ordering::Relaxed);
-        if !self.seeking && stopping && !self.stopped {
+        // The last consumed-frame ACK already tells Aède to persist and close naturally.
+        // A subsequent Stop can race that close and discard its final confirmation.
+        let fully_rendered = self.eof == Some(frames);
+        if fully_rendered && !self.seeking && !self.stopped && self.deadline.is_none() {
+            self.deadline = Some(Instant::now() + Duration::from_secs(12));
+        }
+        if !self.seeking && stopping && !self.stopped && !fully_rendered {
             send(
                 socket,
                 json!({"type":"stop","epoch":self.epoch,"frames":frames}),

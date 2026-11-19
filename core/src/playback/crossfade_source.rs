@@ -492,9 +492,14 @@ fn pump(
                         feedback.publish(&mut socket, clock, tx, Ok(Packet::End))?;
                     }
                     Some("eof") => {}
-                    Some("saved") => {
-                        clock.confirmed.store(true, Ordering::Relaxed);
+                    Some("saved")
+                        if feedback.stopped || feedback.eof == Some(feedback.acknowledged) =>
+                    {
+                        clock.confirmed.store(true, Ordering::Release);
+                        let _ = socket.close(None);
+                        return Ok(());
                     }
+                    Some("saved") => return Err("Confirmation de l’écoute prématurée.".into()),
                     Some("error") => {
                         return Err(protocol::failure(&value));
                     }
@@ -516,9 +521,6 @@ fn pump(
                 .map_err(|_| "Flux de fondu interrompu.".to_owned())?,
             Ok(Message::Pong(_)) => {}
             Ok(Message::Close(_)) | Err(tungstenite::Error::ConnectionClosed) => {
-                if clock.confirmed.load(Ordering::Relaxed) {
-                    return Ok(());
-                }
                 return Err("Le serveur n’a pas confirmé cette écoute.".into());
             }
             Err(error) if socket::transient(&error) => {}
