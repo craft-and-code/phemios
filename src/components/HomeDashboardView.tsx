@@ -1,9 +1,11 @@
 import {
+  createComputed,
   createEffect,
   createMemo,
   createSignal,
   createUniqueId,
   mergeProps,
+  on,
   For,
   Show,
 } from "solid-js";
@@ -38,6 +40,43 @@ export function HomeDashboardView(props: HomeDashboardProps) {
     },
   });
   let grid!: HTMLOListElement;
+  // Take the visible card's position before Solid publishes a refreshed set of widgets.
+  createComputed(
+    on(
+      () => [
+        props.data,
+        props.data.listenLater,
+        props.data.personalSummary,
+        props.calendarEvents,
+        props.calendarBusy,
+        props.calendarPartial,
+        props.calendarError,
+        props.error,
+        props.message,
+      ],
+      () => {
+        if (!grid?.isConnected || editing()) return;
+        const viewport = grid.closest("main") ?? document.scrollingElement;
+        if (!viewport || viewport.scrollTop <= 0) return;
+        const edge =
+          viewport === document.scrollingElement ? 0 : viewport.getBoundingClientRect().top;
+        const card = [...grid.children].find(
+          (element) => element.getBoundingClientRect().bottom > edge,
+        );
+        if (!card) return;
+        const top = card.getBoundingClientRect().top;
+        const position = viewport.scrollTop;
+        const owner = props.identity;
+        queueMicrotask(() => {
+          if (!card.isConnected || props.identity !== owner || viewport.scrollTop !== position)
+            return;
+          const delta = card.getBoundingClientRect().top - top;
+          if (Math.abs(delta) >= 0.5) viewport.scrollTop = position + delta;
+        });
+      },
+      { defer: true },
+    ),
+  );
   createEffect(() => {
     void props.identity;
     setEditing(false);

@@ -436,6 +436,37 @@ impl Engine {
             .remove("ticketmaster");
         self.save(&value)
     }
+    /// Modify the separate Discovery API key without returning it or touching JamBase.
+    pub fn configure_ticketmaster(&self, key: Option<&str>, remove: bool) -> Result<Value, String> {
+        if remove || key.is_some() {
+            let mut value = self.config()?;
+            if remove {
+                value
+                    .as_object_mut()
+                    .ok_or("Configuration locale invalide.")?
+                    .remove("ticketmaster_discovery");
+            } else if let Some(key) = key {
+                let key = key.trim();
+                crate::concerts::validate_ticketmaster_key(key)?;
+                value["ticketmaster_discovery"] = key.into();
+            }
+            self.save(&value)?;
+        }
+        Ok(json!({"source":"Ticketmaster","ready": self.ticketmaster_key()?.is_some()}))
+    }
+
+    /// Read the Discovery API key only for native provider requests.
+    pub fn ticketmaster_key(&self) -> Result<Option<String>, String> {
+        match self.config()?.get("ticketmaster_discovery") {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(key)) => {
+                crate::concerts::validate_ticketmaster_key(key)?;
+                Ok(Some(key.clone()))
+            }
+            _ => Err("Configuration Ticketmaster illisible.".into()),
+        }
+    }
+
     /// Lock the device-wide provider budget independently of the active Aède account.
     pub fn concert_budget(&self) -> Result<crate::concerts::Budget, String> {
         crate::concerts::Budget::open(self.root.clone())

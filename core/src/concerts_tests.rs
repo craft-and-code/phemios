@@ -117,7 +117,8 @@ fn real_http_sends_bearer_only_in_headers_and_maps_one_based_pages() {
                 "jbd_abcdefghijklmnop",
                 &format!("http://{address}/events"),
                 "Example Artist",
-                2
+                2,
+                None,
             )
             .unwrap(),
         json!({})
@@ -190,7 +191,7 @@ fn production_transport_refuses_redirects_without_forwarding_the_bearer() {
     );
     let secret = "jbd_fictionalredirectkey";
     let error = directory
-        .request(secret, &format!("http://{address}/quota"), "", 0)
+        .request(secret, &format!("http://{address}/quota"), "", 0, None)
         .unwrap_err();
     assert!(!error.contains(secret));
     assert!(!error.contains("must-not-receive-a-key"));
@@ -233,7 +234,7 @@ fn provider_errors_do_not_expose_response_bodies_or_the_key() {
             ureq::unversioned::resolver::DefaultResolver::default(),
         );
         let error = directory
-            .request(secret, &format!("http://{address}/quota"), "", 0)
+            .request(secret, &format!("http://{address}/quota"), "", 0, None)
             .unwrap_err();
         assert!(!error.contains(secret));
         assert!(!error.contains("rejected"));
@@ -282,6 +283,7 @@ fn oversized_success_bodies_are_bounded_and_do_not_echo_provider_text() {
             &format!("http://{address}/quota"),
             "",
             0,
+            None,
         )
         .unwrap_err();
     assert_eq!(error, "Réponse JamBase trop grande ou interrompue.");

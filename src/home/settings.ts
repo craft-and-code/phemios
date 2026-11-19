@@ -135,7 +135,8 @@ export function parseHomeSettings(raw: unknown): HomeSettings {
     "genres",
   ];
   const currentDefault = homeWidgets.map(({ id }) => id);
-  const previousDefault = currentDefault
+  const beforeConcerts = currentDefault.filter((id) => id !== "concerts");
+  const previousDefault = beforeConcerts
     .filter((id) => id !== "weeklyListening")
     .flatMap((id) => (id === "personalSummary" ? [id, "weeklyListening"] : [id]));
   const previousTrophiesDefault = previousDefault
@@ -144,6 +145,7 @@ export function parseHomeSettings(raw: unknown): HomeSettings {
   const previousWithoutEvents = previousTrophiesDefault.filter((id) => id !== "events");
   const retainedLayout = [
     currentDefault,
+    beforeConcerts,
     previousDefault,
     previousTrophiesDefault,
     originalDefault,
@@ -171,6 +173,9 @@ export function parseHomeSettings(raw: unknown): HomeSettings {
         visible: layout.find((item) => item.id === id)?.visible ?? true,
       }))
     : layout;
+  const trophiesAt = retainedLayout.findIndex((item) => item.id === "achievements");
+  if (trophiesAt >= 0 && !retainedLayout.some((item) => item.id === "concerts"))
+    retainedLayout.splice(trophiesAt, 0, { id: "concerts", visible: true });
   const next: HomeSettings = {
     version: 1,
     layout: [

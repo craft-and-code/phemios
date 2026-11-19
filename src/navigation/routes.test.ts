@@ -122,10 +122,10 @@ it("opens the personal home through its own route without adding a sidebar menu"
   expect(parseRoute("")).toEqual({ kind: "section", section: "home" });
 });
 
-it("opens box sets immediately before Compilations and shares the album completion markers", () => {
+it("opens box sets immediately after Compilations and shares the album completion markers", () => {
   expect(parseRoute("#/boxsets")).toEqual({ kind: "section", section: "boxsets" });
-  expect(sections.findIndex((row) => row.id === "boxsets") + 1).toBe(
-    sections.findIndex((row) => row.id === "compilations"),
+  expect(sections.findIndex((row) => row.id === "compilations") + 1).toBe(
+    sections.findIndex((row) => row.id === "boxsets"),
   );
 });
 
@@ -232,4 +232,8 @@ it("opens a MusicBrainz draft only from a valid album reference", () => {
   expect(parseRoute("#/album/release%3Afictional?contribute=1&contribute=1").kind).toBe(
     "not-found",
   );
+});
+
+it("opens Home from a saved Concerts link", () => {
+  expect(parseRoute("#/concerts")).toEqual({ kind: "section", section: "home" });
 });

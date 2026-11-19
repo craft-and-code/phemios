@@ -209,16 +209,45 @@ it("inserts the new composers menu between existing genres and labels without re
   ).toEqual(["genres", "composers", "labels"]);
 });
 
-it("inserts local CD playback before Concerts in default and existing source menus", () => {
+it("retires the old Concerts menu entry, preserves CD audio and updates the old default library order", () => {
   const defaults = defaultMenuOrder();
-  expect(defaults.indexOf("cd")).toBe(defaults.indexOf("concerts") - 1);
-  const store = {
+  expect(defaults.slice(1, 10)).toEqual([
+    "artists",
+    "albums",
+    "tracks",
+    "countries",
+    "genres",
+    "composers",
+    "compilations",
+    "boxsets",
+    "labels",
+  ]);
+  expect(defaults).not.toContain("concerts");
+  const oldLibrary = [
+    "artists",
+    "albums",
+    "tracks",
+    "boxsets",
+    "compilations",
+    "countries",
+    "genres",
+    "composers",
+    "labels",
+  ];
+  const oldOrder = [...defaults];
+  oldOrder.splice(1, 9, ...(oldLibrary as typeof defaults));
+  oldOrder.splice(oldOrder.indexOf("cd"), 1, "concerts");
+  const next = readMenuPreferences({
     getItem: () =>
-      JSON.stringify({ version: 6, order: defaults.filter((id) => id !== "cd"), hidden: [] }),
-  };
-  const next = readMenuPreferences(store);
-  expect(next.order.indexOf("cd")).toBe(next.order.indexOf("concerts") - 1);
-  expect(next.order.filter((id) => id === "cd")).toHaveLength(1);
+      JSON.stringify({
+        version: 9,
+        order: oldOrder,
+        hidden: ["concerts", "labels"],
+        labels: { concerts: "Concerts à côté" },
+      }),
+  });
+  expect(next.order).toEqual(defaults);
+  expect(next.hidden).toEqual(["labels"]);
 });
 
 it("persists a named spacer as a literal group heading and retains unnamed spacers", () => {
@@ -327,7 +356,7 @@ it("retires the trophies menu from both defaults and saved navigation while reta
   expect(restored.labels?.artists).toBe("My artists");
 });
 
-it("inserts Box sets before a saved Compilations entry without resetting custom order, labels or visibility", () => {
+it("inserts Box sets after a saved Compilations entry without resetting custom order, labels or visibility", () => {
   const saved = {
     version: 9,
     order: ["genres", "compilations", "albums"],
@@ -335,9 +364,9 @@ it("inserts Box sets before a saved Compilations entry without resetting custom 
     labels: { compilations: "Various artists" },
   };
   const relevant = (order: readonly string[]) =>
-    order.filter((id) => ["genres", "boxsets", "compilations", "albums"].includes(id));
+    order.filter((id) => ["genres", "compilations", "boxsets", "albums"].includes(id));
   const value = readMenuPreferences({ getItem: () => JSON.stringify(saved) });
-  expect(relevant(value.order)).toEqual(["genres", "boxsets", "compilations", "albums"]);
+  expect(relevant(value.order)).toEqual(["genres", "compilations", "boxsets", "albums"]);
   expect(value.hidden).toEqual(["compilations"]);
   expect(value.labels?.compilations).toBe("Various artists");
   const reordered = { ...saved, order: ["genres", "compilations", "albums", "boxsets"] };

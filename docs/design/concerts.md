@@ -1,5 +1,9 @@
 # Concert discovery
 
+Home now exposes a full-width Concerts widget before Trophies. It uses the chosen Home city, rounds coordinates to two decimal places and requests events within 75 km from the configured providers when the user opens the nearby results. JamBase and Ticketmaster Discovery have independent device-local keys, results, errors and refresh actions. A single provider fills the card. Both use separate columns where space permits and stack in narrow windows. A bounded in-memory cache reuses the public concert rows for thirty minutes. The JamBase request shares the existing quota, rate limit and fail-closed admission. The Ticketmaster key is sent only to the fixed Discovery endpoint and omitted from responses and diagnostics. Former Concerts sidebar preferences are retired and its hash opens Home.
+
+The former artist-lookup implementation is described below.
+
 Concerts displays JamBase v3 event dates directly in Phémios, independently of Aède authentication. Aède supplies canonical principal album artists; duplicate names across connected origins share a lookup. Event data remains attributed external claims. Navigation reads only cached results and local key/budget status, never JamBase. Opening the view without either a configured key or retained dates skips on-demand artist enumeration.
 
 ## Credentials and explicit requests

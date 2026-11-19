@@ -6,7 +6,10 @@ use ureq::unversioned::transport::DefaultConnector;
 mod budget;
 #[path = "concerts_projection.rs"]
 mod projection;
+#[path = "concerts_ticketmaster.rs"]
+mod ticketmaster;
 pub use budget::Budget;
+pub use ticketmaster::{ticketmaster_events, validate_ticketmaster_key};
 const INVALID: &str = "Réponse JamBase invalide.";
 /// Validate header-safe provider credentials without returning secrets in errors.
 pub fn validate_key(key: &str) -> Result<(), String> {
@@ -60,6 +63,7 @@ impl Directory {
         endpoint: &str,
         artist: &str,
         page: u32,
+        nearby: Option<[f64; 2]>,
     ) -> Result<Value, String> {
         if let Some(last) = self.last {
             std::thread::sleep(Duration::from_secs(1).saturating_sub(last.elapsed()));
@@ -83,7 +87,16 @@ impl Directory {
             .and_then(|headers| headers.get_mut("Authorization"))
             .ok_or("Clé JamBase invalide.")?
             .set_sensitive(true);
-        if !artist.is_empty() {
+        if let Some([latitude, longitude]) = nearby {
+            request = request
+                .query("geoLatitude", format!("{latitude:.2}"))
+                .query("geoLongitude", format!("{longitude:.2}"))
+                .query("geoRadiusAmount", "75")
+                .query("geoRadiusUnits", "km")
+                .query("perPage", "15")
+                .query("page", "1")
+                .query("sort", "eventDate");
+        } else if !artist.is_empty() {
             request = request
                 .query("artistName", artist)
                 .query("perPage", "100")
@@ -113,10 +126,34 @@ impl Directory {
         budget: &mut Budget,
     ) -> Result<Value, String> {
         guarded_events(key, artist, page, budget, |endpoint, artist, page| {
-            self.request(key, endpoint, artist, page)
+            self.request(key, endpoint, artist, page, None)
         })
     }
+
+    /// Request one bounded nearby window under the same fail-closed JamBase budget.
+    pub fn nearby(
+        &mut self,
+        key: &str,
+        coordinates: [f64; 2],
+        budget: &mut Budget,
+    ) -> Result<Value, String> {
+        validate_key(key)?;
+        nearby_position(coordinates)?;
+        reserve_event(budget, || self.request(key, QUOTA, "", 0, None))?;
+        projection::project_nearby(&self.request(key, EVENTS, "", 0, Some(coordinates))?)
+    }
 }
+
+const QUOTA: &str = "https://api.data.jambase.com/v3/quota";
+const EVENTS: &str = "https://api.data.jambase.com/v3/events";
+
+fn nearby_position([latitude, longitude]: [f64; 2]) -> Result<(), String> {
+    if !(-90.0..=90.0).contains(&latitude) || !(-180.0..=180.0).contains(&longitude) {
+        return Err("Localisation des concerts invalide.".into());
+    }
+    Ok(())
+}
+
 fn guarded_events(
     key: &str,
     artist: &str,
@@ -126,15 +163,22 @@ fn guarded_events(
 ) -> Result<Value, String> {
     let artist = artist.trim();
     validate_query(key, artist, page)?;
+    reserve_event(budget, || request(QUOTA, "", 0))?;
+    let value = request(EVENTS, artist, page)?;
+    projection::project(&value, artist, page)
+}
+
+fn reserve_event(
+    budget: &mut Budget,
+    read_quota: impl FnOnce() -> Result<Value, String>,
+) -> Result<(), String> {
     if budget.status()["remaining"] == 0 {
         return Err(budget::EXHAUSTED.into());
     }
-    let quota = request("https://api.data.jambase.com/v3/quota", "", 0)?;
+    let quota = read_quota()?;
     quota_allows(&quota)?;
     budget.reconcile(&quota)?;
-    budget.reserve()?;
-    let value = request("https://api.data.jambase.com/v3/events", artist, page)?;
-    projection::project(&value, artist, page)
+    budget.reserve()
 }
 
 fn quota_allows(value: &Value) -> Result<(), String> {

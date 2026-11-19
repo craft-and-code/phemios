@@ -3,6 +3,7 @@ import type { HomeAvatarInstrument } from "../../home/avatar-instruments";
 /** Presentation identities only; the host owns account scoping, source data and persistence. */
 export type HomeWidgetId =
   | "achievements"
+  | "concerts"
   | "events"
   | "personalSummary"
   | "profile"
@@ -142,6 +143,7 @@ export interface HomeDashboardProps {
   onAvatarInstrument: (instrument: HomeAvatarInstrument) => boolean;
   onAvatarClear: () => boolean;
   onWeatherConfigure: () => void;
+  renderConcerts?: () => JSX.Element;
   weatherLocating?: boolean | undefined;
   weatherLocationError?: string | undefined;
   onWeatherLocate?: (() => void) | undefined;

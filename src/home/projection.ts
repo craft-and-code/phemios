@@ -208,17 +208,32 @@ export function homeDataFromStatistics(stats: HomeStatistics): HomeDashboardData
 }
 
 /** Attach the independent account preference without recreating the ranking rows or other tiles. */
-export function homeSummaryWithRadioFavourites(
+export function homeSummaryWithAccountFavourites(
   summary: HomeDashboardData["personalSummary"],
   count: number | undefined,
   pending = false,
+  collectionCount?: number,
+  collectionsPending = false,
 ): HomeDashboardData["personalSummary"] {
   if (summary.status !== "ready" || !summary.value) return summary;
   const rows = [...summary.value];
   const tracks = rows.findIndex((row) => row.label === t("Titres favoris"));
-  rows.splice(tracks < 0 ? rows.length : tracks + 1, 0, {
-    label: t("Radios favorites"),
-    value: count !== undefined ? numberLabel(count) : pending ? "—" : t("Indisponible"),
-  });
+  rows.splice(
+    tracks < 0 ? rows.length : tracks + 1,
+    0,
+    {
+      label: t("Radios favorites"),
+      value: count !== undefined ? numberLabel(count) : pending ? "—" : t("Indisponible"),
+    },
+    {
+      label: t("Collections favorites"),
+      value:
+        collectionCount !== undefined
+          ? numberLabel(collectionCount)
+          : collectionsPending
+            ? "—"
+            : t("Indisponible"),
+    },
+  );
   return { ...summary, value: rows };
 }

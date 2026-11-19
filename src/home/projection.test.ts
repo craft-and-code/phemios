@@ -3,7 +3,7 @@ import { changeLanguage } from "../i18n";
 import {
   emptyHomeData,
   homeDataFromStatistics,
-  homeSummaryWithRadioFavourites,
+  homeSummaryWithAccountFavourites,
   parseHomeStatistics,
 } from "./projection";
 import { homeStatisticsFixture } from "./projection-test-fixtures";
@@ -166,24 +166,33 @@ it("uses the engine's direct favourite total and rating mean in the personal das
   };
   const statistics = parseHomeStatistics(raw, "server");
   const base = homeDataFromStatistics(statistics).personalSummary;
-  const summary = homeSummaryWithRadioFavourites(base, 4);
-  expect(summary.value?.slice(0, 5)).toEqual([
+  const summary = homeSummaryWithAccountFavourites(base, 4, false, 2);
+  expect(summary.value?.slice(0, 6)).toEqual([
     { label: "Favoris", value: "3" },
     { label: "Artistes favoris", value: "2" },
     { label: "Albums favoris", value: "0" },
     { label: "Titres favoris", value: "1" },
     { label: "Radios favorites", value: "4" },
+    { label: "Collections favorites", value: "2" },
   ]);
+  expect(homeSummaryWithAccountFavourites(base, 0, false, 0).value).toContainEqual({
+    label: "Collections favorites",
+    value: "0",
+  });
+  expect(homeSummaryWithAccountFavourites(base, 0, false, undefined, true).value).toContainEqual({
+    label: "Collections favorites",
+    value: "—",
+  });
   expect(summary.value?.[1]).toBe(base.value?.[1]);
-  expect(homeSummaryWithRadioFavourites(base, 0).value).toContainEqual({
+  expect(homeSummaryWithAccountFavourites(base, 0).value).toContainEqual({
     label: "Radios favorites",
     value: "0",
   });
-  expect(homeSummaryWithRadioFavourites(base, undefined, true).value).toContainEqual({
+  expect(homeSummaryWithAccountFavourites(base, undefined, true).value).toContainEqual({
     label: "Radios favorites",
     value: "—",
   });
-  expect(homeSummaryWithRadioFavourites(base, undefined).value).toContainEqual({
+  expect(homeSummaryWithAccountFavourites(base, undefined).value).toContainEqual({
     label: "Radios favorites",
     value: "Indisponible",
   });

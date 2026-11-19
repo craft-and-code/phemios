@@ -341,7 +341,6 @@
 .home-daily-quote {
   margin: 22px 0 0;
   padding-top: 18px;
-  border-top: 1px solid var(--border);
 }
 .home-daily-quote figcaption {
   font-size: 10px;
@@ -448,7 +447,6 @@
 .home-secondary-metric {
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid var(--border);
 }
 .home-secondary-metric h3,
 .home-latest-compilation h3 {
@@ -472,7 +470,6 @@
 }
 .home-latest-compilation {
   padding-top: 20px;
-  border-top: 1px solid var(--border);
 }
 
 .home-media-art .station-logo {

@@ -92,7 +92,7 @@ The compact Listen later loading state fills the area below its title and centre
 
 ## Direct personal totals
 
-My collection uses Aède’s direct `favourites` count across annotated entities, distinct from `favourite_albums` inherited through a principal artist. It also displays `average_rating` for rated entities and labels the note count “Notes personnelles”. Older engines omit unavailable additive figures. The separate Statistics page and its export contain library facts, without the former personal-annotations block or in-memory annotation diagnostic.
+My collection uses Aède’s direct `favourites` count across annotated entities, with independent counts for directly marked artists, albums and tracks. The Collections favourites tile reads the current owner’s filtered collection-directory total with a one-item page. Radio favourites come from the same account’s station preferences. It also displays `average_rating` for rated entities and labels the note count “Notes personnelles”. Older engines omit unavailable additive figures. The separate Statistics page and its export contain library facts, without the former personal-annotations block or in-memory annotation diagnostic.
 
 Direct ratings use the account's own `rated_items` count and `average_rating`, presented as “Évaluations directes” immediately followed by “Note moyenne”. Notes/Favourites show only the explicitly annotated artists, albums and tracks; artist ratings and hearts do not expand onto their discography.
 

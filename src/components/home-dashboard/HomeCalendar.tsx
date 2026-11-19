@@ -1,4 +1,4 @@
-import { createMemo, createResource, createSignal, For, Show } from "solid-js";
+import { createMemo, createResource, createSignal, For, Index, Show } from "solid-js";
 import { locale, t } from "../../i18n";
 import { Icon } from "../Icon";
 import { calendarMonth, localCalendarDay } from "./calendar";
@@ -35,13 +35,14 @@ export function HomeCalendar(props: { now: number; holidayCountry?: string | und
   const [adjacent] = createResource(adjacentKey, readHolidays);
   const holiday = (date: string) => {
     const key = holidayKey(Number(date.slice(0, 4)));
-    const result = key === displayedKey() ? displayed() : adjacent();
+    const resource = key === displayedKey() ? displayed : adjacent;
+    const result = resource.loading ? undefined : resource();
     return result?.key === key ? result.dates?.get(date) : undefined;
   };
   const holidayName = (date: string) => holiday(date)?.[locale() === "en" ? 1 : 0] || undefined;
   const holidayUnavailable = () => {
-    const result = displayed();
-    return result?.key === displayedKey() && !result.dates;
+    const result = displayed.loading ? undefined : displayed();
+    return result !== undefined && result.key === displayedKey() && !result.dates;
   };
   const label = () =>
     new Intl.DateTimeFormat(locale(), { month: "long", year: "numeric" }).format(month()!.month);
@@ -91,31 +92,37 @@ export function HomeCalendar(props: { now: number; holidayCountry?: string | und
           </header>
           <div class="home-calendar-grid">
             <For each={weekdays()}>{(day) => <span class="home-calendar-weekday">{day}</span>}</For>
-            <For each={value().days}>
+            <Index each={value().days}>
               {(day) => (
                 <time
-                  dateTime={day.key}
-                  title={holidayName(day.key)}
-                  aria-current={day.today ? "date" : undefined}
+                  dateTime={day().key}
+                  title={holidayName(day().key)}
+                  aria-current={day().today ? "date" : undefined}
                   classList={{
-                    "home-calendar-outside": day.outside,
-                    "home-calendar-today": day.today,
+                    "home-calendar-outside": day().outside,
+                    "home-calendar-today": day().today,
                   }}
                 >
-                  {day.day}
-                  <Show when={holiday(day.key)}>
+                  {day().day}
+                  <Show when={holiday(day().key)}>
                     <span class="home-calendar-holiday" aria-hidden="true" />
-                    <Show when={holidayName(day.key)}>
+                    <Show when={holidayName(day().key)}>
                       {(name) => <span class="sr-only">{` · ${name()}`}</span>}
                     </Show>
                   </Show>
                 </time>
               )}
-            </For>
+            </Index>
           </div>
-          <Show when={!props.holidayCountry || holidayUnavailable()}>
-            <p class="home-calendar-settings">
-              <Show when={holidayUnavailable()}>
+          {/* Keep room for a provider failure without moving the widgets below the calendar. */}
+          <Show when={props.holidayCountry !== "FR" || holidayUnavailable()}>
+            <p
+              class="home-calendar-settings"
+              classList={{
+                "home-calendar-settings-reserved": !!props.holidayCountry && !holidayUnavailable(),
+              }}
+            >
+              <Show when={props.holidayCountry}>
                 {t("Calendrier des jours fériés indisponible pour ce pays.")}{" "}
               </Show>
               <a class="metadata-link" href="#/settings/language">

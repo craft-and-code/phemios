@@ -553,6 +553,22 @@ export const configureConcerts = (key: string | null = null, remove = false) =>
 /** Explicit fixed-provider page lookup independent of library login. */
 export const searchConcerts = (artist: string, page: number) =>
   nativeCall<unknown>("concerts_events", { artist, page });
+export async function configureTicketmaster(key: string | null = null, remove = false) {
+  const value = await nativeCall<{ source?: unknown; ready?: unknown }>("ticketmaster_config", {
+    key,
+    remove,
+  });
+  if (value?.source !== "Ticketmaster" || typeof value.ready !== "boolean")
+    throw new Error(t("Mettez à jour Phémios pour utiliser Ticketmaster."));
+  return { ready: value.ready };
+}
+
+/** Explicit nearby queries only send an approximate position to the selected provider. */
+export const searchNearbyConcerts = (
+  provider: "jambase" | "ticketmaster",
+  latitude: number,
+  longitude: number,
+) => nativeCall<unknown>("concerts_events", { provider, page: 0, location: [latitude, longitude] });
 
 /** Explicit native dialogs exchange bounded preferences and reviewed per-account personal backups. */
 export const importPreferences = () => nativeCall<string | null>("preferences_import");

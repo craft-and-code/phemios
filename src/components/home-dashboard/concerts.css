@@ -1,0 +1,71 @@
+.home-widget-concerts .home-widget-content {
+  min-block-size: 200px;
+}
+.home-concert-location,
+.home-concert-source-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--control-gap);
+}
+.home-concert-location p,
+.home-concert-source h3 {
+  margin: 0;
+}
+.home-concert-source h3 {
+  font-size: 13px;
+}
+.home-concert-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+  gap: 16px;
+  margin-block-start: 12px;
+}
+.home-concert-source {
+  min-inline-size: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.home-concert-events {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-block-size: 13rem;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.home-concert-events li {
+  display: grid;
+  grid-template-columns: minmax(0, 8ch) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.home-concert-events li + li {
+  border-block-start: 1px solid var(--border);
+}
+.home-concert-events :is(time, small) {
+  color: var(--muted);
+}
+.home-concert-events small {
+  display: block;
+  margin-block-start: 4px;
+}
+.home-concert-event-link svg {
+  width: 0.9em;
+  height: 0.9em;
+  margin-inline-start: 0.25em;
+  vertical-align: -0.1em;
+}
+.home-concert-attribution {
+  display: block;
+  margin-block-start: 8px;
+  font-size: 11px;
+}
+.home-concert-attribution a {
+  color: var(--muted);
+}

@@ -1,6 +1,10 @@
 import { expect, it, vi } from "vitest";
 import { requestAede } from "../platform/desktop";
-import { readFavouriteCollections, saveCollectionFavourite } from "./collection-card-actions";
+import {
+  readFavouriteCollectionCount,
+  readFavouriteCollections,
+  saveCollectionFavourite,
+} from "./collection-card-actions";
 import type { AccountSession } from "./server";
 
 vi.mock("../platform/desktop", () => ({ requestAede: vi.fn() }));
@@ -48,6 +52,27 @@ it("loads only favourite collections and addresses the favourite write to the sa
     { id },
     "PATCH",
     { favourite: false },
+    "local",
+    owner,
+  );
+});
+
+it("counts the owner's whole favourites directory in one bounded page", async () => {
+  const owner: AccountSession = {
+    server: "https://example.invalid",
+    account: { id: "counter", username: "counter", role: "user" },
+  };
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({
+      capabilities: ["collection_directory_v1", "collection_cover_actions_v1"],
+    })
+    .mockResolvedValueOnce({ total: 57 });
+  expect(await readFavouriteCollectionCount("local", owner, () => true)).toBe(57);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/collections",
+    { favourites: "true", directory: "true", limit: "1" },
+    "GET",
+    null,
     "local",
     owner,
   );

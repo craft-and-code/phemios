@@ -1,4 +1,5 @@
 @import "./home-dashboard/alarms.css";
+@import "./home-dashboard/concerts.css";
 @import "./home-dashboard/media.css";
 @import "./home-dashboard/weather.css";
 @import "./home-dashboard/clock.css";
@@ -103,6 +104,19 @@
   min-width: 0;
   padding: 0 20px 20px;
 }
+.home-dashboard
+  :is(
+    .home-daily-quote,
+    .home-calendar,
+    .home-weather-forecast,
+    .home-latest-compilation,
+    .home-secondary-metric
+  ),
+.home-widget-listeningTime
+  .home-widget-content:not(:has(.home-secondary-metric))
+  > .home-history-note {
+  border-top: 1px dashed color-mix(in srgb, var(--border), var(--muted) 35%);
+}
 .home-widget-grip {
   touch-action: none;
   cursor: grab;
@@ -134,6 +148,7 @@
   opacity: 0.55;
 }
 .home-widget-personalSummary,
+.home-widget-concerts,
 .home-widget-weeklyListening {
   grid-column: 1 / -1;
 }

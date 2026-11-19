@@ -9,15 +9,23 @@ fn normalized(value: &str) -> String {
         .join(" ")
         .to_lowercase()
 }
-fn text(value: &Value) -> Option<&str> {
+pub(super) fn text(value: &Value) -> Option<&str> {
     value.as_str().filter(|v| {
         !v.is_empty() && v.len() <= 4096 && !v.chars().any(|c| c.is_control() && c != '\n')
     })
 }
-fn link(value: &Value) -> Option<&str> {
+pub(super) fn link(value: &Value) -> Option<&str> {
     text(value).filter(|v| crate::external_links::browser_url(v).is_ok())
 }
 pub(super) fn project(value: &Value, artist: &str, page: u32) -> Result<Value, String> {
+    project_events(value, Some(artist), page)
+}
+
+pub(super) fn project_nearby(value: &Value) -> Result<Value, String> {
+    Ok(project_events(value, None, 0)?["items"].take())
+}
+
+fn project_events(value: &Value, artist: Option<&str>, page: u32) -> Result<Value, String> {
     let total = value["pagination"]["totalPages"].as_u64().ok_or(INVALID)?;
     if value["success"] != true
         || value["pagination"]["page"].as_u64() != Some(u64::from(page) + 1)
@@ -36,16 +44,25 @@ pub(super) fn project(value: &Value, artist: &str, page: u32) -> Result<Value, S
         if !row["deletionStatus"].is_null() {
             continue;
         }
-        let performers = row["performer"].as_array().ok_or(INVALID)?;
-        let matching: Vec<_> = performers
-            .iter()
-            .filter(|p| text(&p["name"]).is_some_and(|name| normalized(name) == normalized(artist)))
-            .collect();
-        if matching.is_empty() {
+        if let Some(artist) = artist {
+            let performers = row["performer"].as_array().ok_or(INVALID)?;
+            let matching: Vec<_> = performers
+                .iter()
+                .filter(|p| {
+                    text(&p["name"]).is_some_and(|name| normalized(name) == normalized(artist))
+                })
+                .collect();
+            if matching.is_empty() {
+                continue;
+            }
+            for performer in matching {
+                ids.insert(text(&performer["identifier"]).ok_or(INVALID)?.to_owned());
+            }
+        } else if matches!(
+            row["eventStatus"].as_str(),
+            Some("EventCancelled" | "EventPostponed")
+        ) {
             continue;
-        }
-        for performer in matching {
-            ids.insert(text(&performer["identifier"]).ok_or(INVALID)?.to_owned());
         }
         let id = text(&row["identifier"]).ok_or(INVALID)?;
         if !events.insert(id) {

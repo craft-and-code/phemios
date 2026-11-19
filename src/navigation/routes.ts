@@ -78,11 +78,11 @@ export const sections: readonly { id: Section; label: string; symbol: string }[]
   { id: "artists", label: t("Artistes"), symbol: "users" },
   { id: "albums", label: t("Albums"), symbol: "disc" },
   { id: "tracks", label: t("Pistes"), symbol: "list" },
-  { id: "boxsets", label: t("Coffrets"), symbol: "boxsets" },
-  { id: "compilations", label: t("Compilations"), symbol: "layers" },
   { id: "countries", label: t("Pays"), symbol: "globe" },
   { id: "genres", label: t("Genres"), symbol: "genres" },
   { id: "composers", label: t("Compositeurs"), symbol: "note" },
+  { id: "compilations", label: t("Compilations"), symbol: "layers" },
+  { id: "boxsets", label: t("Coffrets"), symbol: "boxsets" },
   { id: "labels", label: t("Labels"), symbol: "label" },
   { id: "moods", label: t("Ambiances"), symbol: "moods" },
   { id: "favourites", label: t("Favoris"), symbol: "heart" },
@@ -95,7 +95,6 @@ export const sections: readonly { id: Section; label: string; symbol: string }[]
   { id: "podcasts", label: t("Podcasts"), symbol: "podcast" },
   { id: "streaming", label: t("Streaming"), symbol: "streaming" },
   { id: "cd", label: t("CD audio"), symbol: "cd" },
-  { id: "concerts", label: t("Concerts"), symbol: "concerts" },
   { id: "relations", label: t("Relations"), symbol: "graph" },
   { id: "encyclopedia", label: t("Encyclopédie"), symbol: "book" },
   { id: "doctor", label: "Diagnostic", symbol: "doctor" },
@@ -172,7 +171,7 @@ export function parseRoute(hash: string): Route {
       ? { kind: "section", section: "collections", collectionMenu: id }
       : { kind: "not-found" };
   }
-  if (path === "achievements") return { kind: "section", section: "home" };
+  if (path === "achievements" || path === "concerts") return { kind: "section", section: "home" };
   if (path === "home") return { kind: "section", section: "home" };
   if (path === "recent") return { kind: "section", section: "albums" };
   const doctorReport = doctorReports.find((kind) => path === `doctor/${kind}`);

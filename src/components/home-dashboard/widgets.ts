@@ -16,5 +16,6 @@ export const homeWidgets: readonly { id: HomeWidgetId; title: string; icon: stri
   { id: "genres", title: "Mes genres musicaux", icon: "genres" },
   { id: "radios", title: "Mes radios", icon: "radio" },
   { id: "podcasts", title: "Mes podcasts", icon: "podcast" },
+  { id: "concerts", title: "Concerts", icon: "concerts" },
   { id: "achievements", title: "Trophées", icon: "trophy" },
 ];

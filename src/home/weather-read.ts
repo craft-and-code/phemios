@@ -14,15 +14,19 @@ export function createHomeWeatherRead(
 ) {
   const base = createMemo(scope),
     controllers = new Map<HomeWeatherScope, AbortController>();
-  const read = createDiagnosticRead(base, async (held) => {
-    const control = new AbortController();
-    controllers.set(held, control);
-    try {
-      return await fetch(held.location, control.signal);
-    } finally {
-      if (controllers.get(held) === control) controllers.delete(held);
-    }
-  });
+  const read = createDiagnosticRead(
+    base,
+    async (held) => {
+      const control = new AbortController();
+      controllers.set(held, control);
+      try {
+        return await fetch(held.location, control.signal);
+      } finally {
+        if (controllers.get(held) === control) controllers.delete(held);
+      }
+    },
+    { retainOnError: true },
+  );
   createEffect(() => {
     const held = base();
     onCleanup(() => {

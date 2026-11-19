@@ -235,6 +235,7 @@ export function SettingsServices() {
         Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.
       </p>
       <SettingsJamBase />
+      <SettingsJamBase provider="Ticketmaster" />
       <SettingsSourceReview />
       <h3>{t("Enrichir la bibliothèque")}</h3>
       <small>{t("Les options sont enregistrées automatiquement.")}</small>

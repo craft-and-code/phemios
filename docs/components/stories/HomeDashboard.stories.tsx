@@ -1,9 +1,9 @@
 import globalCss from "../../../src/styles.css?inline";
-import { createSignal } from "solid-js";
+import { Suspense, createMemo, createSignal } from "solid-js";
 import { createJSXDecorator, type Meta, type StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within, fireEvent, waitFor } from "storybook/test";
 import { HomeDashboardView } from "../../../src/components/HomeDashboardView";
-import { homeData, homeLayout } from "../fixtures/home-dashboard";
+import { homeData, homeItems, homeLayout } from "../fixtures/home-dashboard";
 import type { PlaybackAlarm } from "../../../src/library/alarm-model";
 import type { HomeAvatarInstrument } from "../../../src/home/avatar-instruments";
 const meta = {
@@ -95,13 +95,14 @@ export const Overview: Story = {
       "weeklyListening",
       "personalSummary",
     ]);
-    expect(cards.slice(-7).map((row) => row.dataset.homeWidget)).toEqual([
+    expect(cards.slice(-8).map((row) => row.dataset.homeWidget)).toEqual([
       "topArtists",
       "topAlbums",
       "topTracks",
       "genres",
       "radios",
       "podcasts",
+      "concerts",
       "achievements",
     ]);
     const ranks = cards
@@ -162,6 +163,13 @@ export const Overview: Story = {
           weatherButtons[1]!.getBoundingClientRect().top,
       ),
     ).toBeLessThan(1);
+    for (const button of weatherButtons) {
+      const icon = button.querySelector("svg")!.getBoundingClientRect();
+      const label = button.querySelector("span")!.getBoundingClientRect();
+      const box = button.getBoundingClientRect();
+      expect(Math.abs(icon.left + label.right - box.left - box.right)).toBeLessThan(2);
+      expect(Math.abs(icon.top + icon.bottom - label.top - label.bottom)).toBeLessThan(2);
+    }
     expect(weatherButtons.every((button) => button.getBoundingClientRect().height >= 40)).toBe(
       true,
     );
@@ -337,7 +345,11 @@ export const UnknownHistory: Story = {
   args: {
     data: {
       ...homeData,
-      listeningTime: { status: "unavailable", message: "Durée antérieure au suivi inconnue." },
+      listeningTime: {
+        status: "unavailable",
+        message: "Durée antérieure au suivi inconnue.",
+        incomplete: "La durée complète depuis la création du compte est inconnue.",
+      },
       completedAlbums: {
         status: "unavailable",
         message: "Validation des albums indisponible sur ce moteur.",
@@ -350,6 +362,8 @@ export const UnknownHistory: Story = {
     const c = within(canvasElement);
     expect(c.getByText("Durée antérieure au suivi inconnue.")).toBeVisible();
     expect(c.queryByText("128 h 42")).toBeNull();
+    const note = c.getByText("La durée complète depuis la création du compte est inconnue.");
+    expect(getComputedStyle(note).borderTopStyle).toBe("dashed");
     expect(canvasElement.querySelectorAll(".home-chart-unknown")).toHaveLength(1);
     canvasElement.dataset.homeDashboardChecked = "passed";
   },
@@ -421,11 +435,14 @@ export const PreparedIntents: Story = {
 };
 
 export const LiveClockScroll: Story = {
+  args: { holidayCountry: "FR" },
   render: (args) => {
     const [now, setNow] = createSignal(Date.UTC(2026, 10, 3, 13, 24));
     return (
       <>
-        <HomeDashboardView {...args} clockNow={now()} />
+        <Suspense fallback={<div data-calendar-suspended />}>
+          <HomeDashboardView {...args} clockNow={now()} />
+        </Suspense>
         <button type="button" data-clock-tick onClick={() => setNow((v) => v + 1000)}>
           Avancer l’horloge de démonstration
         </button>
@@ -449,6 +466,15 @@ export const LiveClockScroll: Story = {
     await new Promise<void>((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
     );
+    const controls = within(calendar);
+    for (const name of ["Mois suivant", "Mois suivant", "Mois précédent", "Aujourd’hui"]) {
+      const button = controls.getByRole("button", { name });
+      button.click();
+      expect(canvasElement.querySelector("[data-calendar-suspended]")).toBeNull();
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      expect(Math.abs(window.scrollY - top)).toBeLessThan(1);
+      expect(calendar.querySelector("time")).toBe(cells[0]);
+    }
     expect(cell.isConnected).toBe(true);
     expect(
       [...calendar.querySelectorAll("time")].every((node, index) => node === cells[index]),
@@ -528,6 +554,18 @@ export const ListeningDetails: Story = {
     },
   },
   play: async ({ canvasElement }) => {
+    const dividers = canvasElement.querySelectorAll(
+      ".home-daily-quote, .home-calendar, .home-weather-forecast, .home-latest-compilation, .home-secondary-metric",
+    );
+    expect(dividers).toHaveLength(5);
+    for (const divider of dividers) {
+      const style = getComputedStyle(divider);
+      expect(style.borderTopStyle).toBe("dashed");
+      expect(style.borderTopWidth).toBe("1px");
+      expect(style.borderTopColor).not.toBe(
+        getComputedStyle(divider.closest(".home-widget")!).borderTopColor,
+      );
+    }
     const canvas = within(canvasElement);
     expect(
       within(canvas.getByRole("region", { name: "À écouter plus tard" })).getByText("À découvrir"),
@@ -769,7 +807,8 @@ export const ListenLaterClear: Story = {
 export const ReadyDataRefresh: Story = {
   render: (args) => {
     const [changed, setChanged] = createSignal(false);
-    const data = () =>
+    const [queueChanged, setQueueChanged] = createSignal(false);
+    const data = createMemo(() =>
       changed()
         ? {
             ...args.data,
@@ -790,29 +829,63 @@ export const ReadyDataRefresh: Story = {
               status: "ready" as const,
               value: { id: "release:new", title: "Nouvel album", kind: "album" as const },
             },
+            personalSummary: {
+              status: "ready" as const,
+              value: [{ label: "Favoris", value: "5" }],
+            },
             topAlbums: {
               status: "ready" as const,
               value: [{ id: "release:new", title: "Nouveau classement", kind: "album" as const }],
             },
           }
-        : args.data;
+        : args.data,
+    );
+    const dashboardData = createMemo(() => ({
+      ...data(),
+      get listenLater() {
+        return {
+          status: "ready" as const,
+          value: homeItems("track", 5),
+          ...(queueChanged() && {
+            incomplete:
+              "Actualisation temporairement indisponible. Les dernières données enregistrées restent affichées.",
+          }),
+        };
+      },
+    }));
     return (
-      <>
-        <HomeDashboardView {...args} data={data()} />
+      <main style={{ height: "720px", overflow: "auto", "overflow-anchor": "none" }}>
+        <HomeDashboardView {...args} data={dashboardData()} />
         <button onClick={() => setChanged(true)}>Refresh ready data</button>
-      </>
+        <button onClick={() => setQueueChanged(true)}>Refresh listen later</button>
+      </main>
     );
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement),
       temperature = canvasElement.querySelector(".home-weather-temperature")!;
     expect(temperature).toHaveTextContent("18 °C");
-    await userEvent.click(canvas.getByRole("button", { name: "Refresh ready data" }));
+    const anchor = canvasElement.querySelector<HTMLElement>(".home-widget-topAlbums")!;
+    anchor.scrollIntoView({ block: "start", behavior: "instant" });
+    const top = anchor.getBoundingClientRect().top;
+    const summary = canvasElement.querySelector(".home-widget-personalSummary")!;
+    const initialSize = summary.getBoundingClientRect().height;
+    canvas.getByRole("button", { name: "Refresh ready data" }).click();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    expect(summary.getBoundingClientRect().height).toBeLessThan(initialSize);
+    expect(Math.abs(anchor.getBoundingClientRect().top - top)).toBeLessThan(1);
     expect(canvasElement.querySelector(".home-weather-temperature")).toBe(temperature);
     expect(temperature).toHaveTextContent("12 °C");
     expect(canvas.getByText("Nouveau total")).toBeVisible();
     expect(canvas.getByText("Nouvel album")).toBeVisible();
     expect(canvas.getByText("Nouveau classement")).toBeVisible();
+    const profile = canvasElement.querySelector(".home-widget-profile .home-profile")!;
+    const profileSize = profile.getBoundingClientRect().height;
+    const beforeQueueRefresh = anchor.getBoundingClientRect().top;
+    canvas.getByRole("button", { name: "Refresh listen later" }).click();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    expect(profile.getBoundingClientRect().height).not.toBeCloseTo(profileSize, 0);
+    expect(Math.abs(anchor.getBoundingClientRect().top - beforeQueueRefresh)).toBeLessThan(1);
     canvasElement.dataset.homeDashboardChecked = "passed";
   },
 };
@@ -1251,8 +1324,11 @@ export const ListeningTimeCoverage: Story = {
     expect(
       content.querySelector(".home-history-note")!.getBoundingClientRect().top - yesterday.bottom,
     ).toBeGreaterThanOrEqual(24);
-    const note = content.querySelector(".home-history-note")!.getBoundingClientRect();
-    expect(note.bottom).toBeLessThanOrEqual(content.getBoundingClientRect().bottom);
+    const note = content.querySelector(".home-history-note")!;
+    expect(getComputedStyle(note).borderTopStyle).toBe("solid");
+    expect(note.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      content.getBoundingClientRect().bottom,
+    );
     canvasElement.dataset.listeningChecked = "passed";
   },
 };

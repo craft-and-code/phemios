@@ -12,6 +12,7 @@ import { createSignal } from "solid-js";
 import { t } from "../i18n";
 import { sections, type Section } from "./routes";
 type LegacyMenuItem = MenuItem | "recent";
+const retiredMenuItem = (id: string) => id === "recent" || id === "concerts";
 type Store = Pick<Storage, "getItem" | "setItem">;
 export type MenuItem =
   | Section
@@ -108,7 +109,7 @@ function validate(raw: unknown): MenuPreferences {
   };
   const validId = (id: unknown): id is LegacyMenuItem =>
     typeof id === "string" &&
-    (id === "recent" ||
+    (retiredMenuItem(id) ||
       id === "achievements" ||
       ids().includes(id as Section) ||
       Object.hasOwn(headings, id) ||
@@ -137,7 +138,7 @@ function validate(raw: unknown): MenuPreferences {
   if (
     value.version === 1 &&
     [...value.order, ...value.hidden].some(
-      (id) => id !== "recent" && id !== "achievements" && !ids().includes(id as Section),
+      (id) => !retiredMenuItem(id) && id !== "achievements" && !ids().includes(id as Section),
     )
   )
     throw new Error(t("Configuration du menu illisible."));
@@ -148,8 +149,8 @@ function validate(raw: unknown): MenuPreferences {
     (value.collections !== undefined || [...value.order, ...value.hidden].some(isCollectionMenuId))
   )
     throw new Error(t("Configuration du menu illisible."));
-  const saved: MenuItem[] = value.order.filter((id): id is MenuItem => id !== "recent");
-  const hidden: MenuItem[] = value.hidden.filter((id): id is MenuItem => id !== "recent");
+  const saved: MenuItem[] = value.order.filter((id): id is MenuItem => !retiredMenuItem(id));
+  const hidden: MenuItem[] = value.hidden.filter((id): id is MenuItem => !retiredMenuItem(id));
   const tools = saved.filter((id) =>
     ["doctor", "analysis", "relations", "statistics", "players"].includes(id),
   );
@@ -164,13 +165,6 @@ function validate(raw: unknown): MenuPreferences {
     saved.splice(saved.indexOf("relations"), 1);
     saved.splice(saved.indexOf("doctor"), 0, "relations");
   }
-  if (
-    value.version !== 1 &&
-    saved.includes("heading:sources") &&
-    !saved.includes("concerts") &&
-    saved.includes("podcasts")
-  )
-    saved.splice(saved.indexOf("podcasts") + 1, 0, "concerts");
   const legacyDefault = defaultMenuOrder().filter(
     (id) => !["encyclopedia", "achievements", "support"].includes(id),
   );
@@ -217,14 +211,32 @@ function validate(raw: unknown): MenuPreferences {
   }
   if (!saved.includes("streaming") && saved.includes("podcasts"))
     saved.splice(saved.indexOf("podcasts") + 1, 0, "streaming");
-  if (!saved.includes("cd") && saved.includes("concerts"))
-    saved.splice(saved.indexOf("concerts"), 0, "cd");
+  if (!saved.includes("cd") && saved.includes("streaming"))
+    saved.splice(saved.indexOf("streaming") + 1, 0, "cd");
   if (!saved.includes("composers") && saved.includes("genres"))
     saved.splice(saved.indexOf("genres") + 1, 0, "composers");
   if (!saved.includes("boxsets") && saved.includes("compilations"))
-    saved.splice(saved.indexOf("compilations"), 0, "boxsets");
+    saved.splice(saved.indexOf("compilations") + 1, 0, "boxsets");
   if (!saved.includes("folders") && saved.includes("players"))
     saved.splice(saved.indexOf("players"), 0, "folders");
+  const oldLibrary = [
+    "artists",
+    "albums",
+    "tracks",
+    "boxsets",
+    "compilations",
+    "countries",
+    "genres",
+    "composers",
+    "labels",
+  ] as const;
+  const present = saved.filter((id) => oldLibrary.some((entry) => entry === id));
+  if (present.length === oldLibrary.length && present.every((id, i) => id === oldLibrary[i])) {
+    const ordered = ids().filter((id) => oldLibrary.some((entry) => entry === id));
+    let next = 0;
+    for (const [index, id] of saved.entries())
+      if (oldLibrary.some((entry) => entry === id)) saved[index] = ordered[next++]!;
+  }
   const oldDefault = ids().filter((id) => saved.includes(id));
   const untouched =
     value.version === 1 &&
@@ -242,7 +254,7 @@ function validate(raw: unknown): MenuPreferences {
     if (!value.labels || typeof value.labels !== "object" || Array.isArray(value.labels))
       throw new Error(t("Configuration du menu illisible."));
     for (const [id, name] of Object.entries(value.labels)) {
-      if (id === "recent" || id === "achievements") continue;
+      if (retiredMenuItem(id) || id === "achievements") continue;
       if (
         !order.includes(id as MenuItem) ||
         (id.startsWith("separator:") && value.version !== 9) ||

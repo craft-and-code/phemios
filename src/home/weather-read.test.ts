@@ -73,3 +73,24 @@ it("keeps manual weather refresh within its current owner and disposes the last 
   await pending;
   expect(read.current()?.temperature).not.toBe("99 °C");
 });
+
+it("retains the same city's forecast on a failed refresh and clears it for a new location", async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(value).mockRejectedValue(new Error("offline"));
+  let dispose!: () => void;
+  const { read, setScope } = createRoot((end) => {
+    dispose = end;
+    const [held, setScope] = createSignal(scope());
+    return { read: createHomeWeatherRead(held, fetch), setScope };
+  });
+  try {
+    await settle();
+    await read.refetch();
+    expect(read.current()).toEqual(value);
+    expect(read.error()).toBe("offline");
+    setScope(scope());
+    await settle();
+    expect(read.current()).toBeUndefined();
+  } finally {
+    dispose();
+  }
+});

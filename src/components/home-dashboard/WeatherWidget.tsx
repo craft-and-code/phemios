@@ -1,4 +1,4 @@
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, For, Index, onCleanup, onMount, Show } from "solid-js";
 import { Button } from "../../../packages/ui/Button";
 import { Icon } from "../Icon";
 import { t } from "../../i18n";
@@ -70,15 +70,15 @@ export function WeatherWidget(props: { host: HomeDashboardProps }) {
         }
       >
         <div class="home-weather-forecast" role="list" aria-label={t("Prévisions sur sept jours")}>
-          <For each={props.host.data.weather.value?.forecast}>
+          <Index each={props.host.data.weather.value?.forecast}>
             {(day) => (
-              <div role="listitem" title={`${day.label} · ${day.minimum} / ${day.maximum}`}>
-                <span>{day.label}</span>
-                <strong>{day.maximum.replace(/\s*°C$/u, "°")}</strong>
-                <small>{day.minimum.replace(/\s*°C$/u, "°")}</small>
+              <div role="listitem" title={`${day().label} · ${day().minimum} / ${day().maximum}`}>
+                <span>{day().label}</span>
+                <strong>{day().maximum.replace(/\s*°C$/u, "°")}</strong>
+                <small>{day().minimum.replace(/\s*°C$/u, "°")}</small>
               </div>
             )}
-          </For>
+          </Index>
         </div>
       </Show>
       <div class="home-weather-actions">

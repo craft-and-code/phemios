@@ -12,9 +12,11 @@ import { HomeCalendarDialog } from "../components/HomeCalendarDialog";
 import { createEffect, createMemo, createSignal, Show, onCleanup, onMount } from "solid-js";
 import { HomeDashboardView } from "../components/HomeDashboardView";
 import { HomeWeatherDialog } from "../components/HomeWeatherDialog";
+import { ConcertsWidget } from "../components/home-dashboard/ConcertsWidget";
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { requestAede } from "../platform/desktop";
+import { readFavouriteCollectionCount } from "../library/collection-card-actions";
 import { parseAccountRadioFavourites } from "../radio/account-favourites";
 import {
   accountPreferenceOwner,
@@ -33,7 +35,7 @@ import { createHomeStatisticsRead, refreshHomeStatistics } from "../home/statist
 import {
   emptyHomeData,
   homeDataFromStatistics,
-  homeSummaryWithRadioFavourites,
+  homeSummaryWithAccountFavourites,
 } from "../home/projection";
 import { createHomeLocation } from "../home/automatic-location";
 import { createHomeWeatherRead } from "../home/weather-read";
@@ -108,7 +110,7 @@ export function HomePage(props: {
       .layout.some(
         (row) =>
           row.visible &&
-          !["profile", "clock", "weather", "events", "achievements"].includes(row.id),
+          !["profile", "clock", "weather", "events", "concerts", "achievements"].includes(row.id),
       ),
   );
   const catalogue = createMemo(() => {
@@ -146,11 +148,18 @@ export function HomePage(props: {
       profile.ready() &&
       profile.value().layout.some((row) => row.id === "personalSummary" && row.visible),
   );
+  const summaryScope = createMemo(() => {
+    const owner = library.session();
+    return owner && summaryVisible() ? { owner, source: library.source() } : false;
+  });
+  const collectionFavourites = createDiagnosticRead(
+    summaryScope,
+    ({ source, owner }, admission) =>
+      readFavouriteCollectionCount(source, owner, admission.current),
+    { retainOnError: true },
+  );
   const radioFavourites = createDiagnosticRead(
-    () => {
-      const owner = library.session();
-      return owner && summaryVisible() ? { owner, source: library.source() } : false;
-    },
+    summaryScope,
     async ({ owner, source }) =>
       parseAccountRadioFavourites(
         await requestAede("/api/me/v1/preferences", {}, "GET", null, source, owner),
@@ -186,7 +195,8 @@ export function HomePage(props: {
             message: position.error() || t("Choisissez une ville pour afficher la météo."),
           };
     const value = weather.current();
-    if (value) return { status: "ready", value };
+    if (value)
+      return { status: "ready", value, ...(weather.error() && { incomplete: weather.error() }) };
     return weather.pending()
       ? { status: "loading" }
       : {
@@ -221,10 +231,12 @@ export function HomePage(props: {
         );
   });
   const personalSummary = createMemo(() =>
-    homeSummaryWithRadioFavourites(
+    homeSummaryWithAccountFavourites(
       statisticsData().personalSummary,
       radioFavourites.current(),
       radioFavourites.pending(),
+      collectionFavourites.current(),
+      collectionFavourites.pending(),
     ),
   );
   const listenLater = library.listenLater;
@@ -316,6 +328,7 @@ export function HomePage(props: {
       (library.session() && !profile.ready()) ||
       statistics.pending() ||
       radioFavourites.pending() ||
+      collectionFavourites.pending() ||
       calendar.busy() ||
       achievements.pending() ||
       weather.pending() ||
@@ -331,6 +344,10 @@ export function HomePage(props: {
     });
     onCleanup(() => cancelAnimationFrame(paint));
   });
+  function openCityPicker() {
+    setDialogError("");
+    setWeatherOpen(true);
+  }
   function choose(location: HomeWeatherLocation) {
     if (profile.update((value) => ({ ...value, location }))) {
       setWeatherOpen(false);
@@ -352,6 +369,7 @@ export function HomePage(props: {
         calendar.refresh,
         achievements.refetch,
         radioFavourites.refetch,
+        collectionFavourites.refetch,
       ],
     )
       .catch(() => {
@@ -522,10 +540,10 @@ export function HomePage(props: {
         onAvatarUrl={(avatarUrl) => profile.setAvatar({ avatarUrl })}
         onAvatarInstrument={(avatarInstrument) => profile.setAvatar({ avatarInstrument })}
         onAvatarClear={() => profile.setAvatar({})}
-        onWeatherConfigure={() => {
-          setDialogError("");
-          setWeatherOpen(true);
-        }}
+        onWeatherConfigure={openCityPicker}
+        renderConcerts={() => (
+          <ConcertsWidget location={profile.value().location} onChooseCity={openCityPicker} />
+        )}
         weatherLocating={position.pending()}
         weatherLocationError={weatherScope() ? position.error() : ""}
         onWeatherLocate={() => void position.locate()}

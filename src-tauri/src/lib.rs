@@ -160,6 +160,7 @@ pub fn run() -> Result<(), tauri::Error> {
             cd::cd_eject,
             server_profile::aede_import_profile,
             concerts::concerts_config,
+            concerts::ticketmaster_config,
             concerts::concerts_events,
             #[cfg(target_os = "macos")]
             airplay::airplay_settings,

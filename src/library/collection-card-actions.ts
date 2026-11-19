@@ -41,6 +41,31 @@ export type FavouriteCollection = CollectionSummary & {
   createdAt: number;
 };
 
+/** The directory total counts collections without evaluating their contents or loading artwork. */
+export async function readFavouriteCollectionCount(
+  source: SourceId,
+  owner: AccountSession,
+  current: () => boolean,
+) {
+  const capabilities = await sourceCapabilities(source, owner);
+  if (!current() || !capabilities.includes("collection_cover_actions_v1")) return;
+  const page = await requestAede<{ total: number }>(
+    "/api/me/v1/collections",
+    {
+      favourites: "true",
+      ...(capabilities.includes("collection_directory_v1") && { directory: "true" }),
+      limit: "1",
+    },
+    "GET",
+    null,
+    source,
+    owner,
+  );
+  if (!page || !Number.isSafeInteger(page.total) || page.total < 0)
+    throw Error(t("Liste des collections invalide ou modifiée ; actualisez-la."));
+  return page.total;
+}
+
 /** Load an account's full set of favourite collections within the catalogue's existing paging limits. */
 export async function readFavouriteCollections(
   source: SourceId,

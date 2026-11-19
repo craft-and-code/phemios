@@ -1,7 +1,7 @@
 import { AchievementGrid } from "../AchievementGrid";
 import { EventsWidget } from "./EventsWidget";
 import { StatValue } from "../StatValue";
-import { For, Match, Show, Switch } from "solid-js";
+import { Index, Match, Show, Switch } from "solid-js";
 import { ChoiceSelect } from "../../../packages/ui/ChoiceSelect";
 import { t } from "../../i18n";
 import type { HomeDashboardProps, HomeWidgetId, HomeDashboardLimits } from "./types";
@@ -84,6 +84,7 @@ export function WidgetContent(props: { id: HomeWidgetId; host: HomeDashboardProp
       <Match when={props.id === "events"}>
         <EventsWidget host={props.host} />
       </Match>
+      <Match when={props.id === "concerts"}>{props.host.renderConcerts?.()}</Match>
       <Match when={props.id === "achievements"}>
         <ResourceView
           resource={
@@ -111,17 +112,17 @@ export function WidgetContent(props: { id: HomeWidgetId; host: HomeDashboardProp
               fallback={<p class="home-empty">{t("Aucune donnée personnelle enregistrée.")}</p>}
             >
               <div class="stat-tiles home-summary">
-                <For each={items()}>
+                <Index each={items()}>
                   {(item) => (
                     <div>
-                      <span>{item.label}</span>
-                      <StatValue value={item.value} />
-                      <Show when={item.detail}>
-                        <small>{item.detail}</small>
+                      <span>{item().label}</span>
+                      <StatValue value={item().value} />
+                      <Show when={item().detail}>
+                        <small>{item().detail}</small>
                       </Show>
                     </div>
                   )}
-                </For>
+                </Index>
               </div>
             </Show>
           )}

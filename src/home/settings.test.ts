@@ -36,7 +36,10 @@ it("places weekly listening immediately before the collection for new and untouc
   expect(parseHomeSettings(saved)).toEqual(settings);
   // Another intentional move keeps the old pair and all its visibility intact.
   saved.layout.push(saved.layout.shift()!);
-  expect(parseHomeSettings(saved)).toEqual(saved);
+  const migrated = parseHomeSettings(saved);
+  expect(migrated.layout.filter((row) => row.id !== "concerts")).toEqual(saved.layout);
+  const concerts = migrated.layout.findIndex((row) => row.id === "concerts");
+  expect(migrated.layout[concerts + 1]?.id).toBe("achievements");
 });
 
 it("keeps a full hidden/reordered modular layout and all supported top limits", () => {
@@ -157,13 +160,14 @@ it("moves the shipped top-first default to first-row identity and penultimate-ro
     layout: ids.map((id) => ({ id, visible: id !== "weather" })),
   });
   expect(next.layout.slice(0, 3).map((row) => row.id)).toEqual(["profile", "clock", "weather"]);
-  expect(next.layout.slice(-7).map((row) => row.id)).toEqual([
+  expect(next.layout.slice(-8).map((row) => row.id)).toEqual([
     "topArtists",
     "topAlbums",
     "topTracks",
     "genres",
     "radios",
     "podcasts",
+    "concerts",
     "achievements",
   ]);
   expect(next.layout.find((row) => row.id === "weather")?.visible).toBe(false);
@@ -178,10 +182,11 @@ it("moves genres ahead of radios in the previous default while preserving visibi
   genres.visible = false;
   previous.layout = [...previous.layout.filter((row) => row.id !== "genres"), genres];
   const next = parseHomeSettings(previous);
-  expect(next.layout.slice(-4).map((row) => row.id)).toEqual([
+  expect(next.layout.slice(-5).map((row) => row.id)).toEqual([
     "genres",
     "radios",
     "podcasts",
+    "concerts",
     "achievements",
   ]);
   expect(next.layout.find((row) => row.id === "genres")?.visible).toBe(false);
@@ -208,7 +213,9 @@ it("places Events on the second row and migrates only the former default, retain
     "listeningTime",
   ]);
   previous.layout.reverse();
-  expect(parseHomeSettings(previous).layout).toEqual(previous.layout);
+  expect(parseHomeSettings(previous).layout.filter((row) => row.id !== "concerts")).toEqual(
+    previous.layout,
+  );
 });
 
 it("adds Home trophies to the preceding default while retaining hidden widgets and explicit custom orders", () => {
