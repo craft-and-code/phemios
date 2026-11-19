@@ -41,13 +41,16 @@ export function coverLetterStops<Row extends Pick<Cover, "title">>(
 export type CoverPosition = ReturnType<typeof createCoverPosition>;
 
 /** Give every initial an equal band and distribute its albums inside that band. */
-export function coverAlphabetScale(initials: readonly string[]) {
-  const groups = new Map(alphabetLetters.map((letter) => [letter, [] as number[]]));
+export function coverAlphabetScale(
+  initials: readonly string[],
+  landmarks: readonly string[] = alphabetLetters,
+) {
+  const groups = new Map(landmarks.map((letter) => [letter, [] as number[]]));
   initials.forEach((letter, index) => (groups.get(letter) ?? groups.get("#")!).push(index));
   const stride = Math.max(2, ...Array.from(groups.values(), (group) => group.length + 1));
   const coordinates: number[] = [];
   const stops: { index: number; at: number }[] = [];
-  alphabetLetters.forEach((letter, band) => {
+  landmarks.forEach((letter, band) => {
     const group = groups.get(letter)!;
     group.forEach((index, ordinal) => {
       const at = band * stride + Math.round(((ordinal + 1) * stride) / (group.length + 1));
@@ -57,7 +60,7 @@ export function coverAlphabetScale(initials: readonly string[]) {
   });
   return {
     coordinates,
-    max: alphabetLetters.length * stride,
+    max: landmarks.length * stride,
     index(value: number) {
       let low = 0;
       let high = stops.length;

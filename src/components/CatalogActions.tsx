@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import { Icon } from "./Icon";
 /** Controlled actions share order and spacing; a third grid choice is explicit when available. */
 export function CatalogActions(props: {
-  reverseLabel?: string;
+  reverseLabel?: string | undefined;
   reverse: boolean;
   compact: boolean;
   coverFlow?: boolean;

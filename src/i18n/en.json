@@ -623,6 +623,8 @@
   "Mettez à jour puis redémarrez Aède pour utiliser les notes radio.": "Update and restart Aède to use radio notes.",
   "Nouveau mot de passe": "New password",
   "Nouveautés": "Recently added",
+  "Trier par date de parution": "Sort by release date",
+  "Inverser l’ordre des dates de parution": "Reverse release date order",
   "Numéro de piste manquant": "Missing track number",
   "OUTILS": "TOOLS",
   "Opération native impossible.": "Native operation failed.",

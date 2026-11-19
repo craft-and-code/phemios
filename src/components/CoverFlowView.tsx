@@ -31,6 +31,8 @@ export interface CoverFlowViewProps {
   complete?: boolean | undefined;
   /** A non-alphabetical view can keep scrubbing in its displayed order. */
   scrubByAlbum?: boolean | undefined;
+  years?: boolean | undefined;
+  showAlphabet?: boolean;
   alphabetTitle?: ((album: Album) => string) | undefined;
   alphabetInitial?: ((reference: string) => string | undefined) | undefined;
   availableLetters?: readonly string[];
@@ -65,6 +67,18 @@ export function CoverFlowView(props: CoverFlowViewProps) {
   const alphabetName = (row: Album) => props.alphabetTitle?.(row) ?? row.title;
   const letter = (row: Album) =>
     props.alphabetInitial?.(row.reference) ?? albumInitial(alphabetName(row));
+  const year = (row: Album) => row.releaseDate?.slice(0, 4) || row.year?.toString() || "—";
+  const years = createMemo(() => (props.years ? Array.from(new Set(props.albums.map(year))) : []));
+  const [yearWidth, setYearWidth] = createSignal(320);
+  const yearStops = createMemo(() => {
+    const values = years();
+    const capacity = Math.max(2, Math.floor(yearWidth() / 46));
+    const count = Math.min(capacity, values.length);
+    return Array.from({ length: count }, (_, i) => {
+      const band = count === 1 ? 0 : Math.round((i * (values.length - 1)) / (count - 1));
+      return values[band]!;
+    });
+  });
   const alphabet = createMemo(() => {
     const first = new Map<string, number>();
     props.albums.forEach((row, index) => {
@@ -75,7 +89,11 @@ export function CoverFlowView(props: CoverFlowViewProps) {
   });
   const currentLetter = () => (album() ? letter(album()!) : undefined);
   const scale = createMemo(() =>
-    props.scrubByAlbum ? undefined : coverAlphabetScale(props.albums.map(letter)),
+    props.years
+      ? coverAlphabetScale(props.albums.map(year), years())
+      : props.scrubByAlbum
+        ? undefined
+        : coverAlphabetScale(props.albums.map(letter)),
   );
   const rangeValue = () => scale()?.coordinates[index()] ?? index();
   let range: HTMLInputElement | undefined;
@@ -279,7 +297,7 @@ export function CoverFlowView(props: CoverFlowViewProps) {
             </Show>
             <small>
               {[
-                album()!.year ?? t("Année inconnue"),
+                (props.years && album()!.releaseDate) || album()!.year || t("Année inconnue"),
                 albumDiscLabel(album()!.discCount),
                 releaseCategoryDetail(album()!.releaseCategory),
                 `${index() + 1}/${props.albums.length}`,
@@ -289,35 +307,69 @@ export function CoverFlowView(props: CoverFlowViewProps) {
             </small>
           </div>
         </div>
-        <div class="cover-flow-alphabet" role="group" aria-label={t("Parcourir les pochettes")}>
-          <For each={alphabetLetters}>
-            {(letter) => {
-              const index = () => alphabet().get(letter);
-              const name = () => {
-                const at = index();
-                if (at !== undefined) return `${letter} · ${alphabetName(props.albums[at]!)}`;
-                return props.availableLetters?.includes(letter)
-                  ? t("Aller à la lettre {0}", letter)
-                  : t("{0} · Aucun album", letter);
-              };
-              return (
-                <button
-                  type="button"
-                  aria-label={name()}
-                  disabled={index() === undefined && !props.availableLetters?.includes(letter)}
-                  aria-current={letter === currentLetter() ? "true" : undefined}
-                  onClick={() => {
-                    scrub.cancel();
-                    const at = index();
-                    if (!props.onLetter?.(letter) && at !== undefined) choose(at);
-                  }}
-                >
-                  {letter}
-                </button>
-              );
+        <Show when={props.showAlphabet !== false}>
+          <div class="cover-flow-alphabet" role="group" aria-label={t("Parcourir les pochettes")}>
+            <For each={alphabetLetters}>
+              {(letter) => {
+                const index = () => alphabet().get(letter);
+                const name = () => {
+                  const at = index();
+                  if (at !== undefined) return `${letter} · ${alphabetName(props.albums[at]!)}`;
+                  return props.availableLetters?.includes(letter)
+                    ? t("Aller à la lettre {0}", letter)
+                    : t("{0} · Aucun album", letter);
+                };
+                return (
+                  <button
+                    type="button"
+                    aria-label={name()}
+                    disabled={index() === undefined && !props.availableLetters?.includes(letter)}
+                    aria-current={letter === currentLetter() ? "true" : undefined}
+                    onClick={() => {
+                      scrub.cancel();
+                      const at = index();
+                      if (!props.onLetter?.(letter) && at !== undefined) choose(at);
+                    }}
+                  >
+                    {letter}
+                  </button>
+                );
+              }}
+            </For>
+          </div>
+        </Show>
+        <Show when={props.years}>
+          <div
+            class="cover-flow-alphabet cover-flow-years"
+            role="group"
+            aria-label={t("Année")}
+            ref={(node) => {
+              const observer = new ResizeObserver(([entry]) => {
+                if (entry) setYearWidth(entry.contentRect.width);
+              });
+              observer.observe(node);
+              onCleanup(() => observer.disconnect());
             }}
-          </For>
-        </div>
+          >
+            <div>
+              <For each={yearStops()}>
+                {(stop) => (
+                  <button
+                    type="button"
+                    style={{ left: (100 * (years().indexOf(stop) + 0.5)) / years().length + "%" }}
+                    aria-current={year(album()!) === stop ? "true" : undefined}
+                    onClick={() => {
+                      scrub.cancel();
+                      choose(props.albums.findIndex((row) => year(row) === stop));
+                    }}
+                  >
+                    {stop}
+                  </button>
+                )}
+              </For>
+            </div>
+          </div>
+        </Show>
         <ScrubRange
           ref={(element) => {
             range = element;
@@ -332,7 +384,14 @@ export function CoverFlowView(props: CoverFlowViewProps) {
           max={scale()?.max ?? Math.max(0, props.albums.length - 1)}
           step="1"
           value={rangeValue()}
-          aria-valuetext={album()!.title + " · " + (index() + 1) + "/" + props.albums.length}
+          aria-valuetext={
+            (props.years ? year(album()!) + " · " : "") +
+            album()!.title +
+            " · " +
+            (index() + 1) +
+            "/" +
+            props.albums.length
+          }
           aria-label={t("Parcourir les pochettes")}
           onKeyDown={(event) => keyboard(event, true)}
           onPointerDown={(event) => {

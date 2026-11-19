@@ -3031,3 +3031,15 @@ main:has(> .tracks-page) {
   color: var(--muted);
   font-size: 12px;
 }
+
+.cover-flow-years {
+  display: block;
+}
+.cover-flow-years > div {
+  position: relative;
+  height: 22px;
+}
+.cover-flow-years button {
+  position: absolute;
+  transform: translateX(-50%);
+}

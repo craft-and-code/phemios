@@ -10,6 +10,7 @@ import {
   createDemandCatalogue,
 } from "../library/demand-catalogue";
 import { referenceSource, type SourceId } from "../library/sources";
+import { compareAlbumDates } from "../library/album-date-order";
 import { annotateAlbum } from "../library/album-annotation";
 import { alignedCatalogueRow, scrollToAlbum, visibleCatalogueRow } from "../library/alphabet";
 import { navigationViewport } from "../navigation/scroll-position";
@@ -80,6 +81,7 @@ export interface LibraryPageProps {
   filters: Filters;
   setFilters: (filters: Filters) => void;
   reverse: boolean;
+  chronological?: boolean;
   coverFlow?: boolean;
   coverSize?: number;
   coverPosition: CoverPosition;
@@ -141,6 +143,7 @@ export function LibraryPage(props: LibraryPageProps) {
   );
   const railEligible = () =>
     props.baseAlbums === undefined &&
+    !props.chronological &&
     alphabetVisible(librarySize(), railThreshold(), false, props.section);
   const renderInBatches = () => continuousAlbums() || scrollComposers();
   const [displayed, setDisplayed] = createSignal(CATALOGUE_RENDER_SIZE);
@@ -167,7 +170,7 @@ export function LibraryPage(props: LibraryPageProps) {
       ["albums", "compilations", "boxsets", "composers", "genres"].includes(props.section)
         ? {
             query: {
-              ...catalogueFilters(props.filters, props.reverse, props.now),
+              ...catalogueFilters(props.filters, !props.chronological && props.reverse, props.now),
               ...(props.section === "compilations" ? { compilation: "true" } : {}),
               ...(props.section === "boxsets" ? { boxset: "true" } : {}),
               ...(props.section === "composers" ? { view: "composers" } : {}),
@@ -327,6 +330,8 @@ export function LibraryPage(props: LibraryPageProps) {
     const onlyIndexed = !matched.length;
     for (const album of page?.items ?? [])
       matched.push(annotateAlbum(album, library.annotations[album.reference]));
+    if (props.chronological)
+      return matched.sort((a, b) => compareAlbumDates(a, b, props.reverse, locale()));
     if (onlyIndexed && page?.browse.size === matched.length) {
       return page.total === undefined || continuousBrowse()
         ? matched.sort((a, b) => engineOrder(a.reference, b.reference, page) ?? 0)
@@ -699,6 +704,8 @@ export function LibraryPage(props: LibraryPageProps) {
                       (!scrollComposers() || !deferredAlbums.current()?.more)
                     }
                     reverse={props.reverse}
+                    years={props.chronological}
+                    showAlphabet={!props.chronological}
                     alphabetTitle={alphabetTitle}
                     alphabetInitial={browseInitial}
                     availableLetters={available()}

@@ -37,6 +37,7 @@ export interface Album {
   artistName?: string;
   title: string;
   year: number | null;
+  releaseDate?: string;
   compilation: boolean;
   /** Derived from local tags/trusted cached metadata in Aède; absent in old caches. */
   releaseCategory?: import("./release-types").ReleaseCategory;

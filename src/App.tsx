@@ -267,9 +267,17 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   });
   const [catalogReverse, setCatalogReverse] = useViewSession().control("catalogReverse");
   const catalogScope = () => navigation.collectionMenu() ?? navigation.section();
-  const reverse = () => catalogReverse()[catalogScope()] ?? false;
+  const [albumsByDate, setAlbumsByDate] = useViewSession().control("albumsByDate");
+  const [albumsDateDescending, setAlbumsDateDescending] =
+    useViewSession().control("albumsDateDescending");
+  const dateSortAvailable = () => catalogScope() === "albums";
+  const dateSort = () => dateSortAvailable() && albumsByDate();
+  const reverse = () =>
+    dateSort() ? albumsDateDescending() : (catalogReverse()[catalogScope()] ?? false);
   const setReverse = (value: boolean) =>
-    setCatalogReverse({ ...catalogReverse(), [catalogScope()]: value });
+    dateSort()
+      ? setAlbumsDateDescending(value)
+      : setCatalogReverse({ ...catalogReverse(), [catalogScope()]: value });
   const presentation = createCatalogPresentation(
     () => navigation.collectionMenu() ?? navigation.section(),
   );
@@ -388,6 +396,9 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
     navigation,
     get filters() {
       return filters();
+    },
+    get chronological() {
+      return dateSort();
     },
     setFilters,
     get now() {
@@ -883,6 +894,20 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                           setFilters({ ...filters(), recentOnly: !filters().recentOnly })
                         }
                       />
+                      <Show when={dateSortAvailable()}>
+                        <button
+                          type="button"
+                          class="icon-button album-date-sort"
+                          aria-label={t("Trier par date de parution")}
+                          title={t("Trier par date de parution")}
+                          aria-pressed={dateSort()}
+                          onClick={() =>
+                            changeCatalogueLayout(() => setAlbumsByDate(!albumsByDate()))
+                          }
+                        >
+                          <Icon name="calendar" />
+                        </button>
+                      </Show>
                     </Show>
                   }
                   presentations={
@@ -897,6 +922,9 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                     ) : undefined
                   }
                   reverse={reverse()}
+                  reverseLabel={
+                    dateSort() ? t("Inverser l’ordre des dates de parution") : undefined
+                  }
                   compact={compact()}
                   coverFlow={coverFlow()}
                   onReverse={() => setReverse(!reverse())}

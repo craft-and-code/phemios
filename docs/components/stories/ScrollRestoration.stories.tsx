@@ -453,3 +453,46 @@ export const PersonalCardsKeepTheirPlace: Story = {
     canvasElement.dataset.personalCardPositionChecked = "passed";
   },
 };
+
+export const CoverFlowYears: Story = {
+  render: () => {
+    const [reverse, setReverse] = createSignal(false);
+    const rows = [1991, 1991, 2003, 2025].map((year, index) => ({
+      title: "Album " + index,
+      year,
+      artist: null,
+      reference: "release:year" + index,
+      tags: [],
+      compilation: false,
+    }));
+    const position = createCoverPosition();
+    return (
+      <main style={{ height: "570px" }}>
+        <button onClick={() => setReverse(!reverse())}>Inverser</button>
+        <CoverFlowView
+          years
+          showAlphabet={false}
+          albums={reverse() ? [...rows].reverse() : rows}
+          position={position}
+          reverse={reverse()}
+          artwork={() => <div class="artwork real-art" />}
+          source={() => null}
+          actions={() => null}
+        />
+      </main>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const dates = within(canvas.getByRole("group", { name: "Année" }));
+    const labels = () => dates.getAllByRole("button").map((b) => b.textContent);
+    expect(labels()).toEqual(["1991", "2003", "2025"]);
+    await userEvent.click(dates.getByRole("button", { name: "2003" }));
+    await waitFor(() =>
+      expect(canvas.getByRole("slider")).toHaveAttribute("aria-valuetext", "2003 · Album 2 · 3/4"),
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Inverser" }));
+    expect(labels()).toEqual(["2025", "2003", "1991"]);
+    canvasElement.dataset.coverYears = "passed";
+  },
+};

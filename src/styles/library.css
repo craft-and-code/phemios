@@ -1932,7 +1932,7 @@ button.biography-link:hover:not(:disabled) {
   gap: 6px;
 }
 
-.catalog-actions > .recent-albums-filter {
+.catalog-actions > :is(.album-date-sort, .recent-albums-filter:not(:has(+ .album-date-sort))) {
   margin-inline-end: var(--control-gap);
 }
 

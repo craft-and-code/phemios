@@ -233,6 +233,10 @@ export function parseAlbum(value: unknown): Album {
       : {}),
     title: string(row.title),
     year: row.year as number | null,
+    ...(typeof row.release_date === "string" &&
+    /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(row.release_date)
+      ? { releaseDate: row.release_date }
+      : {}),
     compilation: row.compilation === true,
     tags: strings(row.tags),
     contributors: strings(row.contributors ?? []),

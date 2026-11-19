@@ -17,6 +17,8 @@ export interface ViewControls {
   searchSource: "all" | "local" | "server";
   searchExternal: boolean;
   catalogReverse: Partial<Record<FilterScope, boolean>>;
+  albumsByDate: boolean;
+  albumsDateDescending: boolean;
   labelsSort: "name" | "albums";
   labelsDescending: boolean;
   labelAlbumsReverse: boolean;
@@ -67,6 +69,8 @@ export function createViewSession() {
     searchSource: "all",
     searchExternal: false,
     catalogReverse: {},
+    albumsByDate: false,
+    albumsDateDescending: false,
     labelsSort: "name",
     labelsDescending: false,
     labelAlbumsReverse: false,
