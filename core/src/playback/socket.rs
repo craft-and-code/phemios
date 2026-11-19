@@ -64,22 +64,17 @@ pub(super) fn connect_admitted(
     }
 }
 
-fn capacity_refusal(status: u16, body: Option<&[u8]>) -> bool {
+fn capacity_refusal(status: u16, code: Option<&str>) -> bool {
     matches!(status, 429 | 503)
-        && body
-            .filter(|v| v.len() <= 8192)
-            .and_then(|v| serde_json::from_slice::<serde_json::Value>(v).ok())
-            .is_some_and(|v| {
-                matches!(
-                    v["error"]["code"].as_str(),
-                    Some(
-                        "authentication_busy"
-                            | "playback_busy"
-                            | "inspection_busy"
-                            | "personal_busy"
-                    )
-                )
-            })
+        && matches!(
+            code,
+            Some("authentication_busy" | "playback_busy" | "inspection_busy" | "personal_busy")
+        )
+}
+
+fn refusal_body(body: Option<&[u8]>) -> Option<serde_json::Value> {
+    body.filter(|v| v.len() <= 8192)
+        .and_then(|v| serde_json::from_slice(v).ok())
 }
 
 fn connect_once(
@@ -157,22 +152,27 @@ fn connect_once(
     )
     .map_err(|error| match error {
         tungstenite::HandshakeError::Failure(tungstenite::Error::Http(response)) => {
-            let detail = response
-                .body()
-                .as_deref()
-                .filter(|body| body.len() <= 8192)
-                .and_then(|body| serde_json::from_slice::<serde_json::Value>(body).ok());
+            let detail = refusal_body(response.body().as_deref());
+            // Tungstenite returns only the JSON bytes received with the headers.
+            let code = response
+                .headers()
+                .get("aede-error-code")
+                .and_then(|value| value.to_str().ok())
+                .or_else(|| {
+                    detail
+                        .as_ref()
+                        .and_then(|value| value["error"]["code"].as_str())
+                });
+            let status = response.status().as_u16();
             crate::diagnostics::http(
                 "WS",
                 "/api/me/v1/playback",
-                Some(response.status().as_u16()),
-                detail
-                    .as_ref()
-                    .and_then(|value| value["error"]["code"].as_str()),
+                Some(status),
+                code,
                 began.elapsed(),
             );
-            *retryable = capacity_refusal(response.status().as_u16(), response.body().as_deref());
-            crate::network::playback_failure(response.status().as_u16(), response.body().as_deref())
+            *retryable = capacity_refusal(status, code);
+            crate::network::playback_failure(status, detail.as_ref(), code)
         }
         tungstenite::HandshakeError::Failure(tungstenite::Error::Io(_)) => {
             "Impossible de joindre Aède.".to_owned()

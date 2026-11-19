@@ -103,11 +103,11 @@ fn bytes(mut response: ureq::http::Response<ureq::Body>, limit: u64) -> Result<V
         .map_err(|_| "Réponse Aède trop grande ou interrompue.".into())
 }
 /// The WebSocket upgrade shares safe HTTP diagnostics, never remote free text.
-pub(crate) fn playback_failure(status: u16, bytes: Option<&[u8]>) -> String {
-    let detail = bytes
-        .filter(|body| body.len() <= 8192)
-        .and_then(|body| serde_json::from_slice(body).ok());
-    errors::request_failure(status, "GET", "/api/me/v1/playback", false, detail.as_ref())
+pub(crate) fn playback_failure(status: u16, detail: Option<&Value>, code: Option<&str>) -> String {
+    if let Some(message) = errors::busy_failure(status, code) {
+        return message.into();
+    }
+    errors::request_failure(status, "GET", "/api/me/v1/playback", false, detail)
 }
 fn decode(data: &[u8]) -> Result<Value, String> {
     if data.is_empty() {

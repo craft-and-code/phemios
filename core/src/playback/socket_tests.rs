@@ -205,11 +205,10 @@ fn a_busy_handshake_can_recover_before_sending_one_start() {
                     header.push(byte[0]);
                     assert!(header.len() < 8192);
                 }
-                let body = r#"{"error":{"code":"playback_busy","message":"untrusted detail"}}"#;
-                write!(
-                    tcp,
-                    "HTTP/1.1 503 Busy\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                    body.len()
+                // The JSON body can arrive in a later packet. The handshake sees
+                // only the header bytes and must still recognise capacity refusal.
+                tcp.write_all(
+                    b"HTTP/1.1 503 Busy\r\nAede-Error-Code: playback_busy\r\nContent-Length: 34\r\nConnection: close\r\n\r\n{",
                 )
                 .unwrap();
             } else {
@@ -239,12 +238,11 @@ fn only_known_temporary_admission_codes_can_retry_an_upgrade() {
         "inspection_busy",
         "personal_busy",
     ] {
-        let body = serde_json::json!({"error":{"code":code}}).to_string();
         for status in [429, 503] {
-            assert!(capacity_refusal(status, Some(body.as_bytes())));
+            assert!(capacity_refusal(status, Some(code)));
         }
         for status in [400, 401, 403, 409, 500] {
-            assert!(!capacity_refusal(status, Some(body.as_bytes())));
+            assert!(!capacity_refusal(status, Some(code)));
         }
     }
     for code in [
@@ -253,12 +251,18 @@ fn only_known_temporary_admission_codes_can_retry_an_upgrade() {
         "login_limited",
         "unknown",
     ] {
-        let body = serde_json::json!({"error":{"code":code}}).to_string();
-        assert!(!capacity_refusal(503, Some(body.as_bytes())));
+        assert!(!capacity_refusal(503, Some(code)));
     }
     assert!(!capacity_refusal(503, None));
-    assert!(!capacity_refusal(503, Some(b"not JSON")));
-    assert!(!capacity_refusal(503, Some(&vec![b' '; 8193])));
+}
+
+#[test]
+fn older_upgrade_refusals_can_use_a_complete_bounded_json_body() {
+    let valid = br#"{"error":{"code":"playback_busy"}}"#;
+    let response = refusal_body(Some(valid)).unwrap();
+    assert!(capacity_refusal(503, response["error"]["code"].as_str()));
+    assert!(refusal_body(Some(b"not JSON")).is_none());
+    assert!(refusal_body(Some(&vec![b' '; 8193])).is_none());
 }
 
 #[test]
@@ -339,11 +343,8 @@ fn persistent_capacity_refusals_stop_after_three_unupgraded_attempts() {
                 assert!(header.len() < 8192);
             }
             attempts += 1;
-            let body = r#"{"error":{"code":"playback_busy"}}"#;
-            write!(
-                tcp,
-                "HTTP/1.1 503 Busy\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
+            tcp.write_all(
+                b"HTTP/1.1 503 Busy\r\nAede-Error-Code: playback_busy\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
             )
             .unwrap();
         }

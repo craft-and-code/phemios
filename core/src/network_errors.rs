@@ -1,6 +1,33 @@
 //! Translate bounded, known error codes without echoing server-controlled text.
 use super::{Value, failure};
 
+pub(super) fn busy_failure(status: u16, code: Option<&str>) -> Option<&'static str> {
+    if !matches!(status, 429 | 503) {
+        return None;
+    }
+    match code {
+        Some("accounts_unavailable") => Some(
+            "Aède ne peut pas lire ses comptes. Vérifiez les permissions et les journaux du serveur.",
+        ),
+        Some("authentication_busy") => Some(
+            "Aède est temporairement occupé à vérifier les connexions. Réessayez dans quelques instants.",
+        ),
+        Some("inspection_busy" | "personal_busy") => {
+            Some("Aède prépare d’autres demandes. Patientez un instant puis réessayez.")
+        }
+        Some("playback_busy") => Some(
+            "Toutes les connexions de lecture d’Aède sont utilisées. Arrêtez une autre lecture ou réessayez dans quelques instants.",
+        ),
+        Some("session_limit") => {
+            Some("La limite de sessions Aède est atteinte. Déconnectez une session inutilisée.")
+        }
+        Some("login_limited") => {
+            Some("Trop de tentatives de connexion à Aède. Patientez une minute avant de réessayer.")
+        }
+        _ => None,
+    }
+}
+
 pub(super) fn request_failure(
     status: u16,
     method: &str,
@@ -66,31 +93,8 @@ pub(super) fn request_failure(
         }
     }
 
-    if matches!(status, 429 | 503) {
-        let message = match code {
-            Some("accounts_unavailable") => Some(
-                "Aède ne peut pas lire ses comptes. Vérifiez les permissions et les journaux du serveur.",
-            ),
-            Some("authentication_busy") => Some(
-                "Aède est temporairement occupé à vérifier les connexions. Réessayez dans quelques instants.",
-            ),
-            Some("inspection_busy" | "personal_busy") => {
-                Some("Aède prépare d’autres demandes. Patientez un instant puis réessayez.")
-            }
-            Some("playback_busy") => Some(
-                "Toutes les connexions de lecture d’Aède sont utilisées. Arrêtez une autre lecture ou réessayez dans quelques instants.",
-            ),
-            Some("session_limit") => {
-                Some("La limite de sessions Aède est atteinte. Déconnectez une session inutilisée.")
-            }
-            Some("login_limited") => Some(
-                "Trop de tentatives de connexion à Aède. Patientez une minute avant de réessayer.",
-            ),
-            _ => None,
-        };
-        if let Some(message) = message {
-            return message.into();
-        }
+    if let Some(message) = busy_failure(status, code) {
+        return message.into();
     }
     if method == "GET" && matches!(path, "/api/me/v1/folders" | "/api/me/v1/folders/content") {
         match (status, code) {
