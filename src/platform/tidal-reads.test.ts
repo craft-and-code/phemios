@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { createTidalReads } from "./tidal-reads";
+import { createTidalReads, createTidalEntitlementRead } from "./tidal-reads";
 import type { TidalPage } from "../components/TidalAlbums";
 
 test("shares page reads during a minute and keeps the previous response during revalidation", async () => {
@@ -61,5 +61,23 @@ test("failed requests share the minute and each query cursor has its own result"
   const retry = reads.read(request);
   expect(retry).not.toBe(first);
   await expect(retry).rejects.toThrow("Provider temporarily unavailable");
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+test("account rights are checked once per minute and a newly authorized grant is checked immediately", async () => {
+  let now = 0;
+  const fetch = vi.fn(async () => ({ status: "consentRequired" as const }));
+  const rights = createTidalEntitlementRead(fetch, () => now);
+  const first = rights.read();
+  expect(rights.read()).toBe(first);
+  await first;
+  now = 59_999;
+  expect(rights.read()).toBe(first);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  rights.clear();
+  await rights.read();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  now += 60_000;
+  await rights.read();
   expect(fetch).toHaveBeenCalledTimes(3);
 });

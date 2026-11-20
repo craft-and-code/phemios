@@ -1,5 +1,11 @@
-import { createTidalReads } from "./tidal-reads";
-import type { TidalLibrary, TidalPage, TidalRequest } from "../components/TidalAlbums";
+import { createTidalReads, createTidalEntitlementRead } from "./tidal-reads";
+import type {
+  TidalLibrary,
+  TidalPage,
+  TidalRequest,
+  TidalStatus,
+  TidalEntitlementsResult,
+} from "../components/TidalAlbums";
 import type { RecognitionReply } from "../library/track-recognition";
 import type { RadioTrack } from "../radio/now-playing";
 import { webEnabled } from "../web/runtime";
@@ -101,27 +107,37 @@ async function nativeCall<T>(command: string, args: Record<string, unknown> = {}
     throw new Error(typeof error === "string" ? t(error) : t("Opération native impossible."));
   }
 }
-let tidalTestId = 0;
-type TidalOwner = { source: SourceId; session: string };
-function authorizeTidal(clientId: string, account?: TidalOwner) {
-  const requestId = ++tidalTestId;
+let authorizationId = 0;
+type StreamingOwner = { source: SourceId; session: string };
+
+function browserAuthorization(
+  start: (requestId: number, result: Channel<string | null>) => Promise<void>,
+  cancelCommand: string,
+) {
+  const requestId = ++authorizationId;
   const finished = new Promise<void>((resolve, reject) => {
     const result = new Channel<string | null>((failure) => {
       if (failure === null) resolve();
       else reject(new Error(t(failure)));
     });
-    void (
-      account
-        ? nativeCall("tidal_connect_start", { request: { requestId, clientId, account }, result })
-        : nativeCall("tidal_test_start", { requestId, clientId, result })
-    ).catch(reject);
+    void start(requestId, result).catch(reject);
   });
   return {
     finished,
     cancel: () => {
-      void nativeCall("tidal_test_cancel", { requestId }).catch(() => {});
+      void nativeCall(cancelCommand, { requestId }).catch(() => {});
     },
   };
+}
+
+function authorizeTidal(clientId: string, account?: StreamingOwner) {
+  return browserAuthorization(
+    (requestId, result) =>
+      account
+        ? nativeCall("tidal_connect_start", { request: { requestId, clientId, account }, result })
+        : nativeCall("tidal_test_start", { requestId, clientId, result }),
+    "tidal_test_cancel",
+  );
 }
 
 /** Start the legacy one-shot profile test without retaining tokens. */
@@ -139,35 +155,83 @@ function retireTidalOwner(source: SourceId, session?: string) {
   }
 }
 
+// The public developer application ID is machine-local. OAuth tokens never cross this bridge.
+const tidalClientIdKey = "phemios.tidal-client-id";
+function rememberTidalClientId(value: string) {
+  try {
+    localStorage.setItem(tidalClientIdKey, value);
+  } catch {
+    // A browser storage failure cannot undo an authorized native session.
+  }
+}
+function rememberedTidalClientId() {
+  try {
+    const value = localStorage.getItem(tidalClientIdKey);
+    return value && /^[A-Za-z0-9._~-]{1,128}$/.test(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Retain the exact native account through OAuth, pagination and Keychain deletion. */
-export function tidalCollection(source: SourceId, session: string, status: boolean): TidalLibrary {
+export function tidalCollection(
+  source: SourceId,
+  session: string,
+  status?: 1 | 2,
+  entitlements = false,
+): TidalLibrary {
   retireTidalOwner(source, session);
   const existing = tidalOwners.get(source);
-  if (existing) return existing.library;
+  if (existing && Boolean(existing.library.entitlements) === entitlements) return existing.library;
+  existing?.clear();
   const account = { source, session };
   const reads = createTidalReads((query: TidalRequest, cursor?: string) =>
     query.kind === "albums"
       ? nativeCall<TidalPage | null>("tidal_albums", { account, cursor })
       : nativeCall<TidalPage | null>("tidal_catalogue", { request: { account, query, cursor } }),
   );
+  const rights = entitlements
+    ? createTidalEntitlementRead(() =>
+        nativeCall<TidalEntitlementsResult | null>("tidal_entitlements", { account }),
+      )
+    : undefined;
+  const clear = () => {
+    reads.clear();
+    rights?.clear();
+  };
   const library: TidalLibrary = {
     connect: (clientId) => {
       const actions = authorizeTidal(clientId, account);
       return {
         ...actions,
-        finished: actions.finished.then(() => reads.clear()),
+        finished: actions.finished.then(() => {
+          rememberTidalClientId(clientId);
+          clear();
+        }),
       };
     },
     albums: (cursor) => reads.read({ kind: "albums" }, cursor),
     catalogue: reads.read,
     cached: reads.cached,
-    ...(status && { status: () => nativeCall<boolean>("tidal_status", { account }) }),
+    rememberedClientId: rememberedTidalClientId,
+    ...(rights && { entitlements: rights.read }),
+    ...(status && {
+      status: async () => {
+        const current: TidalStatus =
+          status === 2
+            ? await nativeCall<TidalStatus>("tidal_connection_status", { account })
+            : { connected: await nativeCall<boolean>("tidal_status", { account }) };
+        if (current.clientId) rememberTidalClientId(current.clientId);
+        if (!current.connected) clear();
+        return current;
+      },
+    }),
     disconnect: async () => {
       await nativeCall<void>("tidal_disconnect", { account });
-      reads.clear();
+      clear();
     },
   };
-  tidalOwners.set(source, { session, library, clear: reads.clear });
+  tidalOwners.set(source, { session, library, clear });
   return library;
 }
 

@@ -36,7 +36,7 @@ fn collection_authorization_requests_only_collection_and_catalogue_read_scopes()
     let scope = url.query_pairs().find(|(key, _)| key == "scope").unwrap().1;
     assert_eq!(
         scope,
-        "user.read collection.read search.read recommendations.read"
+        "user.read collection.read search.read recommendations.read entitlements.read"
     );
 }
 
@@ -81,29 +81,52 @@ fn cancellation_releases_the_listener_without_waiting_for_a_browser() {
 
 #[test]
 fn token_exchange_posts_only_the_documented_fields_and_accepts_real_profile_grants() {
-    let login = Login::new("fictional".into()).unwrap();
-    for (status, body, accepted) in [
+    let mut login = Login::new("fictional".into()).unwrap();
+    for (status, body, scopes, expected) in [
         (
             "200 OK",
             r#"{"token_type":"Bearer","access_token":"fictional.token","expires_in":86400,"scope":"user.read"}"#,
-            true,
+            SCOPE,
+            Ok(()),
         ),
         (
             "200 OK",
             r#"{"token_type":"Bearer","access_token":"fictional.token","expires_in":86400,"scope":"playback"}"#,
-            false,
+            SCOPE,
+            Err("profil"),
         ),
         (
             "200 OK",
             r#"{"refresh_token":"sensitive-raw-provider-text"}"#,
-            false,
+            SCOPE,
+            Err("Réponse de connexion TIDAL invalide."),
         ),
         (
             "400 Bad Request",
             r#"{"error":"sensitive-raw-provider-text"}"#,
-            false,
+            SCOPE,
+            Err("TIDAL a refusé l’échange d’autorisation."),
+        ),
+        (
+            "200 OK",
+            r#"{"token_type":"Bearer","access_token":"fictional.token","expires_in":3600,"scope":"user.read collection.read search.read"}"#,
+            collection::SCOPES,
+            Err("recommendations.read"),
+        ),
+        (
+            "200 OK",
+            r#"{"token_type":"Bearer","access_token":"fictional.token","expires_in":3600,"scope":"recommendations.read collection.read user.read"}"#,
+            collection::SCOPES,
+            Err("search.read"),
+        ),
+        (
+            "200 OK",
+            r#"{"token_type":"Bearer","access_token":"fictional.token","expires_in":3600}"#,
+            collection::SCOPES,
+            Ok(()),
         ),
     ] {
+        login.scope = scopes;
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
         let peer = std::thread::spawn(move || {
@@ -136,9 +159,13 @@ fn token_exchange_posts_only_the_documented_fields_and_accepts_real_profile_gran
             request_body
         });
         let result = login.exchange(&token_agent(), &format!("http://{addr}/token"), "one+time");
-        assert_eq!(result.is_ok(), accepted);
-        if let Err(message) = result {
-            assert!(!message.contains("sensitive-raw-provider-text"));
+        match expected {
+            Ok(()) => result.unwrap(),
+            Err(expected_detail) => {
+                let message = result.unwrap_err();
+                assert!(message.contains(expected_detail), "{message}");
+                assert!(!message.contains("sensitive-raw-provider-text"));
+            }
         }
         let request_body = peer.join().unwrap();
         let fields: std::collections::BTreeMap<_, _> =
@@ -149,5 +176,27 @@ fn token_exchange_posts_only_the_documented_fields_and_accepts_real_profile_gran
         assert_eq!(fields["redirect_uri"], REDIRECT);
         assert_eq!(fields["code_verifier"], login.verifier);
         assert_eq!(fields["code"], "one+time");
+    }
+}
+
+#[test]
+fn client_id_config_accepts_only_the_public_assignment_and_never_shell_input() {
+    assert_eq!(
+        client_id_from_config("# User file\n PHEMIOS_TIDAL_CLIENT_ID=fixture.12\n"),
+        Some("fixture.12"),
+    );
+    assert_eq!(
+        client_id_from_config("export PHEMIOS_TIDAL_CLIENT_ID='fixture-12'\r\n"),
+        Some("fixture-12"),
+    );
+    for invalid in [
+        "PHEMIOS_TIDAL_CLIENT_ID=CLIENT_ID",
+        "PHEMIOS_TIDAL_CLIENT_ID=$(echo fixture)",
+        "PHEMIOS_TIDAL_CLIENT_ID=fixture\nTIDAL_CLIENT_SECRET=fixture",
+        "PHEMIOS_TIDAL_CLIENT_ID=fixture\nPHEMIOS_TIDAL_CLIENT_ID=another",
+        "PHEMIOS_TIDAL_CLIENT_ID='fixture\"",
+        "TIDAL_CLIENT_SECRET=fixture",
+    ] {
+        assert_eq!(client_id_from_config(invalid), None, "{invalid}");
     }
 }

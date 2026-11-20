@@ -11,6 +11,7 @@ export function TidalConnection(props: {
   clientId: string;
   verified: boolean;
   persistent?: boolean | undefined;
+  rightsConsent?: boolean | undefined;
   test: TidalTest;
   onClientId: (value: string) => void;
   onVerified: (verified: boolean) => void;
@@ -52,9 +53,11 @@ export function TidalConnection(props: {
     <>
       <p id={props.descriptionId}>
         {t(
-          props.persistent
-            ? "TIDAL s’ouvrira dans votre navigateur pour autoriser l’accès à votre collection."
-            : "TIDAL s’ouvrira dans votre navigateur pour autoriser la lecture de votre profil.",
+          props.rightsConsent
+            ? "Autorisez Phémios à consulter les droits de votre compte sur le site de TIDAL."
+            : props.persistent
+              ? "TIDAL s’ouvrira dans votre navigateur pour autoriser l’accès à votre collection."
+              : "TIDAL s’ouvrira dans votre navigateur pour autoriser la lecture de votre profil.",
         )}
       </p>
       <form
@@ -100,7 +103,9 @@ export function TidalConnection(props: {
               busy()
                 ? "Terminez l’autorisation TIDAL dans votre navigateur."
                 : props.persistent
-                  ? "Compte TIDAL connecté."
+                  ? props.rightsConsent
+                    ? "Autorisation TIDAL terminée."
+                    : "Compte TIDAL connecté."
                   : "Connexion TIDAL vérifiée.",
             )}
           </p>
@@ -110,7 +115,13 @@ export function TidalConnection(props: {
             {t(busy() ? "Annuler" : "Fermer")}
           </ActionButton>
           <ActionButton type="submit" class="primary" disabled={busy()} busy={busy()}>
-            {t(props.persistent ? "Se connecter" : "Tester la connexion")}
+            {t(
+              props.rightsConsent
+                ? "Continuer sur TIDAL"
+                : props.persistent
+                  ? "Se connecter"
+                  : "Tester la connexion",
+            )}
           </ActionButton>
         </div>
       </form>

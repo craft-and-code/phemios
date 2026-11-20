@@ -8,9 +8,13 @@ use serde_json::Value;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const COLLECTION_SCOPES: &str = "user.read collection.read";
-pub(super) const SCOPES: &str = "user.read collection.read search.read recommendations.read";
+pub(super) const CATALOGUE_SCOPES: &str =
+    "user.read collection.read search.read recommendations.read";
+pub(super) const SCOPES: &str =
+    "user.read collection.read search.read recommendations.read entitlements.read";
 const INVALID: &str = "Session TIDAL enregistrée illisible.";
-const RECONNECT: &str = "La session TIDAL a expiré. Reconnectez votre compte.";
+/// Terminal OAuth refusal requiring a new user grant.
+pub const RECONNECT: &str = "La session TIDAL a expiré. Reconnectez votre compte.";
 
 fn now() -> Result<u64, String> {
     SystemTime::now()
@@ -35,6 +39,8 @@ pub struct CollectionSession {
     expires_at: u64,
     #[serde(default)]
     catalogue: bool,
+    #[serde(default)]
+    entitlements: bool,
 }
 
 impl CollectionSession {
@@ -60,6 +66,7 @@ impl CollectionSession {
             refresh_token: refresh.into(),
             expires_at: now()?.checked_add(seconds).ok_or(INVALID)?,
             catalogue: false,
+            entitlements: false,
         })
     }
 
@@ -102,27 +109,23 @@ impl CollectionSession {
                 ("client_id", self.client_id.as_str()),
             ],
             if self.catalogue {
-                SCOPES
+                CATALOGUE_SCOPES
             } else {
                 COLLECTION_SCOPES
             },
-        )
-        .map_err(|message| {
-            if message == "TIDAL a refusé l’échange d’autorisation." {
-                RECONNECT.into()
-            } else {
-                message
-            }
-        })?;
+            |_| RECONNECT.into(),
+        )?;
         let mut next =
             Self::from_grant(self.client_id.clone(), &response, Some(&self.refresh_token))?;
         next.catalogue = self.catalogue;
+        next.entitlements = self.entitlements && includes_entitlements(&response);
         *self = next;
         Ok(())
     }
 
-    pub(super) fn enable_catalogue(mut self) -> Self {
+    pub(super) fn enable_catalogue(mut self, response: &Value) -> Self {
         self.catalogue = true;
+        self.entitlements = includes_entitlements(response);
         self
     }
 
@@ -130,9 +133,40 @@ impl CollectionSession {
         self.catalogue
     }
 
+    pub(super) fn has_entitlements(&self) -> bool {
+        self.entitlements
+    }
+
+    pub(super) fn authenticated_get(
+        &self,
+        agent: &ureq::Agent,
+        url: &str,
+    ) -> Result<ureq::http::Response<ureq::Body>, ureq::Error> {
+        agent
+            .get(url)
+            .header("Accept", "application/vnd.api+json")
+            .header("Authorization", &format!("Bearer {}", self.access_token()))
+            .call()
+    }
+
+    /// Public application identifier from the approved OAuth grant.
+    pub fn client_id(&self) -> &str {
+        &self.client_id
+    }
+
     pub(super) fn access_token(&self) -> &str {
         &self.access_token
     }
+}
+
+// RFC 6749: omitting scope means that the requested scope (or the grant on refresh) is unchanged.
+fn includes_entitlements(response: &Value) -> bool {
+    response.get("scope").is_none_or(|scope| {
+        scope.as_str().is_some_and(|s| {
+            s.split_ascii_whitespace()
+                .any(|name| name == "entitlements.read")
+        })
+    })
 }
 
 #[cfg(test)]

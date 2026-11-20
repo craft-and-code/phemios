@@ -4,6 +4,7 @@ import { referenceSource } from "../library/sources";
 import { collectionSearchInput, validSearchInput } from "../library/search-input";
 import { isCollectionMenuId, validCollectionId, type CollectionMenuId } from "./collection-menu";
 import { t } from "../i18n";
+import { isTidalAlbumId } from "../library/tidal-embed";
 import { podcastUrl } from "../podcasts/feed";
 export type Section =
   | "search"
@@ -61,6 +62,7 @@ export type Route =
       query?: string;
       searchSource?: "local" | "server";
       podcastShow?: string;
+      tidalAlbum?: string;
       dspAlbum?: string;
       doctorReport?: DoctorReport;
       relationReference?: string;
@@ -135,6 +137,13 @@ export function parseRoute(hash: string): Route {
     const reference = params.get("ref");
     return params.size === 1 && reference && isRelationReference(reference)
       ? { kind: "section", section: "relations", relationReference: reference }
+      : { kind: "not-found" };
+  }
+  if (path.startsWith("streaming?")) {
+    const params = new URLSearchParams(path.slice(10));
+    const album = params.get("album");
+    return params.size === 1 && album && isTidalAlbumId(album)
+      ? { kind: "section", section: "streaming", tidalAlbum: album }
       : { kind: "not-found" };
   }
   if (path.startsWith("podcasts?")) {

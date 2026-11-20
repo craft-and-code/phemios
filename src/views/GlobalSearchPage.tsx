@@ -533,6 +533,7 @@ export function GlobalSearchPage(props: {
                 request={{ kind: "search", query: text }}
                 service={service}
                 revision={tidalRevision()}
+                onNavigate={props.onNavigate}
               />
             )}
           </Show>

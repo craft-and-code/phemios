@@ -52,7 +52,11 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             #[cfg(target_os = "macos")]
             "tidal_catalogue_v1",
             #[cfg(target_os = "macos")]
+            "tidal_entitlements_v1",
+            #[cfg(target_os = "macos")]
             "tidal_status_v1",
+            #[cfg(target_os = "macos")]
+            "tidal_status_v2",
             "radio_headlines",
             "radio_headlines_search",
             "global_search_v1",

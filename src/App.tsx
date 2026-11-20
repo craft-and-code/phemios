@@ -1104,12 +1104,20 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                                       runtime()?.capabilities?.includes("tidal_oauth_test_v1") ===
                                       true
                                     }
+                                    tidalEntitlementsAvailable={
+                                      runtime()?.capabilities?.includes("tidal_entitlements_v1") ===
+                                      true
+                                    }
                                     tidalCollectionAvailable={
                                       runtime()?.capabilities?.includes("tidal_collection_v1") ===
                                       true
                                     }
                                     tidalStatusAvailable={
-                                      runtime()?.capabilities?.includes("tidal_status_v1") === true
+                                      runtime()?.capabilities?.includes("tidal_status_v2")
+                                        ? 2
+                                        : runtime()?.capabilities?.includes("tidal_status_v1")
+                                          ? 1
+                                          : undefined
                                     }
                                     tidalCatalogueAvailable={
                                       runtime()?.capabilities?.includes("tidal_catalogue_v1") ===
@@ -1125,6 +1133,9 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                                     dspAlbum={route.kind === "section" ? route.dspAlbum : undefined}
                                     doctorReport={
                                       route.kind === "section" ? route.doctorReport : undefined
+                                    }
+                                    tidalAlbum={
+                                      route.kind === "section" ? route.tidalAlbum : undefined
                                     }
                                     podcastShow={
                                       route.kind === "section" ? route.podcastShow : undefined

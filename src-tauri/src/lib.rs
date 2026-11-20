@@ -43,6 +43,8 @@ mod server_profile;
 mod sessions;
 mod share_card;
 mod snapshots;
+#[cfg(target_os = "macos")]
+mod streaming_account;
 mod support;
 mod themes;
 mod tidal;
@@ -164,9 +166,13 @@ pub fn run() -> Result<(), tauri::Error> {
             #[cfg(target_os = "macos")]
             tidal::library::tidal_catalogue,
             #[cfg(target_os = "macos")]
+            tidal::library::tidal_entitlements,
+            #[cfg(target_os = "macos")]
             tidal::library::tidal_disconnect,
             #[cfg(target_os = "macos")]
             tidal::library::tidal_status,
+            #[cfg(target_os = "macos")]
+            tidal::library::tidal_connection_status,
             alarms::alarm_job,
             calendar::calendar_sources,
             calendar::calendar_feed,

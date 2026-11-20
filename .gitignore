@@ -35,3 +35,4 @@ web-public/geography/
 .env
 .env.*
 !.env.example
+tidal.env

@@ -1,5 +1,7 @@
 import { For, Show, batch, createSignal, createUniqueId, onCleanup, onMount } from "solid-js";
 import { Portal } from "solid-js/web";
+import { TidalEntitlements } from "../components/TidalEntitlements";
+import { TidalAlbumPlayer } from "../components/TidalAlbumPlayer";
 import { StickyHeader } from "../components/StickyHeader";
 import { ActionButton } from "../components/ActionButton";
 import { t } from "../i18n";
@@ -42,56 +44,80 @@ export function StreamingPage(props: {
   tidalLibrary?: TidalLibrary | undefined;
   tidalUnavailable?: string | undefined;
   tidalCatalogue?: boolean | undefined;
+  tidalAlbum?: string | undefined;
+  onNavigate?: ((hash: string) => void) | undefined;
+  audioActive?: boolean | undefined;
 }) {
-  const knownConnection = Boolean(props.tidalLibrary?.cached?.(savedTidalAlbums));
-  const [selected, setSelected] = createSignal<Service["id"] | undefined>(
-    knownConnection ? "tidal" : undefined,
-  );
+  const [selected, setSelected] = createSignal<Service["id"]>();
   const [dialog, setDialog] = createSignal<Service>();
+  const [resumeRightsCheck, setResumeRightsCheck] = createSignal<() => void>();
   const [section, setSection] = createSignal(savedTidalAlbums);
   const [openedSections, setOpenedSections] = createSignal<TidalRequest[]>([savedTidalAlbums]);
   const contentId = createUniqueId();
   const [tidalVerified, setTidalVerified] = createSignal(false);
-  const [tidalClientId, setTidalClientId] = createSignal("");
-  const [tidalConnected, setTidalConnected] = createSignal(knownConnection);
+  const [tidalClientId, setTidalClientId] = createSignal(
+    props.tidalLibrary?.rememberedClientId?.() ?? "",
+  );
+  let editedClientId = false;
+  const [tidalConnected, setTidalConnected] = createSignal(false);
   const [tidalRevision, setTidalRevision] = createSignal(1);
-  const [checkingLegacy, setCheckingLegacy] = createSignal(
-    Boolean(props.tidalLibrary && !props.tidalLibrary.status && !knownConnection),
+  const [checkingAlbums, setCheckingAlbums] = createSignal(
+    Boolean(props.tidalLibrary && !props.tidalLibrary.status),
   );
   const [disconnecting, setDisconnecting] = createSignal(false);
   const [error, setError] = createSignal<string>();
   let tidalConnectButton: HTMLButtonElement | undefined;
+  let tidalDisconnectButton: HTMLButtonElement | undefined;
   let alive = true;
   onCleanup(() => (alive = false));
-  onMount(async () => {
+  let checkingStatus = false;
+  onMount(() => void checkStatus());
+  async function checkStatus() {
     const status = props.tidalLibrary?.status;
-    if (!status) return;
+    if (!status || checkingStatus) return;
+    checkingStatus = true;
     const revision = tidalRevision();
     try {
       const current = await status();
-      if (alive && revision === tidalRevision() && !disconnecting()) connected(current);
+      if (alive && revision === tidalRevision() && !disconnecting()) {
+        batch(() => {
+          const clientId = current.clientId;
+          if (clientId && !editedClientId) setTidalClientId(clientId);
+          if (current.connected) {
+            if (!tidalConnected()) setCheckingAlbums(true);
+          } else connected(false);
+          if (current.reconnect)
+            setError(t("La session TIDAL a expiré. Reconnectez votre compte."));
+        });
+      }
     } catch (cause) {
       if (alive && revision === tidalRevision() && !disconnecting())
         setError(
           cause instanceof Error ? cause.message : t("Impossible de vérifier la connexion TIDAL."),
         );
+    } finally {
+      checkingStatus = false;
     }
-  });
+  }
 
   function openSection(request: TidalRequest) {
     if (!openedSections().includes(request)) setOpenedSections([...openedSections(), request]);
     setSection(request);
+    if (props.tidalAlbum) props.onNavigate?.("#/streaming");
   }
   function connected(value: boolean) {
-    setCheckingLegacy(false);
-    setTidalConnected(value);
-    if (value) setSelected("tidal");
-    else {
-      setSelected(undefined);
-      setTidalVerified(false);
-      setSection(savedTidalAlbums);
-      setOpenedSections([savedTidalAlbums]);
-    }
+    batch(() => {
+      setTidalConnected(value);
+      setCheckingAlbums(false);
+      if (value) setSelected("tidal");
+      else {
+        setSelected(undefined);
+        setTidalVerified(false);
+        setSection(savedTidalAlbums);
+        setOpenedSections([savedTidalAlbums]);
+        if (props.tidalAlbum) props.onNavigate?.("#/streaming");
+      }
+    });
   }
 
   async function disconnect(button: HTMLButtonElement) {
@@ -105,16 +131,30 @@ export function StreamingPage(props: {
           connected(false);
           setTidalRevision((revision) => revision + 1);
         });
-        if (document.activeElement === document.body || document.activeElement === button)
-          tidalConnectButton?.focus({ preventScroll: true });
       }
     } catch (cause) {
       if (alive)
         setError(cause instanceof Error ? cause.message : t("La déconnexion TIDAL a échoué."));
     } finally {
-      if (alive) setDisconnecting(false);
+      if (alive) {
+        setDisconnecting(false);
+        if (document.activeElement === document.body || document.activeElement === button) {
+          const action = tidalConnected() ? button : tidalConnectButton;
+          action?.focus({ preventScroll: true });
+        }
+      }
     }
   }
+
+  function closeDialog() {
+    const retry = resumeRightsCheck();
+    const focusDisconnect = !retry && dialog()?.id === "tidal" && tidalConnected();
+    setDialog(undefined);
+    setResumeRightsCheck(undefined);
+    if (retry && tidalVerified()) retry();
+    if (focusDisconnect) tidalDisconnectButton?.focus({ preventScroll: true });
+  }
+
   function verified(value: boolean) {
     setTidalVerified(value);
     if (value && props.tidalLibrary) {
@@ -157,7 +197,10 @@ export function StreamingPage(props: {
                       class="streaming-select-service"
                       aria-pressed={active()}
                       aria-controls={contentId}
-                      onClick={() => setSelected(service.id)}
+                      onClick={() => {
+                        setSelected(service.id);
+                        if (props.tidalAlbum) props.onNavigate?.("#/streaming");
+                      }}
                     >
                       {brand()}
                     </button>
@@ -182,23 +225,42 @@ export function StreamingPage(props: {
                       if (service.id === "tidal") tidalConnectButton = button;
                     }}
                     disabled={
-                      service.id === "tidal" && (Boolean(props.tidalUnavailable) || disconnecting())
+                      service.id === "tidal"
+                        ? tidalConnected() || Boolean(props.tidalUnavailable) || disconnecting()
+                        : false
                     }
                     onClick={() => setDialog(service)}
                   >
-                    {selectable() ? t("Reconnecter TIDAL") : t("Connexion à {0}", service.name)}
+                    {service.id === "tidal" ? t("Connexion") : t("Connexion à {0}", service.name)}
                   </ActionButton>
                   <Show when={service.id === "tidal"}>
                     <ActionButton
                       type="button"
-                      disabled={!tidalConnected() || disconnecting()}
+                      ref={(button) => {
+                        tidalDisconnectButton = button;
+                      }}
+                      disabled={!props.tidalLibrary || !tidalConnected() || disconnecting()}
                       busy={disconnecting()}
                       onClick={(event) => void disconnect(event.currentTarget)}
                     >
-                      {t("Déconnecter TIDAL")}
+                      {t("Déconnexion")}
                     </ActionButton>
                   </Show>
                 </div>
+                <Show when={selectable() && props.tidalLibrary?.entitlements} keyed>
+                  {(read) => (
+                    <TidalEntitlements
+                      read={read}
+                      disabled={disconnecting()}
+                      onSessionMissing={() => void checkStatus()}
+                      onConsent={(retry) => {
+                        setResumeRightsCheck(() => retry);
+                        setTidalVerified(false);
+                        setDialog(service);
+                      }}
+                    />
+                  )}
+                </Show>
                 <Show when={service.id === "tidal" && error()}>
                   {(message) => (
                     <p class="feedback-error" role="alert">
@@ -224,7 +286,7 @@ export function StreamingPage(props: {
                   {(tab) => (
                     <button
                       type="button"
-                      aria-pressed={tab.request === section()}
+                      aria-pressed={!props.tidalAlbum && tab.request === section()}
                       onClick={() => openSection(tab.request)}
                     >
                       {t(tab.label)}
@@ -233,17 +295,32 @@ export function StreamingPage(props: {
                 </For>
               </div>
             </Show>
-            <Show when={tidalConnected() || checkingLegacy()}>
+            <Show when={tidalConnected() && props.tidalAlbum} keyed>
+              {(id) => (
+                <TidalAlbumPlayer
+                  id={id}
+                  audioActive={props.audioActive}
+                  onBack={() => props.onNavigate?.("#/streaming")}
+                />
+              )}
+            </Show>
+            <Show when={tidalConnected() || checkingAlbums()}>
               <Show when={tidalRevision()} keyed>
                 {(_revision) => (
                   <For each={openedSections()}>
                     {(request) => (
-                      <div hidden={request !== section()}>
+                      <div
+                        hidden={
+                          Boolean(props.tidalAlbum && tidalConnected()) || request !== section()
+                        }
+                      >
                         <TidalAlbums
                           service={service}
                           request={request}
+                          onNavigate={props.onNavigate}
+                          onReadError={() => void checkStatus()}
                           onConnected={(value) => {
-                            if (!value || checkingLegacy()) connected(value);
+                            if (!value || checkingAlbums()) connected(value);
                           }}
                         />
                       </div>
@@ -264,15 +341,17 @@ export function StreamingPage(props: {
                 ? (props.tidalLibrary?.connect ?? props.testTidal)
                 : undefined
             }
+            rightsConsent={Boolean(resumeRightsCheck())}
             persistent={service().id === "tidal" && Boolean(props.tidalLibrary)}
             clientId={tidalClientId()}
             verified={tidalVerified()}
             onClientId={(value) => {
+              editedClientId = true;
               setTidalClientId(value);
               setTidalVerified(false);
             }}
             onVerified={verified}
-            onClose={() => setDialog(undefined)}
+            onClose={closeDialog}
           />
         )}
       </Show>
@@ -281,6 +360,7 @@ export function StreamingPage(props: {
 }
 function StreamingDialog(props: {
   service: Service;
+  rightsConsent: boolean;
   testTidal?: TidalTest | undefined;
   clientId: string;
   verified: boolean;
@@ -304,7 +384,11 @@ function StreamingDialog(props: {
         aria-describedby={`${heading}-availability`}
         onClose={props.onClose}
       >
-        <h2 id={heading}>{t("Connexion à {0}", props.service.name)}</h2>
+        <h2 id={heading}>
+          {props.rightsConsent
+            ? t("Autoriser la vérification des droits")
+            : t("Connexion à {0}", props.service.name)}
+        </h2>
         <Show
           when={props.testTidal}
           fallback={
@@ -336,6 +420,7 @@ function StreamingDialog(props: {
               descriptionId={heading + "-availability"}
               clientId={props.clientId}
               verified={props.verified}
+              rightsConsent={props.rightsConsent}
               persistent={props.persistent}
               test={test()}
               onClientId={props.onClientId}

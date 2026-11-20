@@ -1,92 +1,112 @@
 //! Aède account admission and the macOS Keychain boundary for a private TIDAL collection.
 use crate::aede::{Aede, blocking, bridge};
+use crate::streaming_account::{Account, Owner};
 use phemios_core::{
-    network::Client,
-    tidal_auth::{AlbumPage, CatalogueQuery, CollectionSession, keychain_account},
+    federation::Source,
+    tidal_auth::{
+        AlbumPage, CatalogueQuery, CollectionSession, Entitlements, RECONNECT,
+        client_id_from_config, configured_client_id,
+    },
 };
 use security_framework::passwords::{
     delete_generic_password, get_generic_password, set_generic_password,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicU64, Ordering},
 };
 use tauri::{State, Window, ipc::Channel};
 
+const UNAVAILABLE: &str = "TIDAL est indisponible pour ce compte Phémios.";
 const SERVICE: &str = "fr.craftandcode.phemios.streaming.tidal";
 const ITEM_NOT_FOUND: i32 = -25300; // errSecItemNotFound
 const BUSY: &str = "La connexion TIDAL est occupée. Réessayez.";
 const KEYCHAIN_READ: &str = "Impossible de lire la session TIDAL dans le Trousseau macOS.";
 const KEYCHAIN_WRITE: &str = "Impossible d’enregistrer la session TIDAL dans le Trousseau macOS.";
 const KEYCHAIN_DELETE: &str = "Impossible de supprimer la session TIDAL du Trousseau macOS.";
-const RECONNECT: &str = "La session TIDAL a expiré. Reconnectez votre compte.";
 
 #[derive(Default)]
 pub(crate) struct Credentials(Arc<StoreGate>);
 
 #[derive(Default)]
 struct StoreGate {
-    operation: Mutex<()>,
+    operation: Mutex<[Option<Remembered>; 2]>,
     revision: AtomicU64,
 }
 
-#[derive(Deserialize)]
-pub(crate) struct Account {
-    source: String,
-    session: String,
-}
-
-struct Owner {
-    client: Client,
-    session: Arc<Mutex<Option<Client>>>,
-    generation: Arc<AtomicU64>,
+// One slot per engine source. A new native login must read its own Keychain entry.
+struct Remembered {
     ticket: String,
     key: String,
+    grant: Option<CollectionSession>,
+    reconnect: bool,
+    pending_save: bool,
+}
+
+impl Remembered {
+    fn read<'a>(
+        slot: &'a mut Option<Self>,
+        ticket: &str,
+        key: &str,
+        load: impl FnOnce() -> Result<Self, String>,
+    ) -> Result<&'a mut Self, String> {
+        if slot
+            .as_ref()
+            .is_none_or(|entry| entry.ticket != ticket || entry.key != key)
+        {
+            *slot = None;
+            *slot = Some(load()?);
+        }
+        slot.as_mut().ok_or_else(|| KEYCHAIN_READ.into())
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ConnectionStatus {
+    connected: bool,
+    client_id: Option<String>,
+    reconnect: bool,
+}
+
+fn local_client_id() -> Option<String> {
+    let path =
+        std::path::PathBuf::from(std::env::var_os("HOME")?).join(".config/phemios/tidal.env");
+    let metadata = std::fs::metadata(&path).ok()?;
+    if !metadata.is_file() || metadata.len() > 4096 {
+        return None;
+    }
+    let contents = std::fs::read_to_string(path).ok()?;
+    client_id_from_config(&contents).map(str::to_owned)
 }
 
 impl Owner {
-    fn capture(state: &Aede, account: Account) -> Result<Self, String> {
-        let source = crate::aede::source(Some(&account.source))?;
-        let held = state.owner(source);
-        let client = crate::aede::client(held)?;
-        if !matches!(
-            client.account()["account"]["role"].as_str(),
-            Some("user" | "admin")
-        ) {
-            return Err("TIDAL est indisponible pour ce compte Phémios.".into());
-        }
-        let key = keychain_account(source, &client)?;
-        let owner = Self {
-            client,
-            session: held.session.clone(),
-            generation: held.generation.clone(),
-            ticket: account.session,
-            key,
-        };
-        owner.current(|| Ok(()))?;
-        Ok(owner)
+    fn slot<'a>(&self, slots: &'a mut [Option<Remembered>; 2]) -> &'a mut Option<Remembered> {
+        &mut slots[match self.source {
+            Source::Local => 0,
+            Source::Server => 1,
+        }]
     }
 
-    fn current<T>(&self, work: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
-        crate::sessions::with_current(
-            &self.session,
-            &self.generation,
-            &self.ticket,
-            &self.client,
-            work,
-        )
+    fn remember(&self, grant: Option<CollectionSession>) -> Remembered {
+        Remembered {
+            ticket: self.ticket.clone(),
+            key: self.key.clone(),
+            grant,
+            reconnect: false,
+            pending_save: false,
+        }
     }
 
-    fn admit(&self) -> Result<(), String> {
-        if self
-            .client
-            .external_parental_status_admitted(|| self.current(|| Ok(())))?
-            .is_some_and(|status| status["policy"]["enabled"] == true)
-        {
-            return Err("TIDAL est indisponible pour ce compte Phémios.".into());
-        }
-        self.current(|| Ok(()))
+    fn retained<'a>(
+        &self,
+        slots: &'a mut [Option<Remembered>; 2],
+    ) -> Result<&'a mut Remembered, String> {
+        self.current(|| Ok(()))?;
+        Remembered::read(self.slot(slots), &self.ticket, &self.key, || {
+            self.load().map(|grant| self.remember(grant))
+        })
     }
 
     fn load(&self) -> Result<Option<CollectionSession>, String> {
@@ -113,13 +133,24 @@ impl Owner {
         }
     }
 
-    fn refresh(&self, credentials: &mut CollectionSession, force: bool) -> Result<bool, String> {
+    fn refresh(
+        &self,
+        credentials: &mut CollectionSession,
+        pending_save: &mut bool,
+        force: bool,
+    ) -> Result<bool, String> {
         self.current(|| Ok(()))?;
+        if *pending_save {
+            self.save(credentials)?;
+            *pending_save = false;
+        }
         // A returned refresh token may already replace its predecessor at TIDAL.
         // Commit it to the captured slot while holding the credential gate.
         let refreshed = credentials.refresh(force)?;
         if refreshed {
+            *pending_save = true;
             self.save(credentials)?;
+            *pending_save = false;
         }
         self.current(|| Ok(refreshed))
     }
@@ -145,7 +176,7 @@ pub(crate) fn tidal_connect_start(
 ) -> Result<(), String> {
     bridge(version)?;
     super::check_window(&window)?;
-    let owner = Owner::capture(&aede, request.account)?;
+    let owner = Owner::capture(&aede, request.account, UNAVAILABLE)?;
     let gate = credentials.0.clone();
     let revision = gate.revision.load(Ordering::Acquire);
     super::launch(
@@ -157,12 +188,14 @@ pub(crate) fn tidal_connect_start(
             owner.admit()?;
             let retired = || cancelled() || owner.current(|| Ok(())).is_err();
             let session = test.run_collection(retired)?;
-            let _gate = gate.operation.lock().map_err(|_| BUSY)?;
+            let mut slots = gate.operation.lock().map_err(|_| BUSY)?;
             owner.admit()?;
             if retired() || gate.revision.load(Ordering::Acquire) != revision {
                 return Err("Test de connexion TIDAL annulé.".into());
             }
-            owner.current(|| owner.save(&session))
+            owner.current(|| owner.save(&session))?;
+            *owner.slot(&mut slots) = Some(owner.remember(Some(session)));
+            Ok(())
         },
     )
 }
@@ -178,9 +211,12 @@ pub(crate) async fn tidal_albums(
 ) -> Result<Option<AlbumPage>, String> {
     bridge(version)?;
     super::check_window(&window)?;
-    let owner = Owner::capture(&aede, account)?;
+    let owner = Owner::capture(&aede, account, UNAVAILABLE)?;
     let gate = credentials.0.clone();
-    read_catalogue(owner, gate, CatalogueQuery::Albums, cursor).await
+    read_with_grant(owner, gate, move |session| {
+        session.albums(cursor.as_deref())
+    })
+    .await
 }
 
 #[derive(Deserialize)]
@@ -200,35 +236,63 @@ pub(crate) async fn tidal_catalogue(
 ) -> Result<Option<AlbumPage>, String> {
     bridge(version)?;
     super::check_window(&window)?;
-    let owner = Owner::capture(&aede, request.account)?;
-    read_catalogue(owner, credentials.0.clone(), request.query, request.cursor).await
+    let owner = Owner::capture(&aede, request.account, UNAVAILABLE)?;
+    read_with_grant(owner, credentials.0.clone(), move |session| {
+        session.catalogue(&request.query, request.cursor.as_deref())
+    })
+    .await
 }
 
-async fn read_catalogue(
+#[tauri::command]
+pub(crate) async fn tidal_entitlements(
+    version: u32,
+    account: Account,
+    window: Window,
+    aede: State<'_, Aede>,
+    credentials: State<'_, Credentials>,
+) -> Result<Option<Entitlements>, String> {
+    bridge(version)?;
+    super::check_window(&window)?;
+    let owner = Owner::capture(&aede, account, UNAVAILABLE)?;
+    read_with_grant(
+        owner,
+        credentials.0.clone(),
+        CollectionSession::entitlements,
+    )
+    .await
+}
+
+// One shared credential gate handles refresh, retries and the exact account for all native reads.
+async fn read_with_grant<T: Send + 'static>(
     owner: Owner,
     gate: Arc<StoreGate>,
-    query: CatalogueQuery,
-    cursor: Option<String>,
-) -> Result<Option<AlbumPage>, String> {
+    read: impl Fn(&CollectionSession) -> Result<Option<T>, String> + Send + 'static,
+) -> Result<Option<T>, String> {
     blocking(move || {
-        let _gate = gate.operation.lock().map_err(|_| BUSY)?;
-        let Some(mut session) = owner.load()? else {
+        let mut slots = gate.operation.lock().map_err(|_| BUSY)?;
+        let retained = owner.retained(&mut slots)?;
+        let Some(session) = retained.grant.as_mut() else {
             return Ok(None);
         };
         owner.admit()?;
-        let refreshed = owner.refresh(&mut session, false)?;
-        let first = session.catalogue(&query, cursor.as_deref())?;
-        let page = if let Some(page) = first {
-            page
-        } else if refreshed {
+        if retained.reconnect {
             return Err(RECONNECT.into());
-        } else {
-            owner.refresh(&mut session, true)?;
-            session
-                .catalogue(&query, cursor.as_deref())?
-                .ok_or(RECONNECT)?
-        };
-        owner.current(|| Ok(Some(page)))
+        }
+        let page = (|| {
+            let refreshed = owner.refresh(session, &mut retained.pending_save, false)?;
+            if let Some(page) = read(session)? {
+                return Ok(page);
+            }
+            if refreshed {
+                return Err(RECONNECT.into());
+            }
+            owner.refresh(session, &mut retained.pending_save, true)?;
+            read(session)?.ok_or_else(|| RECONNECT.into())
+        })();
+        retained.reconnect = page
+            .as_ref()
+            .is_err_and(|error: &String| error == RECONNECT);
+        owner.current(|| page.map(Some))
     })
     .await
 }
@@ -241,17 +305,41 @@ pub(crate) async fn tidal_status(
     aede: State<'_, Aede>,
     credentials: State<'_, Credentials>,
 ) -> Result<bool, String> {
+    tidal_connection_status(version, account, window, aede, credentials)
+        .await
+        .map(|status| status.connected)
+}
+
+#[tauri::command]
+pub(crate) async fn tidal_connection_status(
+    version: u32,
+    account: Account,
+    window: Window,
+    aede: State<'_, Aede>,
+    credentials: State<'_, Credentials>,
+) -> Result<ConnectionStatus, String> {
     bridge(version)?;
     super::check_window(&window)?;
-    let owner = Owner::capture(&aede, account)?;
+    let owner = Owner::capture(&aede, account, UNAVAILABLE)?;
     let gate = credentials.0.clone();
     blocking(move || {
-        let _gate = gate.operation.lock().map_err(|_| BUSY)?;
-        let connected = owner.load()?.is_some();
-        if connected {
+        let mut slots = gate.operation.lock().map_err(|_| BUSY)?;
+        let retained = owner.retained(&mut slots)?;
+        if retained.grant.is_some() {
             owner.admit()?;
         }
-        owner.current(|| Ok(connected))
+        owner.current(|| {
+            Ok(ConnectionStatus {
+                connected: retained.grant.is_some() && !retained.reconnect,
+                client_id: retained
+                    .grant
+                    .as_ref()
+                    .map(|grant| grant.client_id().to_owned())
+                    .or_else(local_client_id)
+                    .or_else(|| configured_client_id().map(str::to_owned)),
+                reconnect: retained.reconnect,
+            })
+        })
     })
     .await
 }
@@ -266,13 +354,18 @@ pub(crate) async fn tidal_disconnect(
 ) -> Result<(), String> {
     bridge(version)?;
     super::check_window(&window)?;
-    let owner = Owner::capture(&aede, account)?;
+    let owner = Owner::capture(&aede, account, UNAVAILABLE)?;
     let gate = credentials.0.clone();
     blocking(move || {
-        let _gate = gate.operation.lock().map_err(|_| BUSY)?;
+        let mut slots = gate.operation.lock().map_err(|_| BUSY)?;
         owner.delete()?;
+        *owner.slot(&mut slots) = Some(owner.remember(None));
         gate.revision.fetch_add(1, Ordering::Release);
         Ok(())
     })
     .await
 }
+
+#[cfg(test)]
+#[path = "library_tests.rs"]
+mod tests;

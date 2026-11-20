@@ -1,4 +1,5 @@
 import { createEffect, createSignal, createUniqueId, For, on, onCleanup, Show } from "solid-js";
+import { tidalAlbumRoute } from "../library/tidal-embed";
 import { t } from "../i18n";
 import { ActionButton } from "./ActionButton";
 import { Icon } from "./Icon";
@@ -36,19 +37,37 @@ const labels = {
   search: { title: "Albums du catalogue TIDAL", empty: "Aucun album trouvé sur TIDAL." },
 } as const;
 
+/** Only an actual entitlement response reports flags. An unavailable diagnostic says nothing about playback. */
+export type TidalEntitlementsResult =
+  | { status: "consentRequired" | "unavailable" }
+  | { status: "reported"; music: boolean; dj: boolean };
+
+export interface TidalStatus {
+  connected: boolean;
+  clientId?: string | null;
+  reconnect?: boolean;
+}
+
 /** A view-scoped service. The desktop adapter binds each action to the exact native account. */
 export interface TidalLibrary {
   connect: TidalTest;
   albums: (cursor?: string) => Promise<TidalPage | null>;
   disconnect: () => Promise<void>;
-  status?: () => Promise<boolean>;
+  status?: () => Promise<TidalStatus>;
+  entitlements?: () => Promise<TidalEntitlementsResult | null>;
+  rememberedClientId?: () => string | undefined;
   catalogue?: (request: TidalRequest, cursor?: string) => Promise<TidalPage | null>;
   cached?: (request: TidalRequest) => TidalPage | null | undefined;
 }
 
-function AlbumCard(props: { album: TidalAlbum; placeholder: string }) {
+function AlbumCard(props: {
+  album: TidalAlbum;
+  placeholder: string;
+  onNavigate?: ((hash: string) => void) | undefined;
+}) {
   const [missing, setMissing] = createSignal(false);
   const title = () => props.album.title ?? t(props.placeholder);
+  const albumRoute = () => props.onNavigate && tidalAlbumRoute(props.album.id);
   return (
     <li class="tidal-album">
       <div class="tidal-album-artwork">
@@ -68,10 +87,29 @@ function AlbumCard(props: { album: TidalAlbum; placeholder: string }) {
           )}
         </Show>
       </div>
-      <Show when={props.album.url} fallback={<strong>{title()}</strong>}>
-        {(url) => (
-          <a class="metadata-link" href={url()} target="_blank" rel="noopener noreferrer">
-            {title()} <Icon name="external" />
+      <Show
+        when={albumRoute()}
+        fallback={
+          <Show when={props.album.url} fallback={<strong>{title()}</strong>}>
+            {(url) => (
+              <a class="metadata-link" href={url()} target="_blank" rel="noopener noreferrer">
+                {title()} <Icon name="external" />
+              </a>
+            )}
+          </Show>
+        }
+      >
+        {(href) => (
+          <a
+            class="metadata-link"
+            href={href()}
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              props.onNavigate?.(href());
+            }}
+          >
+            {title()}
           </a>
         )}
       </Show>
@@ -88,6 +126,8 @@ export function TidalAlbums(props: {
   request?: TidalRequest;
   revision?: number;
   onConnected?: (connected: boolean) => void;
+  onReadError?: () => void;
+  onNavigate?: ((hash: string) => void) | undefined;
 }) {
   const heading = createUniqueId();
   const request = props.request ?? savedTidalAlbums;
@@ -139,7 +179,10 @@ export function TidalAlbums(props: {
         return;
       }
       if (cursor === undefined) {
-        if (page === initial && ready()) return;
+        if (page === initial && ready()) {
+          props.onConnected?.(true);
+          return;
+        }
         initial = page;
         visited.clear();
       }
@@ -167,10 +210,12 @@ export function TidalAlbums(props: {
       setDisconnected(false);
       props.onConnected?.(true);
     } catch (cause) {
-      if (alive && props.revision === revision)
+      if (alive && props.revision === revision) {
         setError(
           cause instanceof Error ? cause.message : t("Impossible de charger les albums TIDAL."),
         );
+        props.onReadError?.();
+      }
     } finally {
       if (alive) {
         setBusy(false);
@@ -221,6 +266,7 @@ export function TidalAlbums(props: {
               {(album) => (
                 <AlbumCard
                   album={album}
+                  onNavigate={collection || search ? props.onNavigate : undefined}
                   placeholder={
                     collection || search ? "Album TIDAL indisponible" : "Contenu TIDAL indisponible"
                   }

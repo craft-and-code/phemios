@@ -16,7 +16,12 @@ export const Services: Story = {
     const header = c.getByText(t("Retrouvez ici les services de musique en ligne."));
     expect(header.closest(".page-heading")).toBeVisible();
     expect(c.queryByRole("heading", { name: t("Streaming"), level: 1 })).toBeNull();
-    expect(c.getByRole("button", { name: t("Déconnecter TIDAL") })).toBeDisabled();
+    expect(c.getByRole("button", { name: t("Déconnexion") })).toBeDisabled();
+    const separator = header.closest(".page-sticky-header")!.getBoundingClientRect().bottom;
+    const firstCard = canvasElement
+      .querySelector(".streaming-services .settings-card")!
+      .getBoundingClientRect().top;
+    expect(firstCard - separator).toBeLessThanOrEqual(22);
     const logoAreas: number[] = [];
     for (const name of ["Qobuz", "TIDAL"]) {
       const image = c.getByRole("img", { name }) as HTMLImageElement;
@@ -33,7 +38,9 @@ export const Services: Story = {
       expect(box.left).toBeGreaterThanOrEqual(card.left);
       expect(box.right).toBeLessThanOrEqual(card.right);
 
-      const trigger = c.getByRole("button", { name: t("Connexion à {0}", name) });
+      const trigger = c.getByRole("button", {
+        name: name === "TIDAL" ? t("Connexion") : t("Connexion à {0}", name),
+      });
       await userEvent.click(trigger);
       const dialog = body.getByRole("dialog") as HTMLDialogElement;
       expect(dialog).toHaveAccessibleName(t("Connexion à {0}", name));
@@ -98,7 +105,7 @@ export const TidalAuthorization: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     const body = within(document.body);
-    const trigger = c.getByRole("button", { name: t("Connexion à {0}", "TIDAL") });
+    const trigger = c.getByRole("button", { name: t("Connexion") });
     await userEvent.click(trigger);
     const dialog = body.getByRole("dialog");
     const modal = within(dialog);
@@ -153,6 +160,7 @@ export const TidalSavedAlbums: Story = {
   render: () => {
     let connected = true;
     let laterAttempts = 0;
+    let disconnectAttempts = 0;
     return (
       <StreamingPage
         tidalLibrary={{
@@ -160,7 +168,7 @@ export const TidalSavedAlbums: Story = {
             connected = true;
             return { finished: Promise.resolve(), cancel: () => {} };
           },
-          status: async () => connected,
+          status: async () => ({ connected }),
           albums: async (cursor) => {
             if (!connected) return null;
             if (cursor && laterAttempts++ === 0) throw new Error("Erreur réseau fictive");
@@ -202,6 +210,10 @@ export const TidalSavedAlbums: Story = {
             };
           },
           disconnect: async () => {
+            if (disconnectAttempts++ === 0) {
+              await new Promise((resolve) => setTimeout(resolve, 100));
+              throw new Error("Déconnexion refusée pour le test");
+            }
             connected = false;
           },
         }}
@@ -234,21 +246,31 @@ export const TidalSavedAlbums: Story = {
     expect(await albums.findByText("Les lignes bleues")).toBeVisible();
     expect(albums.getAllByText("Les heures basses")).toHaveLength(1);
 
-    const disconnect = c.getByRole("button", { name: t("Déconnecter TIDAL") });
+    const disconnect = c.getByRole("button", { name: t("Déconnexion") });
+    const trigger = c.getByRole("button", { name: t("Connexion") });
+    expect(trigger).toBeDisabled();
     expect(disconnect.closest(".settings-card")).toBe(
-      c.getByRole("button", { name: t("Reconnecter TIDAL") }).closest(".settings-card"),
+      c.getByRole("button", { name: t("Connexion") }).closest(".settings-card"),
     );
+    disconnect.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(await c.findByRole("alert")).toHaveTextContent("Déconnexion refusée pour le test");
+    expect(trigger).toBeDisabled();
+    expect(disconnect).toBeEnabled();
+    expect(disconnect).toHaveFocus();
     await userEvent.click(disconnect);
     await waitFor(() => expect(c.queryByRole("region", { name: title })).toBeNull());
     expect(disconnect).toBeDisabled();
-    const trigger = c.getByRole("button", { name: t("Connexion à {0}", "TIDAL") });
+    expect(trigger).toBeEnabled();
+    expect(trigger).toHaveFocus();
     await userEvent.click(trigger);
     const modal = within(within(document.body).getByRole("dialog"));
     await userEvent.type(modal.getByRole("textbox", { name: t("Client ID") }), "fixture-albums");
     await userEvent.click(modal.getByRole("button", { name: t("Se connecter") }));
     expect(await modal.findByText(t("Compte TIDAL connecté."))).toBeVisible();
     await userEvent.click(modal.getByRole("button", { name: t("Fermer") }));
-    await waitFor(() => expect(trigger).toHaveFocus());
+    await waitFor(() => expect(disconnect).toHaveFocus());
+    expect(trigger).toBeDisabled();
     expect(await c.findByRole("link", { name: "Les heures basses" })).toBeVisible();
     canvasElement.dataset.tidalAlbumsChecked = "passed";
   },
@@ -311,8 +333,8 @@ export const TidalCatalogue: Story = {
     const provider = await canvas.findByRole("button", { name: "TIDAL" });
     expect(provider).toHaveAttribute("aria-pressed", "true");
     expect(provider.closest(".settings-card")).toHaveClass("streaming-service-selected");
-    const reconnect = canvas.getByRole("button", { name: t("Reconnecter TIDAL") });
-    const disconnect = canvas.getByRole("button", { name: t("Déconnecter TIDAL") });
+    const reconnect = canvas.getByRole("button", { name: t("Connexion") });
+    const disconnect = canvas.getByRole("button", { name: t("Déconnexion") });
     const card = reconnect.closest(".settings-card")!.getBoundingClientRect();
     const connectBounds = reconnect.getBoundingClientRect();
     const disconnectBounds = disconnect.getBoundingClientRect();
@@ -341,5 +363,261 @@ export const TidalCatalogue: Story = {
     expect(search.querySelector(".tidal-search-logo")).toBeVisible();
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
     canvasElement.dataset.tidalCatalogueChecked = "passed";
+  },
+};
+
+export const TidalExpiredSession: Story = {
+  render: () => {
+    let rejected = false;
+    return (
+      <StreamingPage
+        tidalLibrary={{
+          status: async () => ({
+            connected: !rejected,
+            clientId: "demo-phemios",
+            reconnect: rejected,
+          }),
+          albums: async () => {
+            rejected = true;
+            throw new Error(t("La session TIDAL a expiré. Reconnectez votre compte."));
+          },
+          // The catalogue cache can still have data from the previously accepted grant.
+          cached: () => ({ albums: [catalogueEntry("Ancien résultat")], next: null }),
+          connect: () => ({ finished: Promise.resolve(), cancel: () => {} }),
+          disconnect: async () => {
+            throw new Error("Disabled action must not run");
+          },
+        }}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => {
+      expect(canvas.getByRole("alert")).toHaveTextContent(
+        t("La session TIDAL a expiré. Reconnectez votre compte."),
+      );
+    });
+    expect(canvas.getByRole("button", { name: t("Déconnexion") })).toBeDisabled();
+    expect(canvas.queryByRole("link", { name: "Ancien résultat" })).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: t("Connexion") }));
+    const dialog = within(within(document.body).getByRole("dialog"));
+    expect(dialog.getByRole("textbox", { name: t("Client ID") })).toHaveValue("demo-phemios");
+    canvasElement.dataset.tidalExpiredChecked = "passed";
+  },
+};
+
+/** The player URL is intercepted by the browser regression; the story uses a public album ID. */
+export const TidalAlbumEmbed: Story = {
+  render: () => {
+    const [album, setAlbum] = createSignal<string>();
+    const [audioActive, setAudioActive] = createSignal(false);
+    return (
+      <>
+        <button type="button" onClick={() => setAudioActive((active) => !active)}>
+          Basculer la lecture locale de test
+        </button>
+        <StreamingPage
+          tidalLibrary={{
+            status: async () => ({ connected: true }),
+            connect: () => ({ finished: Promise.resolve(), cancel: () => {} }),
+            disconnect: async () => {},
+            albums: async () => ({
+              albums: [{ ...catalogueEntry("Album de démonstration"), id: "75413011" }],
+              next: null,
+            }),
+          }}
+          tidalAlbum={album()}
+          onNavigate={(href) =>
+            setAlbum(new URLSearchParams(href.split("?")[1]).get("album") ?? undefined)
+          }
+          audioActive={audioActive()}
+        />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const contents = () => canvasElement.querySelector(".tidal-album-frame");
+    const main = await canvas.findByRole("link", { name: "Album de démonstration" });
+    expect(main).toHaveAttribute("href", "#/streaming?album=75413011");
+    expect(contents()).toBeNull();
+    await userEvent.click(main);
+    const panel = canvas.getByRole("region", { name: t("Album TIDAL") });
+    expect(panel.closest(".streaming-page")).toBeVisible();
+    expect(contents()).toBeNull();
+    expect(within(panel).getByRole("link", { name: t("Ouvrir sur TIDAL") })).toHaveAttribute(
+      "href",
+      "https://tidal.com/browse/album/75413011",
+    );
+    const activate = within(panel).getByRole("button", { name: t("Afficher le lecteur TIDAL") });
+    await userEvent.click(activate);
+    expect(contents()).toHaveAttribute("src", "https://embed.tidal.com/albums/75413011");
+    expect(contents()).toHaveAttribute("referrerpolicy", "no-referrer");
+    const bounds = contents()!.getBoundingClientRect();
+    expect(bounds.width).toBeGreaterThan(220);
+    expect(bounds.right).toBeLessThanOrEqual(panel.getBoundingClientRect().right + 1);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Basculer la lecture locale de test" }),
+    );
+    expect(contents()).toBeNull();
+    expect(activate).toBeDisabled();
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Basculer la lecture locale de test" }),
+    );
+    await userEvent.click(activate);
+    expect(contents()).toBeTruthy();
+    await userEvent.click(
+      within(panel).getByRole("button", { name: t("Retour aux albums TIDAL") }),
+    );
+    expect(contents()).toBeNull();
+    expect(main).toBeVisible();
+    canvasElement.dataset.tidalAlbumEmbedChecked = "passed";
+  },
+};
+
+export const TidalFirstVisit: Story = {
+  render: () => {
+    let confirm!: () => void;
+    const confirmation = new Promise<void>((resolve) => (confirm = resolve));
+    return (
+      <>
+        <button type="button" onClick={confirm}>
+          Confirmer le catalogue de test
+        </button>
+        <StreamingPage
+          tidalLibrary={{
+            status: async () => ({ connected: true, clientId: "fixture-public-id" }),
+            connect: () => ({ finished: Promise.resolve(), cancel: () => {} }),
+            disconnect: async () => {},
+            albums: async () => {
+              await confirmation;
+              return { albums: [], next: null };
+            },
+          }}
+        />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const disconnect = canvas.getByRole("button", { name: t("Déconnexion") });
+    const connect = canvas.getByRole("button", { name: t("Connexion") });
+    await canvas.findByRole("status", { name: t("Chargement du catalogue TIDAL…") });
+    expect(disconnect).toBeDisabled();
+    expect(connect).toBeEnabled();
+    await userEvent.click(canvas.getByRole("button", { name: "Confirmer le catalogue de test" }));
+    await waitFor(() => expect(disconnect).toBeEnabled());
+    expect(connect).toBeDisabled();
+    canvasElement.dataset.tidalFirstVisitChecked = "passed";
+  },
+};
+
+/** A signed-in catalogue stays usable while an older grant is upgraded or the provider declines. */
+export const TidalAccountRights: Story = {
+  render: () => {
+    let authCalls = 0;
+    let reads = 0;
+    return (
+      <StreamingPage
+        tidalLibrary={{
+          status: async () => ({ connected: true, clientId: "fixture-rights" }),
+          albums: async () => ({ albums: [], next: null }),
+          disconnect: async () => {},
+          connect: () => {
+            authCalls++;
+            if (authCalls === 1) {
+              let cancel!: () => void;
+              const finished = new Promise<void>((_, reject) => {
+                cancel = () => reject(new Error("Annulation fictive"));
+              });
+              return { finished, cancel };
+            }
+            return {
+              finished:
+                authCalls === 2
+                  ? Promise.reject(new Error("Autorisation fictive refusée"))
+                  : Promise.resolve(),
+              cancel: () => {},
+            };
+          },
+          entitlements: async () => {
+            reads++;
+            if (reads === 1) return { status: "consentRequired" };
+            if (reads === 2) return { status: "reported", music: true, dj: false };
+            if (reads === 3) return { status: "unavailable" };
+            return { status: "reported", music: false, dj: false };
+          },
+        }}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const doc = within(canvasElement.ownerDocument.body);
+    const card = within(canvas.getByRole("heading", { name: "TIDAL" }).closest("section")!);
+    const check = await card.findByRole("button", { name: t("Vérifier les droits du compte") });
+    expect(card.getByRole("status").textContent).toBe("");
+    const signIn = card.getByRole("button", { name: t("Connexion") });
+    const signOut = card.getByRole("button", { name: t("Déconnexion") });
+    expect(signIn).toBeDisabled();
+    expect(signOut).toBeEnabled();
+    await userEvent.click(check);
+    await card.findByText(
+      t("TIDAL demande votre autorisation pour consulter les droits du compte."),
+    );
+    const reauthorize = () =>
+      card.getByRole("button", { name: t("Autoriser la vérification des droits") });
+    for (const state of ["cancel", "denied", "granted"]) {
+      await userEvent.click(reauthorize());
+      const dialog = within(
+        await doc.findByRole("dialog", { name: t("Autoriser la vérification des droits") }),
+      );
+      expect(dialog.getByRole("textbox", { name: t("Client ID") })).toHaveValue("fixture-rights");
+      await userEvent.click(dialog.getByRole("button", { name: t("Continuer sur TIDAL") }));
+      if (state === "cancel") {
+        await userEvent.click(await dialog.findByRole("button", { name: t("Annuler") }));
+      } else {
+        if (state === "denied")
+          expect(await dialog.findByRole("alert")).toHaveTextContent(
+            "Autorisation fictive refusée",
+          );
+        else await dialog.findByText(t("Autorisation TIDAL terminée."));
+        await userEvent.click(dialog.getByRole("button", { name: t("Fermer") }));
+      }
+      await waitFor(() => expect(doc.queryByRole("dialog")).toBeNull());
+      expect(signIn).toBeDisabled();
+      expect(signOut).toBeEnabled();
+      if (state !== "granted") {
+        expect(reauthorize()).toBeEnabled();
+        expect(
+          canvas.getByRole("region", { name: t("Albums enregistrés sur TIDAL") }),
+        ).toBeVisible();
+      }
+    }
+    await waitFor(() =>
+      expect(card.getByRole("status")).toHaveTextContent(
+        t("Droits signalés par TIDAL : {0}.", t("Musique")),
+      ),
+    );
+    expect(card.getByRole("status")).toHaveTextContent(
+      t("La lecture intégrale dépend aussi des droits du lecteur TIDAL."),
+    );
+    await userEvent.click(check);
+    await card.findByText(t("TIDAL ne fournit pas ce diagnostic pour le moment."));
+    expect(
+      card.queryByText(t("Aucun droit Musique ou DJ signalé par TIDAL."), { exact: false }),
+    ).toBeNull();
+    await userEvent.click(check);
+    await waitFor(() =>
+      expect(card.getByRole("status")).toHaveTextContent(
+        t("Aucun droit Musique ou DJ signalé par TIDAL."),
+      ),
+    );
+    const box = check.getBoundingClientRect();
+    const parent = check.closest(".settings-card")!.getBoundingClientRect();
+    expect(box.left).toBeGreaterThanOrEqual(parent.left);
+    expect(box.right).toBeLessThanOrEqual(parent.right);
+    canvasElement.dataset.tidalRightsChecked = "passed";
   },
 };

@@ -790,7 +790,9 @@ dialog::backdrop {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 24px;
-  padding-block-start: 20px;
+}
+.streaming-page > .page-sticky-header {
+  margin-block-end: 16px;
 }
 .streaming-services .settings-card {
   position: relative;
@@ -828,6 +830,12 @@ dialog::backdrop {
   max-inline-size: 100%;
   padding-inline: 10px;
   white-space: normal;
+}
+.streaming-entitlements {
+  margin-block-start: var(--control-gap);
+}
+.streaming-entitlements [role="status"] p {
+  margin-block: var(--control-gap) 0;
 }
 .streaming-page .streaming-content-tabs {
   margin-block-start: 16px;
@@ -994,6 +1002,22 @@ dialog::backdrop {
   inline-size: 36px;
   block-size: 36px;
 }
+.tidal-player-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.tidal-album-frame {
+  display: block;
+  inline-size: 100%;
+  block-size: 300px;
+  margin-block-start: 16px;
+  border: 0;
+  border-radius: var(--radius, 8px);
+  color-scheme: light dark;
+}
+
 .tidal-albums-more,
 .tidal-albums-notice {
   margin-block: 16px;

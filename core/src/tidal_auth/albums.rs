@@ -142,11 +142,8 @@ impl CollectionSession {
     }
 
     fn read_json(&self, agent: &ureq::Agent, url: &str) -> Result<Option<Value>, String> {
-        let mut response = agent
-            .get(url)
-            .header("Accept", "application/vnd.api+json")
-            .header("Authorization", &format!("Bearer {}", self.access_token()))
-            .call()
+        let mut response = self
+            .authenticated_get(agent, url)
             .map_err(|_| "Impossible de joindre le catalogue TIDAL.")?;
         match response.status().as_u16() {
             200 => {}

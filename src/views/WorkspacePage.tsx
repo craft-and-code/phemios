@@ -43,10 +43,12 @@ import { AnalysisPage } from "./AnalysisPage";
 /** Section services stay reactive while navigation keeps the same workspace owner. */
 export function WorkspacePage(props: {
   airplay?: AirPlayRoute | undefined;
+
   tidalAvailable?: boolean;
   tidalCollectionAvailable?: boolean;
   tidalCatalogueAvailable?: boolean;
-  tidalStatusAvailable?: boolean;
+  tidalEntitlementsAvailable?: boolean;
+  tidalStatusAvailable?: 1 | 2 | undefined;
   collectionMenu?:
     | {
         error?: string | undefined;
@@ -63,6 +65,7 @@ export function WorkspacePage(props: {
   searchSource?: "local" | "server" | undefined;
   podcastShow?: string | undefined;
   dspAlbum?: string | undefined;
+  tidalAlbum?: string | undefined;
   doctorReport?: DoctorReport | undefined;
   relationReference?: string | undefined;
   targetCollection?: string | undefined;
@@ -77,18 +80,33 @@ export function WorkspacePage(props: {
   onStatisticsBrowse: Parameters<typeof StatisticsPage>[0]["onBrowse"];
 }) {
   const library = useLibrary();
+  const streamingOwner = createMemo(
+    () => {
+      if (!props.tidalCollectionAvailable) return undefined;
+      const source = library.source();
+      const value = library.session();
+      if (
+        !value?.nativeSession ||
+        !library.parental.available(source) ||
+        library.parental.status(source)?.policy.enabled ||
+        (value.account.role !== "admin" && value.account.role !== "user")
+      )
+        return undefined;
+      return { source, session: value.nativeSession };
+    },
+    undefined,
+    { equals: (a, b) => a?.source === b?.source && a?.session === b?.session },
+  );
   const tidal = createMemo(() => {
-    if (!props.tidalCollectionAvailable) return undefined;
-    const source = library.source();
-    const value = library.session();
-    if (
-      !value?.nativeSession ||
-      !library.parental.available(source) ||
-      library.parental.status(source)?.policy.enabled ||
-      (value.account.role !== "admin" && value.account.role !== "user")
-    )
-      return undefined;
-    return tidalCollection(source, value.nativeSession, props.tidalStatusAvailable === true);
+    const owner = streamingOwner();
+    return props.tidalCollectionAvailable && owner
+      ? tidalCollection(
+          owner.source,
+          owner.session,
+          props.tidalStatusAvailable,
+          props.tidalEntitlementsAvailable,
+        )
+      : undefined;
   });
   return (
     <Suspense
@@ -152,6 +170,8 @@ export function WorkspacePage(props: {
             collection={props.tidalCollectionAvailable}
             tidalCatalogue={props.tidalCatalogueAvailable}
             tidalLibrary={tidal()}
+            tidalAlbum={props.tidalAlbum}
+            onNavigate={props.onNavigate}
           />
         </Match>
         <Match when={props.section === "podcasts"}>
@@ -233,6 +253,8 @@ function StreamingWorkspace(props: {
   collection?: boolean | undefined;
   tidalCatalogue?: boolean | undefined;
   tidalLibrary?: ReturnType<typeof tidalCollection> | undefined;
+  tidalAlbum?: string | undefined;
+  onNavigate?: ((hash: string) => void) | undefined;
 }) {
   const library = useLibrary();
   const account = () => library.session();
@@ -255,7 +277,17 @@ function StreamingWorkspace(props: {
         }
       >
         {(service) => (
-          <StreamingPage tidalLibrary={service} tidalCatalogue={props.tidalCatalogue} />
+          <StreamingPage
+            tidalLibrary={service}
+            tidalCatalogue={props.tidalCatalogue}
+            tidalAlbum={props.tidalAlbum}
+            onNavigate={props.onNavigate}
+            audioActive={[
+              library.player.state().status,
+              library.radio.status(),
+              library.podcast.status(),
+            ].some((status) => status === "playing" || status === "connecting")}
+          />
         )}
       </Show>
     </Show>

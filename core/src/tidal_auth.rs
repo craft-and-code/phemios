@@ -13,8 +13,10 @@ use url::Url;
 mod albums;
 mod callback;
 mod collection;
+mod entitlements;
 pub use albums::{AlbumPage, CatalogueQuery};
-pub use collection::{CollectionSession, keychain_account};
+pub use collection::{CollectionSession, RECONNECT, keychain_account};
+pub use entitlements::Entitlements;
 
 const AUTH_URL: &str = "https://login.tidal.com/authorize";
 const TOKEN_URL: &str = "https://auth.tidal.com/v1/oauth2/token";
@@ -84,9 +86,43 @@ impl Login {
                 ("code_verifier", self.verifier.as_str()),
                 ("code", code),
             ],
-            self.scope,
+            if self.scope == collection::SCOPES {
+                collection::CATALOGUE_SCOPES
+            } else {
+                self.scope
+            },
+            std::convert::identity,
         )
     }
+}
+
+/// Optional public OAuth application ID injected by the distributor at build time.
+pub fn configured_client_id() -> Option<&'static str> {
+    option_env!("PHEMIOS_TIDAL_CLIENT_ID")
+        .map(str::trim)
+        .filter(|value| valid_client_id(value))
+}
+
+/// Read only the public application ID from a local configuration document, without shell evaluation.
+pub fn client_id_from_config(contents: &str) -> Option<&str> {
+    let mut lines = contents
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'));
+    let line = lines.next()?;
+    let (key, value) = line
+        .strip_prefix("export ")
+        .unwrap_or(line)
+        .split_once('=')?;
+    if key.trim() != "PHEMIOS_TIDAL_CLIENT_ID" || lines.next().is_some() {
+        return None;
+    }
+    let value = value.trim();
+    let unquoted = ['\'', '"']
+        .into_iter()
+        .find_map(|quote| value.strip_prefix(quote)?.strip_suffix(quote))
+        .unwrap_or(value);
+    (unquoted != "CLIENT_ID" && valid_client_id(unquoted)).then_some(unquoted)
 }
 
 fn valid_client_id(value: &str) -> bool {
@@ -102,6 +138,7 @@ fn request_tokens<const N: usize>(
     endpoint: &str,
     form: [(&str, &str); N],
     scopes: &str,
+    on_refusal: fn(String) -> String,
 ) -> Result<Value, String> {
     let mut response = agent
         .post(endpoint)
@@ -110,7 +147,11 @@ fn request_tokens<const N: usize>(
         .map_err(|_| "Impossible de joindre le service de connexion TIDAL.")?;
     match response.status().as_u16() {
         200 => {}
-        400 | 401 | 403 => return Err("TIDAL a refusé l’échange d’autorisation.".into()),
+        400 | 401 | 403 => {
+            return Err(on_refusal(
+                "TIDAL a refusé l’échange d’autorisation.".into(),
+            ));
+        }
         _ => return Err("Le service de connexion TIDAL est indisponible.".into()),
     }
     let bytes = response
@@ -131,15 +172,24 @@ fn request_tokens<const N: usize>(
     {
         return Err("Réponse de connexion TIDAL invalide.".into());
     }
-    if value.get("scope").is_some_and(|granted| {
-        !granted.as_str().is_some_and(|list| {
-            scopes
+    if let Some(granted) = value.get("scope") {
+        let granted = granted
+            .as_str()
+            .ok_or("Réponse de connexion TIDAL invalide.")?;
+        if let Some(missing) = scopes.split_ascii_whitespace().find(|scope| {
+            !granted
                 .split_ascii_whitespace()
-                .all(|scope| list.split_ascii_whitespace().any(|value| value == scope))
-        })
-    }) {
-        return Err(if scopes == SCOPE { "TIDAL n’a pas accordé l’accès au profil." }
-            else { "TIDAL n’a pas accordé l’accès à la collection. Vérifiez la permission collection.read dans le portail." }.into());
+                .any(|value| value == *scope)
+        }) {
+            let message = if scopes == SCOPE {
+                "TIDAL n’a pas accordé l’accès au profil.".into()
+            } else {
+                format!(
+                    "TIDAL n’a pas accordé la permission {missing}. Vérifiez-la dans le portail développeur."
+                )
+            };
+            return Err(on_refusal(message));
+        }
     }
     Ok(value)
 }
@@ -189,7 +239,7 @@ impl ConnectionTest {
         self.login.scope = collection::SCOPES;
         let (login, response) = self.authorize(cancelled)?;
         CollectionSession::from_grant(login.client_id, &response, None)
-            .map(CollectionSession::enable_catalogue)
+            .map(|session| session.enable_catalogue(&response))
     }
 
     fn authorize(self, cancelled: impl Fn() -> bool) -> Result<(Login, Value), String> {
