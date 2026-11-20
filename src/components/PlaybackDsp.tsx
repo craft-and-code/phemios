@@ -74,6 +74,14 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
         basics={
           <PlaybackDspBasics
             value={player.dsp()}
+            guardedSamples={
+              output() === "local" &&
+              player.state().status === "playing" &&
+              player.state().dsp_processing_active
+                ? (player.state().dsp_feedback?.guarded_samples ??
+                  player.state().dsp_guarded_samples)
+                : undefined
+            }
             crossfade={player.crossfade()}
             disabled={disabled()}
             onChange={(value) => void player.chooseDsp(value)}
@@ -203,7 +211,7 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
                 )}
               </Show>
               <Show when={(player.state().dsp_guarded_samples ?? 0) > 0}>
-                <p role="alert">
+                <p>
                   {t(
                     "La garde finale a écrêté {0} échantillons. Réduisez le gain ou activez la protection true peak.",
                     player.state().dsp_guarded_samples,

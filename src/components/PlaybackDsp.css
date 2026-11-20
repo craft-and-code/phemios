@@ -108,6 +108,14 @@
   gap: 8px;
   min-inline-size: 0;
 }
+.dsp-preamp-warning {
+  color: var(--warning);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.dsp-preamp-warning:not(:empty) {
+  margin-block-start: var(--control-gap);
+}
 .dsp-quick-controls label > span {
   display: flex;
   flex-wrap: wrap;

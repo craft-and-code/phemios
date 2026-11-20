@@ -1,4 +1,4 @@
-import { For } from "solid-js";
+import { createEffect, createMemo, createSignal, createUniqueId, For, onCleanup } from "solid-js";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { PlaybackNormalizationSelect } from "./PlaybackNormalizationSelect";
 import type { DspSettings } from "../library/audio-preferences";
@@ -7,11 +7,26 @@ import { t } from "../i18n";
 export function PlaybackDspBasics(props: {
   value: DspSettings;
   crossfade: number;
+  guardedSamples?: number | undefined;
   disabled: boolean;
   onChange: (value: DspSettings) => void;
   onCrossfade: (value: number) => void;
 }) {
   const patch = (value: Partial<DspSettings>) => props.onChange({ ...props.value, ...value });
+  const warningId = createUniqueId();
+  const [recentClip, setRecentClip] = createSignal(false);
+  const guardedSamples = createMemo(() => props.guardedSamples);
+  // The engine reports a cumulative count. Only fresh samples extend the warning.
+  createEffect((previous: number | undefined) => {
+    const count = guardedSamples();
+    const increased = count !== undefined && previous !== undefined && count > previous;
+    setRecentClip(increased);
+    if (increased) {
+      const timer = window.setTimeout(() => setRecentClip(false), 4000);
+      onCleanup(() => window.clearTimeout(timer));
+    }
+    return count;
+  });
   return (
     <div class="dsp-quick-controls">
       <div class="dsp-normalization">
@@ -35,24 +50,32 @@ export function PlaybackDspBasics(props: {
           ]}
         >
           {(item) => (
-            <label>
-              <span>
-                {t(item.title)} <output>{props.value[item.key]} dB</output>
-              </span>
-              <input
-                type="range"
-                min="-12"
-                max="12"
-                step="0.5"
-                value={props.value[item.key]}
-                aria-label={t(item.title)}
-                aria-valuetext={`${props.value[item.key]} dB`}
-                disabled={props.disabled}
-                title={t("Double-cliquez pour remettre à zéro")}
-                onInput={(e) => patch({ [item.key]: Number(e.currentTarget.value) })}
-                onDblClick={() => patch({ [item.key]: 0 })}
-              />
-            </label>
+            <div>
+              <label>
+                <span>
+                  {t(item.title)} <output>{props.value[item.key]} dB</output>
+                </span>
+                <input
+                  type="range"
+                  min="-12"
+                  max="12"
+                  step="0.5"
+                  value={props.value[item.key]}
+                  aria-label={t(item.title)}
+                  aria-valuetext={`${props.value[item.key]} dB`}
+                  aria-describedby={item.key === "preamp" && recentClip() ? warningId : undefined}
+                  disabled={props.disabled}
+                  title={t("Double-cliquez pour remettre à zéro")}
+                  onInput={(e) => patch({ [item.key]: Number(e.currentTarget.value) })}
+                  onDblClick={() => patch({ [item.key]: 0 })}
+                />
+              </label>
+              {item.key === "preamp" && (
+                <div id={warningId} role="status" class="dsp-preamp-warning">
+                  {recentClip() ? t("Écrêtage détecté. Baissez le préampli.") : null}
+                </div>
+              )}
+            </div>
           )}
         </For>
       </div>

@@ -2940,6 +2940,7 @@
   "Marge préventive : {0} dB · {1}": "Preventive gain: {0} dB · {1}",
   "Analyse FlacCompagnon actuelle": "Current FlacCompagnon analysis",
   "Pic inconnu : réserve prudente": "Unknown peak: conservative reserve",
+  "Écrêtage détecté. Baissez le préampli.": "Clipping detected. Lower the preamp.",
   "La garde finale a écrêté {0} échantillons. Réduisez le gain ou activez la protection true peak.": "The final guard clipped {0} samples. Reduce gain or enable true-peak protection.",
   "Compatibilité ALAC": "ALAC compatibility",
   "Supposer l’ordre Apple lorsque la disposition des canaux manque": "Assume Apple order when the channel layout is missing",

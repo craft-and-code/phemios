@@ -421,3 +421,46 @@ export const ReceiverRow: Story = {
     canvasElement.dataset.receiverRowChecked = "passed";
   },
 };
+
+export const PreampClipping: Story = {
+  render: () => {
+    const [count, setCount] = createSignal(7);
+    return (
+      <section class="dsp-workspace-card">
+        <PlaybackDspBasics
+          value={defaultDspSettings}
+          crossfade={0}
+          disabled={false}
+          guardedSamples={count()}
+          onChange={() => {}}
+          onCrossfade={() => {}}
+        />
+        <button type="button" onClick={() => setCount(count() + 1)}>
+          Simuler un écrêtage
+        </button>
+        <button type="button" onClick={() => setCount(0)}>
+          Réinitialiser le compteur
+        </button>
+      </section>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const preamp = c.getByRole("slider", { name: "Préamplification" });
+    const emit = c.getByRole("button", { name: "Simuler un écrêtage" });
+    expect(preamp).not.toHaveAttribute("aria-describedby");
+    const before = preamp.getBoundingClientRect();
+    await userEvent.click(emit);
+    const notice = c.getByText("Écrêtage détecté. Baissez le préampli.");
+    expect(notice).toHaveAttribute("role", "status");
+    expect(preamp).toHaveAttribute("aria-describedby", notice.id);
+    expect(Math.abs(preamp.getBoundingClientRect().top - before.top)).toBeLessThan(1);
+    expect(Math.abs(notice.getBoundingClientRect().left - before.left)).toBeLessThan(1);
+    expect(notice.getBoundingClientRect().top).toBeGreaterThanOrEqual(before.bottom);
+    await userEvent.click(c.getByRole("button", { name: "Réinitialiser le compteur" }));
+    expect(notice).toBeEmptyDOMElement();
+    await userEvent.click(emit);
+    await waitFor(() => expect(preamp).not.toHaveAttribute("aria-describedby"), { timeout: 5500 });
+    expect(notice).toBeEmptyDOMElement();
+  },
+};
