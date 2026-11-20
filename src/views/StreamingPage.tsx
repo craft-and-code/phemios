@@ -1,5 +1,7 @@
 import { For, Show, batch, createSignal, createUniqueId, onCleanup, onMount } from "solid-js";
 import { Portal } from "solid-js/web";
+import { QobuzAccountControls } from "../components/QobuzAccountControls";
+import type { QobuzAccount } from "../platform/desktop";
 import { TidalEntitlements } from "../components/TidalEntitlements";
 import { TidalAlbumPlayer } from "../components/TidalAlbumPlayer";
 import { StickyHeader } from "../components/StickyHeader";
@@ -40,6 +42,8 @@ const tidalSections = [
 ] satisfies { request: TidalRequest; label: string }[];
 /** Explicit streaming provider actions, with a native TIDAL consent test when available. */
 export function StreamingPage(props: {
+  qobuz?: QobuzAccount | undefined;
+  qobuzUnavailable?: string | undefined;
   testTidal?: TidalTest | undefined;
   tidalLibrary?: TidalLibrary | undefined;
   tidalUnavailable?: string | undefined;
@@ -206,67 +210,85 @@ export function StreamingPage(props: {
                     </button>
                   </Show>
                 </h2>
-                <p>
-                  {t(
-                    selectable()
-                      ? "Compte connecté"
-                      : service.id === "tidal" && tidalVerified()
-                        ? "Connexion vérifiée"
-                        : "Non configuré",
-                  )}
-                </p>
-                <Show when={service.id === "tidal" && props.tidalUnavailable}>
-                  {(reason) => <p class="muted">{reason()}</p>}
-                </Show>
-                <div class="streaming-service-actions">
-                  <ActionButton
-                    type="button"
-                    ref={(button) => {
-                      if (service.id === "tidal") tidalConnectButton = button;
-                    }}
-                    disabled={
-                      service.id === "tidal"
-                        ? tidalConnected() || Boolean(props.tidalUnavailable) || disconnecting()
-                        : false
-                    }
-                    onClick={() => setDialog(service)}
-                  >
-                    {service.id === "tidal" ? t("Connexion") : t("Connexion à {0}", service.name)}
-                  </ActionButton>
-                  <Show when={service.id === "tidal"}>
-                    <ActionButton
-                      type="button"
-                      ref={(button) => {
-                        tidalDisconnectButton = button;
-                      }}
-                      disabled={!props.tidalLibrary || !tidalConnected() || disconnecting()}
-                      busy={disconnecting()}
-                      onClick={(event) => void disconnect(event.currentTarget)}
-                    >
-                      {t("Déconnexion")}
-                    </ActionButton>
-                  </Show>
-                </div>
-                <Show when={selectable() && props.tidalLibrary?.entitlements} keyed>
-                  {(read) => (
-                    <TidalEntitlements
-                      read={read}
-                      disabled={disconnecting()}
-                      onSessionMissing={() => void checkStatus()}
-                      onConsent={(retry) => {
-                        setResumeRightsCheck(() => retry);
-                        setTidalVerified(false);
-                        setDialog(service);
-                      }}
-                    />
-                  )}
-                </Show>
-                <Show when={service.id === "tidal" && error()}>
-                  {(message) => (
-                    <p class="feedback-error" role="alert">
-                      {message()}
-                    </p>
-                  )}
+                <Show
+                  when={service.id === "qobuz" && props.qobuz}
+                  keyed
+                  fallback={
+                    <>
+                      <p>
+                        {t(
+                          selectable()
+                            ? "Compte connecté"
+                            : service.id === "tidal" && tidalVerified()
+                              ? "Connexion vérifiée"
+                              : "Non configuré",
+                        )}
+                      </p>
+                      <Show
+                        when={
+                          service.id === "tidal" ? props.tidalUnavailable : props.qobuzUnavailable
+                        }
+                      >
+                        {(reason) => <p class="muted">{reason()}</p>}
+                      </Show>
+                      <div class="streaming-service-actions">
+                        <ActionButton
+                          type="button"
+                          ref={(button) => {
+                            if (service.id === "tidal") tidalConnectButton = button;
+                          }}
+                          disabled={
+                            service.id === "tidal"
+                              ? tidalConnected() ||
+                                Boolean(props.tidalUnavailable) ||
+                                disconnecting()
+                              : Boolean(props.qobuzUnavailable)
+                          }
+                          onClick={() => setDialog(service)}
+                        >
+                          {service.id === "tidal"
+                            ? t("Connexion")
+                            : t("Connexion à {0}", service.name)}
+                        </ActionButton>
+                        <Show when={service.id === "tidal"}>
+                          <ActionButton
+                            type="button"
+                            ref={(button) => {
+                              tidalDisconnectButton = button;
+                            }}
+                            disabled={!props.tidalLibrary || !tidalConnected() || disconnecting()}
+                            busy={disconnecting()}
+                            onClick={(event) => void disconnect(event.currentTarget)}
+                          >
+                            {t("Déconnexion")}
+                          </ActionButton>
+                        </Show>
+                      </div>
+                      <Show when={selectable() && props.tidalLibrary?.entitlements} keyed>
+                        {(read) => (
+                          <TidalEntitlements
+                            read={read}
+                            disabled={disconnecting()}
+                            onSessionMissing={() => void checkStatus()}
+                            onConsent={(retry) => {
+                              setResumeRightsCheck(() => retry);
+                              setTidalVerified(false);
+                              setDialog(service);
+                            }}
+                          />
+                        )}
+                      </Show>
+                      <Show when={service.id === "tidal" && error()}>
+                        {(message) => (
+                          <p class="feedback-error" role="alert">
+                            {message()}
+                          </p>
+                        )}
+                      </Show>
+                    </>
+                  }
+                >
+                  {(account) => <QobuzAccountControls account={account} />}
                 </Show>
               </section>
             );
@@ -394,10 +416,12 @@ function StreamingDialog(props: {
           fallback={
             <>
               <p id={`${heading}-availability`}>
-                {t(
-                  "L’accès à {0} n’est pas encore configuré dans Aède. La connexion, la recherche et la lecture de ce service ne sont pas encore disponibles.",
-                  props.service.name,
-                )}
+                {props.service.id === "qobuz"
+                  ? t("La connexion Qobuz nécessite une version de Phémios pour macOS compatible.")
+                  : t(
+                      "L’accès à {0} n’est pas encore configuré dans Aède. La connexion, la recherche et la lecture de ce service ne sont pas encore disponibles.",
+                      props.service.name,
+                    )}
               </p>
               <p class="muted">
                 {t(

@@ -140,6 +140,27 @@ function authorizeTidal(clientId: string, account?: StreamingOwner) {
   );
 }
 
+export interface QobuzAccount {
+  status(): Promise<{ connected: boolean; configured: boolean }>;
+  connect(): ReturnType<typeof browserAuthorization>;
+  disconnect(): Promise<void>;
+}
+
+/** Only account state crosses IPC. The native client owns the browser callback and the token. */
+export function qobuzAccount(source: SourceId, session: string): QobuzAccount {
+  const account = { source, session };
+  return {
+    status: () => nativeCall("qobuz_status", { account }),
+    connect: () =>
+      browserAuthorization(
+        (requestId, result) =>
+          nativeCall("qobuz_connect_start", { request: { requestId, account }, result }),
+        "qobuz_connect_cancel",
+      ),
+    disconnect: () => nativeCall("qobuz_disconnect", { account }),
+  };
+}
+
 /** Start the legacy one-shot profile test without retaining tokens. */
 export const testTidalConnection = (clientId: string) => authorizeTidal(clientId);
 

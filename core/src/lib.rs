@@ -54,6 +54,7 @@ pub mod encyclopedia;
 pub mod external_links;
 
 mod oauth_loopback;
+pub mod qobuz_auth;
 pub mod tidal_auth;
 
 /// Explicit upcoming live music claims from a configured public provider.

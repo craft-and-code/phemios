@@ -36,6 +36,8 @@ mod playback;
 mod playback_close;
 mod playback_routing;
 mod podcast;
+#[cfg(target_os = "macos")]
+mod qobuz;
 mod radio;
 #[cfg(target_os = "macos")]
 mod recognition;
@@ -137,6 +139,8 @@ pub fn run() -> Result<(), tauri::Error> {
             ));
             #[cfg(target_os = "macos")]
             app.manage(tidal::library::Credentials::default());
+            #[cfg(target_os = "macos")]
+            app.manage(qobuz::Connections::default());
             app.manage(concerts::Concerts::default());
             app.manage(radio::Radio::default());
             app.manage(podcast::Podcasts {
@@ -157,6 +161,14 @@ pub fn run() -> Result<(), tauri::Error> {
             #[cfg(target_os = "macos")]
             recognition::recognition_cancel,
             commands::runtime_info,
+            #[cfg(target_os = "macos")]
+            qobuz::qobuz_status,
+            #[cfg(target_os = "macos")]
+            qobuz::qobuz_connect_start,
+            #[cfg(target_os = "macos")]
+            qobuz::qobuz_connect_cancel,
+            #[cfg(target_os = "macos")]
+            qobuz::qobuz_disconnect,
             tidal::tidal_test_start,
             tidal::tidal_test_cancel,
             #[cfg(target_os = "macos")]

@@ -36,3 +36,6 @@ web-public/geography/
 .env.*
 !.env.example
 tidal.env
+qobuz.env
+
+.config/

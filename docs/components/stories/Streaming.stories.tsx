@@ -1,6 +1,6 @@
 import { TidalAlbums } from "../../../src/components/TidalAlbums";
 import { createSignal } from "solid-js";
-import { expect, userEvent, within, waitFor } from "storybook/test";
+import { expect, fn, mocked, userEvent, within, waitFor } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { StreamingPage } from "../../../src/views/StreamingPage";
 import { t } from "../../../src/i18n";
@@ -510,6 +510,84 @@ export const TidalFirstVisit: Story = {
     await waitFor(() => expect(disconnect).toBeEnabled());
     expect(connect).toBeDisabled();
     canvasElement.dataset.tidalFirstVisitChecked = "passed";
+  },
+};
+
+type QobuzAccount = NonNullable<Parameters<typeof StreamingPage>[0]["qobuz"]>;
+
+function qobuzFixture(configured: boolean) {
+  return {
+    status: async () => ({ configured, connected: false }),
+    connect: fn<QobuzAccount["connect"]>(() => {
+      let cancel!: () => void;
+      const finished = new Promise<void>((resolve) => (cancel = resolve));
+      return { finished, cancel };
+    }),
+    disconnect: fn<QobuzAccount["disconnect"]>(async () => {}),
+  };
+}
+
+export const QobuzAuthorization: Story = {
+  args: { qobuz: qobuzFixture(true) },
+  play: async ({ args, canvasElement }) => {
+    const account = args.qobuz!;
+    const card = within(
+      within(canvasElement).getByRole("heading", { name: "Qobuz" }).closest("section")!,
+    );
+    const body = within(canvasElement.ownerDocument.body);
+    const connect = card.getByRole("button", { name: t("Connexion") });
+    const disconnect = card.getByRole("button", { name: t("Déconnexion") });
+    await waitFor(() => expect(connect).toBeEnabled());
+    expect(disconnect).toBeDisabled();
+
+    let finish!: () => void;
+    const finished = new Promise<void>((resolve) => (finish = resolve));
+    const cancel = fn();
+    mocked(account.connect).mockReturnValueOnce({ finished, cancel });
+    await userEvent.click(connect);
+    const dialog = await body.findByRole("dialog", { name: t("Connexion à {0}", "Qobuz") });
+    expect(dialog).toHaveAccessibleDescription(/Qobuz/);
+    const cancelButton = within(dialog).getByRole("button", { name: t("Annuler") });
+    expect(cancelButton).toHaveFocus();
+    expect(dialog.querySelector("input")).toBeNull();
+    await userEvent.click(cancelButton);
+    await waitFor(() => expect(cancel).toHaveBeenCalledTimes(1));
+    expect(connect).toBeDisabled();
+    finish();
+    await waitFor(() => expect(connect).toBeEnabled());
+    await waitFor(() => expect(connect).toHaveFocus());
+    expect(disconnect).toBeDisabled();
+
+    mocked(account.connect).mockReturnValueOnce({ finished: Promise.resolve(), cancel: fn() });
+    await userEvent.click(connect);
+    await waitFor(() =>
+      expect(card.getByRole("status")).toHaveTextContent(t("Session Qobuz enregistrée")),
+    );
+    expect(body.queryByRole("dialog")).toBeNull();
+    expect(connect).toBeDisabled();
+    expect(disconnect).toBeEnabled();
+    await userEvent.click(disconnect);
+    await waitFor(() => expect(connect).toBeEnabled());
+    expect(account.disconnect).toHaveBeenCalledTimes(1);
+    expect(disconnect).toBeDisabled();
+    canvasElement.dataset.qobuzAuthorizationChecked = "passed";
+  },
+};
+
+export const QobuzUnconfigured: Story = {
+  args: { qobuz: qobuzFixture(false) },
+  play: async ({ args, canvasElement }) => {
+    const card = within(
+      within(canvasElement).getByRole("heading", { name: "Qobuz" }).closest("section")!,
+    );
+    await card.findByText(
+      t("La connexion Qobuz nécessite les identifiants d’application de Phémios."),
+    );
+    expect(card.getByRole("button", { name: t("Connexion") })).toBeDisabled();
+    expect(card.getByRole("button", { name: t("Déconnexion") })).toBeDisabled();
+    expect(args.qobuz!.connect).not.toHaveBeenCalled();
+    expect(within(canvasElement.ownerDocument.body).queryByRole("dialog")).toBeNull();
+    canvasElement.dataset.qobuzUnconfiguredChecked = "passed";
   },
 };
 

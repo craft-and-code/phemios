@@ -1,6 +1,29 @@
 # Streaming entry points
 
-The Sources musicales group contains Streaming after Podcasts. The navigation uses the radio-wave icon. Radio uses a transmitter tower and Podcasts a microphone signal throughout the shared vocabulary. Service headings use locally bundled official Qobuz/TIDAL logos, preserving aspect ratio and accessible service names. Their natural image dimensions and per-brand widths balance the visible footprint in a shared heading row; normal/narrow browser checks bound area disparity and card containment. Their [asset provenance](../../src/assets/streaming/README.md) records the official press sources and unchanged file hashes; rendering these images requires no provider connection. Both services open a native modal using the existing dialog and controls. Qobuz shows provider access information. The TIDAL form uses the native bridge capability. On macOS it authorizes an account and selects the matching provider card. The active card has an accent outline. Albums, Recommendations and Playlists are loaded on first opening. A section retains its loaded pages while another section is visible. Reconnecting starts a fresh view for the new grant. Escape or Close dismisses the dialog and restores focus to its trigger. A legacy customized menu gains the new section through the existing menu migration.
+The Sources musicales group contains Streaming after Podcasts. The navigation uses the radio-wave icon. Radio uses a transmitter tower and Podcasts a microphone signal throughout the shared vocabulary. Service headings use locally bundled official Qobuz/TIDAL logos, preserving aspect ratio and accessible service names. Their natural image dimensions and per-brand widths balance the visible footprint in a shared heading row; normal/narrow browser checks bound area disparity and card containment. Their [asset provenance](../../src/assets/streaming/README.md) records the official press sources and unchanged file hashes; rendering these images requires no provider connection. Account actions use the existing dialog and controls. On a supported macOS host, the Qobuz card starts browser sign-in. A host without the account capability shows the provider information instead. The TIDAL form uses the native bridge capability. On macOS it authorizes an account and selects the matching provider card. The active card has an accent outline. Albums, Recommendations and Playlists are loaded on first opening. A section retains its loaded pages while another section is visible. Reconnecting starts a fresh view for the new grant. Escape or Close dismisses the dialog and restores focus to its trigger. A legacy customized menu gains the new section through the existing menu migration.
+
+## Qobuz account connection on macOS
+
+Open **Sources musicales → Streaming → Qobuz → Connexion** while signed into an eligible Aède account. Phémios opens the Qobuz website in the system browser. Enter your account details there and return to Phémios after authorization. The waiting dialog can be cancelled with its button or Escape. A completed authorization changes the card to **Session Qobuz enregistrée** and enables **Déconnexion**.
+
+Configure the application credentials assigned to Phémios in `~/.config/phemios/qobuz.env` on the Mac. Create the file with owner-only permissions before entering the values. For example, run the following in a terminal.
+
+```sh
+mkdir -p ~/.config/phemios
+(umask 077 && touch ~/.config/phemios/qobuz.env)
+chmod 600 ~/.config/phemios/qobuz.env
+```
+
+The file contains two assignments. Replace the placeholders locally.
+
+```dotenv
+PHEMIOS_QOBUZ_APP_ID=<application-id>
+PHEMIOS_QOBUZ_PRIVATE_KEY=<authorization-private-key>
+```
+
+Ask Qobuz for the application's authorization private key and confirm that its redirect registration accepts `http://127.0.0.1:18476/oauth/qobuz/callback/<nonce>`. Phémios generates a new final path segment for each attempt and binds the loopback listener before opening the browser. The authorization key used to exchange the code can differ from the catalogue or playback signing secret. Keep the file outside the checkout. For public distribution, keep the private key off end-user devices. Obtain a native sign-in method approved by Qobuz or arrange an approved server-side code exchange and confirm the redirect policy before publishing.
+
+The native bridge exchanges the authorization code with Qobuz and stores the resulting session in the macOS Keychain, scoped to the signed-in Aède account and source. The card's status checks for that saved session locally. Disconnect removes it from this Mac, including when the original application configuration has been removed. Catalogue browsing, playback and listening history are separate capabilities. An end-to-end login with credentials issued to Phémios remains to be verified. The community [Minim client](https://minim.readthedocs.io/en/dev/api-ref/minim.api.qobuz.PrivateQobuzAPIClient.html) documents the authorization-code flow. Qobuz publishes its [integration contact](https://www.qobuz.com/fr-fr/page/annonceurs-partenariats).
 
 ## TIDAL on macOS
 

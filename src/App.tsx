@@ -1100,6 +1100,9 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                                 when={section() === "tags"}
                                 fallback={
                                   <WorkspacePage
+                                    qobuzAvailable={
+                                      runtime()?.capabilities?.includes("qobuz_auth_v1") === true
+                                    }
                                     tidalAvailable={
                                       runtime()?.capabilities?.includes("tidal_oauth_test_v1") ===
                                       true

@@ -29,7 +29,7 @@ const MoodsPage = lazy(() =>
 import { type DoctorReport, type Section } from "../navigation/routes";
 import { RatedPage } from "./RatedPage";
 import { StreamingPage } from "./StreamingPage";
-import { testTidalConnection, tidalCollection } from "../platform/desktop";
+import { qobuzAccount, testTidalConnection, tidalCollection } from "../platform/desktop";
 import { PodcastsPage } from "./PodcastsPage";
 import { RadioPage } from "./RadioPage";
 import { SupportPage } from "./SupportPage";
@@ -43,7 +43,7 @@ import { AnalysisPage } from "./AnalysisPage";
 /** Section services stay reactive while navigation keeps the same workspace owner. */
 export function WorkspacePage(props: {
   airplay?: AirPlayRoute | undefined;
-
+  qobuzAvailable?: boolean;
   tidalAvailable?: boolean;
   tidalCollectionAvailable?: boolean;
   tidalCatalogueAvailable?: boolean;
@@ -82,7 +82,7 @@ export function WorkspacePage(props: {
   const library = useLibrary();
   const streamingOwner = createMemo(
     () => {
-      if (!props.tidalCollectionAvailable) return undefined;
+      if (!props.tidalCollectionAvailable && !props.qobuzAvailable) return undefined;
       const source = library.source();
       const value = library.session();
       if (
@@ -107,6 +107,10 @@ export function WorkspacePage(props: {
           props.tidalEntitlementsAvailable,
         )
       : undefined;
+  });
+  const qobuz = createMemo(() => {
+    const owner = streamingOwner();
+    return props.qobuzAvailable && owner ? qobuzAccount(owner.source, owner.session) : undefined;
   });
   return (
     <Suspense
@@ -166,6 +170,12 @@ export function WorkspacePage(props: {
         </Match>
         <Match when={props.section === "streaming"}>
           <StreamingWorkspace
+            qobuz={qobuz()}
+            qobuzUnavailable={
+              props.qobuzAvailable && !qobuz()
+                ? t("Connectez-vous à Aède avec un compte autorisé pour utiliser Qobuz.")
+                : undefined
+            }
             test={props.tidalAvailable}
             collection={props.tidalCollectionAvailable}
             tidalCatalogue={props.tidalCatalogueAvailable}
@@ -249,6 +259,8 @@ export function WorkspacePage(props: {
 }
 
 function StreamingWorkspace(props: {
+  qobuz?: ReturnType<typeof qobuzAccount> | undefined;
+  qobuzUnavailable?: string | undefined;
   test?: boolean | undefined;
   collection?: boolean | undefined;
   tidalCatalogue?: boolean | undefined;
@@ -261,13 +273,21 @@ function StreamingWorkspace(props: {
   return (
     <Show
       when={props.collection}
-      fallback={<StreamingPage testTidal={props.test ? testTidalConnection : undefined} />}
+      fallback={
+        <StreamingPage
+          qobuz={props.qobuz}
+          qobuzUnavailable={props.qobuzUnavailable}
+          testTidal={props.test ? testTidalConnection : undefined}
+        />
+      }
     >
       <Show
         when={props.tidalLibrary}
         keyed
         fallback={
           <StreamingPage
+            qobuz={props.qobuz}
+            qobuzUnavailable={props.qobuzUnavailable}
             tidalUnavailable={
               account()
                 ? t("TIDAL est indisponible pour ce compte Phémios.")
@@ -278,6 +298,8 @@ function StreamingWorkspace(props: {
       >
         {(service) => (
           <StreamingPage
+            qobuz={props.qobuz}
+            qobuzUnavailable={props.qobuzUnavailable}
             tidalLibrary={service}
             tidalCatalogue={props.tidalCatalogue}
             tidalAlbum={props.tidalAlbum}
