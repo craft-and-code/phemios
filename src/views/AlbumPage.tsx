@@ -17,6 +17,7 @@ import { createCatalogDetail } from "../library/catalog-detail";
 import { TrackDurationTotal } from "../components/TrackDurationTotal";
 import { Icon } from "../components/Icon";
 import { AlbumBookletActions } from "./AlbumBookletActions";
+import { AlbumVideos } from "./AlbumVideos";
 import { QueueLyrics } from "../components/QueueLyrics";
 import { createAlbumIntegrity, integrityPath } from "../library/album-integrity";
 import { CoverPlay } from "../components/CoverPlay";
@@ -354,6 +355,7 @@ export function AlbumPage(props: {
             </section>
           )}
         </For>
+        <AlbumVideos album={props.album} audioCount={tracks()?.length ?? props.album.trackCount} />
       </section>
       <section class="album-analysis-jobs">
         <div class="section-heading">

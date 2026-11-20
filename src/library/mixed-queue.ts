@@ -1,3 +1,7 @@
+import { albumVideoTitle } from "./album-video-model";
+import type { AlbumVideoList } from "./album-video";
+import type { createAlbumVideoPlayback } from "./album-video-playback";
+import type { Album } from "./types";
 import { shuffleQueueTail } from "./queue-order";
 import { batch, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import { t } from "../i18n";
@@ -12,11 +16,15 @@ import { createQueueResume } from "./queue-resume";
 import { playbackControl } from "../platform/desktop";
 type Music = ReturnType<typeof createPlayback>;
 type Row = PlayableSelection & { index: number };
+type BrowserSlot = "radio" | "video" | undefined;
+const rowSlot = (row: PlayableSelection | undefined): BrowserSlot =>
+  row?.video ? "video" : row?.radio ? "radio" : undefined;
 /** Only source boundaries are orchestrated here; music decoding, DSP and gapless runs stay native. */
 export function createMixedQueue(
   music: Music,
   options: {
     radio: () => ReturnType<typeof createRadioPlayback>;
+    video?: () => ReturnType<typeof createAlbumVideoPlayback>;
     source: () => SourceId;
     session: (reference: string) => AccountSession | undefined;
     scope: (source: SourceId) => string | undefined;
@@ -29,7 +37,7 @@ export function createMixedQueue(
     [repeat, setRepeat] = createSignal<"off" | "one" | "all">("off"),
     [shuffled, setShuffled] = createSignal(false),
     [revision, setRevision] = createSignal(0),
-    [radioSlot, setRadioSlot] = createSignal(false),
+    [browserSlot, setBrowserSlot] = createSignal<BrowserSlot>(),
     [suspended, setSuspended] = createSignal(false),
     [restored, setRestored] = createSignal(false),
     [restoredPosition, setRestoredPosition] = createSignal(0),
@@ -42,11 +50,31 @@ export function createMixedQueue(
     observedQueue = -1,
     handledEnd = -1,
     nextId = 0,
-    owner: { reference: string; session: AccountSession | undefined } | undefined;
+    owner:
+      | { reference: string; session: AccountSession | undefined; scope: string | undefined }
+      | undefined;
   const active = () => rows().length > 0;
-  const queue = createMemo(() => (active() ? rows() : music.queue()));
+  const videoSlot = () => browserSlot() === "video";
+  const [nativeAlbumTotal, setNativeAlbumTotal] = createSignal<{
+    ref: string;
+    queueId: number;
+    total: number;
+    owner: AccountSession | undefined;
+  }>();
+  function albumNumberedRow<T extends PlayableSelection>(row: T): T {
+    const program = nativeAlbumTotal();
+    return program &&
+      row.album?.reference === program.ref &&
+      music.state().queue_id === program.queueId &&
+      options.session(program.ref) === program.owner
+      ? { ...row, albumTotal: program.total }
+      : row;
+  }
+  const queue = createMemo(() =>
+    active() ? rows() : nativeAlbumTotal() ? music.queue().map(albumNumberedRow) : music.queue(),
+  );
   const currentId = () =>
-    !restored() && !suspended() && !radioSlot() && segmentQueue === music.state().queue_id
+    !restored() && !suspended() && !browserSlot() && segmentQueue === music.state().queue_id
       ? (segment[music.state().index] ?? cursor())
       : cursor();
   const state = createMemo(() => {
@@ -54,7 +82,8 @@ export function createMixedQueue(
     if (!active()) return native;
     const id = currentId(),
       row = rows().find((row) => row.index === id),
-      radio = options.radio();
+      radio = options.radio(),
+      video = videoSlot() ? options.video?.() : undefined;
     return {
       ...native,
       index: id,
@@ -77,15 +106,22 @@ export function createMixedQueue(
             duration_ms: restoredDuration(),
           }
         : {}),
-      ...(radioSlot() && !restored()
+      ...(browserSlot() && !restored() && !suspended()
         ? {
-            status: radio.status() === "idle" ? ("idle" as const) : radio.status(),
-            position_ms: 0,
-            duration_ms: null,
+            status: video
+              ? video.status() === "loading"
+                ? ("connecting" as const)
+                : (video.status() as Exclude<ReturnType<typeof video.status>, "loading">)
+              : radio.status(),
+            position_ms: video ? Math.round(video.position() * 1000) : 0,
+            duration_ms: video
+              ? Math.round(video.duration() * 1000) || row?.durationMs || null
+              : null,
             history_confirmed: false,
             dsp_processing_active: false,
             dsp_feedback: null,
             playback_evidence: null,
+            protected_occurrences: [],
             level: 0,
             levels: [0, 0, 0, 0],
           }
@@ -95,19 +131,28 @@ export function createMixedQueue(
   let restoredVisit: { index: number; positionMs: number; durationMs: number | null } | undefined;
   function captureOwner() {
     const reference =
-      rows().find((row) => !row.radio)?.reference ??
+      rows().find((row) => !rowSlot(row))?.reference ??
       rows()[0]?.reference ??
       `track:@phemios/${options.source()}/queue`;
-    owner = { reference, session: options.session(reference) };
+    owner = {
+      reference,
+      session: options.session(reference),
+      scope: options.scope(referenceSource(reference)),
+    };
   }
-  const owns = () => !owner || options.session(owner.reference) === owner.session;
+  const owns = () =>
+    !owner ||
+    (options.session(owner.reference) === owner.session &&
+      options.scope(referenceSource(owner.reference)) === owner.scope);
   function retire(clear = true) {
+    setNativeAlbumTotal(undefined);
+    if (videoSlot() && !suspended()) options.video?.().stop();
     setSuspended(false);
     if (!active() && !owner) return;
     if (clear) persistence.clear();
     epoch++;
     setRows([]);
-    setRadioSlot(false);
+    setBrowserSlot(undefined);
     setRestored(false);
     restoredVisit = undefined;
     owner = undefined;
@@ -126,7 +171,28 @@ export function createMixedQueue(
     setPending(true);
     setError("");
     try {
-      if (row.radio) {
+      if (row.video) {
+        const video = options.video?.();
+        const album = row.album;
+        const session = album && options.session(album.reference);
+        if (!video || !album || !session) throw Error(t("Lecture indisponible."));
+        await music.pauseForHandoff(current);
+        if (!current()) return false;
+        if (
+          !video.start({
+            album,
+            owner: session,
+            list: { ...row.video, items: [row.video.item] },
+            index: 0,
+            follow: false,
+            queued: true,
+            firstNumber: row.number,
+            albumTotal: row.albumTotal,
+            positionMs,
+          })
+        )
+          throw Error(t("Lecture indisponible."));
+      } else if (row.radio) {
         const radio = options.radio();
         await radio.start(
           row.radio,
@@ -144,7 +210,7 @@ export function createMixedQueue(
         options.radio().stop();
         const run: Row[] = [];
         for (const entry of candidate.slice(offset)) {
-          if (entry.radio) break;
+          if (rowSlot(entry)) break;
           run.push(entry);
         }
         internalMusic = true;
@@ -161,7 +227,7 @@ export function createMixedQueue(
         setCursor(id);
         setRestored(false);
         setSuspended(false);
-        setRadioSlot(!!row.radio);
+        setBrowserSlot(rowSlot(row));
       });
       return true;
     } catch (failure) {
@@ -172,8 +238,11 @@ export function createMixedQueue(
       if (held === epoch) setPending(false);
     }
   }
-  function releaseRadioSlot() {
-    if (radioSlot() && !restored() && !suspended()) options.radio().stop();
+  function releaseBrowserSlot() {
+    if (!restored() && !suspended()) {
+      if (videoSlot()) options.video?.().stop();
+      if (browserSlot() === "radio") options.radio().stop();
+    }
   }
   async function advance(delta: number, automatic = false) {
     const index = rows().findIndex((row) => row.index === currentId());
@@ -182,7 +251,8 @@ export function createMixedQueue(
     if (next >= rows().length && repeat() === "all") next = 0;
     if (next < 0 || next >= rows().length) {
       if (!automatic && delta > 0) {
-        if (radioSlot()) options.radio().stop();
+        if (videoSlot()) await action("stop");
+        else if (browserSlot() === "radio") options.radio().stop();
         else await music.action("stop");
       }
       return;
@@ -193,9 +263,9 @@ export function createMixedQueue(
       setRestoredPosition(resume?.positionMs ?? 0);
       setRestoredDuration(resume ? resume.durationMs : (row.durationMs ?? null));
       batch(() => {
-        releaseRadioSlot();
+        releaseBrowserSlot();
         setCursor(row.index);
-        setRadioSlot(!!row.radio);
+        setBrowserSlot(rowSlot(row));
         setRestored(true);
       });
       return;
@@ -233,7 +303,7 @@ export function createMixedQueue(
     captureOwner();
   }
   function appendTracks(added: PlayableSelection[]) {
-    const promoting = !active() && added.some((row) => row.radio);
+    const promoting = !active() && added.some((row) => rowSlot(row));
     if (!active() && !promoting) return;
     const end = promoting ? Math.max(0, ...music.queue().map((row) => row.index + 1)) : nextId;
     if (
@@ -244,12 +314,77 @@ export function createMixedQueue(
       !owns()
     )
       throw Error(t("Liste de lecture indisponible ou trop volumineuse."));
-    if (promoting) promoteMusic();
-    setRows([...rows(), ...added.map((row) => ({ ...row, index: nextId++ }))]);
-    captureOwner();
+    batch(() => {
+      if (promoting) promoteMusic();
+      setRows([...rows(), ...added.map((row) => ({ ...row, index: nextId++ }))]);
+      captureOwner();
+    });
     return promoting
       ? playbackControl("repeat", repeat() === "one" ? "one" : "off").then(() => added.length)
       : added.length;
+  }
+  /** Attach extras to the already-confirmed musical run without reopening its output. */
+  async function appendAlbumVideos(
+    album: Album,
+    list: AlbumVideoList,
+    queueId: number,
+    ended: boolean,
+  ) {
+    if (!list.items.length || music.state().queue_id !== queueId || !owns()) return;
+    if (rows().some((row) => row.video && row.album?.reference === album.reference)) return;
+    const audioCount =
+      music.queue().find((row) => row.album?.reference === album.reference)?.albumTotal ??
+      album.trackCount ??
+      music.queue().length;
+    const albumTotal = audioCount + list.items.length;
+    const appended = list.items
+      .map((item, index): PlayableSelection => ({
+        video: { item, stream: list.stream, compact: list.compact, albumNumbered: true },
+        reference: `video:@phemios/${referenceSource(album.reference)}/${item.id}`,
+        title: albumVideoTitle(item),
+        artist: album.artistName ?? music.queue()[0]?.artist ?? "",
+        album,
+        number: audioCount + index + 1,
+        albumTotal,
+        durationMs: item.duration_ms,
+      }))
+      .filter(
+        (row) => !list.excluded?.includes(row.video!.item.selection_key ?? row.video!.item.id),
+      );
+    if (!appended.length) {
+      if (!active())
+        setNativeAlbumTotal({
+          ref: album.reference,
+          queueId,
+          total: albumTotal,
+          owner: options.session(album.reference),
+        });
+      return;
+    }
+    const withAlbumTotal = (row: Row) =>
+      row.album?.reference === album.reference && !rowSlot(row) ? { ...row, albumTotal } : row;
+    if (active()) {
+      if (pending() || segmentQueue !== queueId || nextId + appended.length > 4096) return;
+      const members = new Set(segment);
+      let at = rows().length - 1;
+      for (; at >= 0; at--) {
+        const row = rows()[at]!;
+        if (row.album?.reference === album.reference && !rowSlot(row) && members.has(row.index))
+          break;
+      }
+      if (at < 0) return;
+      const index = at + 1;
+      setRows([
+        ...rows().slice(0, index).map(withAlbumTotal),
+        ...appended.map((row) => ({ ...row, index: nextId++ })),
+        ...rows().slice(index),
+      ]);
+      return;
+    }
+    if (ended) observedQueue = queueId;
+    const insertion = appendTracks(appended);
+    if (active()) setRows(rows().map(withAlbumTotal));
+    await insertion;
   }
   async function appendRadio(raw: Station) {
     if (music.isCd() || music.device() === "@hqplayer" || pending() || music.busy()) {
@@ -324,7 +459,7 @@ export function createMixedQueue(
         position = state().position_ms;
       const next = edit.order.map((id) => ordered.find((row) => row.index === id)!);
       const pendingMusic = next.slice(next.findIndex((row) => row.index === current));
-      const boundary = pendingMusic.findIndex((row) => !!row.radio);
+      const boundary = pendingMusic.findIndex((row) => !!rowSlot(row));
       const nextRun = pendingMusic
         .slice(0, boundary < 0 ? undefined : boundary)
         .map((row) => row.index);
@@ -337,7 +472,7 @@ export function createMixedQueue(
       if (
         !restored() &&
         !suspended() &&
-        !radioSlot() &&
+        !browserSlot() &&
         (nextRun.length !== nativeRun.length || nextRun.some((id, i) => id !== nativeRun[i]))
       ) {
         if (["playing", "connecting"].includes(state().status)) await begin(current, position);
@@ -349,6 +484,10 @@ export function createMixedQueue(
       return true;
     }
     if (command === "repeat" && ["off", "one", "all"].includes(String(value))) {
+      if (videoSlot() && !suspended()) {
+        setRepeat(value as "off" | "one" | "all");
+        return true;
+      }
       const applied = await music.action(command, value);
       if (applied) {
         setRepeat(value as "off" | "one" | "all");
@@ -356,7 +495,7 @@ export function createMixedQueue(
       }
       return applied;
     }
-    if (command === "stop" && !radioSlot()) {
+    if (command === "stop" && !browserSlot()) {
       const snapshot = {
           ...state(),
           position_ms:
@@ -400,9 +539,34 @@ export function createMixedQueue(
       }
       return stopped;
     }
-    if (command === "resume" && (restored() || suspended() || radioSlot()))
+    if (command === "resume" && (restored() || suspended() || browserSlot() === "radio"))
       return begin(currentId(), state().position_ms);
-    if (radioSlot()) {
+    if (command === "resume" && videoSlot()) {
+      if (state().status === "error") return begin(currentId());
+      options.video?.().resume();
+      return true;
+    }
+    if (videoSlot()) {
+      const video = options.video?.();
+      if (!video) return;
+      if (command === "pause") video.pause();
+      else if (command === "stop") {
+        const held = state();
+        restoredVisit = {
+          index: held.index,
+          positionMs: held.position_ms,
+          durationMs: held.duration_ms,
+        };
+        batch(() => {
+          setRestoredPosition(held.position_ms);
+          setRestoredDuration(held.duration_ms);
+          setRestored(true);
+          video.stop();
+        });
+      } else return;
+      return true;
+    }
+    if (browserSlot() === "radio") {
       if (command === "seek") return;
       if (command === "pause") options.radio().pause();
       else if (command === "stop") options.radio().stop();
@@ -423,10 +587,10 @@ export function createMixedQueue(
     const native = music.state(),
       enabled = active(),
       waiting = pending(),
-      radio = radioSlot(),
+      radio = browserSlot(),
       reloaded = restored(),
       interrupted = suspended();
-    if (enabled && owner && options.session(owner.reference) !== owner.session) {
+    if (enabled && !owns()) {
       untrack(() => retire(false));
       return;
     }
@@ -455,6 +619,16 @@ export function createMixedQueue(
       });
     }
   });
+  let endedVideo: ReturnType<ReturnType<typeof createAlbumVideoPlayback>["current"]>;
+  createEffect(() => {
+    if (!videoSlot() || restored() || suspended() || pending()) return;
+    const video = options.video?.();
+    const selection = video?.current();
+    if (selection?.queued && selection !== endedVideo && video?.status() === "ended") {
+      endedVideo = selection;
+      untrack(() => void advance(1, true));
+    }
+  });
   const indexedRows = createMemo(() => {
     const slots: Row[] = [];
     for (const row of rows()) slots[row.index] = row;
@@ -468,7 +642,7 @@ export function createMixedQueue(
     order: () => rows().map((row) => row.index),
     state: () => {
       const value = state();
-      return !restored() && !suspended() && !radioSlot()
+      return !restored() && !suspended() && !browserSlot()
         ? { ...value, position_ms: music.committedSeekPosition?.() ?? value.position_ms }
         : value;
     },
@@ -486,7 +660,7 @@ export function createMixedQueue(
       setRepeat(saved.repeat);
       setShuffled(saved.shuffled);
       setRestored(true);
-      setRadioSlot(!!saved.rows[saved.index]?.radio);
+      setBrowserSlot(rowSlot(saved.rows[saved.index]));
       setRestoredPosition(saved.positionMs);
       setRestoredDuration(saved.durationMs);
       captureOwner();
@@ -503,7 +677,7 @@ export function createMixedQueue(
     const held = epoch;
     setPending(true);
     try {
-      if (radioSlot() && !suspended()) options.radio().stop();
+      releaseBrowserSlot();
       const cleared = !music.queue().length || (await music.clearQueue());
       if (held !== epoch || !cleared) return false;
       retire();
@@ -543,6 +717,7 @@ export function createMixedQueue(
     state,
     nativeState: music.state,
     appendRadio,
+    appendAlbumVideos,
     activeMixedQueue: active,
     mixedQueueError: error,
     flushMixedQueue: persistence.flush,
@@ -561,15 +736,21 @@ export function createMixedQueue(
       setCursor(currentId());
       setSuspended(true);
     },
-    radioQueueActive: () => active() && radioSlot() && !suspended(),
+    radioQueueActive: () => active() && browserSlot() === "radio" && !suspended(),
     deferAppend: appendTracks,
     repeatOverride: () =>
       active() ? (repeat() === "one" ? ("one" as const) : ("off" as const)) : undefined,
     busy: () => pending() || music.busy(),
     error: () => error() || music.error(),
     canStart: (reference?: string) =>
-      reference?.startsWith("radio:") ? active() && owns() : music.canStart(reference),
-    current: () => (active() ? rows().find((row) => row.index === currentId()) : music.current()),
+      reference?.startsWith("radio:") || reference?.startsWith("video:")
+        ? active() && owns()
+        : music.canStart(reference),
+    current: () => {
+      if (active()) return rows().find((row) => row.index === currentId());
+      const row = music.current();
+      return row && nativeAlbumTotal() ? albumNumberedRow(row) : row;
+    },
     playQueueOccurrence: async (id: number) => {
       if (active()) await begin(id, restored() && id === cursor() ? restoredPosition() : 0);
       else await music.playQueueOccurrence(id);
@@ -588,7 +769,11 @@ export function createMixedQueue(
         );
     },
     seek: async (position: number) => {
-      if (radioSlot() || pending() || music.busy() || !owns()) return;
+      if (browserSlot() === "radio" || pending() || music.busy() || !owns()) return;
+      if (videoSlot() && !restored() && !suspended()) {
+        options.video?.().seek(position / 1000);
+        return;
+      }
       if (active() && (restored() || suspended())) {
         const value = state();
         if (
@@ -608,11 +793,11 @@ export function createMixedQueue(
       } else await music.seek(position);
     },
     previewSeek: (position: number) => {
-      if (active() && (restored() || suspended()) && !radioSlot()) {
+      if (active() && (restored() || suspended()) && browserSlot() !== "radio") {
         setPreparedPreview(position);
         return { reference: state().reference, position };
       }
-      return radioSlot()
+      return browserSlot()
         ? { reference: state().reference, position: 0 }
         : music.previewSeek(position);
     },
@@ -622,7 +807,7 @@ export function createMixedQueue(
       return undefined;
     },
     seekPosition: () =>
-      active() && (restored() || suspended() || radioSlot())
+      active() && (restored() || suspended() || browserSlot())
         ? (preparedPreview() ?? state().position_ms)
         : music.seekPosition(),
     reset: () => {
@@ -644,7 +829,7 @@ export function createMixedQueue(
       const at = rows().findIndex((row) => row.index === id);
       if (at < 0) return false;
       const current = currentId(),
-        wasRadio = radioSlot(),
+        wasRadio = browserSlot(),
         defer = suspended() || restored() || !["playing", "connecting"].includes(state().status);
       const remaining = rows().filter((row) => row.index !== id);
       if (!remaining.length) return clearQueue();
@@ -664,9 +849,9 @@ export function createMixedQueue(
       batch(() => {
         setRows(remaining);
         if (id === current) {
-          releaseRadioSlot();
+          releaseBrowserSlot();
           setCursor(next.index);
-          setRadioSlot(!!next.radio);
+          setBrowserSlot(rowSlot(next));
           setSuspended(true);
         }
       });

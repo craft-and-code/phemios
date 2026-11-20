@@ -988,11 +988,11 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
 }
 
 /* Fit the stage to the grid's actual content row, including title and notices. */
-main:has(> .playback-page) {
+main:has(> .playback-page:not([hidden])) {
   display: flex;
   flex-direction: column;
 }
-main:has(> .playback-page) > :not(.playback-page) {
+main:has(> .playback-page:not([hidden])) > :not(.playback-page) {
   flex-shrink: 0;
 }
 .playback-page {
@@ -1958,12 +1958,14 @@ textarea,
   display: flex;
   align-items: center;
   gap: 10px;
+  overflow-wrap: anywhere;
 }
 .personal-list .history-external-row .history-title {
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .history-external-name svg {
+  flex: none;
   width: 20px;
   height: 20px;
 }

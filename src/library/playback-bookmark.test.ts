@@ -119,3 +119,69 @@ it("does not rewrite an unchanged paused clock and preserves the last checkpoint
   expect(() => store.writePosition(0, 50000, 90000)).toThrow("Quota");
   expect(playbackBookmarkStore(storage, "owner").read()?.positionMs).toBe(12345);
 });
+
+it("retains a video occurrence and its clock without persisting playback URLs", () => {
+  const clip = {
+    ...row("Clip"),
+    reference: "video:@phemios/server/0000000000000001",
+    album: {
+      reference: "release:album",
+      title: "Album",
+      artist: null,
+      year: null,
+      tags: [],
+      compilation: false,
+    },
+    video: {
+      item: {
+        id: "0000000000000001",
+        name: "01 Clip.mkv",
+        bytes: 512,
+        duration_ms: 9000,
+        mime: "video/x-matroska",
+        url: "secret://media",
+      },
+      compact: true,
+      stream: true,
+    },
+  };
+  const saved = capturePlaybackBookmark("owner", [row("A"), clip], [0, 1], {
+    ...state,
+    index: 1,
+    reference: clip.reference,
+    position_ms: 2300,
+  })!;
+  const earlier = {
+    ...saved,
+    rows: [
+      { ...saved.rows[0]!, album: clip.album, albumTotal: 1 },
+      { ...saved.rows[1]!, number: 1, albumTotal: 3 },
+    ],
+  };
+  const migrated = parsePlaybackBookmark(JSON.stringify(earlier), "owner");
+  expect(migrated.rows[0]?.albumTotal).toBe(4);
+  expect(migrated.rows[1]).toMatchObject({
+    number: 2,
+    albumTotal: 4,
+    video: { albumNumbered: true },
+  });
+  expect(parsePlaybackBookmark(JSON.stringify(migrated), "owner").rows).toEqual(migrated.rows);
+  expect(saved.positionMs).toBe(2300);
+  expect(saved.rows[saved.index]?.video?.item.name).toBe("01 Clip.mkv");
+  expect(JSON.stringify(saved)).not.toContain("secret://");
+  expect(() =>
+    parsePlaybackBookmark(
+      JSON.stringify({
+        ...saved,
+        rows: [
+          row("A"),
+          {
+            ...clip,
+            video: { ...clip.video, item: { ...clip.video.item, id: "0000000000000002" } },
+          },
+        ],
+      }),
+      "owner",
+    ),
+  ).toThrow();
+});

@@ -1,4 +1,7 @@
 import { createMixedQueue } from "./mixed-queue";
+import { albumVideoTitle } from "./album-video-model";
+import { readAlbumVideos } from "./album-video";
+import { createAlbumVideoPlayback } from "./album-video-playback";
 import { nextArtworkPriority } from "./artwork-priority";
 import { createGlobalSearchCache } from "./global-search";
 /* @refresh reload */
@@ -85,6 +88,7 @@ import {
 import { parseSnapshot, type AccountSession, type Snapshot, type Annotation } from "./server";
 import type { Artist, Album } from "./types";
 interface Library {
+  albumVideo: ReturnType<typeof createAlbumVideoPlayback>;
   externalListening: ReturnType<typeof createExternalListening>;
   sleepTimer: ReturnType<typeof createPlaybackSleepTimer>;
   alarms: ReturnType<typeof createAlarmPlayback>;
@@ -428,6 +432,7 @@ export function LibraryProvider(props: ParentProps) {
       ),
     () => ({ albums: albums(), artists: artists() }),
     () => {
+      albumVideo.stop();
       mixed?.beforeMusicStart();
       radio.stop();
       podcast.stop();
@@ -437,10 +442,16 @@ export function LibraryProvider(props: ParentProps) {
     {
       native: isNative,
       beforeClose: async () => {
-        podcast.pause();
-        await podcast.flush();
-        mixed?.flushMixedQueue();
-        await windowPlacement.save();
+        albumVideo.pause();
+        const listening = externalListening.suspend();
+        try {
+          podcast.pause();
+          await podcast.flush();
+          mixed?.flushMixedQueue();
+          await windowPlacement.save();
+        } finally {
+          await listening;
+        }
       },
       deferAppend: (rows) => mixed?.deferAppend(rows),
       deferSelection: async (rows, index, fadeIn) => {
@@ -457,6 +468,7 @@ export function LibraryProvider(props: ParentProps) {
   );
   const player = createMixedQueue(nativePlayer, {
     radio: () => radio,
+    video: () => albumVideo,
     source,
     session: sessionFor,
     scope: (origin) =>
@@ -492,6 +504,8 @@ export function LibraryProvider(props: ParentProps) {
   const radio = createRadioPlayback(
     resolveRadio,
     async (current) => {
+      nativePlayer.dismissAlbumVideos();
+      albumVideo.stop();
       const selected = radio.station();
       if (selected) externalListening.beginRadio(selected);
       podcast.stop();
@@ -529,6 +543,8 @@ export function LibraryProvider(props: ParentProps) {
   const podcastDirectory = createPodcastDirectory(podcastDirectoryOwner, browsePodcastDirectory);
   const podcast = createPodcastPlayback(
     async (current) => {
+      nativePlayer.dismissAlbumVideos();
+      albumVideo.stop();
       mixed?.suspendMixedQueue();
       const feed = podcast.podcast(),
         selected = podcast.episode();
@@ -547,9 +563,61 @@ export function LibraryProvider(props: ParentProps) {
     player.unmutedVolume,
     podcastListened.capture,
   );
+  const albumVideo = createAlbumVideoPlayback({
+    session: sessionFor,
+    policy: parental.viewScope,
+    prepare: async (current) => {
+      radio.stop();
+      podcast.pause();
+      await nativePlayer.pauseForHandoff(current);
+      return nativePlayer.settledVolume();
+    },
+    unmutedVolume: nativePlayer.unmutedVolume,
+    rememberVolume: nativePlayer.rememberVolume,
+    observe: ({ album, owner, video }, status) =>
+      externalListening.observeVideo(
+        { source: referenceSource(album.reference), owner },
+        album.reference,
+        {
+          id: video.id,
+          title: albumVideoTitle(video),
+          album: album.title,
+          artist: album.artistName || artists().find((row) => row.reference === album.artist)?.name,
+        },
+        status,
+      ),
+  });
+  createEffect(
+    on(
+      () => [nativePlayer.albumVideoPlan(), parental.viewScope()] as const,
+      ([plan]) => {
+        const album = plan?.rows[0]?.album;
+        if (!plan || !album || !parental.available(referenceSource(plan.reference))) return;
+        let retired = false;
+        onCleanup(() => {
+          retired = true;
+        });
+        const current = () =>
+          !retired &&
+          nativePlayer.albumVideoPlan() === plan &&
+          sessionFor(plan.reference) === plan.owner;
+        void readAlbumVideos(plan.reference, plan.owner)
+          .then(async (list) => {
+            if (!current() || !list?.items.length) return;
+            const ended = nativePlayer.albumVideoContinuation() === plan;
+            if (nativePlayer.state().status === "ended" && !ended) return;
+            await player.appendAlbumVideos(album, list, plan.queueId, ended);
+          })
+          .catch((failure) => {
+            if (current()) setError(failure instanceof Error ? failure.message : String(failure));
+          });
+      },
+    ),
+  );
   if (webEnabled())
     onCleanup(
       bindWebMediaRetirement(() => {
+        albumVideo.stop();
         radio.stop();
         podcast.stop();
       }),
@@ -599,7 +667,8 @@ export function LibraryProvider(props: ParentProps) {
     playing: () =>
       ["playing", "connecting"].includes(player.state().status) ||
       ["playing", "connecting"].includes(radio.status()) ||
-      ["playing", "connecting"].includes(podcast.status()),
+      ["playing", "connecting"].includes(podcast.status()) ||
+      albumVideo.status() === "playing",
   });
   const sleepIdentity = createMemo(() => ({
     local: localSession(),
@@ -619,7 +688,8 @@ export function LibraryProvider(props: ParentProps) {
   });
   const displayAwake = createDisplayAwake({
     native: isNative(),
-    playing: () => anyAudioPlaying(player.state().status, radio.status(), podcast.status()),
+    playing: () =>
+      anyAudioPlaying(player.state().status, radio.status(), podcast.status(), albumVideo.status()),
   });
   const networkAudio = createNetworkAudio({
     report: recordDiagnostic,
@@ -627,6 +697,7 @@ export function LibraryProvider(props: ParentProps) {
     session: sessionAt,
     queue: player.queue,
     beforeStart: async () => {
+      albumVideo.stop();
       radio.stop();
       podcast.stop();
       await prepareNetworkPlayback(
@@ -638,7 +709,7 @@ export function LibraryProvider(props: ParentProps) {
   const lyricsTiming = createLyricsTiming();
   const queueLyrics = createQueueLyrics({
     timing: lyricsTiming,
-    queue: () => player.queue().filter((row) => !row.radio),
+    queue: () => player.queue().filter((row) => row.reference.startsWith("track:")),
     sessionFor,
     tasks,
   });
@@ -1319,6 +1390,7 @@ export function LibraryProvider(props: ParentProps) {
     failure: setError,
   });
   const value: Library = {
+    albumVideo,
     externalListening,
     parental,
     savedSettings,

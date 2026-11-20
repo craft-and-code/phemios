@@ -89,6 +89,28 @@ export function createPlayback(
     [pendingSource, setPendingSource] = createSignal<SourceId>(),
     [remaining, setRemaining] = createSignal(false),
     [policy, setPolicy] = createSignal("without-effects");
+  const [albumVideoQueue, setAlbumVideoQueue] = createSignal<{
+    reference: string;
+    queueId: number;
+    owner: AccountSession;
+    rows: readonly PlayableSelection[];
+  }>();
+  const albumVideoContinuation = createMemo<ReturnType<typeof albumVideoQueue>>((previous) => {
+    const queued = albumVideoQueue();
+    const current = state();
+    if (
+      queued &&
+      // A pending audio command can delay the handoff, but must not close a mounted video.
+      (previous === queued || !busy()) &&
+      current.status === "ended" &&
+      current.queue_id === queued.queueId &&
+      selection() === queued.rows &&
+      current.queue.length === queued.rows.length &&
+      current.queue.at(-1) === current.index &&
+      sessionFor?.(queued.reference) === queued.owner
+    )
+      return queued;
+  });
   const outputs = () => inventory() ?? noAudioOutputs;
   const outputAvailable = (id: string) =>
     !id || inventory() === undefined || outputs().some((output) => output.id === id);
@@ -818,6 +840,7 @@ export function createPlayback(
       if (epoch !== generation) return;
     }
     if (rows.some((row) => !canStart(row.reference))) throw new Error(t("Lecture indisponible."));
+    setAlbumVideoQueue(undefined);
     // A new run may retain the same reference/index (HQPlayer has no queue ticket).
     // Retire unsent seeks before startup IO, rather than waiting for its first snapshot.
     progress.reset();
@@ -920,7 +943,7 @@ export function createPlayback(
       rows.length > 4096 ||
       !Number.isSafeInteger(positionMs) ||
       positionMs < 0 ||
-      rows.some((row) => !canStart(row.reference) || row.radio)
+      rows.some((row) => !canStart(row.reference) || row.radio || row.video)
     )
       throw Error(t("Sélection de lecture invalide."));
     beforeStart();
@@ -1037,6 +1060,19 @@ export function createPlayback(
       const data = catalog(),
         rows = playbackSelection(response, data.albums, data.artists);
       const queued = selection();
+      const captureExtras = (playing: readonly PlayableSelection[]) => {
+        const actual = playing[0]?.album?.reference;
+        const queueId = state().queue_id;
+        if (
+          current() &&
+          owner &&
+          queueId > 0 &&
+          reference.startsWith("release:") &&
+          actual &&
+          playing.every((row) => row.album?.reference === actual)
+        )
+          setAlbumVideoQueue({ reference: actual, queueId, owner, rows: playing });
+      };
       if (
         positionMs === undefined &&
         state().status === "paused" &&
@@ -1048,10 +1084,10 @@ export function createPlayback(
       ) {
         setPendingReference("");
         setBusy(false);
-        await action("resume");
+        if (await action("resume")) captureExtras(queued);
         return;
       }
-      await startRows(
+      const confirmed = await startRows(
         rows,
         0,
         epoch,
@@ -1064,6 +1100,7 @@ export function createPlayback(
             }
           : undefined,
       );
+      if (confirmed) captureExtras(rows);
     } catch (failure) {
       if (epoch === generation) setError(message(failure));
     } finally {
@@ -1493,6 +1530,11 @@ export function createPlayback(
       });
       return;
     }
+    if (
+      command === "stop" ||
+      (command === "next" && orderedQueue().at(-1)?.index === state().index)
+    )
+      setAlbumVideoQueue(undefined);
     const stopped =
       command === "stop"
         ? {
@@ -2141,6 +2183,13 @@ export function createPlayback(
     target,
     setTarget,
     startReference,
+    albumVideoPlan: albumVideoQueue,
+    albumVideoContinuation,
+    dismissAlbumVideos(queueId?: number) {
+      setAlbumVideoQueue((current) =>
+        queueId === undefined || current?.queueId === queueId ? undefined : current,
+      );
+    },
     startSelection,
     startPreparedSelection,
     readSelection,

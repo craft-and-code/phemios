@@ -10,6 +10,7 @@ export function QueueTrackLeading(props: {
   position: number;
   total: number;
   available: boolean;
+  video?: boolean;
   synced?: boolean | undefined;
   busy: boolean;
   disabled: boolean;
@@ -31,39 +32,58 @@ export function QueueTrackLeading(props: {
         {props.position}/{props.total}
       </small>
       <Show
-        when={props.available}
+        when={!props.video}
         fallback={
-          <button
-            class="icon-button quiet queue-lyrics-track"
-            title={label()}
-            aria-label={label()}
-            aria-haspopup={!props.busy && choices() ? "dialog" : undefined}
-            disabled={props.disabled}
-            onClick={(event) => {
-              // Swapping the icon for activity can detach the original SVG target before row delegation.
-              event.stopPropagation();
-              if (!props.busy && choices()) setOpened(choices());
-              else props.onAction();
-            }}
+          <span
+            class="queue-lyrics-track queue-lyrics-retained queue-video-kind"
+            role="img"
+            aria-label={t("Vidéo")}
+            title={t("Vidéo")}
           >
-            <Show when={props.busy} fallback={<Icon name="lyrics-download" />}>
-              <ActivityGlyph cancellable />
-            </Show>
-          </button>
+            <Icon name="video" />
+          </span>
         }
       >
-        <span
-          class="queue-lyrics-track queue-lyrics-retained"
-          title={lyricsTimingLabel(props.synced)}
-          role="img"
-          aria-label={lyricsTimingLabel(props.synced)}
+        <Show
+          when={props.available}
+          fallback={
+            <button
+              class="icon-button quiet queue-lyrics-track"
+              title={label()}
+              aria-label={label()}
+              aria-haspopup={!props.busy && choices() ? "dialog" : undefined}
+              disabled={props.disabled}
+              onClick={(event) => {
+                // Swapping the icon for activity can detach the original SVG target before row delegation.
+                event.stopPropagation();
+                if (!props.busy && choices()) setOpened(choices());
+                else props.onAction();
+              }}
+            >
+              <Show when={props.busy} fallback={<Icon name="lyrics-download" />}>
+                <ActivityGlyph cancellable />
+              </Show>
+            </button>
+          }
         >
-          <LyricsIcon synced={props.synced} />
-        </span>
+          <span
+            class="queue-lyrics-track queue-lyrics-retained"
+            title={lyricsTimingLabel(props.synced)}
+            role="img"
+            aria-label={lyricsTimingLabel(props.synced)}
+          >
+            <LyricsIcon synced={props.synced} />
+          </span>
+        </Show>
       </Show>
       <Show
         when={
-          !props.busy && !props.disabled && !props.available && opened() === choices() && choices()
+          !props.video &&
+          !props.busy &&
+          !props.disabled &&
+          !props.available &&
+          opened() === choices() &&
+          choices()
         }
         keyed
       >

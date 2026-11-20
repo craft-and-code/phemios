@@ -7,6 +7,7 @@ import { ActionButton } from "./ActionButton";
 /** System Settings owns discovery and pairing; only confirmed CoreAudio routes are selectable. */
 export function AirPlayDialog(props: {
   systemPicker?: boolean;
+  presentationOnly?: boolean;
   outputs: readonly AudioOutput[];
   device: string;
   pcm: boolean;
@@ -47,62 +48,64 @@ export function AirPlayDialog(props: {
   }
   return (
     <ReceiverDialog title="AirPlay" onClose={props.onClose}>
-      <section>
-        <h3>{t("Diffuser le son")}</h3>
-        <Show
-          when={!props.systemPicker}
-          fallback={
-            <p>
-              {t(
-                "Ouvrez le centre de contrôle, puis choisissez votre enceinte ou votre téléviseur dans les sorties AirPlay.",
-              )}
-            </p>
-          }
-        >
-          <p>
-            {t(
-              "Dans Son → Sortie, choisissez l’enceinte ou l’Apple TV. Ce choix change aussi la sortie du Mac.",
-            )}
-          </p>
-          <div class="airplay-actions">
-            <ActionButton disabled={pending()} onClick={() => void settings("sound")}>
-              {t("Ouvrir les réglages Son")}
-            </ActionButton>
-            <ActionButton
-              icon="refresh"
-              disabled={props.busy || pending()}
-              onClick={props.onRefresh}
-            >
-              {t("Actualiser les sorties")}
-            </ActionButton>
-          </div>
+      <Show when={!props.presentationOnly}>
+        <section>
+          <h3>{t("Diffuser le son")}</h3>
           <Show
-            when={props.pcm}
+            when={!props.systemPicker}
             fallback={
               <p>
                 {t(
-                  "Pour envoyer le son de Phémios, choisissez le mode DSP ou Sans DSP et quittez toute sortie réseau dédiée.",
+                  "Ouvrez le centre de contrôle, puis choisissez votre enceinte ou votre téléviseur dans les sorties AirPlay.",
                 )}
               </p>
             }
           >
-            <For each={props.outputs.filter((row) => row.airplay)}>
-              {(row) => (
-                <ActionButton
-                  aria-pressed={props.device === row.id || (!props.device && row.default)}
-                  disabled={props.busy || pending()}
-                  onClick={() => props.onChoose(row.id)}
-                >
-                  {t("Utiliser {0}", row.name)}
-                </ActionButton>
+            <p>
+              {t(
+                "Dans Son → Sortie, choisissez l’enceinte ou l’Apple TV. Ce choix change aussi la sortie du Mac.",
               )}
-            </For>
-            <Show when={!props.busy && !props.outputs.some((row) => row.airplay)}>
-              <p class="muted">{t("Aucune sortie AirPlay active dans CoreAudio.")}</p>
+            </p>
+            <div class="airplay-actions">
+              <ActionButton disabled={pending()} onClick={() => void settings("sound")}>
+                {t("Ouvrir les réglages Son")}
+              </ActionButton>
+              <ActionButton
+                icon="refresh"
+                disabled={props.busy || pending()}
+                onClick={props.onRefresh}
+              >
+                {t("Actualiser les sorties")}
+              </ActionButton>
+            </div>
+            <Show
+              when={props.pcm}
+              fallback={
+                <p>
+                  {t(
+                    "Pour envoyer le son de Phémios, choisissez le mode DSP ou Sans DSP et quittez toute sortie réseau dédiée.",
+                  )}
+                </p>
+              }
+            >
+              <For each={props.outputs.filter((row) => row.airplay)}>
+                {(row) => (
+                  <ActionButton
+                    aria-pressed={props.device === row.id || (!props.device && row.default)}
+                    disabled={props.busy || pending()}
+                    onClick={() => props.onChoose(row.id)}
+                  >
+                    {t("Utiliser {0}", row.name)}
+                  </ActionButton>
+                )}
+              </For>
+              <Show when={!props.busy && !props.outputs.some((row) => row.airplay)}>
+                <p class="muted">{t("Aucune sortie AirPlay active dans CoreAudio.")}</p>
+              </Show>
             </Show>
           </Show>
-        </Show>
-      </section>
+        </section>
+      </Show>
       <Show when={props.onPresent}>
         <section>
           <h3>{t("Afficher la vue Lecture sur un téléviseur")}</h3>

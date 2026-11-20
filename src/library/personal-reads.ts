@@ -28,6 +28,7 @@ export interface HistoryArtist {
 export interface HistoryRow {
   radio?: { name: string; station: string; visit: string; broadcasts: string[] };
   podcast?: { name: string; feed: string; episodes: string[] };
+  video?: { name: string; visit: string; artist?: string; album?: string };
   track: string;
   at: number;
   ms_played: number | null;
@@ -195,6 +196,23 @@ export function createPersonalReads(
         for (const row of value.items) {
           const item = row as HistoryRow;
           const podcast = item?.podcast;
+          const video = item?.video;
+          const validVideo =
+            video &&
+            !item.radio &&
+            !podcast &&
+            item.track === undefined &&
+            typeof video.name === "string" &&
+            video.name.length > 0 &&
+            video.name.length <= 512 &&
+            [video.artist, video.album].every(
+              (label) =>
+                label === undefined ||
+                (typeof label === "string" && !!label.trim() && label.length <= 512),
+            ) &&
+            typeof video.visit === "string" &&
+            video.visit.length > 0 &&
+            video.visit.length <= 128;
           const validPodcast =
             podcast &&
             !item.radio &&
@@ -206,17 +224,19 @@ export function createPersonalReads(
             podcast.episodes.every((label) => typeof label === "string");
           if (
             !item ||
-            !(podcast
-              ? validPodcast
-              : item.radio
-                ? item.track === undefined &&
-                  typeof item.radio.station === "string" &&
-                  typeof item.radio.visit === "string" &&
-                  typeof item.radio.name === "string" &&
-                  Array.isArray(item.radio.broadcasts) &&
-                  item.radio.broadcasts.length <= 32 &&
-                  item.radio.broadcasts.every((label) => typeof label === "string")
-                : valid(item.track, "track")) ||
+            !(video
+              ? validVideo
+              : podcast
+                ? validPodcast
+                : item.radio
+                  ? item.track === undefined &&
+                    typeof item.radio.station === "string" &&
+                    typeof item.radio.visit === "string" &&
+                    typeof item.radio.name === "string" &&
+                    Array.isArray(item.radio.broadcasts) &&
+                    item.radio.broadcasts.length <= 32 &&
+                    item.radio.broadcasts.every((label) => typeof label === "string")
+                  : valid(item.track, "track")) ||
             !Number.isSafeInteger(item.at) ||
             item.at < 0 ||
             !(
@@ -245,19 +265,20 @@ export function createPersonalReads(
         const rows: HistoryRow[] = [];
         for (const item of visits) {
           if (!current()) return;
-          if (item.radio || item.podcast) {
+          const external = item.radio ?? item.podcast ?? item.video;
+          if (external) {
             const previous = old.find(
               (row) =>
                 row.at === item.at &&
                 row.ms_played === item.ms_played &&
-                JSON.stringify(row.radio ?? row.podcast) ===
-                  JSON.stringify(item.radio ?? item.podcast),
+                JSON.stringify(row.radio ?? row.podcast ?? row.video) === JSON.stringify(external),
             );
             rows.push(
               previous ?? {
                 ...item,
                 track: "",
-                title: item.radio?.name ?? item.podcast!.name,
+                title: external.name,
+                ...(item.video && { artist: item.video.artist, album: item.video.album }),
                 release: null,
               },
             );

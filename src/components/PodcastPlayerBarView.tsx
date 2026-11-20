@@ -1,3 +1,4 @@
+import { MediaSeekTimeline } from "./MediaSeekTimeline";
 import { PlayButton } from "../../packages/ui";
 import { PlayerTransport } from "./PlayerTransport";
 import type { createPodcastPlayback } from "../podcasts/playback";
@@ -6,7 +7,6 @@ import { Icon } from "./Icon";
 import { PlaybackViewLink } from "./PlaybackViewLink";
 import { PlayerAudioSettings } from "./PlayerAudioSettings";
 import { PodcastArtwork } from "./PodcastGallery";
-const clock = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, "0")}`;
 /** Finite podcast transport shares the footer axis, volume and attached Stop shape. */
 export function PodcastPlayerBarView(props: {
   player: ReturnType<typeof createPodcastPlayback>;
@@ -64,20 +64,14 @@ export function PodcastPlayerBarView(props: {
           </>
         }
         timeline={
-          <div class="playback-progress">
-            <small>{clock(player.position())}</small>
-            <input
-              type="range"
-              min="0"
-              max={player.duration() || 1}
-              step="1"
-              value={player.position()}
-              disabled={!player.duration() || ["connecting", "error"].includes(player.status())}
-              aria-label={t("Position de lecture")}
-              onChange={(e) => player.seek(Number(e.currentTarget.value))}
-            />
-            <small>{player.duration() ? clock(player.duration()) : "—"}</small>
-          </div>
+          <MediaSeekTimeline
+            media={player.episode()}
+            position={player.position()}
+            duration={player.duration()}
+            step={1}
+            disabled={["connecting", "error"].includes(player.status())}
+            onSeek={player.seek}
+          />
         }
       />
       <div class="player-options">

@@ -1,3 +1,4 @@
+import { PlaybackVideo } from "../components/PlaybackVideo";
 import { PlaybackPodcast } from "../components/PlaybackPodcast";
 import { PlaybackRadio } from "../components/PlaybackRadio";
 import { activeRadioStation } from "../radio/dial-transport";
@@ -44,6 +45,8 @@ export function PlaybackPage(props: {
   airplay?: AirPlayRoute | undefined;
   onYear: (year: number) => void;
   dspAlbum?: string | undefined;
+  visible: boolean;
+  videoArtist: string | undefined;
 }) {
   const library = useLibrary(),
     player = library.player,
@@ -110,11 +113,16 @@ export function PlaybackPage(props: {
       },
     ),
   );
+  const video = library.albumVideo;
+  createEffect(() => {
+    if (!props.visible) setExpanded(false);
+  });
   const station = () => activeRadioStation(library.radio.station(), library.radio.status());
   const episode = () => library.podcast.episode();
   const words = createTrackLyrics({
     timing: library.lyricsTiming,
-    reference: () => (station() || episode() ? "" : (player.current()?.reference ?? "")),
+    reference: () =>
+      video.current() || station() || episode() ? "" : (player.current()?.reference ?? ""),
     available: () => undefined,
     session: () => library.sessionFor(player.current()?.reference ?? ""),
     jobs: library.tasks.jobs,
@@ -191,15 +199,26 @@ export function PlaybackPage(props: {
   return (
     <section
       class="playback-page"
-      classList={{ "queue-open": queue(), "is-immersive": expanded() }}
+      hidden={!props.visible}
+      classList={{
+        "queue-open": props.visible && queue(),
+        "is-immersive": props.visible && expanded(),
+        "is-video": !!video.current(),
+      }}
     >
       <div class="playback-main">
         <PlaybackViewActions
           receivers={
             <>
-              <ChromecastControl onPresent={() => setExpanded(true)} />
+              <ChromecastControl video={!!video.current()} onPresent={() => setExpanded(true)} />
               <Show when={props.airplay}>
-                {(route) => <AirPlayControl route={route()} onPresent={() => setExpanded(true)} />}
+                {(route) => (
+                  <AirPlayControl
+                    route={route()}
+                    presentationOnly={!!video.current()}
+                    onPresent={() => setExpanded(true)}
+                  />
+                )}
               </Show>
             </>
           }
@@ -208,7 +227,7 @@ export function PlaybackPage(props: {
           onExpand={() => setExpanded(!expanded())}
           onQueue={() => setQueue(!queue())}
         >
-          <Show when={!station() && !episode() && scene() === "dsp"}>
+          <Show when={!video.current() && !station() && !episode() && scene() === "dsp"}>
             <PlaybackDspReset />
           </Show>
         </PlaybackViewActions>
@@ -354,6 +373,16 @@ export function PlaybackPage(props: {
               </>
             }
           >
+            <Match when={video.current()}>
+              {(selection) => (
+                <PlaybackVideo
+                  player={video}
+                  selection={selection()}
+                  artist={props.videoArtist}
+                  expanded={expanded()}
+                />
+              )}
+            </Match>
             <Match when={episode()}>
               {(playingEpisode) => (
                 <Show when={library.podcast.podcast()}>
@@ -374,7 +403,7 @@ export function PlaybackPage(props: {
           </Switch>
         </div>
       </div>
-      <Show when={queue()}>
+      <Show when={props.visible && queue()}>
         <PlaybackQueue onClose={() => setQueue(false)} />
       </Show>
     </section>

@@ -10,6 +10,9 @@ import type { ExternalParentalMedia } from "./parental-access";
 import type { AccountSession } from "./server";
 import { type PlaybackState, idlePlayback } from "./playback-state";
 import type { PlayableSelection } from "./playback-selection";
+import { createAlbumVideoPlayback } from "./album-video-playback";
+import type { AlbumVideoList } from "./album-video";
+import type { Album } from "./types";
 vi.mock("../platform/desktop", () => ({ playbackControl: vi.fn(async () => true) }));
 afterEach(() => vi.unstubAllGlobals());
 const station = {
@@ -32,10 +35,11 @@ const settle = async () => {
   for (let i = 0; i < 24; i++) await Promise.resolve();
 };
 function fixture(options?: {
-  source: () => SourceId;
-  radio: (
+  source?: () => SourceId;
+  radio?: (
     queue: () => ReturnType<typeof createMixedQueue>,
   ) => ReturnType<typeof createRadioPlayback>;
+  video?: () => ReturnType<typeof createAlbumVideoPlayback>;
 }) {
   const [owner, setOwner] = createSignal({
     server: "https://example.org",
@@ -78,6 +82,7 @@ function fixture(options?: {
     seekPosition: () => native().position_ms,
     committedSeekPosition: () => native().position_ms,
     startPreparedSelection: start,
+    pauseForHandoff: vi.fn(async () => {}),
     action: vi.fn(async () => true),
     clearQueue: vi.fn(async () => true),
     removeOccurrence: vi.fn(async () => true),
@@ -96,9 +101,10 @@ function fixture(options?: {
     pause: () => setRadioStatus("paused"),
     resume: async () => setRadioStatus("playing"),
   } as unknown as ReturnType<typeof createRadioPlayback>;
-  const radio = options?.radio(() => queue) ?? fakeRadio;
+  const radio = options?.radio?.(() => queue) ?? fakeRadio;
   queue = createMixedQueue(music, {
     radio: () => radio,
+    ...(options?.video ? { video: options.video } : {}),
     source: options?.source ?? (() => "local"),
     session: () => owner(),
     scope: () => "open",
@@ -110,6 +116,7 @@ function fixture(options?: {
     start,
     playRadio,
     setOwner,
+    owner,
     remove: music.removeOccurrence,
     clear: music.clearQueue,
     nativeQueue: music.queue,
@@ -830,6 +837,134 @@ it("prepares the previous song silently and releases a paused queued radio", asy
       expect(f.queue.state().status).toBe("idle");
       expect(f.radio.status()).toBe("idle");
       expect(f.start).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  });
+});
+
+const bonusAlbum: Album = {
+  reference: "release:@phemios/local/bonus",
+  title: "Bonus edition",
+  artist: null,
+  year: null,
+  tags: [],
+  compilation: false,
+};
+const bonusVideos: AlbumVideoList = {
+  compact: true,
+  stream: true,
+  items: [
+    { id: "0000000000000001", name: "01 Live.mp4", bytes: 20, duration_ms: 9_000 },
+    { id: "0000000000000002", name: "02 Studio.mp4", bytes: 30, duration_ms: 10_000 },
+  ],
+};
+function videoFixture() {
+  const f = fixture({ video: () => video });
+  const video = createAlbumVideoPlayback({
+    session: f.owner,
+    policy: () => "open",
+    prepare: async () => 0.5,
+    observe: () => {},
+    unmutedVolume: () => 0.5,
+    rememberVolume: () => {},
+    open: async () => ({ url: "video:test", release: () => {} }),
+  });
+  return { ...f, video };
+}
+
+it("queues album clips before EOF, respects reorder and removal, and resumes a stopped clip at its own position", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      const { queue, native, setNative, video, start } = videoFixture();
+      await queue.appendAlbumVideos(bonusAlbum, bonusVideos, 10, false);
+      expect(queue.queue().map((row) => row.title)).toEqual(["a", "b", "Live", "Studio"]);
+      expect(start).not.toHaveBeenCalled();
+      expect(video.current()).toBeUndefined();
+      await queue.action("queue", { queue_id: queue.state().queue_id, order: [0, 1, 3, 2] });
+      expect(start).not.toHaveBeenCalled();
+      setNative({ ...native(), status: "ended", index: 1, reference: track("b").reference });
+      await settle();
+      expect(queue.current()?.video?.item.name).toBe("02 Studio.mp4");
+      expect(video.title()).toBe("Studio");
+      expect(video.current()).toMatchObject({ firstNumber: 4, albumTotal: 4 });
+      await queue.removeOccurrence(2);
+      expect(queue.queue().map((row) => row.title)).toEqual(["a", "b", "Studio"]);
+      const held = video.current()!;
+      video.updateTime(held, { currentTime: 4, duration: 10 } as HTMLVideoElement);
+      video.observe(held, "playing");
+      expect(queue.state().position_ms).toBe(4_000);
+      expect(await queue.action("stop")).toBe(true);
+      expect(video.current()).toBeUndefined();
+      expect(queue.state().status).toBe("idle");
+      expect(queue.state().position_ms).toBe(4_000);
+      await queue.togglePlayback();
+      expect(video.current()?.positionMs).toBe(4_000);
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("omits an excluded clip without changing the album numbers of the remaining clips", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      const { queue } = videoFixture();
+      const items = bonusVideos.items.map((item, i) => ({
+        ...item,
+        selection_key: String(10 + i).padStart(16, "0"),
+      }));
+      await queue.appendAlbumVideos(
+        { ...bonusAlbum, trackCount: 1 },
+        { ...bonusVideos, items, excluded: [items[0]!.selection_key] },
+        10,
+        false,
+      );
+      const clips = queue.queue().filter((row) => row.video);
+      expect(clips).toHaveLength(1);
+      expect(clips[0]).toMatchObject({ title: "Studio", number: 3, albumTotal: 3 });
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("keeps the native audio run when every bonus is excluded", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      const { queue, video, start } = videoFixture();
+      await queue.appendAlbumVideos(
+        bonusAlbum,
+        { ...bonusVideos, excluded: bonusVideos.items.map((item) => item.id) },
+        10,
+        false,
+      );
+      expect(queue.queue().map((row) => row.title)).toEqual(["a", "b"]);
+      expect(queue.activeMixedQueue()).toBe(false);
+      expect(video.current()).toBeUndefined();
+      expect(start).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("retains the confirmed album EOF while loading clips and follows the edited queue after a video", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      const { queue, native, setNative, video, start } = videoFixture();
+      setNative({ ...native(), status: "ended", index: 1, reference: track("b").reference });
+      await queue.appendAlbumVideos(bonusAlbum, bonusVideos, 10, true);
+      await settle();
+      expect(video.title()).toBe("Live");
+      queue.deferAppend([track("c")]);
+      video.observe(video.current()!, "ended");
+      await settle();
+      expect(video.title()).toBe("Studio");
+      video.observe(video.current()!, "ended");
+      await settle();
+      expect(start).toHaveBeenCalledWith([expect.objectContaining({ title: "c" })], 0);
+      expect(queue.current()?.title).toBe("c");
     } finally {
       dispose();
     }

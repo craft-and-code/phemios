@@ -244,6 +244,8 @@ export function createNetworkAudio(options: {
     start: (bind: string, endpoint: string, settings: { pin?: string; replace?: boolean } = {}) =>
       perform(async (held, ticket) => {
         const tracks = options.queue().map((row) => row.reference);
+        if (tracks.some((reference) => reference.startsWith("video:")))
+          throw Error(t("La diffusion audio ne prend pas en charge les vidéos de la file."));
         const device = devices().find(
           (row) => deviceKey(row) === endpoint || row.endpoint === endpoint,
         );

@@ -8,6 +8,7 @@ import {
   type ExternalKind,
   type ExternalOwner,
   type ExternalSelection,
+  type VideoPlaybackStatus,
 } from "./external-listening-model";
 import {
   createExternalListeningQueue,
@@ -174,10 +175,12 @@ export function createExternalListening(input: ExternalListeningInput) {
     return queue.flush();
   }
   function suspend() {
-    if (!alive || suspended) return;
-    suspended = true;
-    for (const held of untrack(active).values()) held.clock.playing(false);
-    void flush();
+    if (!alive) return;
+    if (!suspended) {
+      suspended = true;
+      for (const held of untrack(active).values()) held.clock.playing(false);
+    }
+    return flush();
   }
   function resume() {
     if (!alive || !suspended) return;
@@ -216,6 +219,32 @@ export function createExternalListening(input: ExternalListeningInput) {
       feed: Parameters<typeof podcastListening>[0],
       episode: Parameters<typeof podcastListening>[1],
     ) => capture("podcast", () => podcastListening(feed, episode)),
+    observeVideo(
+      scope: ExternalOwner,
+      reference: string,
+      video: { id: string; title: string; artist?: string | undefined; album?: string | undefined },
+      status: VideoPlaybackStatus,
+    ) {
+      if (!alive || !queue.current(scope)) return;
+      const identity = JSON.stringify([reference, video.id]);
+      const held = untrack(active).get("video");
+      const same =
+        held?.scope.owner === scope.owner &&
+        held?.scope.source === scope.source &&
+        held.selection.identity === identity;
+      if (!same) {
+        if (status !== "playing") return;
+        begin(scope, {
+          kind: "video",
+          identity,
+          group: identity,
+          ...(video.artist?.trim() && { artist: listeningLabel(video.artist, "") }),
+          ...(video.album?.trim() && { album: listeningLabel(video.album, "") }),
+          title: listeningLabel(video.title, "Vidéo"),
+        });
+      }
+      observe("video", status);
+    },
     observe,
     flush,
     retry: flush,

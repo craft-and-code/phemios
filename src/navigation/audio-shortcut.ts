@@ -2,7 +2,10 @@ import { footerTransport } from "./contextual-play";
 import type { createPlayback } from "../library/playback";
 import type { createRadioPlayback } from "../radio/playback";
 import type { createPodcastPlayback } from "../podcasts/playback";
+import type { createAlbumVideoPlayback } from "../library/album-video-playback";
+type Video = ReturnType<typeof createAlbumVideoPlayback>;
 type Audio = {
+  albumVideo?: Pick<Video, "current" | "mute" | "stop" | "step">;
   player: Pick<ReturnType<typeof createPlayback>, "busy" | "state" | "toggleMute" | "action"> & {
     radioQueueActive: () => boolean;
   };
@@ -14,7 +17,14 @@ export async function controlAudioShortcut(
   action: "mute" | "stop" | "next" | "previous",
   audio: Audio,
 ) {
-  const { player, podcast, radio } = audio;
+  const { player, podcast, radio, albumVideo } = audio;
+  if (albumVideo?.current()) {
+    if (action === "mute") albumVideo.mute();
+    else if (albumVideo.current()?.queued) await player.action(action);
+    else if (action === "stop") albumVideo.stop();
+    else albumVideo.step(action === "next" ? 1 : -1);
+    return;
+  }
   const media = podcast.episode() ? podcast : radio.station() ? radio : undefined;
   if (media) {
     if (action === "mute") media.mute();
@@ -30,6 +40,7 @@ export async function controlAudioShortcut(
 }
 
 type ToggleAudio = {
+  albumVideo?: Pick<Video, "current" | "status" | "pause" | "resume" | "toggle">;
   player: Pick<
     ReturnType<typeof createPlayback>,
     "busy" | "state" | "queue" | "action" | "togglePlayback" | "startReference"
@@ -46,6 +57,14 @@ export async function toggleAudioShortcut(
   reference: string,
   system?: { intent: "toggle" | "play" | "pause" },
 ) {
+  const albumVideo = audio.albumVideo;
+  if (albumVideo?.current()) {
+    if (system?.intent === "pause") albumVideo.pause();
+    else if (system?.intent === "play") {
+      if (albumVideo.status() !== "playing") albumVideo.resume();
+    } else albumVideo.toggle();
+    return;
+  }
   const player = audio.player;
   if (player.busy()) return;
   const keyboardTransport = footerTransport({

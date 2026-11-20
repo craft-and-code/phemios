@@ -13,6 +13,7 @@ export function CatalogueArtwork(props: {
   class?: string;
   label?: string;
   fallbackRelease?: string | undefined;
+  fallbackIcon?: "video" | undefined;
 }) {
   const library = useLibrary();
   const [visible, setVisible] = createSignal(false);
@@ -48,7 +49,7 @@ export function CatalogueArtwork(props: {
               }
               fallback={
                 <span class="cover-fallback" title={library.imageError(props.reference, kind())}>
-                  <Icon name={kind() === "portrait" ? "users" : "disc"} />
+                  <Icon name={props.fallbackIcon ?? (kind() === "portrait" ? "users" : "disc")} />
                 </span>
               }
             >
@@ -89,5 +90,10 @@ export function queueSearchArtwork(row: QueueSearchItem) {
 
 /** Current-queue entries retain the exact edition selected for playback. */
 export function queueTrackArtwork(row: PlayableSelection) {
-  return row.album ? <CatalogueArtwork reference={row.album.reference} /> : undefined;
+  return row.album ? (
+    <CatalogueArtwork
+      reference={row.album.reference}
+      fallbackIcon={row.video ? "video" : undefined}
+    />
+  ) : undefined;
 }

@@ -45,6 +45,7 @@ import FileClock from "lucide-solid/icons/file-clock";
 import FileQuestionMark from "lucide-solid/icons/file-question-mark";
 import FileDown from "lucide-solid/icons/file-down";
 import FileMusic from "lucide-solid/icons/file-music";
+import Film from "lucide-solid/icons/film";
 import FileText from "lucide-solid/icons/file-text";
 import FolderOpen from "lucide-solid/icons/folder-open";
 import GalleryHorizontalEnd from "lucide-solid/icons/gallery-horizontal-end";
@@ -182,6 +183,7 @@ const symbols = new Map<string, LucideIcon>(
     "chevron-down": ChevronDown,
     check: Check,
     podcast: MicSignal,
+    video: Film,
     recognition: ScanSearch,
     gear: Settings,
     sparkles: Sparkles,

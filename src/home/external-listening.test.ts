@@ -538,3 +538,98 @@ it("exposes the captured podcast owner for the current card while paused and ret
     f.dispose();
   }
 });
+
+it("records a video after playback starts and saves only time spent watching", async () => {
+  const f = fixture();
+  const scope = { source: "server" as const, owner: owner() };
+  f.replace(scope.owner);
+  const reference = "release:private album path";
+  const video = {
+    id: "0000000000000001",
+    title: "Concert film",
+    artist: "Portishead",
+    album: "Magic Doors",
+  };
+  const play = (status: "playing" | "paused" | "ended" | "idle") =>
+    f.listening.observeVideo(scope, reference, video, status);
+  try {
+    play("idle");
+    step(12_000);
+    await f.listening.flush();
+    expect(f.post).not.toHaveBeenCalled();
+
+    play("playing");
+    step(2_000);
+    play("paused");
+    step(10_000);
+    await f.listening.flush();
+    const first = f.post.mock.calls[0]?.[1];
+    expect(first).toMatchObject({
+      kind: "video",
+      key: createHash("sha256")
+        .update(JSON.stringify([reference, video.id]))
+        .digest("hex"),
+      title: "Concert film",
+      artist: "Portishead",
+      album: "Magic Doors",
+      duration_ms: 2_000,
+    });
+
+    play("playing");
+    step(5_000);
+    play("ended");
+    await f.listening.flush();
+    expect(f.post.mock.calls[1]?.[1]).toMatchObject({
+      event_id: first?.event_id,
+      duration_ms: 7_000,
+    });
+
+    play("playing");
+    step(1_000);
+    play("idle");
+    await f.listening.flush();
+    expect(f.post.mock.calls[2]?.[1]).toMatchObject({ duration_ms: 1_000 });
+    expect(f.post.mock.calls[2]?.[1].event_id).not.toBe(first?.event_id);
+
+    let acknowledge!: (result: { accepted: boolean; client_declared: boolean }) => void;
+    f.post.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          acknowledge = resolve;
+        }),
+    );
+    play("playing");
+    step(1_250);
+    const saving = f.listening.suspend();
+    expect(saving).toBeInstanceOf(Promise);
+    step(5_000);
+    await vi.waitFor(() => expect(f.post).toHaveBeenCalledTimes(4));
+    const observed = vi.fn();
+    void saving?.then(observed);
+    expect(f.post.mock.calls[3]?.[1]).toMatchObject({ duration_ms: 1_250 });
+    expect(observed).not.toHaveBeenCalled();
+    acknowledge({ accepted: true, client_declared: true });
+    await saving;
+    expect(observed).toHaveBeenCalledOnce();
+  } finally {
+    f.dispose();
+  }
+});
+
+it("keeps recording clips on older engines that accept only the video title", async () => {
+  const f = fixture({ programmesSupported: async () => false });
+  const scope = { source: "server" as const, owner: owner() };
+  f.replace(scope.owner);
+  try {
+    const clip = { id: "clip", title: "Silence", artist: "Portishead", album: "Magic Doors" };
+    f.listening.observeVideo(scope, "release:fixture", clip, "playing");
+    step(2000);
+    await f.listening.flush();
+    const report = f.post.mock.calls[0]?.[1];
+    expect(report).toMatchObject({ kind: "video", title: "Silence", duration_ms: 2000 });
+    expect(report).not.toHaveProperty("artist");
+    expect(report).not.toHaveProperty("album");
+  } finally {
+    f.dispose();
+  }
+});

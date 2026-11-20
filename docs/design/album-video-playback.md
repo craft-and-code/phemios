@@ -1,0 +1,23 @@
+# Extended album video playback
+
+Phémios asks Aède for the adjacent clips of the exact displayed edition. With `album_video_formats_v1`, this includes MP4/M4V/F4V, MKV, WebM, AVI/DivX, MOV/QT, MPG/MPEG/VOB, TS/MTS/M2TS, Ogg Video, ASF/WMV, FLV, 3GP/3G2, MXF, RealMedia, NUT and DV. Container admission is separate from codec availability. Files without a known duration show a dash in the album list. Playback displays the duration reported by the media element.
+
+Phémios streams the admitted original first. After a decode or unsupported-source error before the clip starts, the feature-enabled desktop host tries GStreamer once. An authenticated, bounded range reader stages the source in a private temporary directory. GStreamer selects the input decoders from its installed plugins and creates a seekable H.264/AAC MP4 in that directory. The WebView keeps the same Playback controls and history. A completed copy is removed when its grant is retired. The source files are read-only. Conversion must finish before the video can start, uses the first decodable video and audio tracks, and does not carry embedded subtitles or alternate tracks. One conversion can run at a time. The source and compatibility copy are each capped at 1 GiB, and conversion has a 20-minute ceiling.
+
+## Queue and presentation
+
+After Aède confirms an album's audio selection, Phémios reads the bonus videos for that exact release and appends them to the shared queue. The audio run starts without waiting for that listing. Album positions count audio tracks and adjacent videos together, including unchecked items. With `album_video_visibility_v1`, the release annotation preserves individual video exclusions for the current account. Explicit video playback remains available. The shared occurrence IDs let clips be moved, removed, restarted and restored with their position. The native player still receives only contiguous music runs. A video that reaches its end hands off to the next occurrence in the edited queue. Video remains separate from catalogue-only exports, alarms and external audio casting.
+
+The footer controls the active HTML media element. Its native seek slider, shared with podcasts, previews the chosen time while held and commits on release. Media-clock updates cannot replace the gesture. An explicit seek during startup supersedes the saved position when metadata arrives. The native control overlay is hidden. On Apple WebKit the original video plays its own audible soundtrack. A silent audio-only meter follows the same grant during playback and discards its old buffer on seeks. Meter startup never blocks the player's transport. The footer and video queue occurrences request the exact release cover from the shared artwork cache and use a film icon when it is missing. On Apple WebKit the visible inline player paints decoded frames onto one persistent canvas and holds the current image at Pause. Frame callbacks drive playback, with media-clock updates when the native layer stops issuing callbacks. Painting stops outside the visible player. Other engines retain a display-only frame during pause. A film icon identifies clips in the queue, footer and current history card. A local blob or a native grant with `native_album_video_meter_v1` also supplies soundtrack RMS to the four ordinary playing bars. Older hosts keep their native sound path. The `video_history_metadata_v1` server capability preserves the artist and album with the visit. On Apple devices the Playback AirPlay button offers screen mirroring for these local media URLs. Opening and closing the immersive view collapses and restores its metadata without recreating the media element, and honors reduced motion.
+
+## Development and distribution
+
+The `video-gstreamer` Cargo feature enables the fallback in the native bridge on macOS and Windows. Native web playback remains available for formats the WebView or browser accepts. Ordinary builds can run without GStreamer. A feature-enabled build needs the [GStreamer development SDK](https://gstreamer.freedesktop.org/download/) and a matching runtime on its target machine. Include the standard container/codec plugin sets, along with MP4 muxing, an H.264 encoder and an AAC encoder. The exact installed input decoder set determines the files the fallback can read. On macOS set `PKG_CONFIG_PATH` to the SDK's `lib/pkgconfig` when the SDK is outside pkg-config's search path.
+
+```sh
+npm run tauri -- dev --features video-gstreamer
+npm run tauri -- build --features video-gstreamer
+cargo test --locked -p phemios --lib --features video-gstreamer album_video
+```
+
+The distributable app's default build does not bundle GStreamer. Test a feature-enabled build with the intended distribution runtime before shipping it.

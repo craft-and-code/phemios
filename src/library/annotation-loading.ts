@@ -33,6 +33,11 @@ export function parseAnnotation(raw: unknown, reference?: string): Annotation {
         new TextEncoder().encode(row.album_dsp).length > 8192 ||
         typeof row.album_dsp_revision !== "string" ||
         !/^[0-9a-f]{32}$/.test(row.album_dsp_revision))) ||
+    (row.excluded_videos !== undefined &&
+      (!row.reference.startsWith("release:") ||
+        !Array.isArray(row.excluded_videos) ||
+        row.excluded_videos.length > 256 ||
+        row.excluded_videos.some((id) => typeof id !== "string" || !/^[a-f0-9]{16}$/.test(id)))) ||
     (row.album_hidden !== undefined &&
       (typeof row.album_hidden !== "boolean" || !row.reference.startsWith("track:"))) ||
     !(

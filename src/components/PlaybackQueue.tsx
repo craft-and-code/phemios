@@ -188,10 +188,17 @@ export function PlaybackQueue(props: {
               cover={
                 row.radio ? (
                   <StationLogo uuid={row.radio.uuid} image={row.radio.image} load={loadRadioLogo} />
-                ) : props.standalone ? (
-                  <Show when={row.album?.reference} fallback={<Icon name="disc" />}>
+                ) : props.standalone || row.video ? (
+                  <Show
+                    when={row.album?.reference}
+                    fallback={<Icon name={row.video ? "video" : "disc"} />}
+                  >
                     {(reference) => (
-                      <CatalogueArtwork reference={reference()} class="queue-catalogue-artwork" />
+                      <CatalogueArtwork
+                        reference={reference()}
+                        class="queue-catalogue-artwork"
+                        fallbackIcon={row.video ? "video" : undefined}
+                      />
                     )}
                   </Show>
                 ) : undefined
@@ -202,7 +209,7 @@ export function PlaybackQueue(props: {
                   ? (player.state().status as "playing" | "paused" | "connecting")
                   : undefined
               }
-              level={player.state().level}
+              level={row.video ? library.albumVideo.level() : player.state().level}
               reorderable={reorderable()}
               playable={player.canStart(row.reference) && !player.busy()}
               drag={drag}

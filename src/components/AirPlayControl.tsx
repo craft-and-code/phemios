@@ -6,12 +6,16 @@ import { AirPlayDialog } from "./AirPlayDialog";
 import { ReceiverButton } from "./ReceiverDialog";
 
 /** The native output picker and the Playback stage use the same current playback owner. */
-export function AirPlayControl(props: { route: AirPlayRoute; onPresent?: () => void }) {
+export function AirPlayControl(props: {
+  route: AirPlayRoute;
+  presentationOnly?: boolean;
+  onPresent?: () => void;
+}) {
   const library = useLibrary(),
     player = library.player;
   const [opened, setOpened] = createSignal(false);
   const refresh = () => {
-    if (opened() && props.route === "coreaudio") void player.discover();
+    if (opened() && !props.presentationOnly && props.route === "coreaudio") void player.discover();
   };
   onMount(() => window.addEventListener("focus", refresh));
   onCleanup(() => window.removeEventListener("focus", refresh));
@@ -27,6 +31,7 @@ export function AirPlayControl(props: { route: AirPlayRoute; onPresent?: () => v
       />
       <Show when={opened()}>
         <AirPlayDialog
+          presentationOnly={props.presentationOnly ?? false}
           systemPicker={props.route === "control-center"}
           outputs={player.outputs()}
           device={player.device()}
@@ -36,7 +41,7 @@ export function AirPlayControl(props: { route: AirPlayRoute; onPresent?: () => v
             !library.networkAudio.active()
           }
           busy={player.busy() || player.discovering()}
-          error={props.route === "coreaudio" ? player.error() : ""}
+          error={!props.presentationOnly && props.route === "coreaudio" ? player.error() : ""}
           onChoose={(id) => void player.chooseOutput(id)}
           onRefresh={refresh}
           onSettings={openAirPlaySettings}

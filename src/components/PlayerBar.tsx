@@ -22,6 +22,7 @@ import { t } from "../i18n";
 import { createMemo, Show } from "solid-js";
 import { useLibrary } from "../library/context";
 import { PlayingBars } from "./PlayingBars";
+import { CatalogueArtwork } from "./CatalogueArtwork";
 import { Artwork } from "./Artwork";
 import { Icon } from "./Icon";
 import { PlaybackViewLink } from "./PlaybackViewLink";
@@ -44,6 +45,7 @@ export function PlayerBar(
   }));
   const position = player.seekPosition;
   const displayed = () => playbackDisplay(player.current(), state(), player.queue());
+  const preparedVideo = () => !!displayed()?.video;
   const cover = () => displayed()?.album;
   const direct = () => ["dop", "bit-perfect"].includes(player.policy());
   const dop = () => player.policy() === "dop";
@@ -65,7 +67,7 @@ export function PlayerBar(
           when={cover()}
           fallback={
             <div class="idle-cover">
-              <Icon name="disc" />
+              <Icon name={preparedVideo() ? "video" : "disc"} />
             </div>
           }
         >
@@ -75,7 +77,9 @@ export function PlayerBar(
               href={`#/album/${encodeURIComponent(current().reference)}`}
               aria-label={t("Ouvrir {0}", current().title)}
             >
-              <Artwork album={current()} thumbnail />
+              <Show when={preparedVideo()} fallback={<Artwork album={current()} thumbnail />}>
+                <CatalogueArtwork reference={current().reference} fallbackIcon="video" />
+              </Show>
             </a>
           )}
         </Show>
@@ -100,9 +104,11 @@ export function PlayerBar(
                   <a
                     class="playing-track-link"
                     href={
-                      cdReference(row().reference)
-                        ? "#/cd"
-                        : `#/track/${encodeURIComponent(row().reference)}`
+                      row().video
+                        ? "#/playback"
+                        : cdReference(row().reference)
+                          ? "#/cd"
+                          : `#/track/${encodeURIComponent(row().reference)}`
                     }
                   >
                     {row().title}
@@ -110,11 +116,22 @@ export function PlayerBar(
                 )}
               </Show>
             </strong>
-            <Show when={player.current() && !player.isCd() ? player.current() : undefined}>
+            <Show
+              when={
+                player.current() && !player.isCd() && !preparedVideo()
+                  ? player.current()
+                  : undefined
+              }
+            >
               {(row) => <PlayingFavourite reference={row().reference} />}
             </Show>
           </span>
           <small class="playing-artist-line">
+            <Show when={preparedVideo()}>
+              <span class="playing-video-kind" role="img" aria-label={t("Vidéo")}>
+                <Icon name="video" />
+              </span>
+            </Show>
             <Show when={displayed()?.album?.artist} fallback={displayed()?.artist}>
               {(artist) => (
                 <a class="playing-artist-link" href={`#/artist/${encodeURIComponent(artist())}`}>

@@ -41,7 +41,9 @@ export function QueueTrackRow(props: {
   const description = () =>
     props.row.radio
       ? t("Radio en direct")
-      : [props.row.artist, props.row.album?.title].filter(Boolean).join(" · ");
+      : [props.row.video ? t("Vidéo") : undefined, props.row.artist, props.row.album?.title]
+          .filter(Boolean)
+          .join(" · ");
   const activity = () => (
     <span class="queue-track-state" onClick={(event) => event.stopPropagation()}>
       <Show when={props.status}>
@@ -94,7 +96,12 @@ export function QueueTrackRow(props: {
       >
         <Icon name="grip" />
       </button>
-      <QueueTrackLeading position={props.position} total={props.total} {...props.words} />
+      <QueueTrackLeading
+        position={props.position}
+        total={props.total}
+        video={!!props.row.video}
+        {...props.words}
+      />
       <div class="queue-track-controls" classList={{ "queue-remove-column": props.standalone }}>
         <QueueRemoveButton
           title={props.row.title}

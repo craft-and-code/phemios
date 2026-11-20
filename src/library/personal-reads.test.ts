@@ -642,3 +642,36 @@ it("renders a radio visit without requesting a catalogue track", async () => {
     dispose();
   }
 });
+
+it("reads a video visit without loading any audio track", async () => {
+  const video = {
+    name: "Concert film",
+    visit: "first-screening",
+    artist: "Portishead",
+    album: "Magic Doors",
+  };
+  const request = vi.fn().mockResolvedValue({
+    items: [{ video, at: 100, ms_played: 8000, completed: false }],
+    tracks: [],
+    total: 1,
+  });
+  let dispose!: () => void;
+  const reads = createRoot((end) => {
+    dispose = end;
+    return createPersonalReads(
+      () => "history",
+      () => account,
+      () => 0,
+      request,
+    );
+  });
+  try {
+    await settle();
+    expect(reads.history()).toMatchObject([
+      { title: video.name, artist: "Portishead", album: "Magic Doors", video, track: "" },
+    ]);
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    dispose();
+  }
+});

@@ -9,7 +9,7 @@ import type { AccountSession, Snapshot } from "./server";
 import { referenceSource, type SourceId } from "./sources";
 import { parseTrackDetail } from "./track-detail";
 
-type QueueRow = Pick<PlayableSelection, "reference" | "album" | "radio" | "durationMs">;
+type QueueRow = Pick<PlayableSelection, "reference" | "album" | "radio" | "video" | "durationMs">;
 
 /** Resolve older queue rows off the playback path, with one read per distinct missing edition. */
 export function createQueueDurationRead(

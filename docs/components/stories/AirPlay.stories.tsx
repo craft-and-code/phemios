@@ -82,3 +82,14 @@ export const AppleWeb: Story = {
     await userEvent.click(page.getByRole("button", { name: "AirPlay" }));
   },
 };
+
+export const AlbumVideo: Story = {
+  args: { presentationOnly: true },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = within(page.getByRole("dialog", { name: "AirPlay" }));
+    expect(dialog.queryByRole("heading", { name: t("Diffuser le son") })).toBeNull();
+    await userEvent.click(dialog.getByRole("button", { name: t("Présenter la vue Lecture") }));
+    expect(page.getByRole("status")).toHaveTextContent("playback");
+  },
+};

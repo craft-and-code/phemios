@@ -3899,3 +3899,82 @@ it("hands DoP silence to browser playback and restores shared gain on unmute", a
     }
   });
 });
+
+it.each(["natural", "stop", "skip", "replace account", "single track"] as const)(
+  "handles the album video continuation at %s playback",
+  async (ending) => {
+    await createRoot(async (dispose) => {
+      const owner: AccountSession = {
+        nativeSession: "album-video-owner",
+        server: "http://127.0.0.1:3180",
+        account: { id: "owner", username: "owner", role: "user" },
+      };
+      let account = owner;
+      const queued = { ...idlePlayback, total: 2, queue: [0, 1], queue_id: 7 };
+      const last = { ...queued, reference: "track:two", index: 1, status: "playing" };
+      const ended = { ...last, status: "ended" };
+      const player = createPlayback(
+        () => true,
+        () => ({ albums: [album], artists: [] }),
+        undefined,
+        () => account,
+      );
+      vi.mocked(requestAede).mockImplementation(async (path) =>
+        path === "/api/v1/status"
+          ? { capabilities: [] }
+          : {
+              items: tracks.map((track, index) => ({
+                ...track,
+                release: album.reference,
+                number: index + 1,
+                album_total: 2,
+              })),
+            },
+      );
+      vi.mocked(playbackStart).mockResolvedValue(last);
+      vi.mocked(playbackState).mockResolvedValue(ended);
+      try {
+        await player.startReference(ending === "single track" ? "track:one" : album.reference);
+        expect(player.state().status).toBe("playing");
+        expect(player.albumVideoContinuation()).toBeUndefined();
+        if (ending === "stop" || ending === "skip") {
+          vi.mocked(playbackControl).mockResolvedValue(
+            ending === "stop" ? { ...ended, status: "idle" } : ended,
+          );
+          await player.action(ending === "stop" ? "stop" : "next");
+        } else {
+          if (ending === "replace account") account = { ...owner };
+          await vi.advanceTimersByTimeAsync(3_000);
+        }
+        if (ending === "natural") {
+          expect(player.albumVideoContinuation()).toMatchObject({
+            reference: album.reference,
+            queueId: 7,
+          });
+          const continuation = player.albumVideoContinuation();
+          let settle!: (value: unknown) => void;
+          vi.mocked(playbackControl).mockReturnValueOnce(
+            new Promise((resolve) => {
+              settle = resolve;
+            }),
+          );
+          const change = player.action("repeat", "all");
+          try {
+            expect(player.busy()).toBe(true);
+            expect(player.albumVideoContinuation()).toBe(continuation);
+          } finally {
+            settle({ ...ended, repeat: "all" });
+            await change;
+          }
+          expect(player.albumVideoContinuation()).toBe(continuation);
+          player.dismissAlbumVideos(6);
+          expect(player.albumVideoContinuation()).toBeDefined();
+          player.dismissAlbumVideos(7);
+        }
+        expect(player.albumVideoContinuation()).toBeUndefined();
+      } finally {
+        dispose();
+      }
+    });
+  },
+);

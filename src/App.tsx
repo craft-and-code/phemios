@@ -108,6 +108,8 @@ import { TracksPage } from "./views/TracksPage";
 import { TrackPage } from "./views/TrackPage";
 import { TagsPage } from "./views/TagsPage";
 import { AlbumPage } from "./views/AlbumPage";
+import { PlaybackPage } from "./views/PlaybackPage";
+import { VideoPlayerBar } from "./components/VideoPlayerBar";
 import { WorkspacePage } from "./views/WorkspacePage";
 import { createPlaybackArtwork, playbackDisplay } from "./library/playback-display";
 
@@ -347,6 +349,29 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   });
   const activePage = (page: "settings" | "playback") =>
     current().kind === "section" && section() === page;
+  const video = library.albumVideo;
+  const videoArtist = () => {
+    const album = video.current()?.album;
+    return (
+      album?.artistName ??
+      library.artists().find((artist) => artist.reference === album?.artist)?.name
+    );
+  };
+  const playbackAllowed = () =>
+    activePage("playback") && parentalRouteAllowed(current(), library.parental.available);
+  const dspAlbum = () => {
+    const route = current();
+    return route.kind === "section" ? route.dspAlbum : undefined;
+  };
+  createEffect(
+    on(
+      video.launch,
+      (launch) => {
+        if (launch && !activePage("playback")) navigation.navigate("#/playback");
+      },
+      { defer: true },
+    ),
+  );
   const catalogSection = () => (navigation.collectionMenu() ? "albums" : section());
   const catalogCoverSection = () =>
     catalogueCoverSections.find((scope) => scope === catalogSection());
@@ -539,6 +564,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   const nativeMediaTitle = createMemo(() => {
     const player = library.player;
     return (
+      (video.current() ? video.title() : undefined) ??
       library.podcast.episode()?.title ??
       library.radio.station()?.name ??
       player.current()?.title ??
@@ -546,14 +572,17 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
     );
   });
   const nativeMediaPlaying = createMemo(() =>
-    library.podcast.episode()
-      ? library.podcast.status() === "playing"
-      : library.radio.station()
-        ? library.radio.status() === "playing"
-        : library.player.state().status === "playing",
+    video.current()
+      ? video.status() === "playing"
+      : library.podcast.episode()
+        ? library.podcast.status() === "playing"
+        : library.radio.station()
+          ? library.radio.status() === "playing"
+          : library.player.state().status === "playing",
   );
   const nativeMediaCanResume = createMemo(() => {
     const { player, radio, podcast } = library;
+    if (video.current()) return ["paused", "ended"].includes(video.status());
     return (
       player.queue().length > 0 &&
       !radio.station() &&
@@ -1034,7 +1063,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
             </For>
           </div>
         </Show>
-        <Show when={pageRoute()} keyed>
+        <Show when={!playbackAllowed() && pageRoute()} keyed>
           {({ route }) => (
             <ErrorBoundary
               fallback={(error) => (
@@ -1126,14 +1155,12 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                                       runtime()?.capabilities?.includes("tidal_catalogue_v1") ===
                                       true
                                     }
-                                    airplay={airplay()}
                                     onNavigate={(hash) => navigation.navigate(hash)}
                                     searchQuery={route.kind === "section" ? route.query : undefined}
                                     searchSource={
                                       route.kind === "section" ? route.searchSource : undefined
                                     }
                                     relationReference={relationReference()}
-                                    dspAlbum={route.kind === "section" ? route.dspAlbum : undefined}
                                     doctorReport={
                                       route.kind === "section" ? route.doctorReport : undefined
                                     }
@@ -1149,7 +1176,6 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                                     targetSource={
                                       route.kind === "section" ? route.targetSource : undefined
                                     }
-                                    onYear={browseAlbumYear}
                                     encyclopediaNavigation={{
                                       retainedBiography: navigation.retainedBiography(),
                                       onRetainBiography: navigation.retainBiography,
@@ -1389,19 +1415,53 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
             </ErrorBoundary>
           )}
         </Show>
+        <Show when={playbackAllowed() || !!video.current()}>
+          <ErrorBoundary
+            fallback={(failure) => (
+              <Show when={playbackAllowed()}>
+                <div class="page" role="alert">
+                  {t("Cette page est indisponible :")} {String(failure)}
+                </div>
+              </Show>
+            )}
+          >
+            <PlaybackPage
+              airplay={airplay()}
+              dspAlbum={dspAlbum()}
+              onYear={browseAlbumYear}
+              visible={playbackAllowed()}
+              videoArtist={videoArtist()}
+            />
+          </ErrorBoundary>
+        </Show>
       </main>
       <Show
-        when={footer() === "podcast"}
+        when={video.current()}
         fallback={
           <Show
-            when={footer() === "radio"}
-            fallback={<PlayerBar airplay={airplay()} playbackView={activePage("playback")} />}
+            when={footer() === "podcast"}
+            fallback={
+              <Show
+                when={footer() === "radio"}
+                fallback={<PlayerBar airplay={airplay()} playbackView={activePage("playback")} />}
+              >
+                <RadioPlayerBar playbackView={activePage("playback")} />
+              </Show>
+            }
           >
-            <RadioPlayerBar playbackView={activePage("playback")} />
+            <PodcastPlayerBar playbackView={activePage("playback")} />
           </Show>
         }
       >
-        <PodcastPlayerBar playbackView={activePage("playback")} />
+        {(selection) => (
+          <VideoPlayerBar
+            player={video}
+            queue={library.player}
+            selection={selection()}
+            artist={videoArtist()}
+            playbackView={playbackAllowed()}
+          />
+        )}
       </Show>
     </div>
   );

@@ -1,3 +1,4 @@
+import { isAlbumVideo } from "./album-video-model";
 import { parseRetainedStation } from "../radio/favourites";
 import { t } from "../i18n";
 import type { PlayableSelection } from "./playback-selection";
@@ -54,7 +55,9 @@ export function parsePlaybackBookmark(raw: string, owner: string): PlaybackBookm
       !text(row.reference, 16384) ||
       !(row.radio
         ? row.reference === `radio:@phemios/${source}/${parseRetainedStation(row.radio).uuid}`
-        : row.reference.startsWith("track:")) ||
+        : row.video
+          ? row.reference === `video:@phemios/${source}/${row.video.item?.id}`
+          : row.reference.startsWith("track:")) ||
       referenceSource(row.reference) !== source ||
       !text(row.title) ||
       !text(row.artist) ||
@@ -66,6 +69,16 @@ export function parsePlaybackBookmark(raw: string, owner: string): PlaybackBookm
     )
       throw invalid();
     if (row.radio && row.album !== null) throw invalid();
+    if (
+      row.video &&
+      (!row.album ||
+        row.radio ||
+        !isAlbumVideo(row.video.item) ||
+        typeof row.video.stream !== "boolean" ||
+        typeof row.video.compact !== "boolean" ||
+        (row.video.albumNumbered !== undefined && row.video.albumNumbered !== true))
+    )
+      throw invalid();
     const album = row.album;
     if (
       album !== null &&
@@ -82,6 +95,29 @@ export function parsePlaybackBookmark(raw: string, owner: string): PlaybackBookm
         (album.cover !== undefined && typeof album.cover !== "boolean"))
     )
       throw invalid();
+  }
+  // Older bookmarks numbered bonus clips separately. Recover the audio count from
+  // the exact edition, even if individual songs were removed or the queue reordered.
+  const legacy = new Map<string, { audio: number; clips: number }>();
+  for (const row of value.rows)
+    if (row.video && !row.video.albumNumbered && row.album) {
+      legacy.set(row.album.reference, { audio: 0, clips: row.albumTotal });
+    }
+  if (legacy.size) {
+    for (const row of value.rows) {
+      const group = row.album && legacy.get(row.album.reference);
+      if (group && !row.video) group.audio = Math.max(group.audio, row.albumTotal);
+    }
+    for (const row of value.rows) {
+      const group = row.album && legacy.get(row.album.reference);
+      if (!group?.audio) continue;
+      if (!count(group.audio + group.clips)) throw invalid();
+      if (row.video && !row.video.albumNumbered) {
+        row.number += group.audio;
+        row.video.albumNumbered = true;
+      }
+      row.albumTotal = group.audio + group.clips;
+    }
   }
   return value;
 }
@@ -106,6 +142,25 @@ export function capturePlaybackBookmark(
       const album = row.album;
       return {
         ...(row.radio ? { radio: row.radio } : {}),
+        ...(row.video
+          ? {
+              video: {
+                item: {
+                  id: row.video.item.id,
+                  name: row.video.item.name,
+                  bytes: row.video.item.bytes,
+                  duration_ms: row.video.item.duration_ms,
+                  ...(row.video.item.selection_key
+                    ? { selection_key: row.video.item.selection_key }
+                    : {}),
+                  ...(row.video.item.mime ? { mime: row.video.item.mime } : {}),
+                },
+                ...(row.video.albumNumbered ? { albumNumbered: true as const } : {}),
+                compact: row.video.compact,
+                stream: row.video.stream,
+              },
+            }
+          : {}),
         reference: row.reference,
         title: row.title,
         artist: row.artist,

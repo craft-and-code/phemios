@@ -1,4 +1,3 @@
-import type { AirPlayRoute } from "../platform/airplay";
 import { GlobalSearchPage } from "./GlobalSearchPage";
 import { HomePage } from "./HomePage";
 import { FavouritesPage } from "./FavouritesPage";
@@ -14,8 +13,6 @@ import { EncyclopediaPage } from "./EncyclopediaPage";
 import type { BiographyReaderNavigation } from "../library/biography-navigation";
 import { AchievementsPage } from "./AchievementsPage";
 import { AdvancedSearchPage } from "./AdvancedSearchPage";
-
-import { PlaybackPage } from "./PlaybackPage";
 
 import { Switch, Match, lazy, Suspense, Show, createMemo } from "solid-js";
 import { t } from "../i18n";
@@ -42,7 +39,6 @@ import { PlayersPage } from "./PlayersPage";
 import { AnalysisPage } from "./AnalysisPage";
 /** Section services stay reactive while navigation keeps the same workspace owner. */
 export function WorkspacePage(props: {
-  airplay?: AirPlayRoute | undefined;
   qobuzAvailable?: boolean;
   tidalAvailable?: boolean;
   tidalCollectionAvailable?: boolean;
@@ -64,7 +60,6 @@ export function WorkspacePage(props: {
   searchQuery?: string | undefined;
   searchSource?: "local" | "server" | undefined;
   podcastShow?: string | undefined;
-  dspAlbum?: string | undefined;
   tidalAlbum?: string | undefined;
   doctorReport?: DoctorReport | undefined;
   relationReference?: string | undefined;
@@ -75,7 +70,6 @@ export function WorkspacePage(props: {
   compact: boolean;
   onHomeGenre?: (genre: string) => void;
   onHomeReady?: (() => void) | undefined;
-  onYear: (year: number) => void;
   encyclopediaNavigation: Omit<BiographyReaderNavigation, "onBiographyNavigation">;
   onStatisticsBrowse: Parameters<typeof StatisticsPage>[0]["onBrowse"];
 }) {
@@ -158,9 +152,6 @@ export function WorkspacePage(props: {
         </Match>
         <Match when={props.section === "playlists"}>
           <PlaylistsPage query={props.query} />
-        </Match>
-        <Match when={props.section === "playback"}>
-          <PlaybackPage airplay={props.airplay} onYear={props.onYear} dspAlbum={props.dspAlbum} />
         </Match>
         <Match when={props.section === "moods"}>
           <MoodsPage query={props.query} />
@@ -304,11 +295,15 @@ function StreamingWorkspace(props: {
             tidalCatalogue={props.tidalCatalogue}
             tidalAlbum={props.tidalAlbum}
             onNavigate={props.onNavigate}
-            audioActive={[
-              library.player.state().status,
-              library.radio.status(),
-              library.podcast.status(),
-            ].some((status) => status === "playing" || status === "connecting")}
+            audioActive={
+              library.albumVideo.transportPlaying() ||
+              library.albumVideo.status() === "loading" ||
+              [
+                library.player.state().status,
+                library.radio.status(),
+                library.podcast.status(),
+              ].some((status) => status === "playing" || status === "connecting")
+            }
           />
         )}
       </Show>

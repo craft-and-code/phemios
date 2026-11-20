@@ -32,6 +32,7 @@ export interface Annotation {
   created_at?: number;
   /** Private omission from implicit album playback; explicit track play remains available. */
   album_hidden?: boolean;
+  excluded_videos?: string[];
   album_dsp?: string;
   album_dsp_revision?: string;
   rating: number | null;

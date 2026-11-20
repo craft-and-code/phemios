@@ -8,7 +8,7 @@ import { HistoryMetadataLink } from "./HistoryMetadataLink";
 export function HistoryNowPlaying(props: {
   item: { title: string; artist?: string | undefined; album?: PlayableSelection["album"] };
   context?: string | undefined;
-  kind?: "radio" | "podcast";
+  kind?: "radio" | "podcast" | "video";
   paused: boolean;
   disabled: boolean;
   onResume: () => void;
@@ -16,7 +16,9 @@ export function HistoryNowPlaying(props: {
 }) {
   return (
     <div class="history-current">
-      <Icon name={props.paused ? "pause" : (props.kind ?? "volume")} />
+      <Icon
+        name={props.paused ? "pause" : props.kind === "video" ? "volume" : (props.kind ?? "volume")}
+      />
       <div class="history-current-info">
         <small>{t("Écoute en cours")}</small>
         <button
@@ -49,6 +51,11 @@ export function HistoryNowPlaying(props: {
           </small>
         </Show>
       </div>
+      <Show when={props.kind === "video"}>
+        <span class="history-current-video" role="img" aria-label={t("Vidéo")}>
+          <Icon name="video" />
+        </span>
+      </Show>
       <Show when={props.lyric}>
         {(text) => (
           <p class="history-current-words" title={text()}>

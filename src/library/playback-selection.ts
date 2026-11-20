@@ -5,6 +5,7 @@ import { t } from "../i18n";
 import type { Album, Artist } from "./types";
 export interface PlayableSelection {
   radio?: import("../radio/directory").Station;
+  video?: import("./album-video-model").QueuedVideo;
   reference: string;
   title: string;
   album: Album | null;

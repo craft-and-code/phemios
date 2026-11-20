@@ -1,0 +1,23 @@
+.album-videos {
+  margin-block: var(--space-4, 16px);
+}
+.album-video-row .track-heading button.track-title {
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  font: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.album-video-symbol {
+  display: inline-grid;
+  place-items: center;
+  width: var(--row-action-size);
+  color: var(--muted);
+}
+.album-video-symbol svg {
+  width: var(--row-action-icon-size);
+  height: var(--row-action-icon-size);
+}

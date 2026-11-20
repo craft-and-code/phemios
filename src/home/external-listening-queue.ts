@@ -16,7 +16,7 @@ export type ExternalListeningInput = {
   capture: (kind: ExternalKind) => ExternalOwner | undefined;
   session: (source: ExternalOwner["source"]) => ExternalOwner["owner"] | undefined;
   report?: (message: string) => void;
-  supported?: (scope: ExternalOwner) => Promise<boolean>;
+  supported?: (scope: ExternalOwner, kind: ExternalKind) => Promise<boolean>;
   programmesSupported?: (scope: ExternalOwner, kind: ExternalKind) => Promise<boolean>;
   post?: (scope: ExternalOwner, report: ExternalReport) => Promise<unknown>;
   randomId?: () => string;
@@ -38,12 +38,19 @@ export function createExternalListeningQueue(input: ExternalListeningInput) {
     ["user", "admin"].includes(scope.owner.account.role);
   const supported =
     input.supported ??
-    (async (scope: ExternalOwner) =>
-      (await sourceCapabilities(scope.source, scope.owner)).includes("external_listening_v1"));
+    (async (scope: ExternalOwner, kind: ExternalKind) => {
+      const capabilities = await sourceCapabilities(scope.source, scope.owner);
+      return (
+        capabilities.includes("external_listening_v1") &&
+        (kind !== "video" || capabilities.includes("video_history_v1"))
+      );
+    });
   const programmesSupported =
     input.programmesSupported ??
     (async (scope: ExternalOwner, kind: ExternalKind) =>
-      (await sourceCapabilities(scope.source, scope.owner)).includes(kind + "_history_v1"));
+      (await sourceCapabilities(scope.source, scope.owner)).includes(
+        kind === "video" ? "video_history_metadata_v1" : kind + "_history_v1",
+      ));
   const post =
     input.post ??
     ((scope: ExternalOwner, body: ExternalReport) =>
@@ -109,7 +116,7 @@ export function createExternalListeningQueue(input: ExternalListeningInput) {
         continue;
       }
       try {
-        const available = await supported(record.scope);
+        const available = await supported(record.scope, record.selection.kind);
         if (!current(record.scope) || records.get(record.event_id) !== record) continue;
         if (!available) {
           records.delete(record.event_id);
@@ -118,12 +125,16 @@ export function createExternalListeningQueue(input: ExternalListeningInput) {
         record.key ??= await externalKey(record.selection);
         if (!current(record.scope) || records.get(record.event_id) !== record) continue;
         const withLabels =
-          record.selection.broadcasts?.length &&
+          (record.selection.broadcasts?.length ||
+            record.selection.artist ||
+            record.selection.album) &&
           (await programmesSupported(record.scope, record.selection.kind));
         if (!current(record.scope) || records.get(record.event_id) !== record) continue;
         // Duration and programme can both advance while the feature check is in flight.
         const labels = withLabels ? record.selection.broadcasts : undefined;
         const body: ExternalReport = {
+          ...(withLabels && record.selection.artist && { artist: record.selection.artist }),
+          ...(withLabels && record.selection.album && { album: record.selection.album }),
           ...(labels?.length ? { broadcasts: labels } : {}),
           kind: record.selection.kind,
           event_id: record.event_id,

@@ -7,11 +7,12 @@ import { ReceiverButton } from "./ReceiverDialog";
 import { NetworkAudio } from "./NetworkAudio";
 import { ChromecastDialog } from "./ChromecastDialog";
 
-export function ChromecastControl(props: { onPresent: () => void }) {
+export function ChromecastControl(props: { onPresent: () => void; video?: boolean }) {
   const audio = useLibrary().networkAudio;
   const [opened, setOpened] = createSignal(false);
   const present = castPresentation(isNative(), navigator);
-  const canSend = () => audio.enabled() && (!webEnabled() || webMode() === "personal");
+  const canSend = () =>
+    !props.video && audio.enabled() && (!webEnabled() || webMode() === "personal");
   return (
     <Show when={canSend() || present}>
       <ReceiverButton receiver="Chromecast" onOpen={() => setOpened(true)} />

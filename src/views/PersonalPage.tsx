@@ -229,6 +229,7 @@ export function PersonalPage(props: {
           ...query,
           ...(capabilities.includes("radio_history_v1") ? { radio: "true" } : {}),
           ...(podcastHistory ? { podcast: "true" } : {}),
+          ...(capabilities.includes("video_history_v1") ? { video: "true" } : {}),
         };
       }
       return requestAede(path, query, "GET", null, source, owner);
@@ -312,6 +313,21 @@ export function PersonalPage(props: {
       album: row.album === undefined ? album.title : row.album,
     };
   }
+  const videoListen = () => {
+    const video = library.albumVideo.current();
+    return currentHistoryListen({
+      status: library.albumVideo.status(),
+      owner: video?.owner,
+      session: library.session(),
+      item: video && {
+        title: library.albumVideo.title(),
+        album: video.album,
+        artist:
+          video.album.artistName ||
+          library.artists().find((row) => row.reference === video.album.artist)?.name,
+      },
+    });
+  };
   const externalKind = (): "radio" | "podcast" | undefined => {
     if (library.podcast.episode() && historyIsAudibleOrPaused(library.podcast.status()))
       return "podcast";
@@ -319,7 +335,7 @@ export function PersonalPage(props: {
   };
   const externalListen = () => {
     const kind = externalKind();
-    if (!kind) return;
+    if (videoListen() || !kind) return;
     const transport = library[kind];
     const scope = library.externalListening.currentOwner(kind);
     const episode = library.podcast.episode();
@@ -347,7 +363,7 @@ export function PersonalPage(props: {
     });
   };
   const listening = () =>
-    !externalKind()
+    !videoListen() && !externalKind()
       ? currentHistoryListen({
           item: library.player.current(),
           owner: library.sessionFor(library.player.current()?.reference ?? ""),
@@ -745,6 +761,17 @@ export function PersonalPage(props: {
             </Show>
           </div>
         </StickyHeader>
+        <Show when={videoListen()}>
+          {(row) => (
+            <HistoryNowPlaying
+              item={row()}
+              kind="video"
+              paused={library.albumVideo.status() === "paused"}
+              disabled={false}
+              onResume={library.albumVideo.resume}
+            />
+          )}
+        </Show>
         <Show when={externalListen()}>
           {(row) => (
             <HistoryNowPlaying
@@ -800,7 +827,7 @@ export function PersonalPage(props: {
             >
               {(row) => (
                 <Show
-                  when={row.radio ?? row.podcast}
+                  when={row.radio ?? row.podcast ?? row.video}
                   fallback={
                     <HistoryTrackRow
                       row={historyDetails(row)}
@@ -834,6 +861,18 @@ export function PersonalPage(props: {
                   }
                 >
                   {(visit) => {
+                    if (row.video)
+                      return (
+                        <HistoryExternalRow
+                          kind="video"
+                          name={row.video.name}
+                          artist={row.video.artist}
+                          album={row.video.album}
+                          items={[]}
+                          at={row.at}
+                          duration={row.ms_played ?? 0}
+                        />
+                      );
                     const key = () =>
                       row.radio ? "radio:" + row.radio.visit : "podcast:" + row.podcast!.feed;
                     const play = (episode?: string) => {
@@ -882,7 +921,7 @@ export function PersonalPage(props: {
           ((!library.session() && ["collections", "history"].includes(props.section)) ||
             (page() &&
               !page()?.items.length &&
-              (props.section !== "history" || !(listening() || externalListen()))))
+              (props.section !== "history" || !(listening() || externalListen() || videoListen()))))
         }
       >
         <EmptyState icon={sectionIcon(props.section)}>

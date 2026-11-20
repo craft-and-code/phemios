@@ -3,10 +3,13 @@ import type { SourceId } from "../library/sources";
 import { podcastUrl, type Episode, type Podcast } from "../podcasts/feed";
 import type { Station } from "../radio/directory";
 
-export type ExternalKind = "radio" | "podcast";
+export type VideoPlaybackStatus = "playing" | "paused" | "ended" | "error" | "idle";
+export type ExternalKind = "radio" | "podcast" | "video";
 /** Exact immutable login and origin retained from the initiating Play gesture. */
 export type ExternalOwner = { source: SourceId; owner: AccountSession };
 export type ExternalSelection = {
+  artist?: string;
+  album?: string;
   kind: ExternalKind;
   identity: string;
   group: string;
@@ -22,6 +25,8 @@ export type ExternalEvidence = {
 };
 /** Cumulative client declaration; never decoded-frame or physical-output evidence. */
 export type ExternalReport = {
+  artist?: string;
+  album?: string;
   broadcasts?: string[];
   kind: ExternalKind;
   event_id: string;
@@ -63,7 +68,7 @@ export function podcastListening(
       : {}),
   };
 }
-/** Feed URLs stay in memory; only their SHA-256 identity is submitted to Aède. */
+/** Feed URLs and video references stay in memory; Aède receives only their SHA-256 identity. */
 export async function externalKey(selection: ExternalSelection): Promise<string> {
   if (selection.kind === "radio") return selection.group;
   const bytes = await crypto.subtle.digest("SHA-256", utf8.encode(selection.group));
