@@ -7,6 +7,7 @@ import { ActionButton } from "../components/ActionButton";
 import { ImageCacheSettings } from "../components/ImageCacheSettings";
 import { ServerCacheSettings } from "../components/ServerCacheSettings";
 import { CoverSizeSettings } from "../components/CoverSizeSettings";
+import { menuLabel, type MenuPreferences } from "../navigation/menu-preferences";
 import { ServerRoots } from "../components/ServerRoots";
 import { Feedback } from "../components/Feedback";
 import { artistSlideshowSeconds, createToolPreferences } from "../library/tool-preferences";
@@ -26,7 +27,7 @@ import {
 } from "../platform/desktop";
 
 /** Registered folders, availability and explicit tasks are kept distinct. */
-export function SettingsLibraries() {
+export function SettingsLibraries(props: { menu: MenuPreferences }) {
   const prefs = createToolPreferences();
   const full = () => prefs.value().full,
     threads = () => prefs.value().threads;
@@ -156,7 +157,11 @@ export function SettingsLibraries() {
             }))}
           />
         </label>
-        <CoverSizeSettings preferences={prefs} />
+        <CoverSizeSettings
+          preferences={prefs}
+          menuOrder={props.menu.order}
+          menuLabel={(section) => menuLabel(section, props.menu)}
+        />
         <label>
           {t("Afficher l’index des albums à partir de")}
           <input

@@ -77,7 +77,7 @@ export function SettingsPage(props: {
       <SettingsTabs items={tabs} active={tab()} onActivate={setTab} panelId="settings-panel" />
       <div id="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${tab()}`}>
         <Show when={tab() === "libraries"}>
-          <Show when={webEnabled()} fallback={<SettingsLibraries />}>
+          <Show when={webEnabled()} fallback={<SettingsLibraries menu={props.menu.value()} />}>
             <WebSettings />
           </Show>
         </Show>

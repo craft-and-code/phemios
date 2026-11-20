@@ -190,19 +190,20 @@ export const SynchronizedPreferences: Story = {
     expect(checkbox).not.toBeChecked();
     expect(checkbox).toHaveFocus();
     expect(settings.getAllByRole("slider")).toHaveLength(10);
-    for (const label of [
+    const labels = [
       "Albums",
-      "Coffrets",
-      "Compilations",
       "Genres",
       "Compositeurs",
+      "Compilations",
+      "Coffrets",
       "Favoris",
       "Notes",
       "Étiquettes",
       "Collections",
-    ]) {
-      expect(slider(`Taille des pochettes · ${label}`)).toHaveValue("190");
-    }
+    ];
+    const controls = labels.map((label) => slider(`Taille des pochettes · ${label}`));
+    expect(settings.getAllByRole("slider").slice(1)).toEqual(controls);
+    controls.forEach((control) => expect(control).toHaveValue("190"));
     change(slider("Taille des pochettes · Collections"), "130");
     expect(collections).toHaveValue("130");
     expect(albums).toHaveValue("190");
@@ -247,4 +248,59 @@ export const SynchronizedPreferencesNarrow: Story = {
       </div>
     ),
   ],
+};
+
+export const CustomizedMenuOrder: Story = {
+  render: () => (
+    <CoverSizeSettings
+      preferences={createCoverSizing(
+        () => ({ ...defaultCoverSizes, coverSizesLinked: false }),
+        () => {},
+      )}
+      menuOrder={[
+        "artists",
+        "composers",
+        "albums",
+        "tracks",
+        "genres",
+        "boxsets",
+        "compilations",
+        "collections",
+        "tags",
+        "favourites",
+        "rated",
+      ]}
+      menuLabel={(view) =>
+        ({
+          composers: "Compositeurs",
+          albums: "Mes disques",
+          genres: "Genres",
+          boxsets: "Coffrets",
+          compilations: "Compilations",
+          collections: "Collections",
+          tags: "Étiquettes",
+          favourites: "Favoris",
+          rated: "Notes",
+        })[view]
+      }
+    />
+  ),
+  play: ({ canvasElement }) => {
+    const controls = within(canvasElement).getAllByRole("slider");
+    expect(controls.map((control) => control.getAttribute("aria-label"))).toEqual([
+      "Taille par défaut des pochettes",
+      ...[
+        "Compositeurs",
+        "Mes disques",
+        "Genres",
+        "Coffrets",
+        "Compilations",
+        "Collections",
+        "Étiquettes",
+        "Favoris",
+        "Notes",
+      ].map((label) => `Taille des pochettes · ${label}`),
+    ]);
+    canvasElement.dataset.customCoverOrderChecked = "passed";
+  },
 };

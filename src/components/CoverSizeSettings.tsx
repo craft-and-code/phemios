@@ -1,12 +1,21 @@
 import { For, Show } from "solid-js";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { t } from "../i18n";
-import { coverSections, type createCoverSizing } from "../library/cover-sizing";
+import { coverSections, type CoverSection, type createCoverSizing } from "../library/cover-sizing";
 import { sections } from "../navigation/routes";
 import { LibraryCoverSize } from "./LibraryCoverSize";
 
 /** Display the same cover-size scopes that the library controls use. */
-export function CoverSizeSettings(props: { preferences: ReturnType<typeof createCoverSizing> }) {
+export function CoverSizeSettings(props: {
+  preferences: ReturnType<typeof createCoverSizing>;
+  menuOrder?: readonly string[];
+  menuLabel?: (section: CoverSection) => string;
+}) {
+  const defaultOrder = sections.map(({ id }) => id);
+  const ordered = () =>
+    (props.menuOrder ?? defaultOrder).filter((id): id is CoverSection =>
+      coverSections.some((section) => id === section),
+    );
   const prefs = props.preferences;
   const linked = prefs.coverSizesLinked;
   const generalLabel = () =>
@@ -32,9 +41,10 @@ export function CoverSizeSettings(props: { preferences: ReturnType<typeof create
         <p class="muted">
           {t("Les vues sans taille personnalisée utilisent la taille par défaut.")}
         </p>
-        <For each={coverSections}>
+        <For each={ordered()}>
           {(section) => {
-            const label = () => t(sections.find((row) => row.id === section)!.label);
+            const label = () =>
+              props.menuLabel?.(section) ?? t(sections.find((row) => row.id === section)!.label);
             return (
               <div class="cover-size-setting">
                 <span>{label()}</span>
