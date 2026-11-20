@@ -1,6 +1,6 @@
 import { alphabetLetters } from "../library/alphabet";
 import { normalizeName } from "../library/filtering";
-interface Cover {
+export interface Cover {
   reference: string;
   title: string;
 }
