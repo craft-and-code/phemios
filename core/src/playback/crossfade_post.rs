@@ -117,9 +117,20 @@ impl Mixer<'_> {
             .unwrap_or_default();
         Ok(settings)
     }
+    pub(super) fn decoded_reserve(&self) -> usize {
+        let current = self.current.decoded_reserve();
+        if let (Some((cursor, total)), Some(next)) = (self.mixing, self.next.as_ref()) {
+            return overlap_reserve(
+                current,
+                next.decoded_reserve(),
+                total.saturating_sub(cursor),
+            );
+        }
+        current
+    }
     pub(super) fn deliver_processed(&mut self) -> Result<(), String> {
         if let Some(post) = &mut self.post {
-            while self.output.producer.slots() > 0 {
+            while self.output.render_slots() > 0 {
                 let Some(frame) = post.pop() else { break };
                 self.output
                     .producer
@@ -154,6 +165,26 @@ impl Mixer<'_> {
                 .ok_or("Durée DSP invalide.")?;
         }
         Ok(())
+    }
+}
+
+/// The DSP bus may be stereo even when the hardware exposes four or more outputs.
+pub(super) fn needs_preparation_reserve(
+    diagnostics: &aede_audio::dsp::effects::DspDiagnostics,
+    impulse_requested: bool,
+) -> bool {
+    // An ordinary per-frame filter has a processing quantum of one.
+    diagnostics.output_channels > 2
+        || diagnostics.convolution_quantum_frames > 1
+        || impulse_requested
+}
+
+/// While two voices overlap, only PCM available from both is ready for mixing.
+fn overlap_reserve(current: usize, next: usize, remaining: u64) -> usize {
+    if current as u64 >= remaining {
+        next
+    } else {
+        current.min(next)
     }
 }
 

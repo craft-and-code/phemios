@@ -970,3 +970,100 @@ fn stereo_on_four_channel_interfaces_leaves_unused_outputs_and_eof_silent() {
         assert_eq!(consumed.load(Ordering::Relaxed), 1);
     }
 }
+
+#[test]
+fn live_render_lead_grows_after_starvation_and_heavy_filters_wait_for_rendered_pcm() {
+    assert_eq!(adaptive_lead(1920, 24000, 0), 1920);
+    assert_eq!(adaptive_lead(1920, 24000, 1), 3840);
+    assert_eq!(adaptive_lead(1920, 24000, 99), 24000);
+    for buffer_ms in [100, 500] {
+        let settings = aede_audio::playback::RenderSettings {
+            buffer_ms,
+            ..Default::default()
+        };
+        let configured = settings.buffer_frames(96000).unwrap();
+        let temporary = filter_preparation_frames(96000, 2, settings.transport_window_ms());
+        assert_eq!(temporary, 28800);
+        let (mut producer, consumer) = RingBuffer::new(configured.max(temporary));
+        for i in 0..temporary {
+            producer.push(i).unwrap();
+        }
+        assert_eq!(consumer.slots(), temporary);
+        assert_eq!(
+            aede_audio::playback::RenderSettings::live_output_frames(96000, configured, 512),
+            3840
+        );
+    }
+    assert_eq!(filter_preparation_frames(48000, 8, 1000), 43200);
+    assert_eq!(filter_preparation_frames(48000, 8, 4500), 57600);
+}
+
+#[test]
+fn live_dsp_waits_for_decoded_reserve_and_a_complete_callback_then_recovers() {
+    let (mut producer, mut consumer) = RingBuffer::new(256);
+    let signals = Signals::default();
+    signals.processed.store(true, Ordering::Release);
+    signals.paused.store(false, Ordering::Release);
+    let consumed = AtomicU64::new(0);
+    let mut spectrum = super::super::spectrum::Spectrum::new(48000);
+    let mut transport = super::super::transport::Transport::new(48000, Arc::default())
+        .with_reserve_frames(2400)
+        .unwrap();
+    let mut samples = [0_f32; 512];
+    let mut callback = |consumer: &mut Consumer<[f32; 8]>| {
+        render(
+            &mut samples,
+            2,
+            consumer,
+            &signals,
+            &consumed,
+            &mut spectrum,
+            &mut transport,
+        );
+        consumed.load(Ordering::Acquire)
+    };
+    let frame = [0.5; 8];
+    for _ in 0..255 {
+        producer.push(frame).unwrap();
+    }
+    signals.decoded_reserve.store(3000, Ordering::Release);
+    assert_eq!(
+        callback(&mut consumer),
+        0,
+        "decoded PCM alone cannot feed one callback"
+    );
+    producer.push(frame).unwrap();
+    signals.decoded_reserve.store(1000, Ordering::Release);
+    assert_eq!(
+        callback(&mut consumer),
+        0,
+        "keep the full configured startup reserve"
+    );
+    signals.decoded_reserve.store(2400 - 256, Ordering::Release);
+    assert_eq!(callback(&mut consumer), 256);
+    assert_eq!(signals.underrun_frames.load(Ordering::Relaxed), 0);
+    assert_eq!(callback(&mut consumer), 256);
+    assert_eq!(signals.underrun_frames.load(Ordering::Relaxed), 256);
+    assert_eq!(signals.starvation_events.load(Ordering::Relaxed), 1);
+    assert_eq!(callback(&mut consumer), 256);
+    assert_eq!(
+        signals.starvation_events.load(Ordering::Relaxed),
+        1,
+        "waiting for reserve is the same event"
+    );
+    for _ in 0..256 {
+        producer.push(frame).unwrap();
+    }
+    signals.decoded_reserve.store(0, Ordering::Release);
+    assert_eq!(
+        callback(&mut consumer),
+        256,
+        "after starvation, wait for the network reserve"
+    );
+    signals.decoded_reserve.store(usize::MAX, Ordering::Release);
+    assert_eq!(
+        callback(&mut consumer),
+        512,
+        "a fully decoded short visit can drain before EOF"
+    );
+}

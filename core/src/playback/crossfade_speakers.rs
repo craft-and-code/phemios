@@ -26,6 +26,7 @@ impl Mixer<'_> {
             Some(format.rate),
             settings.render,
             format.channels as u16,
+            self.current.policy == super::super::Policy::Dsp,
         )?;
         let layout = if output.channels > 2 {
             if output.channels == format.channels {

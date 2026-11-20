@@ -7,7 +7,7 @@ use cpal::{Device, SampleFormat, StreamConfig, SupportedStreamConfig};
 use serde_json::{Value, json};
 use std::sync::{
     Arc,
-    atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
+    atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering},
 };
 pub(super) struct Signals {
     pub sleep: super::sleep::SleepSignals,
@@ -15,6 +15,11 @@ pub(super) struct Signals {
     pub ramp_ms: AtomicU32,
     pub processed: AtomicBool,
     pub short_prefill: AtomicBool,
+    /// Decoded reserve in output-clock frames. A completely decoded source may start short.
+    pub decoded_reserve: AtomicUsize,
+    callback_frames: AtomicUsize,
+    admitted_capacity: AtomicUsize,
+    starvation_events: AtomicU32,
     pub dop_muted: AtomicBool,
     pub paused: AtomicBool,
     pub finished: AtomicBool,
@@ -33,6 +38,10 @@ impl Default for Signals {
             sleep: Default::default(),
             processed: AtomicBool::new(false),
             short_prefill: AtomicBool::new(false),
+            decoded_reserve: AtomicUsize::new(0),
+            callback_frames: AtomicUsize::new(0),
+            admitted_capacity: AtomicUsize::new(usize::MAX),
+            starvation_events: AtomicU32::new(0),
             volume: AtomicU32::new(0.5_f32.to_bits()),
             ramp_ms: AtomicU32::new(5),
             dop_muted: AtomicBool::new(false),
@@ -51,6 +60,8 @@ impl Default for Signals {
 pub(super) struct Output {
     pub channels: usize,
     capacity_frames: usize,
+    render_ahead: usize,
+    preparation_frames: usize,
     pub rate: u32,
     pub producer: Producer<[f32; 8]>,
     pub consumed: Arc<AtomicU64>,
@@ -149,8 +160,28 @@ fn render<T: DeviceSample>(
     let mut frames = 0;
     let mut missing = 0;
     let finished = signals.finished.load(Ordering::Acquire);
+    let block = output.len() / channels;
+    if block > signals.callback_frames.load(Ordering::Relaxed) {
+        signals.callback_frames.store(block, Ordering::Relaxed);
+    }
+    let queued = ring.slots();
+    // Upstream PCM can satisfy the network reserve but can never be played by the callback.
+    // Wait for a complete device block before admitting that reserve on startup or recovery.
+    let available = if processed {
+        if queued
+            >= block
+                .min(ring.buffer().capacity())
+                .min(signals.admitted_capacity.load(Ordering::Relaxed))
+        {
+            queued.saturating_add(signals.decoded_reserve.load(Ordering::Acquire))
+        } else {
+            0
+        }
+    } else {
+        queued
+    };
     let ready = transport.ready(
-        ring.slots(),
+        available,
         finished || signals.short_prefill.load(Ordering::Acquire),
     );
     let rebuffering = transport.rebuffering();
@@ -220,6 +251,9 @@ fn render<T: DeviceSample>(
     signals
         .underrun_frames
         .fetch_add(missing, Ordering::Relaxed);
+    if missing > 0 && !rebuffering {
+        signals.starvation_events.fetch_add(1, Ordering::Relaxed);
+    }
     if transport.flush(ring, consumed) {
         let _ = spectrum.finish();
         let _ = spectrum.finish();
@@ -314,7 +348,7 @@ impl Output {
         signals: Arc<Signals>,
         rate: Option<u32>,
     ) -> Result<Self, String> {
-        Self::open_rate(id, signals, rate, false, &Default::default(), 2)
+        Self::open_rate(id, signals, rate, false, &Default::default(), 2, false)
     }
     pub fn open_cd(id: &str, signals: Arc<Signals>) -> Result<Self, String> {
         Self::open_rate(
@@ -324,6 +358,7 @@ impl Output {
             true,
             &Default::default(),
             2,
+            false,
         )
     }
     pub fn open_profile(
@@ -331,6 +366,7 @@ impl Output {
         signals: Arc<Signals>,
         preferred: Option<u32>,
         render: aede_audio::playback::RenderSettings,
+        live_dsp: bool,
     ) -> Result<Self, String> {
         render.validate()?;
         Self::open_rate(
@@ -340,6 +376,7 @@ impl Output {
             render.output_rate.is_some(),
             &render,
             2,
+            live_dsp,
         )
     }
     pub fn open_speakers(
@@ -348,6 +385,7 @@ impl Output {
         preferred: Option<u32>,
         render: aede_audio::playback::RenderSettings,
         channels: u16,
+        live_dsp: bool,
     ) -> Result<Self, String> {
         render.validate()?;
         Self::open_rate(
@@ -357,6 +395,7 @@ impl Output {
             render.output_rate.is_some(),
             &render,
             channels,
+            live_dsp,
         )
     }
     fn open_rate(
@@ -366,6 +405,7 @@ impl Output {
         required_rate: bool,
         settings: &aede_audio::playback::RenderSettings,
         source_channels: u16,
+        live_dsp: bool,
     ) -> Result<Self, String> {
         signals.processed.store(false, Ordering::Release);
         signals.short_prefill.store(false, Ordering::Release);
@@ -373,6 +413,9 @@ impl Output {
         signals.underrun_frames.store(0, Ordering::Relaxed);
         signals.driver_xruns.store(0, Ordering::Relaxed);
         signals.latency.clear();
+        signals.decoded_reserve.store(0, Ordering::Release);
+        signals.callback_frames.store(0, Ordering::Relaxed);
+        signals.starvation_events.store(0, Ordering::Relaxed);
         signals.level.store(0_f32.to_bits(), Ordering::Relaxed);
         for level in signals.levels.iter().chain(&signals.ppm_levels) {
             level.store(0_f32.to_bits(), Ordering::Relaxed);
@@ -389,7 +432,22 @@ impl Output {
         let config: StreamConfig = supported.into();
         let channels = usize::from(config.channels);
         let capacity_frames = settings.buffer_frames(rate)?;
-        let (producer, mut ring) = RingBuffer::new(capacity_frames);
+        let preparation_frames = if live_dsp {
+            let processed_channels = if source_channels <= 2 {
+                2
+            } else {
+                channels.max(2)
+            };
+            filter_preparation_frames(rate, processed_channels, settings.transport_window_ms())
+        } else {
+            0
+        };
+        // The callback's ring cannot be resized while running. Only a heavy live filter
+        // transition may fill the extra slots, independently of the user's network reserve.
+        let (producer, mut ring) = RingBuffer::new(capacity_frames.max(preparation_frames));
+        signals
+            .admitted_capacity
+            .store(capacity_frames, Ordering::Relaxed);
         let consumed = Arc::new(AtomicU64::new(0));
         let failed = Arc::new(AtomicBool::new(false));
         let mut spectrum = super::spectrum::Spectrum::new(rate);
@@ -465,6 +523,8 @@ impl Output {
         Ok(Self {
             channels: usize::from(config.channels),
             capacity_frames,
+            render_ahead: capacity_frames,
+            preparation_frames,
             rate,
             producer,
             consumed,
@@ -481,13 +541,62 @@ impl Output {
 #[path = "output_tests.rs"]
 mod tests;
 
+fn adaptive_lead(initial: usize, capacity: usize, starvations: u32) -> usize {
+    // Seven doublings cover the supported 40–4000 ms interval.
+    initial
+        .saturating_mul(1 << starvations.min(7))
+        .min(capacity)
+}
+
+fn filter_preparation_frames(rate: u32, channels: usize, transport_window_ms: u32) -> usize {
+    // IR preparation warms one stereo history per pair. Leave space in the remote
+    // unacknowledged window for packets, lookahead and playback acknowledgement.
+    let work_ms = (300 * channels.div_ceil(2) as u32).min(transport_window_ms * 9 / 10);
+    (u64::from(rate) * u64::from(work_ms)).div_ceil(1000) as usize
+}
+
 impl Output {
+    pub fn update_live_lead(&mut self, long_filters: bool, preparing: bool) {
+        self.render_ahead = if preparing {
+            self.capacity_frames.max(self.preparation_frames)
+        } else if long_filters {
+            self.capacity_frames
+        } else {
+            let initial = aede_audio::playback::RenderSettings::live_output_frames(
+                self.rate,
+                self.capacity_frames,
+                self.signals.callback_frames.load(Ordering::Relaxed),
+            );
+            adaptive_lead(
+                initial,
+                self.capacity_frames,
+                self.signals.starvation_events.load(Ordering::Relaxed),
+            )
+        };
+    }
+    /// Refilling precedes expensive filter construction; final PCM can drain meanwhile.
+    pub fn ready_for_filter_preparation(&self) -> bool {
+        self.queued_frames() >= self.preparation_frames
+    }
+    fn queued_frames(&self) -> usize {
+        self.producer.buffer().capacity() - self.producer.slots()
+    }
+    pub fn render_slots(&self) -> usize {
+        self.render_ahead.saturating_sub(self.queued_frames())
+    }
     pub fn health(&self) -> aede_audio::integrity::OutputHealth {
+        let queued_frames = self.queued_frames();
         aede_audio::integrity::OutputHealth {
             device_latency: self.signals.latency.snapshot(),
             sample_rate: self.rate,
-            capacity_frames: self.capacity_frames,
-            queued_frames: self.capacity_frames.saturating_sub(self.producer.slots()),
+            capacity_frames: if queued_frames > self.capacity_frames
+                || self.render_ahead > self.capacity_frames
+            {
+                self.producer.buffer().capacity()
+            } else {
+                self.capacity_frames
+            },
+            queued_frames,
             underrun_frames: self.signals.underrun_frames.load(Ordering::Acquire),
             driver_xruns: self.signals.driver_xruns.load(Ordering::Acquire),
         }

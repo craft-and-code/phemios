@@ -120,14 +120,66 @@ fn native_dsp_keeps_only_a_short_reserve_of_source_processed_audio() {
         for _ in 0..8 {
             voice.process_own().unwrap();
         }
-        assert!((1024..=3072).contains(&voice.frames.len()));
-        assert!(voice.raw.len() > 4096);
-        let available = voice.frames.len();
-        voice.frames.clear();
+        // The SRC emits a complete FFT quantum and can cross the ten-millisecond watermark.
+        assert!(
+            (480..=1200).contains(&voice.frames.len()),
+            "source rate {rate}: {} frames prepared",
+            voice.frames.len()
+        );
+        assert!(voice.raw.len() >= 6400);
+        assert_eq!(
+            voice.decoded_reserve(),
+            voice.frames.len() + voice.raw.len() * 48000 / rate as usize
+        );
+        let raw = voice.raw.len();
         voice.process_own().unwrap();
-        assert!(voice.frames.len() < available);
-        assert!(!voice.frames.is_empty());
+        assert_eq!(
+            voice.raw.len(),
+            raw,
+            "already processed reserve must stay bounded"
+        );
+        voice.frames.clear();
+        for _ in 0..8 {
+            voice.process_own().unwrap();
+            if !voice.frames.is_empty() {
+                break;
+            }
+        }
+        assert!((1..=1200).contains(&voice.frames.len()));
+        assert!(voice.raw.len() < raw);
     }
+}
+
+#[test]
+fn stereo_dsp_uses_the_short_lead_on_a_device_with_extra_physical_outputs() {
+    let profile = super::super::super::dsp_settings::DspSettings::neutral();
+    // A stereo source keeps this two-channel Post even when CPAL opens a four-output device.
+    let post = prepare_post(&profile, 96000, 1.).unwrap().unwrap();
+    let stereo = post.diagnostics();
+    assert_eq!(stereo.output_channels, 2);
+    assert!(!needs_preparation_reserve(&stereo, false));
+    assert!(needs_preparation_reserve(&stereo, true));
+    let multichannel =
+        super::super::super::post_processing::Post::with_channels(96000, 4, profile.effects, 1.)
+            .unwrap();
+    assert!(needs_preparation_reserve(
+        &multichannel.diagnostics(),
+        false
+    ));
+    assert!(needs_preparation_reserve(
+        &aede_audio::dsp::effects::DspDiagnostics {
+            convolution_quantum_frames: 128,
+            ..stereo
+        },
+        false
+    ));
+}
+
+#[test]
+fn overlap_reserve_tracks_the_shorter_voice_until_the_current_one_can_finish_the_mix() {
+    assert_eq!(overlap_reserve(usize::MAX, 256, 1024), 256);
+    assert_eq!(overlap_reserve(240, 4000, 480), 240);
+    assert_eq!(overlap_reserve(480, 4000, 480), 4000);
 }
 
 #[test]

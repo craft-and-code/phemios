@@ -100,11 +100,7 @@ export function RenderSettings(props: {
             {props.label("Use shortest reserve")}
           </Button>
         </div>
-        <p>
-          {props.label(
-            "A shorter reserve makes live DSP changes audible sooner. Increase it if playback stutters.",
-          )}
-        </p>
+        <p>{props.label("A larger reserve absorbs delays when receiving audio from Aède.")}</p>
         <p>
           {props.label(
             "Applied when playback reopens. A larger reserve increases startup and recovery latency; high quality uses more CPU only when resampling.",

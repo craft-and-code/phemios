@@ -3117,7 +3117,7 @@
   "Qualité du rééchantillonnage": "Resampling quality",
   "Tampon de lecture (ms)": "Playback reserve (ms)",
   "Utiliser le tampon minimal": "Use shortest reserve",
-  "Un tampon plus court réduit le délai des réglages DSP. Augmentez-le si la lecture saccade.": "A shorter reserve makes live DSP changes audible sooner. Increase it if playback stutters.",
+  "Un tampon plus grand absorbe les retards de réception audio depuis Aède.": "A larger reserve absorbs delays when receiving audio from Aède.",
   "Les réglages de rendu s’appliquent à la réouverture de la lecture. Un tampon accru augmente l’attente au démarrage et à la reprise ; la qualité élevée utilise davantage de CPU lors du rééchantillonnage.": "Applied when playback reopens. A larger reserve increases startup and recovery latency; high quality uses more CPU only when resampling.",
   "Intégrité et tampon de lecture": "Playback integrity and reserve",
   "Structure de la source décodée": "Decoded source structure",

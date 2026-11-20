@@ -85,8 +85,8 @@ export function createDspLabels() {
     "Resampling quality": t("Qualité du rééchantillonnage"),
     "Playback reserve (ms)": t("Tampon de lecture (ms)"),
     "Use shortest reserve": t("Utiliser le tampon minimal"),
-    "A shorter reserve makes live DSP changes audible sooner. Increase it if playback stutters.": t(
-      "Un tampon plus court réduit le délai des réglages DSP. Augmentez-le si la lecture saccade.",
+    "A larger reserve absorbs delays when receiving audio from Aède.": t(
+      "Un tampon plus grand absorbe les retards de réception audio depuis Aède.",
     ),
     "Applied when playback reopens. A larger reserve increases startup and recovery latency; high quality uses more CPU only when resampling.":
       t(

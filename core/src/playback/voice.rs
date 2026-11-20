@@ -122,7 +122,19 @@ impl Voice {
         if let Some(error) = &self.failure {
             return Err(error.clone());
         }
-        while self.raw.len() < 4096 && self.frames.len() < 16384 {
+        // Bound a single refill as well as the full reserve, so buffering several seconds
+        // from a fast source cannot monopolize the mixer while the driver drains its ring.
+        let raw_limit = if self.policy == Policy::Dsp
+            && let Some(format) = &self.format
+        {
+            self.settings
+                .render
+                .buffer_frames(format.rate)?
+                .min(self.raw.len().saturating_add(4096))
+        } else {
+            4096
+        };
+        while self.raw.len() < raw_limit && self.frames.len() < 16384 {
             match self.source.try_recv() {
                 Ok(Ok(Packet::Format(format))) if self.format.is_none() => {
                     self.format = Some(format);
@@ -146,6 +158,16 @@ impl Voice {
             }
         }
         Ok(())
+    }
+    pub fn decoded_reserve(&self) -> usize {
+        if self.source_ended {
+            // A short track can fill the late-output queue before the mixer can signal EOF.
+            return usize::MAX;
+        }
+        let Some(format) = &self.format else { return 0 };
+        let converted =
+            self.raw.len() as u64 * u64::from(self.output_rate) / u64::from(format.rate);
+        self.frames.len().saturating_add(converted as usize)
     }
     pub fn poll_preload(&mut self) -> Result<(), String> {
         if self.start.is_some() || self.reserved {
@@ -247,12 +269,15 @@ impl Voice {
         }
     }
     pub fn take_raw(&mut self) -> Result<Vec<[f32; 8]>, String> {
-        let mapper = aede_audio::playback::SpeakerMapper::new(
-            self.format.as_ref().ok_or("Missing source format.")?.layout,
-            self.output_layout,
-        )?;
+        let format = self.format.as_ref().ok_or("Missing source format.")?;
+        let mapper = aede_audio::playback::SpeakerMapper::new(format.layout, self.output_layout)?;
+        let block = if self.policy == Policy::Dsp {
+            format.rate.div_ceil(200).min(1024) as usize
+        } else {
+            1024
+        };
         self.raw
-            .drain(..self.raw.len().min(1024))
+            .drain(..self.raw.len().min(block))
             .map(|frame| mapper.frame(frame))
             .collect()
     }
@@ -260,7 +285,7 @@ impl Voice {
         // Keep decoded input available while limiting how much audio already
         // carries the old tone/preamp. One converted block can cross this watermark.
         let watermark = if self.policy == Policy::Dsp {
-            self.output_rate.div_ceil(25).max(1024) as usize
+            self.output_rate.div_ceil(100) as usize
         } else {
             16384
         };

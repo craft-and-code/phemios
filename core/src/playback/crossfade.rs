@@ -41,6 +41,7 @@ struct Mixer<'a> {
     last_consumed: u64,
     seek_ticket: Option<u64>,
     pending_seek: Option<(u64, u64)>,
+    filter_guard_until: u64,
 }
 impl Mixer<'_> {
     fn audible_slot(&self, consumed: u64) -> VoiceSlot {
@@ -67,7 +68,40 @@ impl Mixer<'_> {
                 Some((state.dsp_token.clone(), state.dsp.clone()))
             }
         };
-        if let Some((token, desired)) = requested {
+        let defer_filters = if let Some(post) = &self.post {
+            let diagnostics = post.diagnostics();
+            let long_filters = post::needs_preparation_reserve(
+                &diagnostics,
+                post.active_profile().impulse.is_some()
+                    || requested
+                        .as_ref()
+                        .is_some_and(|(_, s)| s.effects.impulse.is_some()),
+            );
+            let replacing = long_filters
+                && requested.as_ref().is_some_and(|(_, s)| {
+                    let mut target = s.effects.clone();
+                    target.ceiling_db = self.current.settings.effects.ceiling_db;
+                    &target != post.active_profile()
+                })
+                && !post.is_finished();
+            let preparing = replacing
+                || self.sent < self.filter_guard_until
+                || (long_filters && diagnostics.filter_transition_frames != 0);
+            self.output.update_live_lead(long_filters, preparing);
+            let defer =
+                replacing && self.delivered != 0 && !self.output.ready_for_filter_preparation();
+            if replacing && !defer {
+                // A target coalesced during a fade may be warmed by a later push.
+                self.filter_guard_until =
+                    self.sent.saturating_add(u64::from(self.output.rate) / 10);
+            }
+            defer
+        } else {
+            false
+        };
+        if let Some((token, desired)) = requested
+            && !defer_filters
+        {
             for voice in std::iter::once(&mut self.current)
                 .chain(self.next.iter_mut())
                 .chain(self.retired.iter_mut())
@@ -341,6 +375,7 @@ impl Mixer<'_> {
             )?);
         }
         self.delivered = 0;
+        self.signals.decoded_reserve.store(0, Ordering::Release);
         self.signals.short_prefill.store(false, Ordering::Release);
         self.current.ended = false;
         self.current.start = None;
@@ -349,6 +384,7 @@ impl Mixer<'_> {
         self.retired = None;
         self.mixing = None;
         self.sent = 0;
+        self.filter_guard_until = 0;
         self.last_consumed = 0;
         self.progress = Instant::now();
         self.seek_ticket = Some(ticket);
@@ -367,7 +403,9 @@ impl Mixer<'_> {
         loop {
             if self.sent.is_multiple_of(256)
                 || self.current.frames.is_empty()
-                || self.output.producer.slots() == 0
+                || (self.mixing.is_some()
+                    && self.next.as_ref().is_some_and(|v| v.frames.is_empty()))
+                || self.output.render_slots() == 0
             {
                 self.tick()?;
                 match super::next_command(commands, self.signals) {
@@ -431,6 +469,11 @@ impl Mixer<'_> {
                     );
                 }
                 self.process_sources()?;
+                if self.post.is_some() {
+                    self.signals
+                        .decoded_reserve
+                        .store(self.decoded_reserve(), Ordering::Release);
+                }
             }
             self.deliver_processed()?;
             if self.post.as_ref().is_some_and(|p| p.buffered() > 0) {
@@ -591,7 +634,7 @@ impl Mixer<'_> {
                 std::thread::sleep(Duration::from_millis(2));
                 continue;
             }
-            if self.output.producer.slots() == 0 {
+            if self.output.render_slots() == 0 {
                 std::thread::sleep(Duration::from_millis(2));
                 continue;
             }
@@ -705,7 +748,13 @@ pub(super) fn stream(
         captured.render = Default::default();
     }
     update(state, |s| s.retirement_confirmed = false)?;
-    let output = Output::open_profile(device, signals.clone(), preferred, captured.render)?;
+    let output = Output::open_profile(
+        device,
+        signals.clone(),
+        preferred,
+        captured.render,
+        policy == Policy::Dsp,
+    )?;
     let (captured, post) = post::prepare_captured_output(
         captured,
         policy,
@@ -753,6 +802,7 @@ pub(super) fn stream(
         last_consumed: 0,
         seek_ticket: None,
         pending_seek: None,
+        filter_guard_until: 0,
     };
     update(state, |s| {
         s.history_revision.get_or_insert(0);
