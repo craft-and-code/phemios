@@ -11,19 +11,19 @@ export function MissingAlbumsStatus(props: { artist?: string }) {
     local: library.localSession(),
     server: library.serverSession(),
   }));
-  const rows = () =>
-    library.missing
-      .rows()
-      .filter((row) => row.set_aside && (!props.artist || row.artist === props.artist));
-  const visible = () =>
-    library.missing
-      .rows()
-      .filter((row) => !row.set_aside && (!props.artist || row.artist === props.artist));
+  const suggestions = createMemo(() =>
+    library.missing.rows().filter((row) => !props.artist || row.artist === props.artist),
+  );
+  const rows = createMemo(() => suggestions().filter((row) => row.set_aside));
+  const visible = createMemo(() => suggestions().filter((row) => !row.set_aside));
   const failed = () => visible().filter((row) => library.missingArtwork.status(row) === "failed");
   const counted = (status: string) =>
     visible().filter((row) => library.missingArtwork.status(row) === status).length;
   return (
-    <div class="missing-status">
+    <div
+      class="missing-status"
+      hidden={!visible().length && !rows().length && !library.missing.errors().length && !error()}
+    >
       <Show when={visible().length}>
         <p class="missing-notice cover-status" role="status">
           <span>
@@ -112,14 +112,16 @@ export function MissingAlbumsStatus(props: { artist?: string }) {
       <Show when={error()}>
         <p role="alert">{error()}</p>
       </Show>
-      <small>
-        {t(
-          "Manquants : albums studio issus des discographies MusicBrainz récupérées, absents de cette bibliothèque.",
-        )}{" "}
-        {t(
-          "L’affichage utilise les discographies déjà récupérées pour cette bibliothèque. Pour les obtenir, cochez « Discographies · albums manquants » dans Sources externes, puis lancez l’enrichissement.",
-        )}
-      </small>
+      <Show when={visible().length}>
+        <small>
+          {t(
+            "Manquants : albums studio issus des discographies MusicBrainz récupérées, absents de cette bibliothèque.",
+          )}{" "}
+          {t(
+            "L’affichage utilise les discographies déjà récupérées pour cette bibliothèque. Pour les obtenir, cochez « Discographies · albums manquants » dans Sources externes, puis lancez l’enrichissement.",
+          )}
+        </small>
+      </Show>
     </div>
   );
 }
