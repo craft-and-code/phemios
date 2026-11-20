@@ -1,6 +1,6 @@
 import { createRoot, createSignal } from "solid-js";
 import { expect, it, vi } from "vitest";
-import { createSeekProgress } from "./seek-progress";
+import { createSeekProgress, createSeekVisualState } from "./seek-progress";
 import { type PlaybackState, idlePlayback } from "./playback-state";
 it("keeps the chosen position until its native ticket is applied and coalesces fast requests", async () => {
   await createRoot(async (dispose) => {
@@ -313,3 +313,56 @@ it("keeps the last admitted seek for persistence while a later choice is pending
     }
   });
 });
+
+it.each(["playing", "paused"] as const)(
+  "holds only the same %s occurrence during an explicit seek",
+  (status) => {
+    createRoot((dispose) => {
+      const original: PlaybackState = {
+        ...idlePlayback,
+        status,
+        reference: "track:a",
+        ppm_levels: [0.1, 0.3],
+      };
+      const [state, setState] = createSignal(original);
+      const [seeking, setSeeking] = createSignal(false);
+      const visual = createSeekVisualState(state, seeking);
+      const buffering: PlaybackState = {
+        ...idlePlayback,
+        reference: original.reference,
+        status: "connecting",
+        position_ms: 4500,
+      };
+      setSeeking(true);
+      setState(buffering);
+      expect(visual()).toBe(original);
+      expect(state().position_ms).toBe(4500);
+      setState({ ...buffering, seek_id: 2 });
+      expect(visual()).toBe(original);
+      setState({ ...original, position_ms: 4500, ppm_levels: [0.3, 0.2] });
+      expect(visual()).toBe(state());
+      for (const change of [
+        { reference: "track:b" },
+        { index: 1 },
+        { queue_id: 2 },
+        { device: "other" },
+        { policy: "bit-perfect" as const },
+        { source: "cd" as const },
+        { transport: "dop" as const },
+        ...(["idle", "ended", "error"] as const).map((status) => ({ status })),
+      ]) {
+        setState(original);
+        setState({ ...buffering, ...change });
+        expect(visual()).toBe(state());
+      }
+      setState(original);
+      setState(buffering);
+      setSeeking(false);
+      expect(visual()).toBe(buffering);
+      setState(original);
+      setState(buffering);
+      expect(visual()).toBe(buffering);
+      dispose();
+    });
+  },
+);

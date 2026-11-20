@@ -7,13 +7,13 @@ export function PlayingBars(props: { reference: string }) {
   const selected = () =>
     !!props.reference &&
     player.state().reference === props.reference &&
-    ["playing", "paused", "connecting"].includes(player.state().status);
+    ["playing", "paused", "connecting"].includes(player.visualState().status);
   return (
     <Show when={selected()}>
       <PlayingBarsView
         reference={player.state().reference}
-        playing={player.state().status === "playing"}
-        level={player.state().level}
+        playing={player.visualState().status === "playing"}
+        level={player.visualState().level}
       />
     </Show>
   );

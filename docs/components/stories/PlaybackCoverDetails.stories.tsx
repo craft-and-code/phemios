@@ -1,3 +1,6 @@
+import { WaveformSeekView } from "../../../src/components/WaveformSeekView";
+import { createSeekVisualState } from "../../../src/library/seek-progress";
+import { idlePlayback, type PlaybackState } from "../../../src/library/playback-state";
 import { PlaybackVisualControls } from "../../../src/components/PlaybackVisualControls";
 import { createSignal, onMount, onCleanup, Show } from "solid-js";
 import { PlaybackViewActions } from "../../../src/components/PlaybackViewActions";
@@ -532,5 +535,80 @@ export const ProgrammeMeters: Story = {
     await userEvent.click(view.getByRole("button", { name: "Simuler une sortie sans PPM" }));
     await userEvent.selectOptions(select, "ppm-iib");
     canvasElement.dataset.programmeMetersChecked = "passed";
+  },
+};
+
+export const WaveformSeek: Story = {
+  render: (args) => {
+    const playing: PlaybackState = {
+      ...idlePlayback,
+      status: "playing",
+      reference: args.reference,
+      duration_ms: 10000,
+      levels: args.levels,
+      ppm_levels: [0.2, 0.4],
+    };
+    const [state, setState] = createSignal(playing);
+    const [pending, setPending] = createSignal(false);
+    const visual = createSeekVisualState(state, pending);
+    return (
+      <>
+        <PlaybackCoverDetails
+          {...args}
+          meterMode="ppm-iia"
+          levels={visual().levels}
+          ppmLevels={visual().ppm_levels}
+          playing={visual().status === "playing"}
+        />
+        <WaveformSeekView
+          state={state()}
+          duration={10000}
+          position={state().position_ms}
+          busy={false}
+          loading={false}
+          error=""
+          title={undefined}
+          path="M0 20L1000 20"
+          onPreview={() => {}}
+          onClearPreview={() => {}}
+          onSeek={(position) => {
+            setPending(true);
+            setState({
+              ...idlePlayback,
+              reference: playing.reference,
+              status: "connecting",
+              position_ms: position,
+            });
+          }}
+        />
+        <button
+          onClick={() => {
+            setState({ ...playing, position_ms: state().position_ms, ppm_levels: [0.5, 0.3] });
+            setPending(false);
+          }}
+        >
+          Confirmer le déplacement
+        </button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const cover = canvasElement.querySelector(".playback-cover-pulse")!;
+    const art = cover.firstElementChild;
+    const scale = (cover as HTMLElement).style.transform;
+    const meter = view.getByRole("meter", { name: "Niveau gauche" });
+    const height = meter.parentElement!.parentElement!.getBoundingClientRect().height;
+    const before = meter.getAttribute("aria-valuenow");
+    await fireEvent.change(view.getByRole("slider"), { target: { value: "6000" } });
+    expect(view.getByRole("slider")).toBeDisabled();
+    expect(view.getByRole("meter", { name: "Niveau gauche" })).toBe(meter);
+    expect(meter.parentElement!.parentElement!.getBoundingClientRect().height).toBe(height);
+    expect(canvasElement.querySelector(".playback-cover-pulse")!.firstElementChild).toBe(art);
+    expect((cover as HTMLElement).style.transform).toBe(scale);
+    await userEvent.click(view.getByRole("button", { name: "Confirmer le déplacement" }));
+    expect(view.getByRole("meter", { name: "Niveau gauche" })).toBe(meter);
+    expect(meter.getAttribute("aria-valuenow")).not.toBe(before);
+    canvasElement.dataset.seekChecked = "passed";
   },
 };

@@ -8,7 +8,7 @@ export function LyricsText(props: { lyrics: Lyrics; reference: string }) {
   const current = createMemo(
     () =>
       player.current()?.reference === props.reference &&
-      ["playing", "paused"].includes(player.state().status),
+      ["playing", "paused"].includes(player.visualState().status),
   );
   const cues = createMemo(() => timedLyricCues(props.lyrics));
   const isActiveCue = createSelector(() => {

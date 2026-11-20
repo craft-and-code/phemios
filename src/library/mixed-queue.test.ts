@@ -1,6 +1,7 @@
 import { createRoot, createSignal } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { playbackControl } from "../platform/desktop";
+import { currentHistoryListen } from "./history-current";
 import { createMixedQueue } from "./mixed-queue";
 import type { createPlayback } from "./playback";
 import { createRadioPlayback } from "../radio/playback";
@@ -45,6 +46,7 @@ function fixture(options?: {
     server: "https://example.org",
     account: { id: "one", username: "one", role: "user" },
   });
+  const [seeking, setSeeking] = createSignal(false);
   const initial = [track("a"), track("b")];
   const [native, setNative] = createSignal<PlaybackState>({
     ...idlePlayback,
@@ -86,6 +88,7 @@ function fixture(options?: {
     action: vi.fn(async () => true),
     clearQueue: vi.fn(async () => true),
     removeOccurrence: vi.fn(async () => true),
+    seeking,
     canTogglePlayback: () => true,
   } as unknown as ReturnType<typeof createPlayback>;
   const playRadio = vi.fn(async () => {
@@ -113,6 +116,7 @@ function fixture(options?: {
     queue,
     native,
     setNative,
+    setSeeking,
     start,
     playRadio,
     setOwner,
@@ -968,5 +972,36 @@ it("retains the confirmed album EOF while loading clips and follows the edited q
     } finally {
       dispose();
     }
+  });
+});
+
+it("keeps the current history card during a native seek inside a mixed music and radio queue", async () => {
+  await createRoot(async (dispose) => {
+    const f = fixture();
+    await f.queue.appendRadio(station);
+    const item = f.queue.current();
+    expect(item?.reference).toBe(track("a").reference);
+    const session = {
+      server: "https://example.org",
+      account: { id: "one", username: "one", role: "user" },
+    };
+    const history = () =>
+      currentHistoryListen({
+        item: f.queue.current(),
+        owner: session,
+        session,
+        status: f.queue.visualState().status,
+      });
+    f.setSeeking(true);
+    f.setNative((s) => ({ ...s, status: "connecting", position_ms: 30000 }));
+    expect(history()).toBe(item);
+    expect(f.queue.state().status).toBe("connecting");
+    expect(f.queue.seekPosition()).toBe(30000);
+    f.setNative((s) => ({ ...s, status: "playing", seek_id: 1 }));
+    f.setSeeking(false);
+    expect(history()).toBe(item);
+    f.setNative((s) => ({ ...s, status: "error" }));
+    expect(history()).toBeUndefined();
+    dispose();
   });
 });

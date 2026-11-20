@@ -12,6 +12,7 @@ import type { createPlayback } from "./playback";
 import type { PlayableSelection } from "./playback-selection";
 import type { AccountSession } from "./server";
 import { referenceSource, type SourceId } from "./sources";
+import { createSeekVisualState } from "./seek-progress";
 import { createQueueResume } from "./queue-resume";
 import { playbackControl } from "../platform/desktop";
 type Music = ReturnType<typeof createPlayback>;
@@ -715,6 +716,10 @@ export function createMixedQueue(
     startMixedSelection,
     queue,
     state,
+    visualState: createSeekVisualState(
+      state,
+      () => !browserSlot() && !suspended() && music.seeking(),
+    ),
     nativeState: music.state,
     appendRadio,
     appendAlbumVideos,

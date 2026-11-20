@@ -63,7 +63,7 @@ export function PlaybackDetails(props: { onYear: (year: number) => void }) {
     </Show>
   );
   const radio = createMemo(() => !!player.current()?.radio);
-  const mode = createMemo(() => (radio() ? undefined : observedPlaybackMode(player.state())));
+  const mode = createMemo(() => (radio() ? undefined : observedPlaybackMode(player.visualState())));
   const facts = () => [
     { label: t("Année"), value: yearValue },
     { label: t("Labels"), value: labelsValue },
@@ -73,17 +73,17 @@ export function PlaybackDetails(props: { onYear: (year: number) => void }) {
     { label: t("Canaux source"), value: shown(detail.current()?.properties.channels, "") },
     {
       label: t("Fréquence de sortie"),
-      value: shown(radio() ? null : player.state().sample_rate || null, "Hz"),
+      value: shown(radio() ? null : player.visualState().sample_rate || null, "Hz"),
     },
-    { label: t("Durée"), value: trackDuration(player.state().duration_ms) },
+    { label: t("Durée"), value: trackDuration(player.visualState().duration_ms) },
     {
       label: t("Sortie"),
       value: radio()
         ? t("Non renseigné")
-        : player.state().device === "@hqplayer"
+        : player.visualState().device === "@hqplayer"
           ? "HQPlayer"
-          : (player.outputs().find((output) => output.id === player.state().device)?.name ??
-            (player.state().device ? t("Sortie inconnue") : t("Sortie système"))),
+          : (player.outputs().find((output) => output.id === player.visualState().device)?.name ??
+            (player.visualState().device ? t("Sortie inconnue") : t("Sortie système"))),
     },
     { label: t("Mode de lecture"), value: playbackModeLabel(mode()) },
   ];
@@ -98,25 +98,21 @@ export function PlaybackDetails(props: { onYear: (year: number) => void }) {
       artistReference={album()?.artist ?? undefined}
       album={album()?.title ?? ""}
       albumReference={album()?.reference}
-      image={
-        player.current()?.album
-          ? library.image(player.current()!.album!.reference, "cover")
-          : undefined
-      }
-      artwork={player.current()?.album ? <Artwork album={player.current()!.album!} /> : undefined}
+      image={album() ? library.image(album()!.reference, "cover") : undefined}
+      artwork={<Show when={album()}>{(current) => <Artwork album={current()} />}</Show>}
       facts={facts()}
       credits={detail.current()?.credits ?? []}
       externalCredits={detail.current()?.external_credits}
       creditStatus={detail.current()?.credit_status}
-      levels={player.state().levels}
+      levels={player.visualState().levels}
       meterMode={library.playbackMeter.mode()}
-      ppmLevels={player.state().ppm_levels}
+      ppmLevels={player.visualState().ppm_levels}
       mono={detail.current()?.properties.channels === 1}
-      playing={player.state().status === "playing"}
+      playing={player.visualState().status === "playing"}
       metersAvailable={
         !radio() && !["dop", "bit-perfect", "hqplayer"].includes(mode() ?? player.policy())
       }
-      clipping={(player.state().protection?.input_peak_dbtp ?? -Infinity) > 0}
+      clipping={(player.visualState().protection?.input_peak_dbtp ?? -Infinity) > 0}
       loading={detail.pending()}
       error={detail.error() || labels.error()}
     />

@@ -17,10 +17,10 @@ export function PlaybackEqualizer(props: { disabled: boolean }) {
       live
       audio={{
         get playing() {
-          return library.player.state().status === "playing";
+          return library.player.visualState().status === "playing";
         },
         get levels() {
-          return library.player.state().levels;
+          return library.player.visualState().levels;
         },
       }}
       scope={scope()}

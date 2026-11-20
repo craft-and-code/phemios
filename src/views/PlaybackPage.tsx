@@ -171,7 +171,7 @@ export function PlaybackPage(props: {
         spectrum={spectrum()}
         barStyle={barStyle()}
         bandsAvailable={
-          !!player.state().spectrum_hz?.length && player.state().device !== "@hqplayer"
+          !!player.visualState().spectrum_hz?.length && player.state().device !== "@hqplayer"
         }
         onScene={choose}
         onLyrics={() =>
@@ -293,25 +293,25 @@ export function PlaybackPage(props: {
                                   playbackLayers(
                                     visualScene(),
                                     spectrum(),
-                                    !!player.state().spectrum_hz?.length,
+                                    !!player.visualState().spectrum_hz?.length,
                                   ).frequencies
                                 }
                               >
                                 <FrequencyBars
-                                  levels={player.state().spectrum ?? []}
-                                  frequencies={player.state().spectrum_hz ?? []}
-                                  rate={player.state().sample_rate}
+                                  levels={player.visualState().spectrum ?? []}
+                                  frequencies={player.visualState().spectrum_hz ?? []}
+                                  rate={player.visualState().sample_rate}
                                   style={barStyle()}
                                   position={player.seekPosition()}
                                   reference={player.current()?.reference ?? ""}
-                                  playing={player.state().status === "playing"}
+                                  playing={player.visualState().status === "playing"}
                                 />
                               </Show>
                               <Show when={scene() !== "off"}>
                                 <AudioScene
                                   scene={visualScene()}
-                                  playing={player.state().status === "playing"}
-                                  levels={player.state().levels}
+                                  playing={player.visualState().status === "playing"}
+                                  levels={player.visualState().levels}
                                 />
                               </Show>
                               <Show
@@ -329,12 +329,12 @@ export function PlaybackPage(props: {
                               </Show>
                               <PlaybackLyrics
                                 audio={{
-                                  levels: player.state().spectrum ?? [],
-                                  frequencies: player.state().spectrum_hz ?? [],
+                                  levels: player.visualState().spectrum ?? [],
+                                  frequencies: player.visualState().spectrum_hz ?? [],
                                   position: player.state().position_ms,
                                   reference: player.state().reference,
                                 }}
-                                playing={player.state().status === "playing"}
+                                playing={player.visualState().status === "playing"}
                                 hidden={!playbackWords(scene(), ordinaryLyrics(), floatingLyrics())}
                                 floating={scene() === "floating"}
                                 typography={{

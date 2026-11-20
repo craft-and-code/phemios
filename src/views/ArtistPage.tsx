@@ -374,7 +374,7 @@ export function ArtistPage(
               <Show
                 when={
                   library.player.current()?.album?.artist === props.artist.reference &&
-                  ["playing", "paused"].includes(library.player.state().status)
+                  ["playing", "paused"].includes(library.player.visualState().status)
                 }
               >
                 <ArtistPlaybackSummary
@@ -382,7 +382,7 @@ export function ArtistPage(
                   number={library.player.current()?.number}
                   title={library.player.current()?.title ?? ""}
                   album={library.player.current()?.album?.title ?? ""}
-                  paused={library.player.state().status === "paused"}
+                  paused={library.player.visualState().status === "paused"}
                   bars={<PlayingBars reference={library.player.current()?.reference ?? ""} />}
                 />
               </Show>

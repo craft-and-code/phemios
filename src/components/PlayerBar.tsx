@@ -59,7 +59,7 @@ export function PlayerBar(
   const toggleAction = () => playbackToggleAction(state().status);
   const disabled = () => player.busy() || !active();
   const issue = () => t(player.error() || state().error || "");
-  const status = () => playbackStatusLabel(state(), !!displayed());
+  const status = () => playbackStatusLabel(player.visualState(), !!displayed());
   return (
     <footer class="player-bar" aria-label={t("Lecture")}>
       <div class="now-playing">
@@ -251,9 +251,15 @@ export function PlayerBar(
       />
       <div class="player-options">
         <PlaybackViewLink
-          available={active() || externalActive() || !!props.playbackView}
+          available={
+            ["playing", "paused"].includes(player.visualState().status) ||
+            externalActive() ||
+            !!props.playbackView
+          }
           playing={
-            radioActive() ? library.radio.status() === "playing" : state().status === "playing"
+            radioActive()
+              ? library.radio.status() === "playing"
+              : player.visualState().status === "playing"
           }
           current={!!props.playbackView}
         />

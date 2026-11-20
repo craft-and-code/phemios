@@ -368,7 +368,7 @@ export function PersonalPage(props: {
           item: library.player.current(),
           owner: library.sessionFor(library.player.current()?.reference ?? ""),
           session: library.session(),
-          status: library.player.state().status,
+          status: library.player.visualState().status,
         })
       : undefined;
   const words = createTrackLyrics({
@@ -788,7 +788,7 @@ export function PersonalPage(props: {
           {(row) => (
             <HistoryNowPlaying
               item={row()}
-              paused={library.player.state().status === "paused"}
+              paused={library.player.visualState().status === "paused"}
               disabled={library.player.busy() || !library.player.canStart(row().reference)}
               onResume={() => void library.player.action("resume")}
               lyric={cue()?.text.trim()}

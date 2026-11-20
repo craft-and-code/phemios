@@ -1,4 +1,4 @@
-import { createEffect, createMemo, onCleanup } from "solid-js";
+import { batch, createEffect, createMemo, onCleanup } from "solid-js";
 import type { PlaybackState } from "./playback-state";
 type Pointer = PointerEvent & { currentTarget: HTMLInputElement };
 /** Pointer seeking keeps preview and commit separate from keyboard range input. */
@@ -49,7 +49,7 @@ export function createWaveformPointer(options: {
         return;
       cancel();
       event.preventDefault();
-      event.currentTarget.focus();
+      event.currentTarget.focus({ preventScroll: true });
       held = { pointer: event.pointerId, target: event.currentTarget, identity: identity() };
       event.currentTarget.setPointerCapture(event.pointerId);
       options.hover(event);
@@ -70,8 +70,10 @@ export function createWaveformPointer(options: {
       if (held?.pointer !== event.pointerId) return;
       const accepted = valid();
       const position = accepted ? options.position(event) : undefined;
-      cancel();
-      if (position !== undefined) options.seek(position);
+      batch(() => {
+        cancel();
+        if (position !== undefined) options.seek(position);
+      });
     },
     cancel,
   };

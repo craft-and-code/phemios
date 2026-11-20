@@ -204,12 +204,12 @@ export function PlaybackQueue(props: {
                 ) : undefined
               }
               status={
-                ["playing", "paused", "connecting"].includes(player.state().status) &&
+                ["playing", "paused", "connecting"].includes(player.visualState().status) &&
                 row.index === player.state().index
-                  ? (player.state().status as "playing" | "paused" | "connecting")
+                  ? (player.visualState().status as "playing" | "paused" | "connecting")
                   : undefined
               }
-              level={row.video ? library.albumVideo.level() : player.state().level}
+              level={row.video ? library.albumVideo.level() : player.visualState().level}
               reorderable={reorderable()}
               playable={player.canStart(row.reference) && !player.busy()}
               drag={drag}

@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { createEffect, createSignal, type Accessor } from "solid-js";
+import { createEffect, createMemo, createSignal, type Accessor } from "solid-js";
 import type { PlaybackState } from "./playback-state";
 /** Keep a committed cursor stable until the actor acknowledges its seek ticket, coalescing rapid choices. */
 export function createSeekProgress(
@@ -149,4 +149,28 @@ export function createSeekProgress(
       );
     },
   };
+}
+
+/** Presentation only. During a seek the native transport briefly omits its meters and DSP evidence.
+ * Commands, the cursor, diagnostics and history writes must continue to observe the real transport.
+ */
+export function createSeekVisualState(state: Accessor<PlaybackState>, seeking: Accessor<boolean>) {
+  return createMemo<PlaybackState>((previous) => {
+    const current = state();
+    if (
+      current.status === "connecting" &&
+      (previous.status === "playing" || previous.status === "paused") &&
+      current.reference.startsWith("track:") &&
+      current.reference === previous.reference &&
+      current.index === previous.index &&
+      current.queue_id === previous.queue_id &&
+      current.device === previous.device &&
+      current.policy === previous.policy &&
+      current.transport === previous.transport &&
+      current.source === previous.source &&
+      seeking()
+    )
+      return previous;
+    return current;
+  }, state());
 }

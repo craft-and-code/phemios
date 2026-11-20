@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from "solid-js";
+import { createComputed, createRoot, createSignal } from "solid-js";
 import { expect, it, vi } from "vitest";
 import { idlePlayback } from "./playback-state";
 import { createWaveformPointer } from "./waveform-pointer";
@@ -80,6 +80,7 @@ it("keeps a live gesture across clock and pause updates and commits only its poi
       position: () => position,
     });
     gesture.down(event);
+    expect(target.focus).toHaveBeenCalledWith({ preventScroll: true });
     expect(preview).toHaveBeenLastCalledWith(1000);
     setState((s) => ({ ...s, position_ms: 2000, status: "paused" }));
     position = 4000;
@@ -140,6 +141,38 @@ it("keeps the original waveform gesture when another touch reaches the control",
     gesture.up(pointer(1, 4000));
     expect(seek).toHaveBeenCalledExactlyOnceWith(4000);
     expect(captured.size).toBe(0);
+    dispose();
+  });
+});
+
+it("commits the new cursor without displaying the old position between preview and seek", () => {
+  createRoot((dispose) => {
+    const [draft, preview] = createSignal<number>();
+    const [committed, seek] = createSignal(100);
+    const positions: number[] = [];
+    createComputed(() => {
+      positions.push(draft() ?? committed());
+    });
+    const pointer = createWaveformPointer({
+      state: () => idlePlayback,
+      disabled: () => false,
+      position: () => 6000,
+      hover: () => {},
+      preview,
+      seek,
+      clear: () => preview(undefined),
+    });
+    const event = {
+      button: 0,
+      pointerId: 1,
+      preventDefault: vi.fn(),
+      currentTarget: { focus: vi.fn(), setPointerCapture: vi.fn(), hasPointerCapture: () => false },
+    } as unknown as PointerEvent & { currentTarget: HTMLInputElement };
+    pointer.down(event);
+    pointer.up(event);
+    expect(positions[0]).toBe(100);
+    expect(positions.slice(1)).not.toContain(100);
+    expect(committed()).toBe(6000);
     dispose();
   });
 });

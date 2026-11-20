@@ -56,13 +56,13 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
         : undefined;
   const hasFeedback = () =>
     output() === "local" &&
-    player.state().dsp_processing_active &&
+    player.visualState().dsp_processing_active &&
     !!(
-      player.state().protection ||
-      player.state().dsp_feedback ||
-      player.state().preventive_headroom ||
-      player.state().playback_evidence ||
-      player.state().dsp_guarded_samples
+      player.visualState().protection ||
+      player.visualState().dsp_feedback ||
+      player.visualState().preventive_headroom ||
+      player.visualState().playback_evidence ||
+      player.visualState().dsp_guarded_samples
     );
   return (
     <>
@@ -76,10 +76,10 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
             value={player.dsp()}
             guardedSamples={
               output() === "local" &&
-              player.state().status === "playing" &&
-              player.state().dsp_processing_active
-                ? (player.state().dsp_feedback?.guarded_samples ??
-                  player.state().dsp_guarded_samples)
+              player.visualState().status === "playing" &&
+              player.visualState().dsp_processing_active
+                ? (player.visualState().dsp_feedback?.guarded_samples ??
+                  player.visualState().dsp_guarded_samples)
                 : undefined
             }
             crossfade={player.crossfade()}
@@ -177,11 +177,15 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
           hasFeedback() ? (
             <>
               <DspFeedback
-                evidence={player.state().playback_evidence}
-                value={player.state().status === "playing" ? player.state().dsp_feedback : null}
+                evidence={player.visualState().playback_evidence}
+                value={
+                  player.visualState().status === "playing"
+                    ? player.visualState().dsp_feedback
+                    : null
+                }
                 label={(text) => labels()[text] ?? text}
               />
-              <Show when={!player.state().dsp_feedback && player.state().protection}>
+              <Show when={!player.visualState().dsp_feedback && player.visualState().protection}>
                 {(protection) => (
                   <p>
                     {t(
@@ -197,7 +201,7 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
                   </p>
                 )}
               </Show>
-              <Show when={player.state().preventive_headroom}>
+              <Show when={player.visualState().preventive_headroom}>
                 {(headroom) => (
                   <p>
                     {t(
@@ -210,11 +214,11 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
                   </p>
                 )}
               </Show>
-              <Show when={(player.state().dsp_guarded_samples ?? 0) > 0}>
+              <Show when={(player.visualState().dsp_guarded_samples ?? 0) > 0}>
                 <p>
                   {t(
                     "La garde finale a écrêté {0} échantillons. Réduisez le gain ou activez la protection true peak.",
-                    player.state().dsp_guarded_samples,
+                    player.visualState().dsp_guarded_samples,
                   )}
                 </p>
               </Show>
