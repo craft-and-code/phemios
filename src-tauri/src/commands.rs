@@ -78,6 +78,17 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "local_exclusion_picker",
             "library_folder_actions",
             "library_folder_download",
+            #[cfg(any(target_os = "macos", target_os = "ios", target_os = "windows"))]
+            "native_album_video_ranges_v1",
+            #[cfg(any(target_os = "macos", target_os = "ios", target_os = "windows"))]
+            "native_album_video_formats_v1",
+            #[cfg(any(target_os = "macos", target_os = "ios", target_os = "windows"))]
+            "native_album_video_meter_v1",
+            #[cfg(all(
+                feature = "video-gstreamer",
+                any(target_os = "macos", target_os = "windows")
+            ))]
+            "native_album_video_gstreamer_v1",
         ]
         .into_iter()
         .chain(recognition)

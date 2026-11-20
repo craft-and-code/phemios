@@ -6,6 +6,7 @@ mod aede;
 #[cfg(target_os = "macos")]
 mod airplay;
 mod alarms;
+mod album_video;
 mod analysis_import;
 mod articles;
 mod awake;
@@ -59,6 +60,8 @@ use tauri::Manager;
 /// Start the local desktop window with its minimal capability set.
 pub fn run() -> Result<(), tauri::Error> {
     let app = tauri::Builder::default()
+        .manage(album_video::VideoGrant::default())
+        .register_asynchronous_uri_scheme_protocol("phemios-video", album_video::respond)
         .manage(playback_close::Close::default())
         .manage(library_documents::Documents::default())
         .manage(tidal::ConnectionTest::default())
@@ -290,6 +293,9 @@ pub fn run() -> Result<(), tauri::Error> {
             aede::aede_missing_cover,
             aede::aede_download,
             aede::aede_open_booklet,
+            album_video::album_video_open,
+            album_video::album_video_close,
+            album_video::album_video_prepare,
             library_folders::library_folder_action,
             library_folders::library_folder_download,
             aede::aede_download_analysis,

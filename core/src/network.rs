@@ -334,6 +334,74 @@ impl Client {
         crate::cache::booklet_pdf(&data)?;
         Ok(data)
     }
+    /// Read one bounded original video range from the authenticated Aède connection.
+    pub fn video_range_admitted(
+        &self,
+        reference: &str,
+        id: &str,
+        range: &ureq::http::HeaderValue,
+        current: impl Fn() -> Result<(), String>,
+    ) -> Result<ureq::http::Response<Vec<u8>>, String> {
+        if !reference.starts_with("release:")
+            || reference.len() <= 8
+            || reference.len() > 16 * 1024
+            || reference.chars().any(char::is_control)
+            || id.len() != 16
+            || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
+        {
+            return Err("Sélection vidéo invalide.".into());
+        }
+        let response = request::read_response(
+            || {
+                self.agent
+                    .get(format!("{}/api/v1/album-videos", self.server))
+                    .query("ref", reference)
+                    .query("id", id)
+                    .query("encoding", "binary")
+                    .header("Range", range)
+                    .header("Authorization", format!("Bearer {}", self.token))
+                    .call()
+                    .map_err(|_| "Vidéo Aède inaccessible.".to_string())
+            },
+            &current,
+        )?;
+        let status = response.status();
+        let range = response.headers().get("Content-Range").cloned();
+        let mime = response.headers().get("Content-Type").cloned();
+        use ureq::http::StatusCode;
+        let payload = match status {
+            StatusCode::PARTIAL_CONTENT => bytes(response, 2 * 1024 * 1024)?,
+            StatusCode::RANGE_NOT_SATISFIABLE => Vec::new(),
+            _ => return Err(failure(status.as_u16())),
+        };
+        current()?;
+        let range = range.ok_or("Réponse vidéo Aède invalide.")?;
+        let mime = mime
+            .filter(|value| {
+                value
+                    .to_str()
+                    .ok()
+                    .and_then(|text| text.strip_prefix("video/"))
+                    .is_some_and(|kind| {
+                        !kind.is_empty()
+                            && kind.len() <= 40
+                            && kind.bytes().all(|c| {
+                                c.is_ascii_lowercase() || c.is_ascii_digit() || b"-.".contains(&c)
+                            })
+                    })
+            })
+            .ok_or("Format vidéo Aède invalide.")?;
+        ureq::http::Response::builder()
+            .status(status)
+            .header("Content-Range", range)
+            .header("Content-Length", payload.len())
+            .header("Content-Type", mime)
+            .header("Cache-Control", "no-store")
+            .header("Accept-Ranges", "bytes")
+            .header("X-Content-Type-Options", "nosniff")
+            .body(payload)
+            .map_err(|_| "Réponse vidéo Aède invalide.".into())
+    }
     fn read_artwork(
         &self,
         reference: &str,
@@ -437,6 +505,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/v1/track"
                     | "/api/v1/lyrics"
                     | "/api/v1/booklets"
+                    | "/api/v1/album-videos"
                     | "/api/v1/waveform"
                     | "/api/v1/query"
                     | "/api/v1/labels"

@@ -17,7 +17,7 @@ import { wikipediaDocument } from "../encyclopedia/document";
 import { t } from "../i18n";
 import { referenceSource, type SourceId } from "../library/sources";
 import { applicationFaultLocation } from "./diagnostic-location";
-import { invoke, isTauri, Channel } from "@tauri-apps/api/core";
+import { invoke, isTauri, Channel, convertFileSrc } from "@tauri-apps/api/core";
 import { version as appVersion } from "../../package.json";
 
 /** Versioned bridge metadata; no music folders or credentials are exposed. */
@@ -56,6 +56,55 @@ export async function getRuntimeInfo(): Promise<RuntimeInfo> {
 
 /** All native data operations carry the bridge version and stay on typed IPC. */
 export const isNative = () => isTauri();
+
+/** Obtain a scoped media URL without exposing any account credential to the video element. */
+export async function openAlbumVideo(
+  reference: string,
+  id: string,
+  owner: import("../library/server").AccountSession,
+  options: { extension: string; compatible: boolean; signal: AbortSignal },
+) {
+  if (!isNative()) return;
+  const capabilities = (await getRuntimeInfo()).capabilities ?? [];
+  const expanded = capabilities.includes("native_album_video_formats_v1");
+  if (
+    options.signal.aborted ||
+    !capabilities.includes("native_album_video_ranges_v1") ||
+    (options.compatible && !capabilities.includes("native_album_video_gstreamer_v1")) ||
+    (!expanded && !/^(?:m4v|mp4)$/.test(options.extension))
+  )
+    return;
+  const key = await nativeCall<string>("album_video_open", {
+    reference,
+    id,
+    expectedSession: owner.nativeSession,
+  });
+  if (!/^[0-9a-f]{32}$/.test(key)) throw new Error(t("Cette vidéo ne peut pas être lue."));
+  const release = () => {
+    options.signal.removeEventListener("abort", release);
+    void nativeCall("album_video_close", { key }).catch(() => {});
+  };
+  try {
+    if (options.signal.aborted) {
+      release();
+      return;
+    }
+    options.signal.addEventListener("abort", release, { once: true });
+    if (options.compatible) await nativeCall("album_video_prepare", { key });
+    if (options.signal.aborted) return;
+    const suffix = expanded && !options.compatible ? options.extension : "mp4";
+    return {
+      url: convertFileSrc(`${key}.${suffix}`, "phemios-video"),
+      meterable: capabilities.includes("native_album_video_meter_v1"),
+      release,
+    };
+  } catch (failure) {
+    if (!options.signal.aborted) {
+      release();
+      throw failure;
+    }
+  }
+}
 /** Browser-adapted public services and explicit file exchange; never implies native device access. */
 export const hasWebServices = () => isNative() || webEnabled();
 async function nativeCall<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {

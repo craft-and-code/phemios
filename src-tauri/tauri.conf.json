@@ -20,7 +20,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.cloudinary.com https://date.nager.at; style-src 'self'; img-src 'self' data: blob: https:; font-src 'self'; object-src 'none'; frame-src 'self' https://embed.tidal.com; base-uri 'self'; media-src https: http:"
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.cloudinary.com https://date.nager.at; style-src 'self'; img-src 'self' data: blob: https:; font-src 'self'; object-src 'none'; frame-src 'self' https://embed.tidal.com; base-uri 'self'; media-src https: http: blob: phemios-video:"
     }
   },
   "bundle": {
