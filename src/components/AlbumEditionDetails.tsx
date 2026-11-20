@@ -1,5 +1,5 @@
 import { albumReleaseGroup, musicEntityLink } from "../library/music-entity";
-import { createMemo, Show } from "solid-js";
+import { createMemo, Show, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { parseAlbumEdition } from "../library/album-edition";
 import { AlbumEditionCard } from "./AlbumEditionCard";
@@ -16,6 +16,7 @@ export function AlbumEditionDetails(props: {
   artist: string;
   onYear: (year: number) => void;
   contribute?: boolean | undefined;
+  editionActions?: JSX.Element;
 }) {
   const parsed = createMemo(() => {
     if (props.detail === undefined) return {};
@@ -38,6 +39,7 @@ export function AlbumEditionDetails(props: {
           </a>
         )}
       </Show>
+      {props.editionActions}
       <Show when={parsed().edition}>
         {(edition) => (
           <AlbumEditionCard

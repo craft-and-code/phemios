@@ -2,7 +2,7 @@
   display: grid;
   gap: var(--compact-control-gap);
   margin-block: 16px;
-  max-width: 100%;
+  max-inline-size: min(100%, var(--detail-panel-width, 100%));
 }
 .preferred-edition-controls {
   display: flex;

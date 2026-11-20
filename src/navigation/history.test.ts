@@ -292,3 +292,21 @@ it("keeps a catalogue jump through sidebar navigation, Back and an interrupted r
       dispose();
     }
   }));
+
+it("switches album editions without losing the artist and its reading position", () =>
+  createRoot((dispose) => {
+    try {
+      const { host, top, setTop } = navigationTestHost("#/artist/artist%3Anacre");
+      const nav = createNavigation(host, () => "Nacre");
+      setTop(640);
+      nav.navigate("#/album/release%3Afirst");
+      nav.navigate("#/album/release%3Asecond", { replace: true, resetScroll: true });
+      expect(nav.route()).toEqual({ kind: "album", reference: "release:second" });
+      expect(nav.backLink()?.href).toBe("#/artist/artist%3Anacre");
+      nav.goBack();
+      expect(nav.route()).toEqual({ kind: "artist", reference: "artist:nacre" });
+      expect(top()).toBe(640);
+    } finally {
+      dispose();
+    }
+  }));

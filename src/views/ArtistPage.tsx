@@ -165,6 +165,7 @@ export function ArtistPage(
     () => props.artist.reference,
     selectedCategory,
     () => setReleaseCategory(undefined),
+    () => preferences.value().artistEditionView === "separate",
   );
   const deferred = createDemandCatalogue("albums", () =>
     discography.unsupported()
@@ -185,7 +186,9 @@ export function ArtistPage(
         ? [...(discography.selected()?.items ?? []), ...(discography.contributions()?.items ?? [])]
         : deferred.active()
           ? (deferred.current()?.items ?? [])
-          : library.albums(),
+          : discography.indexed()
+            ? []
+            : library.albums(),
       library.missing.rows(),
       preferences.value().showMissingAlbums,
       selectedCategory(),
@@ -249,13 +252,20 @@ export function ArtistPage(
     ),
   );
 
+  const discographyLoading = () =>
+    discography.pendingCapability() ||
+    (discography.loading() && !discography.selected()) ||
+    (deferred.active() && !deferred.current() && !deferred.error());
   const participations = () =>
     catalogue().credited ? catalogue().selected : catalogue().participations;
   return (
     <Show
       when={biography.reading()}
       fallback={
-        <article class="artist-page">
+        <article
+          class="artist-page"
+          data-discography-loading={discographyLoading() ? "" : undefined}
+        >
           <ArtistHero banner={banner()}>
             <div>
               <p class="eyebrow">{t("ARTISTE")}</p>
@@ -376,13 +386,7 @@ export function ArtistPage(
                   bars={<PlayingBars reference={library.player.current()?.reference ?? ""} />}
                 />
               </Show>
-              <Show
-                when={
-                  discography.pendingCapability() ||
-                  (discography.loading() && !discography.selected()) ||
-                  (deferred.active() && !deferred.current() && !deferred.error())
-                }
-              >
+              <Show when={discographyLoading()}>
                 <PageLoader inline />
               </Show>
               <Show

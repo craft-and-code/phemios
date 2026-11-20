@@ -14,6 +14,7 @@ export interface PreferredEdition {
     date: string | null;
     media: string | null;
     catalog_number: string | null;
+    format?: string | null;
   }[];
 }
 /** Personal edition references are source-scoped; the engine alone decides group membership. */
@@ -37,6 +38,7 @@ export function parsePreferredEdition(raw: unknown, reference: string): Preferre
         !row.reference.startsWith("release:") ||
         referenceSource(row.reference) !== referenceSource(reference) ||
         typeof row.title !== "string" ||
+        (row.format != null && typeof row.format !== "string") ||
         [row.date, row.media, row.catalog_number].some(
           (text) => text !== null && typeof text !== "string",
         ),
@@ -85,7 +87,7 @@ export async function savePreferredEdition(
 }
 export function editionChoices(value: PreferredEdition) {
   const labels = value.items.map((row) =>
-    [row.title, row.date, row.media, row.catalog_number].filter(Boolean).join(" · "),
+    [row.title, row.date, row.format, row.media, row.catalog_number].filter(Boolean).join(" · "),
   );
   const items = value.items.map((row, i) => ({
     value: row.reference,
@@ -95,7 +97,7 @@ export function editionChoices(value: PreferredEdition) {
         : labels[i]!,
   }));
   return [
-    { value: "", label: t("Édition affichée — sans préférence") },
+    { value: "", label: t("Utiliser l’édition ouverte") },
     ...items.map((row) => ({
       ...row,
       label:

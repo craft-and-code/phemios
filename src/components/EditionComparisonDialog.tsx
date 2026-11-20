@@ -206,7 +206,7 @@ export function EditionComparisonDialog(props: {
                 <Show when={data().rows.length} fallback={<p class="muted">{t("Aucune piste")}</p>}>
                   <table
                     class="edition-comparison-tracks"
-                    aria-label={t("Pistes alignées par enregistrement")}
+                    aria-label={t("Comparer les éditions") + " · " + t("Pistes")}
                   >
                     <thead>
                       <tr>

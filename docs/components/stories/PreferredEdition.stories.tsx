@@ -6,7 +6,7 @@ import { ActionButton } from "../../../src/components/ActionButton";
 import { EditionComparisonDialog } from "../../../src/components/EditionComparisonDialog";
 import { Icon } from "../../../src/components/Icon";
 const options = [
-  { value: "", label: "Édition affichée — sans préférence" },
+  { value: "", label: "Utiliser l’édition ouverte" },
   { value: "original", label: "Horizons · 1991 · CD · HC-102" },
   { value: "remaster", label: "Horizons · 2024 · Remaster · FLAC 24 bits / 96 kHz" },
 ];
@@ -15,7 +15,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Album: Story = {
   render: () => {
-    const [value, setValue] = createSignal("");
+    const [value, setValue] = createSignal("original");
     return (
       <article class="page album-page">
         <div class="album-hero">
@@ -31,6 +31,7 @@ export const Album: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement),
       choose = canvas.getByRole("combobox", { name: "Édition à lire par défaut" });
+    expect(choose).toHaveTextContent(options[1]!.label);
     await userEvent.click(choose);
     await userEvent.click(within(document.body).getByRole("option", { name: options[2]!.label }));
     expect(canvasElement.querySelector("[data-choice]")).toHaveTextContent("remaster");

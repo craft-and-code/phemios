@@ -60,7 +60,8 @@ export function restoreElementPosition(
       ready: () =>
         !(top > 0 || align) ||
         !shell.querySelector(
-          ".page-loader:not(.page-loader-inline, .scroll-restore-loader .page-loader)",
+          ".page-loader:not(.page-loader-inline, .scroll-restore-loader .page-loader), " +
+            ".artist-page[data-discography-loading]",
         ),
       move: (value) => element.scrollTo({ top: value, behavior: "instant" }),
       changed: (retry) => {

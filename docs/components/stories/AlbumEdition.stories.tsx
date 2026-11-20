@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, within } from "storybook/test";
+import { PreferredEditionView } from "../../../src/components/PreferredEditionView";
+import { ActionButton } from "../../../src/components/ActionButton";
 import { AlbumEditionDetails } from "../../../src/components/AlbumEditionDetails";
 import type { AlbumEdition } from "../../../src/library/album-edition";
 import type { ExternalTrackCredit } from "../../../src/library/track-detail";
@@ -48,6 +50,7 @@ function Example(props: {
   singleCredit?: boolean;
   noBarcode?: boolean;
   missing?: boolean;
+  preferredLayout?: boolean;
 }) {
   const reference = "release:story-album";
   const detail = () => ({
@@ -68,6 +71,23 @@ function Example(props: {
         artist="Camille Laurent"
         onYear={() => {}}
         detail={props.missing ? undefined : detail()}
+        editionActions={
+          props.preferredLayout ? (
+            <PreferredEditionView
+              value="standard"
+              options={[
+                { value: "standard", label: "Horizons · 2018 · FLAC" },
+                { value: "collector", label: "Horizons · 2020 · APE" },
+              ]}
+              onChange={() => {}}
+              comparison={
+                <ActionButton type="button" icon="edition-compare">
+                  Comparer les éditions
+                </ActionButton>
+              }
+            />
+          ) : undefined
+        }
       />
     </main>
   );
@@ -207,5 +227,24 @@ export const WithoutEdition: Story = {
     expect(canvas.queryByRole("button", { name: "Contribuer à MusicBrainz" })).toBeNull();
     expect(canvas.queryByRole("heading", { name: "Édition" })).toBeNull();
     canvasElement.dataset.editionChecked = "passed";
+  },
+};
+
+export const EditionActionsAboveCard: Story = {
+  args: { preferredLayout: true },
+  play: ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const select = view.getByRole("combobox", { name: "Édition à lire par défaut" });
+    const compare = view.getByRole("button", { name: "Comparer les éditions" });
+    const card = canvasElement.querySelector(".album-edition-card")!.getBoundingClientRect();
+    const selectRect = select.getBoundingClientRect();
+    const compareRect = compare.getBoundingClientRect();
+    expect(select).toHaveTextContent("Horizons · 2018 · FLAC");
+    expect(selectRect.bottom).toBeLessThan(card.top);
+    expect(compareRect.bottom).toBeLessThan(card.top);
+    expect(Math.abs(card.left - selectRect.left)).toBeLessThan(1);
+    expect(selectRect.right).toBeLessThanOrEqual(card.right + 1);
+    expect(compareRect.right).toBeLessThanOrEqual(card.right + 1);
+    canvasElement.dataset.editionActionsChecked = "passed";
   },
 };

@@ -22,7 +22,7 @@ interface Entry {
   catalogueKey?: number;
   origin?: { href: string; label: string; fromBiography?: true };
 }
-type NavigationOptions = { resetScroll?: boolean; fromBiography?: boolean };
+type NavigationOptions = { resetScroll?: boolean; fromBiography?: boolean; replace?: boolean };
 /** Host adapter keeps navigation policy testable without a DOM or a second router. */
 export interface NavigationHost {
   current: () => { hash: string; state: unknown };
@@ -276,13 +276,18 @@ export function createNavigation(
       ...(options.resetScroll ? { top: 0 } : (positions.get(hash) ?? { top: 0 })),
       section: activeSection(),
       ...(collectionMenu() ? { collectionMenu: collectionMenu()! } : {}),
-      origin: {
-        href: current.hash,
-        label: labelFor(current.hash),
-        ...(options.fromBiography ? { fromBiography: true } : {}),
-      },
+      ...(options.replace
+        ? current.origin && { origin: current.origin }
+        : {
+            origin: {
+              href: current.hash,
+              label: labelFor(current.hash),
+              ...(options.fromBiography ? { fromBiography: true } : {}),
+            },
+          }),
     };
-    host.push(hash, wrapped(next));
+    if (options.replace) host.replace(wrapped(next), hash);
+    else host.push(hash, wrapped(next));
     setEntry(next);
     restore(next);
     return true;

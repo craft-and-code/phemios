@@ -1,4 +1,8 @@
 {
+  "Utiliser l’édition ouverte": "Use the open edition",
+  "Une fiche par édition": "One entry per edition",
+  "Une fiche par album": "One entry per album",
+  "Éditions dans la discographie": "Editions in the discography",
   "Réponse des droits TIDAL invalide.": "Invalid entitlement response from TIDAL.",
   "Impossible de vérifier les droits auprès de TIDAL.": "Unable to check account entitlements with TIDAL.",
   "Autoriser la vérification des droits": "Allow the account rights check",
@@ -4554,7 +4558,6 @@
   "Référence de transfert trop grande.": "Transfer reference is too large.",
   "La sélection de copie a changé ; préparez un nouvel aperçu.": "The copy selection changed; prepare a new preview.",
   "Choix d’édition Aède invalide.": "Invalid Aède edition choice.",
-  "Édition affichée — sans préférence": "Displayed edition — no preference",
   "Édition à lire par défaut": "Default playback edition",
   "Ce choix concerne uniquement la lecture de l’album.": "This choice applies only to album playback.",
   "Plusieurs éditions sont préférées. Choisissez une édition ou effacez la préférence.": "Several editions are preferred. Choose an edition or clear the preference.",

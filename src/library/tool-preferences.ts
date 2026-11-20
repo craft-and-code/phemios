@@ -23,6 +23,7 @@ export interface ToolPreferences extends CoverSizes {
   analysisSections: AnalysisSection[];
   artistView: ArtistView;
   artistPublicationView: "filters" | "sections";
+  artistEditionView: "grouped" | "separate";
   personalResultsView: "mixed" | "sections";
   artistSlideshowSeconds: number;
   full: boolean;
@@ -47,6 +48,7 @@ export const defaultToolPreferences: ToolPreferences = {
   analysisSections: [],
   artistView: "discography",
   artistPublicationView: "filters",
+  artistEditionView: "grouped",
   personalResultsView: "mixed",
   artistSlideshowSeconds: 3.5,
   full: false,
@@ -118,6 +120,8 @@ function validate(raw: unknown): ToolPreferences {
     ) ||
     (row.artistPublicationView !== undefined &&
       !["filters", "sections"].includes(row.artistPublicationView)) ||
+    (row.artistEditionView !== undefined &&
+      !["grouped", "separate"].includes(row.artistEditionView)) ||
     (row.personalResultsView !== undefined &&
       !["mixed", "sections"].includes(row.personalResultsView)) ||
     (row.artistSlideshowSeconds !== undefined &&
@@ -148,6 +152,7 @@ function validate(raw: unknown): ToolPreferences {
     analysisSections: row.analysisSections === undefined ? [] : row.analysisSections,
     artistView: artistView === "editorial" ? "editorial" : "discography",
     artistPublicationView: row.artistPublicationView ?? "filters",
+    artistEditionView: row.artistEditionView ?? "grouped",
     personalResultsView: row.personalResultsView ?? "mixed",
     artistSlideshowSeconds:
       row.artistSlideshowSeconds ?? defaultToolPreferences.artistSlideshowSeconds,

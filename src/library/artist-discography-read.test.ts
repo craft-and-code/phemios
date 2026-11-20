@@ -242,3 +242,83 @@ it("publishes fresh rows in both windows even when the requested offsets stay th
     dispose();
   }
 });
+
+it("restores the confirmed discography synchronously when returning from an album", async () => {
+  const owner = login(false);
+  useLibrary.mockReturnValue({
+    sessionFor: () => owner,
+    publicSnapshot: () => fixture,
+    parental: { viewScope: () => "policy" },
+  });
+  request.mockImplementation(async (path, query = {}) =>
+    path === "/api/v1/status"
+      ? { capabilities: ["artist_discography_categories_v1"] }
+      : rows(query, false),
+  );
+  const open = () =>
+    createRoot((dispose) => ({
+      view: createArtistDiscographyRead(
+        () => webRef,
+        () => undefined,
+      ),
+      dispose,
+    }));
+  const first = open();
+  try {
+    await vi.waitFor(() => expect(first.view.selected()?.items[0]?.title).toBe("Album 0"));
+  } finally {
+    first.dispose();
+  }
+  const back = open();
+  try {
+    expect(back.view.pendingCapability()).toBe(false);
+    expect(back.view.selected()?.items[0]?.title).toBe("Album 0");
+    expect(back.view.contributions()?.items[0]?.title).toBe("Guest 0");
+  } finally {
+    back.dispose();
+  }
+});
+
+it.each([true, false])(
+  "sends the edition layout only to compatible engines (%s)",
+  async (supported) => {
+    const owner = login(false);
+    const [separate, setSeparate] = createSignal(true);
+    useLibrary.mockReturnValue({
+      sessionFor: () => owner,
+      publicSnapshot: () => fixture,
+      parental: { viewScope: () => "policy" },
+    });
+    const layouts: (string | undefined)[] = [];
+    request.mockImplementation(async (path, query = {}) => {
+      if (path === "/api/v1/status")
+        return {
+          capabilities: [
+            "artist_discography_categories_v1",
+            ...(supported ? ["artist_discography_edition_layout_v1"] : []),
+          ],
+        };
+      layouts.push(query.separate_editions);
+      return rows(query, false);
+    });
+    const { model, dispose } = createRoot((dispose) => ({
+      model: createArtistDiscographyRead(
+        () => webRef,
+        () => undefined,
+        () => {},
+        separate,
+      ),
+      dispose,
+    }));
+    try {
+      await vi.waitFor(() => expect(model.selected()?.items[0]?.title).toBe("Album 0"));
+      expect(layouts).toEqual([supported ? "true" : undefined]);
+      if (supported) {
+        setSeparate(false);
+        await vi.waitFor(() => expect(layouts).toEqual(["true", undefined]));
+      }
+    } finally {
+      dispose();
+    }
+  },
+);

@@ -46,6 +46,7 @@ export function AlbumPage(props: {
   album: Album;
   contribute?: boolean | undefined;
   onYear: (year: number) => void;
+  onEdition: (reference: string) => void;
   onGenres: (genres: readonly string[]) => void;
   onCountry: (country: string) => void;
 }) {
@@ -153,7 +154,7 @@ export function AlbumPage(props: {
               setEnlarged(true);
             }}
           >
-            <Artwork album={props.album} />
+            <Artwork album={props.album} priority />
           </button>
         </div>
         <Show when={enlarged()}>
@@ -206,7 +207,6 @@ export function AlbumPage(props: {
             onGenres={props.onGenres}
             onCountry={props.onCountry}
           />
-          <AlbumPreferredEdition reference={props.album.reference} />
           <div class="album-primary-actions">
             <CoverPlay
               detail
@@ -221,6 +221,9 @@ export function AlbumPage(props: {
       </div>
       <AnnotationPanel reference={props.album.reference} kind="album" />
       <AlbumEditionDetails
+        editionActions={
+          <AlbumPreferredEdition reference={props.album.reference} onOpen={props.onEdition} />
+        }
         reference={props.album.reference}
         detail={albumRead.current()}
         contribute={props.contribute}

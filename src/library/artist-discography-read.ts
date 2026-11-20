@@ -10,6 +10,9 @@ import { parseAlbum, type Snapshot } from "./server";
 import { referenceSource, type SourceId } from "./sources";
 
 const CAPABILITY = "artist_discography_categories_v1";
+const EDITION_LAYOUT = "artist_discography_edition_layout_v1";
+const retained = new WeakMap<object, Map<string, ReturnType<typeof parseArtistDiscography>>>();
+const RETAINED_WINDOWS = 32;
 type Counts = Partial<Record<ReleaseCategory, number>>;
 type Contributions = ReturnType<typeof parseArtistDiscography>["contributions"];
 
@@ -104,6 +107,7 @@ export function createArtistDiscographyRead(
   reference: () => string,
   category: () => ReleaseCategory | undefined,
   clearMissingCategory: () => void = () => undefined,
+  separateEditions: () => boolean = () => false,
 ) {
   const library = useLibrary();
   const indexed = () => !!library.publicSnapshot(referenceSource(reference()))?.catalogueOnDemand;
@@ -118,11 +122,40 @@ export function createArtistDiscographyRead(
   });
   const capability = createDiagnosticRead(
     () => identity() || false,
-    async ({ source, owner }) => (await sourceCapabilities(source, owner)).includes(CAPABILITY),
+    ({ source, owner }) => sourceCapabilities(source, owner),
     { retainOnError: true, retainWithin: (key) => key.owner },
   );
-  const active = createMemo(() => capability.current() === true);
-  const selection = createMemo(() => ({ identity: identity(), category: category() }));
+  const separate = createMemo(
+    () => separateEditions() && (capability.current()?.includes(EDITION_LAYOUT) ?? true),
+  );
+  const cacheKey = createMemo(() => {
+    const key = identity();
+    return (
+      key &&
+      JSON.stringify([
+        key.artist,
+        key.policy,
+        key.snapshot.scannedAt,
+        key.snapshot.catalogueOnDemand?.revision,
+        separate(),
+      ])
+    );
+  });
+  const cache = () => {
+    const key = identity();
+    return key && retained.get(key.owner);
+  };
+  const active = createMemo(
+    () =>
+      capability.current()?.includes(CAPABILITY) ??
+      (!!cacheKey() &&
+        [...(cache()?.keys() ?? [])].some((key) => key.startsWith(cacheKey() + "|"))),
+  );
+  const selection = createMemo(() => ({
+    identity: identity(),
+    category: category(),
+    separate: separate(),
+  }));
   const [pagination, setPagination] = createSignal<{
     scope: ReturnType<typeof selection>;
     offset: number;
@@ -148,12 +181,16 @@ export function createArtistDiscographyRead(
     window: ReturnType<typeof selectedWindow>;
     page: ReturnType<typeof parseArtistDiscography>["selected"];
   }>();
+  const windowKey = () =>
+    cacheKey() + "|" + JSON.stringify([category(), offset(), contributionOffset()]);
+  const cached = createMemo(() => cache()?.get(windowKey()));
   const scope = createMemo(() => {
     const current = identity();
     return current && active()
       ? {
           current,
           category: category(),
+          separate: separate(),
           window: selectedWindow(),
           offset: offset(),
           contributionOffset: contributionOffset(),
@@ -162,12 +199,14 @@ export function createArtistDiscographyRead(
   });
   const read = createDiagnosticRead(scope, async (key, admission) => {
     const { artist, owner, source, snapshot } = key.current;
-    const answer = parseArtistDiscography(
+    const id = windowKey();
+    const fetched = parseArtistDiscography(
       await requestAede(
         "/api/v1/presentation/albums",
         {
           artist,
           discography: "true",
+          ...(key.separate ? { separate_editions: "true" } : {}),
           offset: String(key.offset),
           limit: String(CATALOGUE_PAGE_SIZE),
           ...(key.category ? { release_category: key.category } : {}),
@@ -186,8 +225,16 @@ export function createArtistDiscographyRead(
       key.offset,
       key.contributionOffset,
     );
+    const previous = cached();
+    const answer =
+      previous && JSON.stringify(previous) === JSON.stringify(fetched) ? previous : fetched;
     if (admission.current())
       batch(() => {
+        const windows = retained.get(owner) ?? new Map();
+        windows.delete(id);
+        windows.set(id, answer);
+        if (windows.size > RETAINED_WINDOWS) windows.delete(windows.keys().next().value!);
+        retained.set(owner, windows);
         retainSelected({ window: key.window, page: answer.selected });
         retainContributions({ scope: key.current, page: answer.contributions });
         const previous = untrack(summary);
@@ -207,14 +254,16 @@ export function createArtistDiscographyRead(
     active,
     indexed,
     selected: () =>
-      heldSelected()?.window === selectedWindow() ? heldSelected()?.page : undefined,
+      heldSelected()?.window === selectedWindow() ? heldSelected()?.page : cached()?.selected,
     pendingCapability: () =>
-      !!identity() && capability.current() === undefined && !capability.error(),
-    unsupported: () => capability.current() === false,
+      !!identity() && !active() && capability.current() === undefined && !capability.error(),
+    unsupported: () => capability.current()?.includes(CAPABILITY) === false,
     error: () => capability.error() || read.error(),
     contributions: () =>
-      heldContributions()?.scope === identity() ? heldContributions()?.page : undefined,
-    summary: () => (summary()?.scope === identity() ? summary() : undefined),
+      heldContributions()?.scope === identity()
+        ? heldContributions()?.page
+        : cached()?.contributions,
+    summary: () => (summary()?.scope === identity() ? summary() : cached()),
     offset,
     contributionOffset,
     setOffset: (offset: number) => setPagination({ scope: selection(), offset }),

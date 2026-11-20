@@ -12,12 +12,15 @@ import { ActionButton } from "./ActionButton";
 import { t } from "../i18n";
 import { Feedback } from "./Feedback";
 /** The preference is private to this exact login/source and never mutates displayed album facts. */
-export function AlbumPreferredEdition(props: { reference: string }) {
+export function AlbumPreferredEdition(props: {
+  reference: string;
+  onOpen: (reference: string) => void;
+}) {
   const library = useLibrary();
   const scope = createMemo(() => {
     const reference = props.reference,
       owner = library.sessionFor(reference);
-    return owner ? { reference, owner } : false;
+    return owner ? { reference, owner, policy: library.parental.viewScope() } : false;
   });
   const read = createDiagnosticRead(scope, ({ reference, owner }) =>
     readPreferredEdition(reference, owner),
@@ -50,7 +53,10 @@ export function AlbumPreferredEdition(props: { reference: string }) {
     setError("");
     try {
       const confirmed = await savePreferredEdition(held.reference, value || null, held.owner);
+      if (!alive || scope() !== held) return;
       read.acceptWrite(held, confirmed);
+      if (confirmed.preferred && confirmed.preferred !== held.reference)
+        props.onOpen(confirmed.preferred);
     } catch (failure) {
       if (alive && scope() === held) setError(String(failure));
     } finally {
@@ -61,7 +67,7 @@ export function AlbumPreferredEdition(props: { reference: string }) {
     <>
       <Show when={read.current()?.items && read.current()!.items.length > 1}>
         <PreferredEditionView
-          value={read.current()?.preferred ?? ""}
+          value={read.current()?.conflict ? "" : (read.current()?.preferred ?? props.reference)}
           conflict={read.current()?.conflict ?? false}
           options={editionChoices(read.current()!)}
           disabled={disabled()}

@@ -355,3 +355,15 @@ it("shares cover sizes by default and restores earlier per-view choices after un
     }
   });
 });
+
+it("remembers one card per edition and migrates older profiles to grouped albums", () => {
+  const storage = store();
+  expect(readToolPreferences(storage).artistEditionView).toBe("grouped");
+  saveToolPreferences(storage, { artistEditionView: "separate" });
+  saveToolPreferences(storage, { threads: 2 });
+  expect(readToolPreferences(storage).artistEditionView).toBe("separate");
+  const legacy = JSON.parse(storage.getItem()!);
+  delete legacy.artistEditionView;
+  storage.setItem("", JSON.stringify(legacy));
+  expect(readToolPreferences(storage).artistEditionView).toBe("grouped");
+});

@@ -117,6 +117,20 @@ export function SettingsLibraries() {
           onChange={(artistPublicationView) => prefs.update({ artistPublicationView })}
         />
         <label>
+          {t("Éditions dans la discographie")}
+          <ChoiceSelect
+            label={t("Éditions dans la discographie")}
+            value={prefs.value().artistEditionView}
+            options={[
+              { value: "grouped", label: t("Une fiche par album") },
+              { value: "separate", label: t("Une fiche par édition") },
+            ]}
+            onChange={(value) =>
+              prefs.update({ artistEditionView: value === "separate" ? "separate" : "grouped" })
+            }
+          />
+        </label>
+        <label>
           {t("Présentation de « Tout » dans Favoris et Notes")}
           <ChoiceSelect
             label={t("Présentation de « Tout » dans Favoris et Notes")}

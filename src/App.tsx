@@ -1316,6 +1316,12 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                           });
                           navigation.navigate("#/countries", { resetScroll: true });
                         }}
+                        onEdition={(reference) =>
+                          navigation.navigate("#/album/" + encodeURIComponent(reference), {
+                            replace: true,
+                            resetScroll: true,
+                          })
+                        }
                         onYear={browseAlbumYear}
                       />
                     )}
