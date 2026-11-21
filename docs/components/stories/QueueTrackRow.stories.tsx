@@ -18,6 +18,7 @@ function Demo(props: {
   download?: boolean;
   numberingMax?: number;
   lyricsChoice?: boolean;
+  videoRow?: boolean;
 }) {
   const [rows, setRows] = createSignal(
       Array.from({ length: props.count }, (_, index) => ({
@@ -28,6 +29,20 @@ function Demo(props: {
         album: null,
         number: index + 1,
         albumTotal: 3,
+        ...(props.videoRow && index === 1
+          ? {
+              video: {
+                item: {
+                  id: "0000000000000001",
+                  name: "Another Morning.mp4",
+                  bytes: 800,
+                  duration_ms: 120000,
+                },
+                stream: true,
+                compact: true,
+              },
+            }
+          : {}),
       })),
     ),
     [starts, setStarts] = createSignal(0),
@@ -402,4 +417,27 @@ export const LongTrackNumbersNarrow: Story = {
       </div>
     ),
   ],
+};
+
+export const VideoAlignment: Story = {
+  args: { count: 2, numberingMax: 2, videoRow: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const lyrics = canvas.getByRole("img", { name: /^Synchronisation à vérifier$/ });
+    const video = canvas.getByRole("img", { name: /^Vidéo$/ });
+    const words = lyrics.querySelector("svg")!.getBoundingClientRect();
+    const clip = video.querySelector("svg")!.getBoundingClientRect();
+    expect(Math.abs(clip.left - words.left)).toBeLessThan(0.5);
+    expect(clip.width).toBe(words.width);
+    expect(clip.height).toBe(words.height);
+    expect(clip.width).toBe(20);
+    for (const marker of [lyrics, video]) {
+      const slot = marker.getBoundingClientRect();
+      const glyph = marker.querySelector("svg")!.getBoundingClientRect();
+      expect(Math.abs(glyph.top + glyph.height / 2 - slot.top - slot.height / 2)).toBeLessThan(0.5);
+      expect(glyph.left).toBeGreaterThanOrEqual(slot.left);
+      expect(glyph.right).toBeLessThanOrEqual(slot.right);
+    }
+    canvasElement.dataset.queueVideoAlignmentChecked = "passed";
+  },
 };

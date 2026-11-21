@@ -389,10 +389,6 @@ main > .playback-page:not(.playlist-page) {
   width: 20px;
   height: 20px;
 }
-.playback-page .playback-queue .queue-video-kind svg {
-  width: 17px;
-  height: 17px;
-}
 .playback-page .playback-queue .queue-lyrics-retained {
   color: var(--text);
 }
