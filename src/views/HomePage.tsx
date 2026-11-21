@@ -418,7 +418,10 @@ export function HomePage(props: {
     });
   });
   return (
-    <section class="page home-page">
+    <section
+      class="page home-page"
+      data-navigation-loading={!statistics.current() && statistics.pending() ? "" : undefined}
+    >
       <Show when={alarmEditor()} keyed>
         {({ previous }) => (
           <AlarmDialog

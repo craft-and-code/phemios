@@ -1,12 +1,13 @@
-import { Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { HomeDashboardView } from "../../../src/components/HomeDashboardView";
 import { Icon } from "../../../src/components/Icon";
 import { openHomeMedia } from "../../../src/home/media-navigation";
-import { createNavigation } from "../../../src/navigation/history";
+import { browserNavigationHost, createNavigation } from "../../../src/navigation/history";
+import { emptyHomeData } from "../../../src/home/projection";
 import { navigationTestHost } from "../../../src/navigation/history-test-host";
-import { homeData } from "../fixtures/home-dashboard";
+import { homeData, homeLayout } from "../fixtures/home-dashboard";
 
 export default { title: "Home/Navigation" } satisfies Meta;
 
@@ -64,7 +65,7 @@ export const DetailReturn: StoryObj = {
     for (const [name, destination] of [
       ["Artiste", "artist"],
       ["Album", "album"],
-      ["Titre", "track"],
+      ["Piste", "track"],
     ]) {
       await userEvent.click(canvas.getByTitle(`Ouvrir ${name} 1`));
       expect(canvas.getByRole("heading", { name: "Fiche ouverte" })).toBeVisible();
@@ -75,5 +76,116 @@ export const DetailReturn: StoryObj = {
       expect(canvas.getByLabelText("Current route")).toHaveTextContent("section");
     }
     canvasElement.dataset.homeNavigationChecked = "passed";
+  },
+};
+
+/** The production viewport/observers restore a real dashboard after its first statistics read. */
+function ReturningHome() {
+  let current = { hash: "#/home", state: undefined as unknown };
+  const browser = browserNavigationHost();
+  const navigation = createNavigation(
+    {
+      ...browser,
+      current: () => current,
+      push: (hash, state) => {
+        current = { hash, state };
+      },
+      replace: (state) => {
+        current = { ...current, state };
+      },
+      listen: () => () => {},
+    },
+    () => "Accueil",
+  );
+  const [ready, setReady] = createSignal(true);
+  const loading = emptyHomeData();
+  const home = () => navigation.section() === "home";
+  return (
+    <section>
+      <nav class="settings-actions" aria-label="Navigation de démonstration">
+        <button onClick={() => navigation.navigate("#/artists")}>Artistes</button>
+        <button
+          onClick={() => {
+            setReady(false);
+            navigation.navigate("#/home");
+          }}
+        >
+          Accueil
+        </button>
+        <Show when={home() && !ready()}>
+          <button onClick={() => setReady(true)}>Publier les statistiques</button>
+        </Show>
+      </nav>
+      <main
+        id="content"
+        style={{ height: "630px", "max-width": "1100px", overflow: "auto" }}
+        data-restoring-scroll={browser.restoring() ? "" : undefined}
+      >
+        <Show
+          when={home()}
+          fallback={
+            <section class="page" style={{ height: "2000px" }}>
+              <h1>Artistes</h1>
+            </section>
+          }
+        >
+          <section class="page home-page" data-navigation-loading={!ready() ? "" : undefined}>
+            <HomeDashboardView
+              identity="fictional-owner"
+              profile={{ name: "Camille", subtitle: "Bibliothèque de démonstration" }}
+              layout={homeLayout}
+              limits={{ albums: 5, tracks: 5, artists: 5 }}
+              data={ready() ? homeData : loading}
+              clockNow={Date.UTC(2026, 10, 3, 13, 24)}
+              onLayoutChange={() => {}}
+              onLimitsChange={() => {}}
+              onOpen={() => {}}
+              onAvatarFile={() => {}}
+              onAvatarUrl={() => true}
+              onAvatarInstrument={() => true}
+              onAvatarClear={() => true}
+              onWeatherConfigure={() => {}}
+            />
+          </section>
+        </Show>
+      </main>
+    </section>
+  );
+}
+export const ScrollReturn: StoryObj = {
+  render: () => <ReturningHome />,
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const page = within(canvasElement);
+    const viewport = canvasElement.querySelector<HTMLElement>("#content")!;
+    const summary = () =>
+      canvasElement.querySelector<HTMLElement>('[data-home-widget="personalSummary"]')!;
+    viewport.scrollTo({
+      top:
+        summary().getBoundingClientRect().top -
+        viewport.getBoundingClientRect().top +
+        viewport.scrollTop,
+    });
+    await new Promise<number>(requestAnimationFrame);
+    const saved = viewport.scrollTop;
+    const edge = summary().getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+    expect(saved).toBeGreaterThan(400);
+    await userEvent.click(page.getByRole("button", { name: "Artistes" }));
+    await waitFor(() => expect(viewport.scrollTop).toBe(0));
+    viewport.scrollTo({ top: 320 });
+    await userEvent.click(page.getByRole("button", { name: "Accueil" }));
+    await new Promise<number>(requestAnimationFrame);
+    expect(viewport).toHaveAttribute("data-restoring-scroll");
+    await userEvent.click(page.getByRole("button", { name: "Publier les statistiques" }));
+    await waitFor(() => {
+      expect(Math.abs(viewport.scrollTop - saved)).toBeLessThan(1);
+      expect(
+        Math.abs(
+          summary().getBoundingClientRect().top - viewport.getBoundingClientRect().top - edge,
+        ),
+      ).toBeLessThan(1);
+      expect(viewport).not.toHaveAttribute("data-restoring-scroll");
+    });
+    canvasElement.dataset.homeScrollChecked = "passed";
   },
 };

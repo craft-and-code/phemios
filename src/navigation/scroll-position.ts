@@ -61,7 +61,7 @@ export function restoreElementPosition(
         !(top > 0 || align) ||
         !shell.querySelector(
           ".page-loader:not(.page-loader-inline, .scroll-restore-loader .page-loader), " +
-            ".artist-page[data-discography-loading]",
+            ".artist-page[data-discography-loading], [data-navigation-loading]",
         ),
       move: (value) => element.scrollTo({ top: value, behavior: "instant" }),
       changed: (retry) => {
@@ -85,7 +85,12 @@ export function restoreElementPosition(
           observe();
           retry();
         });
-        children.observe(shell, { childList: true, subtree: true });
+        children.observe(shell, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["data-navigation-loading"],
+        });
         return () => {
           sizes.disconnect();
           children.disconnect();
