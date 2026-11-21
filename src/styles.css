@@ -2869,6 +2869,9 @@ main:has(> .tracks-page) {
   gap: var(--control-gap);
   pointer-events: auto;
 }
+.playback-receivers {
+  margin-inline-end: var(--control-gap);
+}
 .playback-receivers:not(:has(> button)) {
   display: none;
 }
@@ -2888,6 +2891,9 @@ main:has(> .tracks-page) {
   .playback-receivers,
   .playback-view-actions {
     gap: var(--compact-control-gap);
+  }
+  .playback-receivers {
+    margin-inline-end: var(--compact-control-gap);
   }
   .playback-main .playback-view-header {
     padding: 60px 0 0 42px;
