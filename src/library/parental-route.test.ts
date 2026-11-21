@@ -18,3 +18,20 @@ it("keeps recovery settings accessible while blocking account views until admiss
   expect(parentalRouteAllowed({ kind: "section", section: "tags" }, available)).toBe(false);
   expect(parentalRouteAllowed({ kind: "section", section: "playlists" }, () => true)).toBe(true);
 });
+
+it("refuses direct links to hidden menus while permitting catalogue detail links", () => {
+  const allowed = (section: string) => !["radio", "streaming", "collections"].includes(section);
+  for (const section of ["radio", "streaming", "collections"] as const) {
+    expect(parentalRouteAllowed({ kind: "section", section }, () => true, allowed)).toBe(false);
+  }
+  expect(
+    parentalRouteAllowed(
+      { kind: "section", section: "settings" },
+      () => true,
+      () => false,
+    ),
+  ).toBe(true);
+  expect(
+    parentalRouteAllowed({ kind: "album", reference: "release:visible" }, () => true, allowed),
+  ).toBe(true);
+});

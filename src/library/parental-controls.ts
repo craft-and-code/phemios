@@ -1,3 +1,4 @@
+import { sections, type Section } from "../navigation/routes";
 import { t } from "../i18n";
 /** Server-owned civil-time windows use Monday=0; overnight windows are split across days. */
 export interface ParentalDay {
@@ -9,6 +10,8 @@ export interface ParentalPolicy {
   enabled: boolean;
   timezone: string;
   blocked_artists: string[];
+  blocked_albums?: string[];
+  hidden_menus?: Section[];
   radio_allowed: boolean;
   podcasts_allowed: boolean;
   blocked_podcasts: string[];
@@ -68,6 +71,26 @@ export function parentalTimezone(raw: unknown): raw is string {
     return false;
   }
 }
+/** Radio and podcast visibility already follows the corresponding playback permission. */
+export const parentalMenuSections = sections.filter(
+  ({ id }) => id !== "radio" && id !== "podcasts",
+);
+
+function blockedReferences(raw: unknown, kind: "artist" | "release") {
+  return strings(
+    raw,
+    256,
+    (value) =>
+      value.startsWith(kind + ":") &&
+      !value.startsWith(kind + ":@phemios/") &&
+      value.length > kind.length + 1 &&
+      byteLength(value) <= 16384 &&
+      ![...value].some((character) => {
+        const code = character.charCodeAt(0);
+        return code < 32 || (code >= 127 && code <= 159);
+      }),
+  );
+}
 /** Defensive parsing rejects malformed policies instead of inventing unrestricted defaults. */
 export function parseParentalPolicy(raw: unknown): ParentalPolicy {
   const row = object(raw);
@@ -108,18 +131,17 @@ export function parseParentalPolicy(raw: unknown): ParentalPolicy {
     podcasts_allowed: row.podcasts_allowed === undefined ? true : (row.podcasts_allowed as boolean),
     days,
     week_limit_seconds: row.week_limit_seconds,
-    blocked_artists: strings(
-      row.blocked_artists,
-      256,
-      (value) =>
-        value.startsWith("artist:") &&
-        !value.startsWith("artist:@phemios/") &&
-        value.length > 7 &&
-        byteLength(value) <= 16384 &&
-        ![...value].some(
-          (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
-        ),
-    ),
+    blocked_artists: blockedReferences(row.blocked_artists, "artist"),
+    ...(row.blocked_albums === undefined
+      ? {}
+      : { blocked_albums: blockedReferences(row.blocked_albums, "release") }),
+    ...(row.hidden_menus === undefined
+      ? {}
+      : {
+          hidden_menus: strings(row.hidden_menus, parentalMenuSections.length, (value) =>
+            parentalMenuSections.some((section) => section.id === value),
+          ) as Section[],
+        }),
     blocked_podcasts: strings(row.blocked_podcasts, 128, (value) => {
       if (byteLength(value) > 2048) return false;
       try {
@@ -221,6 +243,8 @@ export function parentalPolicyStamp(policy: ParentalPolicy | undefined): string 
           policy.radio_allowed,
           policy.podcasts_allowed,
           policy.blocked_artists,
+          policy.blocked_albums ?? [],
+          policy.hidden_menus ?? [],
           policy.blocked_podcasts,
           policy.week_limit_seconds,
           policy.days.map((day) => [

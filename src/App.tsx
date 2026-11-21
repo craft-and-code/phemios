@@ -131,14 +131,23 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   const shortcuts = createShortcuts();
   let globalSearchField: HTMLInputElement | undefined;
   const [recentNow, setRecentNow] = createSignal(Math.floor(Date.now() / 1000));
+  const parentalSectionAllowed = (id: string) => {
+    if (id === "radio") return library.parental.radioAllowed();
+    if (id === "podcasts") return library.parental.podcastsAllowed();
+    const policy = library.parental.status()?.policy;
+    return !(policy?.enabled && policy.hidden_menus?.some((entry) => entry === id));
+  };
   const visibleMenus = createMemo(() =>
     visibleMenu(
       menu.value(),
       new Set([
         ...(webEnabled() ? menu.value().order.filter((id) => webUnavailable.has(id)) : []),
         ...(!library.session() ? menu.value().order.filter(isCollectionMenuId) : []),
-        ...(library.parental.radioAllowed() ? [] : ["radio" as const]),
-        ...(library.parental.podcastsAllowed() ? [] : ["podcasts" as const]),
+        ...menu
+          .value()
+          .order.filter(
+            (id) => !parentalSectionAllowed(isCollectionMenuId(id) ? "collections" : id),
+          ),
       ]),
     ).map((id) => ({
       ...menuItem(id, menu.value()),
@@ -358,7 +367,8 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
     );
   };
   const playbackAllowed = () =>
-    activePage("playback") && parentalRouteAllowed(current(), library.parental.available);
+    activePage("playback") &&
+    parentalRouteAllowed(current(), library.parental.available, parentalSectionAllowed);
   const dspAlbum = () => {
     const route = current();
     return route.kind === "section" ? route.dspAlbum : undefined;
@@ -406,7 +416,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
     return target?.id &&
       target.name &&
       session &&
-      parentalRouteAllowed(current(), library.parental.available)
+      parentalRouteAllowed(current(), library.parental.available, parentalSectionAllowed)
       ? {
           id: target.id,
           name: target.name,
@@ -1078,7 +1088,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
               <Show
                 when={
                   (!webEnabled() || route.kind !== "section" || !webUnavailable.has(section())) &&
-                  parentalRouteAllowed(route, library.parental.available)
+                  parentalRouteAllowed(route, library.parental.available, parentalSectionAllowed)
                 }
                 fallback={
                   <div class="page">

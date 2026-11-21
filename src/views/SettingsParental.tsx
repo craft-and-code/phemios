@@ -1,4 +1,4 @@
-import { batch, createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { sourceLabel } from "../library/sources";
@@ -42,6 +42,24 @@ export function SettingsParental() {
         : false,
     true,
   );
+  const [albumQuery, setAlbumQuery] = createSignal("");
+  const [submittedAlbumQuery, submitAlbumQuery] = createSignal("");
+  createEffect(() => {
+    scope();
+    setAlbumQuery("");
+    submitAlbumQuery("");
+  });
+  createEffect(() => {
+    const query = albumQuery().trim();
+    const timer = setTimeout(() => submitAlbumQuery(query), 250);
+    onCleanup(() => clearTimeout(timer));
+  });
+  const catalogueAlbums = createDemandCatalogue("albums", () => {
+    if (!scope() || admin.draft()?.blocked_albums === undefined) return false;
+    const query: Record<string, string> = { view: "albums", sort: "name" };
+    if (submittedAlbumQuery()) query.q = submittedAlbumQuery();
+    return { query, source: library.source(), scroll: true };
+  });
   const refreshIdentity = createMemo(() => ({ owner: identity(), target: selected() }));
   const origins = createMemo(() =>
     (["local", "server"] as const).filter((source) =>
@@ -125,7 +143,7 @@ export function SettingsParental() {
           <PageLoader inline />
         </Show>
         <Feedback error message={admin.error()} persistent />
-        <Feedback error message={catalogue.error()} persistent />
+        <Feedback error message={catalogue.error() || catalogueAlbums.error()} persistent />
         <Feedback message={admin.message()} onClose={admin.dismiss} />
         <Show when={admin.locked()}>
           <p class="notice">
@@ -142,6 +160,16 @@ export function SettingsParental() {
               artists={library.artists()}
               catalogueArtists={catalogue.current()?.items}
               albums={library.albums()}
+              catalogueAlbums={
+                catalogueAlbums.active() ? (catalogueAlbums.current()?.items ?? []) : undefined
+              }
+              albumImage={(reference) => library.image(reference, "cover")}
+              onAlbumQuery={setAlbumQuery}
+              moreAlbums={catalogueAlbums.current()?.more}
+              onMoreAlbums={catalogueAlbums.appendScroll}
+              albumSearchPending={
+                catalogueAlbums.pending() || albumQuery().trim() !== submittedAlbumQuery()
+              }
               image={(reference) => library.image(reference, "portrait")}
               busy={admin.saving()}
               readOnly={admin.locked()}

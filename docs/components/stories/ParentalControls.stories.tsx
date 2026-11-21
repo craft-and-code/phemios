@@ -13,6 +13,8 @@ function Demo(props: { busy: boolean; local: boolean; readOnly?: boolean; indexe
   const initial: ParentalPolicy = {
     ...defaultParentalPolicy("Europe/Paris"),
     enabled: true,
+    blocked_albums: [],
+    hidden_menus: [],
     days: Array.from({ length: 7 }, () => ({
       windows: [{ start_minute: 1020, end_minute: 1200 }],
       limit_seconds: 3600,
@@ -96,11 +98,19 @@ export const ConfigureAccount: Story = {
       "true",
     );
     expect(canvas.getByRole("button", { name: "Rendre visible Northern Ensemble" })).toBeEnabled();
-    await userEvent.type(canvas.getByRole("searchbox"), "ete");
+    await userEvent.type(
+      canvas.getByRole("searchbox", { name: "Rechercher un groupe à masquer" }),
+      "ete",
+    );
     expect(canvas.getByLabelText("Masquer Été")).toBeVisible();
     expect(canvas.queryByLabelText("Masquer Northern Ensemble")).toBeNull();
-    await userEvent.clear(canvas.getByRole("searchbox"));
-    await userEvent.type(canvas.getByRole("searchbox"), "13");
+    await userEvent.clear(
+      canvas.getByRole("searchbox", { name: "Rechercher un groupe à masquer" }),
+    );
+    await userEvent.type(
+      canvas.getByRole("searchbox", { name: "Rechercher un groupe à masquer" }),
+      "13",
+    );
     expect(canvas.getByText("Aucun résultat dans cette sélection.")).toBeVisible();
     await userEvent.click(canvas.getByRole("checkbox", { name: "Autoriser les radios Internet" }));
     fireEvent.input(canvas.getByRole("spinbutton", { name: "Maximum par semaine" }), {
@@ -125,6 +135,31 @@ export const ConfigureAccount: Story = {
     expect(value.days[6].windows).toEqual([]);
     expect(value.blocked_podcasts).toEqual(["https://example.invalid/blocked.xml"]);
     expect(canvas.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+  },
+};
+export const AlbumAndMenus: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const album = canvas.getByRole("searchbox", { name: "Rechercher un album à masquer" });
+    await userEvent.type(album, "Album 1");
+    expect(canvas.queryByRole("button", { name: "Masquer Album 0" })).toBeNull();
+    expect(canvas.queryByRole("button", { name: "Masquer Album 2" })).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Masquer Album 1" }));
+    const menus = within(canvas.getByRole("group", { name: "Menus masqués" }));
+    await userEvent.click(menus.getByRole("checkbox", { name: "Streaming" }));
+    const radio = canvas.getByRole("checkbox", { name: "Autoriser les radios Internet" });
+    await userEvent.click(radio);
+    const monday = canvas.getByRole("spinbutton", { name: "Maximum · Lundi" });
+    fireEvent.input(monday, { target: { value: "30" } });
+    await userEvent.click(canvas.getByRole("button", { name: "Enregistrer" }));
+    const value = JSON.parse(canvas.getByLabelText("Saved policy").textContent!);
+    expect(value.blocked_albums).toEqual(["release:1"]);
+    expect(value.hidden_menus).toEqual(["streaming"]);
+    expect(value.radio_allowed).toBe(false);
+    expect(value.days[0].limit_seconds).toBe(1800);
+    expect(value.days[1].limit_seconds).toBe(3600);
+    expect(canvas.getByRole("button", { name: "Rendre visible Album 1" })).toBeEnabled();
+    canvasElement.dataset.albumAndMenusChecked = "passed";
   },
 };
 export const LocalIdentity: Story = { ...ConfigureAccount, args: { local: true } };

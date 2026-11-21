@@ -1,10 +1,14 @@
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
-import { createSignal, For } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { t } from "../i18n";
-import { parentalPodcastFeed, type ParentalPolicy } from "../library/parental-controls";
+import {
+  parentalMenuSections,
+  parentalPodcastFeed,
+  type ParentalPolicy,
+} from "../library/parental-controls";
 import type { Artist, Album } from "../library/types";
-import type { SourceId } from "../library/sources";
-import { ParentalArtistPicker } from "./ParentalArtistPicker";
+import { engineReference, referenceSource, type SourceId } from "../library/sources";
+import { ParentalArtistPicker, ParentalRestrictionPicker } from "./ParentalArtistPicker";
 import { ParentalSchedule, ParentalLimit } from "./ParentalSchedule";
 import { ActionButton } from "./ActionButton";
 import { Feedback } from "./Feedback";
@@ -16,6 +20,12 @@ export function ParentalPolicyForm(props: {
   artists: readonly Artist[];
   catalogueArtists?: readonly Artist[] | undefined;
   albums: readonly Album[];
+  catalogueAlbums?: readonly Album[] | undefined;
+  albumImage?: ((reference: string) => string | undefined) | undefined;
+  onAlbumQuery?: ((query: string) => void) | undefined;
+  moreAlbums?: boolean | undefined;
+  onMoreAlbums?: (() => void) | undefined;
+  albumSearchPending?: boolean | undefined;
   image: (reference: string) => string | undefined;
   busy: boolean;
   readOnly?: boolean;
@@ -28,6 +38,23 @@ export function ParentalPolicyForm(props: {
     [feedError, setFeedError] = createSignal("");
   const update = (patch: Partial<ParentalPolicy>) => props.onChange({ ...props.policy, ...patch });
   const disabled = () => props.busy || props.readOnly || !props.policy.enabled;
+  const albumRows = createMemo(() =>
+    (props.catalogueAlbums ?? props.albums)
+      .filter((album) => referenceSource(album.reference) === props.source)
+      .map((album) => ({
+        reference: engineReference(album.reference, props.source),
+        title: album.title,
+        detail: [
+          album.artistName ??
+            props.artists.find(({ reference }) => reference === album.artist)?.name,
+          album.year,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        searchFields: album.searchFields ?? [],
+        image: () => props.albumImage?.(album.reference),
+      })),
+  );
   function addFeed() {
     if (!feed().trim() || disabled()) return;
     try {
@@ -102,6 +129,48 @@ export function ParentalPolicyForm(props: {
         disabled={disabled()}
         onChange={(blocked_artists) => update({ blocked_artists })}
       />
+      <Show when={props.policy.blocked_albums !== undefined}>
+        <ParentalRestrictionPicker
+          kind="album"
+          rows={albumRows()}
+          blocked={props.policy.blocked_albums ?? []}
+          disabled={disabled()}
+          onQuery={props.onAlbumQuery}
+          more={props.moreAlbums}
+          onMore={props.onMoreAlbums}
+          pending={props.albumSearchPending}
+          onChange={(blocked_albums) => update({ blocked_albums })}
+        />
+      </Show>
+      <Show when={props.policy.hidden_menus !== undefined}>
+        <fieldset class="parental-menus" disabled={disabled()}>
+          <legend>{t("Menus masqués")}</legend>
+          <p class="muted">
+            {t("Les menus Radio et Podcasts suivent les autorisations ci-dessous.")}
+          </p>
+          <div class="parental-menu-options">
+            <For each={parentalMenuSections}>
+              {({ id, label }) => (
+                <CheckboxRow
+                  name="hidden_menus"
+                  value={id}
+                  checked={props.policy.hidden_menus?.includes(id) ?? false}
+                  onChange={(event) =>
+                    update({
+                      hidden_menus: event.currentTarget.checked
+                        ? [...(props.policy.hidden_menus ?? []), id]
+                        : (props.policy.hidden_menus ?? []).filter((menu) => menu !== id),
+                    })
+                  }
+                  labelProps={{ class: "check" }}
+                >
+                  {label}
+                </CheckboxRow>
+              )}
+            </For>
+          </div>
+        </fieldset>
+      </Show>
       <section class="parental-external">
         <h3>{t("Radios et podcasts")}</h3>
         <CheckboxRow
