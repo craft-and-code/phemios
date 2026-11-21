@@ -1,3 +1,4 @@
+import { createSortScrollRetention } from "../../navigation/sort-scroll";
 import { Icon } from "../Icon";
 import { Button } from "../../../packages/ui/Button";
 import { CheckboxRow } from "../../../packages/ui/CheckboxRow";
@@ -13,6 +14,7 @@ export function FolderFilters(props: {
   audio: boolean;
   setAudio: (v: boolean) => void;
 }) {
+  const sortScroll = createSortScrollRetention();
   return (
     <div class="folder-browser-options">
       <ChoiceSelect
@@ -30,7 +32,9 @@ export function FolderFilters(props: {
         title="Ordre inverse"
         icon={<Icon name="reverse" />}
         aria-pressed={props.reverse}
-        onClick={() => props.setReverse(!props.reverse)}
+        onPointerDown={sortScroll.capture}
+        onKeyDown={sortScroll.capture}
+        onClick={(event) => sortScroll.run(event, () => props.setReverse(!props.reverse))}
       >
         Ordre inverse
       </Button>

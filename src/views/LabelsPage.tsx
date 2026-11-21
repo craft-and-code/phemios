@@ -1,3 +1,4 @@
+import { createSortScrollRetention } from "../navigation/sort-scroll";
 import {
   CATALOGUE_PREFETCH_LIMIT,
   CATALOGUE_RENDER_SIZE,
@@ -30,6 +31,7 @@ import { Icon } from "../components/Icon";
 /** Explicit bounded browsing never fetches biographies from external providers. */
 export function LabelsPage(props: { query: string }) {
   const library = useLibrary();
+  const sortScroll = createSortScrollRetention();
   const [sort, setSort] = useViewSession().control("labelsSort"),
     [descending, setDescending] = useViewSession().control("labelsDescending");
   const sources = createMemo(() =>
@@ -195,7 +197,9 @@ export function LabelsPage(props: { query: string }) {
             title={t("Inverser le tri")}
             aria-label={t("Inverser le tri")}
             aria-pressed={descending()}
-            onClick={() => setDescending(!descending())}
+            onPointerDown={sortScroll.capture}
+            onKeyDown={sortScroll.capture}
+            onClick={(event) => sortScroll.run(event, () => setDescending(!descending()))}
           >
             <Icon name="sort" />
           </button>

@@ -1,3 +1,4 @@
+import { createSortScrollRetention } from "../navigation/sort-scroll";
 import { CatalogueArtwork } from "./CatalogueArtwork";
 import { StationLogo } from "./StationLogo";
 import { loadRadioLogo } from "../radio/logo-provider";
@@ -33,6 +34,7 @@ export function PlaybackQueue(props: {
     [feedbackHost, setFeedbackHost] = createSignal<HTMLElement>(),
     [visible, setVisible] = createSignal(100),
     [adding, setAdding] = createSignal(false);
+  const sortScroll = createSortScrollRetention();
   onMount(lyrics.revalidate);
   const duration = createQueueDurationRead(player.queue, library.publicSnapshot, (source) =>
     source === "local" ? library.localSession() : library.serverSession(),
@@ -138,7 +140,9 @@ export function PlaybackQueue(props: {
             disabled={!reorderable() || player.queue().length < 2}
             aria-label={t("Inverser la liste de lecture")}
             title={orderHint(t("Inverser la liste de lecture"))}
-            onClick={() => reorder(order().reverse())}
+            onPointerDown={sortScroll.capture}
+            onKeyDown={sortScroll.capture}
+            onClick={(event) => sortScroll.run(event, () => reorder(order().reverse()))}
           >
             <Icon name="reverse" />
           </button>
@@ -177,7 +181,7 @@ export function PlaybackQueue(props: {
         </>
       }
     >
-      <ol>
+      <ol data-sort-scroll>
         <For each={matched().slice(0, visible())}>
           {(row) => (
             <QueueTrackRow

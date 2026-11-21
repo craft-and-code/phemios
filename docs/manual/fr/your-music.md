@@ -22,7 +22,7 @@ Entrée crée une étiquette. Vous pouvez saisir plusieurs étiquettes séparée
 
 Les artistes, albums, pistes et labels apparaissent lorsqu’ils ont leur propre cœur favori. Le cœur d’un artiste ne sélectionne pas implicitement sa discographie. Les contrôles des pochettes et les fiches permettent de modifier les favoris. Le bouton Liste compacte bascule entre grille et liste, en conservant le même en-tête. La création de collection reste accessible avec tous les filtres ; la boîte de création propose Albums ou Pistes lorsque le type affiché ne définit pas directement ce contenu.
 
-Les albums et artistes suivent le même ordre alphabétique dans Favoris et Notes. Le bouton d’inversion agit dans les vues Albums ou Artistes seules ; Tout conserve ces groupes dans l’ordre croissant.
+Dans les vues proposant le bouton d’inversion du tri, cliquer dessus conserve la position de défilement, y compris lorsque les résultats doivent être rechargés. La vue ne revient pas volontairement au début de la liste.
 
 ## Retrouver les éléments notés
 

@@ -1,3 +1,4 @@
+import { createSortScrollRetention } from "../navigation/sort-scroll";
 import { Show, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
@@ -15,6 +16,7 @@ export function CatalogActions(props: {
   presentations?: JSX.Element;
   leading?: JSX.Element;
 }) {
+  const sortScroll = createSortScrollRetention();
   return (
     <div class="catalog-actions">
       {props.leading}
@@ -25,7 +27,9 @@ export function CatalogActions(props: {
           aria-label={props.reverseLabel ?? t("Inverser l’ordre alphabétique")}
           title={props.reverseLabel ?? t("Inverser l’ordre alphabétique")}
           aria-pressed={props.reverse}
-          onClick={() => props.onReverse?.()}
+          onPointerDown={sortScroll.capture}
+          onKeyDown={sortScroll.capture}
+          onClick={(event) => sortScroll.run(event, () => props.onReverse?.())}
         >
           <Icon name="sort" />
         </button>

@@ -40,6 +40,7 @@ export function PlaybackQueueView(props: {
   return (
     <aside
       class="playback-queue"
+      data-sort-scope
       classList={{ "standalone-queue": props.standalone }}
       aria-label={t("Liste de lecture")}
     >

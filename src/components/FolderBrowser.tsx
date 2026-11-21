@@ -164,6 +164,7 @@ export function FolderBrowser(props: {
       }}
       tabindex="-1"
       class="folder-browser"
+      data-sort-scope
       aria-label="Explorateur des dossiers de la bibliothèque"
     >
       <div
@@ -231,7 +232,7 @@ export function FolderBrowser(props: {
               onFavorite={favorite}
               onCopy={() => action("copy-location", [])}
             />
-            <div class="folder-browser-list">
+            <div class="folder-browser-list" data-sort-scroll>
               <Show when={state.denied()}>
                 {(entry) => (
                   <div role="alert" class="folder-browser-error folder-browser-denied">

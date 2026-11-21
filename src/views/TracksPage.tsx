@@ -1,3 +1,4 @@
+import { createSortScrollRetention } from "../navigation/sort-scroll";
 import { FilterBar } from "../components/FilterBar";
 import { Icon } from "../components/Icon";
 import { SelectionCollection } from "../components/SelectionCollection";
@@ -47,6 +48,7 @@ export function TracksPage(props: {
   const library = useLibrary(),
     offset = () => props.offset,
     setOffset = props.setOffset;
+  const sortScroll = createSortScrollRetention();
   const refreshIdentity = createMemo(() => ({
     local: library.localSession(),
     server: library.serverSession(),
@@ -264,7 +266,7 @@ export function TracksPage(props: {
     );
   });
   return (
-    <section class="page result-page tracks-page">
+    <section class="page result-page tracks-page" data-sort-scope>
       <TracksHeader
         identity={refreshIdentity()}
         filters={
@@ -302,7 +304,9 @@ export function TracksPage(props: {
             aria-label={t("Inverser l’ordre des pistes")}
             title={t("Inverser l’ordre des pistes")}
             aria-pressed={props.reverse}
-            onClick={props.onReverse}
+            onPointerDown={sortScroll.capture}
+            onKeyDown={sortScroll.capture}
+            onClick={(event) => sortScroll.run(event, props.onReverse)}
           >
             <Icon name="sort" />
           </button>
@@ -312,7 +316,7 @@ export function TracksPage(props: {
           />
         </div>
       </TracksHeader>
-      <div class="tracks-results">
+      <div class="tracks-results" data-sort-scroll>
         <Show when={props.preferenceError}>
           <p role="alert">{props.preferenceError}</p>
         </Show>
