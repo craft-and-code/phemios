@@ -33,9 +33,14 @@ const meta = {
       items.filter(
         (item) =>
           kind() === "all" ||
-          { all: "", artists: "artist", albums: "album", tracks: "track", collections: "" }[
-            kind()
-          ] === item.kind,
+          {
+            all: "",
+            artists: "artist",
+            albums: "album",
+            tracks: "track",
+            labels: "label",
+            collections: "",
+          }[kind()] === item.kind,
       );
     return (
       <>

@@ -1,3 +1,4 @@
+import { createPersonalLabels } from "./personal-labels";
 import { createMemo, type Accessor } from "solid-js";
 import type { Kind } from "./catalogue-page";
 import { readCatalogueReferences } from "./catalogue-references";
@@ -65,15 +66,18 @@ export function createPersonalCatalogue(
   }
   const artists = group("artists", "artist:"),
     albums = group("albums", "release:");
+  const labels = createPersonalLabels(library, options, readNext);
   return {
     active: () => !!scope(),
     artists,
     albums,
-    pending: () => artists.pending() || albums.pending(),
-    error: () => [artists.error(), albums.error()].filter(Boolean).join(" · "),
+    labels,
+    pending: () => artists.pending() || albums.pending() || labels.pending(),
+    error: () => [artists.error(), albums.error(), labels.error()].filter(Boolean).join(" · "),
     retry: () => {
       if (artists.error()) void artists.refetch();
       if (albums.error()) void albums.refetch();
+      if (labels.error()) void labels.refetch();
     },
   };
 }

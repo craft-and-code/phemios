@@ -32,6 +32,7 @@ export function PersonalFilters(props: PersonalFiltersProps) {
               { value: "artists", label: t("Artistes") },
               { value: "albums", label: t("Albums") },
               { value: "tracks", label: t("Pistes") },
+              { value: "labels", label: t("Labels") },
               ...(props.mode === "favourites"
                 ? [{ value: "collections", label: t("Collections") }]
                 : []),
@@ -42,6 +43,7 @@ export function PersonalFilters(props: PersonalFiltersProps) {
                 value === "artists" ||
                 value === "albums" ||
                 value === "tracks" ||
+                value === "labels" ||
                 (props.mode === "favourites" && value === "collections")
               )
                 props.onKind(value);

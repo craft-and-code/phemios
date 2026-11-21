@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createMemo, createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 import { PersonalCoverControls } from "../../../src/components/PersonalCoverControls";
@@ -10,6 +10,7 @@ import { CoverFavouriteButton } from "../../../src/components/CoverFavouriteButt
 import { CoverFlowView } from "../../../src/components/CoverFlowView";
 import { QueueAppendView } from "../../../src/components/QueueAppendView";
 import { CoverSize } from "../../../src/components/CoverSize";
+import { LabelLogoView } from "../../../src/components/LabelLogoView";
 import { PersonalFilters } from "../../../src/components/PersonalFilters";
 import { TagsFilters } from "../../../src/components/TagsFilters";
 import { CatalogActions } from "../../../src/components/CatalogActions";
@@ -17,7 +18,7 @@ import { PersonalSortSelect } from "../../../src/components/PersonalSortSelect";
 import { TaggedCardView } from "../../../src/components/TaggedCardView";
 import { StickyHeader } from "../../../src/components/StickyHeader";
 import { PersonalResults } from "../../../src/components/PersonalResults";
-import type { PersonalItem } from "../../../src/library/personal-items";
+import type { PersonalItem, PersonalKind } from "../../../src/library/personal-items";
 import type { Album } from "../../../src/library/types";
 import { createCoverPosition } from "../../../src/visualizer/cover-position";
 
@@ -672,5 +673,181 @@ export const CoverFlowFavourite: Story = {
     expect(canvas.getByRole("button", { name: "Retirer Horizons des favoris" })).toBe(button);
     expect(button).toHaveAttribute("aria-pressed", "true");
     canvasElement.dataset.coverFlowFavouriteChecked = "passed";
+  },
+};
+
+export const RatedLabels: Story = {
+  render: (args) => {
+    const rated = args.mode === "ratings";
+    const label: PersonalItem = {
+      reference: "label:emeraude",
+      kind: "label",
+      title: "Label Émeraude — Éditions et archives sonores",
+      metadata: "",
+      rating: 4,
+      createdAt: 100,
+    };
+    const [kind, setKind] = createSignal<PersonalKind>("all"),
+      [minimum, setMinimum] = createSignal(1),
+      [maximum, setMaximum] = createSignal(5),
+      [query, setQuery] = createSignal(""),
+      [reverse, setReverse] = createSignal(false),
+      [score, setScore] = createSignal<number | null>(4),
+      [favourite, setFavourite] = createSignal(true);
+    const albums = [
+      album,
+      ...[2, 3].map((i) => ({ ...album, reference: `release:${i}`, title: `Album ${i}` })),
+    ];
+    const tracks = [
+      track,
+      ...[2, 3].map((i) => ({ ...track, reference: `track:${i}`, title: `Titre ${i}` })),
+    ];
+    const filter = (rows: PersonalItem[]) =>
+      rows.filter(
+        (row) =>
+          row.rating != null &&
+          row.rating >= minimum() &&
+          row.rating <= maximum() &&
+          row.title.toLocaleLowerCase().includes(query().toLocaleLowerCase()),
+      );
+    const artists = () => filter([artist]),
+      editions = () => filter(albums),
+      songs = () => filter(tracks),
+      labels = () => filter([{ ...label, rating: score() }]).filter(() => rated || favourite());
+    const count = createMemo(() =>
+      kind() === "all"
+        ? artists().length + editions().length + songs().length + labels().length
+        : kind() === "labels"
+          ? labels().length
+          : kind() === "artists"
+            ? artists().length
+            : kind() === "albums"
+              ? editions().length
+              : songs().length,
+    );
+    const logo = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><rect width="240" height="120" rx="12" fill="#247865"/><text x="120" y="76" text-anchor="middle" fill="white" font-family="sans-serif" font-size="52">É</text></svg>')}`;
+    return (
+      <section class="page">
+        <PersonalFilters
+          mode={args.mode}
+          kind={kind()}
+          onKind={setKind}
+          count={count()}
+          bounds={
+            rated
+              ? {
+                  minimum: minimum(),
+                  maximum: maximum(),
+                  onRange: (lo, hi) => {
+                    setMinimum(lo);
+                    setMaximum(hi);
+                  },
+                }
+              : undefined
+          }
+        >
+          <button type="button" aria-pressed={reverse()} onClick={() => setReverse(!reverse())}>
+            Ordre inverse
+          </button>
+        </PersonalFilters>
+        <input
+          aria-label={rated ? "Rechercher dans les notes" : "Rechercher dans les favoris"}
+          type="search"
+          value={query()}
+          onInput={(event) => setQuery(event.currentTarget.value)}
+        />
+        <PersonalResults
+          {...args}
+          kind={kind()}
+          artists={artists()}
+          albums={editions()}
+          tracks={songs()}
+          labels={labels()}
+          tracksPending={false}
+          sort="alphabetical"
+          reverse={reverse()}
+          artwork={(item) =>
+            item.kind === "label" ? (
+              <div class="artwork real-art label-card-artwork">
+                <LabelLogoView name={item.title} url={logo} large />
+              </div>
+            ) : (
+              <div class="artwork real-art" />
+            )
+          }
+          actions={(item) =>
+            item.kind === "label" ? (
+              <PersonalCoverControls
+                mode={args.mode}
+                title={item.title}
+                rating={score()}
+                onRating={setScore}
+                favourite={favourite()}
+                onFavourite={setFavourite}
+              />
+            ) : undefined
+          }
+        />
+      </section>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement),
+      body = within(canvasElement.ownerDocument.body);
+    expect(canvasElement.querySelectorAll(".album-card")).toHaveLength(8);
+    const label = canvasElement.querySelector(
+      '.album-title-link[href="#/label/label%3Aemeraude"]',
+    )!;
+    expect(label).toHaveAttribute("href", "#/label/label%3Aemeraude");
+    expect(canvas.getByRole("img", { name: /Logo de Label Émeraude/ })).toBeVisible();
+    const reversing = canvas.getByRole("button", { name: "Ordre inverse" });
+    await userEvent.click(reversing);
+    expect(reversing).toHaveFocus();
+    expect(canvasElement.querySelector('.album-title-link[href="#/label/label%3Aemeraude"]')!).toBe(
+      label,
+    );
+    await userEvent.click(canvas.getByRole("combobox", { name: "Type d’élément noté" }));
+    await userEvent.click(body.getByRole("option", { name: "Labels" }));
+    expect(canvasElement.querySelectorAll(".album-card")).toHaveLength(1);
+    expect(canvas.getByText("Label", { exact: true })).toBeVisible();
+    const edit = canvas.getByRole("group", { name: /Modifier la note de Label Émeraude/ });
+    const fifth = within(edit).getByRole("button", { name: "5 étoile(s)" });
+    fifth.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(canvas.getByRole("img", { name: "Note : 5 sur 5" })).toBeVisible();
+    const search = canvas.getByRole("searchbox", { name: "Rechercher dans les notes" });
+    await userEvent.type(search, "absent");
+    expect(canvasElement.querySelectorAll(".album-card")).toHaveLength(0);
+    await userEvent.clear(search);
+    expect(canvasElement.querySelectorAll(".album-card")).toHaveLength(1);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
+    canvasElement.dataset.ratedLabelsChecked = "passed";
+  },
+};
+
+export const FavouriteLabels: Story = {
+  ...RatedLabels,
+  args: { mode: "favourites" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvasElement.querySelectorAll(".album-card")).toHaveLength(8);
+    expect(canvasElement.querySelector(".rating-summary")).toBeNull();
+    expect(canvas.queryByText("Note minimale")).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("combobox", { name: "Type de favori" }));
+    await userEvent.click(
+      within(canvasElement.ownerDocument.body).getByRole("option", { name: "Labels" }),
+    );
+    expect(canvasElement.querySelectorAll(".album-card")).toHaveLength(1);
+    expect(
+      canvasElement.querySelector('.album-title-link[href="#/label/label%3Aemeraude"]'),
+    ).not.toBeNull();
+    const heart = canvas.getByRole("button", { name: /Retirer Label Émeraude.*des favoris/ });
+    expect(heart).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(heart);
+    await waitFor(() => expect(canvasElement.querySelectorAll(".album-card")).toHaveLength(0));
+    expect(canvasElement.querySelector(".result-count")).toHaveTextContent("0 résultat(s)");
+    expect(canvas.getByText("Aucun label dans cette sélection.")).toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
+    canvasElement.dataset.favouriteLabelsChecked = "passed";
   },
 };

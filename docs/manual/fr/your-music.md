@@ -18,17 +18,17 @@ Entrée crée une étiquette. Vous pouvez saisir plusieurs étiquettes séparée
 
 ## Retrouver les favoris
 
-**Favoris** affiche **Tout** par défaut : les **Artistes**, puis les **Albums**, puis les **Pistes**. Le sélecteur permet de ne garder qu’un type, et la recherche affine la sélection. Le compteur à droite indique le nombre total de résultats ; les pistes sont paginés par 50.
+**Favoris** affiche **Tout** par défaut : artistes, albums, pistes, labels et collections dans une grille commune. Le sélecteur permet de ne garder qu’un type, et la recherche affine la sélection. Le compteur à droite indique le nombre total de résultats. Les pistes arrivent par fenêtres de 50 ; les sections séparées restent disponibles dans les préférences de bibliothèque.
 
-Les artistes et les pistes apparaissent lorsqu’ils ont leur propre cœur favori. Comme auparavant, le groupe Albums comprend aussi les albums principaux des artistes favoris. Le groupe Pistes conserve uniquement les pistes marqués individuellement. Ouvrez une fiche pour modifier son favori. Le mode Cover Flow reste disponible en choisissant Albums.
+Les artistes, albums, pistes et labels apparaissent lorsqu’ils ont leur propre cœur favori. Le cœur d’un artiste ne sélectionne pas implicitement sa discographie. Les contrôles des pochettes et les fiches permettent de modifier les favoris. Le mode Cover Flow reste disponible en choisissant Albums.
 
 Les albums et artistes suivent le même ordre alphabétique dans Favoris et Notes. Le bouton d’inversion agit dans les vues Albums ou Artistes seules ; Tout conserve ces groupes dans l’ordre croissant.
 
 ## Retrouver les éléments notés
 
-L’entrée **Notes** du menu affiche **Tout** par défaut : les artistes notés d’abord, puis les albums et enfin les pistes. Vous pouvez choisir **Albums**, **Pistes** ou **Artistes**, puis filtrer entre une note minimale et une note maximale. La recherche en haut de l’application affine cette sélection. Le choix du type conserve les limites d’étoiles.
+L’entrée **Notes** du menu affiche **Tout** par défaut : artistes, albums, pistes et labels directement notés. Vous pouvez choisir un seul type, puis filtrer entre une note minimale et une note maximale. La recherche en haut de l’application affine cette sélection. Le choix du type conserve les limites d’étoiles.
 
-Chaque carte indique son type à côté de sa note. Pour les albums, une note plus élevée attribuée à l’artiste principal peut être héritée : la carte reste identifiée comme **Album**. Les pistes et les artistes affichent uniquement leur propre note. Ouvrez leur fiche pour la modifier. Les pistes sont paginés par 50 dans l’ordre du catalogue.
+Chaque carte indique son type à côté de sa note. Chaque élément affiche uniquement sa propre note ; aucune note d’artiste n’est héritée par ses albums. Les contrôles des pochettes et les fiches permettent de la modifier. Les pistes sont chargées par fenêtres de 50.
 
 ## Créer une collection qui évolue
 

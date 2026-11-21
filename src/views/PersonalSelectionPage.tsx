@@ -36,6 +36,8 @@ import { SourceBadge } from "../components/SourceBadge";
 import { CoverPlay } from "../components/CoverPlay";
 import { Pagination } from "../components/Pagination";
 import { CoverFlow } from "../components/CoverFlow";
+import { LabelLogo } from "../components/LabelLogo";
+import { LabelLogoCredit } from "../components/LabelLogoCredit";
 import { PersonalArtwork } from "../components/PersonalArtwork";
 import { createVisibleCardReads } from "../library/visible-card-reads";
 import type { Album } from "../library/types";
@@ -185,7 +187,7 @@ export function PersonalSelectionPage(props: {
     (needsAnnotations() && !!annotationStatus().error) ||
     !!selection.catalogueRows.error() ||
     !!favouriteRead.error();
-  const catalogueActivity = (group: "artists" | "albums") => {
+  const catalogueActivity = (group: "artists" | "albums" | "labels") => {
     const read = selection.catalogueRows[group];
     return (
       !(rated && read.current()) &&
@@ -233,6 +235,12 @@ export function PersonalSelectionPage(props: {
     return <Artwork album={album} priority />;
   }
   function artwork(item: PersonalItem) {
+    if (item.kind === "label")
+      return (
+        <div class="artwork real-art label-card-artwork">
+          <LabelLogo reference={item.reference} name={item.title} available={item.logo} large />
+        </div>
+      );
     const release =
       item.kind === "album" ? item.reference : trackIndex().get(item.reference)?.release;
     const album = albumIndex().get(release ?? "");
@@ -384,6 +392,12 @@ export function PersonalSelectionPage(props: {
               reverse={reverse()}
               albums={selection.albumItems()}
               artists={selection.artists()}
+              labels={selection.labels()}
+              details={(item) =>
+                item.kind === "label" ? (
+                  <LabelLogoCredit reference={item.reference} available={item.logo} />
+                ) : undefined
+              }
               tracks={selection.trackItems()}
               catalogueActivity={catalogueActivity}
               cataloguePending={cataloguePending()}

@@ -9,9 +9,10 @@ export interface PersonalItemGridProps {
   artwork: (item: PersonalItem) => JSX.Element;
   actions: (item: PersonalItem) => JSX.Element;
   source?: ((item: PersonalItem) => JSX.Element) | undefined;
+  details?: ((item: PersonalItem) => JSX.Element) | undefined;
   summary?: ((item: PersonalItem) => JSX.Element) | undefined;
 }
-/** Native-free artist/album/track cards never infer a rating from a favourite. */
+/** Native-free artist/album/track/label cards never infer a rating from a favourite. */
 export function PersonalItemCard(
   props: Omit<PersonalItemGridProps, "items"> & { item: PersonalItem },
 ) {
@@ -20,13 +21,14 @@ export function PersonalItemCard(
   const actions = props.actions(item);
   return (
     <AlbumCardView
-      href={`#/${item.kind === "track" ? "track" : item.kind === "album" ? "album" : "artist"}/${encodeURIComponent(item.reference)}`}
+      href={`#/${item.kind}/${encodeURIComponent(item.reference)}`}
       reference={item.reference}
       title={item.title}
       audioFormat={item.audioFormat}
       year={item.metadata}
       artwork={props.artwork(item)}
       source={props.source?.(item)}
+      details={props.details?.(item)}
       rating={
         props.summary ? (
           props.summary(item)
@@ -56,6 +58,7 @@ export function PersonalItemGrid(props: PersonalItemGridProps) {
               source={props.source}
               actions={props.actions}
               summary={props.summary}
+              details={props.details}
             />
           );
         }}

@@ -313,3 +313,105 @@ it("retains one continuous track result in mixed All, with independent grouped p
     view.dispose();
   }
 });
+
+it.each(["ratings", "favourites"] as const)(
+  "includes a directly annotated label with the seven artist, album and track %s",
+  async (mode) => {
+    const host = createRoot((dispose) => {
+      const [kind, setKind] = createSignal<import("./personal-items").PersonalKind>("all");
+      const [query, setQuery] = createSignal("");
+      const [minimum, setMinimum] = createSignal(1);
+      const references = [
+        "artist:one",
+        "release:a",
+        "release:b",
+        "release:c",
+        "track:0",
+        "track:1",
+        "track:2",
+        "label:one",
+      ];
+      const [labelAnnotation, setLabelAnnotation] = createSignal({
+        ...annotation("label:one"),
+        rating: 4 as number | null,
+        created_at: 10,
+      });
+      const annotations = {
+        ...Object.fromEntries(
+          references.map((reference) => [
+            reference,
+            { ...annotation(reference), rating: 4, created_at: 10 },
+          ]),
+        ),
+        get ["label:one"]() {
+          return labelAnnotation();
+        },
+      };
+      const rows = createPersonalSelection(
+        {
+          albums: () => [
+            album("release:a", "artist:one"),
+            album("release:b", "artist:one"),
+            album("release:c", "artist:one"),
+          ],
+          artists: () => [artist("artist:one")],
+          source: () => "server",
+          session: () => owner,
+          trackSources: () => [{ source: "server", identity: "fixture", scannedAt: 7 }],
+          publicSnapshot: () => ({
+            artists: [],
+            albums: [],
+            server: owner.server,
+            accountId: owner.account.id,
+            scannedAt: 7,
+            labels: [
+              {
+                reference: "label:one",
+                name: "Émeraude",
+                releases: [],
+                releaseCount: 0,
+                logo: true,
+              },
+            ],
+          }),
+          annotations,
+        },
+        { mode, kind, query, minimum, maximum: () => 5, reverse: () => false },
+        async () => page(0, 3),
+      );
+      return {
+        rows,
+        dispose,
+        setKind,
+        setQuery,
+        setMinimum,
+        clearLabel: () => setLabelAnnotation((row) => ({ ...row, rating: null, loved: false })),
+      };
+    });
+    try {
+      await vi.waitFor(() => expect(host.rows.count()).toBe(8));
+      host.setKind("labels");
+      expect(host.rows.count()).toBe(1);
+      expect(host.rows.labels()[0]).toMatchObject({
+        reference: "label:one",
+        kind: "label",
+        title: "Émeraude",
+        rating: mode === "ratings" ? 4 : undefined,
+        logo: true,
+      });
+      host.setQuery("emeraude");
+      expect(host.rows.count()).toBe(1);
+      host.setQuery("different");
+      expect(host.rows.count()).toBe(0);
+      host.setQuery("");
+      host.setMinimum(5);
+      expect(host.rows.count()).toBe(mode === "ratings" ? 0 : 1);
+      host.setMinimum(1);
+      expect(host.rows.count()).toBe(1);
+      host.clearLabel();
+      expect(host.rows.count()).toBe(0);
+    } finally {
+      host.dispose();
+    }
+  },
+);

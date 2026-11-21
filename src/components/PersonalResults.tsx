@@ -23,13 +23,15 @@ export interface PersonalResultsProps {
   albums: readonly PersonalItem[];
   tracks: readonly PersonalItem[];
   artists: readonly PersonalItem[];
-  catalogueActivity?: (group: "artists" | "albums") => boolean;
+  labels?: readonly PersonalItem[];
+  catalogueActivity?: (group: "artists" | "albums" | "labels") => boolean;
   cataloguePending?: boolean;
   tracksPending: boolean;
   tracksError: string;
   onRetry: () => void;
   artwork: (item: PersonalItem) => JSX.Element;
   actions: (item: PersonalItem) => JSX.Element;
+  details?: ((item: PersonalItem) => JSX.Element) | undefined;
   source?: (item: PersonalItem) => JSX.Element;
   collections?: FavouriteCollectionCards | undefined;
   grouped?: boolean;
@@ -37,7 +39,7 @@ export interface PersonalResultsProps {
   reverse?: boolean;
   children?: JSX.Element;
 }
-/** Artists, albums, then tracks; unavailable track reads never hide accessible other groups. */
+/** Artists, albums, tracks and labels; unavailable track reads never hide accessible other groups. */
 export function PersonalResults(props: PersonalResultsProps) {
   const favourite = () => props.mode === "favourites";
   // Stable group identities preserve existing cards and keyboard focus during track replies.
@@ -84,10 +86,22 @@ export function PersonalResults(props: PersonalResultsProps) {
           : t("Aucune piste notée dans cette sélection.");
       },
     },
+    {
+      kind: "labels" as const,
+      get title() {
+        return t("Labels");
+      },
+      get items() {
+        return props.labels ?? [];
+      },
+      get empty() {
+        return t("Aucun label dans cette sélection.");
+      },
+    },
   ];
   const trackActivity = () =>
     (props.tracksPending || !!props.tracksError) && (favourite() || props.tracks.length === 0);
-  const activity = (kind: "albums" | "artists" | "tracks") =>
+  const activity = (kind: "albums" | "artists" | "tracks" | "labels") =>
     kind === "tracks" ? trackActivity() : props.catalogueActivity?.(kind);
   const trackFailure = (kind: PersonalKind) => kind === "tracks" && !!props.tracksError;
   const hasContent = (section: (typeof sections)[number]) =>
@@ -193,6 +207,7 @@ export function PersonalResults(props: PersonalResultsProps) {
                           artwork={props.artwork}
                           actions={props.actions}
                           source={props.source}
+                          details={props.details}
                         />
                       </Show>
                       <Show when={section.kind === "tracks"}>{props.children}</Show>
@@ -226,6 +241,7 @@ export function PersonalResults(props: PersonalResultsProps) {
                           artwork={props.artwork}
                           actions={props.actions}
                           source={props.source}
+                          details={props.details}
                           summary={rating()}
                         />
                       }

@@ -181,3 +181,127 @@ it("retires pending results on account replacement and rejects a different SQLit
     host.dispose();
   }
 });
+
+it.each(["ratings", "favourites"] as const)(
+  "loads only directly annotated same-source labels outside the browse cache in %s",
+  async (mode) => {
+    const login = { ...owner };
+    const request = vi
+      .mocked(requestAede)
+      .mockReset()
+      .mockImplementation(async (path, query, _method, _body, source, account) => {
+        expect(path).toBe("/api/v1/label");
+        expect(source).toBe("server");
+        expect(account).toBe(login);
+        expect(query!.metadata_only).toBe("true");
+        return {
+          reference: query!.ref,
+          name: query!.ref === "label:high" ? "Alpha" : "Émeraude",
+          releases: [],
+          logo: true,
+        } as never;
+      });
+    const host = createRoot((dispose) => {
+      const [reverse, setReverse] = createSignal(false);
+      const rows = createPersonalSelection(
+        {
+          albums: () => [],
+          artists: () => [],
+          source: () => "server",
+          session: () => login,
+          publicSnapshot: () => snapshot,
+          trackSources: () => [],
+          annotations: {
+            "label:high": {
+              ...annotation("label:high"),
+              rating: mode === "ratings" ? 5 : null,
+              created_at: 20,
+            },
+            "label:low": { ...annotation("label:low"), rating: 3, created_at: 10 },
+            "label:unmarked": { ...annotation("label:unmarked"), rating: null, loved: false },
+            "label:@phemios/local/foreign": annotation("label:@phemios/local/foreign"),
+          },
+        },
+        {
+          mode,
+          kind: () => "labels",
+          query: () => "",
+          minimum: () => 1,
+          maximum: () => 5,
+          reverse,
+          order: () => "alphabetical",
+        },
+        async () => {
+          throw Error("unexpected track request");
+        },
+      );
+      return { rows, dispose, setReverse };
+    });
+    try {
+      await vi.waitFor(() => expect(host.rows.count()).toBe(2));
+      expect(host.rows.labels().map((row) => row.title)).toEqual(["Alpha", "Émeraude"]);
+      expect(request).toHaveBeenCalledTimes(2);
+      host.setReverse(true);
+      expect(host.rows.labels().map((row) => row.title)).toEqual(["Émeraude", "Alpha"]);
+      expect(request).toHaveBeenCalledTimes(2);
+    } finally {
+      host.dispose();
+    }
+  },
+);
+
+it("retires late label reads on logout and exposes malformed metadata before retry", async () => {
+  let resolveOld!: (value: unknown) => void;
+  const request = vi
+    .mocked(requestAede)
+    .mockReset()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveOld = resolve;
+        }),
+    )
+    .mockResolvedValueOnce({ reference: "label:other", name: "Wrong", releases: [] } as never)
+    .mockResolvedValueOnce({ reference: "label:one", name: "Current", releases: [] } as never);
+  const host = createRoot((dispose) => {
+    const [session, setSession] = createSignal<AccountSession | undefined>({ ...owner });
+    const rows = createPersonalSelection(
+      {
+        albums: () => [],
+        artists: () => [],
+        source: () => "server",
+        session,
+        publicSnapshot: () => snapshot,
+        trackSources: () => [],
+        annotations: { "label:one": annotation("label:one") },
+      },
+      {
+        mode: "ratings",
+        kind: () => "labels",
+        query: () => "",
+        minimum: () => 1,
+        maximum: () => 5,
+        reverse: () => false,
+      },
+      async () => {
+        throw Error("unexpected track request");
+      },
+    );
+    return { rows, dispose, setSession };
+  });
+  try {
+    await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+    host.setSession(undefined);
+    resolveOld({ reference: "label:one", name: "Retired", releases: [] });
+    expect(host.rows.labels()).toEqual([]);
+    host.setSession({ ...owner });
+    await vi.waitFor(() =>
+      expect(host.rows.catalogueRows.error()).toContain("Label Aède invalide"),
+    );
+    expect(host.rows.count()).toBe(0);
+    host.rows.catalogueRows.retry();
+    await vi.waitFor(() => expect(host.rows.labels()[0]?.title).toBe("Current"));
+  } finally {
+    host.dispose();
+  }
+});

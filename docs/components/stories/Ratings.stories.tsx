@@ -40,8 +40,9 @@ const meta = {
       items.filter(
         (item) =>
           (kind() === "all" ||
-            { all: "", albums: "album", tracks: "track", artists: "artist" }[kind()] ===
-              item.kind) &&
+            { all: "", albums: "album", tracks: "track", artists: "artist", labels: "label" }[
+              kind()
+            ] === item.kind) &&
           (item.rating ?? 0) >= range()[0] &&
           (item.rating ?? 0) <= range()[1],
       );
@@ -57,6 +58,7 @@ const meta = {
           onRange={(low, high) => batch(() => setRange([low, high]))}
         />
         <RatedResults
+          grouped
           kind={kind()}
           albums={visible().filter((item) => item.kind === "album")}
           tracks={visible().filter((item) => item.kind === "track")}
