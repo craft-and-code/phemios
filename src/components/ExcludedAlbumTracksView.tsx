@@ -26,7 +26,7 @@ export function ExcludedAlbumTracksView(props: {
   return (
     <section class="settings-card excluded-album-tracks">
       <div class="section-heading">
-        <h2>{t("Titres exclus")}</h2>
+        <h2>{t("Pistes exclues")}</h2>
         <ActionButton
           icon="refresh"
           busy={props.pending}
@@ -38,11 +38,11 @@ export function ExcludedAlbumTracksView(props: {
       </div>
       <p class="muted">
         {t(
-          "Retrouvez les titres décochés et recochez-les pour les réinclure dans la lecture de leur album et les ajouts groupés. Les fichiers audio restent inchangés.",
+          "Retrouvez les pistes décochées et recochez-les pour les réinclure dans la lecture de leur album et les ajouts groupés. Les fichiers audio restent inchangés.",
         )}
       </p>
       <Show when={props.sources.length > 1}>
-        <div class="choices" aria-label={t("Bibliothèque des titres exclus")}>
+        <div class="choices" aria-label={t("Bibliothèque des pistes exclues")}>
           <For each={props.sources}>
             {(source) => (
               <button
@@ -63,7 +63,7 @@ export function ExcludedAlbumTracksView(props: {
         }
       >
         <Show when={props.pending}>
-          <PageLoader inline label={t("Chargement des titres exclus…")} />
+          <PageLoader inline label={t("Chargement des pistes exclues…")} />
         </Show>
         <Show when={props.error}>
           <Feedback error persistent message={props.error} />
@@ -75,7 +75,9 @@ export function ExcludedAlbumTracksView(props: {
           <Show
             when={props.rows.length}
             fallback={
-              <EmptyState icon="list">{t("Aucun titre exclu dans cette bibliothèque.")}</EmptyState>
+              <EmptyState icon="list">
+                {t("Aucune piste exclue dans cette bibliothèque.")}
+              </EmptyState>
             }
           >
             <ol class="track-list">
@@ -95,9 +97,9 @@ export function ExcludedAlbumTracksView(props: {
                           </a>
                           <small
                             class="excluded-track-album"
-                            title={track.album_title ?? t("Titre sans album")}
+                            title={track.album_title ?? t("Piste sans album")}
                           >
-                            <Show when={track.release} fallback={t("Titre sans album")}>
+                            <Show when={track.release} fallback={t("Piste sans album")}>
                               {(release) => (
                                 <a href={`#/album/${encodeURIComponent(release())}`}>
                                   {track.album_title ?? t("Album")}

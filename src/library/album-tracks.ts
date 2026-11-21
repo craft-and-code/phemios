@@ -47,7 +47,7 @@ export async function albumTrackDetails(
     );
     if (admission && !admission.current()) return { tracks: [], storage: undefined };
     if (!status.capabilities?.includes("artist_track_pages"))
-      throw new Error(t("Mettez à jour puis redémarrez Aède pour afficher les titres concernés."));
+      throw new Error(t("Mettez à jour puis redémarrez Aède pour afficher les pistes concernées."));
   }
   const tracks: AlbumTrack[] = [],
     seen = new Set<string>();

@@ -64,3 +64,14 @@ export const InertMedia: Story = {
     canvasElement.dataset.inertMediaChecked = "passed";
   },
 };
+
+/** A section heading has its own name, independently from metadata Title fields. */
+export const EnglishHeading: Story = {
+  globals: { language: "en" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(await canvas.findByRole("button", { name: /^Heading$/ })).toBeVisible();
+    expect(canvas.queryByRole("button", { name: /^Title$/ })).not.toBeInTheDocument();
+    canvasElement.dataset.noteHeadingChecked = "passed";
+  },
+};

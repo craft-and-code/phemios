@@ -124,7 +124,7 @@ export function createAlbumEqualizerLabels() {
       "Preamp (dB)": t("Préampli de l’album (dB)"),
       "Compatible filters, bass, treble and preamp use a short transition. Normalization, protection and output changes require playback to reopen.":
         t(
-          "La correction s’ajoute au profil d’écoute en mode DSP, pour les prochains titres préparés. Les marges de protection restent prioritaires.",
+          "La correction s’ajoute au profil d’écoute en mode DSP, pour les prochaines pistes préparées. Les marges de protection restent prioritaires.",
         ),
     })[key] ?? commonLabel(key);
   return label;

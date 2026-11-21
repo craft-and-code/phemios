@@ -85,7 +85,7 @@ export const Manage: Story = {
     await userEvent.click(checkbox);
     expect(c.getByLabelText("Réinclusion confirmée")).toHaveTextContent("track:one");
     expect(c.queryByRole("link", { name: "Excluded track" })).toBeNull();
-    expect(c.getByText("Aucun titre exclu dans cette bibliothèque.")).toBeVisible();
+    expect(c.getByText("Aucune piste exclue dans cette bibliothèque.")).toBeVisible();
     canvasElement.dataset.excludedTracksChecked = "passed";
   },
 };

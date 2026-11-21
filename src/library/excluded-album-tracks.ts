@@ -51,7 +51,7 @@ export function createExcludedAlbumTracks(
     const supported = await available(held);
     if (disposed || scope() !== held) return undefined;
     if (!supported)
-      throw new Error(t("Mettez à jour puis redémarrez Aède pour retrouver les titres exclus."));
+      throw new Error(t("Mettez à jour puis redémarrez Aède pour retrouver les pistes exclues."));
     return read(held, offset);
   });
 }

@@ -89,7 +89,7 @@ export function playbackSelection(
         typeof projected?.artist_name === "string"
           ? projected.artist_name
           : undefined) ??
-        (album ? t("Artistes divers") : t("Titre sans album")),
+        (album ? t("Artistes divers") : t("Piste sans album")),
       number: Number(r.number),
       albumTotal: Number(r.album_total),
     };

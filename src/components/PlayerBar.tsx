@@ -357,7 +357,7 @@ export function PlayerBar(
               !player.isCd()
             }
           >
-            <small>{t("Mode appliqué aux prochains titres, sans interrompre la lecture.")}</small>
+            <small>{t("Mode appliqué aux prochaines pistes, sans interrompre la lecture.")}</small>
           </Show>
           <Show when={dop()}>
             <small>
@@ -374,7 +374,7 @@ export function PlayerBar(
             </small>
           </Show>
           <label>
-            {t("Fondu entre les titres")} · {player.crossfade() / 1000} s
+            {t("Fondu entre les pistes")} · {player.crossfade() / 1000} s
             <input
               type="range"
               min="0"

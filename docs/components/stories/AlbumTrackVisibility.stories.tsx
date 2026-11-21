@@ -43,7 +43,7 @@ export const Reversible: Story = {
                   </a>
                   <small>4:32</small>
                   <div class="track-actions">
-                    <button class="icon-button quiet" aria-label="Lire ce titre">
+                    <button class="icon-button quiet" aria-label="Lire cette piste">
                       ▶
                     </button>
                   </div>
@@ -108,7 +108,7 @@ export const Reversible: Story = {
     expect(label.querySelector(".sr-only")).toHaveTextContent(accessibleName!);
     expect(label).toHaveAttribute("title", inclusion.getAttribute("title"));
     expect(getComputedStyle(inclusion).backgroundColor).toBe("rgb(21, 25, 29)");
-    expect(canvas.getByRole("button", { name: "Lire ce titre" })).toBeEnabled();
+    expect(canvas.getByRole("button", { name: "Lire cette piste" })).toBeEnabled();
     await userEvent.click(inclusion);
     expect(inclusion).toBeChecked();
     expect(canvas.getByLabelText("Navigations vers le titre").textContent).toBe("0");

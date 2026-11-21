@@ -90,7 +90,7 @@ export const AllKinds: Story = {
     expect(c.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
     expect(canvasElement.querySelectorAll(".album-grid")).toHaveLength(1);
     const labels = [...canvasElement.querySelectorAll(".personal-entity-kind")];
-    expect(labels.map((label) => label.textContent)).toEqual(["Album", "Artiste", "Titre"]);
+    expect(labels.map((label) => label.textContent)).toEqual(["Album", "Artiste", "Piste"]);
     const accent = getComputedStyle(labels[0]!).color;
     expect(labels.every((label) => getComputedStyle(label).color === accent)).toBe(true);
     expect(accent).not.toBe(getComputedStyle(canvasElement.querySelector(".album-year")!).color);
@@ -104,7 +104,7 @@ export const AllKinds: Story = {
     for (const [name, kind, reference] of [
       ["Artistes", "Artiste", "artist%3Aone"],
       ["Albums", "Album", "release%3Aone"],
-      ["Titres", "Titre", "track%3Aone"],
+      ["Pistes", "Piste", "track%3Aone"],
     ]) {
       await choose(name!);
       await waitFor(() => expect(c.getByText(kind!, { exact: true })).toBeInTheDocument());
@@ -123,7 +123,7 @@ export const AllKinds: Story = {
     expect(c.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
       "Artistes",
       "Albums",
-      "Titres",
+      "Pistes",
     ]);
     await userEvent.click(group);
     expect(c.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
@@ -203,10 +203,10 @@ export const EmptyTracks: Story = {
   ),
   play: async ({ canvasElement }) => {
     expect(
-      within(canvasElement).getByText("Aucun titre favori dans cette sélection."),
+      within(canvasElement).getByText("Aucune piste favorite dans cette sélection."),
     ).toBeInTheDocument();
     expect(
-      within(canvasElement).queryByText("Aucun titre noté dans cette sélection."),
+      within(canvasElement).queryByText("Aucune piste notée dans cette sélection."),
     ).not.toBeInTheDocument();
     canvasElement.dataset.favouritesChecked = "passed";
   },

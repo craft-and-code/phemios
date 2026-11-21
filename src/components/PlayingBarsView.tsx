@@ -21,7 +21,7 @@ export function PlayingBarsView(props: { reference: string; playing: boolean; le
       class="playing-bars"
       role="img"
       aria-label={
-        props.playing ? t("Niveau audio du titre en lecture") : t("Indicateur audio en pause")
+        props.playing ? t("Niveau audio de la piste en lecture") : t("Indicateur audio en pause")
       }
     >
       <For each={[0, 1, 2, 3]}>

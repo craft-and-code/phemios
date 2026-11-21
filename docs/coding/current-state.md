@@ -1,5 +1,7 @@
 # Phémios — Current state
 
+French audio terminology (2026-11-21): audio items use Piste/Pistes across filters, result kinds, Home, playback, exclusions, discovery, copy feedback and the user manual. Titre remains the name field and sort key; note headings use Titre de section, keeping English Title and Heading distinct. IDs, queries, audio data and playback behavior are unchanged. Installed Apps and engines are unchanged.
+
 Extended album videos (2026-11-20): Aède supplies source media types and advertises expanded container discovery. Phémios first streams the original into Playback, then can prepare a seekable local compatibility copy through the optional GStreamer desktop feature when the browser rejects the codec. See [extended album playback](../design/album-video-playback.md).
 
 Album videos (2026-11-20): selecting a clip on an Album opens Playback with the cover, artist and clip title. The shared footer controls video playback, including seeking. The audio visualization controls are hidden. The active media element stays mounted across navigation. Video occurrences and the footer show the edition cover. Footer Pause retains the picture on private native streams, and the Playback AirPlay control offers system screen mirroring. A complete album can hand off to the clips in order. History still records only playing intervals through the original Aède account. MP4/M4V admission and authenticated range streaming are unchanged.

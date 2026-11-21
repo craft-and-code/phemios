@@ -211,7 +211,7 @@ export const ActionsAndMetadata: StoryObj = {
     ).toBeCloseTo(8, 0);
     await userEvent.click(canvas.getByText("Provenance de l’enrichissement"));
     expect(canvas.getByText(/MusicBrainz/)).toBeVisible();
-    await userEvent.click(canvas.getByRole("link", { name: "Découvrir depuis ce titre" }));
+    await userEvent.click(canvas.getByRole("link", { name: "Découvrir depuis cette piste" }));
     expect(canvas.getByLabelText("Discovery opened")).toHaveTextContent("true");
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
     await userEvent.click(

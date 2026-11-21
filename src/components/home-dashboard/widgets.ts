@@ -12,7 +12,7 @@ export const homeWidgets: readonly { id: HomeWidgetId; title: string; icon: stri
   { id: "personalSummary", title: "Ma collection", icon: "library" },
   { id: "topArtists", title: "Artistes les plus écoutés", icon: "users" },
   { id: "topAlbums", title: "Albums les plus écoutés", icon: "disc" },
-  { id: "topTracks", title: "Titres les plus écoutés", icon: "note" },
+  { id: "topTracks", title: "Pistes les plus écoutées", icon: "note" },
   { id: "genres", title: "Mes genres musicaux", icon: "genres" },
   { id: "radios", title: "Mes radios", icon: "radio" },
   { id: "podcasts", title: "Mes podcasts", icon: "podcast" },

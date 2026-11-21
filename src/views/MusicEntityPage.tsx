@@ -59,7 +59,7 @@ export function MusicEntityPage(props: {
         if (!admission.current()) throw new Error(t("Chargement annulé."));
         if (!status.capabilities?.includes("member_participations"))
           throw new Error(
-            t("Mettez à jour puis redémarrez Aède pour afficher les titres concernés."),
+            t("Mettez à jour puis redémarrez Aède pour afficher les pistes concernées."),
           );
       }
       const raw = await requestAede(

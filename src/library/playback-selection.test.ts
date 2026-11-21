@@ -95,7 +95,7 @@ it("resolves same-named artists by their source-qualified identity without chang
   expect(selected.map((item) => item.artist)).toEqual([
     "server artist",
     "local artist",
-    "Titre sans album",
+    "Piste sans album",
   ]);
   expect(playbackSelection({ items: [row] }, albums, [])[0]?.artist).toBe("Artistes divers");
 });

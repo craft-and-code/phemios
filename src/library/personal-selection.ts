@@ -180,7 +180,7 @@ export function createPersonalSelection(
       kind: "track",
       title: track.title,
       createdAt: library.annotations[track.reference]?.created_at,
-      metadata: track.album_title ?? t("Titre sans album"),
+      metadata: track.album_title ?? t("Piste sans album"),
       audioFormat: audioMetadataLine(track.album?.year, track.audio_format && [track.audio_format]),
       rating: rated ? library.annotations[track.reference]?.rating : undefined,
     })),

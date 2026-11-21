@@ -137,7 +137,7 @@ export function AnnotationPanel(props: {
               : props.kind === "artist"
                 ? t("cet artiste")
                 : props.kind === "track"
-                  ? t("ce titre")
+                  ? t("cette piste")
                   : t("cet album"),
           ),
         });

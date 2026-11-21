@@ -29,7 +29,7 @@ export function PlaybackCompatibilityView(props: {
         </label>
         <p>
           {t(
-            "88,2 kHz par défaut. S’applique aux prochains titres DSD préparés, avant l’adaptation à la sortie. Le filtre d’écoute à 30 kHz est conservé ; une fréquence supérieure ne garantit pas un meilleur son.",
+            "88,2 kHz par défaut. S’applique aux prochaines pistes DSD préparées, avant l’adaptation à la sortie. Le filtre d’écoute à 30 kHz est conservé ; une fréquence supérieure ne garantit pas un meilleur son.",
           )}
         </p>
       </section>
@@ -44,7 +44,7 @@ export function PlaybackCompatibilityView(props: {
         </CheckboxRow>
         <p>
           {t(
-            "Désactivé par défaut. Concerne les ALAC multicanaux et s’applique à la prochaine ouverture du titre. Les dispositions déclarées incohérentes restent refusées.",
+            "Désactivé par défaut. Concerne les ALAC multicanaux et s’applique à la prochaine ouverture de la piste. Les dispositions déclarées incohérentes restent refusées.",
           )}
         </p>
       </section>

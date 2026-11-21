@@ -4,7 +4,7 @@ Les annotations appartiennent au compte connecté. Le catalogue peut être commu
 
 ## Personnaliser votre accueil
 
-Cliquez sur le logo Phémios ou sur votre photo ronde, en haut à droite après les Réglages. L’accueil commence par **Mon espace**, l’**Horloge** et la **Météo**, puis **Mes évènements** sur toute la seconde ligne. Le dernier album, les albums écoutés en entier et votre temps d’écoute connu suivent en troisième ligne. Les Tops Artistes, Albums et Titres sont en avant-dernière ligne, avant les genres, radios et podcasts. **Ma collection** reprend les tuiles de Statistiques sur toute la largeur, avec uniquement les données de votre compte. Les durées anciennes inconnues restent signalées ; les compteurs d’albums sont des visites de pistes et les albums terminés peuvent l’être en plusieurs séances.
+Cliquez sur le logo Phémios ou sur votre photo ronde, en haut à droite après les Réglages. L’accueil commence par **Mon espace**, l’**Horloge** et la **Météo**, puis **Mes évènements** sur toute la seconde ligne. Le dernier album, les albums écoutés en entier et votre temps d’écoute connu suivent en troisième ligne. Les Tops Artistes, Albums et Pistes sont en avant-dernière ligne, avant les genres, radios et podcasts. **Ma collection** reprend les tuiles de Statistiques sur toute la largeur, avec uniquement les données de votre compte. Les durées anciennes inconnues restent signalées ; les compteurs d’albums sont des visites de pistes et les albums terminés peuvent l’être en plusieurs séances.
 
 **Personnaliser** affiche une poignée et un œil sur chaque widget. Glissez la poignée pour déplacer le widget : un repère horizontal ou vertical montre son emplacement d’arrivée ; au clavier, utilisez les flèches ou Début/Fin. L’œil masque ou réaffiche le widget. Les widgets masqués restent visibles en grisé pendant la personnalisation pour pouvoir les rétablir. La photo et l’organisation sont synchronisées avec votre compte Aède.
 
@@ -18,17 +18,17 @@ Entrée crée une étiquette. Vous pouvez saisir plusieurs étiquettes séparée
 
 ## Retrouver les favoris
 
-**Favoris** affiche **Tout** par défaut : les **Artistes**, puis les **Albums**, puis les **Titres**. Le sélecteur permet de ne garder qu’un type, et la recherche affine la sélection. Le compteur à droite indique le nombre total de résultats ; les titres sont paginés par 50.
+**Favoris** affiche **Tout** par défaut : les **Artistes**, puis les **Albums**, puis les **Pistes**. Le sélecteur permet de ne garder qu’un type, et la recherche affine la sélection. Le compteur à droite indique le nombre total de résultats ; les pistes sont paginés par 50.
 
-Les artistes et les titres apparaissent lorsqu’ils ont leur propre cœur favori. Comme auparavant, le groupe Albums comprend aussi les albums principaux des artistes favoris. Le groupe Titres conserve uniquement les titres marqués individuellement. Ouvrez une fiche pour modifier son favori. Le mode Cover Flow reste disponible en choisissant Albums.
+Les artistes et les pistes apparaissent lorsqu’ils ont leur propre cœur favori. Comme auparavant, le groupe Albums comprend aussi les albums principaux des artistes favoris. Le groupe Pistes conserve uniquement les pistes marqués individuellement. Ouvrez une fiche pour modifier son favori. Le mode Cover Flow reste disponible en choisissant Albums.
 
 Les albums et artistes suivent le même ordre alphabétique dans Favoris et Notes. Le bouton d’inversion agit dans les vues Albums ou Artistes seules ; Tout conserve ces groupes dans l’ordre croissant.
 
 ## Retrouver les éléments notés
 
-L’entrée **Notes** du menu affiche **Tout** par défaut : les artistes notés d’abord, puis les albums et enfin les titres. Vous pouvez choisir **Albums**, **Titres** ou **Artistes**, puis filtrer entre une note minimale et une note maximale. La recherche en haut de l’application affine cette sélection. Le choix du type conserve les limites d’étoiles.
+L’entrée **Notes** du menu affiche **Tout** par défaut : les artistes notés d’abord, puis les albums et enfin les pistes. Vous pouvez choisir **Albums**, **Pistes** ou **Artistes**, puis filtrer entre une note minimale et une note maximale. La recherche en haut de l’application affine cette sélection. Le choix du type conserve les limites d’étoiles.
 
-Chaque carte indique son type à côté de sa note. Pour les albums, une note plus élevée attribuée à l’artiste principal peut être héritée : la carte reste identifiée comme **Album**. Les titres et les artistes affichent uniquement leur propre note. Ouvrez leur fiche pour la modifier. Les titres sont paginés par 50 dans l’ordre du catalogue.
+Chaque carte indique son type à côté de sa note. Pour les albums, une note plus élevée attribuée à l’artiste principal peut être héritée : la carte reste identifiée comme **Album**. Les pistes et les artistes affichent uniquement leur propre note. Ouvrez leur fiche pour la modifier. Les pistes sont paginés par 50 dans l’ordre du catalogue.
 
 ## Créer une collection qui évolue
 
@@ -40,7 +40,7 @@ Collections permet de consulter les albums, renommer, lancer la lecture ou suppr
 
 Listes de lecture affiche la même file que le volet de la vue Lecture. La file sauvegardée peut être restaurée en pause au lancement. Le plus cherche des pistes, albums, artistes, M3U ou collections. Un plus associé à un Play ajoute à la suite ; Play lance une sélection.
 
-Glissez les poignées pour réorganiser les occurrences. Les tris numérique, alphabétique et inverse permettent d’essayer un autre ordre. La croix rouge retire une occurrence ; vider la liste arrête la lecture. Parcourir les fichiers M3U ouvre les listes présentes dans les dossiers et les exports accessibles à votre compte. Les chemins d’un M3U doivent pouvoir être résolus par sa source. La galerie affiche la pochette de l’album ou une mosaïque. Cliquez sur une pochette pour consulter les titres sans lancer la lecture, puis utilisez Retour pour retrouver la galerie. Les boutons Ajouter, Télécharger et Play sont séparés. Le champ de recherche de cette vue filtre les listes de la source sélectionnée après validation.
+Glissez les poignées pour réorganiser les occurrences. Les tris numérique, alphabétique et inverse permettent d’essayer un autre ordre. La croix rouge retire une occurrence ; vider la liste arrête la lecture. Parcourir les fichiers M3U ouvre les listes présentes dans les dossiers et les exports accessibles à votre compte. Les chemins d’un M3U doivent pouvoir être résolus par sa source. La galerie affiche la pochette de l’album ou une mosaïque. Cliquez sur une pochette pour consulter les pistes sans lancer la lecture, puis utilisez Retour pour retrouver la galerie. Les boutons Ajouter, Télécharger et Play sont séparés. Le champ de recherche de cette vue filtre les listes de la source sélectionnée après validation.
 
 Un changement de compte réinitialise l’ambiance sélectionnée et son brouillon de modification. Les anciennes pages personnelles restent masquées pendant le chargement du nouveau compte. Un échec de chargement des ambiances affiche son erreur dans cette vue, sans obliger à quitter l’application.
 
@@ -48,7 +48,7 @@ La pop-in de création propose aussi Figer les résultats dès la création. Dan
 
 ## À écouter plus tard et détails de l’accueil
 
-L’icône horloge avec un plus (**À écouter plus tard**) en haut à gauche d’une pochette ajoute ou retire son artiste, album ou titre sans lancer la lecture. Pour un artiste, Aède sélectionne ses albums et ses collaborations interprétées. Mon espace affiche les albums/titres en attente, avec lecture et corbeille. Cliquez sur la corbeille pour retirer l’album ou le titre de cette liste ; le résultat confirmé apparaît immédiatement. Cette liste est synchronisée avec le compte Aède choisi. Un ancien moteur sans `listen_later_v1` demande explicitement une mise à jour.
+L’icône horloge avec un plus (**À écouter plus tard**) en haut à gauche d’une pochette ajoute ou retire son artiste, album ou piste sans lancer la lecture. Pour un artiste, Aède sélectionne ses albums et ses collaborations interprétées. Mon espace affiche les albums/pistes en attente, avec lecture et corbeille. Cliquez sur la corbeille pour retirer l’album ou la piste de cette liste ; le résultat confirmé apparaît immédiatement. Cette liste est synchronisée avec le compte Aède choisi. Un ancien moteur sans `listen_later_v1` demande explicitement une mise à jour.
 
 Dans la présentation en liste des artistes, l’icône **À écouter plus tard** se trouve aussi sur la photo. Son clic sélectionne l’artiste sans ouvrir sa fiche ; le même contrôle est accessible au clavier et sur écran tactile.
 

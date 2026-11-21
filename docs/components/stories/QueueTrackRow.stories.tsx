@@ -131,7 +131,7 @@ export const PlacementAndRemoval: Story = {
       "Example Artist",
     );
     const activity = within(canvasElement).getByRole("img", {
-      name: "Niveau audio du titre en lecture",
+      name: "Niveau audio de la piste en lecture",
     });
     expect(activity.children).toHaveLength(4);
     expect(canvasElement.querySelector(".queue-track-state svg")).toBeNull();
@@ -382,7 +382,7 @@ export const LongTrackNumbers: Story = {
     const activeRemove = canvas.getByRole("button", {
       name: "Retirer Northern Lights de la liste de lecture",
     });
-    const activity = canvas.getByRole("img", { name: "Niveau audio du titre en lecture" });
+    const activity = canvas.getByRole("img", { name: "Niveau audio de la piste en lecture" });
     const cross = activeRemove.getBoundingClientRect();
     const bars = activity.getBoundingClientRect();
     expect(bars.left + bars.width / 2).toBeCloseTo(cross.left + cross.width / 2, 0);

@@ -36,7 +36,7 @@ export const MeasuredSignalAndPause: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement),
-      bars = canvas.getByRole("img", { name: "Niveau audio du titre en lecture" });
+      bars = canvas.getByRole("img", { name: "Niveau audio de la piste en lecture" });
     const heights = () =>
       Array.from(bars.children).map((child) =>
         Number.parseFloat((child as HTMLElement).style.height),
@@ -51,7 +51,7 @@ export const MeasuredSignalAndPause: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Quiet signal" }));
     expect(heights()).toEqual([2, 2, 2, 2]);
     await userEvent.click(canvas.getByRole("button", { name: "New track" }));
-    expect(canvas.getByRole("img", { name: "Niveau audio du titre en lecture" })).toBe(bars);
+    expect(canvas.getByRole("img", { name: "Niveau audio de la piste en lecture" })).toBe(bars);
     expect(heights()).toEqual([3, 3, 3, 3]);
   },
 };

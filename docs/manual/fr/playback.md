@@ -6,7 +6,7 @@ Par défaut, le mode DSP demande une normalisation de volume par album ; les ré
 
 ## Retrouver sa séance
 
-La file de lecture est conservée localement pour le même compte et la même politique de visibilité. Après reconnexion, elle retrouve son ordre, le titre courant et sa position, sans lancer le son. Cliquez sur Play dans le lecteur du bas pour reprendre. Vider la file efface aussi cette reprise. Les CD et HQPlayer ne sont pas inclus dans cette première version de sauvegarde.
+La file de lecture est conservée localement pour le même compte et la même politique de visibilité. Après reconnexion, elle retrouve son ordre, la piste courante et sa position, sans lancer le son. Cliquez sur Play dans le lecteur du bas pour reprendre. Vider la file efface aussi cette reprise. Les CD et HQPlayer ne sont pas inclus dans cette première version de sauvegarde.
 
 À la fermeture normale, Phémios attend la pause et sauvegarde la position confirmée. Après un arrêt forcé ou un plantage, seule la dernière sauvegarde terminée peut être retrouvée. La reprise exige une version native compatible ; une ancienne App demande une mise à jour au lieu de recommencer au début.
 
@@ -38,7 +38,7 @@ Choisissez la variante de mesure exacte, puis Télécharger et prévisualiser la
 
 ## Lecture gapless
 
-Dans l’App desktop, les listes de lecture de bibliothèque préchargent la piste suivante et conservent une sortie audio continue sur les formats et sorties compatibles. Les titres peuvent ainsi s’enchaîner sans silence ajouté, y compris en mode Sans DSP. Le gapless ne mélange pas deux morceaux : le fondu est un réglage distinct.
+Dans l’App desktop, les listes de lecture de bibliothèque préchargent la piste suivante et conservent une sortie audio continue sur les formats et sorties compatibles. Les pistes peuvent ainsi s’enchaîner sans silence ajouté, y compris en mode Sans DSP. Le gapless ne mélange pas deux morceaux : le fondu est un réglage distinct.
 
 Un silence déjà présent dans un fichier reste audible. La continuité dépend aussi des formats, de la disponibilité des fichiers et de la sortie utilisée ; cette prise en charge ne vaut pas automatiquement pour la lecture DSD via DoP, dans le navigateur, les CD audio, HQPlayer ou chaque appareil réseau.
 
@@ -54,9 +54,9 @@ L’icône des réglages audio choisit la sortie, selon les périphériques reco
 
 Dans la vue Lecture de l’application desktop, l’icône de potentiomètre donne accès à la normalisation, aux graves, aux aigus et à la préamplification. Ces réglages s’appliquent à la lecture du catalogue en mode DSP. Les graves et les aigus modifient leurs zones de fréquences. Le préampli modifie le niveau global. La protection true peak, lorsqu’elle est activée, intervient sur les crêtes du signal obtenu. La sortie entière finale utilise un dither TPDF uniquement pour les échantillons dont la précision doit être réduite ; la sortie flottante et les valeurs exactement représentables restent inchangées.
 
-Le fondu entre les titres se règle en mode DSP. Mélanger deux morceaux transforme nécessairement leur signal. Les explications du moteur et les limites de sortie se trouvent chez [Aède](https://craft-and-code.github.io/aede/docs/fr/dsp/start.html). HQPlayer nécessite une installation distincte et un accès aux fichiers ; Phémios ne fournit pas HQPlayer.
+Le fondu entre les pistes se règle en mode DSP. Mélanger deux morceaux transforme nécessairement leur signal. Les explications du moteur et les limites de sortie se trouvent chez [Aède](https://craft-and-code.github.io/aede/docs/fr/dsp/start.html). HQPlayer nécessite une installation distincte et un accès aux fichiers ; Phémios ne fournit pas HQPlayer.
 
-Dans le panneau du lecteur, sélectionnez **DSP**, puis choisissez **Désactivée**, **Par titre** ou **Par album** pour la normalisation. Le panneau du potentiomètre utilise le même réglage. **Configurer HQPlayer** ouvre les Préférences pour établir la connexion avant de choisir cette sortie.
+Dans le panneau du lecteur, sélectionnez **DSP**, puis choisissez **Désactivée**, **Par piste** ou **Par album** pour la normalisation. Le panneau du potentiomètre utilise le même réglage. **Configurer HQPlayer** ouvre les Préférences pour établir la connexion avant de choisir cette sortie.
 
 **PCM entier · DAC USB exclusif** transmet les échantillons entiers d’un FLAC ou WAV PCM mono/stéréo à leur fréquence et précision d’origine. Dans l’implémentation actuelle, une sortie USB compatible sous macOS est réservée au lecteur, avec un seul flux de sortie dédié et sans entrée audio. Les interfaces avec entrées et un flux de sortie plus large ne sont pas encore prises en charge par ce transport entier ; utilisez DSP ou Sans DSP. Ce chemin n’utilise ni DSP, ni normalisation, ni volume logiciel. Choisissez explicitement un DAC dans la liste ; Play reste indisponible tant qu’aucune sortie entière n’est sélectionnée. Les haut-parleurs intégrés et le Bluetooth conservent les modes Sans DSP et DSP. Le choix du mode ne constitue pas une qualification matérielle.
 
@@ -66,7 +66,7 @@ Dans l’App desktop mise à jour, choisissez **DSD via DoP · DAC compatible re
 
 Ce chemin transmet les bits originaux des DSF/DFF non compressés DSD64/128/256/512 mono ou stéréo. Le DAC doit reconnaître DoP et accepter la porteuse 176 400, 352 800, 705 600 ou 1 411 200 Hz. La barre du lecteur distingue la fréquence DSD de cette porteuse. Le volume se règle au DAC ; le bouton Silence utilise des trames DSD silencieuses. Le DSP, la normalisation et le fondu restent indisponibles. Les autres formats, niveaux ou canaux sont refusés : aucun passage silencieux en PCM ne suit un échec.
 
-Les modes **Sans DSP** et **DSP** conservent leur écoute en PCM. Le navigateur, les CD/images CUE, les radios et podcasts n’empruntent pas cette sortie DoP. Une file DSD ouvre une sortie par titre ; l’absence de coupure entre titres n’est pas qualifiée pour ce chemin. La compatibilité des pilotes et du matériel doit être vérifiée sur chaque système ; le choix du mode ne certifie pas le DAC.
+Les modes **Sans DSP** et **DSP** conservent leur écoute en PCM. Le navigateur, les CD/images CUE, les radios et podcasts n’empruntent pas cette sortie DoP. Une file DSD ouvre une sortie par piste ; l’absence de coupure entre pistes n’est pas qualifiée pour ce chemin. La compatibilité des pilotes et du matériel doit être vérifiée sur chaque système ; le choix du mode ne certifie pas le DAC.
 
 ## Récupérer les paroles
 
@@ -106,7 +106,7 @@ Dans Lecture → Réglages DSP → **Égalisation et traitements avancés**, ouv
 
 Une IR chargée présente ses fréquences et longueurs originales/préparées, le silence conservé, le délai d’adaptation, une enveloppe conservant les extrema et la réponse fréquentielle préparée réelle. Le sélecteur WAV natif et l’import de profil complet portable restent disponibles. Dans l’éditeur avancé, retirer l’IR modifie seulement son brouillon. La protection expose le plafond, la réserve de vérification et la latence du limiteur. La borne affichée des filtres est volontairement conservatrice et peut nécessiter une atténuation. Appliquer admet les changements compatibles EQ/FIR/crossfeed avec une transition préparée en direct. La normalisation, la politique du limiteur et les réglages de sortie exigent un arrêt puis une réouverture. Les réglages non modifiés conservent leur valeur courante ; l’éditeur ne restaure pas une ancienne tonalité depuis son profil de départ.
 
-Pendant la lecture PCM, l’observateur commun montre le RMS d’entrée/sortie produit, les crêtes échantillon/true peak accumulées, le gain local de source et le volume appliqués, la marge préventive, la réduction du limiteur et les compteurs logiciels de quantum/traîne/latence. Le RMS utilise une fenêtre exponentielle de 100 ms. Le PCM produit peut précéder l’écoute selon les tampons ; la latence du système/DAC n’est pas mesurée. Le gain d’une source unique est omis pendant un fondu entre plusieurs voix. La pause, les changements de transport/compte/titre et les sorties en bits originaux retirent les observations affichées. Les rapports d’analyse source restent inchangés.
+Pendant la lecture PCM, l’observateur commun montre le RMS d’entrée/sortie produit, les crêtes échantillon/true peak accumulées, le gain local de source et le volume appliqués, la marge préventive, la réduction du limiteur et les compteurs logiciels de quantum/traîne/latence. Le RMS utilise une fenêtre exponentielle de 100 ms. Le PCM produit peut précéder l’écoute selon les tampons ; la latence du système/DAC n’est pas mesurée. Le gain d’une source unique est omis pendant un fondu entre plusieurs voix. La pause, les changements de transport/compte/piste et les sorties en bits originaux retirent les observations affichées. Les rapports d’analyse source restent inchangés.
 
 ## Réglages partagés et intégrité
 

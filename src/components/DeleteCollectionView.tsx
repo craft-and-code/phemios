@@ -33,7 +33,7 @@ export function DeleteCollectionView(props: {
         <ConfirmationDialog
           title={title()}
           description={t(
-            "Les albums et les titres de cette collection resteront dans votre bibliothèque.",
+            "Les albums et les pistes de cette collection resteront dans votre bibliothèque.",
           )}
           confirmLabel={t("Supprimer")}
           busy={props.busy}

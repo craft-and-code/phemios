@@ -36,7 +36,7 @@ export function SettingsPage(props: {
     { icon: "lock", id: "parental", label: "Contrôle parental" },
     { icon: "terminal", id: "aede", label: "Aède" },
     { icon: "play", id: "playback", label: "Lecture" },
-    { icon: "excluded-tracks", id: "excluded-tracks", label: "Titres exclus" },
+    { icon: "excluded-tracks", id: "excluded-tracks", label: "Pistes exclues" },
     { icon: "tags", id: "tags", label: "Étiquettes" },
     { icon: "language", id: "language", label: "Langue et région" },
     { icon: "palette", id: "appearance", label: "Couleurs et thèmes" },

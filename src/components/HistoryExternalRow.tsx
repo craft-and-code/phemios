@@ -48,7 +48,7 @@ export function HistoryExternalRow(props: {
             onToggle={(event) => props.onExpanded?.(event.currentTarget.open)}
           >
             <summary>
-              {props.kind === "radio" ? t("Titres diffusés") : t("Épisodes écoutés")}
+              {props.kind === "radio" ? t("Pistes diffusées") : t("Épisodes écoutés")}
             </summary>
             <ul>
               <For each={props.items}>

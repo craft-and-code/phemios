@@ -313,7 +313,7 @@ pub(crate) async fn transfer_prepare(
                 if scanned_at.is_none() {
                     let status = owner.client.request_admitted("GET", "/api/v1/status", &[], None, || owner.confirm())?;
                     if !status["capabilities"].as_array().is_some_and(|v| v.iter().any(|v| v == "original_exports")) { return Err("Mettez à jour puis redémarrez Aède pour transférer les originaux audio.".into()); }
-                    if !status["capabilities"].as_array().is_some_and(|v| v.iter().any(|v| v == "export_track_visibility")) { return Err("Mettez à jour puis redémarrez Aède pour respecter les titres décochés lors des copies.".into()); }
+                    if !status["capabilities"].as_array().is_some_and(|v| v.iter().any(|v| v == "export_track_visibility")) { return Err("Mettez à jour puis redémarrez Aède pour respecter les pistes décochées lors des copies.".into()); }
                     if options["includeExtras"] == true && !status["capabilities"].as_array().is_some_and(|v| v.iter().any(|v| v == "export_companions_v1")) { return Err("Mettez à jour puis redémarrez Aède pour copier les fichiers associés.".into()); }
                     if converted && !status["capabilities"].as_array().is_some_and(|v| v.iter().any(|v| v == "export_conversion_plans")) { return Err("Mettez à jour puis redémarrez Aède pour afficher les noms après conversion.".into()); }
                 }
@@ -362,7 +362,7 @@ pub(crate) async fn transfer_prepare(
                 }
             }
         }
-        if items.is_empty() { return Err("Tous les titres sélectionnés sont décochés ; aucun fichier à copier.".into()); }
+        if items.is_empty() { return Err("Toutes les pistes sélectionnées sont décochées ; aucun fichier à copier.".into()); }
         let omitted = selected.len().saturating_sub(items.len());
         let local_roots = local_roots.into_iter().collect::<Vec<_>>();
         let remote_roots = remote_roots.into_iter().collect::<Vec<_>>();

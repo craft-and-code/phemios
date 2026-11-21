@@ -31,7 +31,7 @@ export function PersonalFilters(props: PersonalFiltersProps) {
               { value: "all", label: t("Tout") },
               { value: "artists", label: t("Artistes") },
               { value: "albums", label: t("Albums") },
-              { value: "tracks", label: t("Titres") },
+              { value: "tracks", label: t("Pistes") },
               ...(props.mode === "favourites"
                 ? [{ value: "collections", label: t("Collections") }]
                 : []),

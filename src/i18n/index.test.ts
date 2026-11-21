@@ -38,6 +38,10 @@ it("restores a supported language alongside its saved theme", () => {
   changeLanguage(readPreferences({ getItem: () => JSON.stringify(saved) }).language);
   expect(t("Paramètres")).toBe("Settings");
   expect(translate("fr", t("Paramètres"))).toBe("Paramètres");
+  expect(translate("fr", "Tracks")).toBe("Pistes");
+  expect(translate("en", "Piste")).toBe("Track");
+  expect(translate("fr", "Title")).toBe("Titre");
+  expect(translate("en", "Titre")).toBe("Title");
 });
 
 it("preserves exact inserted titles, notes and placeholders instead of translating user data", () => {

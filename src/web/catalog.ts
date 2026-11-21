@@ -40,7 +40,7 @@ export function demoSnapshot(server: string) {
       genres: [...new Set(demoMusic.filter((m) => m.author === author.id).map((m) => m.genre))],
       country: null,
       biography:
-        "Cette démonstration propose une sélection de musique instrumentale sous licence Creative Commons Attribution 4.0. Les pochettes sont des créations de Phémios ; les albums ne contiennent que les titres retenus pour cette sélection.",
+        "Cette démonstration propose une sélection de musique instrumentale sous licence Creative Commons Attribution 4.0. Les pochettes sont des créations de Phémios ; les albums ne contiennent que les pistes retenues pour cette sélection.",
       media: {},
       release_refs: demoMusic
         .filter((m) => m.author === author.id)
@@ -77,7 +77,7 @@ export function demoSnapshot(server: string) {
 }
 export function demoMedia(reference: string) {
   const row = demoMusic.find((m) => `track:web-demo-${m.id}` === reference);
-  if (!row) throw new Error("Titre absent de la démonstration.");
+  if (!row) throw new Error("Piste absente de la démonstration.");
   return `${import.meta.env.BASE_URL}web-demo/audio/${row.file}`;
 }
 export function demoArtwork(reference: string): string | undefined {

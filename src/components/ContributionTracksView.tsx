@@ -13,7 +13,7 @@ export function ContributionTracksView(props: {
       class="artist-contribution-tracks"
       onToggle={(event) => props.onOpen(event.currentTarget.open)}
     >
-      <summary>{t("Titres concernés")}</summary>
+      <summary>{t("Pistes concernées")}</summary>
       <Show when={props.loading}>
         <p role="status">{t("Chargement…")}</p>
       </Show>

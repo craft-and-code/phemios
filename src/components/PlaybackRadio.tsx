@@ -109,7 +109,7 @@ export function PlaybackRadio(props: Props) {
                   src={storeBadge}
                   width="138"
                   height="40"
-                  alt={t("Voir ce titre sur l’iTunes Store")}
+                  alt={t("Voir cette piste sur l’iTunes Store")}
                 />
               </a>
             )}

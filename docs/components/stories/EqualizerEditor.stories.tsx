@@ -524,7 +524,7 @@ export const AlbumTiming: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     const text = t(
-      "La correction s’ajoute au profil d’écoute en mode DSP, pour les prochains titres préparés. Les marges de protection restent prioritaires.",
+      "La correction s’ajoute au profil d’écoute en mode DSP, pour les prochaines pistes préparées. Les marges de protection restent prioritaires.",
     );
     expect(await c.findByText(text)).toBeVisible();
     expect(

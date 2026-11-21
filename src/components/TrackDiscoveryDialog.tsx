@@ -35,7 +35,7 @@ export function TrackDiscoveryLink(props: { reference: string; onOpen: () => voi
         props.onOpen();
       }}
     >
-      {t("Découvrir depuis ce titre")}
+      {t("Découvrir depuis cette piste")}
     </a>
   );
 }
@@ -148,7 +148,7 @@ export function TrackDiscoveryDialog(props: {
       if (disposed || !count) return;
       setAdded(new Set([...added(), ...references.slice(0, count)]));
       setFeedback(
-        t(count === 1 ? "{0} titre ajouté à la file" : "{0} titres ajoutés à la file", count),
+        t(count === 1 ? "{0} piste ajoutée à la file" : "{0} pistes ajoutées à la file", count),
       );
     } catch (failure) {
       if (!disposed) setError(failure instanceof Error ? failure.message : String(failure));
@@ -173,7 +173,7 @@ export function TrackDiscoveryDialog(props: {
         <header class="track-discovery-heading">
           <h2 id={id}>
             <Icon name="compass" />
-            {t("Découvrir depuis ce titre")}
+            {t("Découvrir depuis cette piste")}
           </h2>
           <button
             ref={(node) => {
@@ -195,7 +195,7 @@ export function TrackDiscoveryDialog(props: {
           </span>
         </div>
         <Show when={props.busy}>
-          <p role="status">{t("Recherche de titres…")}</p>
+          <p role="status">{t("Recherche de pistes…")}</p>
         </Show>
         <Feedback error persistent message={props.error || error()} />
         <Show when={props.error || error()}>
@@ -298,8 +298,8 @@ export function TrackDiscoveryDialog(props: {
                 {admitted().length
                   ? t(
                       admitted().length === 1
-                        ? "Ajouter {0} titre à la file"
-                        : "Ajouter {0} titres à la file",
+                        ? "Ajouter {0} piste à la file"
+                        : "Ajouter {0} pistes à la file",
                       admitted().length,
                     )
                   : t("Ajouter à la file")}

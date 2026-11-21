@@ -200,7 +200,7 @@ export function TrackResults(props: {
             <Feedback error persistent message={String(detailRead.error())} />
           </Show>
           <Show when={!detailRead.loading() && !detailRead.error() && !values().length}>
-            <p class="muted">{t("Aucune analyse conservée pour ce titre.")}</p>
+            <p class="muted">{t("Aucune analyse conservée pour cette piste.")}</p>
           </Show>
           <Show when={!detailRead.loading() && !detailRead.error() && !values().length}>
             {props.missingAnalysis?.()}

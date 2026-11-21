@@ -206,9 +206,9 @@ export const Workspace: Story = {
     const normalization = c.getByRole("combobox", { name: "Normalisation" });
     await userEvent.click(normalization);
     await userEvent.click(
-      within(canvasElement.ownerDocument.body).getByRole("option", { name: "Par titre" }),
+      within(canvasElement.ownerDocument.body).getByRole("option", { name: "Par piste" }),
     );
-    expect(normalization).toHaveTextContent("Par titre");
+    expect(normalization).toHaveTextContent("Par piste");
     await userEvent.click(c.getByRole("button", { name: "Réinitialiser" }));
     expect(bass).toHaveValue("0");
     expect(treble).toHaveValue("0");

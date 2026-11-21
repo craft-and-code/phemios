@@ -254,7 +254,7 @@ export function PlaybackQueue(props: {
                 player.state().device === "@hqplayer"
                   ? t("Le retrait de piste HQPlayer n’est pas pris en charge.")
                   : protectedOccurrence(row.index)
-                    ? t("Ce titre participe au fondu en cours. Réessayez à la fin du fondu.")
+                    ? t("Cette piste participe au fondu en cours. Réessayez à la fin du fondu.")
                     : undefined
               }
               onRemove={() => {

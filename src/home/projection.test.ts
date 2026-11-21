@@ -171,7 +171,7 @@ it("uses the engine's direct favourite total and rating mean in the personal das
     { label: "Favoris", value: "3" },
     { label: "Artistes favoris", value: "2" },
     { label: "Albums favoris", value: "0" },
-    { label: "Titres favoris", value: "1" },
+    { label: "Pistes favorites", value: "1" },
     { label: "Radios favorites", value: "4" },
     { label: "Collections favorites", value: "2" },
   ]);

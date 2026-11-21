@@ -19,7 +19,7 @@ export function PlaybackNormalizationSelect(props: {
         }}
         options={[
           { value: "off", label: t("Désactivée") },
-          { value: "track", label: t("Par titre") },
+          { value: "track", label: t("Par piste") },
           { value: "album", label: t("Par album") },
         ]}
       />

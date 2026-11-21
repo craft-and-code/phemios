@@ -150,7 +150,7 @@ export const Overview: Story = {
     ).toBeTruthy();
     expect(
       within(profileParts[1] as HTMLElement).getByText(
-        "Ajoutez des artistes, albums ou titres avec l’icône « À écouter plus tard » des pochettes.",
+        "Ajoutez des artistes, albums ou pistes avec l’icône « À écouter plus tard » des pochettes.",
       ),
     ).toBeVisible();
     expect(canvasElement.querySelectorAll(".home-weather-forecast > div")).toHaveLength(7);
@@ -535,7 +535,7 @@ export const ListeningDetails: Story = {
             id: "release:later",
             kind: "album",
             title: "À découvrir",
-            subtitle: "Deux titres restants",
+            subtitle: "Deux pistes restantes",
           },
         ],
       },

@@ -32,7 +32,7 @@ export function WidgetLimit(props: { id: HomeWidgetId; host: HomeDashboardProps 
               ? t("Nombre d’albums affichés")
               : held() === "artists"
                 ? t("Nombre d’artistes affichés")
-                : t("Nombre de titres affichés")
+                : t("Nombre de pistes affichées")
           }
           options={options().map((value) => ({
             value: String(value),

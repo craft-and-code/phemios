@@ -152,7 +152,7 @@ export function WebSettings() {
           </Show>
           <p class="hint">
             {t(
-              "Lecture Web initiale : fichiers compatibles avec le navigateur, jusqu’à 64 Mio par titre. Le fondu, la normalisation, les CD et les périphériques natifs restent disponibles dans l’application desktop.",
+              "Lecture Web initiale : fichiers compatibles avec le navigateur, jusqu’à 64 Mio par piste. Le fondu, la normalisation, les CD et les périphériques natifs restent disponibles dans l’application desktop.",
             )}
           </p>
         </section>

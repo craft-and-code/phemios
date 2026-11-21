@@ -524,14 +524,14 @@ export const Listening: Story = {
     expect(c.getByLabelText("Station relancée")).toHaveTextContent("1");
     const details = canvasElement.querySelector("details")!;
     expect(details.open).toBe(false);
-    await userEvent.click(c.getByText("Titres diffusés"));
+    await userEvent.click(c.getByText("Pistes diffusées"));
     expect(details.open).toBe(true);
     await userEvent.click(c.getByRole("button", { name: "Programme" }));
     await c.findByRole("heading", { name: "Passage" });
     const current = within(canvasElement.querySelector(".history-current")!);
     expect(current.getByText("Écoute en cours")).toBeVisible();
     expect(current.getByText("Exemple — Passage")).toBeVisible();
-    await c.findByRole("link", { name: "Voir ce titre sur l’iTunes Store" });
+    await c.findByRole("link", { name: "Voir cette piste sur l’iTunes Store" });
     await userEvent.click(c.getByRole("button", { name: "Sans pochette" }));
     await c.findByRole("heading", { name: "Sans pochette" });
     await waitFor(() =>
@@ -540,10 +540,10 @@ export const Listening: Story = {
           ?.naturalWidth,
       ).toBe(40),
     );
-    expect(c.queryByRole("link", { name: "Voir ce titre sur l’iTunes Store" })).toBeNull();
+    expect(c.queryByRole("link", { name: "Voir cette piste sur l’iTunes Store" })).toBeNull();
     await userEvent.click(c.getByRole("button", { name: "Programme" }));
     await c.findByRole("heading", { name: "Radio Exemple" });
-    expect(c.queryByRole("link", { name: "Voir ce titre sur l’iTunes Store" })).toBeNull();
+    expect(c.queryByRole("link", { name: "Voir cette piste sur l’iTunes Store" })).toBeNull();
     canvasElement.dataset.radioProgramme = "passed";
   },
 };

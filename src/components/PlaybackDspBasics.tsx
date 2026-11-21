@@ -37,7 +37,7 @@ export function PlaybackDspBasics(props: {
         />
         <p class="muted">
           {t(
-            "La normalisation rapproche le volume des titres ou des albums, sans modifier leurs fichiers.",
+            "La normalisation rapproche le volume des pistes ou des albums, sans modifier leurs fichiers.",
           )}
         </p>
       </div>

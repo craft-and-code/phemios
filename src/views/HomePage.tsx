@@ -274,7 +274,7 @@ export function HomePage(props: {
             exactEdition: item.reference.startsWith("release:"),
             subtitle: item.progress_limited
               ? t("Suivi partiel des portions écoutées.")
-              : t("{0}/{1} titres écoutés", item.completed_tracks, item.track_count),
+              : t("{0}/{1} pistes écoutées", item.completed_tracks, item.track_count),
           })),
         };
   });

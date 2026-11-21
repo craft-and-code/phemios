@@ -71,7 +71,9 @@ function creditNotice(status: CreditStatus | undefined, edition: boolean) {
   if (edition && status === "waiting") return t("Crédits de l’édition à récupérer.");
   switch (status) {
     case "waiting":
-      return t("Crédits pas encore récupérés. Utilisez « Récupérer les crédits » pour ce titre.");
+      return t(
+        "Crédits pas encore récupérés. Utilisez « Récupérer les crédits » pour cette piste.",
+      );
     case "unidentified":
       return t(
         "Il manque l’identifiant MusicBrainz de cet enregistrement pour récupérer ses crédits.",

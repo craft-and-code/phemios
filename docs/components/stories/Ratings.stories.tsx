@@ -85,11 +85,11 @@ export const EntityKinds: Story = {
     expect(c.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
       "Artistes",
       "Albums",
-      "Titres",
+      "Pistes",
     ]);
     await expect(c.getAllByText("Album", { exact: true })).toHaveLength(2);
     expect(c.queryByText("Note de l’artiste")).not.toBeInTheDocument();
-    expect(c.getByText("Titre", { exact: true })).toBeInTheDocument();
+    expect(c.getByText("Piste", { exact: true })).toBeInTheDocument();
     expect(c.getByText("Artiste", { exact: true })).toBeInTheDocument();
     for (const star of canvasElement.querySelectorAll(".rated-rating-bound .stars .selected svg")) {
       expect(getComputedStyle(star).stroke).toBe("none");
@@ -119,8 +119,8 @@ export const EntityKinds: Story = {
       await userEvent.click(c.getByRole("combobox", { name: "Type d’élément noté" }));
       await userEvent.click(within(document.body).getByRole("option", { name }));
     };
-    await select("Titres");
-    await waitFor(() => expect(c.getByText("Titre", { exact: true })).toBeInTheDocument());
+    await select("Pistes");
+    await waitFor(() => expect(c.getByText("Piste", { exact: true })).toBeInTheDocument());
     expect(c.getByRole("img", { name: "Note : 5 sur 5" })).toBeInTheDocument();
     expect(canvasElement.querySelector(".album-title-link")).toHaveAttribute(
       "href",
@@ -137,10 +137,10 @@ export const EntityKinds: Story = {
     expect(c.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
       "Artistes",
       "Albums",
-      "Titres",
+      "Pistes",
     ]);
     expect(c.getAllByText("Album", { exact: true })).toHaveLength(2);
-    expect(c.getByText("Titre", { exact: true })).toBeInTheDocument();
+    expect(c.getByText("Piste", { exact: true })).toBeInTheDocument();
     canvasElement.dataset.ratingsChecked = "passed";
   },
 };

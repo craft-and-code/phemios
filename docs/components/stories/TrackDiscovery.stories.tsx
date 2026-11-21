@@ -75,16 +75,16 @@ export const FiltersAndQueue: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const opener = canvas.getByRole("link", { name: "Découvrir depuis ce titre" });
+    const opener = canvas.getByRole("link", { name: "Découvrir depuis cette piste" });
     expect(opener.querySelector("svg")).toBeNull();
     expect(opener).toHaveAttribute("href", "#/track/track%3Aseed?discover=1");
     opener.focus();
     await userEvent.keyboard("{Enter}");
     const dialog = await within(document.body).findByRole("dialog", {
-      name: "Découvrir depuis ce titre",
+      name: "Découvrir depuis cette piste",
     });
     const view = within(dialog);
-    await userEvent.click(view.getByRole("button", { name: "Ajouter 2 titres à la file" }));
+    await userEvent.click(view.getByRole("button", { name: "Ajouter 2 pistes à la file" }));
     await userEvent.click(await view.findByRole("button", { name: "Actualiser les suggestions" }));
     expect(view.getByRole("checkbox", { name: "Sélectionner Signal de nuit" })).not.toBeChecked();
     expect(
@@ -93,7 +93,7 @@ export const FiltersAndQueue: Story = {
     await userEvent.click(view.getByRole("button", { name: "Tempo proche" }));
     expect(view.queryByText("À l’horizon (en concert)")).toBeNull();
     await userEvent.click(view.getByRole("checkbox", { name: "Sélectionner Signal de nuit" }));
-    await userEvent.click(view.getByRole("button", { name: "Ajouter 1 titre à la file" }));
+    await userEvent.click(view.getByRole("button", { name: "Ajouter 1 piste à la file" }));
     expect(canvasElement.querySelector("output")).toHaveTextContent("track:night");
     expect(view.getByRole("checkbox", { name: "Sélectionner Signal de nuit" })).toBeDisabled();
     expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth + 1);

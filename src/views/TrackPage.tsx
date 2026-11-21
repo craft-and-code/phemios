@@ -95,10 +95,10 @@ export function TrackPage(props: {
   return (
     <article class="page track-page">
       <Show when={!library.sessionFor(props.reference)}>
-        <p class="notice">{t("Connectez Aède pour consulter ce titre.")}</p>
+        <p class="notice">{t("Connectez Aède pour consulter cette piste.")}</p>
       </Show>
       <Show when={detailRead.loading() && !detail()}>
-        <PageLoader label={t("Chargement du titre…")} />
+        <PageLoader label={t("Chargement de la piste…")} />
       </Show>
       <Show when={detailRead.error()}>
         <Feedback error persistent message={String(detailRead.error())} />
@@ -120,7 +120,7 @@ export function TrackPage(props: {
                         bookmark={false}
                         reference={a().reference}
                         title={a().title}
-                        label={t("Lire l’album à partir de ce titre")}
+                        label={t("Lire l’album à partir de cette piste")}
                         disabled={
                           siblingRead.loading() ||
                           !!siblingRead.error() ||
@@ -229,7 +229,7 @@ export function TrackPage(props: {
                 append="badge"
                 reference={props.reference}
                 title={row().title}
-                label={t("Lire uniquement ce titre")}
+                label={t("Lire uniquement cette piste")}
               />
             </TrackHero>
             <AnnotationPanel reference={props.reference} kind="track" />

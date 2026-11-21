@@ -49,7 +49,7 @@ export function AnalysisDownload(props: {
       <DownloadButton
         identity={scope()}
         disabled={!scope().session || !props.available}
-        label={t("Télécharger le JSON {0}", props.album ? t("de l’album") : t("du titre"))}
+        label={t("Télécharger le JSON {0}", props.album ? t("de l’album") : t("de la piste"))}
         onClick={download}
       />
       <Feedback message={message()} error={failed()} onClose={() => setMessage("")} />

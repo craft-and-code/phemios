@@ -68,7 +68,7 @@ impl Player {
         }
         if occurrence != state.index && state.protected.contains(&occurrence) {
             return Err(
-                "Ce titre participe à la transition en cours. Réessayez après la transition."
+                "Cette piste participe à la transition en cours. Réessayez après la transition."
                     .into(),
             );
         }

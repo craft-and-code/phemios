@@ -87,7 +87,7 @@ export function ListenLaterWidget(props: { host: HomeDashboardProps }) {
             fallback={
               <p>
                 {t(
-                  "Ajoutez des artistes, albums ou titres avec l’icône « À écouter plus tard » des pochettes.",
+                  "Ajoutez des artistes, albums ou pistes avec l’icône « À écouter plus tard » des pochettes.",
                 )}
               </p>
             }

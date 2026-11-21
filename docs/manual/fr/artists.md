@@ -47,7 +47,7 @@ Les décisions concernent le catalogue commun et ne changent jamais les fichiers
 
 Les albums manquants sont des suggestions de discographie, pas des fichiers que vous pouvez lire. Leur affichage est configurable ; la croix masque une suggestion, que vous pourrez retrouver dans les suggestions masquées. [Aède](https://craft-and-code.github.io/aede/docs/fr/index.html) documente les fournisseurs, la provenance et l’identification.
 
-Dans **Participations**, ouvrez **Titres concernés** sous un album pour afficher les pistes où cet artiste possède un crédit explicite. Chaque titre ouvre sa fiche ; la lecture de l’album reste inchangée. Sans crédit par piste, aucune participation n’est inventée. Cette fonction nécessite le moteur et le client à jour.
+Dans **Participations**, ouvrez **Pistes concernées** sous un album pour afficher les pistes où cet artiste possède un crédit explicite. Chaque piste ouvre sa fiche ; la lecture de l’album reste inchangée. Sans crédit par piste, aucune participation n’est inventée. Cette fonction nécessite le moteur et le client à jour.
 
 La section **Concerts** regroupe les éditions de l’artiste classées Live par Aède, d’après les tags de type de publication ou les métadonnées fiables déjà conservées. Elle concerne les enregistrements en public, pas les dates d’évènements. Un hommage à un groupe ne crée pas un crédit de participation pour ce groupe.
 

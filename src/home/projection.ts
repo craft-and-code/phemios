@@ -62,13 +62,13 @@ export function homeDataFromStatistics(stats: HomeStatistics): HomeDashboardData
   const summaryLabels = [
     "Artistes favoris",
     "Albums favoris",
-    "Titres favoris",
+    "Pistes favorites",
     "Évaluations directes",
     "Notes personnelles",
     "Étiquettes personnelles distinctes",
     "Listes de lecture",
     "Collections",
-    "Titres écoutés",
+    "Pistes écoutées",
     "Albums écoutés",
     "Artistes écoutés",
     "Albums écoutés en entier",
@@ -217,7 +217,7 @@ export function homeSummaryWithAccountFavourites(
 ): HomeDashboardData["personalSummary"] {
   if (summary.status !== "ready" || !summary.value) return summary;
   const rows = [...summary.value];
-  const tracks = rows.findIndex((row) => row.label === t("Titres favoris"));
+  const tracks = rows.findIndex((row) => row.label === t("Pistes favorites"));
   rows.splice(
     tracks < 0 ? rows.length : tracks + 1,
     0,

@@ -6,7 +6,7 @@ import { Icon } from "./Icon";
 const commands: readonly { name: NoteCommand; label: string; icon: string }[] = [
   { name: "bold", label: t("Gras"), icon: "bold" },
   { name: "italic", label: t("Italique"), icon: "italic" },
-  { name: "heading", label: t("Titre"), icon: "heading" },
+  { name: "heading", label: t("Titre de section"), icon: "heading" },
   { name: "paragraph", label: t("Paragraphe"), icon: "paragraph" },
   { name: "bullet", label: t("Liste à puces"), icon: "list" },
   { name: "ordered", label: t("Liste numérotée"), icon: "ordered" },

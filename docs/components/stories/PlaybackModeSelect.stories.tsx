@@ -110,7 +110,7 @@ export const DspNormalization: Story = {
     await userEvent.click(mode);
     await userEvent.click(within(document.body).getByRole("option", { name: t("DSP") }));
     const normalization = c.getByRole("combobox", { name: t("Normalisation") });
-    expect(normalization).toHaveTextContent(t("Par titre"));
+    expect(normalization).toHaveTextContent(t("Par piste"));
     await userEvent.click(normalization);
     await userEvent.click(within(document.body).getByRole("option", { name: t("Par album") }));
     expect(normalization).toHaveTextContent(t("Par album"));

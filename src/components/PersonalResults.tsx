@@ -73,15 +73,15 @@ export function PersonalResults(props: PersonalResultsProps) {
     {
       kind: "tracks" as const,
       get title() {
-        return t("Titres");
+        return t("Pistes");
       },
       get items() {
         return props.tracks;
       },
       get empty() {
         return favourite()
-          ? t("Aucun titre favori dans cette sélection.")
-          : t("Aucun titre noté dans cette sélection.");
+          ? t("Aucune piste favorite dans cette sélection.")
+          : t("Aucune piste notée dans cette sélection.");
       },
     },
   ];

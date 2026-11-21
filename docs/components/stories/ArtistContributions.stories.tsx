@@ -201,7 +201,7 @@ export const CreditedTracks: Story = {
     const before = cards.map(
       (card) => card.querySelector(".album-cover")!.getBoundingClientRect().top,
     );
-    await userEvent.click(within(cards[0]!).getByText("Titres concernés"));
+    await userEvent.click(within(cards[0]!).getByText("Pistes concernées"));
     const track = within(cards[0]!).getByRole("link", { name: "Evening theme" });
     expect(track).toBeVisible();
     expect(track).toHaveAttribute("href", "#/track/track%3Aguest-two");
@@ -212,7 +212,7 @@ export const CreditedTracks: Story = {
       else expect(top).toBeGreaterThanOrEqual(before[i]!);
       expect(cards[i]!.scrollWidth).toBeLessThanOrEqual(cards[i]!.clientWidth + 1);
     }
-    await userEvent.click(within(cards[1]!).getByText("Titres concernés"));
+    await userEvent.click(within(cards[1]!).getByText("Pistes concernées"));
     expect(within(cards[1]!).getByText("Aucun crédit par piste renseigné.")).toBeVisible();
     canvasElement.dataset.creditedTracksChecked = "passed";
   },
