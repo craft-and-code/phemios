@@ -54,7 +54,7 @@ export const homeData: HomeDashboardData = {
       { label: "Radios favorites", value: "4" },
       { label: "Collections favorites", value: "2" },
       { label: "Collections", value: "6" },
-      { label: "Listes de lecture", value: "9" },
+      { label: "Listes de lecture M3U", value: "9" },
       { label: "Pistes écoutées", value: "148" },
     ],
   },

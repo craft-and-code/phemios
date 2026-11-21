@@ -66,7 +66,7 @@ export function homeDataFromStatistics(stats: HomeStatistics): HomeDashboardData
     "Évaluations directes",
     "Notes personnelles",
     "Étiquettes personnelles distinctes",
-    "Listes de lecture",
+    "Listes de lecture M3U",
     "Collections",
     "Pistes écoutées",
     "Albums écoutés",
@@ -207,23 +207,44 @@ export function homeDataFromStatistics(stats: HomeStatistics): HomeDashboardData
   };
 }
 
-/** Attach the independent account preference without recreating the ranking rows or other tiles. */
+/** Match the All selection: annotated music/labels plus collections, with radios kept separate. */
 export function homeSummaryWithAccountFavourites(
   summary: HomeDashboardData["personalSummary"],
-  count: number | undefined,
-  pending = false,
-  collectionCount?: number,
-  collectionsPending = false,
+  counts: {
+    annotatedCount: number | undefined;
+    radioCount?: number | undefined;
+    radioPending?: boolean;
+    collectionCount?: number | undefined;
+    collectionsPending?: boolean;
+  },
 ): HomeDashboardData["personalSummary"] {
   if (summary.status !== "ready" || !summary.value) return summary;
-  const rows = [...summary.value];
+  const { annotatedCount, radioCount, radioPending, collectionCount, collectionsPending } = counts;
+  const total =
+    annotatedCount !== undefined && collectionCount !== undefined
+      ? annotatedCount + collectionCount
+      : undefined;
+  const rows = summary.value.map((row) =>
+    row.label === t("Favoris")
+      ? {
+          ...row,
+          value:
+            total !== undefined && Number.isSafeInteger(total)
+              ? numberLabel(total)
+              : collectionsPending
+                ? "—"
+                : t("Indisponible"),
+        }
+      : row,
+  );
   const tracks = rows.findIndex((row) => row.label === t("Pistes favorites"));
   rows.splice(
     tracks < 0 ? rows.length : tracks + 1,
     0,
     {
       label: t("Radios favorites"),
-      value: count !== undefined ? numberLabel(count) : pending ? "—" : t("Indisponible"),
+      value:
+        radioCount !== undefined ? numberLabel(radioCount) : radioPending ? "—" : t("Indisponible"),
     },
     {
       label: t("Collections favorites"),

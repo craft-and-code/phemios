@@ -231,13 +231,13 @@ export function HomePage(props: {
         );
   });
   const personalSummary = createMemo(() =>
-    homeSummaryWithAccountFavourites(
-      statisticsData().personalSummary,
-      radioFavourites.current(),
-      radioFavourites.pending(),
-      collectionFavourites.current(),
-      collectionFavourites.pending(),
-    ),
+    homeSummaryWithAccountFavourites(statisticsData().personalSummary, {
+      annotatedCount: statistics.current()?.personal_summary.favourites,
+      radioCount: radioFavourites.current(),
+      radioPending: radioFavourites.pending(),
+      collectionCount: collectionFavourites.current(),
+      collectionsPending: collectionFavourites.pending(),
+    }),
   );
   const listenLater = library.listenLater;
   const listenLaterData = createMemo<

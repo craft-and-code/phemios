@@ -25,6 +25,7 @@ it("projects shared counters without deriving durations, rankings, album complet
   expect(data.completedAlbums.value?.items?.[0]?.subtitle).toContain("inconnue");
   expect(data.listeningTime.incomplete).toContain("création");
   expect(data.weather.status).toBe("unavailable");
+  expect(data.personalSummary.value).toContainEqual({ label: "Listes de lecture M3U", value: "1" });
 });
 it("keeps zero known minima unavailable and distinguishes partial and unknown days", () => {
   const raw = homeStatisticsFixture();
@@ -153,7 +154,7 @@ it("keeps yesterday's unknown or partial duration explicit and projects a separa
   expect(data.listeningTime.value?.secondary?.detail).toContain("Minimum");
 });
 
-it("uses the engine's direct favourite total and rating mean in the personal dashboard", () => {
+it("combines the engine's direct favourite total with collections and retains the rating mean in the personal dashboard", () => {
   const raw = {
     ...homeStatisticsFixture(),
     personal_summary: {
@@ -166,33 +167,50 @@ it("uses the engine's direct favourite total and rating mean in the personal das
   };
   const statistics = parseHomeStatistics(raw, "server");
   const base = homeDataFromStatistics(statistics).personalSummary;
-  const summary = homeSummaryWithAccountFavourites(base, 4, false, 2);
+  const summary = homeSummaryWithAccountFavourites(base, {
+    annotatedCount: 3,
+    radioCount: 4,
+    collectionCount: 2,
+  });
   expect(summary.value?.slice(0, 6)).toEqual([
-    { label: "Favoris", value: "3" },
+    { label: "Favoris", value: "5" },
     { label: "Artistes favoris", value: "2" },
     { label: "Albums favoris", value: "0" },
     { label: "Pistes favorites", value: "1" },
     { label: "Radios favorites", value: "4" },
     { label: "Collections favorites", value: "2" },
   ]);
-  expect(homeSummaryWithAccountFavourites(base, 0, false, 0).value).toContainEqual({
+  expect(
+    homeSummaryWithAccountFavourites(base, { annotatedCount: 3, radioCount: 0, collectionCount: 0 })
+      .value,
+  ).toContainEqual({
     label: "Collections favorites",
     value: "0",
   });
-  expect(homeSummaryWithAccountFavourites(base, 0, false, undefined, true).value).toContainEqual({
+  expect(
+    homeSummaryWithAccountFavourites(base, {
+      annotatedCount: 3,
+      radioCount: 0,
+      collectionsPending: true,
+    }).value,
+  ).toContainEqual({
     label: "Collections favorites",
     value: "—",
   });
   expect(summary.value?.[1]).toBe(base.value?.[1]);
-  expect(homeSummaryWithAccountFavourites(base, 0).value).toContainEqual({
+  expect(
+    homeSummaryWithAccountFavourites(base, { annotatedCount: 3, radioCount: 0 }).value,
+  ).toContainEqual({
     label: "Radios favorites",
     value: "0",
   });
-  expect(homeSummaryWithAccountFavourites(base, undefined, true).value).toContainEqual({
+  expect(
+    homeSummaryWithAccountFavourites(base, { annotatedCount: 3, radioPending: true }).value,
+  ).toContainEqual({
     label: "Radios favorites",
     value: "—",
   });
-  expect(homeSummaryWithAccountFavourites(base, undefined).value).toContainEqual({
+  expect(homeSummaryWithAccountFavourites(base, { annotatedCount: 3 }).value).toContainEqual({
     label: "Radios favorites",
     value: "Indisponible",
   });
@@ -213,4 +231,78 @@ it("places the direct rating mean immediately after the explicitly labelled dire
   expect(at).toBeGreaterThanOrEqual(0);
   expect(rows[at]?.value).toBe(String(raw.personal_summary.rated_items));
   expect(rows[at + 1]).toEqual({ label: "Note moyenne :", value: "3,5 / 5" });
+});
+
+it("includes favourite collections in All's total without including favourite radios", () => {
+  const raw = homeStatisticsFixture();
+  const base = homeDataFromStatistics(
+    parseHomeStatistics(
+      {
+        ...raw,
+        personal_summary: { ...raw.personal_summary, favourites: 8 },
+      },
+      "server",
+    ),
+  ).personalSummary;
+  expect(
+    homeSummaryWithAccountFavourites(base, { annotatedCount: 8, radioCount: 3, collectionCount: 1 })
+      .value,
+  ).toContainEqual({
+    label: "Favoris",
+    value: "9",
+  });
+});
+
+it("does not show a partial favourite total while the collection count is unknown", () => {
+  const raw = homeStatisticsFixture();
+  const base = homeDataFromStatistics(
+    parseHomeStatistics(
+      {
+        ...raw,
+        personal_summary: { ...raw.personal_summary, favourites: 8 },
+      },
+      "server",
+    ),
+  ).personalSummary;
+  for (const pending of [true, false]) {
+    expect(
+      homeSummaryWithAccountFavourites(base, {
+        annotatedCount: 8,
+        collectionsPending: pending,
+      }).value,
+    ).toContainEqual({ label: "Favoris", value: pending ? "—" : "Indisponible" });
+  }
+  expect(
+    homeSummaryWithAccountFavourites(base, {
+      annotatedCount: 0,
+      collectionCount: 0,
+      radioCount: 5,
+    }).value,
+  ).toContainEqual({ label: "Favoris", value: "0" });
+});
+
+it("formats the numeric total after adding collections and keeps legacy totals unavailable", () => {
+  changeLanguage("en");
+  const raw = homeStatisticsFixture();
+  const stats = parseHomeStatistics(
+    {
+      ...raw,
+      personal_summary: { ...raw.personal_summary, favourites: 1234 },
+    },
+    "server",
+  );
+  const base = homeDataFromStatistics(stats).personalSummary;
+  expect(
+    homeSummaryWithAccountFavourites(base, {
+      annotatedCount: 1234,
+      collectionCount: 1,
+    }).value?.[0]?.value,
+  ).toBe(new Intl.NumberFormat("en").format(1235));
+  const legacy = homeDataFromStatistics(parseHomeStatistics(raw, "server")).personalSummary;
+  expect(
+    homeSummaryWithAccountFavourites(legacy, {
+      annotatedCount: undefined,
+      collectionCount: 1,
+    }).value,
+  ).toHaveLength(legacy.value!.length + 2);
 });

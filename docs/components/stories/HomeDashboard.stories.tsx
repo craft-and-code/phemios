@@ -1,3 +1,9 @@
+import {
+  homeDataFromStatistics,
+  homeSummaryWithAccountFavourites,
+  parseHomeStatistics,
+} from "../../../src/home/projection";
+import { homeStatisticsFixture } from "../../../src/home/projection-test-fixtures";
 import globalCss from "../../../src/styles.css?inline";
 import { Suspense, createMemo, createSignal } from "solid-js";
 import { createJSXDecorator, type Meta, type StoryObj } from "storybook-solidjs-vite";
@@ -1490,5 +1496,49 @@ export const PublicHolidays: Story = {
     await userEvent.click(controls.getByRole("button", { name: "Choisir la France" }));
     await waitFor(() => expect(holiday("2026-11-11")).toHaveAttribute("title", "Armistice 1918"));
     canvasElement.dataset.holidayChecked = "passed";
+  },
+};
+
+export const FavouriteTotals: Story = {
+  render: (args) => {
+    const raw = homeStatisticsFixture();
+    const stats = parseHomeStatistics(
+      {
+        ...raw,
+        personal_summary: { ...raw.personal_summary, favourites: 8 },
+      },
+      "server",
+    );
+    const data = homeDataFromStatistics(stats);
+    return (
+      <HomeDashboardView
+        {...args}
+        layout={homeLayout.map((widget) => ({
+          ...widget,
+          visible: widget.id === "personalSummary",
+        }))}
+        data={{
+          ...data,
+          personalSummary: homeSummaryWithAccountFavourites(data.personalSummary, {
+            annotatedCount: 8,
+            radioCount: 3,
+            collectionCount: 1,
+          }),
+        }}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getByText(/^Favoris$/).parentElement).toHaveTextContent("9");
+    const radio = canvas.getByText(/^Radios favorites$/).parentElement!;
+    const collections = canvas.getByText(/^Collections favorites$/).parentElement!;
+    expect(radio).toHaveTextContent("3");
+    expect(collections).toHaveTextContent("1");
+    expect(radio.nextElementSibling).toBe(collections);
+    const before = radio.getBoundingClientRect(),
+      after = collections.getBoundingClientRect();
+    expect(after.top >= before.bottom || after.left >= before.right).toBe(true);
+    canvasElement.dataset.homeFavouriteTotalChecked = "passed";
   },
 };
