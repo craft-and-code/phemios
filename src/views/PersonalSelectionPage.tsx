@@ -35,13 +35,11 @@ import { Icon } from "../components/Icon";
 import { SourceBadge } from "../components/SourceBadge";
 import { CoverPlay } from "../components/CoverPlay";
 import { Pagination } from "../components/Pagination";
-import { CoverFlow } from "../components/CoverFlow";
 import { LabelLogo } from "../components/LabelLogo";
 import { LabelLogoCredit } from "../components/LabelLogoCredit";
 import { PersonalArtwork } from "../components/PersonalArtwork";
 import { createVisibleCardReads } from "../library/visible-card-reads";
 import type { Album } from "../library/types";
-import { createCoverPosition } from "../visualizer/cover-position";
 import { createCardLayoutRetention } from "../navigation/catalog-presentation";
 /** Route adapters keep their own controls while catalogue, reads and rendering stay shared. */
 export function PersonalSelectionPage(props: {
@@ -57,8 +55,7 @@ export function PersonalSelectionPage(props: {
     [reverse, setReverse] = controls.control(rated ? "ratedReverse" : "favouritesReverse"),
     [compact, setCompact] = controls.control(rated ? "ratedCompact" : "favouritesCompact"),
     [minimum, setMinimum] = controls.control("ratedMinimum"),
-    [maximum, setMaximum] = controls.control("ratedMaximum"),
-    [flow, setFlow] = controls.control("favouritesFlow");
+    [maximum, setMaximum] = controls.control("ratedMaximum");
   const preferences = createToolPreferences();
   const coverSection = rated ? "rated" : "favourites";
   const coverSize = createMemo(() => preferences.coverSize(coverSection));
@@ -108,11 +105,8 @@ export function PersonalSelectionPage(props: {
         scope.owner,
       ),
   );
-  const position = createCoverPosition();
   let page: HTMLElement | undefined;
   const changeLayout = createCardLayoutRetention(() => page, ".album-card, .collection-card");
-  const flowAvailable = () => !rated && kind() === "albums";
-  const flowing = () => flowAvailable() && flow() && !compact() && selection.albums().length > 0;
   const albumIndex = createMemo(
     () =>
       new Map(
@@ -284,13 +278,7 @@ export function PersonalSelectionPage(props: {
           mode={props.mode}
           kind={kind()}
           onKind={setKind}
-          sizing={
-            <LibraryCoverSize
-              preferences={preferences}
-              section={coverSection}
-              disabled={flowing()}
-            />
-          }
+          sizing={<LibraryCoverSize preferences={preferences} section={coverSection} />}
           count={
             missingCount() ||
             (selection.includesTracks() && (selection.tracks.pending() || selection.tracks.error()))
@@ -316,48 +304,43 @@ export function PersonalSelectionPage(props: {
             reverseLabel={t("Inverser le tri")}
             reverse={reverse()}
             compact={compact()}
-            coverFlow={flowing()}
             onReverse={() => setReverse(!reverse())}
-            onCompact={() =>
-              changeLayout(
-                () =>
-                  batch(() => {
-                    if (!rated) setFlow(false);
-                    setCompact(!compact());
-                  }),
-                flowing() ? position.current() : undefined,
-              )
-            }
-            onCoverFlow={
-              flowAvailable()
-                ? () =>
-                    changeLayout(
-                      () =>
-                        batch(() => {
-                          setCompact(false);
-                          setFlow(!flow());
-                        }),
-                      flowing() ? position.current() : undefined,
-                      flowing() ? undefined : (reference) => position.select(reference, reverse()),
-                    )
-                : undefined
-            }
+            onCompact={() => changeLayout(() => setCompact(!compact()))}
           >
-            <Show when={kind() === "albums" || kind() === "tracks"}>
-              <SelectionCollection
-                disabled={!selection.count()}
-                expression={
-                  kind() === "tracks"
-                    ? selection.expression()
-                    : personalCollectionExpression(
-                        rated ? "rated" : "favourites",
-                        props.query,
-                        minimum(),
-                        maximum(),
-                      )
-                }
-              />
-            </Show>
+            <SelectionCollection
+              choices={
+                kind() !== "albums" && kind() !== "tracks"
+                  ? [
+                      {
+                        id: "albums",
+                        label: t("Albums"),
+                        expression: personalCollectionExpression(
+                          rated ? "rated" : "favourites",
+                          props.query,
+                          minimum(),
+                          maximum(),
+                        ),
+                      },
+                      { id: "tracks", label: t("Pistes"), expression: selection.expression() },
+                    ]
+                  : []
+              }
+              preferredChoice={
+                kind() === "all" && !selection.albumItems().length && selection.tracks.total() > 0
+                  ? "tracks"
+                  : "albums"
+              }
+              expression={
+                kind() === "tracks"
+                  ? selection.expression()
+                  : personalCollectionExpression(
+                      rated ? "rated" : "favourites",
+                      props.query,
+                      minimum(),
+                      maximum(),
+                    )
+              }
+            />
           </CatalogActions>
         </PersonalFilters>
       </StickyHeader>
@@ -381,89 +364,65 @@ export function PersonalSelectionPage(props: {
         <Show when={trackSort.current() === false}>
           <p class="notice">{t("Mettez à jour Aède pour appliquer ce tri aux pistes.")}</p>
         </Show>
-        <Show
-          when={flowing()}
-          fallback={
-            <PersonalResults
-              mode={props.mode}
-              kind={kind()}
-              grouped={grouped()}
-              sort={order()}
-              reverse={reverse()}
-              albums={selection.albumItems()}
-              artists={selection.artists()}
-              labels={selection.labels()}
-              details={(item) =>
-                item.kind === "label" ? (
-                  <LabelLogoCredit reference={item.reference} available={item.logo} />
-                ) : undefined
-              }
-              tracks={selection.trackItems()}
-              catalogueActivity={catalogueActivity}
-              cataloguePending={cataloguePending()}
-              collections={
-                favouriteRows().length ||
-                favouriteError() ||
-                (kind() === "collections" && !favouriteRead.pending())
-                  ? collectionCards
-                  : undefined
-              }
-              tracksPending={selection.tracks.pending()}
-              tracksError={selection.tracks.error()}
-              onRetry={() => void selection.tracks.refresh()}
-              artwork={artwork}
-              source={(item) => <SourceBadge reference={item.reference} />}
-              actions={(item) => (
-                <>
-                  <CoverPlay reference={item.reference} title={item.title} />
-                  <PersonalCoverAnnotation
-                    mode={props.mode}
-                    reference={item.reference}
-                    title={item.title}
-                    rating={item.rating}
-                  />
-                </>
-              )}
-            >
-              <Show
-                when={continuousTracks() && selection.tracks.more() && !selection.tracks.error()}
-              >
-                <CatalogueTail
-                  busy={selection.tracks.pending()}
-                  onMore={selection.tracks.append}
-                  onRetry={selection.tracks.refresh}
-                />
-              </Show>
-              <Show when={!continuousTracks() && selection.tracks.total() > 50}>
-                <Pagination
-                  offset={selection.tracks.offset()}
-                  size={50}
-                  total={selection.tracks.total()}
-                  count={selection.tracks.items().length}
-                  busy={selection.tracks.pending()}
-                  onOffset={selection.tracks.setOffset}
-                />
-              </Show>
-            </PersonalResults>
+        <PersonalResults
+          mode={props.mode}
+          kind={kind()}
+          grouped={grouped()}
+          sort={order()}
+          reverse={reverse()}
+          albums={selection.albumItems()}
+          artists={selection.artists()}
+          labels={selection.labels()}
+          details={(item) =>
+            item.kind === "label" ? (
+              <LabelLogoCredit reference={item.reference} available={item.logo} />
+            ) : undefined
           }
+          tracks={selection.trackItems()}
+          catalogueActivity={catalogueActivity}
+          cataloguePending={cataloguePending()}
+          collections={
+            favouriteRows().length ||
+            favouriteError() ||
+            (kind() === "collections" && !favouriteRead.pending())
+              ? collectionCards
+              : undefined
+          }
+          tracksPending={selection.tracks.pending()}
+          tracksError={selection.tracks.error()}
+          onRetry={() => void selection.tracks.refresh()}
+          artwork={artwork}
+          source={(item) => <SourceBadge reference={item.reference} />}
+          actions={(item) => (
+            <>
+              <CoverPlay reference={item.reference} title={item.title} />
+              <PersonalCoverAnnotation
+                mode={props.mode}
+                reference={item.reference}
+                title={item.title}
+                rating={item.rating}
+              />
+            </>
+          )}
         >
-          <div class="personal-albums personal-flow">
-            <CoverFlow
-              albums={selection.albums()}
-              position={position}
-              reverse={reverse()}
-              albumArtwork={albumArtwork}
-              scrubByAlbum={order() === "added"}
-              albumActions={(album) => (
-                <PersonalCoverAnnotation
-                  mode="favourites"
-                  reference={album.reference}
-                  title={album.title}
-                />
-              )}
+          <Show when={continuousTracks() && selection.tracks.more() && !selection.tracks.error()}>
+            <CatalogueTail
+              busy={selection.tracks.pending()}
+              onMore={selection.tracks.append}
+              onRetry={selection.tracks.refresh}
             />
-          </div>
-        </Show>
+          </Show>
+          <Show when={!continuousTracks() && selection.tracks.total() > 50}>
+            <Pagination
+              offset={selection.tracks.offset()}
+              size={50}
+              total={selection.tracks.total()}
+              count={selection.tracks.items().length}
+              busy={selection.tracks.pending()}
+              onOffset={selection.tracks.setOffset}
+            />
+          </Show>
+        </PersonalResults>
       </Show>
       <Feedback message={feedback()?.error ? "" : (feedback()?.message ?? "")} />
     </section>

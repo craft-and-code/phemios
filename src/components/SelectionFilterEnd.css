@@ -1,7 +1,8 @@
 .selection-filter-end {
+  --result-actions-gap: 12px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--result-actions-gap);
   margin-inline-start: auto;
 }
 .selection-filter-end .selection-result-count {
@@ -21,7 +22,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     justify-items: end;
-    gap: 8px;
+    gap: var(--result-actions-gap);
   }
   .selection-filter-end .selection-result-count {
     min-block-size: 1.5em;
@@ -31,7 +32,7 @@
 .selection-filter-end:has(.personal-sort-select) {
   --personal-sort-width: 10.5rem;
   --personal-count-width: 15ch;
-  column-gap: var(--compact-control-gap);
+  column-gap: var(--result-actions-gap);
 }
 .selection-filter-end:has(.personal-sort-select) .selection-result-count {
   min-inline-size: var(--personal-count-width);
@@ -50,12 +51,13 @@
   inline-size: max-content;
   max-inline-size: 100%;
 }
-/* Keep the Notes wrapping point stable without putting the reserve between the count and sort. */
+/* Reserve common totals without pushing the Notes actions below criteria at the default width. */
 .personal-filter-row:has(.rated-rating-bound) > .selection-filter-end:has(.personal-sort-select) {
+  --personal-count-width: 14ch;
   min-inline-size: min(
     100%,
     calc(
-      var(--personal-count-width) + var(--compact-control-gap) + var(--personal-sort-width) + 3 *
+      var(--personal-count-width) + var(--result-actions-gap) + var(--personal-sort-width) + 3 *
         (36px + var(--control-gap))
     )
   );

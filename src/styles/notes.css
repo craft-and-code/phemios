@@ -301,7 +301,7 @@
 }
 
 /* Cover controls stay in the scrolling content's layer, below its sticky toolbar. */
-.personal-selection-page > :is(.rated-section, .personal-flow) {
+.personal-selection-page > .rated-section {
   isolation: isolate;
 }
 .personal-selection-page .album-cover > .cover-listen-later {

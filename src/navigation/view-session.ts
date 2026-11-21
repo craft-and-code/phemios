@@ -26,7 +26,6 @@ export interface ViewControls {
   favouritesReverse: boolean;
   favouritesSort: PersonalSortMode;
   favouritesCompact: boolean;
-  favouritesFlow: boolean;
   collectionsReverse: boolean;
   collectionsKind: import("../library/collection-kind-filter").CollectionKindFilter;
   collectionsCompact: boolean;
@@ -78,7 +77,6 @@ export function createViewSession() {
     favouritesReverse: false,
     favouritesSort: "added",
     favouritesCompact: false,
-    favouritesFlow: false,
     collectionsReverse: false,
     collectionsKind: "all",
     collectionsCompact: false,

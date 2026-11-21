@@ -1,6 +1,9 @@
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import { CoverSize } from "../../../src/components/CoverSize";
+import { StickyHeader } from "../../../src/components/StickyHeader";
+import { PersonalSortSelect } from "../../../src/components/PersonalSortSelect";
 import { PersonalFilters } from "../../../src/components/PersonalFilters";
 import { PersonalResults } from "../../../src/components/PersonalResults";
 import { CollectionCoverActionsView } from "../../../src/components/CollectionCoverActionsView";
@@ -38,8 +41,8 @@ const meta = {
             artists: "artist",
             albums: "album",
             tracks: "track",
-            labels: "label",
             collections: "",
+            labels: "label",
           }[kind()] === item.kind,
       );
     return (
@@ -221,6 +224,7 @@ export const CollectionFilter: Story = {
   render: () => {
     const [kind, setKind] = createSignal<PersonalKind>("all");
     const [compact, setCompact] = createSignal(false);
+    const [coverSize, setCoverSize] = createSignal(150);
     const [opened, setOpened] = createSignal("");
     const [request, setRequest] = createSignal("");
     const [later, setLater] = createSignal(false);
@@ -239,15 +243,34 @@ export const CollectionFilter: Story = {
     return (
       <section
         class="page personal-item-page result-page personal-selection-page favourites-page"
+        style={{ "--album-cover-min": coverSize() + "px" }}
         classList={{ "density-compact": compact() }}
       >
-        <PersonalFilters mode="favourites" kind={kind()} onKind={setKind}>
-          <CatalogActions
-            reverse={false}
-            compact={compact()}
-            onCompact={() => setCompact(!compact())}
-          />
-        </PersonalFilters>
+        <StickyHeader separator={false}>
+          <PersonalFilters
+            mode="favourites"
+            kind={kind()}
+            onKind={setKind}
+            sizing={<CoverSize value={coverSize()} disabled={false} onChange={setCoverSize} />}
+          >
+            <CatalogActions
+              leading={<PersonalSortSelect value="added" reverse={false} onChange={() => {}} />}
+              reverse={false}
+              onReverse={() => {}}
+              compact={compact()}
+              onCompact={() => setCompact(!compact())}
+            >
+              <div class="selection-collection">
+                <button
+                  class="icon-button"
+                  aria-label="Créer une collection depuis cette sélection"
+                >
+                  <Icon name="library" />
+                </button>
+              </div>
+            </CatalogActions>
+          </PersonalFilters>
+        </StickyHeader>
         <PersonalResults
           mode="favourites"
           kind={kind()}
@@ -376,12 +399,28 @@ export const CollectionFilter: Story = {
       expect(later!.bottom).toBeLessThan(heart!.top);
     };
     const compactButton = canvas.getByRole("button", { name: "Liste compacte" });
+    const header = canvasElement.querySelector(".page-sticky-header")!;
+    const headerFrame = header.getBoundingClientRect();
+    const headerNodes = [...header.querySelectorAll("button, input")];
+    const headerFrames = headerNodes.map((node) => node.getBoundingClientRect());
+    const expectSameHeader = () => {
+      const frame = header.getBoundingClientRect();
+      expect(frame.width).toBeCloseTo(headerFrame.width, 0);
+      expect(frame.height).toBeCloseTo(headerFrame.height, 0);
+      expect([...header.querySelectorAll("button, input")]).toEqual(headerNodes);
+      for (const [n, node] of headerNodes.entries()) {
+        expect(node.getBoundingClientRect().left).toBeCloseTo(headerFrames[n]!.left, 0);
+        expect(node.getBoundingClientRect().top).toBeCloseTo(headerFrames[n]!.top, 0);
+      }
+    };
     expectSameCoverSize();
     expectCorners();
     await userEvent.click(compactButton);
+    expectSameHeader();
     expectSameCoverSize();
     expectCorners();
     await userEvent.click(compactButton);
+    expectSameHeader();
     const albumHeart = canvas.getByRole("button", { name: "Retirer Album favori des favoris" });
     expect(getComputedStyle(actions().heart).borderRadius).toBe(
       getComputedStyle(albumHeart).borderRadius,

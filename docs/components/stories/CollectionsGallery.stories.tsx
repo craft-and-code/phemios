@@ -1,11 +1,10 @@
 import type { CollectionKindFilter } from "../../../src/library/collection-kind-filter";
-import { CollectionKindSelect } from "../../../src/components/CollectionKindSelect";
+import { CollectionManagerToolbar } from "../../../src/components/CollectionManagerToolbar";
 import { DeleteCollectionView } from "../../../src/components/DeleteCollectionView";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal, For } from "solid-js";
 import { expect, within, userEvent } from "storybook/test";
 import { CollectionCardView } from "../../../src/components/CollectionCardView";
-import { CatalogActions } from "../../../src/components/CatalogActions";
 import { Icon } from "../../../src/components/Icon";
 import { CollectionCoverActionsView } from "../../../src/components/CollectionCoverActionsView";
 import { QueueAppendView } from "../../../src/components/QueueAppendView";
@@ -19,15 +18,18 @@ function Scene() {
     [action, setAction] = createSignal("");
   return (
     <div>
-      <div class="personal-selection-actions collections-toolbar">
-        <CollectionKindSelect value={kind()} onChange={setKind} />
-        <CatalogActions
-          reverse={false}
-          compact={compact()}
-          onCompact={() => setCompact(true)}
-          onGrid={() => setCompact(false)}
-        />
-      </div>
+      <CollectionManagerToolbar
+        kind={kind()}
+        onKind={setKind}
+        count={kind() === "all" ? 4 : 2}
+        reverse={false}
+        compact={compact()}
+        editing={false}
+        canCreate
+        onReverse={() => {}}
+        onCompact={() => setCompact(!compact())}
+        onCreate={() => {}}
+      />
       <div class="collection-cards" classList={{ "collection-cards-list": compact() }}>
         <For
           each={[1, 2, 3, 4].filter(
@@ -165,6 +167,11 @@ export const Switching: Story = {
         b = append.getBoundingClientRect();
       const c = later.getBoundingClientRect(),
         d = favourite.getBoundingClientRect();
+      // Small shelf covers use the shared responsive inset; all four corners stay symmetric.
+      const inset = a.top - box.top;
+      expect(inset).toBeGreaterThanOrEqual(2);
+      expect(inset).toBeLessThanOrEqual(8);
+      if (box.width >= 150) expect(inset).toBeCloseTo(8, 0);
       for (const gap of [
         box.right - a.right,
         box.right - b.right,
@@ -175,7 +182,7 @@ export const Switching: Story = {
         box.bottom - b.bottom,
         box.bottom - d.bottom,
       ])
-        expect(Math.abs(gap - 8)).toBeLessThan(1);
+        expect(Math.abs(gap - inset)).toBeLessThan(1);
       expect(c.right).toBeLessThan(a.left);
       expect(d.right).toBeLessThan(b.left);
       expect(a.width).toBeCloseTo(b.width, 0);
@@ -221,10 +228,10 @@ export const Switching: Story = {
       c.getByRole("button", { name: t("Voir les albums de {0}", "Collection 2") }),
     );
     expect(c.getByLabelText("Selected collection")).toHaveTextContent("2");
-    await userEvent.click(c.getByRole("button", { name: t("Vue en grille") }));
-    expect(c.getByRole("button", { name: t("Vue en grille") })).toHaveAttribute(
+    await userEvent.click(c.getByRole("button", { name: t("Liste compacte") }));
+    expect(c.getByRole("button", { name: t("Liste compacte") })).toHaveAttribute(
       "aria-pressed",
-      "true",
+      "false",
     );
     canvasElement.dataset.collectionsGalleryChecked = "passed";
   },
@@ -308,11 +315,24 @@ export const FilterKinds: Story = {
     const c = within(canvasElement);
     const filter = c.getByRole("combobox", { name: "Type de collection" });
     const list = c.getByRole("button", { name: "Liste compacte" });
+    const buttons = [
+      ...canvasElement.querySelectorAll(".collection-manager-toolbar .catalog-actions button"),
+    ];
+    const positions = buttons.map((button) => button.getBoundingClientRect());
+    expect(c.queryByRole("button", { name: "Vue en grille" })).toBeNull();
     expect(filter).toHaveTextContent("Tout");
     expect(filter.getBoundingClientRect().right).toBeLessThan(list.getBoundingClientRect().left);
     async function select(name: string) {
       await userEvent.click(filter);
       await userEvent.click(within(document.body).getByRole("option", { name }));
+      expect([
+        ...canvasElement.querySelectorAll(".collection-manager-toolbar .catalog-actions button"),
+      ]).toEqual(buttons);
+      for (const [index, button] of buttons.entries()) {
+        const rect = button.getBoundingClientRect();
+        expect(rect.left).toBeCloseTo(positions[index]!.left, 0);
+        expect(rect.top).toBeCloseTo(positions[index]!.top, 0);
+      }
     }
     await select("Intelligentes");
     expect(c.getByRole("button", { name: "Voir les albums de Collection 1" })).toBeVisible();

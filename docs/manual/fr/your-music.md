@@ -20,7 +20,7 @@ Entrée crée une étiquette. Vous pouvez saisir plusieurs étiquettes séparée
 
 **Favoris** affiche **Tout** par défaut : artistes, albums, pistes, labels et collections dans une grille commune. Le sélecteur permet de ne garder qu’un type, et la recherche affine la sélection. Le compteur à droite indique le nombre total de résultats. Les pistes arrivent par fenêtres de 50 ; les sections séparées restent disponibles dans les préférences de bibliothèque.
 
-Les artistes, albums, pistes et labels apparaissent lorsqu’ils ont leur propre cœur favori. Le cœur d’un artiste ne sélectionne pas implicitement sa discographie. Les contrôles des pochettes et les fiches permettent de modifier les favoris. Le mode Cover Flow reste disponible en choisissant Albums.
+Les artistes, albums, pistes et labels apparaissent lorsqu’ils ont leur propre cœur favori. Le cœur d’un artiste ne sélectionne pas implicitement sa discographie. Les contrôles des pochettes et les fiches permettent de modifier les favoris. Le bouton Liste compacte bascule entre grille et liste, en conservant le même en-tête. La création de collection reste accessible avec tous les filtres ; la boîte de création propose Albums ou Pistes lorsque le type affiché ne définit pas directement ce contenu.
 
 Les albums et artistes suivent le même ordre alphabétique dans Favoris et Notes. Le bouton d’inversion agit dans les vues Albums ou Artistes seules ; Tout conserve ces groupes dans l’ordre croissant.
 
@@ -28,7 +28,7 @@ Les albums et artistes suivent le même ordre alphabétique dans Favoris et Note
 
 L’entrée **Notes** du menu affiche **Tout** par défaut : artistes, albums, pistes et labels directement notés. Vous pouvez choisir un seul type, puis filtrer entre une note minimale et une note maximale. La recherche en haut de l’application affine cette sélection. Le choix du type conserve les limites d’étoiles.
 
-Chaque carte indique son type à côté de sa note. Chaque élément affiche uniquement sa propre note ; aucune note d’artiste n’est héritée par ses albums. Les contrôles des pochettes et les fiches permettent de la modifier. Les pistes sont chargées par fenêtres de 50.
+Chaque carte indique son type à côté de sa note. Chaque élément affiche uniquement sa propre note ; aucune note d’artiste n’est héritée par ses albums. Les contrôles des pochettes et les fiches permettent de la modifier. Les pistes sont chargées par fenêtres de 50. La création de collection reste accessible avec tous les types, y compris Labels. La boîte de création propose explicitement les albums notés ou les pistes notées lorsque le type affiché ne définit pas ce contenu, et conserve la recherche et les bornes d’étoiles.
 
 ## Créer une collection qui évolue
 

@@ -4,6 +4,9 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { CatalogActions } from "../../../src/components/CatalogActions";
 import { t } from "../../../src/i18n";
 import { Icon } from "../../../src/components/Icon";
+import { CollectionManagerToolbar } from "../../../src/components/CollectionManagerToolbar";
+import { StickyHeader } from "../../../src/components/StickyHeader";
+import type { CollectionKindFilter } from "../../../src/library/collection-kind-filter";
 import { createCatalogPresentation } from "../../../src/navigation/catalog-presentation";
 const meta = {
   title: "Controls/CatalogActions",
@@ -75,5 +78,117 @@ export const Genres: Story = {
     const button = within(canvasElement).getByRole("button", { name: t("Liste compacte") });
     expect(button).toHaveAttribute("aria-pressed", "true");
     expect(button.querySelector("svg")).toHaveClass("lucide-list");
+  },
+};
+
+export const CollectionResultCount: Story = {
+  render: () => {
+    const [count, setCount] = createSignal<number>();
+    const [kind, setKind] = createSignal<CollectionKindFilter>("all");
+    return (
+      <section class="page result-page personal-page collections-page">
+        <StickyHeader>
+          <CollectionManagerToolbar
+            count={count()}
+            kind={kind()}
+            reverse={false}
+            compact={false}
+            editing={false}
+            canCreate={true}
+            onKind={setKind}
+            onReverse={() => {}}
+            onCompact={() => {}}
+            onCreate={() => {}}
+          />
+        </StickyHeader>
+        <button type="button" onClick={() => setCount(1234)}>
+          Charger le compteur
+        </button>
+        <button type="button" onClick={() => setCount(0)}>
+          Aucun résultat
+        </button>
+        <button type="button" onClick={() => setCount(undefined)}>
+          Compteur indisponible
+        </button>
+      </section>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const toolbar = canvasElement.querySelector(".collection-manager-toolbar")!;
+    expect(toolbar.querySelector(".result-count")).toBeNull();
+    const actions = toolbar.querySelector(".catalog-actions")!;
+    const initial = actions.getBoundingClientRect();
+    await userEvent.click(canvas.getByRole("button", { name: "Charger le compteur" }));
+    const counter = within(toolbar as HTMLElement).getByRole("status");
+    expect(counter).toHaveTextContent("1 234 résultat(s)");
+    const count = counter.getBoundingClientRect(),
+      controls = actions.getBoundingClientRect();
+    expect(Math.abs(controls.right - initial.right)).toBeLessThan(1);
+    expect(Math.abs(controls.top - initial.top)).toBeLessThan(1);
+    if (count.top < controls.bottom && count.bottom > controls.top) {
+      expect(controls.left - count.right).toBeGreaterThanOrEqual(11);
+      expect(controls.left - count.right).toBeLessThanOrEqual(13);
+    } else {
+      expect(controls.top - count.bottom).toBeGreaterThanOrEqual(11);
+    }
+    const frame = toolbar.getBoundingClientRect();
+    for (const control of toolbar.querySelectorAll("button")) {
+      const box = control.getBoundingClientRect();
+      expect(box.left).toBeGreaterThanOrEqual(frame.left - 1);
+      expect(box.right).toBeLessThanOrEqual(frame.right + 1);
+    }
+    await userEvent.click(canvas.getByRole("button", { name: "Aucun résultat" }));
+    expect(counter).toHaveTextContent("0 résultat(s)");
+    await userEvent.click(canvas.getByRole("button", { name: "Compteur indisponible" }));
+    expect(toolbar.querySelector(".result-count")).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Charger le compteur" }));
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
+    canvasElement.dataset.collectionCountChecked = "passed";
+  },
+};
+
+export const CollectionPresentationToggle: Story = {
+  render: () => {
+    const [compact, setCompact] = createSignal(false);
+    return (
+      <section class="page result-page personal-page collections-page">
+        <CollectionManagerToolbar
+          count={4}
+          kind="all"
+          reverse={false}
+          compact={compact()}
+          editing={false}
+          canCreate
+          onKind={() => {}}
+          onReverse={() => {}}
+          onCompact={() => setCompact(!compact())}
+          onCreate={() => {}}
+        />
+        <output aria-label="Collection presentation">{compact() ? "list" : "grid"}</output>
+      </section>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.queryByRole("button", { name: "Vue en grille" })).toBeNull();
+    const button = canvas.getByRole("button", { name: "Liste compacte" });
+    expect(button).toHaveAttribute("aria-pressed", "false");
+    const rect = button.getBoundingClientRect();
+    await userEvent.click(button);
+    expect(canvas.getByRole("status", { name: "Collection presentation" })).toHaveTextContent(
+      "list",
+    );
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(button).toHaveAttribute("aria-pressed", "false");
+    expect(canvas.getByRole("status", { name: "Collection presentation" })).toHaveTextContent(
+      "grid",
+    );
+    expect(button.getBoundingClientRect().left).toBeCloseTo(rect.left, 0);
+    expect(button.getBoundingClientRect().top).toBeCloseTo(rect.top, 0);
+    expect(button).toHaveFocus();
+    canvasElement.dataset.collectionToggleChecked = "passed";
   },
 };

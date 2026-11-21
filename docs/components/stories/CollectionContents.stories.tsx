@@ -94,7 +94,6 @@ function Contents(props: {
                     onKind={() => {}}
                     onReverse={() => {}}
                     onCompact={() => {}}
-                    onGrid={() => {}}
                     onCreate={() => {}}
                   />
                 </StickyHeader>
@@ -334,7 +333,7 @@ export const RetainedAcrossLayouts: Story = {
 
     await userEvent.click(mode("Cover Flow"));
     expect(main.querySelector(".cover-flow-title")).toHaveTextContent("T 1");
-    await userEvent.click(mode("Vue en grille"));
+    await userEvent.click(mode("Cover Flow"));
     await waitFor(inView);
 
     await userEvent.click(mode("Liste compacte"));
@@ -384,7 +383,9 @@ export const ReturnFromAlbum: Story = {
     };
 
     await visitAlbum(c.getByRole("link", { name: /^Horizons/ }));
-    expect(presentation("Vue en grille")).toHaveAttribute("aria-pressed", "true");
+    expect(c.queryByRole("button", { name: "Vue en grille" })).toBeNull();
+    expect(presentation("Liste compacte")).toHaveAttribute("aria-pressed", "false");
+    expect(presentation("Cover Flow")).toHaveAttribute("aria-pressed", "false");
 
     await userEvent.click(presentation("Liste compacte"));
     await visitAlbum(c.getByRole("link", { name: /^Rencontres/ }));
@@ -539,7 +540,7 @@ export const HeaderKeepsItsHeight: Story = {
     expect(
       canvasElement.querySelector(".selection-filter-tools")!.getBoundingClientRect().top + 1,
     ).toBeCloseTo(manager.bottom, 0);
-    await userEvent.click(canvas.getByRole("button", { name: "Vue en grille" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Cover Flow" }));
     canvasElement.dataset.collectionHeaderChecked = "passed";
   },
 };

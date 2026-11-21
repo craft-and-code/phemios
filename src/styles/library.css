@@ -1504,6 +1504,9 @@ button.metadata-link:hover {
   transform: none;
   flex-shrink: 0;
 }
+.label-toolbar > .result-count {
+  margin-inline-end: 4px;
+}
 .label-toolbar {
   display: flex;
   align-items: center;
@@ -2579,24 +2582,14 @@ button.cover-play.play-action.icon-button[aria-busy="true"] {
   container: collections / inline-size;
 }
 .collection-toolbar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--control-gap);
   min-block-size: var(--form-control-height);
 }
 .collection-manager-toolbar > .choice-select {
   inline-size: min(100%, 10rem);
-}
-@container collections (max-width: 340px) {
-  .collection-toolbar {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: var(--form-control-height) auto;
-  }
-  .collection-toolbar > .catalog-actions {
-    flex-wrap: wrap;
-    justify-self: end;
-  }
 }
 .collection-cards {
   display: grid;
@@ -2802,6 +2795,8 @@ button.cover-play.cover-favourite {
   height: 18px;
 }
 .collection-browse-title {
+  flex: 1 1 10rem;
+  min-block-size: var(--form-control-height);
   display: flex;
   align-items: center;
   min-width: 0;
@@ -2816,9 +2811,6 @@ button.cover-play.cover-favourite {
 }
 .collection-browse-title > .icon-button {
   flex-shrink: 0;
-}
-.collection-browse-title > .muted {
-  white-space: nowrap;
 }
 .collection-browse-title h2 {
   min-inline-size: 0;

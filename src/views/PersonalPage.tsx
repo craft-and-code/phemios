@@ -453,6 +453,7 @@ export function PersonalPage(props: {
       <Show when={props.section === "collections"}>
         <StickyHeader visible={!!library.session() && !openedCollection()}>
           <CollectionManagerToolbar
+            count={page()?.total}
             kind={collectionsKind()}
             reverse={collectionsReverse()}
             compact={collectionsCompact()}
@@ -466,12 +467,7 @@ export function PersonalPage(props: {
               })
             }
             onReverse={() => setCollectionsReverse(!collectionsReverse())}
-            onCompact={() => {
-              if (!collectionsCompact()) changeLayout(() => setCollectionsCompact(true));
-            }}
-            onGrid={() => {
-              if (collectionsCompact()) changeLayout(() => setCollectionsCompact(false));
-            }}
+            onCompact={() => changeLayout(() => setCollectionsCompact(!collectionsCompact()))}
             onCreate={() => {
               if (saving()) return;
               const open = !editingCollection();

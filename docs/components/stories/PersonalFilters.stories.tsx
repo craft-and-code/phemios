@@ -1,9 +1,11 @@
-import { Show, createSignal } from "solid-js";
-import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { createSignal } from "solid-js";
+import { createJSXDecorator, type Meta, type StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within } from "storybook/test";
+import { CoverSize } from "../../../src/components/CoverSize";
 import { PersonalFilters } from "../../../src/components/PersonalFilters";
 import { CatalogActions } from "../../../src/components/CatalogActions";
 import { Icon } from "../../../src/components/Icon";
+import { StickyHeader } from "../../../src/components/StickyHeader";
 import { PersonalSortSelect } from "../../../src/components/PersonalSortSelect";
 import { TagsFilters } from "../../../src/components/TagsFilters";
 import type { PersonalSortMode } from "../../../src/library/personal-sort";
@@ -22,20 +24,10 @@ const meta = {
     return (
       <>
         <PersonalFilters {...args} count={count()}>
-          <CatalogActions
-            reverse={false}
-            compact={false}
-            onCompact={() => {}}
-            onReverse={args.kind === "albums" ? () => {} : undefined}
-            onCoverFlow={
-              args.kind === "albums" && args.mode === "favourites" ? () => {} : undefined
-            }
-          >
-            <Show when={args.kind === "albums" || args.kind === "tracks"}>
-              <button type="button" class="icon-button" aria-label="Créer une collection">
-                <Icon name="library" />
-              </button>
-            </Show>
+          <CatalogActions reverse={false} compact={false} onCompact={() => {}} onReverse={() => {}}>
+            <button type="button" class="icon-button" aria-label="Créer une collection">
+              <Icon name="library" />
+            </button>
           </CatalogActions>
         </PersonalFilters>
         <div class="inline-actions">
@@ -98,8 +90,8 @@ function countToSortGap(canvasElement: HTMLElement, sort: HTMLElement) {
   expect(count.top).toBeLessThan(select.bottom);
   expect(count.bottom).toBeGreaterThan(select.top);
   const gap = select.left - count.right;
-  expect(gap).toBeGreaterThanOrEqual(0);
-  expect(gap).toBeLessThanOrEqual(8);
+  expect(gap).toBeGreaterThanOrEqual(11);
+  expect(gap).toBeLessThanOrEqual(13);
   return gap;
 }
 
@@ -136,7 +128,10 @@ const checkSort: NonNullable<Story["play"]> = async ({ canvasElement }) => {
   canvasElement.dataset.personalSortChecked = "passed";
 };
 
-function SortActions(props: { collection?: boolean; coverFlow?: boolean }) {
+function SortActions(props: {
+  onCreate?: () => void;
+  onCompactChanged?: (compact: boolean) => void;
+}) {
   const [mode, setMode] = createSignal<PersonalSortMode>("added");
   const [reverse, setReverse] = createSignal(false);
   const [compact, setCompact] = createSignal(false);
@@ -146,15 +141,21 @@ function SortActions(props: { collection?: boolean; coverFlow?: boolean }) {
       reverseLabel="Inverser le tri"
       reverse={reverse()}
       compact={compact()}
-      onCompact={() => setCompact(!compact())}
+      onCompact={() => {
+        const next = !compact();
+        setCompact(next);
+        props.onCompactChanged?.(next);
+      }}
       onReverse={() => setReverse(!reverse())}
-      onCoverFlow={props.coverFlow ? () => {} : undefined}
     >
-      <Show when={props.collection ?? true}>
-        <button type="button" class="icon-button" aria-label="Créer une collection">
-          <Icon name="library" />
-        </button>
-      </Show>
+      <button
+        type="button"
+        class="icon-button"
+        aria-label="Créer une collection"
+        onClick={props.onCreate}
+      >
+        <Icon name="library" />
+      </button>
     </CatalogActions>
   );
 }
@@ -208,10 +209,7 @@ export const RatingsAlbumSortAlignment: Story = {
     return (
       <div style={{ width: "62.5rem" }}>
         <PersonalFilters {...args} kind={kind()} count={123456} onKind={setKind}>
-          <SortActions
-            collection={kind() === "albums" || kind() === "tracks"}
-            coverFlow={args.mode === "favourites" && kind() === "albums"}
-          />
+          <SortActions />
         </PersonalFilters>
       </div>
     );
@@ -242,7 +240,7 @@ export const RatingsAlbumSortAlignment: Story = {
     expect(countToSortGap(canvasElement, sort)).toBeCloseTo(initialGap, 0);
     await userEvent.keyboard("{Enter}{ArrowUp}{Enter}");
     expect(kind).toHaveTextContent("Artistes");
-    expect(canvas.queryByRole("button", { name: "Créer une collection" })).toBeNull();
+    expect(canvas.getByRole("button", { name: "Créer une collection" })).toBeEnabled();
     expect(mid(sort)).toBeCloseTo(mid(kind), 0);
     expect(countToSortGap(canvasElement, sort)).toBeCloseTo(initialGap, 0);
     expect(sort.getBoundingClientRect().width).toBeCloseTo(initial.width, 0);
@@ -256,4 +254,145 @@ export const RatingsAlbumSortAlignment: Story = {
 export const FavouritesAlbumSortAlignment: Story = {
   ...RatingsAlbumSortAlignment,
   args: { mode: "favourites", bounds: undefined },
+};
+
+/** Keep the real sidebar/page insets when checking the native default content width. */
+export const RatingsDefaultWindow: Story = {
+  ...RatingsSort,
+  parameters: { layout: "fullscreen" },
+  decorators: [
+    createJSXDecorator((Story) => (
+      <>
+        <style>{`.component-frame:has(.notes-default-window) { max-width: none; padding: 0; border: 0; border-radius: 0; }`}</style>
+        <div class="app notes-default-window">
+          <header class="topbar">Phémios</header>
+          <aside class="sidebar">
+            <nav>
+              <a href="#/rated" aria-current="page">
+                Notes
+              </a>
+              <a href="#/tags">Étiquettes</a>
+            </nav>
+          </aside>
+          <main id="content">
+            <section class="page result-page">
+              <StickyHeader>
+                <Story />
+              </StickyHeader>
+            </section>
+          </main>
+          <footer class="player-bar" />
+        </div>
+      </>
+    )),
+  ],
+  play: async (context) => {
+    await checkSort(context);
+    const root = context.canvasElement;
+    const compact = within(root).getByRole("button", { name: "Liste compacte" });
+    const create = within(root).getByRole("button", { name: "Créer une collection" });
+    expect(compact.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    if (innerWidth === 1280) {
+      const left = root.querySelector(".personal-filter-controls")!.getBoundingClientRect();
+      const right = root.querySelector(".selection-filter-end")!.getBoundingClientRect();
+      expect(Math.abs(left.top + left.height / 2 - right.top - right.height / 2)).toBeLessThan(1);
+    }
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
+    root.dataset.defaultNotesWindowChecked = "passed";
+  },
+};
+
+export const StableFavouritesActions: Story = {
+  args: { mode: "favourites", bounds: undefined },
+  render: (args) => {
+    const [kind, setKind] = createSignal(args.kind);
+    const [created, setCreated] = createSignal(0);
+    const [compact, setCompact] = createSignal(false);
+    const [size, setSize] = createSignal(150);
+    return (
+      <section
+        class="page personal-item-page result-page personal-selection-page"
+        classList={{
+          "density-compact": compact(),
+          "favourites-page": args.mode === "favourites",
+          "rated-page": args.mode === "ratings",
+        }}
+      >
+        <StickyHeader separator={false}>
+          <PersonalFilters
+            {...args}
+            kind={kind()}
+            onKind={setKind}
+            count={24}
+            sizing={<CoverSize value={size()} disabled={false} onChange={setSize} />}
+          >
+            <SortActions onCreate={() => setCreated(created() + 1)} onCompactChanged={setCompact} />
+          </PersonalFilters>
+        </StickyHeader>
+        <output aria-label="Collection intents">{created()}</output>
+      </section>
+    );
+  },
+  play: async ({ args, canvasElement }) => {
+    await document.fonts.ready;
+    const canvas = within(canvasElement);
+    const filter = canvas.getByRole("combobox", {
+      name: args.mode === "favourites" ? "Type de favori" : "Type d’élément noté",
+    });
+    const actions = canvasElement.querySelector(".catalog-actions")!;
+    const controls = [...actions.querySelectorAll("button")];
+    const initial = controls.map((button) => button.getBoundingClientRect());
+    const collection = canvas.getByRole("button", { name: "Créer une collection" });
+    const kinds =
+      args.mode === "favourites"
+        ? (["all", "artists", "albums", "tracks", "labels", "collections"] as const)
+        : (["all", "artists", "albums", "tracks", "labels"] as const);
+    let admitted = 0;
+    for (const index of kinds.keys()) {
+      filter.focus();
+      await userEvent.keyboard("{Enter}{Home}" + "{ArrowDown}".repeat(index) + "{Enter}");
+      expect([...actions.querySelectorAll("button")]).toEqual(controls);
+      for (const [n, button] of controls.entries()) {
+        const rect = button.getBoundingClientRect();
+        expect(rect.left).toBeCloseTo(initial[n]!.left, 0);
+        expect(rect.top).toBeCloseTo(initial[n]!.top, 0);
+        expect(rect.width).toBeGreaterThanOrEqual(24);
+        expect(rect.right).toBeLessThanOrEqual(innerWidth);
+      }
+      expect(collection).toBeEnabled();
+      await userEvent.click(collection);
+      admitted++;
+      expect(canvas.getByRole("status", { name: "Collection intents" })).toHaveTextContent(
+        String(admitted),
+      );
+      expect(canvas.queryByRole("button", { name: "Cover Flow" })).toBeNull();
+      const header = canvasElement.querySelector(".page-sticky-header")!;
+      const before = header.getBoundingClientRect();
+      const nodes = [...header.querySelectorAll("button, input")];
+      const frames = nodes.map((node) => node.getBoundingClientRect());
+      const compact = canvas.getByRole("button", { name: "Liste compacte" });
+      for (const pressed of ["true", "false"]) {
+        await userEvent.click(compact);
+        expect(compact).toHaveAttribute("aria-pressed", pressed);
+        const after = header.getBoundingClientRect();
+        expect(after.width).toBeCloseTo(before.width, 0);
+        expect(after.height).toBeCloseTo(before.height, 0);
+        expect([...header.querySelectorAll("button, input")]).toEqual(nodes);
+        for (const [n, node] of nodes.entries()) {
+          expect(node.getBoundingClientRect().left).toBeCloseTo(frames[n]!.left, 0);
+          expect(node.getBoundingClientRect().top).toBeCloseTo(frames[n]!.top, 0);
+        }
+        expect(canvas.getByRole("slider", { name: "Taille des pochettes" })).toBeEnabled();
+      }
+    }
+    filter.focus();
+    await userEvent.keyboard("{Enter}{Home}{Enter}");
+    expect(collection).toBeEnabled();
+    canvasElement.dataset.personalActionsStableChecked = "passed";
+  },
+};
+
+export const StableRatingsActions: Story = {
+  ...StableFavouritesActions,
+  args: { mode: "ratings", bounds: { minimum: 1, maximum: 5, onRange: () => {} } },
 };
