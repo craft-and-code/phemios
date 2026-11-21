@@ -1,7 +1,5 @@
 /* Inherit the exact cover Play geometry and hover/touch rules, mirroring its corner. */
 .cover-listen-later.cover-play.icon-button {
-  --cover-action-highlight-background: var(--cover-action-background);
-  --cover-action-highlight-color: var(--accent);
   position: absolute;
   top: 8px;
   left: 8px;

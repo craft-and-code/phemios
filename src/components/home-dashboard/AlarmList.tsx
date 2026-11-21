@@ -1,3 +1,4 @@
+import { IconButton } from "../../../packages/ui/IconButton";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { Button } from "../../../packages/ui/Button";
 import { Icon } from "../Icon";
@@ -69,14 +70,13 @@ export function AlarmList(props: {
                 · {formatSleepRemaining(props.host.sleepTimer?.remainingMs ?? 0)}
               </small>
             </div>
-            <button
+            <IconButton
               type="button"
               class="icon-button quiet"
-              aria-label={t("Annuler la minuterie")}
+              label={t("Annuler la minuterie")}
               onClick={() => props.host.sleepTimer?.onCancel()}
-            >
-              <Icon name="trash" />
-            </button>
+              icon={<Icon name="trash" />}
+            />
           </li>
         </Show>
         <For each={props.host.alarms?.items.map((row) => row.id) ?? []}>
@@ -133,27 +133,26 @@ export function AlarmList(props: {
                       </div>
                       <div class="home-alarm-row-actions">
                         <Show when={item().status === "scheduled" && props.host.onAlarmEdit}>
-                          <button
+                          <IconButton
                             type="button"
                             class="icon-button quiet"
-                            aria-label={t(
+                            label={t(
                               "Modifier le réveil {0}",
                               item().name || item().selection.title,
                             )}
                             title={t("Modifier le réveil")}
                             disabled={!props.host.alarms?.available}
                             onClick={() => props.host.onAlarmEdit?.(item())}
-                          >
-                            <Icon name="edit" />
-                          </button>
+                            icon={<Icon name="edit" />}
+                          />
                         </Show>
-                        <button
+                        <IconButton
                           ref={(element) => {
                             trash = element;
                           }}
                           type="button"
                           class="icon-button quiet"
-                          aria-label={t(
+                          label={t(
                             "Supprimer le réveil {0}",
                             item().name || item().selection.title,
                           )}
@@ -161,9 +160,8 @@ export function AlarmList(props: {
                           aria-controls={confirming() ? confirmation : undefined}
                           disabled={!props.host.alarms?.available || removing()}
                           onClick={() => (confirming() ? cancel() : setDeleteId(id))}
-                        >
-                          <Icon name="trash" />
-                        </button>
+                          icon={<Icon name="trash" />}
+                        />
                       </div>
                     </div>
                     <Show when={confirming()}>

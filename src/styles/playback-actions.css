@@ -60,6 +60,9 @@
 .track-actions .cover-play.icon-button {
   border-radius: 8px;
 }
+:is(.album-page, .track-page, .track-actions) .icon-button:enabled:hover {
+  border-color: var(--accent);
+}
 
 /* Centre Lucide's SVG canvas without a size-dependent legacy icon offset. */
 .play-action.icon-button {

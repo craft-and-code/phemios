@@ -1,3 +1,4 @@
+import { IconButton } from "../../../packages/ui/IconButton";
 import {
   createEffect,
   createSignal,
@@ -34,19 +35,18 @@ export function SleepTimerControl(props: {
       <Show
         when={props.presentation === "status"}
         fallback={
-          <button
+          <IconButton
             type="button"
             class="icon-button quiet home-sleep-toggle"
             classList={{ active: props.timer.phase !== "idle" }}
-            aria-label={t("Minuterie de veille")}
+            label={t("Minuterie de veille")}
             title={t("Minuterie de veille")}
             aria-pressed={props.timer.phase !== "idle"}
             aria-haspopup="dialog"
             aria-expanded={open()}
             onClick={() => setOpen(true)}
-          >
-            <Icon name="sleep" />
-          </button>
+            icon={<Icon name="sleep" />}
+          />
         }
       >
         <Show when={props.timer.phase !== "idle" || props.timer.error}>

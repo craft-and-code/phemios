@@ -1,3 +1,4 @@
+import { IconButton } from "../../../packages/ui/IconButton";
 import { createMemo, createResource, createSignal, For, Index, Show } from "solid-js";
 import { locale, t } from "../../i18n";
 import { Icon } from "../Icon";
@@ -55,15 +56,14 @@ export function HomeCalendar(props: { now: number; holidayCountry?: string | und
       {(value) => (
         <section class="home-calendar" aria-label={t("Calendrier")}>
           <header>
-            <button
+            <IconButton
               class="icon-button quiet"
               type="button"
-              aria-label={t("Mois précédent")}
+              label={t("Mois précédent")}
               disabled={offset() <= -1200}
               onClick={() => setOffset((v) => v - 1)}
-            >
-              <Icon name="back" />
-            </button>
+              icon={<Icon name="back" />}
+            />
             <button
               class="home-calendar-month"
               type="button"
@@ -80,15 +80,14 @@ export function HomeCalendar(props: { now: number; holidayCountry?: string | und
             >
               {t("Aujourd’hui")}
             </button>
-            <button
+            <IconButton
               class="icon-button quiet"
               type="button"
-              aria-label={t("Mois suivant")}
+              label={t("Mois suivant")}
               disabled={offset() >= 1200}
               onClick={() => setOffset((v) => v + 1)}
-            >
-              <Icon name="forward" />
-            </button>
+              icon={<Icon name="forward" />}
+            />
           </header>
           <div class="home-calendar-grid">
             <For each={weekdays()}>{(day) => <span class="home-calendar-weekday">{day}</span>}</For>

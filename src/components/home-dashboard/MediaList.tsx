@@ -1,3 +1,4 @@
+import { IconButton } from "../../../packages/ui/IconButton";
 import { createComputed, createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { Icon } from "../Icon";
@@ -111,26 +112,24 @@ export function MediaList(props: {
                 <small class="home-media-value">{item.value}</small>
               </Show>
               <Show when={props.onRemove}>
-                <button
+                <IconButton
                   type="button"
                   class="icon-button quiet home-media-remove"
-                  aria-label={t("Retirer {0} de À écouter plus tard", item.title)}
+                  label={t("Retirer {0} de À écouter plus tard", item.title)}
                   title={t("Retirer {0} de À écouter plus tard", item.title)}
                   disabled={props.removeBusy}
                   onClick={() => props.onRemove?.(item)}
-                >
-                  <Icon name="trash" />
-                </button>
+                  icon={<Icon name="trash" />}
+                />
               </Show>
               <Show when={props.actions.onPlay && item.kind !== "genre" && item.playable !== false}>
-                <button
+                <IconButton
                   type="button"
                   class="icon-button quiet home-media-play"
-                  aria-label={t("Lire {0}", item.title)}
+                  label={t("Lire {0}", item.title)}
                   onClick={() => props.actions.onPlay?.(item)}
-                >
-                  <Icon name="play" />
-                </button>
+                  icon={<Icon name="play" />}
+                />
               </Show>
             </li>
           )}

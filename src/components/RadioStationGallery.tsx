@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { QueueAppendView } from "./QueueAppendView";
 import { For, Show } from "solid-js";
 import type { Station } from "../radio/directory";
@@ -36,22 +37,25 @@ export function RadioStationGallery(props: {
               </button>
               <div class="radio-cover-actions">
                 <Show when={props.onFavourite}>
-                  <button
+                  <IconButton
+                    icon={
+                      <>
+                        <Icon name="heart" />
+                        <Show when={props.favourite?.(station)}>
+                          <Icon name="heart-minus" class="cover-removal-icon" />
+                        </Show>
+                      </>
+                    }
                     class="icon-button cover-play radio-favourite"
                     aria-pressed={props.favourite?.(station) ?? false}
-                    aria-label={
+                    label={
                       props.favourite?.(station)
                         ? t("Retirer {0} des radios favorites", station.name)
                         : t("Ajouter {0} aux radios favorites", station.name)
                     }
                     disabled={!props.writable}
                     onClick={() => props.onFavourite?.(station)}
-                  >
-                    <Icon name="heart" />
-                    <Show when={props.favourite?.(station)}>
-                      <Icon name="heart-minus" class="cover-removal-icon" />
-                    </Show>
-                  </button>
+                  />
                 </Show>
                 <CoverPlayView
                   reference={station.uuid}

@@ -1,3 +1,4 @@
+import { IconButton } from "../../../packages/ui/IconButton";
 import { AccountAvatarFace } from "../AccountAvatarFace";
 import { createEffect, createMemo, createSignal, For, Show, onCleanup } from "solid-js";
 import { Portal } from "solid-js/web";
@@ -121,15 +122,14 @@ export function ProfileWidget(props: { host: HomeDashboardProps }) {
           />
           <div class="home-avatar-editor-heading">
             <strong>{t("Photo de profil")}</strong>
-            <button
+            <IconButton
               type="button"
               class="icon-button quiet"
               autofocus
-              aria-label={t("Fermer")}
+              label={t("Fermer")}
               onClick={close}
-            >
-              <Icon name="close" />
-            </button>
+              icon={<Icon name="close" />}
+            />
           </div>
           <div class="home-avatar-instruments" role="group" aria-label={t("Instruments")}>
             <For each={instruments}>

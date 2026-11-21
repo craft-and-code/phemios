@@ -62,6 +62,12 @@ export const BonusVideos: Story = {
     ).toBe(true);
     expect(canvas.getAllByRole("checkbox")).toHaveLength(3);
     expect(canvas.getAllByRole("button", { name: /^Lire / })).toHaveLength(3);
+    const play = canvas.getAllByRole("button", { name: /^Lire / })[0]!;
+    const resting = getComputedStyle(play).backgroundColor;
+    canvas.getByRole("button", { name: "Les lumières de la ville" }).focus();
+    await userEvent.tab();
+    expect(play).toHaveFocus();
+    expect(getComputedStyle(play).backgroundColor).toBe(resting);
     await userEvent.click(canvas.getAllByRole("checkbox")[1]!);
     expect(args.onToggle).toHaveBeenCalledWith(1);
     const times = ["4:29", "5:56", "5:43"].map((text) => canvas.getByText(text));

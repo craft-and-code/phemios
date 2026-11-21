@@ -25,7 +25,7 @@
   background: var(--accent);
   color: var(--accent-text);
 }
-.circular-play-actions > .queue-append.icon-button,
+:where(.circular-play-actions) > .queue-append.icon-button,
 .play-control > .transport-stop.icon-button {
   position: absolute;
   right: -8px;
@@ -45,9 +45,9 @@
   opacity: 1;
   pointer-events: auto;
 }
-.circular-play-actions > .queue-append.icon-button {
+:where(.circular-play-actions) > .queue-append.icon-button {
   top: -6px;
-  border: 0;
+  border-color: transparent;
 }
 .play-control > .transport-stop.icon-button {
   top: auto;
@@ -56,7 +56,6 @@
 .circular-play-actions > .queue-append.icon-button.download-complete {
   color: var(--accent);
 }
-.circular-play-actions > .queue-append.icon-button:not(:disabled):hover,
 .play-control > .transport-stop.icon-button:not(:disabled):hover {
   background: var(--accent);
   border-color: var(--accent);

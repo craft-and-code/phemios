@@ -1,3 +1,4 @@
+import { IconButton } from "../../../packages/ui/IconButton";
 import { SearchInput } from "../SearchField";
 import {
   createEffect,
@@ -116,14 +117,13 @@ function WeatherDialogBody(props: HomeWeatherDialogViewProps) {
     >
       <header class="home-weather-dialog-heading">
         <h2 id={`${id}-title`}>{t("Météo de mon accueil")}</h2>
-        <button
+        <IconButton
           type="button"
           class="icon-button quiet"
-          aria-label={t("Fermer")}
+          label={t("Fermer")}
           onClick={props.onClose}
-        >
-          <Icon name="close" />
-        </button>
+          icon={<Icon name="close" />}
+        />
       </header>
       <p class="muted">
         {t(

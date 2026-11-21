@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { RefreshButton } from "./RefreshButton";
 import { createSignal, Show, onMount, onCleanup } from "solid-js";
 import { t } from "../i18n";
@@ -50,10 +51,11 @@ export function MissingAlbumCard(props: { album: MissingAlbum }) {
           </span>
         </div>
 
-        <button
+        <IconButton
+          icon={<Icon name="close" />}
           class="icon-button missing-dismiss"
           title={t("Masquer cette suggestion")}
-          aria-label={t("Masquer {0} des albums manquants", props.album.title)}
+          label={t("Masquer {0} des albums manquants", props.album.title)}
           disabled={
             busy() ||
             library.sessionFor(props.album.artist)?.account.role === "auditor" ||
@@ -70,9 +72,7 @@ export function MissingAlbumCard(props: { album: MissingAlbum }) {
               setBusy(false);
             }
           }}
-        >
-          <Icon name="close" />
-        </button>
+        />
         <Show
           when={["failed", "absent", "loading", "cancelled"].includes(
             library.missingArtwork.status(props.album),

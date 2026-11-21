@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { createEffect, createSignal, on, onCleanup } from "solid-js";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
@@ -53,12 +54,12 @@ export function QueueAppendView(props: {
     }
   }
   return (
-    <button
-      type="button"
+    <IconButton
+      icon={<Icon name={added() ? "check" : "plus"} />}
       class={`icon-button quiet queue-append ${props.class ?? ""}`}
       classList={{ "download-complete": added() }}
       disabled={props.disabled || !!props.reason || pending()}
-      aria-label={t("Ajouter {0} à la suite", props.title)}
+      label={t("Ajouter {0} à la suite", props.title)}
       title={
         props.reason ||
         (added() ? t("Ajouté à la liste de lecture") : t("Ajouter {0} à la suite", props.title))
@@ -66,8 +67,6 @@ export function QueueAppendView(props: {
       aria-busy={pending()}
       data-append-reference={props.reference}
       onClick={(event) => void append(event)}
-    >
-      <Icon name={added() ? "check" : "plus"} />
-    </button>
+    />
   );
 }

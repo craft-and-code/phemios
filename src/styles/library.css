@@ -2430,30 +2430,6 @@ main:has(> .album-catalog-state) > :not(.album-catalog-state) {
   margin: 0;
 }
 
-/* Overlay actions keep their resting background when highlighted. */
-:where(
-    .album-cover,
-    .artist-cover,
-    .tagged-playable,
-    .cover-flow-card,
-    .cover-corners,
-    .detail-cover-actions,
-    .artist-presentation,
-    .artist-album-preview,
-    .artist-presentation-play,
-    .artist-presentation-play .circular-play-actions,
-    .radio-cover-actions
-  )
-  > button.cover-play.icon-button,
-button.missing-dismiss.icon-button {
-  --cover-action-highlight-background: var(--cover-action-background);
-  --cover-action-highlight-color: var(--accent);
-
-  &:is([aria-pressed="true"], .download-complete) {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-}
 /* Selected personal actions remain visible independently of hover, focus or card presentation. */
 button.cover-play.icon-button:is(.cover-favourite, .cover-listen-later)[aria-pressed="true"] {
   opacity: 1;
@@ -2475,16 +2451,6 @@ button.cover-play.play-action.icon-button[aria-busy="true"] {
   opacity: 1;
   pointer-events: auto;
   cursor: progress;
-}
-button:is(.cover-play, .missing-dismiss).icon-button:is(:hover, :focus-visible):not(:disabled),
-button.cover-play.play-action.icon-button[aria-busy="true"] {
-  background: var(--cover-action-highlight-background, var(--accent));
-  border-color: var(--accent);
-  color: var(--cover-action-highlight-color, var(--accent-text));
-
-  > svg {
-    color: currentColor;
-  }
 }
 .album-card strong {
   display: -webkit-box;

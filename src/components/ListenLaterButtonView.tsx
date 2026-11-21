@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { createSignal, Show } from "solid-js";
 import { Icon } from "./Icon";
 import { t } from "../i18n";
@@ -17,15 +18,22 @@ export function ListenLaterButtonView(props: {
       ? t("Retirer {0} de À écouter plus tard", props.title)
       : t("Ajouter {0} à À écouter plus tard", props.title);
   return (
-    <button
-      type="button"
+    <IconButton
+      icon={
+        <>
+          <Icon name="listen-later" />
+          <Show when={props.selected === true}>
+            <Icon name="listen-later-remove" class="cover-removal-icon" />
+          </Show>
+        </>
+      }
       class="icon-button play-action cover-play cover-listen-later"
       classList={{
         "listen-later-header": props.placement === "header",
         selected: props.selected === true,
         partial: props.selected === "mixed",
       }}
-      aria-label={label()}
+      label={label()}
       title={props.hint || label()}
       aria-pressed={props.selected}
       aria-busy={pending()}
@@ -41,11 +49,6 @@ export function ListenLaterButtonView(props: {
           setPending(false);
         }
       }}
-    >
-      <Icon name="listen-later" />
-      <Show when={props.selected === true}>
-        <Icon name="listen-later-remove" class="cover-removal-icon" />
-      </Show>
-    </button>
+    />
   );
 }

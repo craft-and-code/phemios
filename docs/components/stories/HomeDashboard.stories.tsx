@@ -1542,3 +1542,53 @@ export const FavouriteTotals: Story = {
     canvasElement.dataset.homeFavouriteTotalChecked = "passed";
   },
 };
+
+export const IconActions: Story = {
+  args: {
+    ...ListenLaterControls.args,
+    sleepTimer: {
+      phase: "idle",
+      remainingMs: 0,
+      error: "",
+      onStart: () => true,
+      onCancel: () => {},
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Personnaliser" }));
+    const swatch = document.createElement("span");
+    swatch.style.color = "var(--accent)";
+    canvasElement.append(swatch);
+    const accent = getComputedStyle(swatch).color;
+    swatch.remove();
+    for (const selector of [
+      '.home-calendar button[aria-label="Mois précédent"]',
+      '.home-calendar button[aria-label="Mois suivant"]',
+      ".home-alarm-toggle",
+      ".home-sleep-toggle",
+      ".home-widget-visibility",
+      ".home-widget-grip",
+      ".home-media-play",
+      ".home-media-remove",
+    ]) {
+      const button = canvasElement.querySelector<HTMLButtonElement>(selector)!;
+      expect(button).toBeInTheDocument();
+      const resting = getComputedStyle(button).backgroundColor;
+      const before = button.getBoundingClientRect();
+      await userEvent.tab();
+      button.focus();
+      const focused = getComputedStyle(button);
+      expect(focused.backgroundColor).toBe(resting);
+      expect(focused.color).toBe(accent);
+      expect(focused.borderTopColor).toBe(accent);
+      expect(getComputedStyle(button.querySelector("svg")!).color).toBe(accent);
+      const after = button.getBoundingClientRect();
+      const glyph = button.querySelector("svg")!.getBoundingClientRect();
+      expect([after.width, after.height]).toEqual([before.width, before.height]);
+      expect(Math.abs(after.x + after.width / 2 - glyph.x - glyph.width / 2)).toBeLessThan(0.1);
+      expect(Math.abs(after.y + after.height / 2 - glyph.y - glyph.height / 2)).toBeLessThan(0.1);
+      button.blur();
+    }
+    canvasElement.dataset.homeIconActionsChecked = "passed";
+  },
+};

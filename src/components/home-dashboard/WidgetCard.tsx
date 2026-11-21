@@ -1,3 +1,4 @@
+import { IconButton } from "../../../packages/ui/IconButton";
 import { SleepTimerControl } from "./SleepTimerControl";
 import { createUniqueId, Show } from "solid-js";
 import { Icon } from "../Icon";
@@ -39,16 +40,15 @@ export function WidgetCard(props: {
             <Show when={!props.hidden}>
               <WidgetLimit id={props.id} host={props.host} />
               <Show when={props.id === "clock" && props.host.onAlarmCreate}>
-                <button
+                <IconButton
                   type="button"
                   class="icon-button quiet home-alarm-toggle"
-                  aria-label={t("Ajouter un réveil")}
+                  label={t("Ajouter un réveil")}
                   title={t("Ajouter un réveil")}
                   disabled={!props.host.alarms?.available}
                   onClick={props.host.onAlarmCreate}
-                >
-                  <Icon name="alarm" />
-                </button>
+                  icon={<Icon name="alarm" />}
+                />
               </Show>
               <Show when={props.id === "clock" && props.host.sleepTimer}>
                 {(timer) => <SleepTimerControl timer={timer()} identity={props.host.identity} />}
@@ -56,10 +56,10 @@ export function WidgetCard(props: {
             </Show>
             <Show when={props.editing}>
               <div class="home-widget-move-actions">
-                <button
+                <IconButton
                   type="button"
                   class="icon-button quiet home-widget-visibility"
-                  aria-label={
+                  label={
                     props.hidden
                       ? t("Afficher {0}", t(definition().title))
                       : t("Masquer {0}", t(definition().title))
@@ -72,13 +72,12 @@ export function WidgetCard(props: {
                   aria-pressed={!props.hidden}
                   disabled={props.host.busy}
                   onClick={props.onToggleVisibility}
-                >
-                  <Icon name={props.hidden ? "eye-off" : "eye"} />
-                </button>
-                <button
+                  icon={<Icon name={props.hidden ? "eye-off" : "eye"} />}
+                />
+                <IconButton
                   type="button"
                   class="icon-button quiet home-widget-grip"
-                  aria-label={t("Déplacer {0}", t(definition().title))}
+                  label={t("Déplacer {0}", t(definition().title))}
                   title={t("Glisser pour déplacer · flèches haut/bas au clavier")}
                   aria-describedby={props.hint}
                   disabled={props.host.busy}
@@ -104,9 +103,8 @@ export function WidgetCard(props: {
                       }
                     }
                   }}
-                >
-                  <Icon name="grip" />
-                </button>
+                  icon={<Icon name="grip" />}
+                />
               </div>
             </Show>
           </div>

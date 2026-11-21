@@ -1,3 +1,4 @@
+import { IconButton } from "../../../packages/ui/IconButton";
 import { createSignal, createUniqueId, For, Show, onMount, onCleanup, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
 import { Button } from "../../../packages/ui/Button";
@@ -118,15 +119,14 @@ export function AlarmDialog(props: {
       >
         <div class="home-avatar-editor-heading">
           <h2 id={heading}>{t(previous ? "Modifier le réveil" : "Ajouter un réveil")}</h2>
-          <button
+          <IconButton
             class="icon-button quiet"
             type="button"
-            aria-label={t("Fermer")}
+            label={t("Fermer")}
             disabled={busy()}
             onClick={close}
-          >
-            <Icon name="close" />
-          </button>
+            icon={<Icon name="close" />}
+          />
         </div>
         <p class="muted">
           {t("Réveil à l’heure locale de cet ordinateur. Le compte doit être disponible.")}

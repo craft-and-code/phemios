@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { createSignal, Show } from "solid-js";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
@@ -16,10 +17,17 @@ export function CoverFavouriteButton(props: {
       ? t("Retirer {0} des favoris", props.title)
       : t("Ajouter {0} aux favoris", props.title);
   return (
-    <button
-      type="button"
+    <IconButton
+      icon={
+        <>
+          <Icon name="heart" />
+          <Show when={props.selected}>
+            <Icon name="heart-minus" class="cover-removal-icon" />
+          </Show>
+        </>
+      }
       class="icon-button cover-play play-action cover-favourite"
-      aria-label={label()}
+      label={label()}
       title={props.hint || label()}
       aria-pressed={props.selected}
       aria-busy={pending()}
@@ -35,11 +43,6 @@ export function CoverFavouriteButton(props: {
           setPending(false);
         }
       }}
-    >
-      <Icon name="heart" />
-      <Show when={props.selected}>
-        <Icon name="heart-minus" class="cover-removal-icon" />
-      </Show>
-    </button>
+    />
   );
 }
