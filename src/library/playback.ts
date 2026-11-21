@@ -11,6 +11,8 @@ const outputMatchesPolicy = (policy: string, device: string) =>
     : policy === "bit-perfect"
       ? device.startsWith("@integer/")
       : !device.startsWith("@dop/") && !device.startsWith("@integer/");
+import { readAlbumVideos } from "./album-video";
+import { albumVideoQueueRows } from "./album-video-model";
 import { readPlaybackReference, supportsAlbumVisibility } from "./album-visibility";
 import { readPlaybackProfile, writePlaybackProfile } from "./playback-profile";
 import { cdReference, cdSelection, type CdDisc } from "../cd/model";
@@ -1205,8 +1207,31 @@ export function createPlayback(
       if (!canStart(ownerReference)) throw new Error(t("Lecture indisponible."));
       if (device() === "@hqplayer")
         throw new Error(t("L’ajout à la file HQPlayer n’est pas pris en charge."));
-      const data = catalog(),
-        rows = queueAdditionSelection(raw, data.albums, data.artists, reference);
+      const data = catalog();
+      let rows = queueAdditionSelection(raw, data.albums, data.artists, reference);
+      const first = rows[0];
+      const album = first?.album;
+      if (
+        reference?.startsWith("release:") &&
+        owner &&
+        localCd?.deferAppend &&
+        first &&
+        album &&
+        rows.every((row) => row.album?.reference === album.reference)
+      ) {
+        const videos = await readAlbumVideos(album.reference, owner);
+        if (!current()) return 0;
+        if (busy() || !canStart(ownerReference)) throw new Error(t("Lecture indisponible."));
+        if (device() === "@hqplayer")
+          throw new Error(t("L’ajout à la file HQPlayer n’est pas pris en charge."));
+        if (videos?.items.length) {
+          const albumTotal = first.albumTotal + videos.items.length;
+          rows = [
+            ...rows.map((row) => ({ ...row, albumTotal })),
+            ...albumVideoQueueRows(album, videos, first.albumTotal, first.artist),
+          ];
+        }
+      }
       if (
         rows.some((row) => referenceSource(row.reference) !== source) ||
         existing.length + rows.length > 4096
@@ -1214,6 +1239,7 @@ export function createPlayback(
         throw new Error(t("Sélection audio invalide ou trop volumineuse (4096 pistes maximum)."));
       const deferred = await localCd?.deferAppend?.(rows);
       if (deferred !== undefined) return deferred;
+      if (rows.some((row) => row.video)) throw new Error(t("Lecture indisponible."));
       if (busy()) throw new Error(t("Lecteur occupé, réessayez."));
       setBusy(true);
       const active = ["playing", "paused", "connecting"].includes(state().status);

@@ -1374,6 +1374,76 @@ describe("queue additions", () => {
       dispose();
     });
   });
+  it("appends an album as an ordered audio and video program without starting playback", async () => {
+    await createRoot(async (dispose) => {
+      try {
+        const owner = { account: { role: "user" } } as AccountSession;
+        const deferAppend = vi.fn(
+          async (rows: import("./playback-selection").PlayableSelection[]) => rows.length,
+        );
+        const player = createPlayback(
+          () => true,
+          () => ({ albums: [album], artists: [] }),
+          undefined,
+          () => owner,
+          undefined,
+          { native: () => false, allowed: () => true, deferAppend },
+        );
+        vi.mocked(requestAede).mockImplementation(async (path) => {
+          if (path === "/api/v1/status")
+            return { capabilities: ["album_videos_v1", "album_video_visibility_v1"] };
+          if (path === "/api/v1/album-videos")
+            return {
+              release: album.reference,
+              items: [
+                { id: "0000000000000003", name: "03 Live.mp4", bytes: 1, duration_ms: 5000 },
+                { id: "0000000000000001", name: "01 Studio.mp4", bytes: 1, duration_ms: 4000 },
+                { id: "0000000000000002", name: "02 Extra.mp4", bytes: 1, duration_ms: 3000 },
+              ],
+            };
+          if (path === "/api/me/v1/annotation")
+            return {
+              reference: album.reference,
+              annotation: {
+                reference: album.reference,
+                loved: false,
+                rating: null,
+                note: null,
+                tags: [],
+                excluded_videos: ["0000000000000002"],
+              },
+            };
+          return {
+            items: [
+              {
+                reference: "track:one",
+                title: "First",
+                release: album.reference,
+                number: 1,
+                album_total: 1,
+              },
+            ],
+          };
+        });
+        expect(await player.appendReference(album.reference)).toBe(3);
+        expect(
+          deferAppend.mock.calls[0]?.[0].map(({ title, number, albumTotal }) => [
+            title,
+            number,
+            albumTotal,
+          ]),
+        ).toEqual([
+          ["First", 1, 4],
+          ["Studio", 2, 4],
+          ["Live", 4, 4],
+        ]);
+        expect(playbackStart).not.toHaveBeenCalled();
+        expect(playbackAppend).not.toHaveBeenCalled();
+      } finally {
+        dispose();
+      }
+    });
+  });
   it("adds a contextual artist through the canonical selection without starting playback", async () => {
     await createRoot(async (dispose) => {
       const p = createPlayback(

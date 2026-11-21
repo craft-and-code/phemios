@@ -1,4 +1,4 @@
-import { albumVideoTitle } from "./album-video-model";
+import { albumVideoQueueRows } from "./album-video-model";
 import type { AlbumVideoList } from "./album-video";
 import type { createAlbumVideoPlayback } from "./album-video-playback";
 import type { Album } from "./types";
@@ -49,6 +49,7 @@ export function createMixedQueue(
     segment: number[] = [],
     segmentQueue = -1,
     observedQueue = -1,
+    albumExtrasQueue = -1,
     handledEnd = -1,
     nextId = 0,
     owner:
@@ -147,6 +148,7 @@ export function createMixedQueue(
       options.scope(referenceSource(owner.reference)) === owner.scope);
   function retire(clear = true) {
     setNativeAlbumTotal(undefined);
+    albumExtrasQueue = -1;
     if (videoSlot() && !suspended()) options.video?.().stop();
     setSuspended(false);
     if (!active() && !owner) return;
@@ -331,27 +333,24 @@ export function createMixedQueue(
     queueId: number,
     ended: boolean,
   ) {
-    if (!list.items.length || music.state().queue_id !== queueId || !owns()) return;
-    if (rows().some((row) => row.video && row.album?.reference === album.reference)) return;
+    if (
+      !list.items.length ||
+      music.state().queue_id !== queueId ||
+      albumExtrasQueue === queueId ||
+      !owns()
+    )
+      return;
     const audioCount =
       music.queue().find((row) => row.album?.reference === album.reference)?.albumTotal ??
       album.trackCount ??
       music.queue().length;
     const albumTotal = audioCount + list.items.length;
-    const appended = list.items
-      .map((item, index): PlayableSelection => ({
-        video: { item, stream: list.stream, compact: list.compact, albumNumbered: true },
-        reference: `video:@phemios/${referenceSource(album.reference)}/${item.id}`,
-        title: albumVideoTitle(item),
-        artist: album.artistName ?? music.queue()[0]?.artist ?? "",
-        album,
-        number: audioCount + index + 1,
-        albumTotal,
-        durationMs: item.duration_ms,
-      }))
-      .filter(
-        (row) => !list.excluded?.includes(row.video!.item.selection_key ?? row.video!.item.id),
-      );
+    const appended = albumVideoQueueRows(
+      album,
+      list,
+      audioCount,
+      album.artistName ?? music.queue()[0]?.artist ?? "",
+    );
     if (!appended.length) {
       if (!active())
         setNativeAlbumTotal({
@@ -375,6 +374,7 @@ export function createMixedQueue(
       }
       if (at < 0) return;
       const index = at + 1;
+      albumExtrasQueue = queueId;
       setRows([
         ...rows().slice(0, index).map(withAlbumTotal),
         ...appended.map((row) => ({ ...row, index: nextId++ })),
@@ -384,7 +384,10 @@ export function createMixedQueue(
     }
     if (ended) observedQueue = queueId;
     const insertion = appendTracks(appended);
-    if (active()) setRows(rows().map(withAlbumTotal));
+    if (active()) {
+      albumExtrasQueue = queueId;
+      setRows(rows().map(withAlbumTotal));
+    }
     await insertion;
   }
   async function appendRadio(raw: Station) {

@@ -1,3 +1,8 @@
+import type { AlbumVideoList } from "./album-video";
+import type { PlayableSelection } from "./playback-selection";
+import { referenceSource } from "./sources";
+import type { Album } from "./types";
+
 export type AlbumVideo = {
   id: string;
   selection_key?: string;
@@ -42,4 +47,28 @@ export function isAlbumVideo(value: unknown): value is AlbumVideo {
     (row.mime === undefined ||
       (typeof row.mime === "string" && /^video\/[a-z0-9.-]{1,40}$/.test(row.mime)))
   );
+}
+
+/** Number the original album program, retaining gaps for excluded clips. */
+export function albumVideoQueueRows(
+  album: Album,
+  list: AlbumVideoList,
+  audioCount: number,
+  artist: string,
+): PlayableSelection[] {
+  return list.items.flatMap((item, index) => {
+    if (list.excluded?.includes(item.selection_key ?? item.id)) return [];
+    return [
+      {
+        video: { item, stream: list.stream, compact: list.compact, albumNumbered: true },
+        reference: `video:@phemios/${referenceSource(album.reference)}/${item.id}`,
+        title: albumVideoTitle(item),
+        artist,
+        album,
+        number: audioCount + index + 1,
+        albumTotal: audioCount + list.items.length,
+        durationMs: item.duration_ms,
+      },
+    ];
+  });
 }

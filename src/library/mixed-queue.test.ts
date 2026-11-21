@@ -1,3 +1,4 @@
+import { albumVideoQueueRows } from "./album-video-model";
 import { createRoot, createSignal } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { playbackControl } from "../platform/desktop";
@@ -927,6 +928,40 @@ it("omits an excluded clip without changing the album numbers of the remaining c
       const clips = queue.queue().filter((row) => row.video);
       expect(clips).toHaveLength(1);
       expect(clips[0]).toMatchObject({ title: "Studio", number: 3, albumTotal: 3 });
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it("attaches the current album's videos before another occurrence of the same edition", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      const { queue, start, nativeQueue } = videoFixture();
+      vi.mocked(nativeQueue).mockReturnValue(
+        ["a", "b"].map((title, index) => ({
+          ...track(title),
+          index,
+          album: bonusAlbum,
+          albumTotal: 2,
+        })),
+      );
+      await queue.deferAppend([
+        { ...track("a"), album: bonusAlbum, albumTotal: 4 },
+        ...albumVideoQueueRows(bonusAlbum, bonusVideos, 2, "Artist"),
+      ]);
+      await queue.appendAlbumVideos(bonusAlbum, bonusVideos, 10, false);
+      await queue.appendAlbumVideos(bonusAlbum, bonusVideos, 10, false);
+      expect(queue.queue().map((row) => row.title)).toEqual([
+        "a",
+        "b",
+        "Live",
+        "Studio",
+        "a",
+        "Live",
+        "Studio",
+      ]);
+      expect(start).not.toHaveBeenCalled();
     } finally {
       dispose();
     }
