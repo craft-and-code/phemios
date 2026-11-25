@@ -83,7 +83,7 @@ export function RadioPage(props: { query: string }) {
     radio = library.radio;
   const retained = radioBrowseSession.read();
   const [inspected, setInspected] = createSignal<Station | undefined>(
-    radioBrowseSession.takeInspection(),
+    radioBrowseSession.takeInspection() ?? retained?.inspected,
   );
   const inspectedUuid = createMemo(() => inspected()?.uuid);
   const notesScope = createMemo<RadioNoteScope | undefined>(() => {
@@ -262,6 +262,7 @@ export function RadioPage(props: { query: string }) {
       directory.snapshot(),
       genre(),
       streamFilters(),
+      inspected(),
     ),
   );
   createEffect(() => {

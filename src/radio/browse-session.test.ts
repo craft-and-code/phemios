@@ -63,3 +63,15 @@ it("hands a copied public station to the next radio view exactly once", () => {
   expect(session.takeInspection()).toBeUndefined();
   expect(session.read()).toBeUndefined();
 });
+
+it("restores the inspected live station after leaving the view, and clears it on Back", () => {
+  const session = createRadioBrowseSession();
+  const selected = { ...station };
+  session.remember(criteria, page(), undefined, undefined, selected);
+  selected.name = "outside edit";
+  expect(session.read()?.inspected).toEqual(station);
+  session.read()!.inspected!.name = "outside snapshot edit";
+  expect(session.read()?.inspected).toEqual(station);
+  session.remember(criteria, page());
+  expect(session.read()?.inspected).toBeUndefined();
+});
