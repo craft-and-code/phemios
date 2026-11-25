@@ -140,3 +140,49 @@ it("waits for verified policy admission before reading private queue metadata", 
   current.setScope("view-one");
   expect(current.restore).toHaveBeenCalledOnce();
 });
+
+it("releases inactive profile snapshots and reloads their persisted intent on return", () => {
+  const host = setup();
+  host.setRows([row]);
+  host.setState({
+    ...idlePlayback,
+    reference: row.reference,
+    queue: [0],
+    total: 1,
+    position_ms: 1000,
+  });
+  host.control.flush();
+  host.setRows([]);
+  host.setScope("view-two");
+  values.clear(); // A separate window/profile management action removed the old stored intent.
+  const reads = vi.spyOn(localStorage, "getItem");
+  reads.mockClear();
+  host.setScope("view-one");
+  expect(reads).toHaveBeenCalled();
+  expect(host.restore).not.toHaveBeenCalled();
+});
+
+it.runIf(typeof globalThis.gc === "function")(
+  "allows abandoned queue rows to be collected after 100 profile changes",
+  async () => {
+    vi.useRealTimers();
+    const host = setup();
+    const references: WeakRef<readonly PlayableSelection[]>[] = [];
+    function visit(index: number) {
+      host.setScope(`memory-profile-${index}`);
+      const rows = [{ ...row, title: `Synthetic ${index}` }];
+      references.push(new WeakRef(rows));
+      host.setRows(rows);
+      host.setState({ ...idlePlayback, reference: row.reference, queue: [0], total: 1 });
+      host.control.flush();
+      host.setRows([]);
+    }
+    for (let index = 0; index < 100; index++) visit(index);
+    host.setSession(undefined);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    globalThis.gc!();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    globalThis.gc!();
+    expect(references.filter((reference) => reference.deref())).toHaveLength(0);
+  },
+);

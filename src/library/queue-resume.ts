@@ -101,6 +101,16 @@ export function createQueueResume(options: {
     const occupied = options.rows().length > 0;
     if (!enabled()) return;
     untrack(() => {
+      // Disk owns inactive resume intent. Retaining every profile here also retains
+      // its full queue and immutable login for the entire application lifetime.
+      for (const [owner, entry] of entries) {
+        if (
+          sessions.some((current) => current.owner === owner && current.session === entry.session)
+        )
+          continue;
+        if (pending?.entry === entry) flush();
+        entries.delete(owner);
+      }
       for (const { source, session, owner } of sessions) {
         if (!session || !owner || entries.get(owner)?.session === session) continue;
         const entry: Entry = {
