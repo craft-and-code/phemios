@@ -104,3 +104,5 @@ pub mod transfer_parallel;
 pub mod presentation_server;
 
 pub mod mtv_player;
+
+pub mod artist_photos;

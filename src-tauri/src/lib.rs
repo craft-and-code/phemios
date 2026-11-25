@@ -191,6 +191,7 @@ pub fn run() -> Result<(), tauri::Error> {
             app.manage(std::sync::Arc::new(display_awake::Awake::new()));
             app.manage(cd::Cd::default());
             app.manage(std::sync::Arc::new(transfer::Transfers::default()));
+            app.manage(artist_pdf::ArtistPhotos::default());
             app.manage(encyclopedia::Encyclopedia::new(
                 app.path().app_data_dir()?.join("public-biographies"),
             ));
@@ -286,6 +287,7 @@ pub fn run() -> Result<(), tauri::Error> {
             hqplayer::hqplayer_disconnect,
             notes::note_export,
             artist_pdf::artist_pdf_download,
+            artist_pdf::artist_pdf_photos,
             library_documents::library_document_export,
             library_documents::library_document_preview,
             library_documents::library_document_apply,

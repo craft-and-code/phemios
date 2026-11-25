@@ -515,6 +515,7 @@ pub(crate) async fn aede_missing_cover(
     artist: String,
     group: String,
     download: bool,
+    expected_session: Option<String>,
     state: State<'_, Aede>,
 ) -> Result<tauri::ipc::Response, String> {
     bridge(version)?;
@@ -522,7 +523,12 @@ pub(crate) async fn aede_missing_cover(
     let state = state.owner(origin);
     // Capture before the client: even a guest cache read must not outlive a later child login.
     let generation = state.generation.clone();
-    let ticket = generation.load(std::sync::atomic::Ordering::SeqCst);
+    let ticket = match expected_session {
+        Some(value) => value
+            .parse::<u64>()
+            .map_err(|_| "Session native invalide.")?,
+        None => generation.load(std::sync::atomic::Ordering::SeqCst),
+    };
     let sessions = state.session.clone();
     let cache = state.cache.clone();
     let session = sessions
