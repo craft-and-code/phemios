@@ -2,6 +2,9 @@ import type { JSX } from "solid-js";
 import type { HomeAvatarInstrument } from "../../home/avatar-instruments";
 /** Presentation identities only; the host owns account scoping, source data and persistence. */
 export type HomeWidgetId =
+  | "randomPlayback"
+  | "subscriptions"
+  | "recentAlbums"
   | "achievements"
   | "concerts"
   | "events"
@@ -44,6 +47,8 @@ export interface HomeMediaItem {
   image?: string | undefined;
   releaseReference?: string | undefined;
   exactEdition?: boolean | undefined;
+  feedUrl?: string | undefined;
+  unplayed?: boolean | undefined;
   value?: string | undefined;
 }
 export interface HomeMetric {
@@ -76,6 +81,8 @@ export interface HomeSummaryItem {
   detail?: string | undefined;
 }
 export interface HomeDashboardData {
+  subscriptions?: HomeResource<readonly HomeMediaItem[]> | undefined;
+  recentAlbums?: HomeResource<readonly HomeMediaItem[]> | undefined;
   achievements?: HomeResource<import("../../library/achievements").Achievements> | undefined;
   listenLater?: HomeResource<readonly HomeMediaItem[]> | undefined;
   lastCompilation?: HomeResource<HomeMediaItem | null> | undefined;
@@ -96,6 +103,12 @@ export interface HomeDashboardData {
 export interface HomeDashboardProps {
   /** Replacing the owner retires local avatar drafts and active gestures. */
   identity: unknown;
+  randomKind?: import("../../home/settings").HomeRandomKind | undefined;
+  onRandomKindChange?: ((kind: import("../../home/settings").HomeRandomKind) => void) | undefined;
+  onRandomPlay?: ((animation: Promise<unknown>) => Promise<void>) | undefined;
+  randomBusy?: boolean | undefined;
+  randomError?: string | undefined;
+  onRecentAlbums?: (() => void) | undefined;
   alarms?:
     | {
         items: readonly import("../../library/alarm-model").PlaybackAlarm[];
@@ -136,6 +149,7 @@ export interface HomeDashboardProps {
   onLayoutChange: (layout: HomeWidgetLayout[]) => void;
   onLimitsChange: (limits: HomeDashboardLimits) => void;
   artwork?: ((item: HomeMediaItem, fallbackIcon?: string) => JSX.Element) | undefined;
+  albumActions?: ((item: HomeMediaItem) => JSX.Element) | undefined;
   onOpen: (item: HomeMediaItem) => void;
   onPlay?: ((item: HomeMediaItem) => void) | undefined;
   onAvatarFile: (file: File) => void;

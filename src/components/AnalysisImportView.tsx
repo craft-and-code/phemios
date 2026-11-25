@@ -41,7 +41,7 @@ export function AnalysisImportView(
   return (
     <>
       <ActionButton
-        icon="upload"
+        icon={"onImport" in props ? "eye" : "download"}
         title={props.title}
         busy={busy()}
         disabled={props.disabled ?? false}

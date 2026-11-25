@@ -116,3 +116,13 @@ it("keeps an optional public station homepage separate from the stream address",
     expect(row?.website).toBeUndefined();
   }
 });
+
+it("treats directory unknown codec sentinels and a zero bitrate as missing metadata", () => {
+  for (const codec of ["UNKNOWN", " Unknown ", "Unknow", "N/A", ""]) {
+    const row = parseStations([{ ...station, codec, bitrate: 0 }]).stations[0]!;
+    expect(row.codec).toBe("");
+    expect(row.bitrate).toBe(0);
+    expect(row.uuid).toBe(station.stationuuid);
+  }
+  expect(parseStations([{ ...station, codec: " AAC " }]).stations[0]!.codec).toBe("AAC");
+});

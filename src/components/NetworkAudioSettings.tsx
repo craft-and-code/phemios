@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { deviceKey, protocolNames } from "../network-audio/profiles";
 import { networkAudioAddress } from "../network-audio/address";
@@ -88,15 +89,14 @@ export function NetworkAudioSettings(props: {
             <small>
               {t("Adresse réseau")} · {bind()}
             </small>
-            <button
+            <IconButton
               class="icon-button quiet"
               title={t("Modifier l’adresse réseau")}
-              aria-label={t("Modifier l’adresse réseau")}
+              label={t("Modifier l’adresse réseau")}
               disabled={audio.busy() || audio.active()}
               onClick={() => setEditing(true)}
-            >
-              <Icon name="edit" />
-            </button>
+              icon={<Icon name="edit" />}
+            />
           </div>
         }
       >

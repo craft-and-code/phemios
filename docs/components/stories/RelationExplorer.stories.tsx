@@ -563,3 +563,47 @@ export const SavedRelationships: Story = {
     canvasElement.dataset.savedRelationshipsChecked = "passed";
   },
 };
+
+export const ContributionWidth: Story = {
+  render: () => (
+    <div class="relation-width-scenario">
+      <style>{`.component-frame:has(.relation-width-scenario) { max-width: none; }`}</style>
+      <RelationExplorerView
+        entity={{
+          ...root,
+          items: [
+            {
+              reference: track.reference,
+              title: track.title,
+              reason: "track_contributions",
+              detail: "Horizons",
+              source: "tags",
+              evidence: [],
+            },
+          ],
+        }}
+        trail={[]}
+        mode="summary"
+        onMode={() => {}}
+        onSelect={() => {}}
+        annotations={
+          <details class="catalogue-relation relation-annotations">
+            <summary>Notes et étiquettes des liens</summary>
+            <p>Une annotation</p>
+          </details>
+        }
+      />
+    </div>
+  ),
+  play: ({ canvasElement }) => {
+    const note = canvasElement.querySelector(".relation-annotations")!.getBoundingClientRect();
+    const contribution = within(canvasElement)
+      .getByRole("heading", { name: "Contributions aux pistes" })
+      .closest("section")!
+      .getBoundingClientRect();
+    expect(Math.abs(note.left - contribution.left)).toBeLessThan(1);
+    expect(Math.abs(note.right - contribution.right)).toBeLessThan(1);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
+    canvasElement.dataset.contributionWidthChecked = "passed";
+  },
+};

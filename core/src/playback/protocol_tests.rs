@@ -1,14 +1,14 @@
 use super::*;
 #[test]
 fn pcm_accepts_only_complete_finite_mono_or_stereo_frames() {
-    let bytes: Vec<_> = [0.25_f32, -0.5]
+    let bytes: Vec<_> = [0.25_f64, -0.5]
         .into_iter()
-        .flat_map(f32::to_le_bytes)
+        .flat_map(f64::to_le_bytes)
         .collect();
     assert_eq!(pcm(&bytes, 2).unwrap(), vec![[0.25, -0.5]]);
-    assert_eq!(pcm(&bytes[..4], 1).unwrap(), vec![[0.25, 0.25]]);
+    assert_eq!(pcm(&bytes[..8], 1).unwrap(), vec![[0.25, 0.25]]);
     assert!(pcm(&bytes[..7], 2).is_err());
-    assert!(pcm(&f32::NAN.to_le_bytes(), 1).is_err());
+    assert!(pcm(&f64::NAN.to_le_bytes(), 1).is_err());
     assert!(pcm(&bytes, 3).is_err());
 }
 #[test]
@@ -34,12 +34,13 @@ fn start_is_catalog_scoped_and_preserves_the_server_control_budget() {
     )
     .unwrap();
     assert_eq!(value["interactive"], true);
+    assert_eq!(value["pcm_encoding"], "f64le");
     assert_eq!(value["normalize"], "off");
     assert_eq!(value["sample_rate"], 48000);
 }
 #[test]
 fn format_preserves_source_offset_but_refuses_wrong_track_rate_or_channels() {
-    let value = json!({"type":"format","track":"track:one","encoding":"f32le","sample_rate":48000,"channels":2,"epoch":1,"position_ms":1234,"duration_ms":null});
+    let value = json!({"type":"format","track":"track:one","encoding":"f64le","sample_rate":48000,"channels":2,"epoch":1,"position_ms":1234,"duration_ms":null});
     let parsed = format(&value, "track:one", 48000).unwrap();
     assert_eq!(parsed.position, 1234);
     assert_eq!(parsed.duration, None);
@@ -80,7 +81,7 @@ fn history_failure_preserves_uncertainty_and_identifies_changed_sources() {
 
 #[test]
 fn remote_timing_cannot_overflow_crossfade_frame_conversion() {
-    let valid = json!({"type":"format","track":"track:one","encoding":"f32le","sample_rate":192000,"channels":2,"epoch":1,"position_ms":0,"duration_ms":1000});
+    let valid = json!({"type":"format","track":"track:one","encoding":"f64le","sample_rate":192000,"channels":2,"epoch":1,"position_ms":0,"duration_ms":1000});
     for field in ["duration_ms", "position_ms"] {
         let mut broken = valid.clone();
         broken[field] = json!(u64::MAX);
@@ -128,10 +129,10 @@ fn floating_headroom_requires_explicit_dsp_policy_and_keeps_original_samples() {
         );
         assert!(v.get("sample_rate").is_none());
     }
-    let bytes = 1.25_f32.to_le_bytes();
+    let bytes = 1.25_f64.to_le_bytes();
     assert!(pcm(&bytes, 1).is_err());
     assert_eq!(pcm_with_headroom(&bytes, 1, true).unwrap(), vec![[1.25; 2]]);
-    for sample in [f32::NAN, f32::INFINITY, 1_000_001.] {
+    for sample in [f64::NAN, f64::INFINITY, 1_000_001.] {
         assert!(pcm_with_headroom(&sample.to_le_bytes(), 1, true).is_err());
     }
 }
@@ -230,7 +231,7 @@ fn integer_transport_is_validated_by_the_sdk_and_never_admitted_into_the_float_m
         context
     );
     assert!(format(&value, "track:one", 48000).is_err());
-    value["encoding"] = json!("f32le");
+    value["encoding"] = json!("f64le");
     value["pcm_integrity"] = json!("sha256");
     assert!(format(&value, "track:one", 48000).is_err());
 }
@@ -308,11 +309,11 @@ fn source_programme_boundary_excludes_tails_and_refuses_foreign_or_impossible_co
 
 #[test]
 fn native_pcm_requires_explicit_matching_speaker_positions() {
-    let mut response = json!({"type":"format","encoding":"f32le","track":"track:seven","sample_rate":48000,"channels":8,"channel_mask":0x63f,"epoch":0,"position_ms":0,"duration_ms":100});
+    let mut response = json!({"type":"format","encoding":"f64le","track":"track:seven","sample_rate":48000,"channels":8,"channel_mask":0x63f,"epoch":0,"position_ms":0,"duration_ms":100});
     let format = format(&response, "track:seven", 48000).unwrap();
     assert_eq!(format.layout, aede_audio::dsp::ChannelLayout::Mask(0x63f));
-    let values = [0.01_f32, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08];
-    let bytes: Vec<_> = values.into_iter().flat_map(f32::to_le_bytes).collect();
+    let values = [0.01_f64, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08];
+    let bytes: Vec<_> = values.into_iter().flat_map(f64::to_le_bytes).collect();
     assert_eq!(pcm_bus(&bytes, 8, false).unwrap(), vec![values]);
     for mask in [Value::Null, json!(3), json!(0x100000ff_u32)] {
         response["channel_mask"] = mask;
@@ -323,7 +324,7 @@ fn native_pcm_requires_explicit_matching_speaker_positions() {
 #[test]
 fn stereo_fallback_cannot_claim_surround_or_unknown_speaker_positions() {
     for (channels, mask) in [(1, 1), (2, 3)] {
-        let mut value = json!({"type":"format","track":"track:fallback","encoding":"f32le","sample_rate":48000,"channels":channels,"epoch":0,"position_ms":0,"duration_ms":100});
+        let mut value = json!({"type":"format","track":"track:fallback","encoding":"f64le","sample_rate":48000,"channels":channels,"epoch":0,"position_ms":0,"duration_ms":100});
         assert!(format(&value, "track:fallback", 48000).is_ok());
         value["channel_mask"] = json!(mask);
         assert!(format(&value, "track:fallback", 48000).is_ok());
@@ -370,7 +371,7 @@ fn album_context_requires_shared_validation_and_client_processing_confirmation()
     let document = aede_audio::playback::AlbumProfile::from_profile(&profile)
         .unwrap()
         .document();
-    let mut value = json!({"type":"format","encoding":"f32le","track":"track:album","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":100,"client_dsp":true,"album_dsp":document});
+    let mut value = json!({"type":"format","encoding":"f64le","track":"track:album","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":100,"client_dsp":true,"album_dsp":document});
     assert_eq!(
         format(&value, "track:album", 48000)
             .unwrap()

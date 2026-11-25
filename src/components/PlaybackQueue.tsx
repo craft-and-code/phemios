@@ -1,3 +1,5 @@
+import { createMediaLevel } from "../library/media-level";
+import { radioQueueOccurrence } from "../library/playback-display";
 import { createSortScrollRetention } from "../navigation/sort-scroll";
 import { CatalogueArtwork } from "./CatalogueArtwork";
 import { StationLogo } from "./StationLogo";
@@ -54,6 +56,22 @@ export function PlaybackQueue(props: {
     const label = collectionDuration(total.milliseconds);
     return total.unknown ? `${label} · ${t("{0} durées inconnues", total.unknown)}` : label;
   };
+  const liveRadioIndex = createMemo(() =>
+    ["playing", "paused", "connecting"].includes(library.radio.status())
+      ? radioQueueOccurrence(
+          player.queue(),
+          library.radio.station()?.uuid,
+          player.radioQueueActive() ? player.state().index : undefined,
+        )
+      : undefined,
+  );
+  const radioLevel = createMediaLevel(
+    () =>
+      liveRadioIndex() !== undefined && library.radio.status() === "playing"
+        ? library.radio.station()?.uuid
+        : undefined,
+    library.radio.sample,
+  );
   const grips = new Map<number, HTMLButtonElement>();
   let disposed = false;
   onCleanup(() => {
@@ -150,6 +168,7 @@ export function PlaybackQueue(props: {
           <QueueCollection />
           <QueueClearButton
             count={player.queue().length}
+            standalone={props.standalone}
             busy={player.busy()}
             clearing={player.clearing()}
             onClear={() => {
@@ -208,12 +227,22 @@ export function PlaybackQueue(props: {
                 ) : undefined
               }
               status={
-                ["playing", "paused", "connecting"].includes(player.visualState().status) &&
-                row.index === player.state().index
-                  ? (player.visualState().status as "playing" | "paused" | "connecting")
-                  : undefined
+                row.radio
+                  ? row.index === liveRadioIndex()
+                    ? (library.radio.status() as "playing" | "paused" | "connecting")
+                    : undefined
+                  : ["playing", "paused", "connecting"].includes(player.visualState().status) &&
+                      row.index === player.state().index
+                    ? (player.visualState().status as "playing" | "paused" | "connecting")
+                    : undefined
               }
-              level={row.video ? library.albumVideo.level() : player.visualState().level}
+              level={
+                row.radio
+                  ? radioLevel()
+                  : row.video
+                    ? library.albumVideo.level()
+                    : player.visualState().level
+              }
               reorderable={reorderable()}
               playable={player.canStart(row.reference) && !player.busy()}
               drag={drag}

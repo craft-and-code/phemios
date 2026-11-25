@@ -6,7 +6,7 @@ const SAMPLES: usize = 8192;
 /// One stereo AudioWorklet instance; no catalogue, credentials, filesystem or native output.
 pub struct WebDsp {
     dsp: Dsp,
-    samples: Vec<f32>,
+    samples: Vec<f64>,
     muted: bool,
 }
 impl WebDsp {
@@ -31,7 +31,7 @@ impl WebDsp {
         self.samples.len()
     }
     /// App volume uses the existing Aède gain ramp; exact mute publishes zeros.
-    pub fn set_volume(&mut self, volume: f32) -> bool {
+    pub fn set_volume(&mut self, volume: f64) -> bool {
         if !volume.is_finite() || !(0.0..=1.0).contains(&volume) {
             return false;
         }
@@ -92,7 +92,7 @@ pub fn buffer_len() -> usize {
 }
 /// Validate and apply an app volume request outside rendering.
 #[wasm_bindgen]
-pub fn set_volume(volume: f32) -> bool {
+pub fn set_volume(volume: f64) -> bool {
     PROCESSOR.with(|cell| {
         cell.try_borrow_mut()
             .ok()

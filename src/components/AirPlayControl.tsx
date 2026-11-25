@@ -1,3 +1,4 @@
+import { PresentationControl } from "./PresentationControl";
 import type { AirPlayRoute } from "../platform/airplay";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { useLibrary } from "../library/context";
@@ -20,7 +21,16 @@ export function AirPlayControl(props: {
   onMount(() => window.addEventListener("focus", refresh));
   onCleanup(() => window.removeEventListener("focus", refresh));
   return (
-    <>
+    <Show
+      when={props.route !== "presentation"}
+      fallback={
+        <PresentationControl
+          mode="airplay"
+          onPresent={props.onPresent}
+          withLabel={!props.onPresent}
+        />
+      }
+    >
       <ReceiverButton
         receiver="AirPlay"
         withLabel={!props.onPresent}
@@ -49,6 +59,6 @@ export function AirPlayControl(props: {
           onClose={() => setOpened(false)}
         />
       </Show>
-    </>
+    </Show>
   );
 }

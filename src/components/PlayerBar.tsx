@@ -1,4 +1,5 @@
 import type { AirPlayRoute } from "../platform/airplay";
+import { ChromecastControl } from "./ChromecastControl";
 import { AirPlayControl } from "./AirPlayControl";
 import { Feedback } from "./Feedback";
 import { playbackDspOutput } from "./playback-dsp-scope";
@@ -323,6 +324,10 @@ export function PlayerBar(
               onRefresh={() => player.discover()}
             />
           </div>
+          <ChromecastControl
+            video={preparedVideo()}
+            nativePresentation={props.airplay === "presentation"}
+          />
           <Show when={props.airplay}>{(route) => <AirPlayControl route={route()} />}</Show>
           <PlaybackModeSelect
             policy={player.policy()}

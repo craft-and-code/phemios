@@ -41,6 +41,8 @@
     "d3-geo": "3.1.1",
     "ical.js": "2.2.1",
     "lucide-solid": "1.61.0",
+    "pdfkit": "0.21.0",
+    "remark": "15.0.1",
     "solid-js": "1.9.17"
   },
   "devDependencies": {
@@ -48,6 +50,7 @@
     "@tauri-apps/cli": "2.12.1",
     "@types/d3-geo": "3.1.1",
     "@types/node": "26.6.4",
+    "@types/pdfkit": "0.17.7",
     "oxlint": "1.87.0",
     "prettier": "3.9.9",
     "storybook": "10.6.3",

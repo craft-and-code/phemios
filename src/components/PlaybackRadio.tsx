@@ -1,3 +1,4 @@
+import { CopyTextButton } from "./CopyTextButton";
 import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
 import { countryName, t, locale } from "../i18n";
 import type { Station } from "../radio/directory";
@@ -7,9 +8,10 @@ import { StationLogo } from "./StationLogo";
 import { podcastArtworkUrl } from "../podcasts/artwork";
 import storeBadge from "../radio/itunes-store-badge.png";
 import "./PlaybackCoverDetails.css";
-type Listing = { artwork: string; url: string };
+type Listing = { artwork: string; url: string; kind?: "artist" };
 interface Props {
   station: Station;
+  onCopy: (text: string) => Promise<void>;
   track?: RadioTrack | undefined;
   loadLogo?: (uuid: string) => Promise<ArrayBuffer>;
   lookup: (
@@ -73,7 +75,7 @@ export function PlaybackRadio(props: Props) {
                       ? listing().artwork
                       : podcastArtworkUrl(listing().artwork)
                   }
-                  alt={song()?.title ?? ""}
+                  alt={(listing().kind === "artist" ? song()?.artist : song()?.title) ?? ""}
                   onError={(event) => {
                     if (event.currentTarget.src !== listing().artwork)
                       setThumbnail(listing().artwork);
@@ -93,27 +95,47 @@ export function PlaybackRadio(props: Props) {
               {[props.station.name, props.track?.album].filter(Boolean).join(" · ")}
             </p>
           </Show>
-          <p class="muted">
-            {[
-              countryName(props.station.countryCode, props.station.country),
-              props.station.codec,
-              props.station.bitrate ? props.station.bitrate + " kbit/s" : "",
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          <Show when={listing()}>
-            {(listing) => (
-              <a href={listing().url} target="_blank" rel="noopener noreferrer">
-                <img
-                  src={storeBadge}
-                  width="138"
-                  height="40"
-                  alt={t("Voir cette piste sur l’iTunes Store")}
-                />
-              </a>
-            )}
-          </Show>
+          <div class="radio-programme-facts">
+            <p class="muted">
+              {[
+                countryName(props.station.countryCode, props.station.country),
+                props.station.codec,
+                props.station.bitrate ? props.station.bitrate + " kbit/s" : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            <Show when={props.track?.title.trim()}>
+              <CopyTextButton
+                text={
+                  song()
+                    ? `${song()!.artist} — ${song()!.title}`
+                    : (props.track?.title.trim() ?? "")
+                }
+                label={t("Copier l’artiste et le titre")}
+                onCopy={props.onCopy}
+              />
+            </Show>
+          </div>
+          <div class="radio-song-actions">
+            <Show when={listing()}>
+              {(listing) => (
+                <a href={listing().url} target="_blank" rel="noopener noreferrer">
+                  <Show
+                    when={listing().kind !== "artist"}
+                    fallback={<span class="metadata-link">{t("Photo de l’artiste · Deezer")}</span>}
+                  >
+                    <img
+                      src={storeBadge}
+                      width="138"
+                      height="40"
+                      alt={t("Voir cette piste sur l’iTunes Store")}
+                    />
+                  </Show>
+                </a>
+              )}
+            </Show>
+          </div>
         </div>
       </div>
     </section>

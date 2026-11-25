@@ -1,11 +1,15 @@
+import { FileImportButton } from "../components/FileImportButton";
 import { batch, createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
 import {
   ArtistArtworkReport,
+  artworkSearchLabel,
   artworkFamilies,
   missingArtworkTotal,
   type ArtworkCategory,
   type ArtworkPage,
 } from "../components/ArtistArtworkReport";
+import { artistArtworkRequest } from "../library/artwork-search";
+import { hasActiveEnrichment } from "../library/enrichment";
 import { logoResultMessage, type LogoOrigin } from "../library/artwork-logo-result";
 import { ActionButton } from "../components/ActionButton";
 import { errorMessage } from "../library/aede-availability";
@@ -30,10 +34,12 @@ export function ArtworkDiagnostic() {
       ? { owner, source, policy: library.parental.viewScope() }
       : false;
   });
+  const [importSupported, setImportSupported] = createSignal(false);
   const [kind, setKind] = createSignal<ArtworkCategory>("all");
   const [offset, setOffset] = createSignal(0);
   const [labelsOpened, setLabelsOpened] = createSignal(false);
   const [logoActive, setLogoActive] = createSignal<string>();
+  const [artworkJob, setArtworkJob] = createSignal<number>();
   const [logoStatus, setLogoStatus] = createSignal("");
   const [logoError, setLogoError] = createSignal("");
   let alive = true;
@@ -41,11 +47,13 @@ export function ArtworkDiagnostic() {
   createEffect(() => {
     account();
     setOffset(0);
+    setImportSupported(false);
     setLogoActive(undefined);
+    setArtworkJob(undefined);
     setLogoStatus("");
     setLogoError("");
   });
-  const capability = createDiagnosticRead(account, async ({ owner, source }) => {
+  const capability = createDiagnosticRead(account, async ({ owner, source }, admission) => {
     const status = await requestAede<{ capabilities?: string[] }>(
       "/api/v1/status",
       {},
@@ -54,6 +62,8 @@ export function ArtworkDiagnostic() {
       source,
       owner,
     );
+    if (admission.current())
+      setImportSupported(status.capabilities?.includes("artist_artwork_import_v1") === true);
     return status.capabilities?.includes("missing_artist_artwork_v2") === true;
   });
   const page = createDiagnosticRead(
@@ -113,15 +123,67 @@ export function ArtworkDiagnostic() {
     if (ready && ready.offset && ready.offset >= missingArtworkTotal(ready))
       setOffset(Math.floor(Math.max(0, missingArtworkTotal(ready) - 1) / size) * size);
   });
+  async function importImage(
+    row: ArtworkPage["items"][number],
+    family: import("../components/ArtistArtworkReport").ArtworkFamily,
+    file: File,
+  ) {
+    const held = account();
+    if (!held || held.owner.account.role !== "admin" || !importSupported() || logoActive()) return;
+    if (!file.size || file.size > 8 * 1024 * 1024) {
+      setLogoError(t("Choisissez une image PNG ou JPEG de 8 Mio maximum."));
+      return;
+    }
+    const current = () => alive && account() === held;
+    setLogoActive(row.reference);
+    setLogoError("");
+    setLogoStatus("");
+    try {
+      const bytes = Array.from(new Uint8Array(await file.arrayBuffer()));
+      if (!current()) return;
+      await requestAede(
+        "/api/admin/v1/artist-artwork",
+        {},
+        "POST",
+        { reference: row.reference, kind: family, bytes },
+        held.source,
+        held.owner,
+      );
+      if (!current()) return;
+      void library.sync(held.source);
+      setLogoStatus(t("Image importée."));
+      await page.refetchAfterWrite();
+    } catch (failure) {
+      if (current()) setLogoError(errorMessage(failure));
+    } finally {
+      if (current()) setLogoActive(undefined);
+    }
+  }
   function canSearch(row: ArtworkPage["items"][number]) {
     const held = account();
     return (
       held &&
       held.owner.account.role === "admin" &&
-      row.logo_searchable === true &&
-      page.current()?.logo_import_supported === true
+      (kind() === "logo"
+        ? row.logo_searchable === true && page.current()?.logo_import_supported === true
+        : ["portrait", "banner", "background"].includes(kind()))
     );
   }
+
+  createEffect(() => {
+    const id = artworkJob();
+    if (id === undefined) return;
+    const job = library.tasks
+      .jobs()
+      .find((job) => job.task_id === id && job.source === (account() || undefined)?.source);
+    if (job && ["completed", "cancelled", "failed"].includes(job.status)) {
+      setArtworkJob(undefined);
+      if (job.status === "failed")
+        setLogoError(t("La recherche de visuels a échoué. Consultez les tâches."));
+      else setLogoStatus(t("Recherche de visuels terminée."));
+      void page.refetchAfterWrite();
+    }
+  });
   async function searchLogo(row: ArtworkPage["items"][number]) {
     const held = account();
     if (!held || !canSearch(row) || logoActive()) return;
@@ -130,6 +192,20 @@ export function ArtworkDiagnostic() {
     setLogoStatus("");
     setLogoError("");
     try {
+      const family = kind();
+      if (family === "portrait" || family === "banner" || family === "background") {
+        const results = await library.tasks.enrich(
+          [held.source],
+          artistArtworkRequest(row.name, family),
+        );
+        if (!current()) return;
+        const result = results?.[0];
+        if (!result) throw Error(t("Une récupération est déjà en cours."));
+        if ("error" in result) throw Error(result.error);
+        setArtworkJob(result.task);
+        setLogoStatus(t("Recherche de visuels démarrée pour {0}.", row.name));
+        return;
+      }
       const response = await requestAede<LogoOrigin | null>(
         "/api/admin/v1/label-logo",
         {},
@@ -158,17 +234,36 @@ export function ArtworkDiagnostic() {
         unavailable={capability.current() === false}
         error={logoError() || capability.error() || page.error()}
         logoStatus={logoStatus()}
-        logoAction={(row) => (
-          <Show when={canSearch(row)}>
-            <ActionButton
-              icon="search"
-              busy={logoActive() === row.reference}
-              disabled={!!logoActive()}
-              onClick={() => void searchLogo(row)}
+        artworkAction={(row, family) => (
+          <div class="doctor-artwork-actions">
+            <Show when={canSearch(row)}>
+              <ActionButton
+                icon="search"
+                busy={logoActive() === row.reference}
+                disabled={
+                  !!logoActive() ||
+                  library.tasks.enrichmentPending() ||
+                  hasActiveEnrichment(library.tasks.jobs())
+                }
+                onClick={() => void searchLogo(row)}
+              >
+                {t(artworkSearchLabel(family))}
+              </ActionButton>
+            </Show>
+            <Show
+              when={
+                account() &&
+                (account() || undefined)?.owner.account.role === "admin" &&
+                importSupported()
+              }
             >
-              {t("Rechercher un logo")}
-            </ActionButton>
-          </Show>
+              <FileImportButton
+                name={row.name}
+                disabled={!!logoActive()}
+                onFile={(file) => void importImage(row, family, file)}
+              />
+            </Show>
+          </div>
         )}
         onKind={(next) => {
           if (next === kind()) return;

@@ -22,6 +22,12 @@ it("keeps transport proof scoped before DSP and rejects impossible queue snapsho
     },
   };
   expect(parsePlaybackEvidence(value)?.transport?.status).toBe("verified");
+  expect(
+    parsePlaybackEvidence({
+      ...value,
+      transport: { ...value.transport, scope: "received_f64le_before_client_dsp" },
+    })?.transport?.scope,
+  ).toBe("received_f64le_before_client_dsp");
   expect(parsePlaybackEvidence(undefined)).toBeNull();
   expect(() =>
     parsePlaybackEvidence({ ...value, transport: { ...value.transport, scope: "after_dsp" } }),

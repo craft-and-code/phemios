@@ -26,18 +26,18 @@ export function repeatDisabled(
   return busy || !ready || external || !["playing", "paused"].includes(status);
 }
 
-/** A prepared playlist must be launchable even while an external stream owns the other views. */
+/** Navigation cannot replace the programme that owns footer information and transport. */
 export function footerTransport(input: {
-  queueView: boolean;
-  queued: boolean;
+  /** Legacy navigation hints do not determine the displayed transport. */
+  queueView?: boolean;
+  queued?: boolean;
   podcast: boolean;
   radio: boolean;
 }): "catalog" | "podcast" | "radio" {
-  if (input.queueView && input.queued) return "catalog";
   return input.podcast ? "podcast" : input.radio ? "radio" : "catalog";
 }
 
-/** Detail routes retain their origin menu; only the actual workspace owns prepared-list controls. */
+/** Detail routes retain their origin menu; this identity does not grant footer ownership. */
 export function isQueueWorkspace(route: Route): boolean {
   return route.kind === "section" && route.section === "playlists";
 }

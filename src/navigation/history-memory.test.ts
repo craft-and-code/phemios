@@ -184,3 +184,65 @@ it("retains a collection rule and its source when opening a test from the collec
   expect(nav.route()).toMatchObject({ section: "search", query: "" });
   dispose();
 });
+
+it("returns from an album's artist link to the artist's reading position", () => {
+  createRoot((dispose) => {
+    const view = navigationTestHost();
+    const nav = createNavigation(view.host, () => "Nacre");
+    const artist = "#/artist/artist%3Anacre";
+    nav.navigate(artist);
+    view.setTop(1720);
+    nav.navigate("#/album/release%3Aone");
+    expect(view.top()).toBe(0);
+    nav.navigate(artist);
+    expect(view.top()).toBe(1720);
+    nav.navigate("#/album/release%3Atwo");
+    nav.goBack();
+    expect(view.top()).toBe(1720);
+    dispose();
+  });
+});
+
+it("keeps linked artist positions independent and honors an explicit reset", () => {
+  createRoot((dispose) => {
+    const view = navigationTestHost();
+    const nav = createNavigation(view.host, () => "Artist");
+    const first = "#/artist/artist%3Afirst",
+      second = "#/artist/artist%3Asecond";
+    nav.navigate(first);
+    view.setTop(1720);
+    nav.navigate(second);
+    expect(view.top()).toBe(0);
+    view.setTop(280);
+    nav.navigate(first);
+    expect(view.top()).toBe(1720);
+    nav.navigate(first, { resetScroll: true });
+    expect(view.top()).toBe(0);
+    nav.navigate(second);
+    expect(view.top()).toBe(280);
+    dispose();
+  });
+});
+
+it("retires linked artist positions when the navigation owner changes", () => {
+  const state = createRoot((dispose) => {
+    const [owner, setOwner] = createSignal({ account: "first" });
+    const view = navigationTestHost();
+    const nav = createNavigation(view.host, () => "Artist", owner);
+    return { dispose, view, nav, setOwner };
+  });
+  try {
+    const artist = "#/artist/artist%3Afirst";
+    state.nav.navigate(artist);
+    state.view.setTop(1720);
+    state.nav.navigate("#/album/release%3Aone");
+    state.setOwner({ account: "second" });
+    state.nav.navigate(artist);
+    expect(state.view.top()).toBe(0);
+    state.nav.goBack();
+    state.nav.goBack();
+    expect(state.view.top()).toBe(0);
+  } finally {
+    state.dispose();
+  }
+});

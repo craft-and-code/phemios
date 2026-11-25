@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { afterAedeReadContention } from "../library/aede-read-contention";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { createPersonalActions } from "../library/personal-actions";
@@ -388,15 +389,14 @@ export function MoodsPage(props: { query: string }) {
               </div>
               <div class="choices">
                 <Show when={!row().acoustic}>
-                  <button
+                  <IconButton
                     class="icon-button"
                     disabled={library.session()?.account.role === "auditor"}
-                    aria-label={t("Modifier l’ambiance")}
+                    label={t("Modifier l’ambiance")}
                     title={t("Modifier l’ambiance")}
                     onClick={() => edit(row())}
-                  >
-                    <Icon name="edit" />
-                  </button>
+                    icon={<Icon name="edit" />}
+                  />
                 </Show>
                 <button
                   class="icon-button"

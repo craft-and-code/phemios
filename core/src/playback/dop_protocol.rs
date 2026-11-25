@@ -1,4 +1,4 @@
-//! Original-bit wire admission, separate from f32 processing and device negotiation.
+//! Original-bit wire admission, separate from f64 processing and device negotiation.
 use super::protocol::{milliseconds, unsigned};
 use aede_audio::dop::{Format, Payload};
 use serde_json::{Value, json};

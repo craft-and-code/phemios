@@ -1,12 +1,13 @@
 import { Pagination } from "../components/Pagination";
 import { CATALOGUE_PAGE_SIZE, createDemandCatalogue } from "../library/demand-catalogue";
-import { ArtistRelationsView } from "../components/CatalogueRelations";
+import { ArtistRelationDisclosures } from "../components/CatalogueRelations";
 import { parseArtistRelations } from "../library/catalogue-relations";
 import { createCatalogDetail } from "../library/catalog-detail";
 import { referenceSource } from "../library/sources";
 import { ArtistHero } from "../components/ArtistHero";
 import { createArtistGallery } from "./ArtistGallery";
 import { ArtistSlideshow } from "../components/ArtistSlideshow";
+import { createArtistReportExport } from "../library/artist-report-export";
 import { ArtistOverview } from "../components/ArtistOverview";
 import { PublicationSections } from "../components/PublicationSections";
 import { ArtistContributionTracks } from "../components/ArtistContributionTracks";
@@ -38,7 +39,7 @@ import {
 } from "../platform/desktop";
 import { PageLoader } from "../components/PageLoader";
 import { Feedback } from "../components/Feedback";
-import { AlbumCount } from "../components/AlbumCount";
+import { ArtistDiscographySection } from "../components/ArtistDiscographySection";
 import { createArtistDiscographyRead } from "../library/artist-discography-read";
 import { artistDiscography } from "../library/artist-catalogue";
 import { createToolPreferences } from "../library/tool-preferences";
@@ -48,6 +49,7 @@ import { SourceBadge } from "../components/SourceBadge";
 import { t } from "../i18n";
 import { AnnotationPanel } from "../components/AnnotationPanel";
 import { ArtistDisplayNames } from "../components/ArtistDisplayNames";
+import { CatalogueDisclosure } from "../components/CatalogueDisclosure";
 import { ArtistMetadataSection } from "../components/ArtistMetadataSection";
 import { CatalogueProvenance } from "../components/CatalogueEvidence";
 import { ContributorPortrait } from "./ContributorPortrait";
@@ -76,6 +78,7 @@ export function ArtistPage(
   },
 ) {
   const library = useLibrary();
+  const reportExport = createArtistReportExport(() => props.artist);
   const relations = createCatalogDetail(
     () => props.artist.reference,
     () => library.sessionFor(props.artist.reference),
@@ -258,6 +261,43 @@ export function ArtistPage(
     (deferred.active() && !deferred.current() && !deferred.error());
   const participations = () =>
     catalogue().credited ? catalogue().selected : catalogue().participations;
+  const missingScope = createMemo(() => ({
+    artist: props.artist.reference,
+    owner: library.sessionFor(props.artist.reference),
+  }));
+  const [missingWrite, setMissingWrite] = createSignal<{
+    scope: ReturnType<typeof missingScope>;
+    busy: boolean;
+    error: string;
+  }>();
+  const missingState = () =>
+    missingWrite()?.scope === missingScope() ? missingWrite() : undefined;
+  async function hideMissing() {
+    const scope = missingScope(),
+      rows = catalogue().missing;
+    if (
+      missingState()?.busy ||
+      rows.length <= 3 ||
+      !scope.owner ||
+      scope.owner.account.role === "auditor"
+    )
+      return;
+    setMissingWrite({ scope, busy: true, error: "" });
+    try {
+      await library.missing.decideMany(rows, true);
+    } catch (failure) {
+      if (missingScope() === scope)
+        setMissingWrite({
+          scope,
+          busy: false,
+          error: failure instanceof Error ? failure.message : String(failure),
+        });
+    } finally {
+      setMissingWrite((previous) =>
+        previous?.scope === scope ? { ...previous, busy: false } : previous,
+      );
+    }
+  }
   return (
     <Show
       when={biography.reading()}
@@ -311,6 +351,9 @@ export function ArtistPage(
             </Show>
             <div class="page artist-content">
               <ArtistOverview
+                onExport={reportExport.available() ? reportExport.export : undefined}
+                exportIdentity={reportExport.identity()}
+                annotations={<AnnotationPanel reference={props.artist.reference} kind="artist" />}
                 activity={props.artist.activity}
                 country={props.artist.country}
                 countryCode={props.artist.countryCode}
@@ -366,10 +409,6 @@ export function ArtistPage(
                     </Show>
                   </section>
                 </Show>
-                <Feedback error message={relations.error()} />
-                <Show when={relations.current()}>
-                  {(data) => <ArtistRelationsView relations={data()} />}
-                </Show>
               </ArtistOverview>
               <Show
                 when={
@@ -389,23 +428,20 @@ export function ArtistPage(
               <Show when={discographyLoading()}>
                 <PageLoader inline />
               </Show>
-              <Show
-                when={
-                  !catalogue().credited &&
-                  (albums().length ||
-                    catalogue().showMissing ||
-                    Object.keys(counts() ?? {}).length > 0)
-                }
-              >
-                <div class="section-heading">
-                  <h2>{t("Discographie")}</h2>
-                  <span role="status">
-                    <AlbumCount value={selectedTotal() ?? catalogue().selected.length} />{" "}
-                    {t("dans la sélection")}
-                  </span>
-                </div>
-                {publicationFilter()}
-                <Show when={catalogue().editions.length || catalogue().missing.length}>
+              <Show when={!catalogue().credited}>
+                <ArtistDiscographySection
+                  hasEditions={catalogue().editions.length > 0}
+                  count={selectedTotal() ?? catalogue().selected.length}
+                  missingCount={catalogue().missing.length}
+                  canHide={
+                    !!missingScope().owner && missingScope().owner?.account.role !== "auditor"
+                  }
+                  busy={missingState()?.busy ?? false}
+                  onHide={() => void hideMissing()}
+                  filters={publicationFilter()}
+                  pagination={primaryPager()}
+                >
+                  <Feedback error persistent message={missingState()?.error ?? ""} />
                   <PublicationSections
                     grouped={grouped()}
                     albums={catalogue().editions}
@@ -414,7 +450,7 @@ export function ArtistPage(
                   >
                     {(rows, missing) => (
                       <AlbumGrid
-                        withFavourite={props.compact}
+                        withFavourite
                         albums={rows}
                         missing={missing}
                         chronological
@@ -422,11 +458,10 @@ export function ArtistPage(
                       />
                     )}
                   </PublicationSections>
-                </Show>
-                <Show when={catalogue().showMissing}>
-                  <MissingAlbumsStatus artist={props.artist.reference} />
-                </Show>
-                {primaryPager()}
+                  <Show when={catalogue().showMissing}>
+                    <MissingAlbumsStatus artist={props.artist.reference} />
+                  </Show>
+                </ArtistDiscographySection>
               </Show>
               <Show
                 when={
@@ -480,7 +515,7 @@ export function ArtistPage(
                   >
                     {(editions) => (
                       <AlbumGrid
-                        withFavourite={props.compact}
+                        withFavourite
                         albums={editions}
                         heading={heading}
                         details={details}
@@ -506,21 +541,6 @@ export function ArtistPage(
                   onOffset={discography.setContributionOffset}
                 />
               </Show>
-              <Show when={props.artist.relations?.length}>
-                <section class="artist-collaborations">
-                  <h2>{t("Collaborations")}</h2>
-                  <For each={props.artist.relations}>
-                    {(relation) => (
-                      <a
-                        class="collaboration-link"
-                        href={`#/artist/${encodeURIComponent(relation.reference)}`}
-                      >
-                        {relation.name}
-                      </a>
-                    )}
-                  </For>
-                </section>
-              </Show>
               <Show when={relations.current()?.portrait}>
                 {(portrait) => (
                   <ContributorPortrait
@@ -531,12 +551,18 @@ export function ArtistPage(
                   />
                 )}
               </Show>
-              <AnnotationPanel reference={props.artist.reference} kind="artist" />
+              <Feedback error message={relations.error()} />
               <CatalogueProvenance
                 reference={props.artist.reference}
                 wrap={(hasProvenance, panel) => (
                   <ArtistMetadataSection
                     hasNames={!!displayNames()}
+                    hasContributions={
+                      !!relations.current()?.memberships?.items.length ||
+                      !!relations.current()?.credit_contributions?.tracks.items.length ||
+                      !!relations.current()?.credit_contributions?.editions.items.length ||
+                      !!props.artist.relations?.length
+                    }
                     hasProvenance={hasProvenance()}
                   >
                     <Show when={displayNames()}>
@@ -548,6 +574,25 @@ export function ArtistPage(
                           onSaved={() => void relations.refetch()}
                         />
                       )}
+                    </Show>
+                    <Show when={relations.current()}>
+                      {(data) => <ArtistRelationDisclosures relations={data()} />}
+                    </Show>
+                    <Show when={props.artist.relations?.length}>
+                      <CatalogueDisclosure heading={t("Collaborations")}>
+                        <div class="artist-collaborations">
+                          <For each={props.artist.relations}>
+                            {(relation) => (
+                              <a
+                                class="collaboration-link"
+                                href={`#/artist/${encodeURIComponent(relation.reference)}`}
+                              >
+                                {relation.name}
+                              </a>
+                            )}
+                          </For>
+                        </div>
+                      </CatalogueDisclosure>
                     </Show>
                     {panel}
                   </ArtistMetadataSection>
@@ -573,6 +618,9 @@ export function ArtistPage(
             article={article()}
             onSave={(row) => {
               void saved.save(row);
+            }}
+            onRemove={(row) => {
+              void saved.remove(row);
             }}
             saved={articleRetained(article(), saved.rows())}
             saving={saved.pending()}

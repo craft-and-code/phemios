@@ -88,7 +88,11 @@ export function MissingAlbumsStatus(props: { artist?: string }) {
                     {row.artist_name} · {row.title}
                   </span>
                   <button
-                    disabled={busy() || library.sessionFor(row.artist)?.account.role === "auditor"}
+                    disabled={
+                      busy() ||
+                      library.missing.pending(row) ||
+                      library.sessionFor(row.artist)?.account.role === "auditor"
+                    }
                     onClick={async () => {
                       setBusy(true);
                       setError("");

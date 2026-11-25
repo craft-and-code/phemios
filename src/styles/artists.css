@@ -302,7 +302,6 @@ main:has(> .artist-featured-library) > :not(.library-page) {
   --cover-action-background: transparent;
   width: 40px;
   height: 40px;
-  border-color: var(--text);
   opacity: 1;
 }
 .artist-presentation-play .circular-play-actions > .queue-append.icon-button {
@@ -438,6 +437,19 @@ main:has(> .artist-featured-library) > :not(.library-page) {
 }
 .artist-content .section-heading > [role="status"] {
   margin-inline-start: auto;
+}
+.artist-discography-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--control-gap);
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.artist-discography-actions > [role="status"] {
+  white-space: nowrap;
 }
 @media (hover: none) {
   .artist-album-preview > .cover-play {
@@ -609,6 +621,9 @@ main:has(> .artist-featured-library) > :not(.library-page) {
 .artist-facts-card dd a {
   color: var(--accent);
 }
+.artist-facts-card dd a:is(:hover, :focus-visible) {
+  color: var(--text);
+}
 .artist-facts-card > small {
   display: block;
   font-size: 11px;
@@ -659,4 +674,17 @@ main:has(> .artist-featured-library) > :not(.library-page) {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--compact-control-gap);
   }
+}
+
+.artist-facts-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--control-gap);
+}
+.artist-facts-heading > h2 {
+  min-inline-size: 0;
+}
+.artist-facts-heading > .icon-button {
+  flex: none;
 }

@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { createListDrag } from "../components/list-drag";
 import { listInsertion, movesListItem, type ListInsertion } from "../components/list-insertion";
@@ -295,9 +296,9 @@ export function SettingsNavigation(props: {
                       <Show
                         when={editing() === id}
                         fallback={
-                          <button
+                          <IconButton
                             class="icon-button quiet"
-                            aria-label={t("Renommer {0}", menuLabel(id, props.menu.value()))}
+                            label={t("Renommer {0}", menuLabel(id, props.menu.value()))}
                             title={t("Renommer {0}", menuLabel(id, props.menu.value()))}
                             disabled={!canRenameCollection(id)}
                             onClick={() => {
@@ -309,9 +310,8 @@ export function SettingsNavigation(props: {
                               );
                               setEditing(id);
                             }}
-                          >
-                            <Icon name="edit" />
-                          </button>
+                            icon={<Icon name="edit" />}
+                          />
                         }
                       >
                         <form

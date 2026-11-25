@@ -16,11 +16,12 @@
         "height": 860,
         "minWidth": 760,
         "minHeight": 550,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "create": false
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.cloudinary.com https://date.nager.at; style-src 'self'; img-src 'self' data: blob: https:; font-src 'self'; object-src 'none'; frame-src 'self' https://embed.tidal.com; base-uri 'self'; media-src https: http: blob: phemios-video:"
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.cloudinary.com https://date.nager.at https://wantmymtv.org; style-src 'self'; img-src 'self' data: blob: https:; font-src 'self'; object-src 'none'; frame-src 'self' https://embed.tidal.com http://127.0.0.1:* https://www.youtube-nocookie.com; base-uri 'self'; media-src https: http: blob: phemios-video:"
     }
   },
   "bundle": {

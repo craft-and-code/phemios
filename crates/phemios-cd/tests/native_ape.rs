@@ -59,7 +59,7 @@ fn cue_ape_without_external_decoders() {
                             };
                             assert_eq!(
                                 frame,
-                                [f32::from(sample) / 32768., -f32::from(sample) / 32768.]
+                                [f64::from(sample) / 32768., -f64::from(sample) / 32768.]
                             );
                             frames += 1;
                         }

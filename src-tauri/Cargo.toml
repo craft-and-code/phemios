@@ -29,4 +29,5 @@ gstreamer-pbutils = { version = "0.24.5", optional = true }
 tempfile = { version = "3", optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+aede-devices = { workspace = true }
 security-framework = "=3.7.0"

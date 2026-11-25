@@ -1,3 +1,4 @@
+import "../../../src/components/PresentationDialog.css";
 import { WaveformSeekView } from "../../../src/components/WaveformSeekView";
 import { createSeekVisualState } from "../../../src/library/seek-progress";
 import { idlePlayback, type PlaybackState } from "../../../src/library/playback-state";
@@ -610,5 +611,29 @@ export const WaveformSeek: Story = {
     expect(view.getByRole("meter", { name: "Niveau gauche" })).toBe(meter);
     expect(meter.getAttribute("aria-valuenow")).not.toBe(before);
     canvasElement.dataset.seekChecked = "passed";
+  },
+};
+
+export const TelevisionInset: Story = {
+  render: (args) => (
+    <section class="playback-page is-immersive is-television">
+      <div class="playback-main">
+        <div class="playback-stage">
+          <PlaybackCoverDetails {...args} playing={false} />
+        </div>
+      </div>
+    </section>
+  ),
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const frame = canvasElement.querySelector(".playback-main")!.getBoundingClientRect();
+    const cover = canvasElement
+      .querySelector(".playback-cover-perspective")!
+      .getBoundingClientRect();
+    expect(cover.width).toBeGreaterThan(100);
+    expect(cover.left - frame.left).toBeGreaterThan(20);
+    expect(Math.abs(cover.left - frame.left - (cover.top - frame.top))).toBeLessThan(1);
+    expect(cover.bottom).toBeLessThan(frame.bottom);
+    canvasElement.dataset.televisionInsetChecked = "passed";
   },
 };

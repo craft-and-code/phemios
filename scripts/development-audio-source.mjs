@@ -1,7 +1,7 @@
 // Development uses the sibling working tree, including uncommitted source changes.
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { repository, pinnedManifest, runCommand } from "./audio-source.mjs";
+import { repository, pinnedManifest, developmentAudioPatch, runCommand } from "./audio-source.mjs";
 
 /** Scope local Git mirrors to these child processes; global Git settings stay untouched. */
 function localMirrors(root, env) {
@@ -26,7 +26,7 @@ function localMirrors(root, env) {
 /** Resolve the SDK and engine to the same local working tree; never select a GitHub release. */
 export function prepareDevelopmentAudioSource({ root, run = runCommand, env = process.env }) {
   const source = resolve(root, "../aede");
-  for (const name of ["aede-audio", "aede-autoeq", "aede-cli"])
+  for (const name of ["aede-audio", "aede-dsp", "aede-autoeq", "aede-cli"])
     if (!existsSync(join(source, "crates", name, "Cargo.toml")))
       throw new Error("Native development requires a sibling aede working tree.");
   const revision = run("git", ["rev-parse", "HEAD"], source);
@@ -42,11 +42,12 @@ export function prepareDevelopmentAudioSource({ root, run = runCommand, env = pr
     beforeLock = readFileSync(lockPath, "utf8");
   // Validate allowed declarations before replacing sources. Release preparation reverses this.
   let manifest = pinnedManifest(before, revision);
-  for (const name of ["aede-audio", "aede-autoeq"])
+  for (const name of ["aede-audio", "aede-autoeq", "aede-devices"])
     manifest = manifest.replace(
       new RegExp(`(^${name}\\s*=\\s*\\{)\\s*git = "${repository}", rev = "${revision}"`, "m"),
       `$1 path = "../aede/crates/${name}"`,
     );
+  manifest += developmentAudioPatch;
   const cache = join(root, ".audio-source"),
     lock = join(cache, "prepare.lock");
   mkdirSync(cache, { recursive: true });
@@ -74,7 +75,7 @@ export function prepareDevelopmentAudioSource({ root, run = runCommand, env = pr
         ),
       );
     }
-    for (const name of ["aede-audio", "aede-autoeq"]) {
+    for (const name of ["aede-audio", "aede-autoeq", "aede-devices"]) {
       if (!new RegExp(`^${name}\\s*=`, "m").test(manifest)) continue;
       const packages = resolved.packages?.filter((p) => p.name === name);
       if (

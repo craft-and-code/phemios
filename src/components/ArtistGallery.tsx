@@ -288,7 +288,11 @@ export function ArtistGallery(props: { artists: readonly Artist[]; view: ArtistV
                           >
                             <Artwork album={album} thumbnail />
                           </a>
-                          <CoverPlay reference={album.reference} title={album.title} />
+                          <CoverPlay
+                            reference={album.reference}
+                            title={album.title}
+                            withFavourite
+                          />
                         </div>
                       )}
                     </For>

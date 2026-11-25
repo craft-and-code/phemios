@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createServer } from "node:net";
+import { optimizeDeps, resolveConfig } from "vite";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -54,5 +55,20 @@ test("an occupied default port moves Vite and Tauri together; a pinned port fail
     await frontend?.server.close();
     await new Promise((resolve) => blocker.close(resolve));
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("cold development prepares PDF worker dependencies before the first export", async () => {
+  const cache = await mkdtemp(join(tmpdir(), "phemios-pdf-deps-test-"));
+  try {
+    const config = await resolveConfig({ cacheDir: cache, logLevel: "silent" }, "serve");
+    const metadata = await optimizeDeps(config, true);
+    for (const dependency of ["pdfkit", "pdfkit/output"])
+      assert.ok(
+        metadata.optimized[dependency],
+        `${dependency} must be ready before opening the worker`,
+      );
+  } finally {
+    await rm(cache, { recursive: true, force: true });
   }
 });

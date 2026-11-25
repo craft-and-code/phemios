@@ -109,7 +109,7 @@ export function createAccountPodcasts(
     const held = scope(),
       active = () => current(held);
     async function update(
-      action: "save" | "remove" | "mark" | "cover" | "position",
+      action: "save" | "remove" | "mark" | "unmark" | "cover" | "position",
       payload: unknown,
       admit: () => boolean = () => true,
     ) {
@@ -168,6 +168,7 @@ export function createAccountPodcasts(
         update("cover", { url: podcastUrl(url), image: podcastUrl(image) }, admit),
       remove: (url: string) => update("remove", podcastUrl(url)),
       mark: (feed: string, id: string) => update("mark", { feed: podcastUrl(feed), id }),
+      unmark: (feed: string, id: string) => update("unmark", { feed: podcastUrl(feed), id }),
     };
   }
   return {
@@ -192,5 +193,6 @@ export function createAccountPodcasts(
     save: (feed: Podcast) => capture().save(feed),
     remove: (url: string) => capture().remove(url),
     mark: (feed: string, id: string) => capture().mark(feed, id),
+    unmark: (feed: string, id: string) => capture().unmark(feed, id),
   };
 }

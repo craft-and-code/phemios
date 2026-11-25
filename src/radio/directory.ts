@@ -57,7 +57,9 @@ export function parseStations(value: unknown) {
       ...(countryCode ? { countryCode } : {}),
       country: country ?? text("country"),
       tags: text("tags"),
-      codec: text("codec"),
+      codec: text("codec")
+        .trim()
+        .replace(/^(?:unknown?|n\/a)$/i, ""),
       bitrate: row.bitrate,
     };
   });

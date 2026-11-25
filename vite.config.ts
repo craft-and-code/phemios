@@ -7,6 +7,8 @@ export default defineConfig({
   plugins: [solid()],
   define: { __PHEMIOS_DEPENDENCIES__: JSON.stringify(dependencyCredits()) },
   clearScreen: false,
+  // Worker-only imports escape the initial crawl; discovering them on export reloads the WebView.
+  optimizeDeps: { include: ["pdfkit", "pdfkit/output"] },
   server: {
     ...devServerOptions(),
     // Cargo/Tauri rebuilds must not trigger browser reloads through generated assets.

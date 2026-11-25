@@ -33,6 +33,8 @@ The accepted stack is SolidJS, TypeScript, Vite and Tauri 2. Prettier, Oxlint an
 
 `tools/check.sh` is authoritative: formatting, lint, behavioral tests, TypeScript/build, bridge compatibility, Rust format/tests/Clippy/Rustdoc and native executable build. Run it before commits. `npm run build:native` additionally bundles the app. Distinguish browser checks, native host checks, other platforms and physical audio/copy acceptance.
 
+Hide a confirmed-empty optional section as a whole, including its heading, count and empty content container. Keep filters or pagination that can restore results outside the omitted section. Loading, failure explanations and useful creation/editing controls remain visible; unknown or failed data is not a confirmed empty result.
+
 Visual changes also follow [UI acceptance](docs/coding/ui-acceptance.md#visual-change-completion): verify the real component and production styles in a browser, with a focused geometry/interaction regression for the reported defect. Source checks alone do not establish visual acceptance.
 
 ## Documentation and Git

@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { CollectionTitle } from "./CollectionTitle";
 import { Feedback } from "./Feedback";
 import { createSignal, Show } from "solid-js";
@@ -94,9 +95,10 @@ export function RenameCollection(props: {
       <div class="collection-name-actions">
         <Show when={!editing()}>
           {props.actions}
-          <button
+          <IconButton
+            icon={<Icon name="edit" />}
             class="icon-button quiet collection-edit"
-            aria-label={
+            label={
               props.onEdit
                 ? t("Modifier la collection {0}", props.name)
                 : t("Renommer {0}", props.name)
@@ -120,9 +122,7 @@ export function RenameCollection(props: {
                 input?.select();
               });
             }}
-          >
-            <Icon name="edit" />
-          </button>
+          />
         </Show>
       </div>
       <Show when={error()}>

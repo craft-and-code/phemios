@@ -5,6 +5,7 @@ import { queueDuration } from "../library/queue-duration";
 /** Aggregate a loaded album or selected disc, preserving unknown durations rather than calling them zero. */
 export function TrackDurationTotal(props: {
   label?: string;
+  showEmpty?: boolean;
   tracks: readonly { reference: string; duration_ms: number | null }[] | undefined;
 }) {
   const total = createMemo(() => {
@@ -12,10 +13,10 @@ export function TrackDurationTotal(props: {
     return queueDuration(rows, new Map(rows.map((row) => [row.reference, row.duration_ms])));
   });
   return (
-    <Show when={props.tracks?.length}>
+    <Show when={props.tracks && (props.tracks.length || props.showEmpty)}>
       <small class="track-duration-total" aria-label={props.label ?? t("Durée totale")}>
         {props.label ?? t("Durée totale")} ·{" "}
-        {total().unknown === props.tracks!.length
+        {props.tracks!.length > 0 && total().unknown === props.tracks!.length
           ? t("Inconnue")
           : collectionDuration(total().milliseconds)}
         <Show when={total().unknown > 0 && total().unknown < props.tracks!.length}>

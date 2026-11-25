@@ -61,7 +61,7 @@ it("ignores an obsolete native play abort after another station has started", as
     const firstPlay = new Promise<void>((_resolve, fail) => {
       reject = fail;
     });
-    const previous = media(() => firstPlay),
+    const previous = media(vi.fn(() => firstPlay)),
       current = media(async () => {});
     const factory = vi
       .fn<() => RadioMedia>()
@@ -82,8 +82,7 @@ it("ignores an obsolete native play abort after another station has started", as
     );
     try {
       const first = player.start(station);
-      await Promise.resolve();
-      await Promise.resolve();
+      await vi.waitFor(() => expect(previous.play).toHaveBeenCalledOnce());
       await player.start(next);
       reject(new DOMException("The operation was aborted.", "AbortError"));
       await first;

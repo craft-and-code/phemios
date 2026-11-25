@@ -6,11 +6,12 @@ import { CatalogueDisclosureGroup } from "./CatalogueDisclosure";
 export function ArtistMetadataSection(props: {
   hasNames: boolean;
   hasProvenance: boolean;
+  hasContributions?: boolean;
   children: JSX.Element;
 }) {
   const heading = createUniqueId();
   return (
-    <Show when={props.hasNames || props.hasProvenance}>
+    <Show when={props.hasNames || props.hasContributions || props.hasProvenance}>
       <section class="artist-metadata-section" aria-labelledby={heading}>
         <h2 id={heading}>{t("Métadonnées de l’artiste")}</h2>
         <CatalogueDisclosureGroup>{props.children}</CatalogueDisclosureGroup>

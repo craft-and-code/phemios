@@ -1,3 +1,8 @@
+import { CoverPlay } from "../components/CoverPlay";
+import { latestEpisode, recentSubscriptions } from "../podcasts/latest";
+import { createHomeRandom } from "../home/discovery";
+import { sourceCapabilities } from "../library/album-visibility";
+import { demandPage } from "../library/catalogue-request";
 import type { PlaybackAlarm } from "../library/alarm-model";
 import { AlarmDialog } from "../components/home-dashboard/AlarmDialog";
 import { LibrarySelectionPicker } from "../components/LibrarySelectionPicker";
@@ -46,6 +51,7 @@ export function HomePage(props: {
   onNavigate: (hash: string) => void;
   onGenre?: ((genre: string) => void) | undefined;
   onStartupReady?: (() => void) | undefined;
+  onRecentAlbums?: (() => void) | undefined;
 }) {
   const library = useLibrary();
   const releaseArtwork = library.waitForHomeArtwork();
@@ -110,7 +116,17 @@ export function HomePage(props: {
       .layout.some(
         (row) =>
           row.visible &&
-          !["profile", "clock", "weather", "events", "concerts", "achievements"].includes(row.id),
+          ![
+            "profile",
+            "clock",
+            "weather",
+            "events",
+            "concerts",
+            "achievements",
+            "randomPlayback",
+            "subscriptions",
+            "recentAlbums",
+          ].includes(row.id),
       ),
   );
   const catalogue = createMemo(() => {
@@ -246,41 +262,133 @@ export function HomePage(props: {
     const queue = library.listenLater,
       source = library.source();
     const listenLaterError = queue?.error(source);
+    const radios = library.radioListenLater;
+    const error = [listenLaterError, radios.error()].filter(Boolean).join(" · ");
+    const radioItems = radios.stations().map((station) => ({
+      id: station.uuid,
+      kind: "radio" as const,
+      title: station.name,
+      playable: true,
+      subtitle: t("Radio en direct"),
+    }));
     return !queue || !queue.supported(source)
-      ? {
-          status:
-            queue?.loading(source) || (queue?.waiting(source) && library.busy())
-              ? "loading"
-              : listenLaterError
-                ? "error"
-                : "unavailable",
-          message:
-            listenLaterError ||
-            (queue?.waiting(source)
-              ? t("Synchroniser la bibliothèque")
-              : library.session()
-                ? t("Mettez à jour Aède pour À écouter plus tard.")
-                : t("Connectez-vous pour afficher vos statistiques personnelles.")),
-        }
+      ? radioItems.length
+        ? {
+            status: "ready",
+            value: radioItems,
+            ...(error && { incomplete: error }),
+          }
+        : {
+            status:
+              queue?.loading(source) ||
+              radios.loading() ||
+              (queue?.waiting(source) && library.busy())
+                ? "loading"
+                : error
+                  ? "error"
+                  : "unavailable",
+            message:
+              error ||
+              (queue?.waiting(source)
+                ? t("Synchroniser la bibliothèque")
+                : library.session()
+                  ? t("Mettez à jour Aède pour À écouter plus tard.")
+                  : t("Connectez-vous pour afficher vos statistiques personnelles.")),
+          }
       : {
           status: "ready",
-          ...(listenLaterError ? { incomplete: listenLaterError } : {}),
-          value: queue.items(source).map((item) => ({
-            id: item.reference,
-            kind: item.reference.startsWith("track:") ? "track" : "album",
-            title: item.title ?? t("Élément indisponible"),
-            playable: item.available,
-            releaseReference: item.release,
-            exactEdition: item.reference.startsWith("release:"),
-            subtitle: item.progress_limited
-              ? t("Suivi partiel des portions écoutées.")
-              : t("{0}/{1} pistes écoutées", item.completed_tracks, item.track_count),
-          })),
+          ...(error ? { incomplete: error } : {}),
+          value: [
+            ...queue.items(source).map((item) => ({
+              id: item.reference,
+              kind: item.reference.startsWith("track:") ? ("track" as const) : ("album" as const),
+              title: item.title ?? t("Élément indisponible"),
+              playable: item.available,
+              releaseReference: item.release,
+              exactEdition: item.reference.startsWith("release:"),
+              subtitle: item.progress_limited
+                ? t("Suivi partiel des portions écoutées.")
+                : t("{0}/{1} pistes écoutées", item.completed_tracks, item.track_count),
+            })),
+            ...radioItems,
+          ],
         };
   });
+  const random = createHomeRandom(library, () => profile.value().randomKind ?? "album");
+  const latestAlbums = createDiagnosticRead(
+    () => {
+      const source = library.source(),
+        owner = library.session(),
+        snapshot = library.publicSnapshot(source);
+      return profile.ready() &&
+        profile.value().layout.some((row) => row.id === "recentAlbums" && row.visible) &&
+        owner &&
+        snapshot
+        ? { source, owner, snapshot, policy: library.parental.viewScope() }
+        : false;
+    },
+    async ({ source, owner, snapshot }, admission) => {
+      if (!(await sourceCapabilities(source, owner)).includes("catalogue_added_order_v1"))
+        throw Error(
+          t("Mettez à jour puis redémarrez Aède pour afficher les derniers albums ajoutés."),
+        );
+      if (!admission.current()) return [];
+      const page = await demandPage(
+        "albums",
+        source,
+        owner,
+        snapshot,
+        {
+          sort: "added",
+          order: "desc",
+          added_min: "0",
+          added_max: String(Math.floor(Date.now() / 1000)),
+        },
+        0,
+        10,
+      );
+      if (admission.current()) library.rememberCatalogue(source, snapshot, "albums", page.items);
+      return page.items.map((row) => ({
+        id: row.reference,
+        kind: "album" as const,
+        title: row.title,
+        subtitle: row.year ? String(row.year) : undefined,
+      }));
+    },
+  );
+  const subscriptionsData = createMemo(() => ({
+    status: library.podcastSubscriptions.ready()
+      ? ("ready" as const)
+      : library.podcastSubscriptions.error()
+        ? ("error" as const)
+        : ("loading" as const),
+    message: library.podcastSubscriptions.error(),
+    value: library.podcastSubscriptions.ready()
+      ? recentSubscriptions(library.podcastSubscriptions.feeds()).map((feed) => {
+          const episode = latestEpisode(feed.episodes);
+          return {
+            id: feed.url,
+            feedUrl: feed.url,
+            kind: "podcast" as const,
+            title: feed.title,
+            subtitle: episode?.title,
+            image: feed.image,
+            playable: !!episode,
+            unplayed: !!episode && !library.podcastListened.has(feed.url, episode.id),
+          };
+        })
+      : undefined,
+  }));
   const data = createMemo(() => {
     return {
       ...statisticsData(),
+      subscriptions: subscriptionsData(),
+      recentAlbums: latestAlbums.current()
+        ? { status: "ready" as const, value: latestAlbums.current()! }
+        : {
+            status: latestAlbums.error() ? ("error" as const) : ("loading" as const),
+            message: latestAlbums.error(),
+          },
       get personalSummary() {
         return personalSummary();
       },
@@ -316,7 +424,10 @@ export function HomePage(props: {
     library,
     () =>
       !!library.session() &&
-      (!!statistics.current() || !!library.listenLater?.supported(library.source())),
+      (!!statistics.current() ||
+        !!library.listenLater?.supported(library.source()) ||
+        library.podcastSubscriptions.ready() ||
+        !!latestAlbums.current()),
     props.onGenre,
     props.onNavigate,
   );
@@ -453,6 +564,12 @@ export function HomePage(props: {
         />
       </Show>
       <HomeDashboardView
+        randomKind={profile.value().randomKind ?? "album"}
+        onRandomKindChange={(randomKind) => profile.update((value) => ({ ...value, randomKind }))}
+        onRandomPlay={random.play}
+        randomBusy={random.busy()}
+        randomError={random.error()}
+        onRecentAlbums={props.onRecentAlbums}
         onAlarmCreate={() => setAlarmEditor({})}
         onAlarmEdit={(previous) => setAlarmEditor({ previous })}
         alarms={{
@@ -502,14 +619,25 @@ export function HomePage(props: {
         topMaximum={statistics.current()?.top_limits}
         listenLaterBusy={
           library.listenLater?.loading(library.source()) ||
+          library.radioListenLater.busy() ||
           library.session()?.account.role === "auditor"
         }
         onListenLaterRemove={(item) => {
-          void listenLater?.remove(item.id);
+          if (item.kind === "radio") void library.radioListenLater.remove(item.id);
+          else void listenLater?.remove(item.id);
         }}
         onListenLaterClear={
-          listenLater?.canClear(library.source())
-            ? () => listenLater.clear(library.source())
+          listenLater?.canClear(library.source()) || library.radioListenLater.stations().length
+            ? async () => {
+                const cleared =
+                  !listenLater?.items(library.source()).length ||
+                  (await listenLater.clear(library.source()));
+                if (!cleared) return false;
+                return (
+                  !library.radioListenLater.stations().length ||
+                  (await library.radioListenLater.clear())
+                );
+              }
             : undefined
         }
         data={data()}
@@ -537,6 +665,14 @@ export function HomePage(props: {
           profile.update((value) => ({ ...value, limits }));
         }}
         artwork={media.artwork}
+        albumActions={(item) => (
+          <CoverPlay
+            reference={item.id}
+            title={item.title}
+            withFavourite
+            onPlay={() => media.play(item)}
+          />
+        )}
         onOpen={media.open}
         onPlay={media.play}
         onAvatarFile={(file) => void profile.avatar(file)}

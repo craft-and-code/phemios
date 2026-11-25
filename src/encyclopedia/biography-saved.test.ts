@@ -20,13 +20,22 @@ it("opens a complete biography and stores the same attributed text in private en
     read: vi.fn(async () => data),
     update: vi.fn(
       async (
-        _action: "save" | "remove",
+        action: "save" | "remove",
         value: unknown,
         _source: unknown,
         account: AccountSession,
       ) => {
         expect(account).toBe(owner);
-        data = { version: 1, articles: [value as typeof article] };
+        const identity = value as Pick<typeof article, "language" | "pageId">;
+        data = {
+          version: 1,
+          articles:
+            action === "save"
+              ? [value as typeof article]
+              : data.articles.filter(
+                  (row) => row.language !== identity.language || row.pageId !== identity.pageId,
+                ),
+        };
         return data;
       },
     ),
@@ -75,6 +84,17 @@ it("opens a complete biography and stores the same attributed text in private en
     expect(reopened.rows()).toEqual([article]);
     expect(reopened.rows()[0]?.revision).toBe(article.revision);
     expect(reopened.rows()[0]?.text).toBe(article.text);
+    expect(await reopened.remove(article)).toBe(true);
+    expect(api.update).toHaveBeenLastCalledWith(
+      "remove",
+      { language: article.language, pageId: article.pageId },
+      "server",
+      owner,
+    );
+    expect(articleRetained(article, reopened.rows())).toBe(false);
+    expect(data.articles).toEqual([]);
+    expect(await reopened.save(article)).toBe(true);
+    expect(articleRetained(article, reopened.rows())).toBe(true);
   } finally {
     dispose();
   }

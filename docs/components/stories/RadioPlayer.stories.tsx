@@ -1,3 +1,6 @@
+import { createMediaLevel } from "../../../src/library/media-level";
+import { footerTransport } from "../../../src/navigation/contextual-play";
+import { Show } from "solid-js";
 import { stationLogoBytes } from "../fixtures/station-logo";
 import { PlayerTransport } from "../../../src/components/PlayerTransport";
 import { createSignal } from "solid-js";
@@ -182,5 +185,97 @@ export const StationLogo: Story = {
     expect(rect.width).toBe(size);
     expect(rect.height).toBe(size);
     canvasElement.dataset.radioLogoChecked = "passed";
+  },
+};
+
+export const NavigationKeepsProgramme: Story = {
+  render: (args) => {
+    const [queue, setQueue] = createSignal(false);
+    return (
+      <>
+        <button onClick={() => setQueue(!queue())}>Liste de lecture</button>
+        <Show
+          when={
+            footerTransport({ queueView: queue(), queued: true, radio: true, podcast: false }) ===
+            "radio"
+          }
+          fallback={<p>Album en attente</p>}
+        >
+          <RadioPlayerBarView {...args} />
+        </Show>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      footer = c.getByRole("contentinfo");
+    expect(c.getByText("Example FM")).toBeVisible();
+    await userEvent.click(c.getByRole("button", { name: "Liste de lecture" }));
+    expect(c.getByRole("contentinfo")).toBe(footer);
+    expect(c.getByText("Example FM")).toBeVisible();
+    await userEvent.click(c.getByRole("button", { name: "Liste de lecture" }));
+    expect(c.getByRole("contentinfo")).toBe(footer);
+    canvasElement.dataset.footerNavigationChecked = "passed";
+  },
+};
+
+export const MeasuredBars: Story = {
+  render: (args) => {
+    const [status, setStatus] = createSignal(args.status),
+      [amplitude, setAmplitude] = createSignal(0.1);
+    const level = createMediaLevel(
+      () => (status() === "playing" ? args.station?.uuid : undefined),
+      (target) => {
+        target.fill(amplitude());
+        return true;
+      },
+    );
+    return (
+      <>
+        <button onClick={() => setAmplitude(0.9)}>Increase signal</button>
+        <RadioPlayerBarView
+          {...args}
+          status={status()}
+          level={level()}
+          onPause={() => setStatus("paused")}
+          onResume={() => setStatus("playing")}
+        />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      footer = canvasElement.querySelector("footer")!;
+    const bars = () => Array.from(footer.querySelectorAll<HTMLElement>(".playing-bars > span"));
+    await waitFor(() => expect(bars()).toHaveLength(4));
+    await waitFor(() =>
+      expect(Math.max(...bars().map((bar) => bar.getBoundingClientRect().height))).toBeGreaterThan(
+        3,
+      ),
+    );
+    const height = Math.max(...bars().map((bar) => bar.getBoundingClientRect().height));
+    await userEvent.click(c.getByRole("button", { name: "Increase signal" }));
+    await waitFor(() =>
+      expect(Math.max(...bars().map((bar) => bar.getBoundingClientRect().height))).toBeGreaterThan(
+        height + 2,
+      ),
+    );
+    const indicator = footer.querySelector(".playing-bars")!.getBoundingClientRect(),
+      title = footer.querySelector(".playing-title-placeholder")!.getBoundingClientRect();
+    expect(indicator.right).toBeLessThanOrEqual(title.left);
+    expect(Math.abs(indicator.y + indicator.height / 2 - title.y - title.height / 2)).toBeLessThan(
+      1,
+    );
+    await userEvent.click(c.getByRole("button", { name: "Mettre la radio en pause" }));
+    await waitFor(() =>
+      expect(bars().map((bar) => bar.getBoundingClientRect().height)).toEqual([2, 2, 2, 2]),
+    );
+    await userEvent.click(c.getByRole("button", { name: "Reprendre la radio en direct" }));
+    await waitFor(() =>
+      expect(Math.max(...bars().map((bar) => bar.getBoundingClientRect().height))).toBeGreaterThan(
+        5,
+      ),
+    );
+    canvasElement.dataset.radioFooterBarsChecked = "passed";
   },
 };

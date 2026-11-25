@@ -37,6 +37,18 @@ export function playbackDisplay(
   return queue[0];
 }
 
+/** An engaged queue identifies the exact visit; direct listening marks only the first matching prepared station. */
+export function radioQueueOccurrence(
+  rows: readonly { index: number; radio?: { uuid: string } | undefined }[],
+  uuid: string | undefined,
+  activeIndex: number | undefined,
+): number | undefined {
+  if (!uuid) return;
+  return rows.find(
+    (row) => row.radio?.uuid === uuid && (activeIndex === undefined || row.index === activeIndex),
+  )?.index;
+}
+
 /** The visible transport can request a saved edition before its catalogue row is loaded. */
 export function createPlaybackArtwork(
   library: Pick<

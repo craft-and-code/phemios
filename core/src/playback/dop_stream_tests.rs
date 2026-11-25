@@ -338,7 +338,7 @@ fn a_pcm_format_is_never_reinterpreted_as_dsd_or_opened_on_the_dac() {
     let (client, peer) = serve(move |mut socket| {
         text(&mut socket);
         let mut value = header(2822400, 2, 33, 0, 0);
-        value["encoding"] = "f32le".into();
+        value["encoding"] = "f64le".into();
         announce(&mut socket, value);
     });
     let (_tx, rx) = mpsc::sync_channel(4);

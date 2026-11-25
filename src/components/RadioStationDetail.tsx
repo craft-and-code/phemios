@@ -1,3 +1,4 @@
+import { RadioCoverActions } from "./RadioCoverActions";
 import { Show, type JSX } from "solid-js";
 import type { Station } from "../radio/directory";
 import { radioTrackTitle, type RadioTrack } from "../radio/now-playing";
@@ -11,6 +12,7 @@ export function RadioStationDetail(props: {
   station: Station;
   track?: RadioTrack | undefined;
   presentation?: JSX.Element;
+  streams?: JSX.Element;
   notes?: JSX.Element;
   loadLogo: (uuid: string) => Promise<ArrayBuffer>;
   onBack: () => void;
@@ -18,6 +20,10 @@ export function RadioStationDetail(props: {
   onAppend: () => Promise<number>;
   favourite: boolean;
   writable: boolean;
+  later?: boolean | undefined;
+  laterWritable?: boolean | undefined;
+  onLater?: (() => Promise<void>) | undefined;
+  scope?: object | undefined;
   onFavourite: () => void;
   error?: string | undefined;
   busy?: boolean | undefined;
@@ -28,11 +34,25 @@ export function RadioStationDetail(props: {
         {t("Retour aux radios")}
       </ActionButton>
       <div class="album-hero radio-detail-hero">
-        <div class="radio-detail-logo">
+        <div class="radio-detail-logo cover-corners">
           <StationLogo
             uuid={props.station.uuid}
             image={props.station.image}
             load={props.loadLogo}
+          />
+          <RadioCoverActions
+            uuid={props.station.uuid}
+            title={props.station.name}
+            favourite={props.favourite}
+            writable={props.writable}
+            later={props.later}
+            laterWritable={props.laterWritable}
+            scope={props.scope}
+            busy={props.busy}
+            onPlay={props.onPlay}
+            onAppend={props.onAppend}
+            onFavourite={props.onFavourite}
+            onLater={props.onLater}
           />
         </div>
         <div class="detail-hero-text">
@@ -63,17 +83,7 @@ export function RadioStationDetail(props: {
                 </p>
               )}
             </Show>
-          </div>
-          <div class="settings-actions">
-            <ActionButton icon="play" busy={props.busy ?? false} onClick={props.onPlay}>
-              {t("Écouter")}
-            </ActionButton>
-            <ActionButton icon="plus" onClick={() => void props.onAppend()}>
-              {t("Ajouter à la liste de lecture")}
-            </ActionButton>
-            <ActionButton icon="heart" disabled={!props.writable} onClick={props.onFavourite}>
-              {props.favourite ? t("Retirer des favoris") : t("Ajouter aux favoris")}
-            </ActionButton>
+            {props.streams}
           </div>
         </div>
       </div>

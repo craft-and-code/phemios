@@ -632,3 +632,30 @@ it("never creates an episode media request refused by parental authorization", a
     }
   });
 });
+
+it("exposes only the active episode sample tap and clears stale samples while paused/stopped", async () => {
+  await createRoot(async (dispose) => {
+    const f = fixture();
+    f.media.sample = vi.fn((target) => {
+      target.fill(0.6);
+      return true;
+    });
+    const player = createPodcastPlayback(
+      async () => {},
+      () => f.media,
+    );
+    const samples = new Float32Array(8);
+    await player.start(feed, feed.episodes[0]!);
+    expect(player.sample(samples)).toBe(true);
+    expect(samples[0]).toBeCloseTo(0.6);
+    player.pause();
+    expect(player.sample(samples)).toBe(false);
+    expect(samples[0]).toBe(0);
+    await player.resume();
+    expect(player.sample(samples)).toBe(true);
+    player.stop();
+    expect(player.sample(samples)).toBe(false);
+    expect(samples[0]).toBe(0);
+    dispose();
+  });
+});

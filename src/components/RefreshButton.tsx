@@ -1,3 +1,5 @@
+import "./RefreshButton.css";
+import { IconButton } from "../../packages/ui/IconButton";
 import { Show, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
@@ -38,20 +40,38 @@ export function RefreshButton(props: {
       }
     }
   }
+  const label = () => (visible() ? t("Arrêter") : (props.label ?? t("Actualiser")));
+  const icon = () => (
+    <Show when={visible()} fallback={<Icon name="refresh" />}>
+      <ActivityGlyph cancellable />
+    </Show>
+  );
   return (
-    <button
-      type="button"
-      class={`${props.children ? "action-button action-button-with-icon" : "icon-button quiet"} refresh-button ${props.class ?? ""}`}
-      disabled={disabled()}
-      aria-busy={visible() || undefined}
-      aria-label={visible() ? t("Arrêter") : (props.label ?? t("Actualiser"))}
-      title={visible() ? t("Arrêter") : (props.label ?? t("Actualiser"))}
-      onClick={refresh}
+    <Show
+      when={props.children}
+      fallback={
+        <IconButton
+          class={`icon-button quiet refresh-button ${props.class ?? ""}`}
+          label={label()}
+          icon={icon()}
+          disabled={disabled()}
+          aria-busy={visible() || undefined}
+          onClick={refresh}
+        />
+      }
     >
-      <Show when={visible()} fallback={<Icon name="refresh" />}>
-        <ActivityGlyph cancellable />
-      </Show>
-      <Show when={props.children}>{(label) => <span>{label()}</span>}</Show>
-    </button>
+      <button
+        type="button"
+        class={`action-button action-button-with-icon refresh-button ${props.class ?? ""}`}
+        disabled={disabled()}
+        aria-busy={visible() || undefined}
+        aria-label={label()}
+        title={label()}
+        onClick={refresh}
+      >
+        {icon()}
+        <span>{props.children}</span>
+      </button>
+    </Show>
   );
 }

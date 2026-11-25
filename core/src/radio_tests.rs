@@ -193,3 +193,28 @@ fn broken_or_active_logo_content_uses_the_next_candidate_and_never_becomes_image
     assert_eq!(calls, ["retired", "home"]);
     assert!(super::logos::read_candidates(&["failed".into()], |_| Err("offline".into())).is_err());
 }
+
+#[test]
+fn recently_validated_streams_resolve_locally_and_expire_without_reusing_another_uuid() {
+    let uuid = "12345678-1234-1234-1234-123456789012";
+    let mut directory = Directory::default();
+    let rows = json!([{ "stationuuid": uuid, "url_resolved":"https://radio.example/live.mp3" }]);
+    let mut concurrent = directory.clone();
+    concurrent.remember_streams(&rows);
+    assert_eq!(
+        directory.cached_stream(uuid).unwrap()["url"],
+        "https://radio.example/live.mp3"
+    );
+    assert!(
+        directory
+            .cached_stream("12345678-1234-1234-1234-123456789013")
+            .is_none()
+    );
+    directory.streams.lock().unwrap().get_mut(uuid).unwrap().0 =
+        Instant::now() - Duration::from_secs(301);
+    assert!(directory.cached_stream(uuid).is_none());
+    directory.remember_streams(
+        &json!([{ "stationuuid": uuid, "url_resolved":"http://127.0.0.1/private" }]),
+    );
+    assert!(directory.cached_stream(uuid).is_none());
+}

@@ -55,7 +55,15 @@ export function ArtistContributions(props: {
           {props.children(props.concerts!)}
         </section>
       </Show>
-      <Show when={props.participations.length || props.filters || props.participationPagination}>
+      <Show
+        when={props.participations.length}
+        fallback={
+          <>
+            {props.filters}
+            {props.participationPagination}
+          </>
+        }
+      >
         <section class="artist-participations">
           <div class="section-heading">
             <h2>

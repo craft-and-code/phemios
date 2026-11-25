@@ -1,3 +1,5 @@
+import { IconButton } from "../../../packages/ui/IconButton";
+import { DeleteCollectionView } from "../../../src/components/DeleteCollectionView";
 import { t } from "../../../src/i18n";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal, Show } from "solid-js";
@@ -47,13 +49,19 @@ const meta = {
                 />
               </CollectionTitle>
               <span class="collection-duration">40 min</span>
-              <button
-                class="icon-button quiet"
-                aria-label="Modifier la collection Evening"
+              <IconButton
+                class="icon-button quiet collection-edit"
+                label="Modifier la collection Evening"
                 onClick={() => setEditing(!editing())}
-              >
-                <Icon name="edit" />
-              </button>
+                icon={<Icon name="edit" />}
+              />
+              <DeleteCollectionView
+                name="Evening"
+                confirming={false}
+                onOpen={() => {}}
+                onCancel={() => {}}
+                onConfirm={() => {}}
+              />
             </div>
             <button class="icon-button quiet" aria-label="Lire Evening">
               <Icon name="play" />
@@ -241,5 +249,32 @@ export const EditGatesActions: Story = {
     await expect(page.getByRole("alertdialog")).toBeVisible();
     await userEvent.click(page.getByRole("button", { name: "Annuler" }));
     await expect(page.queryByRole("alertdialog")).toBeNull();
+  },
+};
+
+export const IconPaint: StoryObj<typeof meta> = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    for (const name of ["Modifier la collection Evening", "Supprimer la collection Evening"]) {
+      const button = c.getByRole("button", { name });
+      button.blur();
+      const probe = document.createElement("span");
+      probe.style.color = "var(--border)";
+      button.append(probe);
+      expect(getComputedStyle(button).borderTopColor).toBe(getComputedStyle(probe).color);
+      probe.remove();
+      const box = button.getBoundingClientRect();
+      await userEvent.tab();
+      button.focus();
+      const accent = document.createElement("span");
+      accent.style.color = "var(--accent)";
+      button.append(accent);
+      expect(getComputedStyle(button).borderTopColor).toBe(getComputedStyle(accent).color);
+      expect(getComputedStyle(button).color).toBe(getComputedStyle(accent).color);
+      accent.remove();
+      expect(button.getBoundingClientRect().width).toBe(box.width);
+      expect(button.getBoundingClientRect().height).toBe(box.height);
+    }
+    canvasElement.dataset.collectionIconPaintChecked = "passed";
   },
 };

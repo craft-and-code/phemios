@@ -1,5 +1,8 @@
 //! Bounded local diagnostics; only allowlisted summaries reach the background writer.
 //! Rotation, export and clear share one actor to preserve ordering and fixed-file ownership.
+#[cfg(target_os = "macos")]
+#[path = "diagnostic_cast.rs"]
+mod cast;
 #[path = "diagnostic_events.rs"]
 mod events;
 use serde_json::{Value, json};
@@ -167,6 +170,18 @@ pub fn playback(snapshot: &Value) {
 /// Summarize a fixed native operation; arbitrary error text and arguments are discarded.
 pub fn ipc(command: &str, outcome: &str, elapsed_ms: u64) {
     record(|| events::ipc(command, outcome, elapsed_ms));
+}
+/// Record one finished Cast attempt, retaining only known outcomes and numeric delivery evidence.
+#[cfg(target_os = "macos")]
+pub fn cast_finished(
+    elapsed: Duration,
+    started: bool,
+    replace: bool,
+    failed: bool,
+    delivery: &crate::presentation_server::DeliveryReport,
+    receiver: &aede_devices::CastLiveReport,
+) {
+    record(|| cast::finished(elapsed, started, replace, failed, delivery, receiver));
 }
 /// Record a fixed application lifecycle/frontend fault label.
 pub fn lifecycle(code: &str) {

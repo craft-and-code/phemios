@@ -180,3 +180,33 @@ it("retains explicit current-analysis coverage without treating legacy availabil
   });
   expect((await albumTracks("release:fictional"))[0]?.analysis_current).toBeUndefined();
 });
+
+it("retains physical source sizes across pages and refuses conflicting source metadata", async () => {
+  vi.mocked(requestAede).mockImplementation(async (_path, query) => {
+    const offset = Number(query?.offset);
+    return {
+      items: rows
+        .slice(offset, offset + 50)
+        .map((row) => ({ ...row, source_file: { id: 1, bytes: 1000 } })),
+      offset,
+      total: 85,
+      scanned_at: 123,
+    };
+  });
+  expect((await albumTrackDetails("release:fictional")).tracks[84]?.source_file).toEqual({
+    id: 1,
+    bytes: 1000,
+  });
+  vi.mocked(requestAede).mockImplementation(async (_path, query) => {
+    const offset = Number(query?.offset);
+    return {
+      items: rows
+        .slice(offset, offset + 50)
+        .map((row) => ({ ...row, source_file: { id: 1, bytes: offset ? 1001 : 1000 } })),
+      offset,
+      total: 85,
+      scanned_at: 123,
+    };
+  });
+  await expect(albumTrackDetails("release:fictional")).rejects.toThrow(/catalogue/);
+});

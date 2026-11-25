@@ -23,8 +23,8 @@ pub(super) struct Voice {
     pub output_layout: aede_audio::dsp::ChannelLayout,
     pub format: Option<protocol::Format>,
     pub prepared_at: Option<Instant>,
-    pub raw: VecDeque<[f32; 8]>,
-    pub frames: VecDeque<[f32; 8]>,
+    pub raw: VecDeque<[f64; 8]>,
+    pub frames: VecDeque<[f64; 8]>,
     pub source_ended: bool,
     pub started_processing: bool,
     pub sealed: bool,
@@ -213,7 +213,7 @@ impl Voice {
             .transpose()
             .map(Option::flatten)
     }
-    pub fn controls(&self) -> Result<(aede_audio::dsp::ToneControls, f32), String> {
+    pub fn controls(&self) -> Result<(aede_audio::dsp::ToneControls, f64), String> {
         Ok(self
             .source_controls()?
             .map_or((aede_audio::dsp::ToneControls::FLAT, 0.), |p| {
@@ -268,7 +268,7 @@ impl Voice {
             _ => false,
         }
     }
-    pub fn take_raw(&mut self) -> Result<Vec<[f32; 8]>, String> {
+    pub fn take_raw(&mut self) -> Result<Vec<[f64; 8]>, String> {
         let format = self.format.as_ref().ok_or("Missing source format.")?;
         let mapper = aede_audio::playback::SpeakerMapper::new(format.layout, self.output_layout)?;
         let block = if self.policy == Policy::Dsp {

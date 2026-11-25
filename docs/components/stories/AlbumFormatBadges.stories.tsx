@@ -63,7 +63,7 @@ export const SourceFormats: Story = {
     expect(
       [...mixed.querySelectorAll(".phemios-status")].map((badge) => badge.textContent),
     ).toEqual(["FLAC", "Hi-Res"]);
-    expect(mixed.querySelector(".album-format-pair")).toHaveAttribute(
+    expect(mixed.querySelector(".phemios-status")).toHaveAttribute(
       "title",
       "FLAC · 96 kHz / 24 bits ; FLAC · 192 kHz / 24 bits",
     );
@@ -135,5 +135,30 @@ export const TrackAnalysisNarrow: Story = {
         expect(badge.getBoundingClientRect().top).toBeGreaterThanOrEqual(title.bottom);
     }
     canvasElement.dataset.trackAnalysisBadgesChecked = "passed";
+  },
+};
+
+export const MixedCharacteristics: Story = {
+  args: {
+    formats: [
+      { container: "flac", codec: "flac", sample_rate: 48000, bit_depth: 16 },
+      { container: "flac", codec: "flac", sample_rate: 48000, bit_depth: 24 },
+      { container: "wav", codec: "pcm", sample_rate: 44100, bit_depth: 24 },
+      { container: "wav", codec: "pcm", sample_rate: 192000, bit_depth: 24 },
+    ],
+  },
+  render: (args) => (
+    <div class="album-edition-line">
+      <span>2026</span>
+      <AlbumFormatBadges formats={args.formats} />
+    </div>
+  ),
+  play: ({ canvasElement }) => {
+    const badges = [...canvasElement.querySelectorAll(".phemios-status")];
+    expect(badges.map((badge) => badge.textContent)).toEqual(["FLAC", "WAV", "PCM", "Hi-Res"]);
+    expect(badges[0]).toHaveAttribute("title", "FLAC · 48 kHz / 16 bits ; FLAC · 48 kHz / 24 bits");
+    expect(badges[3]?.getAttribute("title")).toContain("WAV · 192 kHz / 24 bits");
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    canvasElement.dataset.mixedBadgesChecked = "passed";
   },
 };

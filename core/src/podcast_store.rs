@@ -177,12 +177,14 @@ impl Store {
                     .ok_or("Données podcasts illisibles.")?
                     .retain(|row| row["url"] != url);
             }
-            "mark" => {
+            "mark" | "unmark" => {
                 validate_marker(payload)?;
                 let rows = value["episodes"]
                     .as_array_mut()
                     .ok_or("Données podcasts illisibles.")?;
-                if !rows.iter().any(|row| row == payload) {
+                if action == "unmark" {
+                    rows.retain(|row| row != payload);
+                } else if !rows.iter().any(|row| row == payload) {
                     rows.push(payload.clone());
                 }
             }

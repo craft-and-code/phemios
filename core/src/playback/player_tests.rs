@@ -22,7 +22,7 @@ fn transport_validation_and_idle_state_do_not_open_audio_or_expose_credentials()
 fn snapshot_exposes_meters_only_for_active_unpaused_consumption() {
     let player = Player::default();
     for level in &player.signals.levels {
-        level.store(0.5_f32.to_bits(), Ordering::Relaxed);
+        level.store(0.5_f64.to_bits(), Ordering::Relaxed);
     }
     player.state.lock().unwrap().status = "playing";
     player.signals.paused.store(false, Ordering::Relaxed);
@@ -312,7 +312,7 @@ fn dop_controls_mute_original_frames_and_reject_gain_processing_and_pcm_routes()
     // Once the exclusive owner has retired, future PCM settings are usable.
     player.control("volume", json!(0.2)).unwrap();
     player.control("crossfade", json!(200)).unwrap();
-    assert_eq!(player.snapshot().unwrap()["volume"], json!(0.2_f32));
+    assert_eq!(player.snapshot().unwrap()["volume"], json!(0.2_f64));
     assert_eq!(player.snapshot().unwrap()["crossfade_ms"], 200);
 }
 
@@ -328,12 +328,12 @@ fn dop_snapshot_never_presents_retained_pcm_measurements_as_dsd_output() {
     player
         .signals
         .level
-        .store(0.8_f32.to_bits(), Ordering::Relaxed);
+        .store(0.8_f64.to_bits(), Ordering::Relaxed);
     for level in &player.signals.levels {
-        level.store(0.8_f32.to_bits(), Ordering::Relaxed);
+        level.store(0.8_f64.to_bits(), Ordering::Relaxed);
     }
     for band in &player.signals.spectrum {
-        band.store(0.8_f32.to_bits(), Ordering::Relaxed);
+        band.store(0.8_f64.to_bits(), Ordering::Relaxed);
     }
     player.signals.underrun_frames.store(123, Ordering::Relaxed);
     let snapshot = player.snapshot().unwrap();

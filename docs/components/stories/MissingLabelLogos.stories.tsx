@@ -65,41 +65,19 @@ export const SearchAndImport: Story = {
     const row = within(canvas.getByRole("link", { name: "Independent Music" }).closest("li")!);
     expect(row.queryByRole("link", { name: "Consulter le label sur Discogs" })).toBeNull();
     expect(row.queryByRole("button", { name: "Rechercher un logo" })).toBeNull();
-    const trigger = row.getByRole("button", { name: "Importer une image" });
-    expect(trigger).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(trigger);
-    expect(trigger).toHaveAttribute("aria-expanded", "true");
-    const input = row.getByLabelText("Fichier PNG ou JPEG") as HTMLInputElement;
+    const trigger = row.getByRole("button", { name: "Importer une image pour Independent Music" });
+    expect(trigger).not.toHaveAttribute("aria-expanded");
+    const input = row.getByLabelText("Image pour Independent Music") as HTMLInputElement;
     expect(input).toHaveAttribute("accept", "image/png,image/jpeg");
-    expect(input).toBeRequired();
-    const submit = row.getByRole("button", { name: /^Importer$/ });
-    const field = input.getBoundingClientRect();
-    const button = submit.getBoundingClientRect();
-    const line = row.getByRole("link").closest("li")!.getBoundingClientRect();
-    expect(field.left).toBeCloseTo(line.left);
-    expect(button.right).toBeCloseTo(line.right);
-    expect(field.height).toBeCloseTo(button.height);
-    const inputStyle = getComputedStyle(input);
-    const chooserStyle = getComputedStyle(input, "::file-selector-button");
-    const insetStart = parseFloat(inputStyle.borderTopWidth) + parseFloat(inputStyle.paddingTop);
-    const insetEnd =
-      parseFloat(inputStyle.borderBottomWidth) + parseFloat(inputStyle.paddingBottom);
-    expect(insetStart).toBeCloseTo(insetEnd);
-    expect(parseFloat(chooserStyle.height)).toBeCloseTo(field.height - insetStart - insetEnd);
-    if (line.width >= 400) {
-      expect(field.right).toBeLessThan(button.left);
-      expect(field.top + field.height / 2).toBeCloseTo(button.top + button.height / 2);
-    } else {
-      expect(button.top).toBeGreaterThanOrEqual(field.bottom);
-    }
-    await userEvent.click(submit);
-    expect(canvas.queryByText(/Independent Music ·/)).toBeNull();
-    const chosen = new DataTransfer();
-    chosen.items.add(new File(["fixture"], "label.png", { type: "image/png" }));
-    input.files = chosen.files;
-    await userEvent.click(row.getByRole("button", { name: /^Importer$/ }));
-    expect(canvas.getByText("Independent Music · label.png")).toBeVisible();
-    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    expect(row.queryByRole("button", { name: /^Importer$/ })).toBeNull();
+    await userEvent.upload(
+      input,
+      new File([new Uint8Array([137, 80, 78, 71])], "chosen.png", { type: "image/png" }),
+    );
+    expect(canvas.getByText("Independent Music · chosen.png")).toBeVisible();
+    const line = trigger.closest("li")!.getBoundingClientRect(),
+      button = trigger.getBoundingClientRect();
+    expect(button.right).toBeLessThanOrEqual(line.right + 1);
     canvasElement.dataset.labelLogosChecked = "passed";
   },
 };

@@ -77,7 +77,6 @@
   padding: 16px 10px;
   border-right: 1px solid var(--border);
   overflow: auto;
-  background: var(--background);
 }
 .folder-browser-sidebar h3 {
   font-size: 0.75rem;

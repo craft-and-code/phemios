@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createMemo, createSignal } from "solid-js";
-import { expect, within, userEvent } from "storybook/test";
+import { expect, within, userEvent, waitFor } from "storybook/test";
 import { GlobalSearchResults } from "../../../src/components/GlobalSearchResults";
+import { CoverFavouriteButton } from "../../../src/components/CoverFavouriteButton";
 import { CoverPlayView } from "../../../src/components/CoverPlayView";
 import type { GlobalReply, GlobalKind } from "../../../src/library/global-search";
 import { t } from "../../../src/i18n";
@@ -14,6 +15,7 @@ const hit = (source: string) => ({
 function Scene() {
   const [kind, setKind] = createSignal<GlobalKind | "all">("all"),
     [plays, setPlays] = createSignal(""),
+    [favourites, setFavourites] = createSignal<string[]>([]),
     [publication, setPublication] = createSignal(false);
   const data = createMemo<GlobalReply>(() => ({
     errors: [],
@@ -67,17 +69,31 @@ function Scene() {
             </div>
           )}
           actions={(_, item) => (
-            <CoverPlayView
-              title={item.title}
-              reference={item.reference!}
-              onPlay={async () => {
-                setPlays(item.reference!);
-              }}
-            />
+            <>
+              <CoverFavouriteButton
+                title={item.title}
+                selected={favourites().includes(item.reference!)}
+                onToggle={(selected) => {
+                  setFavourites((old) =>
+                    selected
+                      ? [...old, item.reference!]
+                      : old.filter((ref) => ref !== item.reference),
+                  );
+                }}
+              />
+              <CoverPlayView
+                title={item.title}
+                reference={item.reference!}
+                onPlay={async () => {
+                  setPlays(item.reference!);
+                }}
+              />
+            </>
           )}
         />
       </div>
       <output aria-label="Played">{plays()}</output>
+      <output aria-label="Favoris">{favourites().join(", ")}</output>
     </section>
   );
 }
@@ -122,4 +138,31 @@ export const Narrow: Story = {
       </div>
     ),
   ],
+};
+
+export const Favourites: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const hearts = canvas.getAllByRole("button", { name: "Ajouter Les horizons aux favoris" });
+    expect(hearts).toHaveLength(2);
+    await userEvent.click(hearts[1]!);
+    await waitFor(() =>
+      expect(canvas.getByLabelText("Favoris")).toHaveTextContent("artist:@phemios/server/horizons"),
+    );
+    const remove = canvas.getByRole("button", { name: "Retirer Les horizons des favoris" });
+    expect(remove).toHaveAttribute("aria-pressed", "true");
+    const cover = remove.closest(".album-cover")!.getBoundingClientRect(),
+      heart = remove.getBoundingClientRect();
+    expect(heart.left).toBeGreaterThanOrEqual(cover.left);
+    expect(heart.right).toBeLessThanOrEqual(cover.right);
+    expect(heart.bottom).toBeLessThanOrEqual(cover.bottom);
+    expect(getComputedStyle(remove).opacity).toBe("1");
+    expect(canvas.getByLabelText("Played").textContent).toBe("");
+    await userEvent.click(remove);
+    await waitFor(() => expect(canvas.getByLabelText("Favoris").textContent).toBe(""));
+    expect(
+      canvas.getAllByRole("button", { name: "Ajouter Les horizons aux favoris" }),
+    ).toHaveLength(2);
+    canvasElement.dataset.searchFavouritesChecked = "passed";
+  },
 };

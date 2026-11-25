@@ -1,6 +1,12 @@
 .album-videos {
   margin-block: var(--space-4, 16px);
 }
+.album-videos > .section-heading {
+  margin-block-end: 2px;
+}
+.album-videos > .track-list {
+  margin-block-start: 0;
+}
 .album-video-row .track-heading button.track-title {
   min-width: 0;
   flex: 1;

@@ -11,7 +11,7 @@ use std::sync::{
 };
 pub(super) struct Signals {
     pub sleep: super::sleep::SleepSignals,
-    pub volume: AtomicU32,
+    pub volume: AtomicU64,
     pub ramp_ms: AtomicU32,
     pub processed: AtomicBool,
     pub short_prefill: AtomicBool,
@@ -27,10 +27,10 @@ pub(super) struct Signals {
     pub underrun_frames: AtomicU64,
     pub driver_xruns: AtomicU64,
     pub latency: aede_audio::latency::OutputLatency,
-    pub level: AtomicU32,
-    pub levels: [AtomicU32; 4],
-    pub ppm_levels: [AtomicU32; 2],
-    pub spectrum: [AtomicU32; 24],
+    pub level: AtomicU64,
+    pub levels: [AtomicU64; 4],
+    pub ppm_levels: [AtomicU64; 2],
+    pub spectrum: [AtomicU64; 24],
 }
 impl Default for Signals {
     fn default() -> Self {
@@ -42,7 +42,7 @@ impl Default for Signals {
             callback_frames: AtomicUsize::new(0),
             admitted_capacity: AtomicUsize::new(usize::MAX),
             starvation_events: AtomicU32::new(0),
-            volume: AtomicU32::new(0.5_f32.to_bits()),
+            volume: AtomicU64::new(0.5_f64.to_bits()),
             ramp_ms: AtomicU32::new(5),
             dop_muted: AtomicBool::new(false),
             paused: AtomicBool::new(true),
@@ -50,10 +50,10 @@ impl Default for Signals {
             underrun_frames: AtomicU64::new(0),
             driver_xruns: AtomicU64::new(0),
             latency: Default::default(),
-            level: AtomicU32::new(0_f32.to_bits()),
-            levels: std::array::from_fn(|_| AtomicU32::new(0_f32.to_bits())),
-            ppm_levels: std::array::from_fn(|_| AtomicU32::new(0_f32.to_bits())),
-            spectrum: std::array::from_fn(|_| AtomicU32::new(0_f32.to_bits())),
+            level: AtomicU64::new(0_f64.to_bits()),
+            levels: std::array::from_fn(|_| AtomicU64::new(0_f64.to_bits())),
+            ppm_levels: std::array::from_fn(|_| AtomicU64::new(0_f64.to_bits())),
+            spectrum: std::array::from_fn(|_| AtomicU64::new(0_f64.to_bits())),
         }
     }
 }
@@ -63,7 +63,7 @@ pub(super) struct Output {
     render_ahead: usize,
     preparation_frames: usize,
     pub rate: u32,
-    pub producer: Producer<[f32; 8]>,
+    pub producer: Producer<[f64; 8]>,
     pub consumed: Arc<AtomicU64>,
     pub failed: Arc<AtomicBool>,
     reset: Arc<super::transport::Reset>,
@@ -135,7 +135,7 @@ pub(super) fn devices() -> Result<Value, String> {
 fn render<T: DeviceSample>(
     output: &mut [T],
     channels: usize,
-    ring: &mut Consumer<[f32; 8]>,
+    ring: &mut Consumer<[f64; 8]>,
     signals: &Signals,
     consumed: &AtomicU64,
     spectrum: &mut super::spectrum::Spectrum,
@@ -154,7 +154,7 @@ fn render<T: DeviceSample>(
     let gain = if processed {
         1.
     } else {
-        f32::from_bits(signals.volume.load(Ordering::Relaxed))
+        f64::from_bits(signals.volume.load(Ordering::Relaxed))
     };
     let sleep_now = signals.sleep.now();
     let mut frames = 0;
@@ -186,7 +186,7 @@ fn render<T: DeviceSample>(
     );
     let rebuffering = transport.rebuffering();
     let mut squares = [0_f64; 2];
-    let mut peaks = [0_f32; 2];
+    let mut peaks = [0_f64; 2];
     let mut output_squares = 0_f64;
     for target in output.chunks_exact_mut(channels) {
         let paused = signals.paused.load(Ordering::Relaxed);
@@ -226,19 +226,19 @@ fn render<T: DeviceSample>(
         // Stereo RMS/peak pairs do not pretend to be frequency-spectrum bands.
         for channel in 0..2 {
             let magnitude = sample[channel].abs().min(1.);
-            squares[channel] += f64::from(magnitude).powi(2);
+            squares[channel] += magnitude.powi(2);
             peaks[channel] = peaks[channel].max(magnitude);
         }
         if channels == 1 {
             let value = (audible[0] + audible[1]) * 0.5 * gain;
-            output_squares += f64::from(value).powi(2);
+            output_squares += value.powi(2);
             rendered.silent_tail = value == 0.;
             rendered.audio |= !rendered.silent_tail;
             target[0] = T::from_pcm(value, &mut transport.quantizer);
         } else {
             for (target, sample) in target.iter_mut().zip(&audible[..channels]) {
                 let value = *sample * gain;
-                output_squares += f64::from(value).powi(2);
+                output_squares += value.powi(2);
                 *target = T::from_pcm(value, &mut transport.quantizer);
             }
             rendered.silent_tail = audible[..channels].iter().all(|value| value * gain == 0.);
@@ -270,7 +270,7 @@ fn render<T: DeviceSample>(
         if count == 0. {
             0.
         } else {
-            (squares[channel] / count).sqrt() as f32
+            (squares[channel] / count).sqrt()
         }
     };
     for (target, value) in signals
@@ -284,7 +284,7 @@ fn render<T: DeviceSample>(
     let rms = if count == 0. {
         0.
     } else {
-        (output_squares / count).sqrt() as f32
+        (output_squares / count).sqrt()
     };
     signals
         .level
@@ -416,12 +416,12 @@ impl Output {
         signals.decoded_reserve.store(0, Ordering::Release);
         signals.callback_frames.store(0, Ordering::Relaxed);
         signals.starvation_events.store(0, Ordering::Relaxed);
-        signals.level.store(0_f32.to_bits(), Ordering::Relaxed);
+        signals.level.store(0_f64.to_bits(), Ordering::Relaxed);
         for level in signals.levels.iter().chain(&signals.ppm_levels) {
-            level.store(0_f32.to_bits(), Ordering::Relaxed);
+            level.store(0_f64.to_bits(), Ordering::Relaxed);
         }
         for level in &signals.spectrum {
-            level.store(0_f32.to_bits(), Ordering::Relaxed);
+            level.store(0_f64.to_bits(), Ordering::Relaxed);
         }
         let (device, supported) = select(id, rate, required_rate, source_channels)?;
         let rate = supported.sample_rate();

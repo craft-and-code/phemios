@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { PodcastPreview } from "../components/PodcastPreview";
 import type { Podcast } from "../podcasts/feed";
 import { PodcastDiscovery } from "../components/PodcastDiscovery";
@@ -150,7 +151,20 @@ export function PodcastsPage(props: { query: string; initialShow?: string | unde
     <PodcastEpisodeList
       episodes={episodes(current)}
       scope={episodeScope()}
-      listened={(row) => library.podcastListened.has(current.url, row.id)}
+      listened={
+        library.podcastListened.ready()
+          ? (row) => library.podcastListened.has(current.url, row.id)
+          : undefined
+      }
+      onListened={
+        library.podcastListened.writable()
+          ? (row, listened) =>
+              void (listened
+                ? library.podcastListened.mark(current.url, row.id)
+                : library.podcastListened.unmark(current.url, row.id))
+          : undefined
+      }
+      marking={library.podcastListened.pending()}
       actions={(row) => (
         <>
           <DownloadButton
@@ -165,14 +179,12 @@ export function PodcastsPage(props: { query: string; initialShow?: string | unde
             busy={downloads.busy() === row.url}
             onClick={() => downloads.save(row.url, row.title)}
           />
-          <button
+          <IconButton
             class="icon-button quiet"
-            aria-label={t("Lire {0}", row.title)}
-            title={t("Lire {0}", row.title)}
+            label={t("Lire {0}", row.title)}
+            icon={<Icon name="play" />}
             onClick={() => void library.podcast.start(current, row)}
-          >
-            <Icon name="play" />
-          </button>
+          />
         </>
       )}
     />

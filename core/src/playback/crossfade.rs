@@ -371,7 +371,7 @@ impl Mixer<'_> {
                 self.output.rate,
                 usize::from(self.current.output_layout.channels()),
                 post.profile().clone(),
-                f32::from_bits(self.signals.volume.load(Ordering::Relaxed)),
+                f64::from_bits(self.signals.volume.load(Ordering::Relaxed)),
             )?);
         }
         self.delivered = 0;
@@ -541,7 +541,7 @@ impl Mixer<'_> {
                             self.output.rate,
                             usize::from(self.current.output_layout.channels()),
                             profile,
-                            f32::from_bits(self.signals.volume.load(Ordering::Relaxed)),
+                            f64::from_bits(self.signals.volume.load(Ordering::Relaxed)),
                         )?);
                     }
                     self.signals.short_prefill.store(false, Ordering::Release);
@@ -670,7 +670,7 @@ impl Mixer<'_> {
             if let Some(post) = &mut self.post {
                 post.push(
                     frame,
-                    f32::from_bits(self.signals.volume.load(Ordering::Relaxed)),
+                    f64::from_bits(self.signals.volume.load(Ordering::Relaxed)),
                 )?;
                 self.deliver_processed()?;
             } else {
@@ -759,7 +759,7 @@ pub(super) fn stream(
         captured,
         policy,
         output.rate,
-        f32::from_bits(signals.volume.load(Ordering::Relaxed)),
+        f64::from_bits(signals.volume.load(Ordering::Relaxed)),
     )?;
     signals.processed.store(post.is_some(), Ordering::Release);
     let current = Voice::open_with_profile(

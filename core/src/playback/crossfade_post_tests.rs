@@ -100,7 +100,7 @@ fn live_control_voice() -> Voice {
         42,
     );
     voice.format = Some(super::super::super::protocol::format(
-        &serde_json::json!({"type":"format","track":"track:live","encoding":"f32le",
+        &serde_json::json!({"type":"format","track":"track:live","encoding":"f64le",
             "sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"pcm_peak":1.,"client_dsp":true}),
         "track:live",
         48000,
@@ -335,7 +335,7 @@ fn pending_source_retains_validated_controls_before_its_format_arrives() {
     );
     assert_eq!(voice.settings.render.output_rate, None);
     assert_eq!(post.diagnostics().source_gain_db, Some(original.gain_db));
-    desired.preamp = f32::NAN;
+    desired.preamp = f64::NAN;
     assert!(
         update_live_controls(
             &mut voice,
@@ -383,11 +383,11 @@ fn a_running_legacy_neutral_stream_can_enable_its_first_eq_with_pending_normaliz
     assert_eq!(effective.normalize, captured.normalize);
     assert_eq!(effective.render, captured.render);
     post.transition_to(effective.effects.clone()).unwrap();
-    let frequency = f64::from(desired.effects.equalizer.bands[2].frequency_hz);
+    let frequency = desired.effects.equalizer.bands[2].frequency_hz;
     let mut frames = Vec::new();
     for i in 0..4096 {
         let phase = std::f64::consts::TAU * frequency * f64::from(i) / 48000.;
-        let input = crate::playback::bus_test_support::stereo([0.1, 0.1 * phase.sin() as f32]);
+        let input = crate::playback::bus_test_support::stereo([0.1, 0.1 * phase.sin()]);
         post.push(input, 0.5).unwrap();
         while let Some(frame) = post.pop() {
             frames.push(frame);
@@ -403,8 +403,8 @@ fn a_running_legacy_neutral_stream_can_enable_its_first_eq_with_pending_normaliz
     let band_peak = settled
         .iter()
         .map(|frame| frame[1].abs())
-        .fold(0., f32::max);
-    assert!((band_peak - 0.05 * 10_f32.powf(6. / 20.)).abs() < 1e-3);
+        .fold(0., f64::max);
+    assert!((band_peak - 0.05 * 10_f64.powf(6. / 20.)).abs() < 1e-3);
     assert!(
         post.stats().is_none(),
         "pending true-peak settings need a reopen"

@@ -18,7 +18,7 @@ export const homeItems = (kind: HomeMediaItem["kind"], count: number): HomeMedia
   }));
 export const homeLayout: HomeWidgetLayout[] = homeWidgets.map((row) => ({
   id: row.id,
-  visible: true,
+  visible: row.defaultVisible !== false,
 }));
 export const homeData: HomeDashboardData = {
   achievements: {

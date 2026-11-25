@@ -55,8 +55,9 @@ export const MirroredControls: Story = {
         b = bookmark.getBoundingClientRect();
       expect(p.width).toBe(b.width);
       expect(p.height).toBe(b.height);
-      expect(p.top).toBe(b.top);
-      expect(Math.abs(cover.right - p.right - (b.left - cover.left))).toBeLessThan(1);
+      expect(p.right).toBe(b.right);
+      expect(Math.abs(p.top - cover.top - (cover.bottom - b.bottom))).toBeLessThan(1);
+      expect(p.bottom).toBeLessThan(b.top);
       expect(getComputedStyle(play).backgroundColor).toBe(
         getComputedStyle(bookmark).backgroundColor,
       );

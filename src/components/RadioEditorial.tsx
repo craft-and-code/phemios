@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { createRadioEditorial, type EditorialServices } from "../radio/editorial";
 import { locale, t } from "../i18n";
@@ -40,17 +41,16 @@ export function RadioEditorial(props: { station: Station; services: EditorialSer
       <Show when={presentation()}>
         <header class="radio-editorial-heading">
           <h2>{t("Présentation de la radio")}</h2>
-          <button
+          <IconButton
             type="button"
             class="icon-button quiet"
-            aria-label={t("Modifier la présentation de la radio")}
+            label={t("Modifier la présentation de la radio")}
             title={t("Modifier la présentation de la radio")}
             aria-expanded={manual()}
             disabled={editor.busy()}
             onClick={() => setManualKey(manual() ? "" : stationKey())}
-          >
-            <Icon name="edit" />
-          </button>
+            icon={<Icon name="edit" />}
+          />
         </header>
       </Show>
       <Show when={editor.busy() && !manual() && !paragraphs().length}>

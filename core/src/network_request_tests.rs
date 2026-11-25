@@ -8,6 +8,7 @@ fn busy_retries_retire_for_json_artwork_spectra_and_policy_admission() {
             "json",
             "trophies",
             "export-plan",
+            "missing",
             "artwork",
             "spectrum",
             "booklet",
@@ -26,6 +27,16 @@ fn busy_retries_retire_for_json_artwork_spectra_and_policy_admission() {
                 }
             };
             let result = match operation {
+                "missing" => fixture
+                    .client
+                    .request_admitted(
+                        "PUT",
+                        "/api/me/v1/missing",
+                        &[],
+                        Some(&json!({"release_group":"12345678-1234-1234-1234-123456789abc","set_aside":true})),
+                        current,
+                    )
+                    .map(|_| ()),
                 "export-plan" => fixture
                     .client
                     .request_admitted(
@@ -144,13 +155,26 @@ fn retired_admission_refuses_dispatch_even_for_cached_or_unrestricted_policies()
 }
 
 #[test]
-fn readonly_trophy_refresh_and_copy_plans_wait_through_capacity_refusals() {
-    for (path, payload, busy_status) in [
-        ("/api/me/v1/achievements", json!({}), 503),
+fn idempotent_requests_wait_through_capacity_refusals() {
+    for (method, path, payload, busy_status) in [
+        ("POST", "/api/me/v1/achievements", json!({}), 503),
         (
+            "POST",
             "/api/me/v1/exports/plan",
             json!({"references":["track:fixture"],"omit_hidden":true}),
             409,
+        ),
+        (
+            "PUT",
+            "/api/me/v1/missing",
+            json!({"release_group":"12345678-1234-1234-1234-123456789abc","set_aside":true}),
+            409,
+        ),
+        (
+            "PUT",
+            "/api/me/v1/missing",
+            json!({"release_group":"12345678-1234-1234-1234-123456789abc","set_aside":false}),
+            503,
         ),
     ] {
         let expected_body = payload.to_string();
@@ -185,7 +209,7 @@ fn readonly_trophy_refresh_and_copy_plans_wait_through_capacity_refusals() {
                     assert!(header.len() < 8192);
                 }
                 let header = String::from_utf8(header).unwrap();
-                assert!(header.starts_with(&format!("POST {path} ")));
+                assert!(header.starts_with(&format!("{method} {path} ")));
                 let mut body = vec![0; expected_body.len()];
                 stream.read_exact(&mut body).unwrap();
                 assert_eq!(body, expected_body.as_bytes());
@@ -207,14 +231,14 @@ fn readonly_trophy_refresh_and_copy_plans_wait_through_capacity_refusals() {
             }
             count
         });
-        let result = client.client.request("POST", path, &[], Some(&payload));
+        let result = client.client.request(method, path, &[], Some(&payload));
         let count = worker.join().unwrap();
         assert!(result.is_ok(), "{result:?}");
         assert_eq!(count, 3);
     }
 }
 #[test]
-fn mutations_other_than_empty_trophy_refresh_are_not_replayed() {
+fn unlisted_mutations_are_not_replayed() {
     for (path, body) in [
         ("/api/me/v1/achievements", json!({"advanced_search":true})),
         ("/api/me/v1/listen-later", json!({})),
@@ -308,4 +332,18 @@ fn large_analysis_and_resumable_check_payloads_keep_endpoint_specific_limits() {
         assert_eq!(result.unwrap(), json!({"matched":1}));
         received.unwrap();
     }
+}
+
+#[test]
+fn refused_missing_decisions_are_not_replayed() {
+    let fixture = super::test_support::busy(403);
+    let result = fixture.client.request(
+        "PUT",
+        "/api/me/v1/missing",
+        &[],
+        Some(&json!({"release_group":"12345678-1234-1234-1234-123456789abc","set_aside":true})),
+    );
+    assert!(result.is_err());
+    fixture.stop.send(()).unwrap();
+    assert_eq!(fixture.worker.join().unwrap().len(), 1);
 }

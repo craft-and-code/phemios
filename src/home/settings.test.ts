@@ -37,7 +37,13 @@ it("places weekly listening immediately before the collection for new and untouc
   // Another intentional move keeps the old pair and all its visibility intact.
   saved.layout.push(saved.layout.shift()!);
   const migrated = parseHomeSettings(saved);
-  expect(migrated.layout.filter((row) => row.id !== "concerts")).toEqual(saved.layout);
+  expect(
+    migrated.layout.filter(
+      (row) =>
+        row.id !== "concerts" &&
+        !["randomPlayback", "subscriptions", "recentAlbums"].includes(row.id),
+    ),
+  ).toEqual(saved.layout);
   const concerts = migrated.layout.findIndex((row) => row.id === "concerts");
   expect(migrated.layout[concerts + 1]?.id).toBe("achievements");
 });
@@ -160,7 +166,12 @@ it("moves the shipped top-first default to first-row identity and penultimate-ro
     layout: ids.map((id) => ({ id, visible: id !== "weather" })),
   });
   expect(next.layout.slice(0, 3).map((row) => row.id)).toEqual(["profile", "clock", "weather"]);
-  expect(next.layout.slice(-8).map((row) => row.id)).toEqual([
+  expect(
+    next.layout
+      .filter((row) => !["randomPlayback", "subscriptions", "recentAlbums"].includes(row.id))
+      .slice(-8)
+      .map((row) => row.id),
+  ).toEqual([
     "topArtists",
     "topAlbums",
     "topTracks",
@@ -182,13 +193,12 @@ it("moves genres ahead of radios in the previous default while preserving visibi
   genres.visible = false;
   previous.layout = [...previous.layout.filter((row) => row.id !== "genres"), genres];
   const next = parseHomeSettings(previous);
-  expect(next.layout.slice(-5).map((row) => row.id)).toEqual([
-    "genres",
-    "radios",
-    "podcasts",
-    "concerts",
-    "achievements",
-  ]);
+  expect(
+    next.layout
+      .filter((row) => !["randomPlayback", "subscriptions", "recentAlbums"].includes(row.id))
+      .slice(-5)
+      .map((row) => row.id),
+  ).toEqual(["genres", "radios", "podcasts", "concerts", "achievements"]);
   expect(next.layout.find((row) => row.id === "genres")?.visible).toBe(false);
 });
 
@@ -213,9 +223,13 @@ it("places Events on the second row and migrates only the former default, retain
     "listeningTime",
   ]);
   previous.layout.reverse();
-  expect(parseHomeSettings(previous).layout.filter((row) => row.id !== "concerts")).toEqual(
-    previous.layout,
-  );
+  expect(
+    parseHomeSettings(previous).layout.filter(
+      (row) =>
+        row.id !== "concerts" &&
+        !["randomPlayback", "subscriptions", "recentAlbums"].includes(row.id),
+    ),
+  ).toEqual(previous.layout);
 });
 
 it("adds Home trophies to the preceding default while retaining hidden widgets and explicit custom orders", () => {

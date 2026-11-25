@@ -397,3 +397,14 @@ fn edition_comparison_requires_one_source_for_both_editions() {
     assert_eq!(query["ref"], "release:first");
     assert_eq!(query["edition"], "release:second");
 }
+
+#[test]
+fn credit_audit_artist_links_keep_their_source() {
+    let mut value = json!({"items":[{"reference":"release:album","artist":"Example","artist_reference":"artist:example"}]});
+    map(&mut value, Source::Local, true).unwrap();
+    assert_eq!(
+        value["items"][0]["artist_reference"],
+        "artist:@phemios/local/example"
+    );
+    assert_eq!(value["items"][0]["artist"], "Example");
+}

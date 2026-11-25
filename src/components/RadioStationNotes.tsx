@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { createSignal, createUniqueId, onCleanup, Show } from "solid-js";
 import { t } from "../i18n";
 import { createDiagnosticRead } from "../library/diagnostic-read";
@@ -91,21 +92,20 @@ export function RadioStationNotes(props: {
       <header class="radio-editorial-heading">
         <h2 id={title}>{t("Notes personnelles")}</h2>
         <Show when={canEdit() && !editing()}>
-          <button
+          <IconButton
             ref={(element) => {
               editButton = element;
             }}
             type="button"
             class="icon-button quiet"
-            aria-label={t("Modifier la note")}
+            label={t("Modifier la note")}
             title={t("Modifier la note")}
             onClick={() => {
               setDraft(read.current() ?? "");
               setEditing(true);
             }}
-          >
-            <Icon name="edit" />
-          </button>
+            icon={<Icon name="edit" />}
+          />
         </Show>
       </header>
       <Show when={read.loading() && read.current() === undefined}>

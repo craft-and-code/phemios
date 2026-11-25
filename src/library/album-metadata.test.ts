@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { albumLabelReferences, albumLabels } from "./album-metadata";
+import { albumFromDetail, albumLabelReferences, albumLabels } from "./album-metadata";
 import { requestAede } from "../platform/desktop";
 vi.mock("../platform/desktop", () => ({ requestAede: vi.fn() }));
 it("retains the exact edition label associations, including no known label", () => {
@@ -94,4 +94,32 @@ it("stops between labels and binds every submitted read to the captured owner", 
     "server",
     owner,
   );
+});
+
+it("adapts a navigation release detail without requiring presentation-only fields", () => {
+  const raw = {
+    kind: "release",
+    reference: "release:fixture",
+    title: "Edition",
+    year: null,
+    album_artist: "artist:one",
+    tracks: ["track:first", "track:second"],
+    cover_path: null,
+  };
+  expect(albumFromDetail(raw, raw.reference)).toMatchObject({
+    reference: raw.reference,
+    title: "Edition",
+    artist: "artist:one",
+    year: null,
+    trackCount: 2,
+  });
+  for (const bad of [
+    { ...raw, reference: "release:other" },
+    { ...raw, tracks: ["artist:one"] },
+    { ...raw, tracks: ["track:first", "track:first"] },
+    { ...raw, tracks: ["track:@phemios/local/foreign"] },
+    { ...raw, album_artist: "artist:@phemios/local/foreign" },
+    { ...raw, year: "unknown" },
+  ])
+    expect(() => albumFromDetail(bad, raw.reference)).toThrow();
 });

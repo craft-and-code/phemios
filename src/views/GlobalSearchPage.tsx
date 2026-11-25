@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { TidalAlbums, type TidalLibrary } from "../components/TidalAlbums";
 import { radioBrowseSession } from "../radio/browse-session";
 import { GlobalSearchArtwork } from "../components/GlobalSearchArtwork";
@@ -268,9 +269,9 @@ export function GlobalSearchPage(props: {
               )}
             </For>
           </Show>
-          <button
+          <IconButton
             class="icon-button"
-            aria-label={t("Actualiser les résultats")}
+            label={t("Actualiser les résultats")}
             title={t("Actualiser les résultats")}
             disabled={read.loading()}
             onClick={() => {
@@ -283,9 +284,8 @@ export function GlobalSearchPage(props: {
               void podcasts.refetch();
               setTidalRevision((revision) => revision + 1);
             }}
-          >
-            <Icon name="refresh" />
-          </button>
+            icon={<Icon name="refresh" />}
+          />
         </div>
       </div>
       <div class="global-search-controls">
@@ -362,7 +362,7 @@ export function GlobalSearchPage(props: {
           )}
           actions={(category, item) => (
             <Show when={item.reference && !isMusicSearchKind(category)}>
-              <CoverPlay reference={item.reference!} title={item.title} />
+              <CoverPlay reference={item.reference!} title={item.title} withFavourite />
             </Show>
           )}
         />

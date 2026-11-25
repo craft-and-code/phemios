@@ -1,3 +1,5 @@
+import { PlaybackVideoMirror } from "../components/PlaybackVideoMirror";
+import { copyText } from "../platform/clipboard";
 import { PlaybackVideo } from "../components/PlaybackVideo";
 import { PlaybackPodcast } from "../components/PlaybackPodcast";
 import { PlaybackRadio } from "../components/PlaybackRadio";
@@ -42,6 +44,7 @@ import { Artwork } from "../components/Artwork";
 import type { PlaybackPresentation } from "../visualizer/layers";
 /** Optional playback workspace; the queue and visuals use the same native clock as the footer. */
 export function PlaybackPage(props: {
+  presentationOnly?: boolean;
   airplay?: AirPlayRoute | undefined;
   onYear: (year: number) => void;
   dspAlbum?: string | undefined;
@@ -52,12 +55,14 @@ export function PlaybackPage(props: {
     player = library.player,
     [expanded, setExpanded] = createSignal(false),
     [queue, setQueue] = useViewSession().control("playbackQueue"),
+    [orientation, setOrientation] = useViewSession().playbackOrbit,
     [spectrum, setSpectrum] = createSignal(false),
     [ordinaryLyrics, setOrdinaryLyrics] = useViewSession().control("ordinaryLyrics"),
     [floatingLyrics, setFloatingLyrics] = useViewSession().control("floatingLyrics"),
     [barStyle, setBarStyle] = createSignal<"gradient" | "terminal">("gradient"),
     [scene, setScene] = createSignal<PlaybackPresentation>(defaultPlaybackPresentation),
     [error, setError] = createSignal("");
+  const television = () => props.presentationOnly === true;
   onMount(() => {
     const toggleQueue = () => setQueue((value) => !value);
     const escape = (event: KeyboardEvent) => {
@@ -102,6 +107,22 @@ export function PlaybackPage(props: {
       }
     }
     restore();
+    const sharedScene = (event: Event) => {
+      if (!props.presentationOnly) return;
+      const detail = (event as CustomEvent<{ key: string; value: unknown }>).detail;
+      if (detail?.key === "phemios.visualizer") {
+        const value = parsePlaybackPresentation(detail.value);
+        if (value !== undefined) setScene(value);
+      } else if (detail?.key === "phemios.spectrum" && typeof detail.value === "boolean")
+        setSpectrum(detail.value);
+      else if (
+        detail?.key === "phemios.spectrum-style" &&
+        (detail.value === "gradient" || detail.value === "terminal")
+      )
+        setBarStyle(detail.value);
+    };
+    window.addEventListener("phemios-setting-save", sharedScene);
+    onCleanup(() => window.removeEventListener("phemios-setting-save", sharedScene));
     window.addEventListener("phemios-settings-loaded", restore);
     onCleanup(() => window.removeEventListener("phemios-settings-loaded", restore));
   });
@@ -199,43 +220,50 @@ export function PlaybackPage(props: {
   return (
     <section
       class="playback-page"
-      hidden={!props.visible}
+      hidden={!props.visible && !television()}
       classList={{
-        "queue-open": props.visible && queue(),
-        "is-immersive": props.visible && expanded(),
+        "queue-open": !props.presentationOnly && props.visible && queue(),
+        "is-immersive": (props.visible && expanded()) || television(),
+        "is-television": television(),
         "is-video": !!video.current(),
       }}
     >
       <div class="playback-main">
-        <PlaybackViewActions
-          receivers={
-            <>
-              <ChromecastControl video={!!video.current()} onPresent={() => setExpanded(true)} />
-              <Show when={props.airplay}>
-                {(route) => (
-                  <AirPlayControl
-                    route={route()}
-                    presentationOnly={!!video.current()}
-                    onPresent={() => setExpanded(true)}
-                  />
-                )}
-              </Show>
-            </>
-          }
-          expanded={expanded()}
-          queue={queue()}
-          onExpand={() => setExpanded(!expanded())}
-          onQueue={() => setQueue(!queue())}
-        >
-          <Show when={!video.current() && !station() && !episode() && scene() === "dsp"}>
-            <PlaybackDspReset />
-          </Show>
-        </PlaybackViewActions>
+        <Show when={!props.presentationOnly}>
+          <PlaybackViewActions
+            receivers={
+              <>
+                <ChromecastControl
+                  video={!!video.current()}
+                  nativePresentation={props.airplay === "presentation"}
+                  onPresent={() => setExpanded(true)}
+                />
+                <Show when={props.airplay}>
+                  {(route) => (
+                    <AirPlayControl
+                      route={route()}
+                      presentationOnly={!!video.current()}
+                      onPresent={() => setExpanded(true)}
+                    />
+                  )}
+                </Show>
+              </>
+            }
+            expanded={expanded()}
+            queue={queue()}
+            onExpand={() => setExpanded(!expanded())}
+            onQueue={() => setQueue(!queue())}
+          >
+            <Show when={!video.current() && !station() && !episode() && scene() === "dsp"}>
+              <PlaybackDspReset />
+            </Show>
+          </PlaybackViewActions>
+        </Show>
         <div class="playback-stage">
           <Switch
             fallback={
               <>
-                {visualControls()}
+                <Show when={!props.presentationOnly}>{visualControls()}</Show>
                 <Show
                   when={scene() === "dsp"}
                   fallback={
@@ -298,6 +326,7 @@ export function PlaybackPage(props: {
                                 }
                               >
                                 <FrequencyBars
+                                  background={props.presentationOnly}
                                   levels={player.visualState().spectrum ?? []}
                                   frequencies={player.visualState().spectrum_hz ?? []}
                                   rate={player.visualState().sample_rate}
@@ -309,6 +338,9 @@ export function PlaybackPage(props: {
                               </Show>
                               <Show when={scene() !== "off"}>
                                 <AudioScene
+                                  orientation={orientation()}
+                                  onOrientation={setOrientation}
+                                  background={props.presentationOnly}
                                   scene={visualScene()}
                                   playing={player.visualState().status === "playing"}
                                   levels={player.visualState().levels}
@@ -375,12 +407,17 @@ export function PlaybackPage(props: {
           >
             <Match when={video.current()}>
               {(selection) => (
-                <PlaybackVideo
-                  player={video}
-                  selection={selection()}
-                  artist={props.videoArtist}
-                  expanded={expanded()}
-                />
+                <Show
+                  when={!props.presentationOnly}
+                  fallback={<PlaybackVideoMirror player={video} />}
+                >
+                  <PlaybackVideo
+                    player={video}
+                    selection={selection()}
+                    artist={props.videoArtist}
+                    expanded={expanded()}
+                  />
+                </Show>
               )}
             </Match>
             <Match when={episode()}>
@@ -394,6 +431,7 @@ export function PlaybackPage(props: {
               {(radio) => (
                 <PlaybackRadio
                   station={radio()}
+                  onCopy={(text) => copyText(Promise.resolve(text))}
                   track={library.radioTrack()}
                   lookup={radioStoreListing}
                   loadLogo={loadRadioLogo}

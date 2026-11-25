@@ -1,3 +1,7 @@
+import { AccountAccessState } from "./components/AccountAccessState";
+import { ChromecastControl } from "./components/ChromecastControl";
+import { AirPlayControl } from "./components/AirPlayControl";
+import { CatalogueArtwork } from "./components/CatalogueArtwork";
 import { createDemandEntity } from "./library/demand-catalogue";
 import { PageLoader } from "./components/PageLoader";
 import { suppressContentSelection } from "./navigation/content-selection";
@@ -7,6 +11,7 @@ import { listenDiagnosticFaults, listenForMediaKeys, publishMediaKeys } from "./
 import { catalogAlbumsForView } from "./library/filtering";
 import { webEnabled, webUnavailable } from "./web/runtime";
 import { WebStatus } from "./web/WebStatus";
+import { TelevisionHost } from "./presentation/TelevisionHost";
 import { ViewSessionProvider, useViewSession } from "./navigation/ViewSession";
 import { createCollectionMenuChoices } from "./library/collection-menu-choices";
 import { createCollectionAlbums } from "./library/collection-albums";
@@ -46,11 +51,7 @@ import { LibraryCoverSize } from "./components/LibraryCoverSize";
 import { StickyHeader } from "./components/StickyHeader";
 import { SidebarNavigation } from "./components/SidebarNavigation";
 import { createCoverPosition } from "./visualizer/cover-position";
-import {
-  contextualReference,
-  footerTransport,
-  isQueueWorkspace,
-} from "./navigation/contextual-play";
+import { contextualReference, footerTransport } from "./navigation/contextual-play";
 import { Feedback } from "./components/Feedback";
 import { AedeDiagnosticDialog } from "./components/AedeDiagnosticDialog";
 import { aedeDiagnostics } from "./library/aede-diagnostics";
@@ -118,6 +119,7 @@ export function App(props: { onStartupReady?: (() => void) | undefined } = {}) {
   onCleanup(listenDiagnosticFaults());
   return (
     <ViewSessionProvider>
+      <TelevisionHost />
       <AppContent onStartupReady={props.onStartupReady} />
     </ViewSessionProvider>
   );
@@ -132,6 +134,12 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   let globalSearchField: HTMLInputElement | undefined;
   const [recentNow, setRecentNow] = createSignal(Math.floor(Date.now() / 1000));
   const parentalSectionAllowed = (id: string) => {
+    if (id === "mtv")
+      return (
+        library.parental.available() &&
+        !library.session()?.account.parental_enabled &&
+        !library.parental.status()?.policy.enabled
+      );
     if (id === "radio") return library.parental.radioAllowed();
     if (id === "podcasts") return library.parental.podcastsAllowed();
     const policy = library.parental.status()?.policy;
@@ -481,8 +489,6 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   };
   const footer = createMemo(() =>
     footerTransport({
-      queueView: isQueueWorkspace(current()),
-      queued: library.player.queue().length > 0,
       podcast: !!library.podcast.episode(),
       radio: !!library.radio.station(),
     }),
@@ -1092,13 +1098,29 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                 }
                 fallback={
                   <div class="page">
-                    <EmptyState icon="lock">
-                      {t(
-                        webEnabled() && webUnavailable.has(section())
-                          ? "Cette vue nécessite l’application desktop."
-                          : "Accès indisponible pour ce compte.",
-                      )}
-                    </EmptyState>
+                    <Show
+                      when={webEnabled() && webUnavailable.has(section())}
+                      fallback={
+                        <AccountAccessState
+                          error={library.parental.error(
+                            "reference" in route
+                              ? referenceSource(route.reference)
+                              : library.source(),
+                          )}
+                          pending={
+                            !library.parental.available(
+                              "reference" in route
+                                ? referenceSource(route.reference)
+                                : library.source(),
+                            )
+                          }
+                        />
+                      }
+                    >
+                      <EmptyState icon="lock">
+                        {t("Cette vue nécessite l’application desktop.")}
+                      </EmptyState>
+                    </Show>
                   </div>
                 }
               >
@@ -1165,6 +1187,10 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                                       runtime()?.capabilities?.includes("tidal_catalogue_v1") ===
                                       true
                                     }
+                                    onHomeRecent={() => {
+                                      scopedFilters.select("albums", { recentOnly: true });
+                                      navigation.navigate("#/albums", { resetScroll: true });
+                                    }}
                                     onNavigate={(hash) => navigation.navigate(hash)}
                                     searchQuery={route.kind === "section" ? route.query : undefined}
                                     searchSource={
@@ -1466,6 +1492,17 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
         {(selection) => (
           <VideoPlayerBar
             player={video}
+            receivers={
+              airplay() === "presentation" ? (
+                <>
+                  <ChromecastControl video nativePresentation />
+                  <AirPlayControl route="presentation" presentationOnly />
+                </>
+              ) : undefined
+            }
+            artwork={
+              <CatalogueArtwork reference={selection().album.reference} fallbackIcon="video" />
+            }
             queue={library.player}
             selection={selection()}
             artist={videoArtist()}

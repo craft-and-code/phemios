@@ -60,6 +60,12 @@
 .podcast-episode-results li > .podcast-episode-text {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.podcast-episode-text > p {
+  margin-block: 0;
 }
 .podcast-episode-results li button {
   flex-shrink: 0;
@@ -482,4 +488,57 @@
 }
 .podcast-player .idle-cover .podcast-directory-artwork {
   border-radius: inherit;
+}
+
+.podcast-episode-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-inline-size: 0;
+}
+.podcast-episode-meta > .podcast-episode-status {
+  flex: none;
+}
+.podcast-episode-meta > small {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+/* The icon and label share one centred, reversible status capsule. */
+.podcast-episode-status {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
+}
+.podcast-episode-status .podcast-completion-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: none;
+  min-block-size: 28px;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font: inherit;
+  background: transparent;
+  color: inherit;
+}
+.podcast-episode-status .podcast-completion-toggle svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+.podcast-episode-status.podcast-listened {
+  color: var(--accent);
+}
+.podcast-completion-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.podcast-completion-toggle:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
 }

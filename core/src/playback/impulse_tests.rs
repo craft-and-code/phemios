@@ -21,18 +21,18 @@ fn native_impulse_admission_is_bounded_and_a_retired_dialog_cannot_replace_the_p
     }
     let owned = Owned(path);
     let mut bytes = b"RIFF".to_vec();
-    bytes.extend_from_slice(&40_u32.to_le_bytes());
+    bytes.extend_from_slice(&44_u32.to_le_bytes());
     bytes.extend_from_slice(b"WAVEfmt ");
     bytes.extend_from_slice(&16_u32.to_le_bytes());
     bytes.extend_from_slice(&3_u16.to_le_bytes());
     bytes.extend_from_slice(&1_u16.to_le_bytes());
     bytes.extend_from_slice(&48000_u32.to_le_bytes());
-    bytes.extend_from_slice(&192000_u32.to_le_bytes());
-    bytes.extend_from_slice(&4_u16.to_le_bytes());
-    bytes.extend_from_slice(&32_u16.to_le_bytes());
+    bytes.extend_from_slice(&384000_u32.to_le_bytes());
+    bytes.extend_from_slice(&8_u16.to_le_bytes());
+    bytes.extend_from_slice(&64_u16.to_le_bytes());
     bytes.extend_from_slice(b"data");
-    bytes.extend_from_slice(&4_u32.to_le_bytes());
-    bytes.extend_from_slice(&0.5_f32.to_le_bytes());
+    bytes.extend_from_slice(&8_u32.to_le_bytes());
+    bytes.extend_from_slice(&0.5_f64.to_le_bytes());
     use std::io::Write;
     let mut file = std::fs::OpenOptions::new()
         .write(true)

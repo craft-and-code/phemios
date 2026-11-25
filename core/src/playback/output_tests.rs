@@ -43,7 +43,7 @@ fn meters_follow_consumed_stereo_samples_and_clear_on_pause_or_starvation() {
     let (mut producer, mut consumer) = RingBuffer::new(4);
     let signals = completed_signals();
     signals.paused.store(false, Ordering::Relaxed);
-    signals.volume.store(0_f32.to_bits(), Ordering::Relaxed);
+    signals.volume.store(0_f64.to_bits(), Ordering::Relaxed);
     producer
         .push(crate::playback::bus_test_support::stereo([0.5, 0.25]))
         .unwrap();
@@ -64,12 +64,12 @@ fn meters_follow_consumed_stereo_samples_and_clear_on_pause_or_starvation() {
     let levels = signals
         .levels
         .each_ref()
-        .map(|v| f32::from_bits(v.load(Ordering::Relaxed)));
+        .map(|v| f64::from_bits(v.load(Ordering::Relaxed)));
     assert_eq!(levels, [0.5, 0.5, 0.25, 0.25]);
     let [left, right] = signals
         .ppm_levels
         .each_ref()
-        .map(|level| f32::from_bits(level.load(Ordering::Relaxed)));
+        .map(|level| f64::from_bits(level.load(Ordering::Relaxed)));
     assert!(left > 0. && left < 0.5);
     assert_eq!(left / 2., right);
     assert_eq!(output, [0.; 4]);
@@ -86,7 +86,7 @@ fn meters_follow_consumed_stereo_samples_and_clear_on_pause_or_starvation() {
         signals
             .levels
             .iter()
-            .all(|v| v.load(Ordering::Relaxed) == 0_f32.to_bits())
+            .all(|v| v.load(Ordering::Relaxed) == 0_f64.to_bits())
     );
     producer
         .push(crate::playback::bus_test_support::stereo([1., 1.]))
@@ -105,7 +105,7 @@ fn meters_follow_consumed_stereo_samples_and_clear_on_pause_or_starvation() {
         signals
             .levels
             .iter()
-            .all(|v| v.load(Ordering::Relaxed) == 0_f32.to_bits())
+            .all(|v| v.load(Ordering::Relaxed) == 0_f64.to_bits())
     );
     assert_eq!(consumer.slots(), 1);
 }
@@ -118,7 +118,7 @@ fn equalizer_level_measures_written_output_with_flaccompagnon_gain() {
     producer
         .push(crate::playback::bus_test_support::stereo([0.5, 0.25]))
         .unwrap();
-    let mut output = [0_f32; 2];
+    let mut output = [0_f64; 2];
     render(
         &mut output,
         2,
@@ -128,9 +128,9 @@ fn equalizer_level_measures_written_output_with_flaccompagnon_gain() {
         &mut super::super::spectrum::Spectrum::new(48000),
         &mut super::super::transport::Transport::new(48000, Arc::default()),
     );
-    let expected = ((0.25_f32.powi(2) + 0.125_f32.powi(2)) / 2.).sqrt() * 4.;
-    assert!((f32::from_bits(signals.level.load(Ordering::Relaxed)) - expected).abs() < 0.00001);
-    signals.volume.store(0_f32.to_bits(), Ordering::Relaxed);
+    let expected = ((0.25_f64.powi(2) + 0.125_f64.powi(2)) / 2.).sqrt() * 4.;
+    assert!((f64::from_bits(signals.level.load(Ordering::Relaxed)) - expected).abs() < 0.00001);
+    signals.volume.store(0_f64.to_bits(), Ordering::Relaxed);
     producer
         .push(crate::playback::bus_test_support::stereo([1., 1.]))
         .unwrap();
@@ -143,7 +143,7 @@ fn equalizer_level_measures_written_output_with_flaccompagnon_gain() {
         &mut super::super::spectrum::Spectrum::new(48000),
         &mut super::super::transport::Transport::new(48000, Arc::default()),
     );
-    assert_eq!(signals.level.load(Ordering::Relaxed), 0_f32.to_bits());
+    assert_eq!(signals.level.load(Ordering::Relaxed), 0_f64.to_bits());
 }
 
 #[test]
@@ -159,7 +159,7 @@ fn pause_ramps_to_silence_without_counting_or_discarding_pending_audio() {
     let consumed = AtomicU64::new(0);
     let mut spectrum = super::super::spectrum::Spectrum::new(48000);
     let mut transport = super::super::transport::Transport::new(48000, Arc::default());
-    let mut samples = [0_f32; 512];
+    let mut samples = [0_f64; 512];
     render(
         &mut samples,
         2,
@@ -210,7 +210,7 @@ fn seek_flush_preserves_consumed_evidence_and_ramps_only_the_new_segment() {
     let reset = Arc::new(super::super::transport::Reset::default());
     let mut transport = super::super::transport::Transport::new(48000, reset.clone());
     let mut spectrum = super::super::spectrum::Spectrum::new(48000);
-    let mut samples = [0_f32; 512];
+    let mut samples = [0_f64; 512];
     render(
         &mut samples,
         2,
@@ -280,7 +280,7 @@ fn reset_in_a_callback_keeps_its_consumed_frames_in_the_old_epoch() {
     let reset = Arc::new(super::super::transport::Reset::default());
     reset.requested.store(1, Ordering::Release);
     let mut transport = super::super::transport::Transport::new(48000, reset.clone());
-    let mut samples = [0_f32; 8];
+    let mut samples = [0_f64; 8];
     render(
         &mut samples,
         2,
@@ -308,7 +308,7 @@ fn startup_retains_a_small_reserve_before_consuming_pcm() {
     let consumed = AtomicU64::new(0);
     let mut spectrum = super::super::spectrum::Spectrum::new(48000);
     let mut transport = super::super::transport::Transport::new(48000, Arc::default());
-    let mut samples = [0_f32; 512];
+    let mut samples = [0_f64; 512];
     render(
         &mut samples,
         2,
@@ -348,7 +348,7 @@ fn starvation_recovers_its_reserve_and_counts_all_held_output_frames() {
     let consumed = AtomicU64::new(0);
     let mut spectrum = super::super::spectrum::Spectrum::new(8000);
     let mut transport = super::super::transport::Transport::new(8000, Arc::default());
-    let mut samples = [0_f32; 512];
+    let mut samples = [0_f64; 512];
     for _ in 0..800 {
         producer
             .push(crate::playback::bus_test_support::stereo([0.5, -0.5]))
@@ -429,7 +429,7 @@ fn completed_short_sources_bypass_reserve_without_reporting_starvation() {
     let consumed = AtomicU64::new(0);
     let mut spectrum = super::super::spectrum::Spectrum::new(8000);
     let mut transport = super::super::transport::Transport::new(8000, Arc::default());
-    let mut samples = [0_f32; 512];
+    let mut samples = [0_f64; 512];
     render(
         &mut samples,
         2,
@@ -466,7 +466,7 @@ fn reset_discards_the_old_reserve_and_holds_the_new_segment() {
     let reset = Arc::new(super::super::transport::Reset::default());
     let mut spectrum = super::super::spectrum::Spectrum::new(8000);
     let mut transport = super::super::transport::Transport::new(8000, reset.clone());
-    let mut samples = [0_f32; 512];
+    let mut samples = [0_f64; 512];
     for _ in 0..800 {
         producer
             .push(crate::playback::bus_test_support::stereo([0.5, -0.5]))
@@ -481,7 +481,7 @@ fn reset_discards_the_old_reserve_and_holds_the_new_segment() {
         &mut spectrum,
         &mut transport,
     );
-    assert!(f32::from_bits(signals.ppm_levels[0].load(Ordering::Relaxed)) > 0.25);
+    assert!(f64::from_bits(signals.ppm_levels[0].load(Ordering::Relaxed)) > 0.25);
     signals.paused.store(true, Ordering::Relaxed);
     reset.requested.store(1, Ordering::Release);
     render(
@@ -495,7 +495,7 @@ fn reset_discards_the_old_reserve_and_holds_the_new_segment() {
     );
     assert_eq!(
         signals.ppm_levels[0].load(Ordering::Relaxed),
-        0_f32.to_bits()
+        0_f64.to_bits()
     );
     assert_eq!(reset.applied.load(Ordering::Acquire), 1);
     assert_eq!(reset.consumed.load(Ordering::Relaxed), 256);
@@ -537,7 +537,7 @@ fn brief_producer_stalls_fit_both_playback_reserves_without_losing_samples_or_cl
         let mut transport = super::super::transport::Transport::new(rate, Arc::default())
             .with_reserve_frames(settings.prefill_frames(rate).unwrap())
             .unwrap();
-        let mut samples = [0_f32; 512];
+        let mut samples = [0_f64; 512];
         let cycle = (rate / 256 / 5).max(2) as usize;
         let stall = (rate / 256 / 25).max(1) as usize;
         let blocks = rate as usize * 2 / 256;
@@ -585,7 +585,7 @@ fn automatically_rerouted_output_keeps_consuming_pcm() {
     let failed = AtomicBool::new(false);
     let mut spectrum = super::super::spectrum::Spectrum::new(48000);
     let mut transport = super::super::transport::Transport::new(48000, Arc::default());
-    let mut samples = [0_f32; 512];
+    let mut samples = [0_f64; 512];
     render(
         &mut samples,
         2,
@@ -662,7 +662,7 @@ fn an_available_original_clock_precedes_the_default_but_cd_admission_stays_exact
 fn an_explicit_new_segment_ramps_once_while_compatible_track_joins_stay_exact() {
     let rate = 48000;
     let fade = rate as usize / 200 + 1;
-    let source: Vec<[f32; 2]> = (0..fade + 137)
+    let source: Vec<[f64; 2]> = (0..fade + 137)
         .map(|i| {
             if i < fade + 37 {
                 [0.75, -0.5]
@@ -679,11 +679,11 @@ fn an_explicit_new_segment_ramps_once_while_compatible_track_joins_stay_exact() 
     }
     let signals = completed_signals();
     signals.paused.store(false, Ordering::Release);
-    signals.volume.store(1_f32.to_bits(), Ordering::Relaxed);
+    signals.volume.store(1_f64.to_bits(), Ordering::Relaxed);
     let consumed = AtomicU64::new(0);
     let mut spectrum = super::super::spectrum::Spectrum::new(rate);
     let mut transport = segment_transport(rate, Arc::default(), 5).unwrap();
-    let mut first = vec![0_f32; fade * 2];
+    let mut first = vec![0_f64; fade * 2];
     render(
         &mut first,
         2,
@@ -695,7 +695,7 @@ fn an_explicit_new_segment_ramps_once_while_compatible_track_joins_stay_exact() 
     );
     assert_eq!(first[0], 0.);
     assert_eq!(&first[first.len() - 2..], &[0.75, -0.5]);
-    let mut joined = vec![0_f32; 137 * 2];
+    let mut joined = vec![0_f64; 137 * 2];
     render(
         &mut joined,
         2,
@@ -727,7 +727,7 @@ fn signed_24_bit_output_represents_full_scale_without_crossing_its_positive_limi
         }
         let signals = completed_signals();
         signals.paused.store(false, Ordering::Release);
-        signals.volume.store(1_f32.to_bits(), Ordering::Relaxed);
+        signals.volume.store(1_f64.to_bits(), Ordering::Relaxed);
         let consumed = AtomicU64::new(0);
         let mut spectrum = super::super::spectrum::Spectrum::new(44100);
         let mut transport = super::super::transport::Transport::new(44100, Arc::default());
@@ -764,7 +764,7 @@ fn low_level_integer_output_is_dithered_without_biasing_the_signal() {
     }
     let signals = completed_signals();
     signals.paused.store(false, Ordering::Release);
-    signals.volume.store(1_f32.to_bits(), Ordering::Relaxed);
+    signals.volume.store(1_f64.to_bits(), Ordering::Relaxed);
     let mut transport = super::super::transport::Transport::new(48000, Arc::default());
     let mut spectrum = super::super::spectrum::Spectrum::new(48000);
     let mut data = vec![0_i16; n * 2];
@@ -790,7 +790,7 @@ fn protected_pcm_is_not_multiplied_by_the_device_volume_a_second_time() {
         .unwrap();
     let signals = completed_signals();
     signals.paused.store(false, Ordering::Relaxed);
-    signals.volume.store(0.5_f32.to_bits(), Ordering::Relaxed);
+    signals.volume.store(0.5_f64.to_bits(), Ordering::Relaxed);
     signals.processed.store(true, Ordering::Release);
     let consumed = AtomicU64::new(0);
     let mut output = [0.; 2];
@@ -849,12 +849,12 @@ fn eight_channel_callback_keeps_order_and_consumes_frames_once() {
     producer.push(source).unwrap();
     let signals = completed_signals();
     signals.paused.store(false, Ordering::Release);
-    signals.volume.store(1_f32.to_bits(), Ordering::Relaxed);
+    signals.volume.store(1_f64.to_bits(), Ordering::Relaxed);
     let consumed = AtomicU64::new(0);
     let mut spectrum = super::super::spectrum::Spectrum::new(48000);
     let mut transport =
         super::super::transport::Transport::with_ramp_ms(48000, Arc::default(), 0).unwrap();
-    let mut output = [9_f32; 16];
+    let mut output = [9_f64; 16];
     render(
         &mut output,
         8,
@@ -882,7 +882,7 @@ fn processed_integer_callback_uses_the_shared_final_policy_after_one_volume_appl
     let signals = completed_signals();
     signals.paused.store(false, Ordering::Release);
     signals.processed.store(true, Ordering::Release);
-    signals.volume.store(0.25_f32.to_bits(), Ordering::Relaxed);
+    signals.volume.store(0.25_f64.to_bits(), Ordering::Relaxed);
     let mut transport = super::super::transport::Transport::new(48000, Arc::default());
     let mut spectrum = super::super::spectrum::Spectrum::new(48000);
     let count = AtomicU64::new(0);
@@ -919,7 +919,7 @@ fn sleep_envelope_attenuates_all_output_channels_to_silence_without_changing_sav
     signals.paused.store(false, Ordering::Relaxed);
     signals.sleep.start();
     let volume = signals.volume.load(Ordering::Relaxed);
-    let mut output = vec![1_f32; 10_002 * 8];
+    let mut output = vec![1_f64; 10_002 * 8];
     render(
         &mut output,
         8,
@@ -947,7 +947,7 @@ fn stereo_on_four_channel_interfaces_leaves_unused_outputs_and_eof_silent() {
         source[..2].copy_from_slice(&[0.25, -0.5]);
         producer.push(source).unwrap();
         let signals = Signals::default();
-        signals.volume.store(1_f32.to_bits(), Ordering::Relaxed);
+        signals.volume.store(1_f64.to_bits(), Ordering::Relaxed);
         signals.paused.store(false, Ordering::Relaxed);
         signals.finished.store(true, Ordering::Relaxed);
         signals.processed.store(processed, Ordering::Relaxed);
@@ -1009,8 +1009,8 @@ fn live_dsp_waits_for_decoded_reserve_and_a_complete_callback_then_recovers() {
     let mut transport = super::super::transport::Transport::new(48000, Arc::default())
         .with_reserve_frames(2400)
         .unwrap();
-    let mut samples = [0_f32; 512];
-    let mut callback = |consumer: &mut Consumer<[f32; 8]>| {
+    let mut samples = [0_f64; 512];
+    let mut callback = |consumer: &mut Consumer<[f64; 8]>| {
         render(
             &mut samples,
             2,

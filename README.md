@@ -145,7 +145,7 @@ Concerts displays JamBase dates directly for the catalogue’s principal artists
 
 ## Engine releases and the separate Aède app
 
-Each build cycle selects the latest published stable Aède release, resolves its immutable commit and fetches its locked dependencies before compiling the bundled engine with `--locked --offline`. One release workflow shares that exact selection across all platforms. The current preparation uses published Aède 0.7.3 and its FlacCompagnon 0.9.6 analysis core. Ordinary App launch performs no release lookup or package download. Source/binary overrides are refused by automatic preparation; see [release preparation](docs/coding/releases.md).
+Release preparation selects the latest published stable Aède release, resolves its immutable commit and fetches its locked dependencies before compiling the bundled engine with `--locked --offline`. One release workflow shares that exact selection across all platforms. Native development (`npm run tauri dev`) instead prepares both the engine and shared SDK from the sibling Aède working tree, including its local changes. Ordinary App launch performs no release lookup or package download. Arbitrary source/binary overrides remain refused by automatic preparation; see [release preparation](docs/coding/releases.md).
 
 To use the separate Aède Tauri server on the same computer, export its public connection JSON and import it under Settings → Aède server. Enter its displayed account/password separately. The import pins only that exact loopback certificate, including audio WSS; it never disables TLS verification or imports a private key. See [the local-engine design](docs/design/local-engine.md).
 

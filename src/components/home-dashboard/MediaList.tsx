@@ -103,6 +103,12 @@ export function MediaList(props: {
                 />
                 <span class="home-media-copy">
                   <strong>{item.title}</strong>
+                  <Show when={item.unplayed}>
+                    <small class="home-unplayed">
+                      <Icon name="recent" />
+                      {t("Nouvel épisode non écouté")}
+                    </small>
+                  </Show>
                   <Show when={item.subtitle}>
                     <small>{item.subtitle}</small>
                   </Show>

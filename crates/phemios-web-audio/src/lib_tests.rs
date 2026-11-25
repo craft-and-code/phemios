@@ -19,14 +19,24 @@ fn invalid_formats_gain_and_blocks_are_refused_without_unbounded_memory() {
     assert!(WebDsp::create(192001).is_none());
     let mut dsp = WebDsp::create(44100).unwrap();
     let pointer = dsp.buffer_ptr();
-    for volume in [f32::NAN, f32::INFINITY, -0.1, 1.1] {
+    for volume in [f64::NAN, f64::INFINITY, -0.1, 1.1] {
         assert!(!dsp.set_volume(volume));
     }
     assert!(!dsp.process(4097));
     assert!(!dsp.process(usize::MAX));
-    dsp.samples[0] = f32::NAN;
+    dsp.samples[0] = f64::NAN;
     assert!(!dsp.process(128));
     assert!(dsp.samples[..256].iter().all(|&s| s == 0.0));
     assert_eq!(dsp.buffer_ptr(), pointer);
     assert_eq!(dsp.buffer_len(), 8192);
+}
+
+#[test]
+fn wasm_buffer_and_processing_preserve_more_than_float32_precision() {
+    let mut dsp = WebDsp::create(48000).unwrap();
+    let value = 0.5 + 2_f64.powi(-40);
+    assert_ne!(value, f64::from(value as f32));
+    dsp.samples[..256].fill(value);
+    assert!(dsp.process(128));
+    assert!(dsp.samples[..256].iter().all(|&sample| sample == value));
 }

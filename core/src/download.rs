@@ -237,25 +237,7 @@ pub fn publish_note(
         .as_str()
         .filter(|title| !title.trim().is_empty() && title.len() <= 4096)
         .ok_or("Nom de note personnelle invalide.")?;
-    // Bound UTF-8 bytes rather than characters, including non-Latin catalogue names.
-    let mut safe_title = String::new();
-    for character in title.chars() {
-        let character = if character.is_alphanumeric()
-            || matches!(character, ' ' | '-' | '_' | '(' | ')' | '\'')
-        {
-            character
-        } else {
-            '-'
-        };
-        if safe_title.len() + character.len_utf8() > 180 {
-            break;
-        }
-        safe_title.push(character);
-    }
-    let title = safe_title.trim_matches([' ', '-']);
-    if title.is_empty() {
-        return Err("Nom de note personnelle invalide.".into());
-    }
+    let title = safe_title(title).ok_or("Nom de note personnelle invalide.")?;
     publish_named(folder, &format!("Note-{title}"), "md", note.as_bytes())
 }
 
@@ -271,4 +253,51 @@ pub fn publish_share_card(folder: &Path, bytes: &[u8]) -> Result<PathBuf, String
         return Err("Image de partage invalide ou trop volumineuse.".into());
     }
     publish_named(folder, "phemios-en-ecoute", "png", bytes)
+}
+
+// Bound UTF-8 bytes, preserve Unicode letters and keep all separators out of the filename.
+fn safe_title(title: &str) -> Option<String> {
+    let mut safe = String::new();
+    for character in title.chars() {
+        let character = if character.is_alphanumeric()
+            || matches!(character, ' ' | '-' | '_' | '(' | ')' | '\'')
+        {
+            character
+        } else {
+            '-'
+        };
+        if safe.len() + character.len_utf8() > 180 {
+            break;
+        }
+        safe.push(character);
+    }
+    let title = safe.trim_matches([' ', '-']);
+    (!title.is_empty()).then(|| title.to_owned())
+}
+
+/// Publish a bounded generated PDF under the authenticated artist's server-selected name.
+/// The caller cannot choose a path, replace an existing file or open the document automatically.
+pub fn publish_artist_pdf(
+    folder: &Path,
+    reference: &str,
+    detail: &Value,
+    bytes: &[u8],
+) -> Result<PathBuf, String> {
+    if reference.len() > 4096
+        || !reference
+            .strip_prefix("artist:")
+            .is_some_and(|key| !key.is_empty())
+        || detail["reference"].as_str() != Some(reference)
+        || bytes.len() > 32 * 1024 * 1024
+        || !bytes.starts_with(b"%PDF-")
+        || !bytes.trim_ascii_end().ends_with(b"%%EOF")
+    {
+        return Err("Fiche PDF invalide ou trop volumineuse.".into());
+    }
+    let name = detail["name"]
+        .as_str()
+        .filter(|name| name.len() <= 4096)
+        .and_then(safe_title)
+        .ok_or("Nom de fiche artiste invalide.")?;
+    publish_named(folder, &format!("Fiche-artiste-{name}"), "pdf", bytes)
 }

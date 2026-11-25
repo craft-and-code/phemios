@@ -11,20 +11,19 @@ export function AlbumFormatBadges(props: {
     <span class="album-format-badges">
       <For each={albumFormatBadges(props.formats)}>
         {(row) => (
-          <span class="album-format-pair" title={row.detail}>
-            <StatusBadge tone="muted">{row.format || t("Format inconnu")}</StatusBadge>
-            {row.quality && (
-              <StatusBadge
-                tone={row.tone}
-                title={t(
-                  "Caractéristiques déclarées du fichier : {0}. La qualité du contenu nécessite une analyse.",
-                  row.detail,
-                )}
-              >
-                {row.quality}
-              </StatusBadge>
-            )}
-          </span>
+          <StatusBadge
+            tone={row.tone}
+            title={
+              row.kind === "quality"
+                ? t(
+                    "Caractéristiques déclarées du fichier : {0}. La qualité du contenu nécessite une analyse.",
+                    row.detail,
+                  )
+                : row.detail
+            }
+          >
+            {row.label}
+          </StatusBadge>
         )}
       </For>
       {props.children}

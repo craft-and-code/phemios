@@ -1,0 +1,5 @@
+/* Text and icon-only refresh controls share the same accent border feedback. */
+.refresh-button:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}

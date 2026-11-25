@@ -36,7 +36,7 @@ type QueuedVisit = {
  * Admission remains immediately before play. Disposal closes media permanently; uninterrupted stalls share one deadline.
  */
 export function createRadioPlayback(
-  resolve: (uuid: string) => Promise<unknown>,
+  resolve: (uuid: string, fresh?: boolean) => Promise<unknown>,
   beforePlay: (current: () => boolean) => Promise<void>,
   createMedia = browserRadioMedia,
   initialVolume?: () => number | Promise<number>,
@@ -102,6 +102,7 @@ export function createRadioPlayback(
   }
   async function start(selected: Station, visit?: QueuedVisit, fadeIn = false) {
     if (!alive || (visit && !visit.current())) return;
+    const retry = status() === "error" && station()?.uuid === selected.uuid;
     queuedVisit = visit;
     sleepLevel = 1;
     wakeLevel = fadeIn ? 0 : 1;
@@ -123,14 +124,14 @@ export function createRadioPlayback(
       if (!fadeIn) audio.prepare?.();
       await beforePlay(() => alive && held === epoch && (!visit || visit.current()));
       if (held !== epoch) return;
-      if (inheritVolume && initialVolume) {
-        const initial = initialVolume();
-        const value = typeof initial === "number" ? initial : await initial;
-        if (held !== epoch || !alive) return;
-        if (volumeTicket === volumeRevision) changeVolume(value, false);
-      }
-      const url = parseResolved(await resolve(selected.uuid), selected.uuid);
-      if (held !== epoch) return;
+      // The directory lookup and a pending volume write do not depend on each other.
+      const [initial, resolved] = await Promise.all([
+        inheritVolume && initialVolume ? initialVolume() : undefined,
+        retry ? resolve(selected.uuid, true) : resolve(selected.uuid),
+      ]);
+      if (held !== epoch || !alive) return;
+      if (initial !== undefined && volumeTicket === volumeRevision) changeVolume(initial, false);
+      const url = parseResolved(resolved, selected.uuid);
       const watch = () => {
         if (stall !== undefined) return;
         stall = setTimeout(() => {

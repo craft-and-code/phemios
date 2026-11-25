@@ -588,18 +588,6 @@
   height: 100%;
 }
 
-/* Append uses the same badge geometry; its own anchor keeps the top actions stationary. */
-.radio-cover-actions > button.radio-queue-add.cover-play.icon-button {
-  position: absolute;
-  top: auto;
-  bottom: 0;
-  right: 0;
-}
-.radio-cover-actions:has(.radio-queue-add) {
-  bottom: 8px;
-  align-items: flex-start;
-}
-
 .radio-station-detail {
   padding: 24px 24px var(--page-end-gap);
   container: radio-detail / inline-size;
@@ -632,10 +620,12 @@
   min-block-size: 24px;
   align-content: center;
 }
-.radio-detail-facts a:hover {
-  text-decoration: underline;
+.radio-detail-facts a:is(:hover, :focus-visible),
+.radio-editorial a:is(:hover, :focus-visible) {
+  color: var(--text);
 }
 .radio-detail-logo {
+  position: relative;
   aspect-ratio: 1;
   border-radius: 12px;
   background: var(--surface);
@@ -757,4 +747,17 @@
 .radio-editorial-loading {
   position: relative;
   min-block-size: 120px;
+}
+
+:is(.radio-cover, .radio-detail-logo).cover-corners:is(:hover, :focus-within)
+  > button.cover-play.icon-button,
+:is(.radio-cover, .radio-detail-logo).cover-corners
+  > button:is(.cover-favourite, .cover-listen-later)[aria-pressed="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.radio-stream-choices .choice-select {
+  inline-size: max-content;
+  max-inline-size: 100%;
 }

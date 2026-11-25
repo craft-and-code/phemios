@@ -85,12 +85,23 @@ export function albumFormatBadges(formats: readonly AlbumAudioFormat[] | undefin
   const badges = new Map<
     string,
     {
-      format: string;
-      quality: string | undefined;
+      label: string;
+      kind: "format" | "quality";
       tone: "quality" | "clean" | "muted";
       details: Set<string>;
     }
   >();
+  const add = (
+    label: string,
+    kind: "format" | "quality",
+    tone: "quality" | "clean" | "muted",
+    detail: string,
+  ) => {
+    const key = `${kind}:${label}`;
+    const previous = badges.get(key);
+    if (previous) previous.details.add(detail);
+    else badges.set(key, { label, kind, tone, details: new Set([detail]) });
+  };
   for (const row of formats ?? []) {
     const codec = row.codec.toLowerCase(),
       container = row.container.toLowerCase();
@@ -121,14 +132,11 @@ export function albumFormatBadges(formats: readonly AlbumAudioFormat[] | undefin
         tone = "quality";
       } else if (row.sample_rate !== null && row.bit_depth !== null) quality = "PCM";
     }
-    const key = JSON.stringify([format, quality]);
     const detail = albumFormatLabel([row]);
-    const previous = badges.get(key);
-    if (previous) previous.details.add(detail);
-    else badges.set(key, { format, quality, tone, details: new Set([detail]) });
+    add(format, "format", "muted", detail);
+    if (quality) add(quality, "quality", tone, detail);
   }
-  return [...badges.values()].map(({ details, ...badge }) => ({
-    ...badge,
-    detail: [...details].join(" ; "),
-  }));
+  return [...badges.values()]
+    .sort((a, b) => Number(a.kind === "quality") - Number(b.kind === "quality"))
+    .map(({ details, ...badge }) => ({ ...badge, detail: [...details].join(" ; ") }));
 }

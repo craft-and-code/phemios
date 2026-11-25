@@ -81,3 +81,17 @@ export const Plain: Story = {
       throw new Error("Plain lyrics are not distinguished");
   },
 };
+
+export const Radio: Story = {
+  args: { radio: true },
+  play: ({ canvasElement }) => {
+    const marker = canvasElement.querySelector('[aria-label="Radio en direct"]');
+    if (!marker || !marker.querySelector("svg.lucide-radio-tower"))
+      throw Error("Radio marker missing");
+    if (canvasElement.querySelector(".queue-lyrics-track button, button.queue-lyrics-track"))
+      throw Error("Radio exposes lyric download");
+    const rect = marker.getBoundingClientRect();
+    if (rect.width !== 24 || rect.height !== 20) throw Error("Radio marker changed lyric geometry");
+    canvasElement.dataset.queueRadioKind = "passed";
+  },
+};

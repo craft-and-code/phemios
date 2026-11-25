@@ -12,8 +12,10 @@ export async function localDevelopmentPackages(root, metadata) {
     if (error.code === "ENOENT") return new Set();
     throw error;
   }
+  const names = ["aede-audio", "aede-autoeq"];
+  if (/^aede-devices\s*=/m.test(manifest)) names.push("aede-devices");
   if (
-    !["aede-audio", "aede-autoeq"].every((name) =>
+    !names.every((name) =>
       new RegExp(`^${name}\\s*=\\s*\\{\\s*path = "../aede/crates/${name}"`, "m").test(manifest),
     )
   )
@@ -21,6 +23,9 @@ export async function localDevelopmentPackages(root, metadata) {
   const source = await realpath(resolve(root, "../aede"));
   const allowed = new Set();
   const owned = new Set(["aede-audio", "aede-autoeq", "aede-dsp", "aede-presets"]);
+  if (names.includes("aede-devices"))
+    for (const name of ["aede-devices", "aede-core", "aede-moods", "aede-accounts"])
+      owned.add(name);
   for (const item of metadata.packages.filter((p) => p.source === null)) {
     if (!item.manifest_path) continue;
     let location;

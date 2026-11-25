@@ -209,7 +209,7 @@ export function createParentalAccess(input: {
     podcastAllowed,
     podcastsAllowed,
     supported: (source = input.source()) => supported(input.session(source)) || !!status(source),
-    error: () => record(input.source())?.error ?? "",
+    error: (source = input.source()) => record(source)?.error ?? "",
     catalogVisible(source: SourceId, snapshot: Snapshot | undefined) {
       const owner = input.session(source),
         row = policyRecord[source]();

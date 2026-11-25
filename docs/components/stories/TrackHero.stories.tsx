@@ -153,8 +153,8 @@ export const ActionsAndMetadata: StoryObj = {
 
     const bookmark = canvas.getByRole("button", { name: "Ajouter Horizons à À écouter plus tard" });
     expect(cover.contains(bookmark)).toBe(true);
-    expect(bookmark.getBoundingClientRect().left - box.left).toBeCloseTo(8, 0);
-    expect(bookmark.getBoundingClientRect().top - box.top).toBeCloseTo(8, 0);
+    expect(box.right - bookmark.getBoundingClientRect().right).toBeCloseTo(8, 0);
+    expect(box.bottom - bookmark.getBoundingClientRect().bottom).toBeCloseTo(8, 0);
     const facts = hero.querySelector(".detail-hero-text")!;
     const elements = [...facts.children];
     const rows = elements.map((e) => e.getBoundingClientRect());

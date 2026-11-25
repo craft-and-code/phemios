@@ -260,6 +260,7 @@ pub(super) fn ipc(command: &str, outcome: &str, elapsed_ms: u64) -> Value {
             "hqplayer_connect",
             "hqplayer_disconnect",
             "hqplayer_connection_failure",
+            "radio_directory_click",
             "googlecast_discovery",
             "upnp_discovery",
             "googlecast_receiver",
@@ -346,6 +347,8 @@ pub(super) fn clean_entry(entry: &Value) -> Result<Value, String> {
         .filter(|at| *at <= 8_640_000_000_000_000)
         .ok_or("Journal de diagnostic invalide.")?;
     let event = match text(event, "category") {
+        #[cfg(target_os = "macos")]
+        "chromecast" => super::cast::clean(event)?,
         "http" => http(
             text(event, "method"),
             text(event, "route"),

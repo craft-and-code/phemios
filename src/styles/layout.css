@@ -809,6 +809,21 @@ legend {
   width: min(420px, calc(100vw - 32px));
 }
 
+/* The video footer keeps both television actions inside narrow window edges. */
+@media (max-width: 780px) {
+  .video-player {
+    position: relative;
+  }
+  .video-player .audio-settings {
+    position: static;
+  }
+  .video-player .audio-settings-panel {
+    right: 12px;
+    bottom: calc(100% + 12px);
+    width: calc(100% - 24px);
+  }
+}
+
 .audio-settings-panel .choice-select {
   height: 36px;
   min-height: 36px;

@@ -1,4 +1,5 @@
-import { createSignal, createUniqueId, For, Show, type JSX } from "solid-js";
+import { FileImportButton } from "./FileImportButton";
+import { createUniqueId, For, Show, type JSX } from "solid-js";
 import { ActionButton } from "./ActionButton";
 import { Feedback } from "./Feedback";
 import { Pagination } from "./Pagination";
@@ -65,7 +66,6 @@ export function MissingLabelLogosView(props: {
                 <For each={page().items}>
                   {(label) => {
                     const rowId = createUniqueId();
-                    const [expanded, setExpanded] = createSignal(false);
                     return (
                       <li>
                         <div class="label-logo-row">
@@ -120,50 +120,15 @@ export function MissingLabelLogosView(props: {
                                   {t("Rechercher un logo")}
                                 </ActionButton>
                               </Show>
-                              <ActionButton
-                                id={`${rowId}-import`}
-                                icon="upload"
-                                aria-expanded={expanded()}
-                                aria-controls={`${rowId}-form`}
-                                disabled={!!props.active}
-                                onClick={() => setExpanded((open) => !open)}
-                              >
-                                {t("Importer une image")}
-                              </ActionButton>
+                              <FileImportButton
+                                name={label.name}
+                                disabled={!!props.active || !page().import_supported}
+                                onFile={(file) => props.onImport(label, file)}
+                              />
                             </div>
                           </Show>
                         </div>
                         <Show when={props.writable}>
-                          <div id={`${rowId}-form`} hidden={!expanded()}>
-                            <form
-                              class="label-logo-import"
-                              method="post"
-                              aria-labelledby={`${rowId}-import ${rowId}-name`}
-                              onSubmit={(event) => {
-                                event.preventDefault();
-                                const input = event.currentTarget.elements.namedItem(
-                                  "image",
-                                ) as HTMLInputElement;
-                                const file = input.files?.[0];
-                                if (file) props.onImport(label, file);
-                              }}
-                            >
-                              <label for={`${rowId}-file`}>{t("Fichier PNG ou JPEG")}</label>
-                              <div class="label-logo-import-controls">
-                                <input
-                                  id={`${rowId}-file`}
-                                  name="image"
-                                  type="file"
-                                  accept="image/png,image/jpeg"
-                                  required
-                                  disabled={!!props.active}
-                                />
-                                <ActionButton type="submit" disabled={!!props.active}>
-                                  {t("Importer")}
-                                </ActionButton>
-                              </div>
-                            </form>
-                          </div>
                           <Show when={props.active === label.reference}>
                             <small role="status">{t("Opération en cours…")}</small>
                           </Show>

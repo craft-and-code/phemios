@@ -214,6 +214,7 @@ export function StatisticsPage(props: {
           <div class="settings-actions">
             <DownloadButton
               label={t("Télécharger toutes les statistiques en CSV")}
+              icon="file-download"
               identity={exportScope()}
               disabled={loading() || (!!library.session() && !reader()) || !hasWebServices()}
               busy={exporting()}

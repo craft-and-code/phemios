@@ -22,6 +22,10 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
     let recognition = crate::recognition::available().then_some("macos_shazam_v1");
     #[cfg(not(target_os = "macos"))]
     let recognition = None;
+    #[cfg(target_os = "macos")]
+    let presentation = crate::presentation::available().then_some("macos_presentation_v1");
+    #[cfg(not(target_os = "macos"))]
+    let presentation = None;
     Ok(RuntimeInfo {
         bridge_version: phemios_core::BRIDGE_VERSION,
         name: "Phémios",
@@ -69,6 +73,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "native_playback_resume",
             "parallel_transfer_destinations",
             "share_card_download",
+            "artist_pdf_download_v1",
             "cloudinary_share_upload",
             "transfer_reveal",
             "native_dsd_dop",
@@ -92,6 +97,19 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
         ]
         .into_iter()
         .chain(recognition)
+        .chain(presentation)
+        .chain(presentation.map(|_| "macos_presentation_modes_v1"))
+        .chain({
+            #[cfg(target_os = "macos")]
+            {
+                crate::presentation::independent_available()
+                    .then_some("macos_presentation_independent_v1")
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                None
+            }
+        })
         .collect(),
         #[cfg(target_os = "macos")]
         shazam_symbol: crate::recognition::symbol(),

@@ -81,7 +81,7 @@ impl Fade {
             wake: false,
         })
     }
-    pub fn factor(&mut self, signal: &SleepSignals, now: u64) -> f32 {
+    pub fn factor(&mut self, signal: &SleepSignals, now: u64) -> f64 {
         let revision = signal.revision.load(Ordering::Acquire);
         if revision != self.revision {
             self.revision = revision;
@@ -105,7 +105,7 @@ impl Fade {
             } else {
                 u64::from(self.rate) / 200
             };
-            let progress = ms as f32 / 10_000.;
+            let progress = ms as f64 / 10_000.;
             let seed = if self.wake { 1. - progress } else { progress }.max(1e-8);
             let prepared = (!self.active || self.dsp.set_gain_db(20. * seed.log10(), 0).is_ok())
                 && self

@@ -11,6 +11,7 @@ export function QueueTrackLeading(props: {
   total: number;
   available: boolean;
   video?: boolean;
+  radio?: boolean;
   synced?: boolean | undefined;
   busy: boolean;
   disabled: boolean;
@@ -32,15 +33,15 @@ export function QueueTrackLeading(props: {
         {props.position}/{props.total}
       </small>
       <Show
-        when={!props.video}
+        when={!props.video && !props.radio}
         fallback={
           <span
             class="queue-lyrics-track queue-lyrics-retained queue-video-kind"
             role="img"
-            aria-label={t("Vidéo")}
-            title={t("Vidéo")}
+            aria-label={props.radio ? t("Radio en direct") : t("Vidéo")}
+            title={props.radio ? t("Radio en direct") : t("Vidéo")}
           >
-            <Icon name="video" />
+            <Icon name={props.radio ? "radio" : "video"} />
           </span>
         }
       >
@@ -79,6 +80,7 @@ export function QueueTrackLeading(props: {
       <Show
         when={
           !props.video &&
+          !props.radio &&
           !props.busy &&
           !props.disabled &&
           !props.available &&

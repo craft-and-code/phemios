@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
     account: { id: "alice", username: "Alice", role: "user" },
   },
   download: vi.fn(() => "Downloads"),
+  detail: vi.fn(async () => ({ reference: "artist:fixture", name: "Camille Laurent" })),
   storage: vi.fn(async () => ({ podcasts: { feeds: [], episodes: [] }, articles: [] })),
 }));
 vi.mock("./runtime", () => ({ webMode: () => state.mode, assertPersonalWeb() {} }));
@@ -21,6 +22,9 @@ vi.mock("./session", () => ({
     current() {
       return state.owner;
     }
+    request() {
+      return state.detail();
+    }
   },
 }));
 vi.mock("./private-data", async (original) => ({
@@ -29,6 +33,14 @@ vi.mock("./private-data", async (original) => ({
 }));
 beforeEach(() => {
   state.mode = "personal";
+  state.owner = {
+    nativeSession: "9",
+    server: "https://music.example",
+    account: { id: "alice", username: "Alice", role: "user" },
+  };
+  state.detail
+    .mockReset()
+    .mockResolvedValue({ reference: "artist:fixture", name: "Camille Laurent" });
   state.download.mockClear();
   state.storage.mockClear();
   vi.stubGlobal("window", new EventTarget());
@@ -83,4 +95,39 @@ it("retains current-owner exports and demo storage while refusing conflicting ti
     expect.any(AbortSignal),
     undefined,
   );
+});
+
+it("artist PDF downloads preserve MIME and a fresh same-artist catalogue filename", async () => {
+  const { webCall } = await import("./bridge");
+  await expect(
+    webCall("artist_pdf_download", {
+      reference: "artist:fixture",
+      expectedSession: "9",
+      bytes: [...new TextEncoder().encode("%PDF-1.7\nfixture\n%%EOF\n")],
+    }),
+  ).resolves.toBe("Downloads");
+  expect(state.download).toHaveBeenCalledOnce();
+  const [blob, name] = state.download.mock.calls[0]! as unknown as [Blob, string];
+  expect(blob.type).toBe("application/pdf");
+  expect(name).toBe("Fiche-artiste-Camille Laurent.pdf");
+});
+it("artist PDF downloads refuse a login replaced while reading the confirmed artist name", async () => {
+  const { webCall } = await import("./bridge");
+  let finish: ((row: { reference: string; name: string }) => void) | undefined;
+  state.detail.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const result = webCall("artist_pdf_download", {
+    reference: "artist:fixture",
+    expectedSession: "9",
+    bytes: [...new TextEncoder().encode("%PDF-1.7\nfixture\n%%EOF\n")],
+  });
+  await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+  state.owner = { ...state.owner, nativeSession: "10" };
+  finish!({ reference: "artist:fixture", name: "Camille Laurent" });
+  await expect(result).rejects.toThrow("Session");
+  expect(state.download).not.toHaveBeenCalled();
 });

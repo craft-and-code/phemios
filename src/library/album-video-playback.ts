@@ -180,6 +180,16 @@ export function createAlbumVideoPlayback(options: {
     });
   }
   function attach(held: VideoSelection, node: HTMLVideoElement) {
+    if (valid(held) && /^(?:phemios-video|blob):/.test(source()?.url ?? "")) {
+      // Private grants stay on the inline decoder; the native window share owns AirPlay.
+      node.disableRemotePlayback = true;
+      node.setAttribute("disableremoteplayback", "");
+      node.setAttribute("x-webkit-wirelessvideoplaybackdisabled", "");
+      if ("webkitWirelessVideoPlaybackDisabled" in node)
+        (
+          node as HTMLVideoElement & { webkitWirelessVideoPlaybackDisabled: boolean }
+        ).webkitWirelessVideoPlaybackDisabled = true;
+    }
     queueMicrotask(() => {
       if (!valid(held)) return;
       element = node;
@@ -318,6 +328,8 @@ export function createAlbumVideoPlayback(options: {
     current,
     launch,
     source,
+    /** Display-only access; a TV mirror never attaches or controls this decoder. */
+    element: () => element,
     pausedFrame,
     transportPlaying,
     status,

@@ -18,7 +18,7 @@ pub struct Chunk {
 }
 impl Chunk {
     /// Convert signed little-endian stereo samples; normalized endpoints stay finite in [-1,1).
-    pub fn frames(&self) -> impl ExactSizeIterator<Item = [f32; 2]> + '_ {
+    pub fn frames(&self) -> impl ExactSizeIterator<Item = [f64; 2]> + '_ {
         self.bytes
             .as_chunks::<4>()
             .0
@@ -26,8 +26,8 @@ impl Chunk {
             .skip(self.skip)
             .map(|b| {
                 [
-                    f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.,
-                    f32::from(i16::from_le_bytes([b[2], b[3]])) / 32768.,
+                    f64::from(i16::from_le_bytes([b[0], b[1]])) / 32768.,
+                    f64::from(i16::from_le_bytes([b[2], b[3]])) / 32768.,
                 ]
             })
     }

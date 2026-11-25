@@ -56,7 +56,7 @@ fn exact_source(extension: &str) {
                         let expected = (position % 30001) as i16 - 15000;
                         assert_eq!(
                             frame,
-                            [f32::from(expected) / 32768., -f32::from(expected) / 32768.],
+                            [f64::from(expected) / 32768., -f64::from(expected) / 32768.],
                             "{extension} frame {position}"
                         );
                         position += 1;
@@ -180,7 +180,7 @@ fn mixed_ape_and_flac_files_keep_independent_decoder_origins() {
                 let sample = (73729 % 30001) as i16 - 15000;
                 assert_eq!(
                     first,
-                    [f32::from(sample) / 32768., -f32::from(sample) / 32768.]
+                    [f64::from(sample) / 32768., -f64::from(sample) / 32768.]
                 );
                 Ok(())
             },

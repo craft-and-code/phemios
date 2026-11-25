@@ -1,3 +1,11 @@
+import { createTelevisionWindow } from "../presentation/television-window";
+import { createPresentation } from "../presentation/controller";
+import { presentationApi } from "../platform/desktop";
+import {
+  createAccountRadioFavourites,
+  radioFavouriteOwner,
+  radioListenLaterKey,
+} from "../radio/account-favourites";
 import { createMixedQueue } from "./mixed-queue";
 import { albumVideoTitle } from "./album-video-model";
 import { readAlbumVideos } from "./album-video";
@@ -88,6 +96,7 @@ import {
 import { parseSnapshot, type AccountSession, type Snapshot, type Annotation } from "./server";
 import type { Artist, Album } from "./types";
 interface Library {
+  radioListenLater: ReturnType<typeof createAccountRadioFavourites>;
   albumVideo: ReturnType<typeof createAlbumVideoPlayback>;
   externalListening: ReturnType<typeof createExternalListening>;
   sleepTimer: ReturnType<typeof createPlaybackSleepTimer>;
@@ -109,6 +118,8 @@ interface Library {
       row: import("./missing").MissingAlbum,
     ) => ReturnType<ReturnType<typeof createMissingCoverLoader>["status"]>;
   };
+  presentation: ReturnType<typeof createPresentation>;
+  television: ReturnType<typeof createTelevisionWindow>;
   networkAudio: ReturnType<typeof createNetworkAudio>;
   player: ReturnType<typeof createMixedQueue>;
   /** Durable native history notice from the selected authority, including a confirmed Stop. */
@@ -407,6 +418,12 @@ export function LibraryProvider(props: ParentProps) {
     if (account.id !== current.account.id || !account.enabled)
       throw new Error(t("Session invalide."));
   }, setConnected);
+  const radioListenLater = createAccountRadioFavourites(
+    () => radioFavouriteOwner(source(), session()),
+    (owner, method, body) =>
+      requestAede("/api/me/v1/preferences", {}, method, body ?? null, owner.source, owner.session),
+    radioListenLaterKey,
+  );
   const savedSettings = createSavedSettings(session, source);
   const windowPlacement = createWindowPlacement({
     ready: savedSettings.ready,
@@ -691,6 +708,8 @@ export function LibraryProvider(props: ParentProps) {
     playing: () =>
       anyAudioPlaying(player.state().status, radio.status(), podcast.status(), albumVideo.status()),
   });
+  const television = createTelevisionWindow();
+  const presentation = createPresentation(presentationApi, () => session(), television);
   const networkAudio = createNetworkAudio({
     report: recordDiagnostic,
     source,
@@ -1390,6 +1409,7 @@ export function LibraryProvider(props: ParentProps) {
     failure: setError,
   });
   const value: Library = {
+    radioListenLater,
     albumVideo,
     externalListening,
     parental,
@@ -1429,6 +1449,8 @@ export function LibraryProvider(props: ParentProps) {
       ...podcastListened,
       feeds: () => podcastListened.feeds().filter((feed) => parental.podcastAllowed(feed.url)),
     },
+    presentation,
+    television,
     networkAudio,
     player,
     listeningCheckpoint,

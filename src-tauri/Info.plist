@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+<key>NSAppTransportSecurity</key>
+<dict><key>NSAllowsLocalNetworking</key><true/></dict>
+<key>NSLocalNetworkUsageDescription</key>
+<string>Find the television you choose and share the Phémios Playback view and its sound on your local network.</string>
+<key>NSBonjourServices</key>
+<array><string>_googlecast._tcp</string><string>_airplay._tcp</string></array>
+<key>NSScreenCaptureUsageDescription</key>
+<string>Share only the Phémios Playback view and application audio with the television you choose.</string>
+<key>NSAudioCaptureUsageDescription</key>
+<string>Share Phémios application audio with the AirPlay receiver you choose.</string>
 <key>NSMicrophoneUsageDescription</key>
 <string>Use the microphone when you ask Phémios to identify a song or measure your room for speaker correction.</string>
 <key>NSLocationUsageDescription</key>

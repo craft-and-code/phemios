@@ -64,7 +64,7 @@ fn a_selected_image_streams_exact_sectors_and_seeks_without_a_drive_or_server() 
             assert_eq!(chunk.frames().len(), 27 * 588 - 1);
             assert_eq!(
                 chunk.frames().next().unwrap()[0],
-                (150 * 588 + 589) as i16 as f32 / 32768.
+                (150 * 588 + 589) as i16 as f64 / 32768.
             );
             let mut count = chunk.frames().len();
             while let Some(chunk) = reader.next_chunk()? {

@@ -1,4 +1,5 @@
 import { GlobalSearchPage } from "./GlobalSearchPage";
+import { MtvPage } from "./MtvPage";
 import { HomePage } from "./HomePage";
 import { FavouritesPage } from "./FavouritesPage";
 import { webEnabled } from "../web/runtime";
@@ -70,6 +71,7 @@ export function WorkspacePage(props: {
   compact: boolean;
   onHomeGenre?: (genre: string) => void;
   onHomeReady?: (() => void) | undefined;
+  onHomeRecent?: (() => void) | undefined;
   encyclopediaNavigation: Omit<BiographyReaderNavigation, "onBiographyNavigation">;
   onStatisticsBrowse: Parameters<typeof StatisticsPage>[0]["onBrowse"];
 }) {
@@ -129,6 +131,7 @@ export function WorkspacePage(props: {
           <HomePage
             onNavigate={(hash) => props.onNavigate?.(hash)}
             onGenre={props.onHomeGenre}
+            onRecentAlbums={props.onHomeRecent}
             onStartupReady={props.onHomeReady}
           />
         </Match>
@@ -186,6 +189,9 @@ export function WorkspacePage(props: {
           >
             <PodcastsPage query={props.query} initialShow={props.podcastShow} />
           </Show>
+        </Match>
+        <Match when={props.section === "mtv"}>
+          <MtvPage />
         </Match>
         <Match when={props.section === "cd"}>
           <CdPage />

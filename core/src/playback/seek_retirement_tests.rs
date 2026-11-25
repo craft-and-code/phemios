@@ -18,7 +18,7 @@ fn obsolete_seek_voices_do_not_block_audio_and_keep_late_history_confirmation_or
             tcp.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
             let mut ws = tungstenite::accept(tcp).unwrap();
             ws.read().unwrap();
-            ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:old","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
+            ws.send(Message::Text(json!({"type":"format","encoding":"f64le","track":"track:old","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
             ws.send(Message::Binary(vec![0; 800].into())).unwrap();
             loop {
                 let value: Value =

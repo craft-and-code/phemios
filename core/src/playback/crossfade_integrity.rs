@@ -1,6 +1,6 @@
 //! Epoch-local stream comparisons; hashing runs on the socket worker, never the device callback.
 use super::{crossfade_source::Clock, protocol};
-use aede_audio::integrity::{TransportDigest, Verdict, transport_json};
+use aede_audio::integrity::{TransportDigest, Verdict, transport_f64_json};
 use serde_json::Value;
 #[derive(Default)]
 pub(super) struct Evidence {
@@ -13,7 +13,7 @@ pub(super) struct Verifier {
 impl Verifier {
     pub fn new(format: &protocol::Format, clock: &Clock) -> Result<Self, String> {
         let digest = if format.sha256 {
-            Some(TransportDigest::new(format.epoch, format.channels * 4)?)
+            Some(TransportDigest::new(format.epoch, format.channels * 8)?)
         } else {
             None
         };
@@ -34,7 +34,7 @@ impl Verifier {
             .transport = self
             .digest
             .as_ref()
-            .map(|d| transport_json(d, status, expected));
+            .map(|d| transport_f64_json(d, status, expected));
         Ok(())
     }
     pub fn push(&mut self, clock: &Clock, epoch: u64, bytes: &[u8]) -> Result<(), String> {

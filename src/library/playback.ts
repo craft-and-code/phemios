@@ -45,6 +45,7 @@ import {
 } from "../platform/desktop";
 import { idlePlayback, parseOutputs, parsePlayback, type AudioOutput } from "./playback-state";
 import type { AccountSession, Track } from "./server";
+import { albumFromDetail, readAlbumDetail } from "./album-metadata";
 import { createSeekProgress } from "./seek-progress";
 import { createAudioSettingQueue } from "./audio-setting-queue";
 import {
@@ -1208,35 +1209,63 @@ export function createPlayback(
       if (device() === "@hqplayer")
         throw new Error(t("L’ajout à la file HQPlayer n’est pas pris en charge."));
       const data = catalog();
-      let rows = queueAdditionSelection(raw, data.albums, data.artists, reference);
+      // A music-only selection can be empty while the exact edition still has included clips.
+      const items = (raw as { items?: unknown } | null)?.items;
+      const emptyEdition =
+        reference?.startsWith("release:") && Array.isArray(items) && items.length === 0;
+      let rows = emptyEdition
+        ? []
+        : queueAdditionSelection(raw, data.albums, data.artists, reference);
       const first = rows[0];
-      const album = first?.album;
+      let album = first?.album;
       if (
         reference?.startsWith("release:") &&
         owner &&
         localCd?.deferAppend &&
-        first &&
-        album &&
-        rows.every((row) => row.album?.reference === album.reference)
+        (emptyEdition ||
+          (first &&
+            album?.reference === reference &&
+            rows.every((row) => row.album?.reference === reference)))
       ) {
-        const videos = await readAlbumVideos(album.reference, owner);
+        const videos = await readAlbumVideos(reference, owner);
         if (!current()) return 0;
         if (busy() || !canStart(ownerReference)) throw new Error(t("Lecture indisponible."));
         if (device() === "@hqplayer")
           throw new Error(t("L’ajout à la file HQPlayer n’est pas pris en charge."));
         if (videos?.items.length) {
-          const albumTotal = first.albumTotal + videos.items.length;
+          if (!first || !album) {
+            album = albumFromDetail(await readAlbumDetail(reference, owner), reference);
+            if (!current()) return 0;
+          }
+          const audioCount = first?.albumTotal ?? album.trackCount;
+          if (
+            album.reference !== reference ||
+            !Number.isSafeInteger(audioCount) ||
+            audioCount! < 0 ||
+            audioCount! > 4096
+          )
+            throw Error(t("Sélection modifiée ; resynchronisez la bibliothèque."));
+          const albumTotal = audioCount! + videos.items.length;
           rows = [
             ...rows.map((row) => ({ ...row, albumTotal })),
-            ...albumVideoQueueRows(album, videos, first.albumTotal, first.artist),
+            ...albumVideoQueueRows(
+              album,
+              videos,
+              audioCount!,
+              first?.artist ?? album.artistName ?? t("Artistes divers"),
+            ),
           ];
         }
       }
+      if (!rows.length) throw Error(t("Sélection vide ou supérieure à 4096 pistes."));
       if (
         rows.some((row) => referenceSource(row.reference) !== source) ||
         existing.length + rows.length > 4096
       )
         throw new Error(t("Sélection audio invalide ou trop volumineuse (4096 pistes maximum)."));
+      if (busy() || !canStart(ownerReference)) throw Error(t("Lecture indisponible."));
+      if (device() === "@hqplayer")
+        throw Error(t("L’ajout à la file HQPlayer n’est pas pris en charge."));
       const deferred = await localCd?.deferAppend?.(rows);
       if (deferred !== undefined) return deferred;
       if (rows.some((row) => row.video)) throw new Error(t("Lecture indisponible."));
@@ -1339,7 +1368,9 @@ export function createPlayback(
       return await appendSelection(
         (admitted) => {
           current = admitted;
-          return load ? load(admitted) : readPlaybackReference(reference, owner, admitted);
+          return load
+            ? load(admitted)
+            : readPlaybackReference(reference, owner, admitted, undefined, undefined, false);
         },
         referenceSource(reference),
         load ? undefined : reference,

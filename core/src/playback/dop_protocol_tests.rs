@@ -25,7 +25,7 @@ fn headers_keep_original_clock_exact_bits_and_a_separate_carrier_rate() {
     assert_eq!(parsed.duration_ms(), 1000);
     assert_eq!(parsed.position_ms(), 0);
     for (key, bad) in [
-        ("encoding", json!("f32le")),
+        ("encoding", json!("f64le")),
         ("sample_rate", json!(2822400)),
         ("channels", json!(6)),
         ("position_samples", json!(1)),

@@ -438,3 +438,41 @@ describe("album video playback", () => {
     }
   });
 });
+
+it.each([
+  ["phemios-video://localhost/private.mp4", true],
+  ["blob:https://example.invalid/private", true],
+  ["https://media.example.invalid/public.mp4", false],
+])(
+  "keeps %s on the inline decoder before playing while preserving public media routing",
+  async (url, local) => {
+    const state = fixture();
+    state.open.mockResolvedValueOnce({ url, release: state.release });
+    const attributes = new Map<string, string>();
+    const observed: boolean[][] = [];
+    const node = {
+      volume: 0.5,
+      muted: false,
+      readyState: 2,
+      HAVE_CURRENT_DATA: 2,
+      disableRemotePlayback: false,
+      webkitWirelessVideoPlaybackDisabled: false,
+      setAttribute: vi.fn((name: string, value: string) => attributes.set(name, value)),
+      play: vi.fn(async () => {
+        observed.push([node.disableRemotePlayback, node.webkitWirelessVideoPlaybackDisabled]);
+      }),
+      pause: vi.fn(),
+    };
+    try {
+      state.start(false);
+      await vi.waitFor(() => expect(state.controller.source()).toBeDefined());
+      state.controller.attach(state.controller.current()!, node as unknown as HTMLVideoElement);
+      await vi.waitFor(() => expect(node.play).toHaveBeenCalledOnce());
+      expect(observed).toEqual([[local, local]]);
+      expect(attributes.has("disableremoteplayback")).toBe(local);
+      expect(attributes.has("x-webkit-wirelessvideoplaybackdisabled")).toBe(local);
+    } finally {
+      state.dispose();
+    }
+  },
+);

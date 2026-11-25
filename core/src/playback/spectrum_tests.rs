@@ -5,7 +5,7 @@ fn stereo_frequency_bank_distinguishes_low_and_high_tones_without_phase_cancella
         let hz = frequencies()[target];
         let mut bank = Spectrum::new(48000);
         for i in 0..48000 {
-            let x = (2. * PI * f64::from(hz) * i as f64 / 48000.).sin() as f32 * 0.3;
+            let x = (2. * PI * hz * i as f64 / 48000.).sin() * 0.3;
             bank.push([x, -x]);
         }
         let values = bank.finish();
@@ -28,7 +28,7 @@ fn unavailable_nyquist_bands_and_silence_never_invent_spectrum_energy() {
     }
     assert_eq!(bank.finish(), [0.; 24]);
     for i in 0..8000 {
-        let x = (i as f32 * 0.5).sin() * 0.5;
+        let x = (i as f64 * 0.5).sin() * 0.5;
         bank.push([x, x]);
     }
     let values = bank.finish();

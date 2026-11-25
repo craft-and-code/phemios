@@ -1,9 +1,11 @@
+import { annotationScope } from "../library/annotation-scope";
 import { parseAnnotationResponse } from "../library/annotation-loading";
 import { requestAede } from "../platform/desktop";
 import { referenceSource } from "../library/sources";
 import { createMemo, createSignal, onCleanup, Show } from "solid-js";
 import { AlbumVideosView } from "../components/AlbumVideosView";
 import { Feedback } from "../components/Feedback";
+import { queueAppendReason } from "../library/queue-append-policy";
 import { readAlbumVideos } from "../library/album-video";
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
@@ -12,9 +14,12 @@ import type { Album } from "../library/types";
 /** Play an existing clip occurrence when the displayed edition is already in the queue. */
 export function AlbumVideos(props: { album: Album; audioCount: number | undefined }) {
   const library = useLibrary();
+  const identity = annotationScope(
+    () => props.album.reference,
+    () => library.sessionFor(props.album.reference),
+  );
   const scope = createMemo(() => {
-    const reference = props.album.reference;
-    const owner = library.sessionFor(reference);
+    const { reference, session: owner } = identity();
     return owner ? { reference, owner, policy: library.parental.viewScope() } : false;
   });
   const read = createDiagnosticRead(scope, ({ reference, owner }) =>
@@ -72,6 +77,21 @@ export function AlbumVideos(props: { album: Album; audioCount: number | undefine
           excluded={read.current()?.excluded}
           disabled={!writable()}
           onToggle={(index) => void toggle(index)}
+          scope={scope() || undefined}
+          appendReason={queueAppendReason(props.album.reference, {
+            role: library.player.canStart(props.album.reference)
+              ? library.sessionFor(props.album.reference)?.account.role
+              : undefined,
+            busy: library.player.busy() || library.player.appending(),
+            device: library.player.device(),
+            first: library.player.queue()[0]?.reference,
+          })}
+          onAppend={async (index) => {
+            const held = scope(),
+              list = read.current();
+            if (!held || !list) return 0;
+            return library.player.appendAlbumVideo(props.album, list, index, props.audioCount!);
+          }}
           onSelect={(index) => {
             const held = scope(),
               list = read.current();

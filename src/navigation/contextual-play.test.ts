@@ -24,12 +24,12 @@ it("repeat is unavailable until audio is actually active", () => {
   expect(repeatDisabled("playing", false, true, true)).toBe(true);
 });
 
-it("lets a prepared playlist own footer Play without changing other views or empty queues", () => {
+it("keeps external footer metadata unchanged when entering or leaving the queue workspace", () => {
   expect(footerTransport({ queueView: true, queued: true, podcast: true, radio: true })).toBe(
-    "catalog",
+    "podcast",
   );
   expect(footerTransport({ queueView: true, queued: true, podcast: false, radio: true })).toBe(
-    "catalog",
+    "radio",
   );
   expect(footerTransport({ queueView: true, queued: false, podcast: true, radio: true })).toBe(
     "podcast",
@@ -48,18 +48,18 @@ it("lets a prepared playlist own footer Play without changing other views or emp
   );
 });
 
-it("limits queue-footer priority to the workspace route, not a detail opened from it", () => {
+it("identifies the queue workspace independently of an opened detail", () => {
   expect(isQueueWorkspace({ kind: "section", section: "playlists" })).toBe(true);
   expect(isQueueWorkspace({ kind: "album", reference: "release:one" })).toBe(false);
   expect(isQueueWorkspace({ kind: "track", reference: "track:one" })).toBe(false);
   expect(isQueueWorkspace({ kind: "section", section: "playback" })).toBe(false);
 });
 
-it("Space uses prepared queue priority even outside the queue workspace", () => {
+it("footer source follows the actual external programme independently of route", () => {
   const route = { kind: "section" as const, section: "settings" as const };
   expect(isQueueWorkspace(route)).toBe(false);
   expect(footerTransport({ queueView: true, queued: true, radio: true, podcast: true })).toBe(
-    "catalog",
+    "podcast",
   );
   expect(footerTransport({ queueView: true, queued: false, radio: true, podcast: false })).toBe(
     "radio",

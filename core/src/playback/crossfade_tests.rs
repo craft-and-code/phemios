@@ -27,7 +27,7 @@ fn long_preparation_gets_one_bounded_format_budget_without_hiding_unconsumed_out
     );
     assert!(!progress_stalled(stale, 0, 0, &current, None).unwrap());
     let format = || {
-        super::super::protocol::format(&serde_json::json!({"encoding":"f32le","track":"track:current","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}),"track:current",48000).unwrap()
+        super::super::protocol::format(&serde_json::json!({"encoding":"f64le","track":"track:current","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}),"track:current",48000).unwrap()
     };
     current.format = Some(format());
     assert_eq!(

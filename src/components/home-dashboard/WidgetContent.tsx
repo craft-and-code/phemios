@@ -1,3 +1,5 @@
+import { RecentAlbums } from "./RecentAlbums";
+import { RandomPlayback } from "./RandomPlayback";
 import { AchievementGrid } from "../AchievementGrid";
 import { EventsWidget } from "./EventsWidget";
 import { StatValue } from "../StatValue";
@@ -81,6 +83,38 @@ export function WidgetContent(props: { id: HomeWidgetId; host: HomeDashboardProp
         : undefined;
   return (
     <Switch>
+      <Match when={props.id === "randomPlayback"}>
+        <RandomPlayback host={props.host} />
+      </Match>
+      <Match when={props.id === "subscriptions" || props.id === "recentAlbums"}>
+        <ResourceView
+          resource={
+            (props.id === "subscriptions"
+              ? props.host.data.subscriptions
+              : props.host.data.recentAlbums) ?? { status: "unavailable" }
+          }
+        >
+          {(items) => (
+            <Show
+              when={items().length}
+              fallback={
+                <p class="home-empty">
+                  {props.id === "subscriptions"
+                    ? t("Aucun abonnement podcast.")
+                    : t("Aucun album ajouté.")}
+                </p>
+              }
+            >
+              <Show
+                when={props.id === "recentAlbums"}
+                fallback={<MediaList items={items().slice(0, 3)} actions={props.host} />}
+              >
+                <RecentAlbums items={items()} host={props.host} />
+              </Show>
+            </Show>
+          )}
+        </ResourceView>
+      </Match>
       <Match when={props.id === "events"}>
         <EventsWidget host={props.host} />
       </Match>

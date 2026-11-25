@@ -1,3 +1,5 @@
+import { parseStations } from "../../../src/radio/directory";
+import { RadioStreams } from "../../../src/components/RadioStreams";
 import { PlaybackRadio } from "../../../src/components/PlaybackRadio";
 import { HistoryNowPlaying } from "../../../src/components/HistoryNowPlaying";
 import { HistoryExternalRow } from "../../../src/components/HistoryExternalRow";
@@ -15,7 +17,8 @@ type Story = StoryObj<typeof meta>;
 export const Station: Story = {
   render: () => {
     const [plays, setPlays] = createSignal(0),
-      [added, setAdded] = createSignal(0);
+      [added, setAdded] = createSignal(0),
+      [later, setLater] = createSignal(false);
     return (
       <section class="page radio-page">
         <RadioStationDetail
@@ -38,6 +41,11 @@ export const Station: Story = {
           }}
           loadLogo={() => stationLogoBytes()}
           favourite={false}
+          later={later()}
+          laterWritable
+          onLater={async () => {
+            setLater(!later());
+          }}
           writable={true}
           onFavourite={() => {}}
           onBack={() => {}}
@@ -58,23 +66,35 @@ export const Station: Story = {
     const facts = canvasElement.querySelector(".radio-detail-facts, .detail-facts")!;
     const attribution = canvasElement.querySelector(".radio-station-detail > .muted")!;
     expect(getComputedStyle(facts).color).toBe(getComputedStyle(attribution).color);
-    const actions = canvasElement.querySelector(".radio-detail-hero .settings-actions")!;
-    expect(actions.getBoundingClientRect().top).toBeGreaterThan(
-      facts.getBoundingClientRect().bottom,
-    );
+    expect(canvasElement.querySelector(".radio-detail-hero .settings-actions")).toBeNull();
+    const cover = canvasElement.querySelector<HTMLElement>(".radio-detail-logo")!;
+    const play = within(cover).getByRole("button", { name: "Lire Example Radio" });
+    play.focus();
+    const add = within(cover).getByRole("button", { name: "Ajouter Example Radio à la suite" });
+    expect(add.getBoundingClientRect().left).toBeLessThan(play.getBoundingClientRect().left);
+    expect(
+      Math.abs(add.getBoundingClientRect().top - play.getBoundingClientRect().top),
+    ).toBeLessThan(1);
     const website = c.getByRole("link", { name: "radio.example.org" });
     expect(website).toHaveAttribute("href", "https://radio.example.org/programmes");
     expect(website).toHaveAttribute("target", "_blank");
+    website.addEventListener("click", (event) => event.preventDefault());
+    website.focus();
+    expect(getComputedStyle(website).color).toBe(
+      getComputedStyle(c.getByRole("heading", { name: "Example Radio", level: 1 })).color,
+    );
+    play.focus();
     expect(getComputedStyle(website, "::after").maskImage).not.toBe("none");
     const broadcast = c.getByRole("heading", { name: "À l’antenne" }).parentElement!;
     expect(within(broadcast).getByText("Example Artist — Morning Song")).toBeVisible();
     expect(within(broadcast).getByText("First Album · 3:30")).toBeVisible();
     expect(within(broadcast).getByText("Source : AzuraCast")).toBeVisible();
     expect(c.getByTestId("plays")).toHaveTextContent("0");
-    await userEvent.click(c.getByRole("button", { name: "Ajouter à la liste de lecture" }));
+    await userEvent.click(c.getByRole("button", { name: "Ajouter Example Radio à la suite" }));
     expect(c.getByTestId("added")).toHaveTextContent("1");
     expect(c.getByTestId("plays")).toHaveTextContent("0");
-    await userEvent.click(c.getByRole("button", { name: "Écouter" }));
+    c.getByRole("button", { name: "Lire Example Radio" }).focus();
+    await userEvent.click(c.getByRole("button", { name: "Lire Example Radio" }));
     expect(c.getByTestId("plays")).toHaveTextContent("1");
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     canvasElement.dataset.radioDetailChecked = "passed";
@@ -112,7 +132,8 @@ export const FailedPlayback: Story = {
     const c = within(canvasElement);
     expect(c.queryByText("Site Internet")).toBeNull();
     expect(c.queryByRole("heading", { name: "À l’antenne" })).toBeNull();
-    await userEvent.click(c.getByRole("button", { name: "Écouter" }));
+    c.getByRole("button", { name: "Lire Example Radio" }).focus();
+    await userEvent.click(c.getByRole("button", { name: "Lire Example Radio" }));
     expect(c.getByRole("alert")).toHaveTextContent("Le flux de la radio est indisponible.");
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     canvasElement.dataset.radioFailureChecked = "passed";
@@ -453,6 +474,16 @@ export const PersonalNotesNarrow: Story = {
     expect(canvas.getByTestId("saved-note").textContent).toBe("");
     expect(notes.queryByText(/Retrouver la session acoustique/)).toBeNull();
     expect(canvas.queryByRole("textbox")).toBeNull();
+    const pencil = await edit();
+    pencil.blur();
+    const probe = document.createElement("span");
+    probe.style.color = "var(--border)";
+    pencil.append(probe);
+    expect(getComputedStyle(pencil).borderTopColor).toBe(getComputedStyle(probe).color);
+    probe.remove();
+    await userEvent.tab();
+    pencil.focus();
+    expect(getComputedStyle(pencil).borderTopColor).toBe(getComputedStyle(pencil).color);
     canvasElement.dataset.radioNotesChecked = "passed";
   },
 };
@@ -461,6 +492,7 @@ export const Listening: Story = {
   render: () => {
     const [onAir, setOnAir] = createSignal("");
     const [replays, setReplays] = createSignal(0);
+    const [copied, setCopied] = createSignal("");
     return (
       <>
         <button onClick={() => setOnAir(onAir() ? "" : "Passage")}>Programme</button>
@@ -468,6 +500,9 @@ export const Listening: Story = {
         <div class="playback-main" style={{ height: "min(72vh, 620px)" }}>
           <div class="playback-stage">
             <PlaybackRadio
+              onCopy={async (text) => {
+                setCopied(text);
+              }}
               station={{
                 uuid: "fixture",
                 name: "Radio Exemple",
@@ -511,6 +546,7 @@ export const Listening: Story = {
             items={["Exemple — Passage"]}
           />
         </ul>
+        <output aria-label="Texte copié">{copied()}</output>
         <output aria-label="Station relancée">{replays()}</output>
       </>
     );
@@ -524,14 +560,30 @@ export const Listening: Story = {
     expect(c.getByLabelText("Station relancée")).toHaveTextContent("1");
     const details = canvasElement.querySelector("details")!;
     expect(details.open).toBe(false);
+    const visit = canvasElement.querySelector(".history-external-row .history-visit")!;
+    const visitTop = visit.getBoundingClientRect().top + window.scrollY;
     await userEvent.click(c.getByText("Pistes diffusées"));
     expect(details.open).toBe(true);
+    expect(Math.abs(visit.getBoundingClientRect().top + window.scrollY - visitTop)).toBeLessThan(1);
     await userEvent.click(c.getByRole("button", { name: "Programme" }));
     await c.findByRole("heading", { name: "Passage" });
     const current = within(canvasElement.querySelector(".history-current")!);
     expect(current.getByText("Écoute en cours")).toBeVisible();
     expect(current.getByText("Exemple — Passage")).toBeVisible();
-    await c.findByRole("link", { name: "Voir cette piste sur l’iTunes Store" });
+    const store = await c.findByRole("link", { name: "Voir cette piste sur l’iTunes Store" });
+    const copy = c.getByRole("button", { name: "Copier l’artiste et le titre" });
+    const facts = canvasElement
+      .querySelector(".radio-programme-facts > p")!
+      .getBoundingClientRect();
+    const copyBox = copy.getBoundingClientRect();
+    expect(Math.abs(copyBox.top + copyBox.height / 2 - facts.top - facts.height / 2)).toBeLessThan(
+      1,
+    );
+    expect(copyBox.left).toBeGreaterThan(facts.right);
+    expect(store.getBoundingClientRect().top).toBeGreaterThanOrEqual(copyBox.bottom);
+    await userEvent.click(copy);
+    expect(c.getByLabelText("Texte copié")).toHaveTextContent("Exemple — Passage");
+    expect(canvasElement.querySelector(".copy-text-feedback")!).toHaveTextContent("Copié");
     await userEvent.click(c.getByRole("button", { name: "Sans pochette" }));
     await c.findByRole("heading", { name: "Sans pochette" });
     await waitFor(() =>
@@ -541,9 +593,174 @@ export const Listening: Story = {
       ).toBe(40),
     );
     expect(c.queryByRole("link", { name: "Voir cette piste sur l’iTunes Store" })).toBeNull();
+    await userEvent.click(c.getByRole("button", { name: "Copier l’artiste et le titre" }));
+    expect(c.getByLabelText("Texte copié")).toHaveTextContent("Exemple — Sans pochette");
     await userEvent.click(c.getByRole("button", { name: "Programme" }));
     await c.findByRole("heading", { name: "Radio Exemple" });
     expect(c.queryByRole("link", { name: "Voir cette piste sur l’iTunes Store" })).toBeNull();
     canvasElement.dataset.radioProgramme = "passed";
+  },
+};
+
+export const StreamQualities: Story = {
+  render: () => {
+    const original = {
+      uuid: "12345678-1234-1234-1234-123456789001",
+      name: "Example Radio",
+      country: "France",
+      countryCode: "FR",
+      website: "https://radio.example.org",
+      codec: "MP3",
+      bitrate: 128,
+      tags: "rock",
+    };
+    const [station, setStation] = createSignal(original);
+    return (
+      <section class="page radio-page">
+        <h1>{station().name}</h1>
+        <RadioStreams
+          station={station()}
+          onChoose={setStation}
+          request={async () => [
+            { stationuuid: original.uuid, ...original, homepage: original.website },
+            {
+              ...original,
+              stationuuid: "12345678-1234-1234-1234-123456789002",
+              name: "Example Radio [AAC 64k]",
+              codec: "AAC",
+              bitrate: 64,
+              homepage: original.website,
+              countrycode: "FR",
+            },
+            {
+              ...original,
+              stationuuid: "12345678-1234-1234-1234-123456789003",
+              name: "Example Radio [FLAC 1411k]",
+              codec: "FLAC",
+              bitrate: 1411,
+              homepage: original.website,
+              countrycode: "FR",
+            },
+          ]}
+        />
+        <output>
+          {station().codec} {station().bitrate}
+        </output>
+      </section>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.queryByRole("button", { name: "Choisir un flux" })).toBeNull();
+    const select = await canvas.findByRole("combobox", { name: "Qualité du flux" });
+    await userEvent.click(select);
+    await userEvent.click(within(document.body).getByRole("option", { name: "AAC · 64 kbit/s" }));
+    expect(select).toHaveTextContent("AAC · 64 kbit/s");
+    expect(select.getBoundingClientRect().width).toBeLessThan(280);
+    expect(canvas.getByText("AAC 64")).toBeVisible();
+    const box = canvasElement.getBoundingClientRect();
+    expect(select.getBoundingClientRect().right).toBeLessThanOrEqual(box.right + 1);
+    canvasElement.dataset.streamQualitiesChecked = "passed";
+  },
+};
+
+export const ArtistPhotoFallback: Story = {
+  render: () => (
+    <PlaybackRadio
+      station={{
+        uuid: "12345678-1234-1234-1234-123456789001",
+        name: "Example Radio",
+        country: "France",
+        codec: "AAC",
+        bitrate: 128,
+        tags: "",
+      }}
+      track={{ artist: "Exemple", title: "Passage", source: "icy" }}
+      onCopy={async () => {}}
+      lookup={async () => ({
+        kind: "artist",
+        artwork:
+          "data:image/svg+xml," +
+          encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="#526e68"/></svg>',
+          ),
+        url: "https://www.deezer.com/artist/42",
+      })}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(
+      await canvas.findByRole("link", { name: "Photo de l’artiste · Deezer" }),
+    ).toHaveAttribute("href", "https://www.deezer.com/artist/42");
+    expect(canvas.queryByRole("img", { name: "Voir cette piste sur l’iTunes Store" })).toBeNull();
+    expect(canvas.getByRole("img", { name: "Exemple" })).toBeVisible();
+    canvasElement.dataset.artistPhotoChecked = "passed";
+  },
+};
+
+export const SingleStream: Story = {
+  render: () => (
+    <RadioStreams
+      station={{
+        uuid: "12345678-1234-1234-1234-123456789001",
+        name: "Example Radio",
+        country: "France",
+        countryCode: "FR",
+        website: "https://radio.example.org",
+        codec: "MP3",
+        bitrate: 128,
+        tags: "rock",
+      }}
+      request={async () => []}
+      onChoose={() => {}}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        within(canvasElement).queryByText("Recherche des flux disponibles…"),
+      ).not.toBeVisible(),
+    );
+    expect(within(canvasElement).queryByRole("combobox")).toBeNull();
+    expect(canvasElement.querySelectorAll("button").length).toBe(0);
+    canvasElement.dataset.singleStreamChecked = "passed";
+  },
+};
+
+export const UnknownStreamFacts: Story = {
+  render: () => {
+    const original = {
+      stationuuid: "12345678-1234-1234-1234-123456789001",
+      name: "Example Radio",
+      country: "France",
+      countrycode: "FR",
+      homepage: "https://radio.example.org",
+      codec: "UNKNOWN",
+      bitrate: 0,
+      tags: "rock",
+    };
+    const [station, setStation] = createSignal(parseStations([original]).stations[0]!);
+    return (
+      <RadioStreams
+        station={station()}
+        onChoose={setStation}
+        request={async () => [
+          original,
+          {
+            ...original,
+            stationuuid: "12345678-1234-1234-1234-123456789002",
+            codec: "AAC",
+            bitrate: 64,
+          },
+        ]}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const select = await within(canvasElement).findByRole("combobox", { name: "Qualité du flux" });
+    expect(select).toHaveTextContent("Format inconnu · Débit inconnu");
+    expect(select).not.toHaveTextContent("UNKNOWN");
+    canvasElement.dataset.unknownStreamFactsChecked = "passed";
   },
 };

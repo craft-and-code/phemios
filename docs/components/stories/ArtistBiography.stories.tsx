@@ -9,6 +9,7 @@ const meta = {
   component: ArtistBiography,
   args: {
     onSave: fn(),
+    onRemove: fn(),
     onDownload: fn(async () => "/Downloads/Phémios/Encyclopédie/wikipedia-fr-42.txt"),
     artist: "The Northern Lights",
     article: {
@@ -37,6 +38,8 @@ export const Reading: Story = {
       "href",
       "https://fr.wikipedia.org/w/index.php?curid=42&action=history",
     );
+    expect(canvas.getByText(/Les images proviennent du catalogue Aède/)).toBeVisible();
+    expect(canvas.queryByText(/sans images ni tableaux/)).toBeNull();
     const toc = canvas.getByRole("navigation", { name: "Sommaire" });
     await userEvent.click(within(toc).getByRole("button", { name: "Sur scène" }));
     expect(canvas.getByRole("heading", { name: "Sur scène" })).toHaveFocus();
@@ -120,6 +123,10 @@ export const SaveForOffline: Story = {
           args.onSave?.(article);
           setSaved(true);
         }}
+        onRemove={(article) => {
+          args.onRemove?.(article);
+          setSaved(false);
+        }}
       />
     );
   },
@@ -130,11 +137,16 @@ export const SaveForOffline: Story = {
     expect(save.compareDocumentPosition(download) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(save);
     expect(args.onSave).toHaveBeenCalledWith(args.article);
-    expect(canvas.getByRole("button", { name: "Disponible hors connexion" })).toBeDisabled();
-    expect(canvas.getByRole("button", { name: "Disponible hors connexion" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    const remove = canvas.getByRole("button", { name: "Retirer la copie locale" });
+    expect(remove).toBeEnabled();
+    expect(remove).toHaveAttribute("aria-pressed", "true");
+    await userEvent.keyboard(" ");
+    expect(args.onRemove).toHaveBeenCalledWith(args.article);
+    expect(save).toHaveAttribute("aria-pressed", "false");
+    expect(save).toBeEnabled();
+    await userEvent.click(save);
+    expect(save).toHaveAttribute("aria-pressed", "true");
+    canvasElement.dataset.biographySavedChecked = "passed";
   },
 };
 export const SaveUnavailable: Story = {
@@ -176,5 +188,40 @@ export const ExternalResources: Story = {
       "noreferrer noopener",
     );
     expect(canvasElement.querySelector("script")).toBeNull();
+  },
+};
+
+export const SaveHover: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const save = canvas.getByRole("button", { name: "Enregistrer pour lire hors connexion" });
+    const before = save.getBoundingClientRect();
+    const background = getComputedStyle(save).backgroundColor;
+    const resting = getComputedStyle(save).color;
+    await userEvent.tab();
+    expect(save).toHaveFocus();
+    expect(save.matches(":focus-visible")).toBe(true);
+    await waitFor(() => {
+      expect(getComputedStyle(save).color).not.toBe(resting);
+      expect(getComputedStyle(save).borderTopColor).toBe(getComputedStyle(save).color);
+      expect(getComputedStyle(save).backgroundColor).toBe(background);
+    });
+    expect(save.getBoundingClientRect().width).toBe(before.width);
+    expect(save.getBoundingClientRect().height).toBe(before.height);
+    expect(before.width).toBeGreaterThanOrEqual(24);
+    expect(before.height).toBeGreaterThanOrEqual(24);
+    canvasElement.dataset.biographyHoverChecked = "passed";
+  },
+};
+
+export const Saving: Story = {
+  args: { saved: true, saving: true },
+  play: async ({ canvasElement, args }) => {
+    const save = within(canvasElement).getByRole("button", { name: "Retirer la copie locale" });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute("aria-busy", "true");
+    await userEvent.click(save);
+    expect(args.onRemove).not.toHaveBeenCalled();
+    canvasElement.dataset.biographySavingChecked = "passed";
   },
 };

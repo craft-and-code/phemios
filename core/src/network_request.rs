@@ -11,7 +11,7 @@ impl Client {
     ) -> Result<Value, String> {
         self.request_admitted(method, path, query, body, || Ok(()))
     }
-    /// Check admission before/after every HTTP attempt; GET, read-only copy plans and empty idempotent trophy refresh may retry busy responses.
+    /// Check admission before/after every HTTP attempt; GET and explicitly idempotent writes may retry busy responses.
     /// Mutation bodies, bounded diagnostics and the original authority remain unchanged.
     pub fn request_admitted(
         &self,
@@ -51,14 +51,15 @@ impl Client {
         if !allowed(method, path) {
             return Err("Opération native non prise en charge.".into());
         }
-        let retry_read = method == "POST"
+        let retry_idempotent = method == "POST"
             && (matches!(
                 path,
                 "/api/me/v1/exports/plan" | "/api/v1/presentation/biography-links"
             ) || (path == "/api/me/v1/achievements"
                 && body
                     .and_then(Value::as_object)
-                    .is_some_and(|v| v.is_empty())));
+                    .is_some_and(|v| v.is_empty())))
+            || (method == "PUT" && path == "/api/me/v1/missing");
         let started = Instant::now();
         let url = format!("{}{}", self.server, path);
         let response = if method == "GET" {
@@ -119,6 +120,7 @@ impl Client {
                 ("POST", "/api/admin/v1/library-tools/documents") => {
                     2 * crate::library_documents::MAX_DOCUMENT + 1024
                 }
+                ("POST", "/api/admin/v1/artist-artwork") => 4 * 8 * 1024 * 1024 + 16 * 1024,
                 ("POST", "/api/admin/v1/label-logo") => 4 * 1024 * 1024 + 16 * 1024,
                 ("POST", "/api/admin/v1/analysis/import") => 2 * 16 * 1024 * 1024 + 1024,
                 ("POST", "/api/admin/v1/check") => 64 * 1024,
@@ -144,7 +146,7 @@ impl Client {
                 }
                 let attempt = Instant::now();
                 let response = request.send(data.as_bytes());
-                if retry_read {
+                if retry_idempotent {
                     crate::diagnostics::http(
                         method,
                         path,
@@ -155,14 +157,14 @@ impl Client {
                 }
                 response.map_err(|_| "Impossible de joindre Aède.".to_string())
             };
-            // Read-only POSTs and the idempotent empty trophy refresh may retry.
-            if retry_read {
+            // Missing-album PUTs set an absolute boolean; only busy HTTP replies are retried, never transport failures.
+            if retry_idempotent {
                 read_response(send, &current)
             } else {
                 send()
             }
         };
-        if method != "GET" && !retry_read {
+        if method != "GET" && !retry_idempotent {
             crate::diagnostics::http(
                 method,
                 path,

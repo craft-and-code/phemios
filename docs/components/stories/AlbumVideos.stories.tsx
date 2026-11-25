@@ -15,21 +15,21 @@ const meta = {
         id: "0000000000000001",
         selection_key: "0000000000000001",
         name: "02 Les lumières de la ville.m4v",
-        bytes: 800,
+        bytes: 80_000_000,
         duration_ms: 269_960,
       },
       {
         id: "0000000000000002",
         selection_key: "0000000000000002",
         name: "03 Retour sous la pluie.m4v",
-        bytes: 900,
+        bytes: 90_000_000,
         duration_ms: 356_000,
       },
       {
         id: "0000000000000003",
         selection_key: "0000000000000003",
         name: "04 Un titre plus long, enregistré en public.m4v",
-        bytes: 950,
+        bytes: 95_000_000,
         duration_ms: 343_880,
       },
     ],
@@ -37,6 +37,7 @@ const meta = {
     excluded: [],
     onToggle: fn(),
     onSelect: fn(),
+    onAppend: fn(async () => 1),
   },
 } satisfies Meta<typeof AlbumVideosView>;
 export default meta;
@@ -49,7 +50,7 @@ export const BonusVideos: Story = {
     expect(rows).toHaveLength(3);
     expect(canvas.getByRole("heading", { name: "Vidéos", level: 2 })).toBeVisible();
     expect(canvas.getByLabelText("Durée totale")).toBeVisible();
-    expect(canvas.getByLabelText("Poids des vidéos")).toBeVisible();
+    expect(canvas.getByLabelText("Poids total des vidéos")).toBeVisible();
     expect(rows.map((row) => row.querySelector(".track-number")?.textContent)).toEqual([
       "2.",
       "3.",
@@ -61,10 +62,30 @@ export const BonusVideos: Story = {
       ),
     ).toBe(true);
     expect(canvas.getAllByRole("checkbox")).toHaveLength(3);
+    for (const row of rows) {
+      const symbol = within(row).getByRole("img", { name: "Vidéo" }).getBoundingClientRect();
+      const add = within(row)
+        .getByRole("button", { name: /^Ajouter / })
+        .getBoundingClientRect();
+      const play = within(row)
+        .getByRole("button", { name: /^Lire / })
+        .getBoundingClientRect();
+      expect(symbol.right).toBeLessThanOrEqual(add.left);
+      expect(add.right).toBeLessThanOrEqual(play.left);
+      expect(Math.abs(add.top + add.height / 2 - play.top - play.height / 2)).toBeLessThan(1);
+      expect(add.width).toBe(30);
+      expect(add.height).toBe(30);
+    }
     expect(canvas.getAllByRole("button", { name: /^Lire / })).toHaveLength(3);
     const play = canvas.getAllByRole("button", { name: /^Lire / })[0]!;
     const resting = getComputedStyle(play).backgroundColor;
     canvas.getByRole("button", { name: "Les lumières de la ville" }).focus();
+    await userEvent.tab();
+    const add = canvas.getAllByRole("button", { name: /^Ajouter .* à la suite$/ })[0]!;
+    expect(add).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(args.onAppend).toHaveBeenCalledWith(0);
+    expect(args.onSelect).not.toHaveBeenCalled();
     await userEvent.tab();
     expect(play).toHaveFocus();
     expect(getComputedStyle(play).backgroundColor).toBe(resting);
@@ -81,6 +102,105 @@ export const BonusVideos: Story = {
     expect(args.onSelect).toHaveBeenCalledWith(0);
     expect(canvas.queryByRole("dialog")).toBeNull();
     canvasElement.dataset.albumVideosChecked = "passed";
+  },
+};
+
+export const Exclusions: Story = {
+  render: (args) => {
+    const [excluded, setExcluded] = createSignal<string[]>([]);
+    return (
+      <div class="album-page">
+        <AlbumVideosView
+          {...args}
+          excluded={excluded()}
+          onToggle={(index) => {
+            const id = args.items[index]!.selection_key!;
+            setExcluded((old) =>
+              old.includes(id) ? old.filter((key) => key !== id) : [...old, id],
+            );
+          }}
+        />
+      </div>
+    );
+  },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const fullDuration = canvas.getByLabelText("Durée totale");
+    const fullSize = canvas.getByLabelText("Poids total des vidéos");
+    const duration = canvas.getByLabelText("Durée des vidéos incluses");
+    const size = canvas.getByLabelText("Poids des vidéos incluses");
+    expect(fullDuration).toHaveTextContent("16:09");
+    expect(fullSize).toHaveTextContent("265 Mo");
+    expect(duration).not.toBeVisible();
+    const heading = canvas.getByRole("heading", { name: "Vidéos" });
+    const rows = canvas.getAllByRole("listitem");
+    const top = rows[0]!.getBoundingClientRect().top;
+    const headingTop = heading.getBoundingClientRect().top;
+    const actionsTop = rows[0]!.querySelector(".track-actions")!.getBoundingClientRect().top;
+    const boxes = canvas.getAllByRole("checkbox");
+    await userEvent.click(boxes[0]!);
+    expect(duration).toBeVisible();
+    expect(duration).toHaveTextContent("11:39");
+    expect(size).toHaveTextContent("185 Mo");
+    expect(rows[0]).toHaveClass("track-row-album-hidden");
+    const add = within(rows[0]!).getByRole("button", { name: /^Ajouter / });
+    await userEvent.click(add);
+    expect(args.onAppend).toHaveBeenCalledWith(0);
+    expect(args.onSelect).not.toHaveBeenCalled();
+    for (const box of boxes.slice(1)) await userEvent.click(box);
+    expect(duration).toHaveTextContent("0:00");
+    expect(size).toHaveTextContent("0 o");
+    expect(fullDuration).toHaveTextContent("16:09");
+    expect(fullSize).toHaveTextContent("265 Mo");
+    await userEvent.click(boxes[0]!);
+    expect(duration).toHaveTextContent("4:29");
+    expect(size).toHaveTextContent("80,0 Mo");
+    expect(Math.abs(heading.getBoundingClientRect().top - headingTop)).toBeLessThan(1);
+    expect(Math.abs(rows[0]!.getBoundingClientRect().top - top)).toBeLessThan(1);
+    expect(
+      Math.abs(rows[0]!.querySelector(".track-actions")!.getBoundingClientRect().top - actionsTop),
+    ).toBeLessThan(1);
+    expect(
+      top - canvasElement.querySelector(".section-heading")!.getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(4);
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    canvasElement.dataset.videoExclusionsChecked = "passed";
+  },
+};
+
+export const UnknownDuration: Story = {
+  ...Exclusions,
+  args: {
+    items: [
+      {
+        id: "0000000000000001",
+        selection_key: "0000000000000001",
+        name: "01 Un clip.mp4",
+        bytes: 800,
+        duration_ms: null,
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getByLabelText("Durée totale")).toHaveTextContent("Inconnue");
+    await userEvent.click(canvas.getByRole("checkbox"));
+    expect(canvas.getByLabelText("Durée des vidéos incluses")).toHaveTextContent("0:00");
+    expect(canvas.getByLabelText("Poids des vidéos incluses")).toHaveTextContent("0 o");
+    expect(canvas.getByLabelText("Durée totale")).toHaveTextContent("Inconnue");
+    canvasElement.dataset.unknownVideoDurationChecked = "passed";
+  },
+};
+
+export const UnavailableAppend: Story = {
+  args: { appendReason: "Votre compte ne permet pas la lecture." },
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const add of canvas.getAllByRole("button", { name: /^Ajouter / })) {
+      expect(add).toBeDisabled();
+      expect(add).toHaveAttribute("title", "Votre compte ne permet pas la lecture.");
+    }
+    canvasElement.dataset.videoAppendUnavailableChecked = "passed";
   },
 };
 

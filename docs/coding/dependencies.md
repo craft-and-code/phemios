@@ -1,6 +1,8 @@
 # Dependency baseline
 
-Versions were checked against npm registry metadata and official product documentation on 2026-10-08. Exact resolutions live in the npm/Cargo lockfiles.
+Exact resolutions live in the npm/Cargo lockfiles. Dated review notes below describe the checks performed for each update.
+
+Production npm review (2026-11-25): the lockfile now selects Seroval 1.6.12, resolving the reported constructor/RegExp serialization injection advisories. `npm audit --omit=dev` reports zero vulnerabilities at this checkpoint.
 
 - SolidJS 1.9.17: fine-grained interface reactivity.
 - Milkdown kit 7.22.2 (MIT, explicitly approved): visual CommonMark notes, editor history and formatting commands through a framework-neutral adapter. Loaded as a separate chunk only on detail pages. Markdown remains the Aède storage format; image/link rendering does not fetch remote resources or navigate.

@@ -1420,12 +1420,19 @@ describe("queue additions", () => {
                 title: "First",
                 release: album.reference,
                 number: 1,
-                album_total: 1,
+                album_total: 3,
+              },
+              {
+                reference: "track:three",
+                title: "Third",
+                release: album.reference,
+                number: 3,
+                album_total: 3,
               },
             ],
           };
         });
-        expect(await player.appendReference(album.reference)).toBe(3);
+        expect(await player.appendReference(album.reference)).toBe(4);
         expect(
           deferAppend.mock.calls[0]?.[0].map(({ title, number, albumTotal }) => [
             title,
@@ -1433,9 +1440,10 @@ describe("queue additions", () => {
             albumTotal,
           ]),
         ).toEqual([
-          ["First", 1, 4],
-          ["Studio", 2, 4],
-          ["Live", 4, 4],
+          ["First", 1, 6],
+          ["Third", 3, 6],
+          ["Studio", 4, 6],
+          ["Live", 6, 6],
         ]);
         expect(playbackStart).not.toHaveBeenCalled();
         expect(playbackAppend).not.toHaveBeenCalled();
@@ -1444,6 +1452,82 @@ describe("queue additions", () => {
       }
     });
   });
+  it.each([true, false])(
+    "appends the two remaining clips when the audio track and one bonus clip are excluded (cached edition=%s)",
+    async (cached) => {
+      await createRoot(async (dispose) => {
+        try {
+          const owner = { account: { role: "user" } } as AccountSession;
+          const deferAppend = vi.fn(
+            async (rows: import("./playback-selection").PlayableSelection[]) => rows.length,
+          );
+          const player = createPlayback(
+            () => true,
+            () => ({ albums: cached ? [{ ...album, trackCount: 1 }] : [], artists: [] }),
+            undefined,
+            () => owner,
+            undefined,
+            { native: () => false, allowed: () => true, deferAppend },
+          );
+          vi.mocked(requestAede).mockImplementation(async (path) => {
+            if (path === "/api/v1/status")
+              return { capabilities: ["album_videos_v1", "album_video_visibility_v1"] };
+            if (path === "/api/v1/album")
+              return {
+                reference: album.reference,
+                title: album.title,
+                kind: "release",
+                album_artist: album.artist,
+                year: album.year,
+                tracks: ["track:excluded"],
+                release_group: null,
+                labels: [],
+                cover_path: null,
+              };
+            if (path === "/api/v1/album-videos")
+              return {
+                release: album.reference,
+                items: [1, 2, 3].map((n) => ({
+                  id: String(n).padStart(16, "0"),
+                  name: `0${n} Clip ${n}.mp4`,
+                  bytes: 800,
+                  duration_ms: 1000,
+                })),
+              };
+            if (path === "/api/me/v1/annotation")
+              return {
+                reference: album.reference,
+                annotation: {
+                  reference: album.reference,
+                  loved: false,
+                  rating: null,
+                  note: null,
+                  tags: [],
+                  excluded_videos: ["0000000000000001"],
+                },
+              };
+            return { items: [] };
+          });
+          expect(await player.appendReference(album.reference)).toBe(2);
+          expect(player.error()).toBe("");
+          expect(
+            deferAppend.mock.calls[0]?.[0].map(({ title, number, albumTotal }) => [
+              title,
+              number,
+              albumTotal,
+            ]),
+          ).toEqual([
+            ["Clip 2", 3, 4],
+            ["Clip 3", 4, 4],
+          ]);
+          expect(playbackStart).not.toHaveBeenCalled();
+          expect(playbackAppend).not.toHaveBeenCalled();
+        } finally {
+          dispose();
+        }
+      });
+    },
+  );
   it("adds a contextual artist through the canonical selection without starting playback", async () => {
     await createRoot(async (dispose) => {
       const p = createPlayback(

@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { WikipediaAttribution } from "./WikipediaAttribution";
 import { linkResourceBlocks } from "../encyclopedia/resource-links";
 import { WikipediaResourceText, WikipediaUnmatchedResources } from "./WikipediaResourceText";
@@ -19,6 +20,7 @@ export function ArtistBiography(props: {
   error?: string;
   onDismissError?: () => void;
   onSave?: ((article: WikipediaArticle) => void) | undefined;
+  onRemove?: ((article: WikipediaArticle) => void) | undefined;
   saved?: boolean;
   saving?: boolean;
   saveDisabled?: boolean;
@@ -56,26 +58,29 @@ export function ArtistBiography(props: {
       <div class="biography-reader-heading">
         <h1 tabindex="-1">{props.article.title}</h1>
         <div class="biography-reader-tools">
-          <button
-            type="button"
+          <IconButton
             class="icon-button quiet biography-save"
-            aria-label={t(
-              props.saved ? "Disponible hors connexion" : "Enregistrer pour lire hors connexion",
+            label={t(
+              props.saved ? "Retirer la copie locale" : "Enregistrer pour lire hors connexion",
             )}
             title={
-              props.saved
-                ? t("Disponible hors connexion")
-                : props.saveUnavailable || t("Enregistrer pour lire hors connexion")
+              props.saveUnavailable ||
+              t(props.saved ? "Retirer la copie locale" : "Enregistrer pour lire hors connexion")
             }
             aria-pressed={!!props.saved}
             aria-busy={!!props.saving}
-            disabled={!props.onSave || props.saveDisabled || props.saving || props.saved}
-            onClick={() => props.onSave?.(props.article)}
-          >
-            <Show when={props.saving} fallback={<Icon name="heart" />}>
-              <ActivityGlyph />
-            </Show>
-          </button>
+            disabled={
+              (props.saved ? !props.onRemove : !props.onSave) || props.saveDisabled || props.saving
+            }
+            onClick={() =>
+              props.saved ? props.onRemove?.(props.article) : props.onSave?.(props.article)
+            }
+            icon={
+              <Show when={props.saving} fallback={<Icon name="heart" />}>
+                <ActivityGlyph />
+              </Show>
+            }
+          />
           <DownloadButton
             label={t("Télécharger la biographie complète")}
             identity={props.article}
@@ -93,8 +98,9 @@ export function ArtistBiography(props: {
       <WikipediaAttribution article={props.article} />
       <p class="muted">
         {t(
-          "Texte extrait par Wikipédia, sans images ni tableaux. Consultez l’original pour ses références et sa mise en page complète.",
+          "Texte extrait de Wikipédia. Consultez l’original pour ses tableaux, ses références et sa mise en page complète.",
         )}
+        <Show when={props.photos.length}> {t("Les images proviennent du catalogue Aède.")}</Show>
       </p>
       <Feedback error message={props.error ?? ""} onClose={() => props.onDismissError?.()} />
       <Feedback error message={props.saveError ?? ""} />

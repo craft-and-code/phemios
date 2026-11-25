@@ -1,4 +1,6 @@
+import { CreditAuditFilters } from "../components/CreditAuditFilters";
 import { createSignal, For, Show } from "solid-js";
+import { CreditAuditIdentity } from "../components/CreditAuditIdentity";
 import { CreditEnrichment } from "../components/CreditEnrichment";
 import { Feedback } from "../components/Feedback";
 import { PageLoader } from "../components/PageLoader";
@@ -19,7 +21,6 @@ export function CreditAudit() {
   const library = useLibrary();
   const [status, filter] = createSignal<CreditStatus | "">(""),
     [offset, setOffset] = createSignal(0);
-  const [active, setActive] = createSignal("");
   const read = createDiagnosticRead(
     () => {
       const owner = library.session(),
@@ -39,34 +40,24 @@ export function CreditAudit() {
   );
   function move(value: number) {
     setOffset(value);
-    setActive("");
   }
   return (
     <>
-      <div class="doctor-report-toolbar">
-        <div class="choices" aria-label={t("Filtrer la couverture des crédits")}>
-          <For each={["", ...statuses] as const}>
-            {(key) => (
-              <button
-                type="button"
-                aria-pressed={status() === key}
-                onClick={() => {
-                  filter(key);
-                  move(0);
-                }}
-              >
-                {t(key ? labels[key] : "Tous")}
-              </button>
-            )}
-          </For>
-        </div>
-        <RefreshButton
-          identity={library.session()}
-          busy={read.loading()}
-          onCancel={read.cancel}
-          onRefresh={read.refetch}
-        />
-      </div>
+      <CreditAuditFilters
+        status={status()}
+        onStatus={(key) => {
+          filter(key);
+          move(0);
+        }}
+        refresh={
+          <RefreshButton
+            identity={library.session()}
+            busy={read.loading()}
+            onCancel={read.cancel}
+            onRefresh={read.refetch}
+          />
+        }
+      />
       <details class="catalogue-relation">
         <summary>{t("Comprendre les statuts et savoir quoi faire")}</summary>
         <dl class="credit-audit-help">
@@ -85,7 +76,7 @@ export function CreditAudit() {
           <dt>{t(labels.waiting)}</dt>
           <dd>
             {t(
-              "L’identifiant est disponible. Utilisez Gérer les crédits pour lancer la recherche.",
+              "L’identifiant est disponible. Utilisez Récupérer les crédits pour lancer la recherche.",
             )}
           </dd>
           <dt>{t(labels.untrusted)}</dt>
@@ -136,28 +127,23 @@ export function CreditAudit() {
                 <For each={audit().items}>
                   {(row) => (
                     <li class="doctor-report-card">
-                      <div class="credit-audit-row">
-                        <div>
-                          <h2>
-                            <a href={musicEntityLink(row.reference)}>{row.title}</a>
-                          </h2>
-                          <Show when={row.artist}>
-                            <p>{row.artist}</p>
-                          </Show>
-                        </div>
-                        <div>
-                          <p>
-                            {t("Édition")} · {t(labels[row.edition_status])}
-                          </p>
-                          <p>
-                            {t("Enregistrements")} ·{" "}
-                            {statuses
-                              .filter((key) => row.recordings[key] > 0)
-                              .map((key) => `${t(labels[key])} ${row.recordings[key]}`)
-                              .join(" · ")}
-                          </p>
-                        </div>
-                      </div>
+                      <CreditAuditIdentity
+                        reference={row.reference}
+                        title={row.title}
+                        artist={row.artist}
+                        artistReference={row.artist_reference}
+                      >
+                        <p>
+                          {t("Édition")} · {t(labels[row.edition_status])}
+                        </p>
+                        <p>
+                          {t("Enregistrements")} ·{" "}
+                          {statuses
+                            .filter((key) => row.recordings[key] > 0)
+                            .map((key) => `${t(labels[key])} ${row.recordings[key]}`)
+                            .join(" · ")}
+                        </p>
+                      </CreditAuditIdentity>
                       <Show
                         when={
                           row.edition_status === "empty" ||
@@ -178,22 +164,13 @@ export function CreditAudit() {
                           (row.edition_status === "waiting" || row.recordings.waiting > 0)
                         }
                       >
-                        <button
-                          type="button"
-                          aria-expanded={active() === row.reference}
-                          onClick={() => setActive(active() === row.reference ? "" : row.reference)}
-                        >
-                          {t("Gérer les crédits")}
-                        </button>
-                        <Show when={active() === row.reference}>
-                          <CreditEnrichment
-                            reference={row.reference}
-                            onSettled={() => {
-                              move(0);
-                              void read.refetch();
-                            }}
-                          />
-                        </Show>
+                        <CreditEnrichment
+                          reference={row.reference}
+                          onSettled={() => {
+                            move(0);
+                            void read.refetch();
+                          }}
+                        />
                       </Show>
                     </li>
                   )}

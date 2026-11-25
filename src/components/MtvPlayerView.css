@@ -1,0 +1,104 @@
+main:has(> .mtv-page:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+}
+main:has(> .mtv-page:not([hidden])) > :not(.mtv-page) {
+  flex-shrink: 0;
+}
+main > .mtv-page {
+  flex: 1;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+main > .mtv-page > .mtv-video {
+  flex: 1;
+  min-block-size: 200px;
+  display: flex;
+  flex-direction: column;
+}
+main > .mtv-page .mtv-frame {
+  flex: 1;
+  block-size: 0;
+  aspect-ratio: auto;
+}
+.mtv-video-status {
+  flex: none;
+  min-block-size: var(--mtv-video-gap);
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.page.mtv-page {
+  --mtv-video-gap: 20px;
+  /* The feedback row supplies the bottom gap, including while empty. */
+  padding-block-end: 0;
+}
+.mtv-header,
+.mtv-selectors {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.mtv-header {
+  flex: none;
+  margin-block-end: var(--mtv-video-gap);
+  justify-content: space-between;
+}
+.mtv-header h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.mtv-selectors {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-end;
+}
+.mtv-header .mtv-selectors .choice-select {
+  width: auto;
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 100%;
+}
+.mtv-selectors button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.mtv-frame {
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  min-height: 200px;
+  background: #000;
+}
+.mtv-idle {
+  flex: 1;
+  margin-block-end: var(--mtv-video-gap);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: 320px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+@media (max-width: 600px) {
+  .mtv-selectors {
+    width: 100%;
+    gap: 0.5rem;
+  }
+}
+
+.mtv-logo {
+  display: block;
+  width: 64px;
+  height: 42px;
+  background: currentColor;
+  mask: url("../assets/mtv.svg") center / contain no-repeat;
+}

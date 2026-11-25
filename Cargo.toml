@@ -1,5 +1,5 @@
 [workspace]
-members = ["core", "src-tauri", "crates/phemios-cd", "crates/phemios-transfer", "crates/phemios-glib-regression", "crates/phemios-web-audio"]
+members = ["tools/tv-check", "core", "src-tauri", "crates/phemios-cd", "crates/phemios-transfer", "crates/phemios-glib-regression", "crates/phemios-web-audio"]
 resolver = "2"
 exclude = ["vendor/glib", "vendor/glib-macros", "vendor/gtk3-macros", "vendor/keepawake", "vendor/cd-da-reader"]
 [workspace.package]
@@ -8,6 +8,7 @@ edition = "2024"
 rust-version = "1.90"
 license = "MPL-2.0"
 [workspace.dependencies]
+aede-devices = { path = "../aede/crates/aede-devices" }
 # Reproducible release/check pin; native development switches both crates to ../aede.
 aede-audio = { path = "../aede/crates/aede-audio", default-features = false }
 aede-autoeq = { path = "../aede/crates/aede-autoeq", default-features = false }
@@ -31,3 +32,8 @@ keepawake = { path = "vendor/keepawake" }
 
 # Preserve Linux ioctl request types across glibc and musl.
 cd-da-reader = { path = "vendor/cd-da-reader" }
+
+# Native development: keep transitive analysis audio on the same local SDK.
+[patch."https://github.com/craft-and-code/aede"]
+aede-audio = { path = "../aede/crates/aede-audio" }
+aede-dsp = { path = "../aede/crates/aede-dsp" }

@@ -174,17 +174,17 @@ export const Switching: Story = {
       if (box.width >= 150) expect(inset).toBeCloseTo(8, 0);
       for (const gap of [
         box.right - a.right,
-        box.right - b.right,
-        c.left - box.left,
+        b.left - box.left,
+        box.right - c.right,
         d.left - box.left,
         a.top - box.top,
-        c.top - box.top,
-        box.bottom - b.bottom,
+        b.top - box.top,
+        box.bottom - c.bottom,
         box.bottom - d.bottom,
       ])
         expect(Math.abs(gap - inset)).toBeLessThan(1);
-      expect(c.right).toBeLessThan(a.left);
-      expect(d.right).toBeLessThan(b.left);
+      expect(b.right).toBeLessThan(a.left);
+      expect(d.right).toBeLessThan(c.left);
       expect(a.width).toBeCloseTo(b.width, 0);
       expect(a.width).toBeCloseTo(c.width, 0);
       expect(a.width).toBeCloseTo(d.width, 0);

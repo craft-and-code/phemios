@@ -1,0 +1,19 @@
+.copy-text-action {
+  position: relative;
+  display: inline-flex;
+}
+.copy-text-feedback {
+  position: absolute;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-end: 0;
+  z-index: 5;
+  white-space: nowrap;
+  font-size: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+}
+.copy-text-feedback:not(:empty) {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+}

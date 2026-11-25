@@ -60,7 +60,27 @@ const meta = {
 } satisfies Meta<typeof Explorer>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Library: Story = {};
+export const Library: Story = {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole("option", { name: /Aurora/ });
+    const sidebar = c.getByRole("navigation", { name: "Racines de la bibliothèque" }),
+      preview = c.getByLabelText("Aperçu de la sélection");
+    const background = (element: Element): string => {
+      const color = getComputedStyle(element).backgroundColor;
+      return color === "rgba(0, 0, 0, 0)" && element.parentElement
+        ? background(element.parentElement)
+        : color;
+    };
+    expect(background(sidebar)).toBe(background(preview));
+    for (const pane of [sidebar, preview]) {
+      const bounds = pane.getBoundingClientRect();
+      expect(bounds.width).toBeGreaterThan(0);
+      expect(bounds.height).toBeGreaterThan(0);
+    }
+    canvasElement.dataset.uiChecked = "passed";
+  },
+};
 export const NavigationAndSelection: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);

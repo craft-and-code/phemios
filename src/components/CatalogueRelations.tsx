@@ -126,10 +126,22 @@ function MembershipList(props: { title: string; rows: Membership[] }) {
   );
 }
 
-/** Display the existing Aède relations as compact disclosures with local navigation. */
-export function ArtistRelationsView(props: { relations: ArtistRelations }) {
+/** Display existing Aède relations in their independent disclosure group. */
+export function ArtistRelationsView(props: { relations: ArtistRelations; editions?: boolean }) {
   return (
     <CatalogueDisclosureGroup>
+      <ArtistRelationDisclosures {...props} />
+    </CatalogueDisclosureGroup>
+  );
+}
+
+/** Relation disclosures can share the metadata footer's existing group and spacing. */
+export function ArtistRelationDisclosures(props: {
+  relations: ArtistRelations;
+  editions?: boolean;
+}) {
+  return (
+    <>
       <Show when={props.relations.memberships}>
         {(page) => (
           <>
@@ -151,11 +163,24 @@ export function ArtistRelationsView(props: { relations: ArtistRelations }) {
         {(rows) => (
           <>
             <LinkList label={t("Contributions aux pistes")} page={rows().tracks} />
-            <LinkList label={t("Contributions aux éditions")} page={rows().editions} album />
+            <Show when={props.editions !== false}>
+              <ArtistEditionContributions page={rows().editions} />
+            </Show>
           </>
         )}
       </Show>
-    </CatalogueDisclosureGroup>
+    </>
+  );
+}
+
+/** Edition roles remain accessible independently of the artist's publication grids. */
+export function ArtistEditionContributions(props: {
+  page: NonNullable<ArtistRelations["credit_contributions"]>["editions"] | undefined;
+}) {
+  return (
+    <Show when={props.page}>
+      {(page) => <LinkList label={t("Contributions aux éditions")} page={page()} album />}
+    </Show>
   );
 }
 

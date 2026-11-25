@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { SearchInput } from "./SearchField";
 import { Icon } from "./Icon";
 import { Show, createMemo, createSignal } from "solid-js";
@@ -133,15 +134,14 @@ export function PodcastDirectoryView(props: {
               </h2>
               <div class="podcast-preview-actions">
                 <span class="muted">{t("{0} résultat(s)", data().items.length)}</span>
-                <button
+                <IconButton
                   class="icon-button"
-                  aria-label={t("Actualiser les podcasts")}
+                  label={t("Actualiser les podcasts")}
                   title={t("Actualiser les podcasts")}
                   disabled={props.busy || props.subscribing || !props.available}
                   onClick={() => (props.onReload ? props.onReload() : props.onRefresh())}
-                >
-                  <Icon name="refresh" />
-                </button>
+                  icon={<Icon name="refresh" />}
+                />
               </div>
             </div>
             <Show when={data().skipped}>

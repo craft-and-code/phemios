@@ -591,6 +591,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/admin/v1/mood-features"
                     | "/api/admin/v1/contributor-portrait"
                     | "/api/admin/v1/label-logo"
+                    | "/api/admin/v1/artist-artwork"
                     | "/api/admin/v1/check"
                     | "/api/admin/v1/analyze"
                     | "/api/admin/v1/analysis/import"

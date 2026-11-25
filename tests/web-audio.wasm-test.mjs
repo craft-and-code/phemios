@@ -10,10 +10,12 @@ test("the actual generated WASM applies shared unity/gain/mute processing withou
   });
   assert.equal(module.initialize(48000), true);
   assert.equal(module.initialize(48000), false);
-  const samples = new Float32Array(wasm.memory.buffer, module.buffer_ptr(), module.buffer_len());
-  samples.fill(0.5);
+  const samples = new Float64Array(wasm.memory.buffer, module.buffer_ptr(), module.buffer_len());
+  const precise = 0.5 + 2 ** -40;
+  assert.notEqual(precise, Math.fround(precise));
+  samples.fill(precise);
   assert.equal(module.process_audio(128), true);
-  assert.equal(samples[0], 0.5);
+  assert.equal(samples[0], precise);
   assert.equal(module.set_volume(0), true);
   assert.equal(module.process_audio(128), true);
   assert.equal(samples[0], 0);

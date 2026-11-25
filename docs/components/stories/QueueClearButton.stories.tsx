@@ -24,6 +24,7 @@ export const ConfirmedStop: Story = {
     return (
       <div>
         <QueueClearButton
+          standalone
           count={count()}
           busy={false}
           clearing={clearing()}
@@ -44,6 +45,8 @@ export const ConfirmedStop: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement),
       clear = canvas.getByRole("button", { name: "Vider la liste de lecture" });
+    expect(clear).toHaveTextContent("Vider la liste de lecture");
+    expect(clear.querySelector("svg.lucide-trash")).toBeNull();
     const before = clear.getBoundingClientRect();
     await userEvent.click(clear);
     expect(clear).toBeDisabled();
@@ -54,5 +57,16 @@ export const ConfirmedStop: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Confirm native stop" }));
     expect(canvas.getByLabelText("Queue count")).toHaveTextContent("0");
     expect(clear).toBeDisabled();
+    canvasElement.dataset.queueClearChecked = "passed";
+  },
+};
+
+export const DrawerKeepsIcon: Story = {
+  args: { count: 2 },
+  play: ({ canvasElement }) => {
+    const clear = within(canvasElement).getByRole("button", { name: "Vider la liste de lecture" });
+    expect(clear.querySelector("svg.lucide-trash")).not.toBeNull();
+    expect(clear.textContent).toBe("");
+    canvasElement.dataset.drawerClearChecked = "passed";
   },
 };

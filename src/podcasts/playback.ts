@@ -1,4 +1,5 @@
-import { setMediaGain } from "../library/media-gain";
+import { browserPodcastMedia } from "./browser-media";
+export { browserPodcastMedia } from "./browser-media";
 import type { PodcastCheckpoint, PodcastResume } from "./resume";
 import type { ExternalParentalMedia } from "../library/parental-access";
 import { createSignal, onCleanup } from "solid-js";
@@ -6,6 +7,8 @@ import { episodeListened } from "./listened";
 import { t } from "../i18n";
 import { podcastUrl, type Episode, type Podcast } from "./feed";
 export interface PodcastMedia {
+  /** Optional measured samples from this episode; never a separate audible player. */
+  sample?: (target: Float32Array<ArrayBuffer>) => boolean;
   clock?: () => readonly [number, number];
   played?: () => readonly (readonly [number, number])[];
   source: (url: string) => void;
@@ -18,77 +21,6 @@ export interface PodcastMedia {
     change: (status: "playing" | "connecting" | "paused" | "ended" | "error") => void,
     time: (position: number, duration: number, seeked?: boolean) => void,
   ) => void;
-}
-/** Finite episodes retain their media element on pause so resume does not rejoin a live stream. */
-export function browserPodcastMedia(): PodcastMedia {
-  const audio = new Audio();
-  audio.preload = "metadata";
-  let pendingSeek: number | undefined;
-  return {
-    clock: () => [audio.currentTime, audio.duration],
-    played: () =>
-      Array.from(
-        { length: audio.played.length },
-        (_, i) => [audio.played.start(i), audio.played.end(i)] as const,
-      ),
-    source: (url) => {
-      pendingSeek = undefined;
-      audio.src = url;
-    },
-    play: () => audio.play(),
-    pause: () => audio.pause(),
-    volume: (n) => {
-      setMediaGain(audio, n);
-    },
-    seek: (n) => {
-      if (audio.readyState >= 1) audio.currentTime = n;
-      else pendingSeek = n;
-    },
-    release: () => {
-      audio.onplaying = null;
-      audio.onpause = null;
-      audio.onwaiting = null;
-      audio.onended = null;
-      audio.onerror = null;
-      audio.ontimeupdate = null;
-      audio.onloadedmetadata = null;
-      audio.onseeking = null;
-      audio.onseeked = null;
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
-    },
-    callbacks: (change, time) => {
-      audio.onplaying = () => change("playing");
-      audio.onpause = () => {
-        if (!audio.ended) change("paused");
-      };
-      audio.onwaiting = () => change("connecting");
-      audio.onseeking = () => change("connecting");
-      audio.onseeked = () => {
-        if (audio.seeking) return;
-        time(audio.currentTime, audio.duration, true);
-        if (!audio.paused) change(audio.readyState >= 3 ? "playing" : "connecting");
-      };
-      audio.onended = () => change("ended");
-      audio.onerror = () => change("error");
-      const update = () => {
-        if (!audio.seeking) time(audio.currentTime, audio.duration);
-      };
-      audio.ontimeupdate = update;
-      audio.onloadedmetadata = () => {
-        try {
-          if (pendingSeek !== undefined) {
-            audio.currentTime = pendingSeek;
-            pendingSeek = undefined;
-          }
-          update();
-        } catch {
-          change("error");
-        }
-      };
-    },
-  };
 }
 /** Explicit episode ownership and play-attempt tickets reject late completions after pause/restart.
  * Pause retains its finite media and clock; a superseded play rejection cannot release it.
@@ -363,6 +295,10 @@ export function createPodcastPlayback(
     flush: () => saving,
     sleepGain,
     sleepIdentity: () => `${epoch}:${volumeRevision}:${sleepRevision}`,
+    sample(target: Float32Array<ArrayBuffer>) {
+      target.fill(0);
+      return status() === "playing" && !!media?.sample?.(target);
+    },
     episode,
     podcast,
     status,

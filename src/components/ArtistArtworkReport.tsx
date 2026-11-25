@@ -28,6 +28,15 @@ export type ArtworkPage = {
   limit: number;
 };
 
+export function artworkSearchLabel(family: ArtworkFamily) {
+  return {
+    logo: "Rechercher un logo",
+    portrait: "Rechercher une photo",
+    banner: "Rechercher une bannière",
+    background: "Rechercher un arrière-plan",
+  }[family];
+}
+
 export function missingArtworkTotal(page: ArtworkPage) {
   return page.kind === "all" ? page.missing_artists : page.missing[page.kind];
 }
@@ -40,7 +49,7 @@ export function ArtistArtworkReport(props: {
   unavailable: boolean;
   error: string;
   refresh: JSX.Element;
-  logoAction?: (row: ArtworkPage["items"][number]) => JSX.Element;
+  artworkAction?: (row: ArtworkPage["items"][number], family: ArtworkFamily) => JSX.Element;
   logoStatus?: string;
   labels: JSX.Element;
   onKind: (kind: ArtworkCategory) => void;
@@ -103,17 +112,25 @@ export function ArtistArtworkReport(props: {
                               <a
                                 class="metadata-link"
                                 href={`#/artist/${encodeURIComponent(row.reference)}`}
-                                aria-describedby={missing}
+                                aria-describedby={props.kind === "all" ? missing : undefined}
                               >
                                 {row.name}
                               </a>
-                              <small class="muted" id={missing}>
-                                {artworkFamilies
-                                  .filter(([key]) => row.missing.includes(key))
-                                  .map(([, , label]) => t(label))
-                                  .join(" · ")}
-                              </small>
-                              {props.logoAction?.(row)}
+                              <Show
+                                when={props.kind === "all"}
+                                fallback={
+                                  props.kind !== "labels" && props.kind !== "all"
+                                    ? props.artworkAction?.(row, props.kind)
+                                    : undefined
+                                }
+                              >
+                                <small class="muted" id={missing}>
+                                  {artworkFamilies
+                                    .filter(([key]) => row.missing.includes(key))
+                                    .map(([, , label]) => t(label))
+                                    .join(" · ")}
+                                </small>
+                              </Show>
                             </li>
                           );
                         }}

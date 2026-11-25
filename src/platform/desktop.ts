@@ -43,7 +43,7 @@ export async function getRuntimeInfo(): Promise<RuntimeInfo> {
       name: "Phémios",
       version: appVersion,
       native: false,
-      ...(webEnabled() ? { capabilities: ["web_session_read"] } : {}),
+      ...(webEnabled() ? { capabilities: ["web_session_read", "artist_pdf_download_v1"] } : {}),
     };
   }
   const info = await invoke<RuntimeInfo>("runtime_info");
@@ -555,7 +555,8 @@ export const searchRadio = (
 /** UUID-bound public logo bytes, validated as a passive image by the presentation host. */
 export const radioImage = (uuid: string) => nativeCall<ArrayBuffer>("radio_image", { uuid });
 export const radioStatistics = () => nativeCall<unknown>("radio_statistics");
-export const resolveRadio = (uuid: string) => nativeCall<unknown>("radio_resolve", { uuid });
+export const resolveRadio = (uuid: string, fresh = false) =>
+  nativeCall<unknown>("radio_resolve", { uuid, fresh });
 // Radio command support is fixed by this native process, even as the selected station changes.
 let radioCapabilities: Promise<readonly string[]> | undefined;
 function readRadioCapabilities() {
@@ -574,12 +575,15 @@ export async function radioStoreListing(
   country: string,
 ) {
   if (!isNative() || !(await readRadioCapabilities()).includes("radio_store_listing")) return null;
-  return nativeCall<{ artwork: string; url: string } | null>("radio_store_listing", {
-    artist,
-    title,
-    album,
-    country,
-  });
+  return nativeCall<{ artwork: string; url: string; kind?: "artist" } | null>(
+    "radio_store_listing",
+    {
+      artist,
+      title,
+      album,
+      country,
+    },
+  );
 }
 export async function radioHeadlinesAvailable() {
   return isNative() && (await readRadioCapabilities()).includes("radio_headlines");
@@ -815,7 +819,7 @@ export function readPodcastState(
 }
 /** Apply only a captured-session private podcast mutation. */
 export function updatePodcastState(
-  action: "save" | "remove" | "mark" | "cover" | "position",
+  action: "save" | "remove" | "mark" | "unmark" | "cover" | "position",
   payload: unknown,
   source: SourceId,
   account: import("../library/server").AccountSession,
@@ -1134,3 +1138,73 @@ export const cancelLibraryDocument = (
   owner: import("../library/server").AccountSession,
   ticket: number,
 ) => nativeCall<void>("library_document_cancel", { source, session: owner.nativeSession, ticket });
+
+/** Save a generated private report only for its captured native/Web account; no arbitrary path is accepted. */
+export async function downloadArtistPdf(
+  reference: string,
+  bytes: Uint8Array,
+  owner: import("../library/server").AccountSession,
+) {
+  if (
+    bytes.byteLength > 32 * 1024 * 1024 ||
+    new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-"
+  )
+    throw Error(t("Fiche PDF invalide ou trop volumineuse."));
+  if (!(await getRuntimeInfo()).capabilities?.includes("artist_pdf_download_v1"))
+    throw Error(t("Mettez à jour Phémios pour télécharger la fiche PDF de l’artiste."));
+  if (!owner.nativeSession) throw Error(t("Session remplacée ou déconnectée. Reconnectez-vous."));
+  return nativeCall<string>("artist_pdf_download", {
+    reference,
+    expectedSession: owner.nativeSession,
+    bytes: Array.from(bytes),
+  });
+}
+
+/** Retire only the exact script-related TV document created by this owner. */
+export const closeTelevisionView = (viewId: string) =>
+  nativeCall<void>("presentation_view_close", { viewId });
+
+/** Native Mac window sharing; the caller owns cancellation and never supplies file paths. */
+export const presentationApi: import("../presentation/controller").PresentationApi = {
+  devices: () => nativeCall("presentation_devices"),
+  inspect: (device) => nativeCall("presentation_inspect", { device }),
+  start: async (airplay, device, reply, content, viewId) => {
+    if (content) {
+      const capabilities = (await getRuntimeInfo()).capabilities ?? [];
+      const required =
+        content === "video" ? "macos_presentation_independent_v1" : "macos_presentation_modes_v1";
+      if (!capabilities.includes(required))
+        throw Error(
+          t(
+            capabilities.includes("macos_presentation_modes_v1")
+              ? "L’affichage TV indépendant nécessite macOS 14.2 ou ultérieur."
+              : "Mettez à jour Phémios pour choisir le contenu AirPlay.",
+          ),
+        );
+    }
+    return nativeCall("presentation_start", {
+      airplay,
+      device: device ?? null,
+      result: new Channel(reply),
+      capture: {
+        audioOnly: content === "audio",
+        playbackOnly: content === "video",
+        viewId: viewId ?? null,
+      },
+    });
+  },
+  connect: (id, device, pin, replace = false, anchor) =>
+    nativeCall("presentation_connect", {
+      id,
+      device: device ?? null,
+      pin: pin ?? null,
+      replace,
+      anchor: anchor ?? null,
+    }),
+  status: (id) => nativeCall("presentation_status", { id }),
+  stop: (id) => nativeCall("presentation_stop", { id }),
+};
+
+/** Bootstrap an isolated public-video page with a real desktop HTTP Referer. */
+export const openMtvPlayer = () => nativeCall<string>("mtv_player_open");
+export const closeMtvPlayer = (url: string) => nativeCall<void>("mtv_player_close", { url });

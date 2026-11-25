@@ -1,10 +1,9 @@
 import { MediaSeekTimeline } from "./MediaSeekTimeline";
 import { PlayButton } from "../../packages/ui";
-import { Show } from "solid-js";
+import { Show, type JSX } from "solid-js";
 import { t } from "../i18n";
 import type { createAlbumVideoPlayback, VideoSelection } from "../library/album-video-playback";
 import type { createMixedQueue } from "../library/mixed-queue";
-import { CatalogueArtwork } from "./CatalogueArtwork";
 import { PlayingBarsView } from "./PlayingBarsView";
 import { Icon } from "./Icon";
 import { PlayerAudioSettings } from "./PlayerAudioSettings";
@@ -12,10 +11,29 @@ import { PlayerTransport } from "./PlayerTransport";
 import { PlaybackViewLink } from "./PlaybackViewLink";
 
 export function VideoPlayerBar(props: {
-  player: ReturnType<typeof createAlbumVideoPlayback>;
+  player: Pick<
+    ReturnType<typeof createAlbumVideoPlayback>,
+    | "transportPlaying"
+    | "source"
+    | "status"
+    | "canStep"
+    | "step"
+    | "title"
+    | "level"
+    | "toggle"
+    | "stop"
+    | "position"
+    | "duration"
+    | "seek"
+    | "volume"
+    | "mute"
+    | "changeVolume"
+  >;
   selection: VideoSelection;
   artist: string | undefined;
   playbackView: boolean;
+  receivers?: JSX.Element;
+  artwork: JSX.Element;
   queue?: Pick<ReturnType<typeof createMixedQueue>, "action" | "canStep">;
 }) {
   const player = props.player;
@@ -37,7 +55,7 @@ export function VideoPlayerBar(props: {
           href={`#/album/${encodeURIComponent(album().reference)}`}
           aria-label={album().title}
         >
-          <CatalogueArtwork reference={album().reference} fallbackIcon="video" />
+          {props.artwork}
         </a>
         <span>
           <span class="playing-title-line">
@@ -121,7 +139,7 @@ export function VideoPlayerBar(props: {
       />
       <div class="player-options">
         <PlaybackViewLink available current={props.playbackView} playing={playing()} />
-        <PlayerAudioSettings disabled />
+        <PlayerAudioSettings disabled={!props.receivers}>{props.receivers}</PlayerAudioSettings>
         <button
           type="button"
           class="speaker-button"

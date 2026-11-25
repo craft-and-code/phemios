@@ -130,3 +130,14 @@ export const StopOnHover: Story = {
     await expect(button).not.toHaveClass("download-complete");
   },
 };
+
+export const StatisticsCsv: Story = {
+  args: { icon: "file-download", label: "Télécharger toutes les statistiques en CSV" },
+  play: ({ canvasElement }) => {
+    const button = within(canvasElement).getByRole("button", {
+      name: "Télécharger toutes les statistiques en CSV",
+    });
+    expect(button.querySelector("svg.lucide-file-down")).not.toBeNull();
+    canvasElement.dataset.csvIconChecked = "passed";
+  },
+};

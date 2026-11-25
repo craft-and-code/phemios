@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
 import { ArtistActivityView } from "../../../src/components/ArtistActivityView";
 import { ArtistFactsCard } from "../../../src/components/ArtistFactsCard";
 import { t } from "../../../src/i18n";
@@ -97,4 +97,24 @@ export const PersonCard: Story = {
 export const PersonCardNarrow: Story = {
   ...PersonCard,
   decorators: Narrow.decorators ?? [],
+};
+
+export const Website: Story = {
+  ...PersonCard,
+  args: { activity: { ...meta.args.activity, homepage: "https://horizons.example" } },
+  play: async ({ canvasElement }) => {
+    const link = within(canvasElement).getByRole("link", { name: "horizons.example" });
+    link.addEventListener("click", (event) => event.preventDefault());
+    const before = link.getBoundingClientRect();
+    const resting = getComputedStyle(link).color;
+    const text = getComputedStyle(link.parentElement!).color;
+    expect(resting).not.toBe(text);
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(link).toHaveFocus();
+    expect(link.matches(":focus-visible")).toBe(true);
+    await waitFor(() => expect(getComputedStyle(link).color).toBe(text));
+    expect(link.getBoundingClientRect().width).toBe(before.width);
+    canvasElement.dataset.artistWebsiteChecked = "passed";
+  },
 };

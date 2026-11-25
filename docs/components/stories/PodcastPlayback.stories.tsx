@@ -33,13 +33,18 @@ const feed = {
 
 export const Listening: StoryObj<typeof meta> = {
   render: () => {
-    const [current, open] = createSignal(false);
+    const [current, open] = createSignal(false),
+      [amplitude, setAmplitude] = createSignal(0.1);
     const controller = createPodcastPlayback(
       async () => {},
       () => {
         let playing: Parameters<PodcastMedia["callbacks"]>[0] = () => {};
         let clock: Parameters<PodcastMedia["callbacks"]>[1] = () => {};
         return {
+          sample: (target) => {
+            target.fill(amplitude());
+            return true;
+          },
           source: () => {},
           play: async () => {
             playing("playing");
@@ -74,6 +79,7 @@ export const Listening: StoryObj<typeof meta> = {
             <PlaybackPodcast podcast={feed} episode={episode} />
           </div>
         </div>
+        <button onClick={() => setAmplitude(0.9)}>Increase podcast signal</button>
         <PodcastPlayerBarView player={controller} playbackView={current()} />
         <HistoryNowPlaying
           item={{ title: episode.title }}
@@ -111,6 +117,26 @@ export const Listening: StoryObj<typeof meta> = {
       const img = footer.querySelector<HTMLImageElement>(".idle-cover img");
       expect(img?.naturalWidth).toBe(120);
     });
+    const bars = () => Array.from(footer.querySelectorAll<HTMLElement>(".playing-bars > span"));
+    await waitFor(() => expect(bars()).toHaveLength(4));
+    await waitFor(() =>
+      expect(Math.max(...bars().map((bar) => bar.getBoundingClientRect().height))).toBeGreaterThan(
+        3,
+      ),
+    );
+    const height = Math.max(...bars().map((bar) => bar.getBoundingClientRect().height));
+    await userEvent.click(canvas.getByRole("button", { name: "Increase podcast signal" }));
+    await waitFor(() =>
+      expect(Math.max(...bars().map((bar) => bar.getBoundingClientRect().height))).toBeGreaterThan(
+        height + 2,
+      ),
+    );
+    const indicator = footer.querySelector(".playing-bars")!.getBoundingClientRect(),
+      title = footer.querySelector(".playing-title-placeholder")!.getBoundingClientRect();
+    expect(indicator.right).toBeLessThanOrEqual(title.left);
+    expect(Math.abs(indicator.y + indicator.height / 2 - title.y - title.height / 2)).toBeLessThan(
+      1,
+    );
     const output = station.getByRole("button", { name: "Réglages audio" });
     const open = station.getByRole("link", { name: "Ouvrir la vue Lecture" });
     const seek = station.getByRole("slider", { name: "Position de lecture" });
@@ -120,6 +146,9 @@ export const Listening: StoryObj<typeof meta> = {
     expect(current.getByText("Écoute en cours")).toBeVisible();
     expect(current.getByText(feed.title)).toBeVisible();
     await userEvent.click(station.getByRole("button", { name: "Mettre en pause" }));
+    await waitFor(() =>
+      expect(bars().map((bar) => bar.getBoundingClientRect().height)).toEqual([2, 2, 2, 2]),
+    );
     await userEvent.click(current.getByRole("button", { name: episode.title }));
     await waitFor(() =>
       expect(station.getByRole("button", { name: "Mettre en pause" })).toBeVisible(),

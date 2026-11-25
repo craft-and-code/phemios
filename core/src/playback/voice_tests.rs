@@ -16,8 +16,8 @@ fn native_source_is_processed_locally_and_acknowledges_only_heard_source_frames(
         assert_eq!(start["normalize"], "track");
         assert_eq!(start["bass"], 0);
         assert_eq!(start["treble"], 0);
-        ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:fixture","sample_rate":44100,"channels":2,"epoch":0,"position_ms":0,"duration_ms":10}).to_string().into())).unwrap();
-        let samples: Vec<_> = (0..882).flat_map(|_| 0.125_f32.to_le_bytes()).collect();
+        ws.send(Message::Text(json!({"type":"format","encoding":"f64le","track":"track:fixture","sample_rate":44100,"channels":2,"epoch":0,"position_ms":0,"duration_ms":10}).to_string().into())).unwrap();
+        let samples: Vec<_> = (0..882).flat_map(|_| 0.125_f64.to_le_bytes()).collect();
         ws.send(Message::Binary(samples.into())).unwrap();
         ws.send(Message::Text(
             json!({"type":"eof","epoch":0,"frames":441})
@@ -70,7 +70,7 @@ fn native_source_is_processed_locally_and_acknowledges_only_heard_source_frames(
     assert_eq!(voice.received, 441);
     assert_eq!(voice.converted, 480);
     assert_eq!(voice.frames.len(), 480);
-    assert!((voice.frames[240][0] - 0.125 * 10_f32.powf(-6. / 20.)).abs() < 0.00001);
+    assert!((voice.frames[240][0] - 0.125 * 10_f64.powf(-6. / 20.)).abs() < 0.00001);
     assert_eq!(
         voice.native_played(10000),
         0,

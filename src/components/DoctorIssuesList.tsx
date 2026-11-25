@@ -50,17 +50,11 @@ export function DoctorIssuesList(props: { issues: readonly DoctorIssue[] }) {
               )}
             </h2>
             <p>{doctorIssueAdvice(issue)}</p>
-            <Show when={doctorIssueAdvice(issue) !== issue.detail && issue.detail}>
-              <details class="catalogue-relation doctor-technical-detail">
-                <summary>{t("Détail technique fourni par Aède")}</summary>
-                <p lang="en">{issue.detail}</p>
-              </details>
-            </Show>
             <Show when={issue.file_count}>
-              <details>
-                <summary>
+              <div class="doctor-affected-files">
+                <p class="muted">
                   {numberLabel(issue.file_count)} {t("fichier(s) concerné(s)")}
-                </summary>
+                </p>
                 <ul>
                   <For each={issue.files}>
                     {(file) => (
@@ -73,6 +67,12 @@ export function DoctorIssuesList(props: { issues: readonly DoctorIssue[] }) {
                 <Show when={issue.files_truncated}>
                   <small>{t("Aède limite cet aperçu aux 20 premiers chemins.")}</small>
                 </Show>
+              </div>
+            </Show>
+            <Show when={doctorIssueAdvice(issue) !== issue.detail && issue.detail}>
+              <details class="catalogue-relation doctor-technical-detail">
+                <summary>{t("Détail technique fourni par Aède")}</summary>
+                <p lang="en">{issue.detail}</p>
               </details>
             </Show>
           </li>

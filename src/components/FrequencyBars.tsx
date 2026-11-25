@@ -10,6 +10,7 @@ export function FrequencyBars(props: {
   position: number;
   reference: string;
   playing: boolean;
+  background?: boolean | undefined;
 }) {
   const meter = createTerminalBands();
   const rows = createMemo(() =>
@@ -25,6 +26,7 @@ export function FrequencyBars(props: {
     >
       <Show when={props.style !== "terminal"}>
         <FrequencyPeaks
+          background={props.background}
           frequencies={props.frequencies}
           rate={props.rate}
           levels={props.levels}

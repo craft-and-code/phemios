@@ -195,7 +195,8 @@ export function createNavigation(
       top: Number.isFinite(top) ? Math.max(0, Math.min(2 ** 24, top)) : 0,
       ...(catalogueKey === undefined ? {} : { catalogueKey }),
     };
-    if (parseRoute(current.hash).kind === "section") {
+    const kind = parseRoute(current.hash).kind;
+    if (kind === "section" || kind === "artist") {
       positions.delete(current.hash);
       positions.set(current.hash, { top: current.top, ...(catalogueKey && { catalogueKey }) });
       if (positions.size > 128) positions.delete(positions.keys().next().value!);

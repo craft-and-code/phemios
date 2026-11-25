@@ -54,12 +54,17 @@ export const Occurrences: Story = {
       });
     expect(buttons[0]!.getBoundingClientRect().width).toBe(24);
     expect(getComputedStyle(buttons[0]!).borderWidth).toBe("0px");
+    expect(getComputedStyle(buttons[0]!).color).toBe("rgb(255, 51, 51)");
+    buttons[0]!.focus();
+    expect(getComputedStyle(buttons[0]!).borderWidth).toBe("0px");
+    expect(getComputedStyle(buttons[0]!).color).toBe("rgb(255, 51, 51)");
     await userEvent.click(buttons[0]!);
     expect(
       canvas.getAllByRole("button", { name: "Retirer First Track de la liste de lecture" }),
     ).toHaveLength(1);
     expect(canvas.getByLabelText("Remaining")).toHaveTextContent("1");
     expect(canvas.getByLabelText("Starts")).toHaveTextContent("0");
+    canvasElement.dataset.queueRemoveChecked = "passed";
   },
 };
 export const Disabled: Story = { args: { disabled: true } };

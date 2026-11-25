@@ -13,7 +13,7 @@ class PhemiosProcessor extends AudioWorkletProcessor {
     const wasm = initSync({ module: options.processorOptions.module });
     this.memory = wasm.memory;
     if (!initialize(sampleRate)) throw new Error("Unsupported Web Audio sample rate");
-    this.samples = new Float32Array(this.memory.buffer, buffer_ptr(), buffer_len());
+    this.samples = new Float64Array(this.memory.buffer, buffer_ptr(), buffer_len());
     set_volume(options.processorOptions.volume);
     this.failed = false;
     this.port.onmessage = (event) => {

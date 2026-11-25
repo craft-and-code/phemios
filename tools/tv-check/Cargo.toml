@@ -1,0 +1,8 @@
+[package]
+name = "phemios-tv-check"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[target.'cfg(target_os = "macos")'.dependencies]
+phemios-core = { path = "../../core" }

@@ -51,14 +51,14 @@ const identity = (v: unknown, kind: string, owner: string) =>
   !v.includes("\0") &&
   referenceSource(v) === referenceSource(owner);
 
-function page<T>(value: unknown, parse: (row: unknown) => T): Page<T> {
+function page<T>(value: unknown, parse: (row: unknown) => T, limit = 100): Page<T> {
   const p = record(value);
   if (
     !Array.isArray(p.items) ||
-    p.items.length > 100 ||
+    p.items.length > limit ||
     !Number.isSafeInteger(p.total) ||
     Number(p.total) < p.items.length ||
-    p.items.length !== Math.min(Number(p.total), 100)
+    p.items.length !== Math.min(Number(p.total), limit)
   )
     throw invalid();
   return { items: p.items.map(parse), total: Number(p.total) };
@@ -68,20 +68,25 @@ function links(
   kind: "track" | "release",
   owner: string,
   field?: "roles" | "qualifiers",
+  limit = 100,
 ) {
-  const result = page<MusicLink>(value, (value) => {
-    const row = record(value);
-    if (
-      !identity(row.reference, kind, owner) ||
-      !text(row.title) ||
-      (kind === "track" &&
-        (!nullableText(row.album_title) ||
-          (row.release !== null && !identity(row.release, "release", owner)))) ||
-      (field !== undefined && !strings(row[field]))
-    )
-      throw invalid();
-    return row as unknown as MusicLink;
-  });
+  const result = page<MusicLink>(
+    value,
+    (value) => {
+      const row = record(value);
+      if (
+        !identity(row.reference, kind, owner) ||
+        !text(row.title) ||
+        (kind === "track" &&
+          (!nullableText(row.album_title) ||
+            (row.release !== null && !identity(row.release, "release", owner)))) ||
+        (field !== undefined && !strings(row[field]))
+      )
+        throw invalid();
+      return row as unknown as MusicLink;
+    },
+    limit,
+  );
   if (new Set(result.items.map((row) => row.reference)).size !== result.items.length)
     throw invalid();
   return result;
@@ -103,39 +108,57 @@ export function parseTrackVersions(value: unknown, owner: string): TrackVersions
 }
 
 /** Legacy servers may omit the projections; never accept another artist's data. */
-export function parseArtistRelations(value: unknown, owner: string): ArtistRelations {
+export function parseArtistRelations(
+  value: unknown,
+  owner: string,
+  complete = false,
+): ArtistRelations {
   const r = record(value);
   if (r.reference !== owner) throw invalid();
+  const limit = complete ? 4096 : 100;
   const result: ArtistRelations = {};
   if (r.sort_name !== undefined || r.aliases !== undefined) result.display = parseArtistDisplay(r);
   if (r.artist_display_editable === true) result.displayEditable = true;
   if (r.portrait !== undefined) result.portrait = parseContributorPortrait(r.portrait);
   if (r.memberships !== undefined)
-    result.memberships = page<Membership>(r.memberships, (value) => {
-      const row = record(value);
-      const contributor = row.contributor == null ? null : record(row.contributor);
-      if (
-        (row.reference !== null && !identity(row.reference, "artist", owner)) ||
-        (contributor !== null && !identity(contributor.reference, "artist", owner)) ||
-        !text(row.name) ||
-        !text(row.artist_mbid) ||
-        !text(row.role) ||
-        !text(row.source) ||
-        (row.side !== "member" && row.side !== "group") ||
-        !strings(row.attributes) ||
-        ![row.began, row.ended, row.credited_as].every(nullableText) ||
-        (row.over !== null && typeof row.over !== "boolean")
-      )
-        throw invalid();
-      return row as unknown as Membership;
-    });
+    result.memberships = page<Membership>(
+      r.memberships,
+      (value) => {
+        const row = record(value);
+        const contributor = row.contributor == null ? null : record(row.contributor);
+        if (
+          (row.reference !== null && !identity(row.reference, "artist", owner)) ||
+          (contributor !== null && !identity(contributor.reference, "artist", owner)) ||
+          !text(row.name) ||
+          !text(row.artist_mbid) ||
+          !text(row.role) ||
+          !text(row.source) ||
+          (row.side !== "member" && row.side !== "group") ||
+          !strings(row.attributes) ||
+          ![row.began, row.ended, row.credited_as].every(nullableText) ||
+          (row.over !== null && typeof row.over !== "boolean")
+        )
+          throw invalid();
+        return row as unknown as Membership;
+      },
+      limit,
+    );
   if (r.credit_contributions !== undefined) {
     const c = record(r.credit_contributions);
     result.credit_contributions = {
-      tracks: links(c.tracks, "track", owner, "roles"),
-      editions: links(c.editions, "release", owner, "roles"),
+      tracks: links(c.tracks, "track", owner, "roles", limit),
+      editions: links(c.editions, "release", owner, "roles", limit),
     };
   }
+  if (
+    complete &&
+    [
+      result.memberships,
+      result.credit_contributions?.tracks,
+      result.credit_contributions?.editions,
+    ].some((page) => page && page.items.length !== page.total)
+  )
+    throw invalid();
   return result;
 }
 import { parseArtistDisplay, type ArtistDisplay } from "./catalogue-evidence";

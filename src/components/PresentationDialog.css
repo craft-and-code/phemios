@@ -1,0 +1,119 @@
+.presentation-devices {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--control-gap);
+}
+.presentation-devices button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+  text-align: start;
+  min-height: 44px;
+}
+.presentation-devices button > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.presentation-devices button:is(:hover, :focus-visible, [aria-pressed="true"]):not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.presentation-pin {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.presentation-control {
+  display: inline-flex;
+  position: relative;
+}
+
+.presentation-diagnostic {
+  display: flex;
+  align-items: start;
+  gap: var(--control-gap);
+  min-inline-size: 0;
+}
+.presentation-error-text {
+  flex: 1;
+  min-inline-size: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.presentation-content {
+  display: grid;
+  gap: var(--control-gap);
+  padding: var(--space-3, 12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  min-inline-size: 0;
+}
+.presentation-content label {
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+  min-block-size: 44px;
+}
+.presentation-content input {
+  flex: none;
+  accent-color: var(--accent);
+}
+
+/* The native crop uses this same centred 16:9 rectangle, excluding window chrome. */
+.playback-page.is-television {
+  --playback-spectrum-inset: 3%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.playback-page.is-television > .playback-main {
+  flex: none;
+  inline-size: min(100vw, calc(100vh * 16 / 9));
+  block-size: min(100vh, calc(100vw * 9 / 16));
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+.playback-page.is-television > .playback-queue {
+  display: none;
+}
+
+.playback-page.is-television {
+  pointer-events: none;
+}
+.playback-tv-video {
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  object-fit: contain;
+}
+.playback-page.is-television .scene-controls {
+  display: none;
+}
+
+/* The TV has no side controls: give its cover the same inset on both axes. */
+.playback-page.is-television .playback-stage > .playback-cover-host {
+  padding: 48px;
+}
+.playback-page.is-television .playback-cover-details {
+  max-width: none;
+}
+.playback-page.is-television .playback-cover-perspective {
+  margin-inline: 0;
+  justify-self: start;
+}
+
+.playback-page.is-television .playback-stage > .playback-view-header {
+  padding-inline: var(--playback-spectrum-inset);
+}
+
+/* The covered TV WebView can suspend CSS transitions despite live spectrum samples. */
+.playback-page.is-television .frequency-bar {
+  transition: none;
+}

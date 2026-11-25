@@ -12,7 +12,7 @@
 
 Each coherent part gets its own verified commit. These phases are implementation boundaries, not claims that server or physical acceptance already passed.
 
-Phases 1–3 are complete. Phase 4 has authenticated paging, native projections and persistent artwork; events, cache quotas, virtualization and scrolling benchmarks remain pending. Phase 5 has connected visual artist/album annotations, detailed statistics and diagnosis reads, favourites, collection rules, history and album M3U save/download; evaluated/manual collections and richer credit pages remain pending. Phase 6 has the geographic globe and bounded local collaboration graph; dated membership provenance remains pending. Phase 7 has explicit analysis/spectrum jobs and direct results; native PCM transport/output/volume are connected; repeat/shuffle/lyrics/effects remain unavailable. Phases 8–9 remain acceptance work. Read current-state and native-integration before inferring broader support.
+Phases 1–3 are implemented. Phases 4–7 now include account-scoped synchronization and caches, evaluated/manual collections, credit pages, provenance, native PCM playback, repeat/shuffle, synchronized lyrics and effects. Phase 8 includes native transfer workflows and their explicit planning/verification contracts. Release acceptance remains scoped by platform and hardware. See [current state](../coding/current-state.md), [native integration](native-integration.md) and [UI acceptance](../coding/ui-acceptance.md) for verified behavior and remaining checks. The numbered phases above describe the development sequence.
 
 ## Dedicated playback work
 

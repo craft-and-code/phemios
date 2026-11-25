@@ -1,11 +1,21 @@
 import { drawFloatingDepth } from "../visualizer/floating-depth";
 import { floatingObjects, animationRuns } from "../visualizer/floating";
-import { createEffect, onCleanup, onMount } from "solid-js";
+import { createEffect, createMemo, onCleanup, onMount } from "solid-js";
 import { t } from "../i18n";
 import { orbit, orbitDrag, orbitField } from "../visualizer/orbit";
 import { createParticleField, type Scene } from "../visualizer/particles";
 /** Perspective-projected 3D particles follow native consumed-sample RMS envelopes; pause holds the last pose. */
-export function AudioScene(props: { scene: Scene; playing: boolean; levels: readonly number[] }) {
+export function AudioScene(props: {
+  scene: Scene;
+  playing: boolean;
+  levels: readonly number[];
+  background?: boolean | undefined;
+  orientation?: readonly [number, number] | undefined;
+  onOrientation?: ((value: readonly [number, number]) => void) | undefined;
+}) {
+  const playing = createMemo(() => props.playing),
+    scene = createMemo(() => props.scene),
+    orientation = createMemo(() => props.orientation);
   let canvas: HTMLCanvasElement | undefined,
     frame = 0,
     clock = 0,
@@ -20,8 +30,20 @@ export function AudioScene(props: { scene: Scene; playing: boolean; levels: read
     drag: { id: number; x: number; y: number; yaw: number; pitch: number } | undefined;
   let field: ReturnType<typeof createParticleField> | undefined;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let timerFrame = false;
+  const hidden = () => !props.background && document.hidden;
+  const cancelFrame = () => {
+    if (timerFrame) window.clearTimeout(frame);
+    else cancelAnimationFrame(frame);
+  };
+  const nextFrame = () => {
+    timerFrame = props.background === true;
+    frame = timerFrame
+      ? window.setTimeout(() => tick(performance.now()), 33)
+      : requestAnimationFrame(tick);
+  };
   function draw() {
-    if (!canvas || document.hidden) return;
+    if (!canvas || hidden()) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const ratio = Math.min(2, window.devicePixelRatio);
@@ -36,16 +58,12 @@ export function AudioScene(props: { scene: Scene; playing: boolean; levels: read
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
     const scale = Math.min(width, height) * 0.32;
-    if (props.scene === "floating") drawFloatingDepth(ctx, width, height, clock, yaw, pitch, color);
+    if (scene() === "floating") drawFloatingDepth(ctx, width, height, clock, yaw, pitch, color);
     const energy = reduced.matches ? [0, 0, 0, 0] : bands;
     const points =
-      props.scene === "floating"
+      scene() === "floating"
         ? floatingObjects(clock, energy).map((p) => orbit(p, yaw, pitch))
-        : orbitField(
-            (field ??= createParticleField()).update(props.scene, clock, energy),
-            yaw,
-            pitch,
-          );
+        : orbitField((field ??= createParticleField()).update(scene(), clock, energy), yaw, pitch);
     points.sort((a, b) => b.z - a.z);
     for (const point of points) {
       const perspective = 3.4 / (3.4 + point.z),
@@ -53,7 +71,7 @@ export function AudioScene(props: { scene: Scene; playing: boolean; levels: read
         y = height / 2 + point.y * scale * perspective;
       ctx.globalAlpha = Math.max(0.12, Math.min(1, (1.9 - point.z) / 3 + 0.15 * point.energy));
       ctx.fillStyle = color;
-      if (props.scene === "floating") {
+      if (scene() === "floating") {
         const radius = (8 + point.energy * 14) * perspective;
         ctx.save();
         ctx.translate(x, y);
@@ -109,16 +127,30 @@ export function AudioScene(props: { scene: Scene; playing: boolean; levels: read
     }
     ctx.globalAlpha = 1;
   }
+  function rotate(next: readonly [number, number]) {
+    [yaw, pitch] = next;
+    if (props.onOrientation) props.onOrientation(next);
+    else draw();
+  }
+  createEffect(() => {
+    const value = orientation();
+    if (value) {
+      [yaw, pitch] = value;
+      draw();
+    }
+  });
   // Layout and theme can change independently of the audio clock; neither needs per-frame reads.
   function refreshSurface() {
-    if (!canvas || document.hidden) return;
+    if (!canvas || hidden()) return;
     width = canvas.clientWidth;
     height = canvas.clientHeight;
-    color = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    color = getComputedStyle(canvas.ownerDocument.documentElement)
+      .getPropertyValue("--accent")
+      .trim();
     draw();
   }
   function tick(timestamp: number) {
-    if (!animationRuns(props.scene !== "off", props.playing, document.hidden, reduced.matches)) {
+    if (!animationRuns(scene() !== "off", playing(), hidden(), reduced.matches)) {
       frame = 0;
       last = 0;
       draw();
@@ -131,22 +163,21 @@ export function AudioScene(props: { scene: Scene; playing: boolean; levels: read
       lastDraw = timestamp;
       draw();
     }
-    frame = requestAnimationFrame(tick);
+    nextFrame();
   }
   function schedule() {
-    cancelAnimationFrame(frame);
+    cancelFrame();
     frame = 0;
     last = 0;
     refreshSurface();
-    if (animationRuns(props.scene !== "off", props.playing, document.hidden, reduced.matches))
-      frame = requestAnimationFrame(tick);
+    if (animationRuns(scene() !== "off", playing(), hidden(), reduced.matches)) nextFrame();
   }
   createEffect(() => {
-    if (props.playing) bands = props.levels;
+    if (playing()) bands = props.levels;
   });
   createEffect(() => {
-    void props.playing;
-    void props.scene;
+    void playing();
+    void scene();
     schedule();
   });
   onMount(() => {
@@ -161,7 +192,7 @@ export function AudioScene(props: { scene: Scene; playing: boolean; levels: read
       document.removeEventListener("visibilitychange", schedule);
       reduced.removeEventListener("change", schedule);
       window.removeEventListener("phemios-preferences", refreshSurface);
-      cancelAnimationFrame(frame);
+      cancelFrame();
     });
   });
   return (
@@ -180,13 +211,7 @@ export function AudioScene(props: { scene: Scene; playing: boolean; levels: read
       }}
       onPointerMove={(event) => {
         if (drag?.id === event.pointerId) {
-          [yaw, pitch] = orbitDrag(
-            drag.yaw,
-            drag.pitch,
-            event.clientX - drag.x,
-            event.clientY - drag.y,
-          );
-          draw();
+          rotate(orbitDrag(drag.yaw, drag.pitch, event.clientX - drag.x, event.clientY - drag.y));
         }
       }}
       onPointerUp={() => {
@@ -200,17 +225,17 @@ export function AudioScene(props: { scene: Scene; playing: boolean; levels: read
           return;
         event.preventDefault();
         if (event.key === "Home") {
-          yaw = 0;
-          pitch = 0;
+          rotate([0, 0]);
         } else {
-          [yaw, pitch] = orbitDrag(
-            yaw,
-            pitch,
-            event.key === "ArrowLeft" ? -15 : event.key === "ArrowRight" ? 15 : 0,
-            event.key === "ArrowUp" ? -15 : event.key === "ArrowDown" ? 15 : 0,
+          rotate(
+            orbitDrag(
+              yaw,
+              pitch,
+              event.key === "ArrowLeft" ? -15 : event.key === "ArrowRight" ? 15 : 0,
+              event.key === "ArrowUp" ? -15 : event.key === "ArrowDown" ? 15 : 0,
+            ),
           );
         }
-        draw();
       }}
       role="img"
       aria-label={t("Animation 3D réactive au son. La pause fige l’animation.")}

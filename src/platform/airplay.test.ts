@@ -23,3 +23,12 @@ it("opens Mac settings only through the declared native capability", () => {
   expect(airPlayRoute(["macos_airplay_v1"], browser)).toBe("coreaudio");
   expect(airPlayRoute(undefined, browser)).toBeUndefined();
 });
+
+it("uses the native presentation picker before the legacy settings route", () => {
+  expect(
+    airPlayRoute(["macos_presentation_v1", "macos_airplay_v1"], {
+      platform: "MacIntel",
+      userAgent: "Macintosh",
+    }),
+  ).toBe("presentation");
+});

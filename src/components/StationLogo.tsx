@@ -11,7 +11,8 @@ export function StationLogo(props: {
   const [visible, setVisible] = createSignal(false),
     [url, setUrl] = createSignal<string>();
   onMount(() => {
-    const observer = new IntersectionObserver(
+    const Observer = root.ownerDocument.defaultView?.IntersectionObserver ?? IntersectionObserver;
+    const observer = new Observer(
       ([entry]) => {
         if (entry?.isIntersecting) {
           setVisible(true);

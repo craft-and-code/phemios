@@ -11,7 +11,7 @@ export function RecentAlbumsFilter(props: { active: boolean; onToggle: () => voi
       title={t("Ajoutés ces 30 derniers jours")}
       onClick={props.onToggle}
     >
-      <Icon name="sparkles" />
+      <Icon name="recent" />
     </button>
   );
 }

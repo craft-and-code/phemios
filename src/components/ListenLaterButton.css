@@ -1,9 +1,7 @@
-/* Inherit the exact cover Play geometry and hover/touch rules, mirroring its corner. */
+/* Inherit cover Play geometry and feedback in the lower-right corner. */
 .cover-listen-later.cover-play.icon-button {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  right: auto;
+  inset: auto 8px 8px auto;
   z-index: 4;
 }
 .cover-listen-later.listen-later-header.icon-button.selected {
@@ -22,6 +20,9 @@
   flex: 0 0 auto;
   opacity: 1;
 }
+.artist-presentation > .cover-listen-later.icon-button {
+  inset: 8px auto auto 8px;
+}
 .artist-presentation > .cover-listen-later {
   opacity: 0;
 }
@@ -33,7 +34,6 @@
   --cover-action-background: transparent;
   width: 40px;
   height: 40px;
-  border-color: var(--text);
 }
 @media (hover: none) {
   .artist-presentation > .cover-listen-later {

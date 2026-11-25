@@ -1,18 +1,29 @@
-import { Show } from "solid-js";
+import { Show, createSignal, createEffect, on } from "solid-js";
 import { t, countryName, locale } from "../i18n";
 import { artistDateLabels, artistTypeLabel, type ArtistActivity } from "../library/artist-activity";
 import { sourceLink } from "../library/server";
 import type { Country } from "../geography/projection";
 import { CountryGlobe } from "./CountryGlobe";
+import { DownloadButton } from "./DownloadButton";
+import { Feedback } from "./Feedback";
 import { ArtistActivityView } from "./ArtistActivityView";
 /** Attributed facts already retained by Aède, with the shared globe in fixed reading mode. */
 export function ArtistFactsCard(props: {
   activity?: ArtistActivity | undefined;
+  onExport?: (() => Promise<unknown>) | undefined;
+  exportIdentity?: unknown;
   country: string | null;
   countryCode?: string | undefined;
   loadCountries?: (() => Promise<readonly Country[]>) | undefined;
   onCountry?: ((country: string) => void) | undefined;
 }) {
+  const [exportError, setExportError] = createSignal("");
+  createEffect(
+    on(
+      () => props.exportIdentity,
+      () => setExportError(""),
+    ),
+  );
   const labels = () => artistDateLabels(props.activity?.kind);
   const country = () =>
     countryName(props.countryCode, props.country ?? props.countryCode ?? t("Origine inconnue"));
@@ -37,11 +48,28 @@ export function ArtistFactsCard(props: {
     <Show when={hasCountry() || hasFacts()}>
       <aside class="artist-facts-card" aria-label={t("Fiche de l’artiste")}>
         <header>
-          <h2>{t("Fiche de l’artiste")}</h2>
+          <div class="artist-facts-heading">
+            <h2>{t("Fiche de l’artiste")}</h2>
+            <Show when={props.onExport}>
+              <DownloadButton
+                label={t("Télécharger la fiche de l’artiste en PDF")}
+                identity={props.exportIdentity}
+                icon="file-download"
+                onClick={() => {
+                  setExportError("");
+                  return props.onExport?.();
+                }}
+                onError={(failure) =>
+                  setExportError(failure instanceof Error ? failure.message : String(failure))
+                }
+              />
+            </Show>
+          </div>
           <Show when={hasActivity()}>
             <ArtistActivityView activity={props.activity} />
           </Show>
         </header>
+        <Feedback error message={exportError()} onClose={() => setExportError("")} />
         <Show when={hasCountry()}>
           <div class="artist-facts-map">
             <CountryGlobe

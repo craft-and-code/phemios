@@ -202,3 +202,39 @@ export const ReplacedQuery: Story = {
     expect(button).not.toHaveAttribute("aria-busy");
   },
 };
+
+export const SharedPaint: Story = {
+  render: () => (
+    <div class="component-controls">
+      <RefreshButton busy={false} onRefresh={() => {}} />
+      <RefreshButton busy={false} disabled label="Unavailable refresh" onRefresh={() => {}} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      button = c.getByRole("button", { name: "Actualiser" });
+    const probe = document.createElement("span");
+    probe.style.color = "var(--border)";
+    button.append(probe);
+    expect(getComputedStyle(button).borderTopColor).toBe(getComputedStyle(probe).color);
+    probe.remove();
+    const box = button.getBoundingClientRect(),
+      background = getComputedStyle(button).backgroundColor;
+    await userEvent.tab();
+    button.focus();
+    const accent = document.createElement("span");
+    accent.style.color = "var(--accent)";
+    button.append(accent);
+    expect(getComputedStyle(button).borderTopColor).toBe(getComputedStyle(accent).color);
+    accent.remove();
+    expect(getComputedStyle(button).borderTopColor).toBe(getComputedStyle(button).color);
+    expect(getComputedStyle(button).backgroundColor).toBe(background);
+    await userEvent.click(button);
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button.getBoundingClientRect().width).toBe(box.width);
+    await userEvent.click(button);
+    expect(button).not.toHaveAttribute("aria-busy");
+    expect(c.getByRole("button", { name: "Unavailable refresh" })).toBeDisabled();
+    canvasElement.dataset.refreshPaintChecked = "passed";
+  },
+};

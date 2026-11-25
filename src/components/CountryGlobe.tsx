@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { readCountryBorders } from "../geography/borders";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { countryFocus } from "../geography/geometry";
@@ -266,9 +267,9 @@ export function CountryGlobe(props: {
       >
         <Icon name="minus" />
       </button>
-      <button
+      <IconButton
         class="icon-button"
-        aria-label={props.readonly ? t("Globe du pays d’origine") : t("Réinitialiser le globe")}
+        label={props.readonly ? t("Globe du pays d’origine") : t("Réinitialiser le globe")}
         onClick={() => {
           motion.stop();
           drag = undefined;
@@ -277,9 +278,8 @@ export function CountryGlobe(props: {
           setHover(undefined);
           if (props.onReset) focusCountry(props.onReset());
         }}
-      >
-        <Icon name="refresh" />
-      </button>
+        icon={<Icon name="refresh" />}
+      />
     </div>
   );
   return (

@@ -1,3 +1,4 @@
+import { radioQueueOccurrence } from "./playback-display";
 import { expect, it, vi } from "vitest";
 import { createRoot, createSignal } from "solid-js";
 import type { AccountSession } from "./server";
@@ -180,4 +181,16 @@ it("labels a restored stopped selection as ready to resume instead of asking for
   );
   expect(playbackStatusLabel(idlePlayback, true)).toBe("Prêt à lire");
   expect(playbackStatusLabel(idlePlayback, false)).toBe("Choisissez un album ou une piste.");
+});
+
+it("identifies the live radio occurrence in a prepared queue and preserves the exact active duplicate", () => {
+  const rows = [
+    { index: 0, radio: undefined },
+    { index: 2, radio: { uuid: "radio-one" } },
+    { index: 5, radio: { uuid: "radio-one" } },
+  ];
+  expect(radioQueueOccurrence(rows, "radio-one", undefined)).toBe(2);
+  expect(radioQueueOccurrence(rows, "radio-one", 5)).toBe(5);
+  expect(radioQueueOccurrence(rows, "radio-two", undefined)).toBeUndefined();
+  expect(radioQueueOccurrence(rows, "radio-one", 0)).toBeUndefined();
 });

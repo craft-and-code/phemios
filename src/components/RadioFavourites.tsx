@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { StationLogo } from "./StationLogo";
 import { Feedback } from "./Feedback";
 import { For, Show } from "solid-js";
@@ -55,27 +56,25 @@ export function RadioFavourites(props: {
                     </span>
                   </button>
                   <div class="radio-favourite-actions">
-                    <button
+                    <IconButton
                       type="button"
                       class="icon-button quiet radio-favourite"
                       aria-pressed="true"
-                      aria-label={t("Retirer {0} des radios favorites", station.name)}
+                      label={t("Retirer {0} des radios favorites", station.name)}
                       disabled={!props.writable}
                       onClick={() => void props.favourites.toggle(station)}
-                    >
-                      <Icon name="heart" />
-                    </button>
+                      icon={<Icon name="heart" />}
+                    />
                     <Show when={props.onInspect}>
-                      <button
+                      <IconButton
                         type="button"
                         class="icon-button quiet"
                         classList={{ "radio-favourite-stop": transport.stopping() }}
                         disabled={transport.disabled()}
-                        aria-label={action()}
+                        label={action()}
                         onClick={transport.activate}
-                      >
-                        <Icon name={transport.stopping() ? "stop" : "play"} />
-                      </button>
+                        icon={<Icon name={transport.stopping() ? "stop" : "play"} />}
+                      />
                     </Show>
                   </div>
                 </li>

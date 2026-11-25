@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { For, Show, type JSX } from "solid-js";
 import { LibraryPickerRow } from "./LibraryPickerRow";
 import { StationLogo } from "./StationLogo";
@@ -58,15 +59,13 @@ export function ManualCollectionView(props: {
             <h3>
               {t("Contenu enregistré")} · {props.total}
             </h3>
-            <button
-              type="button"
+            <IconButton
               class="icon-button quiet"
-              aria-label={t("Actualiser")}
+              label={t("Actualiser")}
               disabled={props.loading || props.busy}
               onClick={props.onRefresh}
-            >
-              <Icon name="refresh" />
-            </button>
+              icon={<Icon name="refresh" />}
+            />
           </div>
           <Feedback error persistent message={props.error} />
           <Show when={props.loading}>

@@ -1,4 +1,4 @@
-import type { AccountSession } from "./server";
+import { parseAlbum, type AccountSession } from "./server";
 import { t } from "../i18n";
 import { requestAede } from "../platform/desktop";
 import { parseLabelDetail } from "./labels";
@@ -21,6 +21,38 @@ export function albumLabelReferences(raw: unknown, reference: string): string[] 
   )
     throw new Error(t("Label Aède invalide."));
   return row.labels as string[];
+}
+/** Navigation detail uses album_artist and track references, unlike a presentation album row. */
+export function albumFromDetail(raw: unknown, reference: string) {
+  const row = raw as Record<string, unknown> | null;
+  const tracks = row?.tracks;
+  if (
+    row?.kind !== "release" ||
+    row.reference !== reference ||
+    !Array.isArray(tracks) ||
+    tracks.length > 4096 ||
+    tracks.some(
+      (track) =>
+        typeof track !== "string" ||
+        !track.startsWith("track:") ||
+        referenceSource(track) !== referenceSource(reference),
+    ) ||
+    new Set(tracks).size !== tracks.length ||
+    (row.album_artist !== null &&
+      (typeof row.album_artist !== "string" ||
+        !row.album_artist.startsWith("artist:") ||
+        referenceSource(row.album_artist) !== referenceSource(reference)))
+  )
+    throw Error(t("Album Aède invalide."));
+  return parseAlbum({
+    reference: row.reference,
+    title: row.title,
+    year: row.year,
+    artist: row.album_artist,
+    tags: [],
+    track_count: tracks.length,
+    cover: typeof row.cover_path === "string",
+  });
 }
 type AlbumAdmission = { owner: AccountSession; current: () => boolean };
 

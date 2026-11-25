@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { ActivityGlyph } from "./ActivityGlyph";
 import { createEffect, createSignal, on, Show } from "solid-js";
 import { t } from "../i18n";
@@ -51,13 +52,22 @@ export function DownloadButton(props: {
   }
   return (
     <>
-      <button
-        type="button"
+      <IconButton
+        icon={
+          <Show
+            when={busy()}
+            fallback={
+              <Icon name={state.phase() === "complete" ? "check" : (props.icon ?? "download")} />
+            }
+          >
+            <ActivityGlyph cancellable={!!props.onCancel} />
+          </Show>
+        }
         class={`icon-button quiet ${props.class ?? ""}`}
         classList={{ "download-complete": state.phase() === "complete" }}
         disabled={props.disabled || (busy() && !props.onCancel)}
         aria-busy={busy()}
-        aria-label={busy() && props.onCancel ? (props.cancelLabel ?? t("Arrêter")) : props.label}
+        label={busy() && props.onCancel ? (props.cancelLabel ?? t("Arrêter")) : props.label}
         title={
           busy() && props.onCancel
             ? (props.cancelLabel ?? t("Arrêter"))
@@ -69,16 +79,7 @@ export function DownloadButton(props: {
           if (busy()) props.onCancel?.();
           else void act();
         }}
-      >
-        <Show
-          when={busy()}
-          fallback={
-            <Icon name={state.phase() === "complete" ? "check" : (props.icon ?? "download")} />
-          }
-        >
-          <ActivityGlyph cancellable={!!props.onCancel} />
-        </Show>
-      </button>
+      />
       <Feedback error message={error()} onClose={() => setError("")} />
     </>
   );

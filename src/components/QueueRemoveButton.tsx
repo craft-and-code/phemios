@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
 /** Remove one queue occurrence without activating the containing playable row. */
@@ -8,19 +9,18 @@ export function QueueRemoveButton(props: {
   onRemove: () => void;
 }) {
   return (
-    <button
+    <IconButton
       type="button"
       class="icon-button quiet icon-close queue-remove"
       disabled={props.disabled}
-      aria-label={t("Retirer {0} de la liste de lecture", props.title)}
+      label={t("Retirer {0} de la liste de lecture", props.title)}
       title={props.reason ?? t("Retirer {0} de la liste de lecture", props.title)}
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
         props.onRemove();
       }}
-    >
-      <Icon name="close" />
-    </button>
+      icon={<Icon name="close" />}
+    />
   );
 }

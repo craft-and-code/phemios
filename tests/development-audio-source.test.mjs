@@ -1,19 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { prepareDevelopmentAudioSource } from "../scripts/development-audio-source.mjs";
 import { prepareEngine } from "../scripts/prepare-engine.mjs";
-import { repository, runCommand } from "../scripts/audio-source.mjs";
+import { pinnedManifest, repository, runCommand } from "../scripts/audio-source.mjs";
 const revision = "a".repeat(40);
 function fixture(work) {
-  const parent = mkdtempSync(join(tmpdir(), "phemios-development-source-")),
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), "phemios-development-source-"))),
     root = join(parent, "phemios"),
     source = join(parent, "aede");
   mkdirSync(root);
   mkdirSync(source);
-  for (const name of ["aede-audio", "aede-autoeq", "aede-cli"]) {
+  for (const name of ["aede-audio", "aede-dsp", "aede-autoeq", "aede-cli"]) {
     mkdirSync(join(source, "crates", name), { recursive: true });
     writeFileSync(join(source, "crates", name, "Cargo.toml"), "[package]\n");
   }
@@ -168,4 +168,68 @@ test("development cannot silently fall back to GitHub without a sibling checkout
       () => prepareDevelopmentAudioSource({ root, env: {}, run: () => assert.fail("no fallback") }),
       /sibling aede/,
     );
+  }));
+
+test("development unifies transitive Git audio with the local SDK and releases remove the override", () =>
+  fixture((root, source) => {
+    for (const name of ["aede-audio", "aede-dsp", "aede-autoeq", "aede-cli"]) {
+      const directory = join(source, "crates", name);
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(
+        join(directory, "Cargo.toml"),
+        `[package]\nname = "${name}"\nversion = "0.7.5"\nedition = "2024"\n[lib]\npath = "lib.rs"\n`,
+      );
+      writeFileSync(join(directory, "lib.rs"), "");
+    }
+    writeFileSync(
+      join(source, "Cargo.toml"),
+      '[workspace]\nmembers = ["crates/*"]\nresolver = "2"\n[workspace.package]\nversion = "0.7.5"\n',
+    );
+    runCommand("cargo", ["generate-lockfile", "--offline"], source, {
+      CARGO_HOME: join(root, "cargo-cache"),
+    });
+    const git = (...args) =>
+      runCommand(
+        "git",
+        ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", ...args],
+        source,
+      );
+    git("init", "--quiet");
+    git("add", ".");
+    git("-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "Fixture");
+    const commit = git("rev-parse", "HEAD");
+    mkdirSync(join(root, "analysis"));
+    writeFileSync(
+      join(root, "analysis/Cargo.toml"),
+      `[package]\nname = "analysis-fixture"\nversion = "0.1.0"\nedition = "2024"\n[lib]\npath = "lib.rs"\n[dependencies]\naede-audio = { git = "${repository}", rev = "${commit}" }\naede-dsp = { git = "${repository}", rev = "${commit}" }\n`,
+    );
+    writeFileSync(join(root, "analysis/lib.rs"), "");
+    mkdirSync(join(root, "native"));
+    writeFileSync(join(root, "native/lib.rs"), "");
+    writeFileSync(
+      join(root, "native/Cargo.toml"),
+      '[package]\nname = "native-fixture"\nversion = "0.1.0"\nedition = "2024"\n[lib]\npath = "lib.rs"\n[dependencies]\naede-audio = { workspace = true }\nanalysis-fixture = { path = "../analysis" }\n',
+    );
+    writeFileSync(
+      join(root, "Cargo.toml"),
+      `[workspace]\nmembers = ["analysis", "native"]\nresolver = "2"\n[workspace.dependencies]\naede-audio = { git = "${repository}", rev = "${commit}" }\n`,
+    );
+    writeFileSync(join(root, "Cargo.lock"), "");
+    const environment = { CARGO_HOME: join(root, "cargo-cache") };
+    const execute = (command, args, cwd, overrides) =>
+      runCommand(command, args, cwd, { ...overrides, ...environment });
+    prepareDevelopmentAudioSource({ root, env: {}, run: execute });
+    const metadata = JSON.parse(
+      execute("cargo", ["metadata", "--format-version=1", "--locked", "--offline"], root),
+    );
+    for (const name of ["aede-audio", "aede-dsp"]) {
+      const packages = metadata.packages.filter((p) => p.name === name);
+      assert.equal(packages.length, 1);
+      assert.equal(packages[0].source, null);
+      assert.equal(packages[0].manifest_path, join(source, "crates", name, "Cargo.toml"));
+    }
+    const development = readFileSync(join(root, "Cargo.toml"), "utf8");
+    const released = pinnedManifest(development, revision);
+    assert.ok(!released.includes("../aede"));
+    assert.ok(!released.includes("[patch."));
   }));

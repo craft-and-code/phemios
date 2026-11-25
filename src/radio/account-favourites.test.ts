@@ -2,6 +2,7 @@ import { createRoot, createSignal } from "solid-js";
 import { expect, it, vi } from "vitest";
 import {
   createAccountRadioFavourites,
+  radioListenLaterKey,
   radioFavouriteOwner,
   type RadioFavouriteOwner,
 } from "./account-favourites";
@@ -180,4 +181,43 @@ it("retires a favourite update on a new login to the same account and captures t
       dispose();
     }
   });
+});
+
+it("keeps radio listen-later separate from favourites and changes state only after a confirmed write", async () => {
+  let dispose!: () => void, later!: ReturnType<typeof createAccountRadioFavourites>;
+  let fail = false;
+  const values = { "phemios.radio-favourites": { version: 1, stations: [station] } };
+  const request = vi.fn(async (_owner, method, body) => {
+    if (method === "GET") return { values };
+    if (fail) throw Error("Offline");
+    return body;
+  });
+  createRoot((end) => {
+    dispose = end;
+    later = createAccountRadioFavourites(
+      () => radioFavouriteOwner("server", session),
+      request,
+      radioListenLaterKey,
+    );
+  });
+  try {
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(later.stations()).toEqual([]);
+    expect(await later.toggle(station)).toBe(true);
+    expect(later.stations()).toEqual([station]);
+    expect(request.mock.calls[1]?.[2]).toEqual({
+      values: { [radioListenLaterKey]: { version: 1, stations: [station] } },
+    });
+    fail = true;
+    expect(await later.remove(station.uuid)).toBe(false);
+    expect(later.has(station.uuid)).toBe(true);
+    expect(later.error()).toContain("Offline");
+    fail = false;
+    expect(await later.clear()).toBe(true);
+    expect(later.stations()).toEqual([]);
+    expect(values["phemios.radio-favourites"].stations).toEqual([station]);
+  } finally {
+    dispose();
+  }
 });

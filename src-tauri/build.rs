@@ -12,13 +12,25 @@ fn main() {
         }
         println!("cargo:rerun-if-changed=src/media_keys.m");
         println!("cargo:rerun-if-changed=src/airplay.m");
+        println!("cargo:rerun-if-changed=src/presentation.m");
+        println!("cargo:rerun-if-changed=src/presentation_audio.h");
+        println!("cargo:rerun-if-changed=src/presentation_processes.h");
         println!("cargo:rerun-if-changed=src/recognition.m");
         println!("cargo:rustc-link-arg=-Wl,-weak_framework,ShazamKit");
+        println!("cargo:rustc-link-arg=-Wl,-weak_framework,ScreenCaptureKit");
+        println!("cargo:rustc-link-arg=-Wl,-weak_framework,UniformTypeIdentifiers");
         for framework in [
             "ApplicationServices",
             "MediaPlayer",
             "CoreAudio",
             "AVFoundation",
+            "AVKit",
+            "CoreMedia",
+            "CoreVideo",
+            "CoreImage",
+            "CoreGraphics",
+            "WebKit",
+            "AudioToolbox",
             "AppKit",
         ] {
             println!("cargo:rustc-link-lib=framework={framework}");
@@ -26,6 +38,7 @@ fn main() {
         cc::Build::new()
             .file("src/media_keys.m")
             .file("src/airplay.m")
+            .file("src/presentation.m")
             .file("src/recognition.m")
             .flag("-fobjc-arc")
             .compile("phemios_media_keys");

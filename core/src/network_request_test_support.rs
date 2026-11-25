@@ -52,8 +52,12 @@ pub(super) fn busy(status: u16) -> BusyServer {
                 header.push(byte[0]);
             }
             let header = String::from_utf8(header).unwrap();
-            assert!(header.starts_with("GET /api/") || header.starts_with("POST /api/"));
-            if header.starts_with("POST ") {
+            assert!(
+                header.starts_with("GET /api/")
+                    || header.starts_with("POST /api/")
+                    || header.starts_with("PUT /api/")
+            );
+            if header.starts_with("POST ") || header.starts_with("PUT ") {
                 let length = header
                     .lines()
                     .find_map(|line| {

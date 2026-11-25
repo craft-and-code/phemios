@@ -331,3 +331,28 @@ it("retires a stopped feed save while it is queued behind another account mutati
     view.dispose();
   }
 });
+
+it("removes only an exact episode marker through the current account's narrow unmark action", async () => {
+  vi.mocked(readPodcastState).mockResolvedValue(retained);
+  vi.mocked(updatePodcastState).mockResolvedValue({ feeds: [feed], episodes: [] });
+  const view = scope();
+  try {
+    await settle();
+    expect(view.store.has(feed.url, "one")).toBe(true);
+    expect(await view.store.unmark(feed.url, "one")).toBe(true);
+    expect(updatePodcastState).toHaveBeenCalledWith(
+      "unmark",
+      { feed: feed.url, id: "one" },
+      "server",
+      account(),
+    );
+    expect(view.store.has(feed.url, "one")).toBe(false);
+    expect(view.store.feeds()).toEqual([feed]);
+    const held = view.store.capture();
+    view.setSession(undefined);
+    expect(await held.unmark(feed.url, "one")).toBe(false);
+    expect(updatePodcastState).toHaveBeenCalledTimes(1);
+  } finally {
+    view.dispose();
+  }
+});

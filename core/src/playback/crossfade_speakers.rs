@@ -16,7 +16,7 @@ impl Mixer<'_> {
             (
                 self.device.clone(),
                 self.current.settings.clone(),
-                f32::from_bits(self.signals.volume.load(Ordering::Relaxed)),
+                f64::from_bits(self.signals.volume.load(Ordering::Relaxed)),
             )
         };
         self.signals.paused.store(true, Ordering::Release);

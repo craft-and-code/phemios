@@ -307,17 +307,6 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
   background: transparent;
 }
 
-.missing-album .missing-release-art {
-  opacity: 0.48;
-  filter: saturate(0.45);
-}
-.missing-album > a {
-  opacity: 0.7;
-}
-.missing-album:hover .missing-release-art {
-  opacity: 0.68;
-}
-
 .waveform-seek {
   position: relative;
   height: 28px;
@@ -1061,7 +1050,7 @@ main:has(> .playback-page:not([hidden])) > :not(.playback-page) {
 .frequency-backdrop {
   user-select: none;
   position: absolute;
-  inset: auto 3% 0;
+  inset: auto var(--playback-spectrum-inset, 3%) 0;
   display: grid;
   grid-template-columns: repeat(24, minmax(0, 1fr));
   gap: 5px;
@@ -1810,6 +1799,15 @@ textarea,
 .history-current small {
   color: var(--muted);
 }
+.artist-collaborations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+  margin-block-start: var(--control-gap);
+}
+.artist-collaborations > .collaboration-link {
+  margin: 0;
+}
 .collaboration-link {
   display: inline-block;
   padding: 8px 12px;
@@ -1951,6 +1949,9 @@ textarea,
   grid-template-columns: minmax(0, 1fr) max-content max-content;
   gap: 16px;
 }
+.history-external-row > .history-visit {
+  align-self: start;
+}
 .history-external-row details {
   margin-block-start: 0.5rem;
 }
@@ -1980,6 +1981,7 @@ textarea,
   }
   .history-row.history-external-row > .history-visit {
     grid-column: 1;
+    grid-row: 1;
     text-align: start;
   }
 }
@@ -2872,7 +2874,7 @@ main:has(> .tracks-page) {
 .playback-receivers {
   margin-inline-end: var(--control-gap);
 }
-.playback-receivers:not(:has(> button)) {
+.playback-receivers:not(:has(button)) {
   display: none;
 }
 .playback-view-actions {
@@ -2910,12 +2912,12 @@ main:has(> .tracks-page) {
   }
 }
 @container playback-main (max-width: 204px) {
-  .playback-view-actions:has(.playback-receivers > button),
+  .playback-view-actions:has(.playback-receivers button),
   .playback-receivers {
     flex-wrap: wrap;
     justify-content: flex-end;
   }
-  .playback-top-controls:has(.playback-receivers > button) + .playback-stage {
+  .playback-top-controls:has(.playback-receivers button) + .playback-stage {
     --playback-stage-top: 104px;
   }
   .playback-stage > .playback-view-header {

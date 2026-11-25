@@ -24,6 +24,9 @@ pub struct Directory {
     discovered: Option<Instant>,
     next: usize,
     logo_urls: std::collections::BTreeMap<String, Vec<String>>,
+    // Directory requests work on independent clients while sharing recent public stream hints.
+    streams:
+        std::sync::Arc<std::sync::Mutex<std::collections::BTreeMap<String, (Instant, String)>>>,
 }
 impl Default for Directory {
     fn default() -> Self {
@@ -37,6 +40,7 @@ impl Default for Directory {
             discovered: None,
             next: 0,
             logo_urls: Default::default(),
+            streams: Default::default(),
         }
     }
 }
@@ -149,7 +153,39 @@ impl Directory {
             },
         )?;
         self.remember_logos(&stations);
+        self.remember_streams(&stations);
         Ok(stations)
+    }
+    /// Reuse only a recently validated provider URL for this exact station, in this process.
+    pub fn cached_stream(&self, uuid: &str) -> Option<Value> {
+        let streams = self
+            .streams
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let (seen, url) = streams.get(uuid)?;
+        (seen.elapsed() < Duration::from_secs(300))
+            .then(|| json!({"stationuuid": uuid, "url": url}))
+    }
+    fn remember_streams(&mut self, rows: &Value) {
+        let mut streams = self
+            .streams
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        for row in rows.as_array().into_iter().flatten() {
+            let Some(uuid) = row["stationuuid"].as_str().filter(|uuid| valid_uuid(uuid)) else {
+                continue;
+            };
+            let Some(url) = row["url_resolved"]
+                .as_str()
+                .filter(|url| crate::podcast::feed_address(url).is_ok())
+            else {
+                continue;
+            };
+            streams.insert(uuid.into(), (Instant::now(), preferred_stream(url).into()));
+        }
+        while streams.len() > 256 {
+            streams.pop_first();
+        }
     }
     fn remember_logos(&mut self, rows: &Value) {
         for row in rows.as_array().into_iter().flatten() {
@@ -184,9 +220,9 @@ impl Directory {
             self.read(started, host, &format!("/json/url/{uuid}"), &[])
                 .and_then(|value| resolved_station(value, uuid))
         })?;
-        Ok(
-            json!({"stationuuid": uuid, "url": preferred_stream(answer["url"].as_str().ok_or("Adresse du flux invalide.")?)}),
-        )
+        let url = preferred_stream(answer["url"].as_str().ok_or("Adresse du flux invalide.")?);
+        self.remember_streams(&json!([{"stationuuid":uuid, "url_resolved":url}]));
+        Ok(json!({"stationuuid": uuid, "url": url}))
     }
 }
 #[cfg(test)]

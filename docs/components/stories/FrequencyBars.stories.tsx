@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { createSignal } from "solid-js";
+import { createSignal, onMount, onCleanup } from "solid-js";
 import { expect, userEvent, within, waitFor } from "storybook/test";
+import "../../../src/components/PresentationDialog.css";
 import { FrequencyBars } from "../../../src/components/FrequencyBars";
 const meta = {
   title: "Media/FrequencyBars",
@@ -96,5 +97,67 @@ export const FallingCrests: Story = {
     await userEvent.click(c.getByRole("button", { name: "Quiet" }));
     await waitFor(() => expect(Number.parseFloat(crest.style.bottom)).toBeLessThan(80));
     await waitFor(() => expect(crest.style.opacity).toBe("0"), { timeout: 2500 });
+  },
+};
+
+export const TelevisionLiveSamples: Story = {
+  render: (args) => {
+    const [state, setState] = createSignal({
+      levels: Array(24).fill(0.85),
+      position: 0,
+      playing: true,
+    });
+    onMount(() => {
+      const clock = window.setInterval(
+        () => setState((value) => ({ ...value, position: value.position + 16 })),
+        16,
+      );
+      onCleanup(() => window.clearInterval(clock));
+    });
+    return (
+      <>
+        <div class="playback-page is-television">
+          <div class="component-scene" style={{ width: "100%" }}>
+            <FrequencyBars
+              {...args}
+              levels={state().levels}
+              position={state().position}
+              playing={state().playing}
+              background
+            />
+          </div>
+        </div>
+        <button
+          onClick={() =>
+            setState((value) => ({
+              ...value,
+              levels: Array.from({ length: 24 }, (_, index) => 0.05 + index * 0.01),
+            }))
+          }
+        >
+          Signal plus bas
+        </button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const crests = [...canvasElement.querySelectorAll<HTMLElement>(".frequency-crest")];
+    await waitFor(() => expect(parseFloat(crests[0]!.style.bottom)).toBeGreaterThanOrEqual(85));
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Signal plus bas" }));
+    const bars = [...canvasElement.querySelectorAll<HTMLElement>(".frequency-bar")];
+    bars.forEach((bar, index) => {
+      expect(bar.getBoundingClientRect().height / bar.offsetHeight).toBeCloseTo(
+        0.05 + index * 0.01,
+        2,
+      );
+      const white = crests[index]!.getBoundingClientRect();
+      expect((white.top + white.bottom) / 2).toBeLessThanOrEqual(
+        bar.getBoundingClientRect().top + 1,
+      );
+    });
+    await waitFor(() => expect(crests.every((crest) => crest.style.opacity === "0")).toBe(true), {
+      timeout: 3000,
+    });
+    canvasElement.dataset.tvSpectrumChecked = "passed";
   },
 };

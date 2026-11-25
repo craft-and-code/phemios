@@ -132,7 +132,7 @@
     .cover-corners
   )
   > button.cover-listen-later.icon-button {
-  inset: var(--cover-corner-inset) auto auto var(--cover-corner-inset);
+  inset: auto var(--cover-corner-inset) var(--cover-corner-inset) auto;
 }
 :is(
     .density-compact .album-cover,
@@ -141,7 +141,7 @@
     .cover-corners
   )
   > button.cover-queue-append.icon-button {
-  inset: auto var(--cover-corner-inset) var(--cover-corner-inset) auto;
+  inset: var(--cover-corner-inset) auto auto var(--cover-corner-inset);
 }
 :is(
     .density-compact .album-cover,
@@ -197,10 +197,12 @@
   }
 }
 
-/* Mirror the top-right Play inset without changing cover/list sizing. */
+/* Add faces Play across the top; personal actions occupy the bottom corners. */
 button.cover-play.cover-queue-append {
-  top: auto;
-  bottom: 8px;
-  right: 8px;
-  left: auto;
+  inset: 8px auto auto 8px;
+}
+
+:is(.playback-queue, .queue-add-panel) .icon-button:enabled:is(:hover, :focus-visible) {
+  color: var(--accent);
+  border-color: var(--accent);
 }

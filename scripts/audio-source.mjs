@@ -15,6 +15,13 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const repository = "https://github.com/craft-and-code/aede";
+// Cargo ignores a dependency workspace's patches; native development must own these overrides.
+export const developmentAudioPatch = `
+# Native development: keep transitive analysis audio on the same local SDK.
+[patch."${repository}"]
+aede-audio = { path = "../aede/crates/aede-audio" }
+aede-dsp = { path = "../aede/crates/aede-dsp" }
+`;
 const latest = "https://api.github.com/repos/craft-and-code/aede/releases/latest";
 const sha = /^[0-9a-f]{40}$/;
 const tag = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -156,7 +163,8 @@ function acquireSource(cache, release, run) {
 /** Keep a full SHA in Cargo for the selected build; unrelated dependencies remain locked. */
 export function pinnedManifest(manifest, revision) {
   if (!sha.test(revision)) throw new Error("Audio source needs a full commit SHA.");
-  const names = ["aede-audio", "aede-autoeq"];
+  manifest = manifest.replace(developmentAudioPatch, "");
+  const names = ["aede-audio", "aede-autoeq", "aede-devices"];
   for (const name of names) {
     const declarations = [
       ...manifest.matchAll(new RegExp(`^${name}\\s*=\\s*\\{[^\\n}]+\\}`, "gm")),

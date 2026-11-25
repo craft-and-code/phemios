@@ -158,7 +158,7 @@ export const RadioCovers: Story = {
     const c = within(canvasElement);
     const firstCover = canvasElement.querySelector(".radio-cover")!;
     const firstFavourite = c.getAllByRole("button", {
-      name: /Ajouter .* aux radios favorites/,
+      name: /Ajouter .* aux favoris/,
     })[0]!;
     expect(getComputedStyle(firstFavourite).opacity).toBe("0");
     const resting = getComputedStyle(firstFavourite).backgroundColor;
@@ -172,7 +172,7 @@ export const RadioCovers: Story = {
     expect(getComputedStyle(firstFavourite).opacity).toBe("1");
     await userEvent.click(firstFavourite);
     const favourite = c.getByRole("button", {
-      name: t("Retirer {0} des radios favorites", "Radio Horizons 1"),
+      name: t("Retirer {0} des favoris", "Radio Horizons 1"),
     });
     expect(favourite).toHaveAttribute("aria-pressed", "true");
     expect(getComputedStyle(favourite).backgroundColor).toBe(resting);
@@ -186,15 +186,19 @@ export const RadioCovers: Story = {
     for (const card of canvasElement.querySelectorAll(".radio-cover-card")) {
       const cover = card.querySelector(".radio-cover")!.getBoundingClientRect();
       expect(Math.abs(cover.width - cover.height)).toBeLessThan(1);
-      const buttons = [...card.querySelectorAll(".radio-cover-actions button")].map((el) =>
+      const buttons = [...card.querySelectorAll(".radio-cover > button.cover-play")].map((el) =>
         el.getBoundingClientRect(),
       );
       expect(Math.abs(buttons[0]!.height - buttons[1]!.height)).toBeLessThan(1);
-      expect(Math.abs(buttons[0]!.top - buttons[1]!.top)).toBeLessThan(1);
-      expect(buttons[1]!.right).toBeLessThan(cover.right);
-      expect(Math.abs(buttons[0]!.left - cover.left - 8)).toBeLessThan(1);
-      expect(Math.abs(cover.right - buttons[1]!.right - 8)).toBeLessThan(1);
-      for (const button of card.querySelectorAll(".radio-cover-actions button")) {
+      const play = card
+        .querySelector("button.cover-play[data-play-reference]")!
+        .getBoundingClientRect();
+      const heart = card.querySelector("button.cover-favourite")!.getBoundingClientRect();
+      expect(heart.top).toBeGreaterThan(play.bottom);
+      expect(heart.left).toBeLessThan(play.left);
+      expect(play.right).toBeLessThan(cover.right);
+      expect(heart.left).toBeGreaterThan(cover.left);
+      for (const button of card.querySelectorAll(".radio-cover > button.cover-play")) {
         const visibleGlyphs = [...button.querySelectorAll("svg")].filter(
           (glyph) => getComputedStyle(glyph).display !== "none",
         );

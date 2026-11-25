@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { For, Show, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
@@ -18,16 +19,14 @@ export function AnnotationText(props: {
       <div class="section-heading annotation-text-heading">
         <h3>{t("Étiquettes et notes personnelles")}</h3>
         <Show when={!props.editing && props.onEdit}>
-          <button
-            type="button"
+          <IconButton
+            icon={<Icon name="edit" />}
             class="icon-button quiet"
             disabled={props.disabled}
-            aria-label={t("Modifier les étiquettes et notes")}
+            label={t("Modifier les étiquettes et notes")}
             title={t("Modifier les étiquettes et notes")}
             onClick={props.onEdit}
-          >
-            <Icon name="edit" />
-          </button>
+          />
         </Show>
         {props.actions}
       </div>

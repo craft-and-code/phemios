@@ -1,3 +1,6 @@
+import BadgePlus from "lucide-solid/icons/badge-plus";
+import Rss from "lucide-solid/icons/rss";
+import CalendarPlus from "lucide-solid/icons/calendar-plus";
 import MessageSquare from "lucide-solid/icons/message-square";
 import Thermometer from "lucide-solid/icons/thermometer";
 import Share2 from "lucide-solid/icons/share-2";
@@ -10,6 +13,9 @@ import LocateFixed from "lucide-solid/icons/locate-fixed";
 import Languages from "lucide-solid/icons/languages";
 import ClockPlus from "lucide-solid/icons/clock-plus";
 import ListX from "lucide-solid/icons/list-x";
+import Dices from "lucide-solid/icons/dices";
+import Circle from "lucide-solid/icons/circle";
+import Tv from "lucide-solid/icons/tv";
 import Copy from "lucide-solid/icons/copy";
 import Maximize from "lucide-solid/icons/maximize";
 import Minimize from "lucide-solid/icons/minimize";
@@ -170,6 +176,7 @@ const symbols = new Map<string, LucideIcon>(
     moods: Waves,
     visualizer: MonitorPlay,
     "lyrics-download": FileDown,
+    "file-download": FileDown,
     disconnect: Unplug,
     landscape: Mountain,
     "lyrics-timed": FileClock,
@@ -187,6 +194,9 @@ const symbols = new Map<string, LucideIcon>(
     recognition: ScanSearch,
     gear: Settings,
     sparkles: Sparkles,
+    "calendar-plus": CalendarPlus,
+    recent: BadgePlus,
+    subscriptions: Rss,
     snowflake: Snowflake,
     palette: Palette,
     trash: Trash2,
@@ -194,6 +204,9 @@ const symbols = new Map<string, LucideIcon>(
     doctor: Stethoscope,
     radio: RadioTower,
     streaming: Radio,
+    dice: Dices,
+    circle: Circle,
+    tv: Tv,
     muted: VolumeX,
     refresh: RefreshCw,
     settings: SlidersHorizontal,

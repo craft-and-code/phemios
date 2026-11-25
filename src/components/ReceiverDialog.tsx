@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { createUniqueId, onMount, onCleanup, Show, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
 import { t } from "../i18n";
@@ -6,21 +7,36 @@ import "./ReceiverDialog.css";
 
 export function ReceiverButton(props: {
   receiver: "AirPlay" | "Chromecast";
-  withLabel?: boolean;
+  withLabel?: boolean | undefined;
+  active?: boolean;
   onOpen: () => void;
 }) {
   return (
-    <button
-      type="button"
-      class={props.withLabel ? "action-button action-button-with-icon" : "icon-button quiet"}
-      aria-label={props.receiver}
-      title={props.receiver}
-      aria-haspopup="dialog"
-      onClick={props.onOpen}
+    <Show
+      when={props.withLabel}
+      fallback={
+        <IconButton
+          class="icon-button quiet"
+          label={props.receiver}
+          icon={<Icon name={props.receiver === "AirPlay" ? "airplay" : "cast"} />}
+          aria-haspopup="dialog"
+          aria-pressed={props.active}
+          onClick={props.onOpen}
+        />
+      }
     >
-      <Icon name={props.receiver === "AirPlay" ? "airplay" : "cast"} />
-      <Show when={props.withLabel}>{props.receiver}</Show>
-    </button>
+      <button
+        type="button"
+        class="action-button action-button-with-icon"
+        aria-label={props.receiver}
+        aria-haspopup="dialog"
+        aria-pressed={props.active}
+        onClick={props.onOpen}
+      >
+        <Icon name={props.receiver === "AirPlay" ? "airplay" : "cast"} />
+        {props.receiver}
+      </button>
+    </Show>
   );
 }
 

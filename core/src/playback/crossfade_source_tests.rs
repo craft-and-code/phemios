@@ -23,7 +23,7 @@ fn prebuffering_is_not_acknowledged_and_pause_confirms_only_each_rendered_voice(
                 let start: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
                 let reference = start["track"].as_str().unwrap().to_owned();
                 assert_eq!(start["normalize"], if reference == "track:outgoing" { "off" } else { "album" });
-                ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":reference,"sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
+                ws.send(Message::Text(json!({"type":"format","encoding":"f64le","track":reference,"sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
                 ws.send(Message::Binary(vec![0; 100 * 8].into())).unwrap();
                 loop {
                     let message: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
@@ -88,7 +88,7 @@ fn seeks_reuse_one_authenticated_visit_and_discard_prebuffered_old_audio() {
         let start: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
         assert_eq!(start["type"], "start");
         for epoch in 0..=2 {
-            ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:one","sample_rate":48000,"channels":2,"epoch":epoch,"position_ms":if epoch==0 {0} else if epoch==1 {500} else {200},"duration_ms":1000}).to_string().into())).unwrap();
+            ws.send(Message::Text(json!({"type":"format","encoding":"f64le","track":"track:one","sample_rate":48000,"channels":2,"epoch":epoch,"position_ms":if epoch==0 {0} else if epoch==1 {500} else {200},"duration_ms":1000}).to_string().into())).unwrap();
             ws.send(Message::Binary(vec![0; 100 * 8].into())).unwrap();
             loop {
                 let command: Value =
@@ -176,7 +176,7 @@ fn format_budget_requires_fresh_preparation_and_cannot_revive_a_stopped_visit() 
             handle: None,
             failure: None,
         };
-        let format = protocol::format(&json!({"encoding":"f32le","track":"track:one","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}),"track:one",48000).unwrap();
+        let format = protocol::format(&json!({"encoding":"f64le","track":"track:one","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}),"track:one",48000).unwrap();
         tx.send(Envelope {
             generation: 0,
             packet: Ok(Packet::Format(format)),
@@ -263,7 +263,7 @@ fn native_album_preparation_is_login_negotiated_and_never_requested_for_other_sc
                     ))
                     .unwrap();
                 }
-                ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:album-member","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000,"client_dsp":true,"normalization_reference_lufs":-18}).to_string().into())).unwrap();
+                ws.send(Message::Text(json!({"type":"format","encoding":"f64le","track":"track:album-member","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000,"client_dsp":true,"normalization_reference_lufs":-18}).to_string().into())).unwrap();
                 let seek: Value =
                     serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
                 assert_eq!(seek["type"], "seek");
@@ -275,7 +275,7 @@ fn native_album_preparation_is_login_negotiated_and_never_requested_for_other_sc
                     serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
                 assert_eq!(reset["type"], "reset_ack");
                 ws.send(Message::Text(json!({"type":"preparing","stage":"album_normalization","epoch":1,"revision":1}).to_string().into())).unwrap();
-                ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:album-member","sample_rate":48000,"channels":2,"epoch":1,"position_ms":100,"duration_ms":1000,"client_dsp":true,"normalization_reference_lufs":-18}).to_string().into())).unwrap();
+                ws.send(Message::Text(json!({"type":"format","encoding":"f64le","track":"track:album-member","sample_rate":48000,"channels":2,"epoch":1,"position_ms":100,"duration_ms":1000,"client_dsp":true,"normalization_reference_lufs":-18}).to_string().into())).unwrap();
             }
             ws.send(Message::Text(
                 json!({"type":"error","code":"source_unavailable"})
@@ -400,7 +400,7 @@ fn preparation_events_require_the_requested_scope_and_must_precede_format() {
             let mut ws = tungstenite::accept(tcp).unwrap();
             let _ = ws.read().unwrap();
             if after_format {
-                ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:one","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000,"client_dsp":true}).to_string().into())).unwrap();
+                ws.send(Message::Text(json!({"type":"format","encoding":"f64le","track":"track:one","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000,"client_dsp":true}).to_string().into())).unwrap();
             }
             ws.send(Message::Text(
                 json!({"type":"preparing","stage":stage,"epoch":epoch})
@@ -436,7 +436,7 @@ fn delayed_retired_confirmation_does_not_block_the_active_producer() {
         tcp.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         let mut ws = tungstenite::accept(tcp).unwrap();
         let _: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
-        ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:retired","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
+        ws.send(Message::Text(json!({"type":"format","encoding":"f64le","track":"track:retired","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
         ws.send(Message::Binary(vec![0; 100 * 8].into())).unwrap();
         loop {
             let command: Value =
@@ -466,7 +466,7 @@ fn delayed_retired_confirmation_does_not_block_the_active_producer() {
         }
         let (mut tx, mut rx) = aede_audio::ring::RingBuffer::new(256);
         for _ in 0..256 {
-            tx.push([0.25_f32, -0.25]).unwrap();
+            tx.push([0.25_f64, -0.25]).unwrap();
         }
         let frames = std::iter::from_fn(|| rx.pop().ok()).count();
         advanced.send(frames).unwrap();
@@ -496,7 +496,7 @@ fn retired_history_failures_remain_errors_without_claiming_confirmation() {
         tcp.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         let mut ws = tungstenite::accept(tcp).unwrap();
         let _: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
-        ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:retired","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
+        ws.send(Message::Text(json!({"type":"format","encoding":"f64le","track":"track:retired","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
         let stop: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
         assert_eq!(stop["type"], "stop");
         ws.send(Message::Text(json!({"type":"error","message":"history storage remained busy; saving was not confirmed"}).to_string().into())).unwrap();
@@ -533,7 +533,7 @@ fn initial_seek_without_reset_cannot_hold_source_cleanup_indefinitely() {
         let mut ws = tungstenite::accept(tcp).unwrap();
         let start: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
         assert_eq!(start["type"], "start");
-        ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:offset","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
+        ws.send(Message::Text(json!({"type":"format","encoding":"f64le","track":"track:offset","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
         let seek: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
         assert_eq!(seek["type"], "seek");
         assert_eq!(seek["position_ms"], 500);
@@ -576,7 +576,7 @@ fn delayed_start_format_cannot_cancel_an_already_requested_stop_deadline() {
         assert_eq!(start["type"], "start");
         let stop: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
         assert_eq!(stop["type"], "stop");
-        ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:late","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
+        ws.send(Message::Text(json!({"type":"format","encoding":"f64le","track":"track:late","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
         stopping.send(()).unwrap();
         released.recv_timeout(Duration::from_secs(20)).unwrap();
     });
@@ -613,7 +613,7 @@ fn queued_audio_tail_after_stop_does_not_override_saved_history() {
         let stop: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
         assert_eq!(stop, json!({"type":"stop","epoch":0,"frames":0}));
         // These were already scheduled by the producer when Stop crossed it.
-        ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:tail","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
+        ws.send(Message::Text(json!({"type":"format","encoding":"f64le","track":"track:tail","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
         ws.send(Message::Binary(vec![0; 16].into())).unwrap();
         ws.send(Message::Text(
             json!({"type":"eof","epoch":0,"frames":2})
@@ -679,7 +679,7 @@ fn an_older_engine_cannot_silently_supply_guarded_pcm_to_an_advanced_dsp_visit()
         let mut ws = tungstenite::accept(tcp).unwrap();
         let start: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
         assert_eq!(start["client_dsp"], true);
-        ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:one","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
+        ws.send(Message::Text(json!({"type":"format","encoding":"f64le","track":"track:one","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
         let _ = ws.read();
     });
     let mut settings = super::super::dsp_settings::DspSettings::default();
@@ -708,7 +708,7 @@ fn an_older_engine_cannot_silently_ignore_the_requested_alac_channel_order() {
         let start: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
         assert_eq!(start["assume_alac_layout"], true);
         assert_eq!(start["normalize"], "off");
-        ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:one","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
+        ws.send(Message::Text(json!({"type":"format","encoding":"f64le","track":"track:one","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
         let _ = ws.read();
     });
     let mut source = Source::open_native(
@@ -742,7 +742,7 @@ fn an_older_engine_cannot_silently_ignore_a_higher_dsd_pcm_clock() {
         let start: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
         assert_eq!(start["dsd_pcm_rate"], 352800);
         assert_eq!(start["normalize"], "off");
-        ws.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:one","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
+        ws.send(Message::Text(json!({"type":"format","encoding":"f64le","track":"track:one","sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1000}).to_string().into())).unwrap();
         let _ = ws.read();
     });
     let mut source = Source::open_native_with_rate(
@@ -775,9 +775,9 @@ fn native_eight_channel_packets_and_eof_acknowledge_frames_instead_of_samples() 
         let mut socket = tungstenite::accept(tcp).unwrap();
         let start: Value = serde_json::from_str(socket.read().unwrap().to_text().unwrap()).unwrap();
         assert_eq!(start["native_channels"], true);
-        socket.send(Message::Text(json!({"type":"format","encoding":"f32le","track":"track:eight","sample_rate":48000,"channels":8,"channel_mask":0x63f,"epoch":0,"position_ms":0,"duration_ms":1}).to_string().into())).unwrap();
+        socket.send(Message::Text(json!({"type":"format","encoding":"f64le","track":"track:eight","sample_rate":48000,"channels":8,"channel_mask":0x63f,"epoch":0,"position_ms":0,"duration_ms":1}).to_string().into())).unwrap();
         let bytes: Vec<_> = (0..3)
-            .flat_map(|_| (1..=8).flat_map(|ch| (ch as f32 / 100.).to_le_bytes()))
+            .flat_map(|_| (1..=8).flat_map(|ch| (ch as f64 / 100.).to_le_bytes()))
             .collect();
         socket.send(Message::Binary(bytes.into())).unwrap();
         socket
@@ -910,9 +910,9 @@ fn natural_end_requires_saved_but_not_a_second_transport_confirmation() {
             let mut ws = tungstenite::accept(tcp).unwrap();
             let _ = ws.read().unwrap();
             let track = "track:last";
-            let format = json!({"type":"format","encoding":"f32le","track":track,"sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1});
+            let format = json!({"type":"format","encoding":"f64le","track":track,"sample_rate":48000,"channels":2,"epoch":0,"position_ms":0,"duration_ms":1});
             ws.send(Message::Text(format.to_string().into())).unwrap();
-            ws.send(Message::Binary(vec![0; 16].into())).unwrap();
+            ws.send(Message::Binary(vec![0; 32].into())).unwrap();
             ws.send(Message::Text(
                 json!({"type":"eof","epoch":0,"frames":2})
                     .to_string()

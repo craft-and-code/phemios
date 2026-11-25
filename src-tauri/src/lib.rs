@@ -9,6 +9,7 @@ mod alarms;
 mod album_video;
 mod analysis_import;
 mod articles;
+mod artist_pdf;
 mod awake;
 mod calendar;
 mod cd;
@@ -31,12 +32,15 @@ mod local_lifecycle;
 mod media_keys;
 #[cfg(target_os = "macos")]
 mod menu;
+mod mtv;
 mod notes;
 mod personal_backup;
 mod playback;
 mod playback_close;
 mod playback_routing;
 mod podcast;
+#[cfg(target_os = "macos")]
+mod presentation;
 #[cfg(target_os = "macos")]
 mod qobuz;
 mod radio;
@@ -60,6 +64,7 @@ use tauri::Manager;
 /// Start the local desktop window with its minimal capability set.
 pub fn run() -> Result<(), tauri::Error> {
     let app = tauri::Builder::default()
+        .manage(mtv::Player::default())
         .manage(album_video::VideoGrant::default())
         .register_asynchronous_uri_scheme_protocol("phemios-video", album_video::respond)
         .manage(playback_close::Close::default())
@@ -67,6 +72,7 @@ pub fn run() -> Result<(), tauri::Error> {
         .manage(tidal::ConnectionTest::default())
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == "main"
                 && window
                     .state::<playback_close::Close>()
                     .request(window.app_handle())
@@ -76,11 +82,59 @@ pub fn run() -> Result<(), tauri::Error> {
         })
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            let config = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|window| window.label == "main")
+                .ok_or("Main window configuration is missing")?;
+            let main = tauri::WebviewWindowBuilder::from_config(app, config)?;
+            #[cfg(target_os = "macos")]
+            let main = {
+                let handle = app.handle().clone();
+                main.on_new_window(move |url, features| {
+                    use tauri::webview::NewWindowResponse;
+                    let Some(key) = url.as_str().strip_prefix("about:blank#phemios-television-") else {
+                        return NewWindowResponse::Allow;
+                    };
+                    let Ok(label) = presentation::television_label(key) else { return NewWindowResponse::Deny; };
+                    if handle.get_webview_window(&label).is_some() { return NewWindowResponse::Deny; }
+                    let permitted = url.clone();
+                    let mut initial = url.clone();
+                    initial.set_fragment(None);
+                    let result = tauri::WebviewWindowBuilder::new(
+                        &handle,
+                        label,
+                        tauri::WebviewUrl::External(initial),
+                    )
+                    .window_features(features)
+                    .title("Phémios · Lecture TV")
+                    .inner_size(1280.0, 720.0)
+                    .decorations(false)
+                    .resizable(false)
+                    .skip_taskbar(true)
+                    .focused(false)
+                    .focusable(false)
+                    .always_on_bottom(true)
+                    // The TV renderer must keep drawing while the independent Mac window covers it.
+                    .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
+                    .on_navigation(move |url| url.as_str() == "about:blank" || url == &permitted)
+                    .build();
+                    match result {
+                        Ok(window) => NewWindowResponse::Create { window },
+                        Err(_) => NewWindowResponse::Deny,
+                    }
+                })
+            };
+            main.build()?;
             diagnostics::install(app.handle());
             #[cfg(target_os = "macos")]
             menu::install(app)?;
             #[cfg(target_os = "macos")]
             media_keys::install();
+            #[cfg(target_os = "macos")]
+            app.manage(presentation::Sharing::default());
             app.manage(std::sync::Arc::new(calendar::Calendars(
                 std::sync::Mutex::new(phemios_core::calendar::Store::new(
                     app.path().app_data_dir()?.join("private"),
@@ -207,6 +261,20 @@ pub fn run() -> Result<(), tauri::Error> {
             concerts::concerts_events,
             #[cfg(target_os = "macos")]
             airplay::airplay_settings,
+            #[cfg(target_os = "macos")]
+            presentation::presentation_devices,
+            #[cfg(target_os = "macos")]
+            presentation::presentation_view_close,
+            #[cfg(target_os = "macos")]
+            presentation::presentation_inspect,
+            #[cfg(target_os = "macos")]
+            presentation::presentation_start,
+            #[cfg(target_os = "macos")]
+            presentation::presentation_connect,
+            #[cfg(target_os = "macos")]
+            presentation::presentation_status,
+            #[cfg(target_os = "macos")]
+            presentation::presentation_stop,
             commands::external_open,
             encyclopedia::encyclopedia_search,
             encyclopedia::encyclopedia_article,
@@ -217,6 +285,7 @@ pub fn run() -> Result<(), tauri::Error> {
             hqplayer::hqplayer_connect,
             hqplayer::hqplayer_disconnect,
             notes::note_export,
+            artist_pdf::artist_pdf_download,
             library_documents::library_document_export,
             library_documents::library_document_preview,
             library_documents::library_document_apply,
@@ -258,6 +327,8 @@ pub fn run() -> Result<(), tauri::Error> {
             podcast::podcast_feed,
             podcast::podcast_resolve,
             podcast::podcast_download,
+            mtv::mtv_player_open,
+            mtv::mtv_player_close,
             podcast::podcast_state,
             podcast::podcast_update,
             articles::article_state,

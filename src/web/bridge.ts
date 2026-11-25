@@ -234,7 +234,39 @@ export async function webCall<T>(command: string, args: Record<string, unknown>)
     ].includes(command)
   )
     result = await webWikipedia(command, args, signal);
-  else if (command === "encyclopedia_export")
+  else if (command === "artist_pdf_download") {
+    if (
+      !owner ||
+      args.expectedSession !== owner.nativeSession ||
+      !Array.isArray(args.bytes) ||
+      args.bytes.length > 32 * 1024 * 1024 ||
+      args.bytes.some((byte) => !Number.isInteger(byte) || byte < 0 || byte > 255)
+    )
+      throw Error("Fiche PDF invalide ou trop volumineuse.");
+    const bytes = new Uint8Array(args.bytes);
+    if (
+      new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-" ||
+      !new TextDecoder().decode(bytes.subarray(-16)).trimEnd().endsWith("%%EOF")
+    )
+      throw Error("Fiche PDF invalide ou trop volumineuse.");
+    const reference = String(args.reference);
+    if (!reference.startsWith("artist:")) throw Error("Référence d’artiste invalide.");
+    const detail = (await session.request("/api/v1/artist", { ref: reference }, "GET", null)) as {
+      reference?: string;
+      name?: string;
+    };
+    signal.throwIfAborted();
+    if (
+      owner !== session.current() ||
+      detail.reference !== reference ||
+      typeof detail.name !== "string"
+    )
+      throw Error("Session remplacée ou déconnectée.");
+    result = webDownload(
+      new Blob([bytes], { type: "application/pdf" }),
+      `Fiche-artiste-${detail.name}.pdf`,
+    );
+  } else if (command === "encyclopedia_export")
     result = webDownload(String(args.document), `Biographie-${String(args.pageId)}.txt`);
   else if (["analysis_import", "theme_import", "preferences_import"].includes(command))
     result = await webImportJson();

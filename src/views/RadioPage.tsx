@@ -1,3 +1,4 @@
+import { RadioStreams } from "../components/RadioStreams";
 import { RadioDialTicker } from "../components/RadioDialTicker";
 import { createHeadlineRead } from "../radio/headline-read";
 import { fetchRadioHeadlines, headlineLanguage } from "../radio/headlines";
@@ -563,6 +564,7 @@ export function RadioPage(props: { query: string }) {
                 />
               </div>
             </Show>
+            <Feedback error persistent message={library.radioListenLater.error()} />
             <Show when={pageStations().length}>
               <RadioStationGallery
                 queueScope={library.session()}
@@ -575,6 +577,15 @@ export function RadioPage(props: { query: string }) {
                 favourite={(station) => favourites.has(station.uuid)}
                 onFavourite={(station) => void favourites.toggle(station)}
                 writable={writable()}
+                later={(station) => library.radioListenLater.has(station.uuid)}
+                laterWritable={
+                  library.radioListenLater.available() &&
+                  !library.radioListenLater.busy() &&
+                  library.session()?.account.role !== "auditor"
+                }
+                onLater={async (station) => {
+                  await library.radioListenLater.toggle(station);
+                }}
               />
             </Show>
             <Show when={offset() || pageStations().length}>
@@ -615,6 +626,15 @@ export function RadioPage(props: { query: string }) {
         <RadioStationDetail
           station={station()}
           track={station().uuid === liveStation()?.uuid ? streamTrack() : undefined}
+          streams={
+            <RadioStreams
+              station={station()}
+              request={(name, country, offset) =>
+                searchRadio(name, country, "", offset, secureOnly())
+              }
+              onChoose={(selected) => setInspected(selected)}
+            />
+          }
           presentation={
             isNative() ? (
               <RadioEditorial station={station()} services={radioEditorialServices} />
@@ -629,11 +649,23 @@ export function RadioPage(props: { query: string }) {
           onBack={() => setInspected(undefined)}
           busy={radio.station()?.uuid === station().uuid && radio.status() === "connecting"}
           error={
-            (radio.station()?.uuid === station().uuid ? radio.error() : "") || favourites.error()
+            (radio.station()?.uuid === station().uuid ? radio.error() : "") ||
+            favourites.error() ||
+            library.radioListenLater.error()
           }
           onPlay={() => void radio.start(station())}
           onAppend={() => library.player.appendRadio(station())}
           favourite={favourites.has(station().uuid)}
+          scope={library.session()}
+          later={library.radioListenLater.has(station().uuid)}
+          laterWritable={
+            library.radioListenLater.available() &&
+            !library.radioListenLater.busy() &&
+            library.session()?.account.role !== "auditor"
+          }
+          onLater={async () => {
+            await library.radioListenLater.toggle(station());
+          }}
           writable={writable()}
           onFavourite={() => void favourites.toggle(station())}
         />

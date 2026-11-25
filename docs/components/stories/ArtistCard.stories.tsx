@@ -1,3 +1,4 @@
+import { PersonalCoverControls } from "../../../src/components/PersonalCoverControls";
 import { CircularPlaybackActionsView } from "../../../src/components/CircularPlaybackActionsView";
 import { QueueAppendView } from "../../../src/components/QueueAppendView";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -411,15 +412,28 @@ export const EditorialAlbumPlayback: Story = {
   decorators: Editorial.decorators ?? [],
   render: (args) => {
     const [starts, setStarts] = createSignal("");
+    const [favourites, setFavourites] = createSignal<Record<string, boolean>>({ First: true });
+    const titles = () =>
+      args.view === "discography" ? ["First", "Beyond"] : ["First", "Beyond", "Tomorrow"];
     return (
       <>
         <ArtistCard {...args}>
           <div class="artist-presentation-thumbnails">
-            {["First", "Beyond", "Tomorrow"].map((title) => (
+            {titles().map((title) => (
               <div class="artist-album-preview">
                 <a href={`#/album/${title}`} title={title}>
                   <img class="artwork" src={image} alt={title} />
                 </a>
+                <PersonalCoverControls
+                  mode="favourites"
+                  title={title}
+                  rating={null}
+                  favourite={favourites()[title] ?? false}
+                  onRating={() => {}}
+                  onFavourite={(selected) => {
+                    setFavourites((previous) => ({ ...previous, [title]: selected }));
+                  }}
+                />
                 <ListenLaterButtonView title={title} selected={false} onToggle={async () => {}} />
                 <CoverPlayView
                   reference={`release:${title}`}
@@ -444,8 +458,16 @@ export const EditorialAlbumPlayback: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.queryByRole("button", { name: "Lire The Northern Lights" })).toBeNull();
-    for (const title of ["First", "Beyond", "Tomorrow"]) {
+    if (canvasElement.querySelector(".artist-presentation-editorial"))
+      expect(canvas.queryByRole("button", { name: "Lire The Northern Lights" })).toBeNull();
+    expect(
+      getComputedStyle(canvas.getByRole("button", { name: "Retirer First des favoris" })).opacity,
+    ).toBe("1");
+    const titles =
+      canvasElement.querySelectorAll(".artist-album-preview").length === 2
+        ? ["First", "Beyond"]
+        : ["First", "Beyond", "Tomorrow"];
+    for (const title of titles) {
       const button = canvas.getByRole("button", { name: `Lire ${title}` });
       const preview = button.closest(".artist-album-preview")!;
       const cover = preview.getBoundingClientRect(),
@@ -454,11 +476,35 @@ export const EditorialAlbumPlayback: Story = {
         add = preview.querySelector(".cover-queue-append")!.getBoundingClientRect();
       expect(Math.abs(bounds.right - cover.right + 8)).toBeLessThan(1);
       expect(Math.abs(bounds.top - cover.top - 8)).toBeLessThan(1);
-      expect(Math.abs(later.left - cover.left - 8)).toBeLessThan(1);
-      expect(Math.abs(later.top - bounds.top)).toBeLessThan(1);
-      expect(Math.abs(add.right - bounds.right)).toBeLessThan(1);
-      expect(Math.abs(add.bottom - cover.bottom + 8)).toBeLessThan(1);
-      expect(add.top).toBeGreaterThan(bounds.bottom);
+      expect(Math.abs(add.left - cover.left - 8)).toBeLessThan(1);
+      expect(Math.abs(add.top - bounds.top)).toBeLessThan(1);
+      expect(Math.abs(later.right - bounds.right)).toBeLessThan(1);
+      expect(Math.abs(later.bottom - cover.bottom + 8)).toBeLessThan(1);
+      expect(later.top).toBeGreaterThan(bounds.bottom);
+      const favourite = preview.querySelector<HTMLButtonElement>(".cover-favourite")!;
+      const heart = favourite.getBoundingClientRect();
+      expect(favourite.tagName).toBe("BUTTON");
+      expect(Math.abs(heart.left - cover.left - 8)).toBeLessThan(1);
+      expect(Math.abs(heart.bottom - cover.bottom + 8)).toBeLessThan(1);
+      expect([heart.width, heart.height]).toEqual([bounds.width, bounds.height]);
+      expect(heart.right).toBeLessThan(later.left);
+      const selected = favourite.getAttribute("aria-pressed") === "true";
+      const requested = canvas.getByLabelText("Requested album").textContent;
+      favourite.focus();
+      expect(getComputedStyle(favourite).opacity).toBe("1");
+      expect(
+        favourite.contains(
+          canvasElement.ownerDocument.elementFromPoint(
+            heart.left + heart.width / 2,
+            heart.top + heart.height / 2,
+          ),
+        ),
+      ).toBe(true);
+      await userEvent.keyboard("{Enter}");
+      expect(favourite).toHaveAttribute("aria-pressed", String(!selected));
+      expect(canvas.getByLabelText("Requested album").textContent).toBe(requested);
+      await userEvent.click(favourite);
+      expect(favourite).toHaveAttribute("aria-pressed", String(selected));
       expect([add.width, add.height, later.width, later.height]).toEqual([
         bounds.width,
         bounds.height,
@@ -480,5 +526,23 @@ export const EditorialAlbumPlayback: Story = {
       expect(button).toHaveAttribute("data-play-reference", `release:${title}`);
       expect(preview.querySelector("a")).toHaveAttribute("href", `#/album/${title}`);
     }
+    canvasElement.dataset.albumFavouritesChecked = "passed";
   },
+};
+
+export const DiscographyAlbumFavourites: Story = {
+  ...EditorialAlbumPlayback,
+  args: { view: "discography" },
+  decorators: Discography.decorators ?? [],
+};
+
+export const DiscographyAlbumFavouritesNarrow: Story = {
+  ...DiscographyAlbumFavourites,
+  decorators: [
+    (Story) => (
+      <div style={{ height: "540px", width: "280px" }}>
+        <Story />
+      </div>
+    ),
+  ],
 };

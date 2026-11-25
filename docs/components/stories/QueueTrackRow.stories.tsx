@@ -1,6 +1,7 @@
+import { createMediaLevel } from "../../../src/library/media-level";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal, For, onMount, onCleanup, Show } from "solid-js";
-import { expect, userEvent, within, fireEvent } from "storybook/test";
+import { expect, userEvent, within, fireEvent, waitFor } from "storybook/test";
 import { QueueTrackRow } from "../../../src/components/QueueTrackRow";
 import { createQueueDrag } from "../../../src/components/queue-drag";
 const lyricsVersions = [
@@ -439,5 +440,84 @@ export const VideoAlignment: Story = {
       expect(glyph.right).toBeLessThanOrEqual(slot.right);
     }
     canvasElement.dataset.queueVideoAlignmentChecked = "passed";
+  },
+};
+
+export const RadioPlaying: Story = {
+  render: () => {
+    const [playing, setPlaying] = createSignal(true),
+      [amplitude, setAmplitude] = createSignal(0.15);
+    const level = createMediaLevel(
+      () => (playing() ? "radio:fictional" : undefined),
+      (samples) => {
+        samples.fill(amplitude());
+        return true;
+      },
+    );
+    const drag = createQueueDrag({
+      enabled: () => false,
+      order: () => [0],
+      id: () => 1,
+      onReorder: () => {},
+    });
+    return (
+      <section class="playback-page">
+        <aside class="playback-queue" style={{ width: "460px", "max-width": "100%" }}>
+          <ol>
+            <QueueTrackRow
+              row={{
+                index: 0,
+                reference: "radio:@phemios/local/fictional",
+                title: "Radio Horizons",
+                artist: "Radio en direct",
+                album: null,
+                number: 1,
+                albumTotal: 1,
+                radio: {
+                  uuid: "fictional",
+                  name: "Radio Horizons",
+                  country: "France",
+                  tags: "jazz",
+                  codec: "FLAC",
+                  bitrate: 800,
+                },
+              }}
+              position={1}
+              total={1}
+              status={playing() ? "playing" : "paused"}
+              level={level()}
+              reorderable={false}
+              playable
+              drag={drag}
+              onGrip={() => () => {}}
+              onPlay={() => {}}
+              removeDisabled={false}
+              onRemove={() => {}}
+              words={{ available: false, busy: false, disabled: true, onAction: () => {} }}
+            />
+          </ol>
+          <button onClick={() => setAmplitude(0.85)}>Signal plus fort</button>
+          <button onClick={() => setPlaying(false)}>Pause</button>
+        </aside>
+      </section>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      bars = canvasElement.querySelectorAll<HTMLElement>(".playing-bars > span");
+    expect(bars).toHaveLength(4);
+    await waitFor(() => expect(bars[1]!.getBoundingClientRect().height).toBeGreaterThan(3));
+    const before = bars[1]!.getBoundingClientRect().height;
+    await userEvent.click(c.getByRole("button", { name: "Signal plus fort" }));
+    await waitFor(() =>
+      expect(bars[1]!.getBoundingClientRect().height).toBeGreaterThan(before + 2),
+    );
+    await userEvent.click(c.getByRole("button", { name: /^Pause$/ }));
+    await waitFor(() =>
+      expect([...bars].every((bar) => Math.abs(bar.getBoundingClientRect().height - 2) < 0.1)).toBe(
+        true,
+      ),
+    );
+    canvasElement.dataset.radioBarsChecked = "passed";
   },
 };

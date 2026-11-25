@@ -154,7 +154,10 @@
 }
 .home-widget-topArtists,
 .home-widget-topAlbums,
-.home-widget-topTracks {
+.home-widget-topTracks,
+.home-widget-genres,
+.home-widget-radios,
+.home-widget-podcasts {
   height: 560px;
 }
 .home-widget-lastAlbum,
@@ -164,7 +167,10 @@
 }
 .home-widget-topArtists > section,
 .home-widget-topAlbums > section,
-.home-widget-topTracks > section {
+.home-widget-topTracks > section,
+.home-widget-genres > section,
+.home-widget-radios > section,
+.home-widget-podcasts > section {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -174,7 +180,10 @@
 }
 .home-widget-topArtists .home-widget-content,
 .home-widget-topAlbums .home-widget-content,
-.home-widget-topTracks .home-widget-content {
+.home-widget-topTracks .home-widget-content,
+.home-widget-genres .home-widget-content,
+.home-widget-radios .home-widget-content,
+.home-widget-podcasts .home-widget-content {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -186,6 +195,9 @@
     .home-widget-topArtists,
     .home-widget-topAlbums,
     .home-widget-topTracks,
+    .home-widget-genres,
+    .home-widget-radios,
+    .home-widget-podcasts,
     .home-widget-lastAlbum,
     .home-widget-completedAlbums,
     .home-widget-listeningTime
@@ -499,4 +511,107 @@
   margin-top: 24px;
   padding-top: 12px;
   line-height: 1.4;
+}
+
+.home-widget-recentAlbums {
+  grid-column: 1 / -1;
+  block-size: 377px;
+}
+.home-profile-shortcuts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-block: 1rem;
+}
+.home-profile-shortcuts button,
+.home-random-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+}
+.home-random {
+  display: grid;
+  gap: 1rem;
+}
+.home-random-button > span:first-child {
+  display: inline-flex;
+}
+.home-random:not(.home-random-compact) .home-random-button {
+  min-height: 80px;
+}
+.home-random:not(.home-random-compact) .home-random-button svg {
+  width: 32px;
+  height: 32px;
+}
+.home-unplayed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--accent);
+}
+.home-unplayed svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.home-recent-albums {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding: 2px 2px 14px;
+  min-width: 0;
+}
+.home-recent-album {
+  flex: 0 0 252px;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.home-recent-cover {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.home-recent-cover .home-media-art {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 0;
+}
+.home-recent-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.home-recent-caption > button:first-child {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  border: 0;
+  background: transparent;
+}
+.home-recent-album:is(:hover, :focus-within) .cover-corners > button.cover-play.icon-button {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (max-width: 600px) {
+  .home-widget-recentAlbums {
+    block-size: 347px;
+  }
+  .home-recent-album {
+    flex-basis: 222px;
+  }
 }

@@ -126,12 +126,28 @@ const interaction: Story["play"] = async ({ canvasElement }) => {
   }
   const p = play.getBoundingClientRect(),
     l = later.getBoundingClientRect(),
-    a = add.getBoundingClientRect();
-  expect(a.width).toBe(p.width);
-  expect(a.height).toBe(p.height);
-  expect(Math.abs(a.right - p.right)).toBeLessThan(1);
-  expect(a.top).toBeGreaterThan(p.bottom);
-  expect(Math.abs(l.top - p.top)).toBeLessThan(1);
+    a = add.getBoundingClientRect(),
+    f = favourite.getBoundingClientRect(),
+    cover = play.parentElement!.getBoundingClientRect(),
+    inset = p.top - cover.top;
+  for (const gap of [
+    a.left - cover.left,
+    a.top - cover.top,
+    cover.right - p.right,
+    f.left - cover.left,
+    cover.bottom - f.bottom,
+    cover.right - l.right,
+    cover.bottom - l.bottom,
+  ])
+    expect(gap).toBeCloseTo(inset, 0);
+  expect(a.right).toBeLessThan(p.left);
+  expect(f.right).toBeLessThan(l.left);
+  expect(a.bottom).toBeLessThan(f.top);
+  expect(p.bottom).toBeLessThan(l.top);
+  for (const bounds of [a, l, f]) {
+    expect(bounds.width).toBe(p.width);
+    expect(bounds.height).toBe(p.height);
+  }
   for (const [index, button] of [later, play, add].entries()) {
     await userEvent.tab();
     button.focus();

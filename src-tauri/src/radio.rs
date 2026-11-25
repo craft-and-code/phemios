@@ -58,13 +58,44 @@ pub(crate) async fn radio_statistics(
 pub(crate) async fn radio_resolve(
     version: u32,
     uuid: String,
+    fresh: Option<bool>,
     state: State<'_, Radio>,
 ) -> Result<Value, String> {
-    let reply = run(&state, version, {
-        let uuid = uuid.clone();
-        move |directory| directory.resolve(&uuid)
-    })
-    .await?;
+    crate::aede::bridge(version)?;
+    let cached = if fresh.unwrap_or(false) {
+        None
+    } else {
+        state
+            .directory
+            .lock()
+            .map_err(|_| "Annuaire radio indisponible.")?
+            .cached_stream(&uuid)
+    };
+    let reply = if let Some(reply) = cached {
+        let mut directory = state
+            .directory
+            .lock()
+            .map_err(|_| "Annuaire radio indisponible.")?
+            .clone();
+        let clicked = uuid.clone();
+        // The documented provider click still occurs for every explicit start, off the audio path.
+        tauri::async_runtime::spawn_blocking(move || {
+            let started = std::time::Instant::now();
+            let outcome = directory.resolve(&clicked);
+            phemios_core::diagnostics::ipc(
+                "radio_directory_click",
+                if outcome.is_ok() { "ok" } else { "error" },
+                started.elapsed().as_millis() as u64,
+            );
+        });
+        reply
+    } else {
+        run(&state, version, {
+            let uuid = uuid.clone();
+            move |directory| directory.resolve(&uuid)
+        })
+        .await?
+    };
     if let Some(address) = reply["url"].as_str() {
         let mut resolved = state
             .resolved
@@ -180,7 +211,7 @@ pub(crate) async fn radio_headlines(
     .await
 }
 
-/// Radio cover matching uses a separate bounded Apple client outside the stream worker.
+/// Radio artwork matching uses a separate bounded public client outside the stream worker.
 #[tauri::command]
 pub(crate) async fn radio_store_listing(
     version: u32,

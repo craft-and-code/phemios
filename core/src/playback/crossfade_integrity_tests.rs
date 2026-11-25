@@ -27,14 +27,14 @@ fn format(sha256: bool, epoch: u64) -> protocol::Format {
         duration: None,
     }
 }
-const EXPECTED: &str = "d5c86aaabcf6420ce8c35f480ad3fc9dda411fb3455a0bc71119a817600618ae";
+const EXPECTED: &str = "9171bfc33d967c3b318de9e4c07a46784631f53e15c11562ae16ff8be7ce3478";
 #[test]
 fn the_advertised_comparison_checks_exact_received_bytes_before_dsp() {
     let clock = clock();
     let mut verifier = Verifier::new(&format(true, 3), &clock).unwrap();
-    let bytes = [0.25f32, -0.25]
+    let bytes = [0.25f64, -0.25]
         .into_iter()
-        .flat_map(f32::to_le_bytes)
+        .flat_map(f64::to_le_bytes)
         .collect::<Vec<_>>();
     verifier.push(&clock, 3, &bytes).unwrap();
     assert_eq!(
@@ -48,13 +48,17 @@ fn the_advertised_comparison_checks_exact_received_bytes_before_dsp() {
         clock.evidence.lock().unwrap().transport.as_ref().unwrap()["status"],
         "verified"
     );
+    assert_eq!(
+        clock.evidence.lock().unwrap().transport.as_ref().unwrap()["scope"],
+        "received_f64le_before_client_dsp"
+    );
 }
 #[test]
 fn missing_corrupted_and_other_epoch_digests_never_become_natural_verified_completion() {
     for expected in [None, Some("0".repeat(64)), Some("not a digest".into())] {
         let clock = clock();
         let mut verifier = Verifier::new(&format(true, 1), &clock).unwrap();
-        verifier.push(&clock, 1, &[0; 8]).unwrap();
+        verifier.push(&clock, 1, &[0; 16]).unwrap();
         let mut eof = serde_json::json!({});
         if let Some(s) = expected {
             eof["pcm_sha256"] = s.into();

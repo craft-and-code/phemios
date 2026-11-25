@@ -67,12 +67,13 @@ export async function toggleAudioShortcut(
   }
   const player = audio.player;
   if (player.busy()) return;
-  const keyboardTransport = footerTransport({
-    queueView: !system,
-    queued: player.queue().length > 0,
-    podcast: !!audio.podcast.episode(),
-    radio: !!audio.radio.station(),
-  });
+  const keyboardTransport =
+    !system && player.queue().length > 0
+      ? "catalog"
+      : footerTransport({
+          podcast: !!audio.podcast.episode(),
+          radio: !!audio.radio.station(),
+        });
   const media =
     keyboardTransport === "podcast"
       ? audio.podcast

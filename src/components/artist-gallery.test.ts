@@ -16,6 +16,7 @@ function element() {
 const fixture = vi.hoisted(() => ({
   request: vi.fn(),
   library: vi.fn(),
+  coverPlay: vi.fn(),
 }));
 vi.mock("solid-js/web", async (original) => ({
   ...(await original<typeof import("solid-js/web")>()),
@@ -30,8 +31,13 @@ vi.mock("solid-js/web", async (original) => ({
 }));
 vi.mock("../library/context", () => ({ useLibrary: fixture.library }));
 vi.mock("../platform/desktop", () => ({ requestAede: fixture.request }));
-vi.mock("./ArtistCard", () => ({ ArtistCard: () => undefined }));
-vi.mock("./CoverPlay", () => ({ CoverPlay: () => undefined }));
+vi.mock("./ArtistCard", () => ({
+  ArtistCard: (props: { children?: unknown }) => {
+    void props.children;
+    return undefined;
+  },
+}));
+vi.mock("./CoverPlay", () => ({ CoverPlay: fixture.coverPlay }));
 vi.mock("./Artwork", () => ({ Artwork: () => undefined }));
 vi.mock("./ListenLaterButton", () => ({ ListenLaterButton: () => undefined }));
 vi.mock("./SourceBadge", () => ({ SourceBadge: () => undefined }));
@@ -120,6 +126,10 @@ it("promotes visible preview covers without re-registering albums of an already 
     ]);
     expect(priority).toHaveBeenCalledWith("release:artist:first", ["cover"]);
     expect(priority).toHaveBeenCalledWith("release:artist:second", ["cover"]);
+    for (const reference of ["release:artist:first", "release:artist:second"])
+      expect(fixture.coverPlay).toHaveBeenCalledWith(
+        expect.objectContaining({ reference, withFavourite: true }),
+      );
 
     dispose();
     visible.length = 0;

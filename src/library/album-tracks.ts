@@ -1,9 +1,15 @@
-import { parseAlbumStorage, type AlbumStorage } from "./album-storage";
+import {
+  parseAlbumStorage,
+  parseTrackSourceFile,
+  type AlbumStorage,
+  type TrackSourceFile,
+} from "./album-storage";
 import { t } from "../i18n";
 import { requestAede } from "../platform/desktop";
 import type { Track, AccountSession } from "./server";
 import { referenceSource } from "./sources";
 export interface AlbumTrack extends Track {
+  source_file?: TrackSourceFile;
   disc_no: number | null;
   track_no: number | null;
   album_position: number;
@@ -50,7 +56,8 @@ export async function albumTrackDetails(
       throw new Error(t("Mettez à jour puis redémarrez Aède pour afficher les pistes concernées."));
   }
   const tracks: AlbumTrack[] = [],
-    seen = new Set<string>();
+    seen = new Set<string>(),
+    sourceSizes = new Map<number, number | null>();
   let storage: AlbumStorage | undefined;
   let storageStamp: string | undefined;
   let total: number | undefined, stamp: number | undefined;
@@ -127,8 +134,15 @@ export async function albumTrackDetails(
         typeof row.spectrum_available !== "boolean"
       )
         throw new Error(t("Position ou piste Aède invalide ; resynchronisez la bibliothèque."));
+      const sourceFile = parseTrackSourceFile(row.source_file);
+      if (sourceFile) {
+        if (sourceSizes.has(sourceFile.id) && sourceSizes.get(sourceFile.id) !== sourceFile.bytes)
+          throw Error(t("Le catalogue a changé ; resynchronisez la bibliothèque."));
+        sourceSizes.set(sourceFile.id, sourceFile.bytes);
+      }
       seen.add(row.reference);
       tracks.push({
+        ...(sourceFile ? { source_file: sourceFile } : {}),
         reference: row.reference,
         title: row.title,
         disc_no: row.disc_no as number | null,

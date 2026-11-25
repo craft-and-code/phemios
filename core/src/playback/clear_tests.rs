@@ -32,7 +32,7 @@ fn clearing_stops_and_joins_before_forgetting_queue_but_keeps_audio_settings() {
     player
         .signals
         .volume
-        .store(0.7_f32.to_bits(), Ordering::Relaxed);
+        .store(0.7_f64.to_bits(), Ordering::Relaxed);
     let held = player.clone();
     let clear = std::thread::spawn(move || held.clear());
     stopped
@@ -53,7 +53,7 @@ fn clearing_stops_and_joins_before_forgetting_queue_but_keeps_audio_settings() {
     assert_eq!(snapshot["policy"], "dsp");
     assert_eq!(snapshot["repeat"], "all");
     assert_eq!(snapshot["crossfade_ms"], 1200);
-    assert_eq!(snapshot["volume"], json!(0.7_f32));
+    assert_eq!(snapshot["volume"], json!(0.7_f64));
     assert!(player.worker.lock().unwrap().is_none());
     assert!(player.state.lock().unwrap().tracks.is_empty());
     player.clear().unwrap();

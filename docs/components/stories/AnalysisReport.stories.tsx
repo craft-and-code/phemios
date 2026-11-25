@@ -73,14 +73,27 @@ export const ImportedAlbum: Story = {
 export const ImportSelection: Story = {
   render: () => {
     const [files, setFiles] = createSignal<unknown[]>(),
+      [document, setDocument] = createSignal(""),
       [error, setError] = createSignal("");
     return (
       <>
-        <AnalysisImportView
-          select={async () => albumReport()}
-          onImport={setFiles}
-          onError={setError}
-        />
+        <div class="analysis-page-actions">
+          <AnalysisImportView
+            select={async () => albumReport()}
+            label="Voir une analyse FlacCompagnon"
+            onImport={setFiles}
+            onError={setError}
+          />
+          <AnalysisImportView
+            select={async () => albumReport()}
+            label="Importer une analyse de FlacCompagnon"
+            onDocument={setDocument}
+            onError={setError}
+          />
+        </div>
+        <output data-testid="imported-document" hidden>
+          {document()}
+        </output>
         <Show when={error()}>
           <p role="alert">{error()}</p>
         </Show>
@@ -90,9 +103,26 @@ export const ImportSelection: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Importer une analyse" }));
+    const view = canvas.getByRole("button", { name: "Voir une analyse FlacCompagnon" });
+    expect(view.querySelector("svg")).toHaveClass("lucide-eye");
+    const save = canvas.getByRole("button", { name: "Importer une analyse de FlacCompagnon" });
+    expect(save.querySelector("svg")).toHaveClass("lucide-download");
+    for (const button of [view, save]) {
+      const icon = button.querySelector("svg")!;
+      expect(icon).toHaveAttribute("aria-hidden", "true");
+      const glyph = icon.getBoundingClientRect(),
+        frame = button.getBoundingClientRect();
+      expect(glyph.width).toBe(18);
+      expect(glyph.left).toBeGreaterThanOrEqual(frame.left);
+      expect(glyph.right).toBeLessThanOrEqual(frame.right);
+      expect(Math.abs(glyph.y + glyph.height / 2 - frame.y - frame.height / 2)).toBeLessThan(1);
+    }
+    await userEvent.click(save);
+    expect(canvas.getByTestId("imported-document").textContent).toBe(albumReport());
+    await userEvent.click(view);
     expect(await canvas.findByText("2 pistes dans le rapport")).toBeVisible();
     expect(canvas.queryByRole("alert")).toBeNull();
+    canvasElement.dataset.importActionsChecked = "passed";
   },
 };
 export const LiteralDiagnostics: Story = {
@@ -291,6 +321,9 @@ export const CompleteImport: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     expect(c.getByRole("button", { name: "Importer une analyse" })).toBeDisabled();
+    expect(
+      c.getByRole("button", { name: "Importer une analyse" }).querySelector("svg"),
+    ).toHaveClass("lucide-download");
     await userEvent.click(c.getByRole("button", { name: "Importer une analyse" }));
     expect(c.getByTestId("reads")).toHaveTextContent("0");
     canvasElement.dataset.completeImportChecked = "passed";

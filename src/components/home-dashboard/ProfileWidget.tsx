@@ -1,3 +1,4 @@
+import { RandomPlayback } from "./RandomPlayback";
 import { IconButton } from "../../../packages/ui/IconButton";
 import { AccountAvatarFace } from "../AccountAvatarFace";
 import { createEffect, createMemo, createSignal, For, Show, onCleanup } from "solid-js";
@@ -77,6 +78,22 @@ export function ProfileWidget(props: { host: HomeDashboardProps }) {
           </Show>
         </div>
       </div>
+      <div class="home-profile-shortcuts">
+        <RandomPlayback host={props.host} compact />
+        <button
+          type="button"
+          disabled={!props.host.onRecentAlbums}
+          onClick={() => props.host.onRecentAlbums?.()}
+        >
+          <Icon name="recent" />
+          {t("Nouveauté")}
+        </button>
+      </div>
+      <Show when={props.host.randomError}>
+        <p class="error" role="alert">
+          {props.host.randomError}
+        </p>
+      </Show>
       <ListenLaterWidget host={props.host} />
       <Show when={quote()}>
         {(value) => (

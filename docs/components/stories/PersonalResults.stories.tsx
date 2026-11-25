@@ -615,18 +615,18 @@ export const ListCoverCorners: Story = {
       }
       const box = cover.getBoundingClientRect();
       const [later, start, add, annotation] = actions.map((node) => node?.getBoundingClientRect());
-      expect(later!.left).toBeLessThan(start!.left);
-      expect(later!.top).toBeCloseTo(start!.top, 0);
-      expect(add!.left).toBeCloseTo(start!.left, 0);
-      expect(add!.top).toBeGreaterThan(start!.bottom);
+      expect(add!.left).toBeLessThan(start!.left);
+      expect(add!.top).toBeCloseTo(start!.top, 0);
+      expect(later!.left).toBeCloseTo(start!.left, 0);
+      expect(later!.top).toBeGreaterThan(start!.bottom);
       for (const rect of [later!, start!, add!]) {
         expect(rect.left).toBeGreaterThanOrEqual(box.left);
         expect(rect.right).toBeLessThanOrEqual(box.right);
         expect(rect.top).toBeGreaterThanOrEqual(box.top);
         expect(rect.bottom).toBeLessThanOrEqual(box.bottom);
       }
-      expect(annotation!.left).toBeCloseTo(later!.left, 0);
-      expect(annotation!.right).toBeLessThan(add!.left);
+      expect(annotation!.left).toBeCloseTo(add!.left, 0);
+      expect(annotation!.right).toBeLessThan(later!.left);
     }
     const playArtist = c.getByRole("button", { name: "Lire Groupe" });
     await userEvent.click(playArtist);
@@ -636,6 +636,13 @@ export const ListCoverCorners: Story = {
 };
 
 export const CoverFlowFavourite: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ height: "600px", display: "flex" }}>
+        <Story />
+      </div>
+    ),
+  ],
   render: () => {
     const [favourite, setFavourite] = createSignal(false);
     const position = createCoverPosition();
@@ -647,13 +654,23 @@ export const CoverFlowFavourite: Story = {
         artwork={() => <div class="artwork real-art" />}
         source={() => null}
         actions={(row) => (
-          <CoverFavouriteButton
-            title={row.title}
-            selected={favourite()}
-            onToggle={(selected) => {
-              setFavourite(selected);
-            }}
-          />
+          <>
+            <QueueAppendView
+              reference={row.reference}
+              title={row.title}
+              class="cover-play play-action cover-queue-append"
+              onAppend={async () => 1}
+            />
+            <CoverPlayView reference={row.reference} title={row.title} onPlay={async () => {}} />
+            <CoverFavouriteButton
+              title={row.title}
+              selected={favourite()}
+              onToggle={(selected) => {
+                setFavourite(selected);
+              }}
+            />
+            <ListenLaterButtonView title={row.title} selected={false} onToggle={async () => {}} />
+          </>
         )}
       />
     );
@@ -669,6 +686,20 @@ export const CoverFlowFavourite: Story = {
     const corner = button.getBoundingClientRect();
     expect(corner.left - bounds.left).toBeCloseTo(8, 0);
     expect(bounds.bottom - corner.bottom).toBeCloseTo(8, 0);
+    const add = cover.querySelector(".cover-queue-append")!.getBoundingClientRect(),
+      play = cover.querySelector("[data-play-reference]")!.getBoundingClientRect(),
+      later = cover.querySelector(".cover-listen-later")!.getBoundingClientRect();
+    for (const gap of [
+      add.left - bounds.left,
+      add.top - bounds.top,
+      bounds.right - play.right,
+      play.top - bounds.top,
+      bounds.right - later.right,
+      bounds.bottom - later.bottom,
+    ])
+      expect(gap).toBeCloseTo(8, 0);
+    expect(add.right).toBeLessThan(play.left);
+    expect(corner.right).toBeLessThan(later.left);
     await userEvent.keyboard(" ");
     expect(canvas.getByRole("button", { name: "Retirer Horizons des favoris" })).toBe(button);
     expect(button).toHaveAttribute("aria-pressed", "true");

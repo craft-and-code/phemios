@@ -1,3 +1,5 @@
+import { PlayingBarsView } from "./PlayingBarsView";
+import { createMediaLevel } from "../library/media-level";
 import { MediaSeekTimeline } from "./MediaSeekTimeline";
 import { PlayButton } from "../../packages/ui";
 import { PlayerTransport } from "./PlayerTransport";
@@ -13,6 +15,13 @@ export function PodcastPlayerBarView(props: {
   playbackView: boolean;
 }) {
   const player = props.player;
+  const level = createMediaLevel(
+    () =>
+      player.status() === "playing"
+        ? `${player.podcast()?.url}/${player.episode()?.id}`
+        : undefined,
+    player.sample,
+  );
   const status = () =>
     ({
       idle: t("Arrêtée"),
@@ -29,7 +38,16 @@ export function PodcastPlayerBarView(props: {
           <PodcastArtwork image={player.podcast()?.image} />
         </a>
         <span>
-          <strong>{player.episode()?.title}</strong>
+          <span class="playing-title-line">
+            <strong>
+              <PlayingBarsView
+                reference={player.episode()?.url ?? ""}
+                playing={player.status() === "playing"}
+                level={level()}
+              />
+              <span class="playing-title-placeholder">{player.episode()?.title}</span>
+            </strong>
+          </span>
           <small>
             {player.podcast()?.title} · {status()}
           </small>

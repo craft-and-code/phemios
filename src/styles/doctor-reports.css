@@ -79,15 +79,13 @@
   --doctor-severity-color: var(--doctor-info);
 }
 .doctor-issues > li {
-  box-shadow:
-    -2px 0 var(--doctor-severity-color),
-    -5px 0 10px -5px var(--doctor-severity-color);
+  box-shadow: -2px 0 var(--doctor-severity-color);
 }
 .doctor-severity {
   color: var(--muted);
   font-size: 0.85rem;
 }
-.doctor-issues details ul {
+.doctor-affected-files ul {
   padding-inline-start: 20px;
 }
 .doctor-count strong {
@@ -170,7 +168,6 @@
 .doctor-artwork-list > li {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
   gap: var(--space-1, 4px) var(--space-3, 12px);
   padding-block: var(--space-3, 12px);
@@ -253,4 +250,48 @@
   margin: 0;
   padding: var(--space-4, 16px);
   border-radius: var(--radius-lg);
+}
+
+.doctor-artwork-list > li > a {
+  margin-inline-end: auto;
+}
+.doctor-artwork-list > li > small {
+  text-align: end;
+  margin-inline-start: auto;
+}
+.doctor-affected-files > p {
+  margin-block: 0 8px;
+}
+.doctor-affected-files ul {
+  margin-block: 0;
+  overflow-wrap: anywhere;
+}
+
+.doctor-artwork-list > li > button {
+  margin-inline-start: auto;
+}
+
+.credit-audit-results .credit-job {
+  margin-block: 8px 0;
+}
+.credit-audit-toolbar {
+  gap: 6px;
+}
+.credit-audit-toolbar > .choices {
+  display: contents;
+}
+.credit-audit-toolbar > .choices button {
+  padding-inline: 8px;
+}
+.credit-audit-toolbar > .refresh-button {
+  margin-inline-start: 0;
+}
+
+.doctor-artwork-actions {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
 }

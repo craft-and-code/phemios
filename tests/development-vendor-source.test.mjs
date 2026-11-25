@@ -51,6 +51,30 @@ test("local development admits owned crates but refuses changed or escaped vendo
       "sdk",
       "vendor",
     ]);
+    await writeFile(
+      join(root, "Cargo.toml"),
+      '[workspace.dependencies]\naede-audio = { path = "../aede/crates/aede-audio" }\naede-autoeq = { path = "../aede/crates/aede-autoeq" }\naede-devices = { path = "../aede/crates/aede-devices" }\n',
+    );
+    for (const name of ["aede-devices", "aede-core", "aede-moods", "aede-accounts"]) {
+      const directory = join(source, "crates", name);
+      await mkdir(directory, { recursive: true });
+      await writeFile(join(directory, "Cargo.toml"), "owned first-party source");
+      metadata.packages.push({
+        id: name,
+        name,
+        source: null,
+        version: "0.7.5",
+        manifest_path: join(directory, "Cargo.toml"),
+      });
+    }
+    assert.deepEqual([...(await localDevelopmentPackages(root, metadata))].sort(), [
+      "aede-accounts",
+      "aede-core",
+      "aede-devices",
+      "aede-moods",
+      "sdk",
+      "vendor",
+    ]);
     await writeFile(vendor, "unreviewed vendor edit");
     await assert.rejects(localDevelopmentPackages(root, metadata), /vendor source changed/);
     await writeFile(join(root, "Cargo.toml"), "[workspace]\n");

@@ -203,7 +203,7 @@ main > .playback-page.queue-open {
   padding: 4px;
   align-self: start;
   margin-top: calc(var(--queue-leading-inset) + 1px);
-  color: var(--error);
+  color: #ff3333;
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -213,10 +213,10 @@ main > .playback-page.queue-open {
   height: 14px;
 }
 
-.playback-page .playback-queue li .queue-remove:not(:disabled):hover {
-  color: var(--error);
+.playback-page .playback-queue li .queue-remove:enabled:is(:hover, :focus-visible) {
+  color: #ff3333;
   background: transparent;
-  opacity: 0.75;
+  opacity: 1;
 }
 .playback-queue li .queue-grip:disabled {
   cursor: default;

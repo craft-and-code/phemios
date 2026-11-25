@@ -957,6 +957,12 @@ pre {
 .album-tracks {
   margin-block-start: 28px;
 }
+.album-tracks > .section-heading {
+  margin-block-end: 2px;
+}
+.album-tracks > .album-disc > .track-list {
+  margin-block-start: 0;
+}
 .album-analysis-jobs {
   display: grid;
   gap: 12px;
@@ -1396,16 +1402,30 @@ button.metadata-link:hover {
   top: 50%;
   transform: translate(-50%, -50%);
 }
-.missing-mark {
+.artwork .missing-mark {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   position: absolute;
-  bottom: 10px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset-inline: 0;
+  bottom: 0;
+  padding: 6px 8px;
+  color: var(--on-image);
+  background: var(--image-veil-hover);
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 1;
+}
+.missing-mark > span {
+  color: inherit;
+  line-height: 1;
+}
+@media (forced-colors: active) {
+  .artwork .missing-mark {
+    color: CanvasText;
+    background: Canvas;
+  }
 }
 .missing-mark svg {
   width: 14px;
@@ -2052,6 +2072,16 @@ button.biography-link:hover:not(:disabled) {
 }
 .album-track-summary h2 {
   margin: 0;
+}
+.album-track-totals {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+.album-track-total-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
 }
 .track-duration-total {
   color: var(--muted);
@@ -3052,8 +3082,7 @@ button.cover-play.cover-favourite {
   flex-wrap: wrap;
   gap: 8px 12px;
 }
-.album-format-badges,
-.album-format-pair {
+.album-format-badges {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
@@ -3066,7 +3095,7 @@ button.cover-play.cover-favourite {
   gap: 8px;
   margin-block: 8px;
 }
-.album-format-pair > .phemios-status {
+.album-format-badges > .phemios-status {
   white-space: nowrap;
 }
 

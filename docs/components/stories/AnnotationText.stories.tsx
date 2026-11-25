@@ -1,3 +1,4 @@
+import { DownloadButton } from "../../../src/components/DownloadButton";
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within } from "storybook/test";
@@ -68,4 +69,32 @@ export const Narrow: Story = {
       </div>
     ),
   ],
+};
+
+export const IconActions: Story = {
+  args: {
+    tags: [],
+    note: "",
+    actions: <DownloadButton label="Télécharger la note personnelle" onClick={async () => {}} />,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const edit = canvas.getByRole("button", { name: "Modifier les étiquettes et notes" });
+    const download = canvas.getByRole("button", { name: "Télécharger la note personnelle" });
+    for (const button of [edit, download]) {
+      button.blur();
+      const probe = document.createElement("span");
+      probe.style.color = "var(--border)";
+      button.append(probe);
+      expect(getComputedStyle(button).borderTopColor).toBe(getComputedStyle(probe).color);
+      probe.remove();
+      expect(button.getBoundingClientRect().width).toBe(36);
+      await userEvent.tab();
+      button.focus();
+      expect(button.matches(":focus-visible")).toBe(true);
+      expect(getComputedStyle(button).borderTopColor).toBe(getComputedStyle(button).color);
+    }
+    expect(edit.getBoundingClientRect().top).toBe(download.getBoundingClientRect().top);
+    canvasElement.dataset.annotationIconsChecked = "passed";
+  },
 };

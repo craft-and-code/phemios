@@ -5,7 +5,8 @@ import { CreditEditor } from "./CreditEditor";
 import { DetailTitle } from "../components/DetailTitle";
 import { AlbumEditionDetails } from "../components/AlbumEditionDetails";
 import { AlbumFormatBadges } from "../components/AlbumFormatBadges";
-import { AlbumStorage } from "../components/AlbumStorage";
+import { AlbumIdentityLine } from "../components/AlbumIdentityLine";
+import { AlbumTrackTotals } from "../components/AlbumTrackTotals";
 import { AlbumDiscFilter } from "../components/AlbumDiscFilter";
 import { readPlaybackReference } from "../library/album-visibility";
 import { ListenLaterButton } from "../components/ListenLaterButton";
@@ -14,7 +15,6 @@ import { supportsAlbumVisibility } from "../library/album-visibility";
 import { AlbumTrackVisibility } from "../components/AlbumTrackVisibility";
 import { createCatalogueEntity } from "../library/demand-catalogue";
 import { createCatalogDetail } from "../library/catalog-detail";
-import { TrackDurationTotal } from "../components/TrackDurationTotal";
 import { Icon } from "../components/Icon";
 import { AlbumBookletActions } from "./AlbumBookletActions";
 import { AlbumVideos } from "./AlbumVideos";
@@ -171,34 +171,16 @@ export function AlbumPage(props: {
             />
           </div>
           <DetailTitle title={props.album.title} />
-          <p class="album-edition-line">
-            <Show when={props.album.artist === null}>
-              <span>{t("Artistes divers")}</span>
-            </Show>
-            <Show when={artist()}>
-              {(row) => (
-                <a
-                  class="album-artist-link"
-                  href={`#/artist/${encodeURIComponent(row().reference)}`}
-                >
-                  {row().name}
-                </a>
-              )}
-            </Show>
-            <Show when={artist() || props.album.artist === null}>·</Show>
-            <Show when={props.album.year !== null} fallback={t("Année inconnue")}>
-              <button
-                class="metadata-link"
-                aria-label={t("Voir les albums de {0}", props.album.year)}
-                onClick={() => props.onYear(props.album.year!)}
-              >
-                {props.album.year}
-              </button>
-            </Show>
+          <AlbumIdentityLine
+            artist={artist()}
+            variousArtists={props.album.artist === null}
+            year={props.album.year}
+            onYear={props.onYear}
+          >
             <AlbumFormatBadges formats={props.album.audioFormats} />
             <SourceBadge reference={props.album.reference} />
             <AlbumDspIndicator reference={props.album.reference} />
-          </p>
+          </AlbumIdentityLine>
           <AlbumMetadata
             album={props.album}
             artist={artist()}
@@ -236,20 +218,12 @@ export function AlbumPage(props: {
         <div class="section-heading">
           <div class="album-track-summary">
             <h2>{t("Pistes")}</h2>
-            <TrackDurationTotal
+            <AlbumTrackTotals
               tracks={loadingTracks() || trackRead.error() ? undefined : tracks()}
+              storage={trackRead.current()?.storage}
+              disc={selectedDisc()}
+              excluded={(reference) => library.annotations[reference]?.album_hidden === true}
             />
-            <Show when={selectedDisc() !== undefined && !loadingTracks() && !trackRead.error()}>
-              <TrackDurationTotal
-                label={
-                  selectedDisc() === null ? t("Disque non renseigné") : t("CD {0}", selectedDisc())
-                }
-                tracks={visibleDiscs().flatMap((disc) => disc.tracks.map((row) => row.track))}
-              />
-            </Show>
-            <Show when={!loadingTracks() && !trackRead.error() && tracks()?.length}>
-              <AlbumStorage storage={trackRead.current()?.storage} disc={selectedDisc()} />
-            </Show>
           </div>
           <div class="detail-export-actions">
             <AlbumIntegrity

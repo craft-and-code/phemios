@@ -1,3 +1,4 @@
+import { PlayingBarsView } from "./PlayingBarsView";
 import { Show } from "solid-js";
 import { StationLogo } from "./StationLogo";
 import { PlayButton } from "../../packages/ui/PlayButton";
@@ -12,6 +13,7 @@ export function RadioPlayerBarView(props: {
   station: { uuid: string; name: string; country: string; image?: string } | undefined;
   loadLogo?: ((uuid: string) => Promise<ArrayBuffer>) | undefined;
   status: "idle" | "connecting" | "playing" | "paused" | "error";
+  level?: number;
   error: string;
   volume: number;
   playbackView?: boolean;
@@ -42,7 +44,16 @@ export function RadioPlayerBarView(props: {
           </Show>
         </a>
         <span>
-          <strong>{props.station?.name}</strong>
+          <span class="playing-title-line">
+            <strong>
+              <PlayingBarsView
+                reference={props.station?.uuid ?? ""}
+                playing={props.status === "playing"}
+                level={props.level ?? 0}
+              />
+              <span class="playing-title-placeholder">{props.station?.name}</span>
+            </strong>
+          </span>
           <small>
             {props.station?.country} · {status()}
           </small>

@@ -22,7 +22,7 @@ struct NativeRequest {
 
 pub(super) enum Packet {
     Format(protocol::Format),
-    Samples(Vec<[f32; 8]>),
+    Samples(Vec<[f64; 8]>),
     End,
 }
 pub(super) struct Envelope {

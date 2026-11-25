@@ -1,8 +1,15 @@
+import { FileImportButton } from "../../../src/components/FileImportButton";
+import { CreditAuditFilters } from "../../../src/components/CreditAuditFilters";
+import "../../../src/components/TrackCreditsView.css";
+import { CreditAuditIdentity } from "../../../src/components/CreditAuditIdentity";
+import { CreditJobProgress } from "../../../src/components/CreditJobProgress";
+import { ActionButton } from "../../../src/components/ActionButton";
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within } from "storybook/test";
 import {
   ArtistArtworkReport,
+  artworkSearchLabel,
   type ArtworkCategory,
   type ArtworkPage,
 } from "../../../src/components/ArtistArtworkReport";
@@ -51,6 +58,12 @@ export const Artwork: Story = {
           error=""
           onKind={setKind}
           onPage={() => {}}
+          artworkAction={(row, family) => (
+            <div class="doctor-artwork-actions">
+              <ActionButton icon="search">{artworkSearchLabel(family)}</ActionButton>
+              <FileImportButton name={row.name} onFile={() => {}} />
+            </div>
+          )}
           labels={
             <MissingLabelLogosView
               page={{
@@ -90,7 +103,15 @@ export const Artwork: Story = {
       "aria-pressed",
       "true",
     );
+    expect(canvas.queryByRole("button", { name: "Rechercher une photo" })).toBeNull();
     const artist = canvas.getByRole("link", { name: "Artiste du Nord" });
+    const caption = within(artist.closest("li")!).getByText(
+      "Arrière-plan manquant · Photo manquante",
+    );
+    expect(caption.getBoundingClientRect().right).toBeCloseTo(
+      artist.closest("li")!.getBoundingClientRect().right,
+      0,
+    );
     expect(artist).toHaveAccessibleDescription("Arrière-plan manquant · Photo manquante");
     expect(canvas.getByText("Artistes concernés · 2 sur 3")).toBeVisible();
     await userEvent.click(option);
@@ -101,7 +122,11 @@ export const Artwork: Story = {
     const labels = canvas.getByRole("button", { name: "Logos de labels" });
     expect(photos.nextElementSibling).toBe(labels);
     await userEvent.click(photos);
-    expect(canvas.getByText("Arrière-plan manquant · Photo manquante")).toBeVisible();
+    expect(canvas.queryByText("Arrière-plan manquant · Photo manquante")).toBeNull();
+    const photoAction = canvas.getByRole("button", { name: "Rechercher une photo" });
+    expect(photoAction).toBeVisible();
+    const photoRow = photoAction.closest("li")!.getBoundingClientRect();
+    expect(photoAction.getBoundingClientRect().right).toBeCloseTo(photoRow.right, 0);
     expect(canvas.queryByRole("link", { name: "Orchestre du Littoral" })).toBeNull();
     expect(canvas.queryByRole("link", { name: "Littoral Disques" })).toBeNull();
     await userEvent.tab();
@@ -112,7 +137,9 @@ export const Artwork: Story = {
     const logos = within(canvas.getByRole("region", { name: "Labels sans logo" }));
     expect(logos.getByRole("link", { name: "Littoral Disques" })).toBeVisible();
     expect(logos.getByRole("button", { name: "Rechercher un logo" })).toBeVisible();
-    expect(logos.getByRole("button", { name: "Importer une image" })).toBeVisible();
+    expect(
+      logos.getByRole("button", { name: "Importer une image pour Example Records" }),
+    ).toBeVisible();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     canvasElement.dataset.artworkChecked = "passed";
   },
@@ -129,8 +156,8 @@ export const SeverityMarks: Story = {
       label: "",
       type: type!,
       detail: "Fixture diagnostics.",
-      files: [],
-      file_count: 0,
+      files: ["/music/Example/disc.flac"],
+      file_count: 1,
       files_truncated: false,
     }));
     const [severity, setSeverity] = createSignal<Severity | "">("");
@@ -156,6 +183,16 @@ export const SeverityMarks: Story = {
     const cards = [...canvasElement.querySelectorAll(".doctor-issues > li")];
     expect(cards).toHaveLength(3);
     const shadows = cards.map((card) => getComputedStyle(card).boxShadow);
+    for (const card of cards) {
+      expect(getComputedStyle(card).backgroundImage).toBe("none");
+      expect(getComputedStyle(card).boxShadow).not.toContain("10px");
+      const file = within(card as HTMLElement).getByText("/music/Example/disc.flac");
+      expect(file).toBeVisible();
+      const technical = within(card as HTMLElement).getByText("Détail technique fourni par Aède");
+      expect(file.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        technical.getBoundingClientRect().top,
+      );
+    }
     expect(new Set(shadows).size).toBe(3);
     const canvas = within(canvasElement);
     const errors = canvas.getByRole("button", { name: "Erreurs" });
@@ -171,5 +208,161 @@ export const SeverityMarks: Story = {
     for (const shadow of shadows) expect(shadow).toContain("-2px 0px 0px 0px");
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     canvasElement.dataset.severityChecked = "passed";
+  },
+};
+
+export const WaitingCredits: Story = {
+  render: () => {
+    const [started, setStarted] = createSignal(0);
+    return (
+      <section class="page doctor-report">
+        <h1>Couverture des crédits</h1>
+        <ul class="doctor-issues doctor-report-stack credit-audit-results">
+          <li class="doctor-report-card">
+            <CreditAuditIdentity
+              reference="release:example"
+              title="Une édition au titre assez long pour vérifier le retour à la ligne"
+              artist="Artiste du Nord"
+              artistReference="artist:@phemios/local/nord"
+            >
+              <p>Édition · Recherche à faire</p>
+              <p>Enregistrements · Recherche à faire 8</p>
+            </CreditAuditIdentity>
+            <CreditJobProgress onStart={() => setStarted(started() + 1)} onCancel={() => {}} />
+            <output>{started()} recherche démarrée</output>
+          </li>
+        </ul>
+      </section>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getByRole("link", { name: "Artiste du Nord" })).toHaveAttribute(
+      "href",
+      "#/artist/artist%3A%40phemios%2Flocal%2Fnord",
+    );
+    expect(canvas.queryByRole("button", { name: "Gérer les crédits" })).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Récupérer les crédits" }));
+    expect(canvas.getByText("1 recherche démarrée")).toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    canvasElement.dataset.waitingCreditsChecked = "passed";
+  },
+};
+
+export const ArtworkActions: Story = {
+  render: () => {
+    const [kind, setKind] = createSignal<ArtworkCategory>("portrait");
+    const page = (): ArtworkPage | undefined => {
+      const selected = kind();
+      if (selected === "labels") return;
+      return {
+        kind: selected,
+        artist_count: 1,
+        missing: { logo: 1, portrait: 1, banner: 1, background: 1 },
+        missing_artists: 1,
+        offset: 0,
+        limit: 50,
+        items: [
+          {
+            reference: "artist:example",
+            name: "Un artiste au nom suffisamment long pour provoquer un retour à la ligne",
+            missing: ["logo", "portrait", "banner", "background"],
+          },
+        ],
+      };
+    };
+    return (
+      <section class="page doctor-report">
+        <h1>Visuels de la bibliothèque</h1>
+        <ArtistArtworkReport
+          kind={kind()}
+          page={page()}
+          loading={false}
+          unavailable={false}
+          error=""
+          refresh={<RefreshButton busy={false} onRefresh={() => {}} />}
+          labels={null}
+          onKind={setKind}
+          onPage={() => {}}
+          artworkAction={(row, family) => (
+            <div class="doctor-artwork-actions">
+              <ActionButton icon="search">{artworkSearchLabel(family)}</ActionButton>
+              <FileImportButton name={row.name} onFile={() => {}} />
+            </div>
+          )}
+        />
+      </section>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const [category, caption] of [
+      ["Photos d’artistes", "Rechercher une photo"],
+      ["Bannières d’artistes", "Rechercher une bannière"],
+      ["Arrière-plans d’artistes", "Rechercher un arrière-plan"],
+      ["Logos d’artistes", "Rechercher un logo"],
+    ] as const) {
+      await userEvent.click(canvas.getByRole("button", { name: category }));
+      const action = canvas.getByRole("button", { name: caption });
+      expect(action).toBeVisible();
+      const row = action.closest("li")!,
+        actions = action.parentElement!;
+      expect(actions.getBoundingClientRect().right).toBeLessThanOrEqual(
+        row.getBoundingClientRect().right + 1,
+      );
+      expect(actions.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+        row.getBoundingClientRect().left,
+      );
+      expect(
+        within(actions).getByRole("button", { name: /Importer une image pour/ }),
+      ).toBeVisible();
+      expect(action.closest("li")!.querySelector("small")).toBeNull();
+    }
+    await userEvent.click(canvas.getByRole("button", { name: "Tous les visuels" }));
+    expect(canvasElement.querySelector(".doctor-artwork-list button")).toBeNull();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    canvasElement.dataset.artworkActionsChecked = "passed";
+  },
+};
+
+export const CreditControls: Story = {
+  render: () => {
+    const [status, setStatus] = createSignal<
+      import("../../../src/library/credit-audit").CreditStatus | ""
+    >("");
+    return (
+      <section class="page doctor-report">
+        <CreditAuditFilters
+          status={status()}
+          onStatus={setStatus}
+          refresh={<RefreshButton busy={false} onRefresh={() => {}} />}
+        />
+        <ul class="doctor-issues doctor-report-stack credit-audit-results">
+          <li class="doctor-report-card">
+            <CreditJobProgress onStart={() => {}} onCancel={() => {}} />
+          </li>
+          <li class="doctor-report-card">
+            <CreditJobProgress onStart={() => {}} onCancel={() => {}} />
+          </li>
+        </ul>
+      </section>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const toolbar = canvasElement.querySelector(".credit-audit-toolbar")!,
+      refresh = toolbar.querySelector(".refresh-button")!,
+      filters = [...toolbar.querySelectorAll(".choices button")];
+    if (window.innerWidth >= 1000)
+      for (const button of filters)
+        expect(
+          Math.abs(button.getBoundingClientRect().top - refresh.getBoundingClientRect().top),
+        ).toBeLessThan(2);
+    const spaces = [...canvasElement.querySelectorAll(".credit-job")].map(
+      (el) => el.parentElement!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom,
+    );
+    expect(Math.abs(spaces[0]! - spaces[1]!)).toBeLessThan(1);
+    expect(spaces[0]).toBeLessThan(25);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    canvasElement.dataset.creditControlsChecked = "passed";
   },
 };

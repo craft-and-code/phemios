@@ -3,15 +3,8 @@ import { requestAede } from "../platform/desktop";
 import type { AccountSession } from "./server";
 import { referenceSource, type SourceId } from "./sources";
 
-export const creditAuditLabels = {
-  credited: "Avec crédits",
-  waiting: "Recherche à faire",
-  unidentified: "Identifiant MusicBrainz manquant",
-  empty: "Aucun crédit trouvé sur MusicBrainz",
-  untrusted: "Source à vérifier",
-} as const;
-export type CreditStatus = keyof typeof creditAuditLabels;
-export const creditAuditStatuses = Object.keys(creditAuditLabels) as CreditStatus[];
+import { creditAuditStatuses, type CreditStatus } from "./credit-audit-model";
+export { creditAuditLabels, creditAuditStatuses, type CreditStatus } from "./credit-audit-model";
 type Counts = Record<CreditStatus | "total", number>;
 type Audit = {
   recordings: Counts;
@@ -23,6 +16,7 @@ type Audit = {
     reference: string;
     title: string;
     artist: string | null;
+    artist_reference?: string | null;
     recordings: Counts;
     edition_status: CreditStatus;
   }[];
@@ -84,6 +78,10 @@ export async function readCreditAudit(
         referenceSource(row.reference) !== source ||
         typeof row.title !== "string" ||
         !(row.artist === null || typeof row.artist === "string") ||
+        (row.artist_reference != null &&
+          (typeof row.artist_reference !== "string" ||
+            !row.artist_reference.startsWith("artist:") ||
+            referenceSource(row.artist_reference) !== source)) ||
         !creditAuditStatuses.includes(row.edition_status) ||
         !counts(row.recordings),
     )

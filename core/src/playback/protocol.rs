@@ -33,7 +33,7 @@ pub(super) fn start(reference: &str, rate: u32, policy: super::Policy) -> Result
     {
         return Err("Sélection audio invalide.".into());
     }
-    let value=json!({"type":"start","track":reference,"interactive":true,"normalize":match policy { super::Policy::WithoutEffects => "off", super::Policy::Dsp => "album", super::Policy::Dop|super::Policy::Integer => "off" },"sample_rate":rate,"bass":0,"treble":0}).to_string();
+    let value=json!({"type":"start","track":reference,"interactive":true,"pcm_encoding":"f64le","normalize":match policy { super::Policy::WithoutEffects => "off", super::Policy::Dsp => "album", super::Policy::Dop|super::Policy::Integer => "off" },"sample_rate":rate,"bass":0,"treble":0}).to_string();
     if value.len() > 4096 {
         return Err("Référence audio trop longue pour Aède.".into());
     }
@@ -100,26 +100,26 @@ pub(super) fn start_native_with_rate(
     );
     Ok(value.to_string())
 }
-pub(super) fn pcm(bytes: &[u8], channels: usize) -> Result<Vec<[f32; 2]>, String> {
+pub(super) fn pcm(bytes: &[u8], channels: usize) -> Result<Vec<[f64; 2]>, String> {
     pcm_with_headroom(bytes, channels, false)
 }
 pub(super) fn pcm_with_headroom(
     bytes: &[u8],
     channels: usize,
     unclipped: bool,
-) -> Result<Vec<[f32; 2]>, String> {
+) -> Result<Vec<[f64; 2]>, String> {
     if !(1..=2).contains(&channels)
         || bytes.is_empty()
         || bytes.len() > 32768
-        || !bytes.len().is_multiple_of(4 * channels)
+        || !bytes.len().is_multiple_of(8 * channels)
     {
         return Err("Trame PCM Aède invalide.".into());
     }
-    let mut frames = Vec::with_capacity(bytes.len() / (4 * channels));
-    for frame in bytes.chunks_exact(4 * channels) {
-        let left = f32::from_le_bytes([frame[0], frame[1], frame[2], frame[3]]);
+    let mut frames = Vec::with_capacity(bytes.len() / (8 * channels));
+    for frame in bytes.chunks_exact(8 * channels) {
+        let left = f64::from_le_bytes(frame[..8].try_into().map_err(|_| "Invalid float64 PCM")?);
         let right = if channels == 2 {
-            f32::from_le_bytes([frame[4], frame[5], frame[6], frame[7]])
+            f64::from_le_bytes(frame[8..16].try_into().map_err(|_| "Invalid float64 PCM")?)
         } else {
             left
         };
@@ -159,7 +159,7 @@ pub(super) struct Format {
     pub album_dsp: Option<std::sync::Arc<aede_audio::playback::AlbumProfile>>,
     pub normalization_reference_lufs: Option<f64>,
     pub sha256: bool,
-    pub pcm_peak: Option<f32>,
+    pub pcm_peak: Option<f64>,
     pub client_dsp: bool,
     pub rate: u32,
     pub channels: usize,
@@ -170,7 +170,7 @@ pub(super) struct Format {
 }
 pub(super) fn format(value: &Value, reference: &str, rate: u32) -> Result<Format, String> {
     let channels = unsigned(value, "channels")?;
-    if value["encoding"] != "f32le"
+    if value["encoding"] != "f64le"
         || value.get("integer_pcm").is_some()
         || value["track"] != reference
         || unsigned(value, "sample_rate")? != u64::from(rate)
@@ -205,7 +205,6 @@ pub(super) fn format(value: &Value, reference: &str, rate: u32) -> Result<Format
         .map(|v| {
             v.as_f64()
                 .filter(|v| v.is_finite() && *v >= 0. && *v <= 1e6)
-                .map(|v| v as f32)
                 .ok_or("Crête source PCM invalide.")
         })
         .transpose()?;
@@ -350,7 +349,7 @@ pub(super) fn pcm_bus(
     bytes: &[u8],
     channels: usize,
     unclipped: bool,
-) -> Result<Vec<[f32; 8]>, String> {
+) -> Result<Vec<[f64; 8]>, String> {
     aede_audio::playback::decode_bus_frames(bytes, channels, unclipped)
 }
 

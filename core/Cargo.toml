@@ -27,3 +27,6 @@ url = "=2.5.8"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 aede-audio = { workspace = true, features = ["dop-alsa"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+aede-devices = { workspace = true }

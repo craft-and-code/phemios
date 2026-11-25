@@ -31,3 +31,11 @@
 .receiver-dialog .network-audio-settings label {
   min-inline-size: 0;
 }
+
+.receiver-dialog:modal {
+  overscroll-behavior: contain;
+}
+.receiver-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

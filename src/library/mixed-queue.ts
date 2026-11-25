@@ -1,3 +1,4 @@
+import { queueAppendReason } from "./queue-append-policy";
 import { albumVideoQueueRows } from "./album-video-model";
 import type { AlbumVideoList } from "./album-video";
 import type { createAlbumVideoPlayback } from "./album-video-playback";
@@ -325,6 +326,37 @@ export function createMixedQueue(
     return promoting
       ? playbackControl("repeat", repeat() === "one" ? "one" : "off").then(() => added.length)
       : added.length;
+  }
+  /** Explicit clip additions retain album positions and bypass only the owner's album-run exclusion. */
+  async function appendAlbumVideo(
+    album: Album,
+    list: AlbumVideoList,
+    index: number,
+    audioCount: number,
+  ) {
+    setError("");
+    try {
+      const reason = queueAppendReason(album.reference, {
+        role: music.canStart(album.reference)
+          ? options.session(album.reference)?.account.role
+          : undefined,
+        busy: pending() || music.busy() || music.appending(),
+        device: music.device(),
+        first: queue()[0]?.reference,
+      });
+      if (reason) throw Error(reason);
+      const row = albumVideoQueueRows(
+        album,
+        { ...list, excluded: [] },
+        audioCount,
+        album.artistName ?? "",
+      )[index];
+      if (!row) throw Error(t("Lecture indisponible."));
+      return (await appendTracks([row])) ?? 0;
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+      return 0;
+    }
   }
   /** Attach extras to the already-confirmed musical run without reopening its output. */
   async function appendAlbumVideos(
@@ -726,6 +758,7 @@ export function createMixedQueue(
     nativeState: music.state,
     appendRadio,
     appendAlbumVideos,
+    appendAlbumVideo,
     activeMixedQueue: active,
     mixedQueueError: error,
     flushMixedQueue: persistence.flush,

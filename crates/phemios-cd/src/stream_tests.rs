@@ -49,7 +49,7 @@ fn streaming_seeks_to_the_exact_frame_and_never_reads_beyond_track_end() {
     assert_eq!(chunk.frames().len(), 27 * 588 - 1);
     assert_eq!(
         chunk.frames().next().unwrap()[0],
-        (100i64 * 588 + 589) as i16 as f32 / 32768.
+        (100i64 * 588 + 589) as i16 as f64 / 32768.
     );
     let mut frames = chunk.frames().len();
     while let Some(chunk) = stream.next_chunk().unwrap() {

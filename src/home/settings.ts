@@ -9,7 +9,10 @@ export const homeAvatarMaximumMiB = 16;
 /** Leave room for the other Home fields inside one 8 KiB account preference. */
 export const homeAvatarMaximumDataLength = 6500;
 export type HomeLocation = HomeWeatherLocation;
+export const homeRandomKinds = ["artist", "album", "track", "radio", "collection"] as const;
+export type HomeRandomKind = (typeof homeRandomKinds)[number];
 export interface HomeSettings {
+  randomKind?: HomeRandomKind;
   version: 1;
   layout: HomeWidgetLayout[];
   limits: HomeDashboardLimits;
@@ -20,7 +23,11 @@ export interface HomeSettings {
 export function defaultHomeSettings(): HomeSettings {
   return {
     version: 1,
-    layout: homeWidgets.map(({ id }) => ({ id, visible: true })),
+    layout: homeWidgets.map(({ id, defaultVisible }) => ({
+      id,
+      visible: defaultVisible !== false,
+    })),
+    randomKind: "album",
     limits: { albums: 10, tracks: 5, artists: 5 },
   };
 }
@@ -60,8 +67,17 @@ export function parseHomeSettings(raw: unknown): HomeSettings {
     row.version !== 1 ||
     Object.keys(row).some(
       (k) =>
-        !["version", "layout", "limits", "avatarUrl", "avatarInstrument", "location"].includes(k),
+        ![
+          "version",
+          "layout",
+          "limits",
+          "avatarUrl",
+          "avatarInstrument",
+          "location",
+          "randomKind",
+        ].includes(k),
     ) ||
+    (row.randomKind !== undefined && !homeRandomKinds.includes(row.randomKind)) ||
     (row.avatarInstrument !== undefined &&
       (!isHomeAvatarInstrument(row.avatarInstrument) || row.avatarUrl !== undefined)) ||
     !Array.isArray(row.layout) ||
@@ -134,7 +150,9 @@ export function parseHomeSettings(raw: unknown): HomeSettings {
     "podcasts",
     "genres",
   ];
-  const currentDefault = homeWidgets.map(({ id }) => id);
+  const currentDefault = homeWidgets
+    .filter((row) => row.defaultVisible !== false)
+    .map(({ id }) => id);
   const beforeConcerts = currentDefault.filter((id) => id !== "concerts");
   const previousDefault = beforeConcerts
     .filter((id) => id !== "weeklyListening")
@@ -168,21 +186,22 @@ export function parseHomeSettings(raw: unknown): HomeSettings {
         layout.length === previous.length &&
         layout.every((item, index) => item.id === previous[index]),
     )
-    ? homeWidgets.map(({ id }) => ({
+    ? homeWidgets.map(({ id, defaultVisible }) => ({
         id,
-        visible: layout.find((item) => item.id === id)?.visible ?? true,
+        visible: layout.find((item) => item.id === id)?.visible ?? defaultVisible !== false,
       }))
     : layout;
   const trophiesAt = retainedLayout.findIndex((item) => item.id === "achievements");
   if (trophiesAt >= 0 && !retainedLayout.some((item) => item.id === "concerts"))
     retainedLayout.splice(trophiesAt, 0, { id: "concerts", visible: true });
   const next: HomeSettings = {
+    randomKind: row.randomKind ?? "album",
     version: 1,
     layout: [
       ...retainedLayout.map((v) => ({ ...v })),
       ...homeWidgets
         .filter((v) => !retainedLayout.some((held) => held.id === v.id))
-        .map(({ id }) => ({ id, visible: true })),
+        .map(({ id, defaultVisible }) => ({ id, visible: defaultVisible !== false })),
     ],
     limits: {
       ...row.limits,

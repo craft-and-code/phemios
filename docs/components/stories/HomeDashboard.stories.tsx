@@ -1,3 +1,8 @@
+import { CoverPlayView } from "../../../src/components/CoverPlayView";
+import { QueueAppendView } from "../../../src/components/QueueAppendView";
+import { CoverFavouriteButton } from "../../../src/components/CoverFavouriteButton";
+import { ListenLaterButtonView } from "../../../src/components/ListenLaterButtonView";
+import type { HomeMediaItem } from "../../../src/components/home-dashboard/types";
 import {
   homeDataFromStatistics,
   homeSummaryWithAccountFavourites,
@@ -1590,5 +1595,234 @@ export const IconActions: Story = {
       button.blur();
     }
     canvasElement.dataset.homeIconActionsChecked = "passed";
+  },
+};
+
+export const ListenLaterRadios: Story = {
+  args: { layout: homeLayout.map((row) => ({ ...row, visible: row.id === "profile" })) },
+  render: (args) => {
+    const [items, setItems] = createSignal([
+        {
+          id: "12345678-1234-1234-1234-123456789012",
+          title: "Radio Horizons",
+          kind: "radio" as const,
+          subtitle: "Radio en direct",
+        },
+        { id: "release:later", title: "Une éclaircie", kind: "album" as const, subtitle: "Nacre" },
+      ]),
+      [action, setAction] = createSignal("");
+    return (
+      <>
+        <HomeDashboardView
+          {...args}
+          data={{ ...args.data, listenLater: { status: "ready", value: items() } }}
+          onPlay={(item) => setAction("play:" + item.id)}
+          onOpen={(item) => setAction("open:" + item.id)}
+          onListenLaterRemove={(item) => setItems((old) => old.filter((row) => row.id !== item.id))}
+        />
+        <output aria-label="Radio action">{action()}</output>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const play = c.getByRole("button", { name: "Lire Radio Horizons" });
+    expect(within(play.closest("li")!).getByText("Radio en direct")).toBeVisible();
+    await userEvent.click(play);
+    expect(c.getByLabelText("Radio action")).toHaveTextContent(
+      "play:12345678-1234-1234-1234-123456789012",
+    );
+    await userEvent.click(c.getByRole("button", { name: /^Radio Horizons/ }));
+    expect(c.getByLabelText("Radio action")).toHaveTextContent(
+      "open:12345678-1234-1234-1234-123456789012",
+    );
+    await userEvent.click(
+      c.getByRole("button", { name: "Retirer Radio Horizons de À écouter plus tard" }),
+    );
+    expect(c.queryByRole("button", { name: "Lire Radio Horizons" })).toBeNull();
+    expect(c.getByRole("button", { name: "Lire Une éclaircie" })).toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
+    canvasElement.dataset.homeRadioLaterChecked = "passed";
+  },
+};
+
+function RecentAlbumActions(props: { item: HomeMediaItem; onAction: (intent: string) => void }) {
+  const [favourite, setFavourite] = createSignal(false),
+    [later, setLater] = createSignal(false);
+  return (
+    <>
+      <CoverPlayView
+        reference={props.item.id}
+        title={props.item.title}
+        onPlay={async () => props.onAction(`play:${props.item.id}`)}
+      />
+      <QueueAppendView
+        reference={props.item.id}
+        title={props.item.title}
+        class="cover-play play-action cover-queue-append"
+        onAppend={async () => {
+          props.onAction(`append:${props.item.id}`);
+          return 1;
+        }}
+      />
+      <CoverFavouriteButton
+        title={props.item.title}
+        selected={favourite()}
+        onToggle={(value) => {
+          setFavourite(value);
+          props.onAction(`favourite:${props.item.id}`);
+        }}
+      />
+      <ListenLaterButtonView
+        title={props.item.title}
+        selected={later()}
+        onToggle={async () => {
+          setLater(!later());
+          props.onAction(`later:${props.item.id}`);
+        }}
+      />
+    </>
+  );
+}
+
+export const DiscoveryWidgets: Story = {
+  render: (args) => {
+    const [kind, setKind] =
+      createSignal<import("../../../src/home/settings").HomeRandomKind>("album");
+    const [busy, setBusy] = createSignal(false),
+      [intent, setIntent] = createSignal("");
+    return (
+      <>
+        <HomeDashboardView
+          {...args}
+          layout={[
+            { id: "profile", visible: true },
+            { id: "randomPlayback", visible: true },
+            { id: "subscriptions", visible: true },
+            { id: "recentAlbums", visible: true },
+          ]}
+          randomKind={kind()}
+          onRandomKindChange={setKind}
+          randomBusy={busy()}
+          onRandomPlay={async (animation) => {
+            setBusy(true);
+            await animation;
+            setIntent(`random:${kind()}`);
+            setBusy(false);
+          }}
+          onRecentAlbums={() => setIntent("recent")}
+          albumActions={(item) => <RecentAlbumActions item={item} onAction={setIntent} />}
+          onOpen={(item) => setIntent(`open:${item.id}`)}
+          onPlay={(row) => setIntent(`play:${row.id}`)}
+          data={{
+            ...homeData,
+            subscriptions: {
+              status: "ready",
+              value: [
+                {
+                  id: "show-one",
+                  kind: "podcast",
+                  title: "Les Ondes du soir",
+                  subtitle: "Épisode 42 — Une nouvelle saison",
+                  unplayed: true,
+                },
+                {
+                  id: "show-two",
+                  kind: "podcast",
+                  title: "Dans les coulisses de la musique",
+                  subtitle: "Épisode 12 — Déjà écouté",
+                  unplayed: false,
+                },
+              ],
+            },
+            recentAlbums: {
+              status: "ready",
+              value: homeItems("album", 6).map((row) => ({ ...row, value: undefined })),
+            },
+          }}
+        />
+        <output aria-label="Action demandée">{intent()}</output>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    expect(c.queryByRole("button", { name: "Voir les nouveautés" })).toBeNull();
+    const profile = c.getByRole("button", { name: "Nouveauté" }),
+      random = c.getByRole("button", { name: "Au hasard" });
+    expect(
+      Math.abs(profile.getBoundingClientRect().top - random.getBoundingClientRect().top),
+    ).toBeLessThan(1);
+    const card = canvasElement.querySelector(".home-widget-recentAlbums")!,
+      grid = card.parentElement!;
+    expect(
+      Math.abs(card.getBoundingClientRect().width - grid.getBoundingClientRect().width),
+    ).toBeLessThan(2);
+    expect(card.getBoundingClientRect().height).toBe(window.innerWidth <= 600 ? 347 : 377);
+    const art = card.querySelector(".home-recent-artwork")!;
+    expect(art.getBoundingClientRect().width).toBeGreaterThan(window.innerWidth <= 600 ? 220 : 250);
+    expect(card.querySelector(".home-recent-caption .play-action")).toBeNull();
+    expect(art.querySelectorAll("button.cover-play")).toHaveLength(4);
+    for (const [name, intent] of [
+      ["Ajouter Album 1 aux favoris", "favourite:release:0"],
+      ["Ajouter Album 1 à À écouter plus tard", "later:release:0"],
+      ["Ajouter Album 1 à la suite", "append:release:0"],
+      ["Lire Album 1", "play:release:0"],
+    ] as const) {
+      const button = within(art as HTMLElement).getByRole("button", { name });
+      button.focus();
+      await userEvent.click(button);
+      expect(c.getByLabelText("Action demandée")).toHaveTextContent(intent!);
+    }
+    const cornerRects = [...art.querySelectorAll("button.cover-play")].map((button) =>
+      button.getBoundingClientRect(),
+    );
+    expect(new Set(cornerRects.map((box) => Math.round(box.left))).size).toBe(2);
+    expect(new Set(cornerRects.map((box) => Math.round(box.top))).size).toBe(2);
+    await userEvent.click(c.getByRole("button", { name: "Ouvrir Album 6" }));
+    expect(c.getByLabelText("Action demandée")).toHaveTextContent("open:release:5");
+    await userEvent.click(profile);
+    expect(c.getByLabelText("Action demandée")).toHaveTextContent("recent");
+    await userEvent.click(c.getByRole("button", { name: "Lancer les Dés" }));
+    await waitFor(() =>
+      expect(c.getByLabelText("Action demandée")).toHaveTextContent("random:album"),
+    );
+    expect(c.getAllByText("Nouvel épisode non écouté")).toHaveLength(1);
+    await userEvent.click(c.getByRole("button", { name: "Lire Les Ondes du soir" }));
+    expect(c.getByLabelText("Action demandée")).toHaveTextContent("play:show-one");
+    for (const button of [profile, random]) {
+      const box = button.getBoundingClientRect();
+      expect(box.width).toBeGreaterThan(50);
+      expect(box.right).toBeLessThanOrEqual(canvasElement.getBoundingClientRect().right + 1);
+    }
+    canvasElement.dataset.discoveryChecked = "passed";
+  },
+};
+
+export const SharedScrollEdges: Story = {
+  args: {
+    layout: [
+      { id: "topAlbums", visible: true },
+      { id: "genres", visible: true },
+      { id: "radios", visible: true },
+      { id: "podcasts", visible: true },
+    ],
+    data: {
+      ...homeData,
+      topAlbums: { status: "ready", value: homeItems("album", 40) },
+      genres: { status: "ready", value: homeItems("genre", 40) },
+      radios: { status: "ready", value: homeItems("radio", 40) },
+      podcasts: { status: "ready", value: homeItems("podcast", 40) },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const cards = [...canvasElement.querySelectorAll(".home-widget")],
+      edges = cards.map((card) => {
+        const content = card.querySelector(".home-widget-content")!;
+        expect(content.scrollHeight).toBeGreaterThan(content.clientHeight);
+        return card.getBoundingClientRect().right - content.getBoundingClientRect().right;
+      });
+    expect(Math.max(...edges) - Math.min(...edges)).toBeLessThan(1);
+    canvasElement.dataset.sharedScrollChecked = "passed";
   },
 };

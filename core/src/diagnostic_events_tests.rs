@@ -219,3 +219,50 @@ fn retained_dsp_configuration_keeps_the_requested_buffer_and_eq_mode_without_unk
         dsp_configuration(&Value::Null)
     );
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn chromecast_failure_survives_export_with_separate_load_and_stop_evidence() {
+    let mut delivery = crate::presentation_server::DeliveryReport::default();
+    delivery.index.sent = 1;
+    delivery.variant.requested = 2;
+    let receiver = serde_json::from_value(json!({
+        "elapsedMs":99,"mediaStatusCount":1,"lastPlayerState":"IDLE/LOADING",
+        "playback":{"kind":"LOAD_FAILED","reason":"GENERIC_LOAD_ERROR","detailedErrorCode":411,"playerErrorCode":4017},
+        "stop":{"kind":"INVALID_REQUEST","reason":"INVALID_MEDIA_SESSION_ID"}
+    })).unwrap();
+    let event = crate::diagnostics::cast::finished(
+        Duration::from_millis(442),
+        false,
+        true,
+        true,
+        &delivery,
+        &receiver,
+    );
+    assert_eq!(event["receiver"]["playback"]["detailedErrorCode"], 411);
+    assert_eq!(
+        event["receiver"]["stop"]["reason"],
+        "INVALID_MEDIA_SESSION_ID"
+    );
+    assert_eq!(event["receiver"]["lastPlayerState"], "IDLE/LOADING");
+    assert_eq!(event["elapsed_ms"], 442);
+    assert_eq!(event["delivery"]["variant"]["requested"], 2);
+
+    let mut retained = event.clone();
+    retained["url"] = json!("private");
+
+    retained["delivery"]["index"]["filename"] = json!("private");
+    let clean = clean_entry(&json!({"at":10,"event":retained})).unwrap();
+    assert_eq!(clean["event"], event);
+    retained["receiver"]["playback"]["kind"] = json!("private");
+    let clean = clean_entry(&json!({"at":10,"event":retained}));
+    assert!(clean.is_err());
+    let legacy = json!({"category":"chromecast","delivery":delivery,"failure":"LOAD_FAILED",
+        "started":false,"replace":false,"elapsed_ms":4508,"stop_unconfirmed":true});
+    let migrated = clean_entry(&json!({"at":10,"event":legacy})).unwrap();
+    assert_eq!(
+        migrated["event"]["receiver"]["playback"]["kind"],
+        "LOAD_FAILED"
+    );
+    assert_eq!(migrated["event"]["delivery"]["index"]["sent"], 1);
+}

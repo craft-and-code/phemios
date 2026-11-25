@@ -4,7 +4,10 @@ import { expect, userEvent, within, waitFor } from "storybook/test";
 import { Button } from "../../../packages/ui";
 import { ArtistDisplayNamesForm } from "../../../src/components/ArtistDisplayNamesForm";
 import { ArtistMetadataSection } from "../../../src/components/ArtistMetadataSection";
-import { ArtistRelationsView } from "../../../src/components/CatalogueRelations";
+import {
+  ArtistEditionContributions,
+  ArtistRelationsView,
+} from "../../../src/components/CatalogueRelations";
 import { ArtistOverview } from "../../../src/components/ArtistOverview";
 import { CatalogueDisclosure } from "../../../src/components/CatalogueDisclosure";
 
@@ -214,4 +217,70 @@ export const MinimumHeight: StoryObj<{ width: number }> = {
 export const MetadataFooterWithoutFacts: StoryObj<{ showFacts: boolean }> = {
   ...MetadataFooter,
   args: { showFacts: false },
+};
+
+const contribution = {
+  tracks: { items: [], total: 0 },
+  editions: {
+    items: [{ reference: "release:fixture", title: "Horizons", roles: ["producer"] }],
+    total: 1,
+  },
+};
+
+export const EditionContributionsFooter: StoryObj<{ onlyContributions: boolean }> = {
+  args: { onlyContributions: false },
+  render: (args) => (
+    <div class="page artist-content">
+      <ArtistOverview country={null}>
+        <ArtistRelationsView relations={{ credit_contributions: contribution }} editions={false} />
+      </ArtistOverview>
+      <ArtistMetadataSection
+        hasNames={!args.onlyContributions}
+        hasProvenance={!args.onlyContributions}
+        hasContributions
+      >
+        <Show when={!args.onlyContributions}>
+          <CatalogueDisclosure heading="Noms de l’artiste">
+            <p>Camille Laurent</p>
+          </CatalogueDisclosure>
+        </Show>
+        <ArtistEditionContributions page={contribution.editions} />
+        <Show when={!args.onlyContributions}>
+          <CatalogueDisclosure heading="Provenance de l’enrichissement">
+            <p>MusicBrainz</p>
+          </CatalogueDisclosure>
+        </Show>
+      </ArtistMetadataSection>
+    </div>
+  ),
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const footer = canvas.getByRole("heading", { name: "Métadonnées de l’artiste" }).parentElement!;
+    const panels = [...footer.querySelectorAll("details")];
+    expect(panels.map((panel) => panel.querySelector("summary")!.textContent)).toEqual(
+      args.onlyContributions
+        ? ["Contributions aux éditions (1)"]
+        : ["Noms de l’artiste", "Contributions aux éditions (1)", "Provenance de l’enrichissement"],
+    );
+    expect(canvasElement.querySelector(".artist-introduction-main details")).toBeNull();
+    for (let index = 1; index < panels.length; index++)
+      expect(
+        panels[index]!.getBoundingClientRect().top -
+          panels[index - 1]!.getBoundingClientRect().bottom,
+      ).toBeCloseTo(8, 0);
+    await userEvent.click(canvas.getByText("Contributions aux éditions"));
+    expect(canvas.getByRole("link", { name: "Horizons" })).toHaveAttribute(
+      "href",
+      "#/album/release%3Afixture",
+    );
+    expect(
+      panels[args.onlyContributions ? 0 : 1]!.querySelector("li small")?.textContent,
+    ).toBeTruthy();
+    canvasElement.dataset.editionFooterChecked = "passed";
+  },
+};
+
+export const EditionContributionsOnly: StoryObj<{ onlyContributions: boolean }> = {
+  ...EditionContributionsFooter,
+  args: { onlyContributions: true },
 };

@@ -100,6 +100,7 @@ export function QueueTrackRow(props: {
         position={props.position}
         total={props.total}
         video={!!props.row.video}
+        radio={!!props.row.radio}
         {...props.words}
       />
       <div class="queue-track-controls" classList={{ "queue-remove-column": props.standalone }}>

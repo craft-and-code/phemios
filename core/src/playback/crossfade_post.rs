@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn prepare_post(
     settings: &super::super::dsp_settings::DspSettings,
     rate: u32,
-    volume: f32,
+    volume: f64,
 ) -> Result<Option<super::super::post_processing::Post>, String> {
     super::super::post_processing::Post::for_live_profile(rate, 2, settings, volume).map(Some)
 }
@@ -69,7 +69,7 @@ pub(super) fn prepare_captured_output(
     settings: super::super::dsp_settings::DspSettings,
     policy: Policy,
     rate: u32,
-    volume: f32,
+    volume: f64,
 ) -> Result<
     (
         super::super::dsp_settings::DspSettings,

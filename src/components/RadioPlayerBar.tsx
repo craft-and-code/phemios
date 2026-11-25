@@ -1,3 +1,4 @@
+import { createMediaLevel } from "../library/media-level";
 import { loadRadioLogo } from "../radio/logo-provider";
 import { useLibrary } from "../library/context";
 import { RadioPlayerBarView } from "./RadioPlayerBarView";
@@ -5,9 +6,14 @@ import { RadioPlayerBarView } from "./RadioPlayerBarView";
 export function RadioPlayerBar(props: { playbackView: boolean }) {
   const library = useLibrary(),
     radio = library.radio;
+  const level = createMediaLevel(
+    () => (radio.status() === "playing" ? radio.station()?.uuid : undefined),
+    radio.sample,
+  );
   return (
     <RadioPlayerBarView
       station={radio.station()}
+      level={level()}
       playbackView={props.playbackView}
       onNext={
         library.player.radioQueueActive()

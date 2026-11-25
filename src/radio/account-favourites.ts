@@ -5,6 +5,7 @@ import { t } from "../i18n";
 import type { Station } from "./directory";
 import { readRadioFavourites } from "./favourites";
 export const radioAccountKey = "phemios.radio-favourites";
+export const radioListenLaterKey = "phemios.radio-listen-later";
 export interface RadioFavouriteOwner {
   source: SourceId;
   session: AccountSession;
@@ -33,13 +34,11 @@ const decode = (value: unknown) =>
   readRadioFavourites({ getItem: () => JSON.stringify(value), setItem: () => {} });
 
 /** Share the same account preference and station validation in Radios and Home. */
-export function parseAccountRadioFavourites(value: unknown): Station[] {
+export function parseAccountRadioFavourites(value: unknown, key = radioAccountKey): Station[] {
   const response = value as { values?: Record<string, unknown> } | null;
   if (!response?.values || typeof response.values !== "object" || Array.isArray(response.values))
     throw Error(t("Favoris radio illisibles."));
-  return Object.hasOwn(response.values, radioAccountKey)
-    ? decode(response.values[radioAccountKey])
-    : [];
+  return Object.hasOwn(response.values, key) ? decode(response.values[key]) : [];
 }
 
 /** Current-owner preferences retain only public station metadata; playback never uses this service. */
@@ -50,6 +49,7 @@ export function createAccountRadioFavourites(
     method: "GET" | "PATCH",
     body?: unknown,
   ) => Promise<unknown>,
+  key = radioAccountKey,
 ) {
   const [stations, setStations] = createSignal<Station[]>([]),
     [error, setError] = createSignal(""),
@@ -67,7 +67,7 @@ export function createAccountRadioFavourites(
     if (!heldOwner) return;
     void (async () => {
       try {
-        const rows = parseAccountRadioFavourites(await request(heldOwner, "GET"));
+        const rows = parseAccountRadioFavourites(await request(heldOwner, "GET"), key);
         if (epoch === generation) {
           setStations(rows);
           setLoaded(true);
@@ -81,17 +81,23 @@ export function createAccountRadioFavourites(
   async function publish(rows: Station[]) {
     const heldOwner = identity(),
       epoch = generation;
-    if (!heldOwner || !loaded() || busy()) return;
+    if (!heldOwner || heldOwner.session.account.role === "auditor" || !loaded() || busy())
+      return false;
     setBusy(true);
     setError("");
     try {
       const value = { version: 1, stations: decode({ version: 1, stations: rows }) };
       if (new TextEncoder().encode(JSON.stringify(value)).length > 8192)
         throw Error(t("La limite de favoris radio du compte est atteinte."));
-      await request(heldOwner, "PATCH", { values: { [radioAccountKey]: value } });
-      if (epoch === generation && heldOwner === identity()) setStations(value.stations);
+      await request(heldOwner, "PATCH", { values: { [key]: value } });
+      if (epoch === generation && heldOwner === identity()) {
+        setStations(value.stations);
+        return true;
+      }
+      return false;
     } catch (failure) {
       if (epoch === generation) setError(String(failure));
+      return false;
     } finally {
       if (epoch === generation) setBusy(false);
     }
@@ -100,6 +106,7 @@ export function createAccountRadioFavourites(
     stations,
     error,
     busy,
+    loading: () => !!identity() && !loaded() && !error(),
     available: () => !!identity() && loaded(),
     has: (uuid: string) => stations().some((row) => row.uuid === uuid),
     toggle: (row: Station) =>
@@ -108,6 +115,8 @@ export function createAccountRadioFavourites(
           ? stations().filter((value) => value.uuid !== row.uuid)
           : [...stations(), row],
       ),
+    remove: (uuid: string) => publish(stations().filter((row) => row.uuid !== uuid)),
+    clear: () => publish([]),
     importDevice: (rows: Station[]) =>
       publish([
         ...stations(),

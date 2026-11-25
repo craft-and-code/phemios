@@ -197,6 +197,11 @@ fn narrow_actions_keep_unrelated_data_and_unknown_retained_fields() {
         .update(Source::Server, &client, "remove", &feed()["url"])
         .unwrap();
     assert_eq!(state["episodes"], json!([marker]));
+    let unmarked = store
+        .update(Source::Server, &client, "unmark", &marker)
+        .unwrap();
+    assert_eq!(unmarked["episodes"], json!([]));
+    assert_eq!(unmarked["feeds"], state["feeds"]);
     assert_eq!(state["feeds"], json!([]));
     let value: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
     assert_eq!(value["future"], json!({"keep":true}));

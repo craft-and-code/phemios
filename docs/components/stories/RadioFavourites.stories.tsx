@@ -18,7 +18,7 @@ const meta = {
   title: "Media/RadioFavourites",
   component: RadioFavourites,
   args: {
-    favourites: { stations: () => stations, error: () => "", toggle: async () => {} },
+    favourites: { stations: () => stations, error: () => "", toggle: async () => true },
     radio: {
       station: () => undefined,
       status: () => "idle",
@@ -61,7 +61,7 @@ export const WholeColumnScroll: Story = {
 
 export const InspectActions: Story = {
   args: {
-    favourites: { stations: () => stations.slice(0, 2), error: () => "", toggle: async () => {} },
+    favourites: { stations: () => stations.slice(0, 2), error: () => "", toggle: async () => true },
     onInspect: () => {},
   },
   render: (args) => {

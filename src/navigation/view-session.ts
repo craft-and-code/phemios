@@ -101,8 +101,10 @@ export function createViewSession() {
     ordinaryLyrics: true,
     floatingLyrics: true,
   });
+  const playbackOrbit = createSignal<readonly [number, number]>([0, 0]);
   const collections = new WeakMap<AccountSession, Map<string, CollectionDisplay>>();
   return {
+    playbackOrbit,
     collectionDisplay(owner: AccountSession, source: SourceId, id: string, compact: boolean) {
       let layouts = collections.get(owner);
       if (!layouts) {

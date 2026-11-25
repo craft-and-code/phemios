@@ -5,7 +5,7 @@ pub(super) struct Envelope {
     duration_ms: u64,
     sample_rate: u32,
     pub bucket_frames: u64,
-    pub peaks: Vec<Option<f32>>,
+    pub peaks: Vec<Option<f64>>,
     frames: u64,
 }
 impl Envelope {
@@ -23,7 +23,7 @@ impl Envelope {
     pub fn snapshot(&self) -> Value {
         json!({"reference":self.reference,"duration_ms":self.duration_ms,"sample_rate":self.sample_rate,"bucket_frames":self.bucket_frames,"peaks":self.peaks})
     }
-    pub fn record(&mut self, offset: u64, samples: impl Iterator<Item = [f32; 2]>) {
+    pub fn record(&mut self, offset: u64, samples: impl Iterator<Item = [f64; 2]>) {
         for (index, sample) in samples.enumerate() {
             let Some(frame) = offset
                 .checked_add(index as u64)

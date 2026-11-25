@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, within, userEvent } from "storybook/test";
-import { For, type JSX } from "solid-js";
+import { createSignal, For, Show, type JSX } from "solid-js";
+import { ReleaseTypeFilter } from "../../../src/components/ReleaseTypeFilter";
 import { ArtistContributions } from "../../../src/components/ArtistContributions";
 import { ContributionTracksView } from "../../../src/components/ContributionTracksView";
 import { AlbumCardView } from "../../../src/components/AlbumCardView";
@@ -250,5 +251,66 @@ export const LiveRecordings: Story = {
       "Night on stage",
     );
     canvasElement.dataset.liveSectionChecked = "passed";
+  },
+};
+
+export const EmptyWithControls: Story = {
+  args: {
+    participations: [],
+    compilations: [],
+    filters: (
+      <Show when={false}>
+        <span>Filtre indisponible</span>
+      </Show>
+    ),
+    participationPagination: (
+      <Show when={false}>
+        <span>Pagination indisponible</span>
+      </Show>
+    ),
+  },
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.queryByRole("heading")).toBeNull();
+    expect(canvasElement.querySelector(".artist-contributions section")).toBeNull();
+    expect(canvasElement.querySelector(".album-grid")).toBeNull();
+    expect(
+      canvasElement.querySelector(".artist-contributions")!.getBoundingClientRect().height,
+    ).toBe(0);
+    canvasElement.dataset.emptyContributionsChecked = "passed";
+  },
+};
+
+export const FilteredEmpty: Story = {
+  render: (args) => {
+    const [live, setLive] = createSignal(true);
+    return (
+      <ArtistContributions
+        {...args}
+        participations={live() ? [] : editions}
+        compilations={[]}
+        filters={
+          <ReleaseTypeFilter
+            totals={{ album: 3, live: 0 }}
+            value={live() ? "live" : "album"}
+            onChange={(category) => setLive(category === "live")}
+          />
+        }
+        participationPagination={
+          <Show when={false}>
+            <span>Pagination indisponible</span>
+          </Show>
+        }
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.queryByRole("heading")).toBeNull();
+    expect(canvasElement.querySelector(".album-grid")).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Albums (3)" }));
+    expect(canvas.getByRole("heading", { name: "Participations" })).toBeVisible();
+    expect(canvasElement.querySelectorAll(".album-card")).toHaveLength(3);
+    canvasElement.dataset.filteredContributionsChecked = "passed";
   },
 };

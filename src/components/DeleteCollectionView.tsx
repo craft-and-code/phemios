@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { Show } from "solid-js";
 import { t } from "../i18n";
 import { ConfirmationDialog } from "./ConfirmationDialog";
@@ -18,17 +19,15 @@ export function DeleteCollectionView(props: {
   const title = () => t("Supprimer la collection {0}", props.name);
   return (
     <>
-      <button
-        type="button"
+      <IconButton
+        icon={<Icon name="trash" />}
         class="icon-button quiet"
-        aria-label={title()}
+        label={title()}
         title={title()}
         aria-haspopup="dialog"
         disabled={props.disabled || props.busy}
         onClick={props.onOpen}
-      >
-        <Icon name="trash" />
-      </button>
+      />
       <Show when={props.confirming}>
         <ConfirmationDialog
           title={title()}

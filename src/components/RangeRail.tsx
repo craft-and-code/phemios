@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { Icon } from "./Icon";
 import { ResultCount } from "./ResultCount";
 import { RangeRailBounds } from "./RangeRailBounds";
@@ -92,10 +93,9 @@ export function RangeRail(props: Props) {
         <Show when={props.resultCount !== undefined}>
           <ResultCount value={props.resultCount!} />
         </Show>
-        <button
-          type="button"
+        <IconButton
           class="icon-button quiet rail-reset"
-          aria-label={t("Réinitialiser {0}", props.label)}
+          label={t("Réinitialiser {0}", props.label)}
           title={t("Réinitialiser {0}", props.label)}
           disabled={props.value[0] === props.domain[0] && props.value[1] === props.domain[1]}
           onClick={() => {
@@ -104,9 +104,8 @@ export function RangeRail(props: Props) {
             setHover(undefined);
             props.onChange([props.domain[0], props.domain[1]]);
           }}
-        >
-          <Icon name="refresh" />
-        </button>
+          icon={<Icon name="refresh" />}
+        />
       </div>
       <div
         class="rail-track"

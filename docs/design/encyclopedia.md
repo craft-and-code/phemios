@@ -62,6 +62,8 @@ The summary continuation is inline at the end of prose with a separating space, 
 
 Long biography readers expose a floating Back to top arrow at the bottom-right above the player footer once their actual scroll container has moved beyond 120 px. It returns the actual scroller to zero, retaining the shell header above the reader, respects reduced motion, then returns keyboard focus to its title without changing the route. The control hides at the top and on non-overflowing readers; scoped passive scroll and size observers are released on unmount. It does not reserve prose width or alter scroll height.
 
+The biography reader identifies its catalogue illustrations separately from the Wikipedia extract. Its heart action uses the shared icon presenter and toggles the current account’s saved copy: a retained biography remains removable, while pending or unavailable private writes disable the action. Removing the private copy leaves the displayed text, public cache and original article intact.
+
 The dedicated artist/label biography reader also exposes the shared download icon beside its title. It exports the entire retained Wikipedia extract through the existing account-independent `encyclopedia_export` contract, including provenance, revision, licence and retrieval date; neither typography transformations nor the introduction-only summary replace its text. Direct publication to system Downloads, without an application/category subfolder, and collision-preserving filenames apply. No network read or private saved-article mutation occurs. Browser preview disables the action; failures remain in the reader, and the common button provides activity and a temporary success check.
 
 ## External resource links

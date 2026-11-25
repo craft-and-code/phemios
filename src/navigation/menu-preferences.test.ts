@@ -399,3 +399,26 @@ it("offers Support as the last default tools item and appends it to an existing 
     "support",
   );
 });
+
+it("places MTV before other musical sources for new and previously saved menus", () => {
+  const order = defaultMenuOrder();
+  for (const version of [1, 9]) {
+    const previous: typeof order = order.filter((id) => id !== "mtv");
+    previous.splice(previous.indexOf("podcasts") + 1, 0, "mtv");
+    const restored = readMenuPreferences({
+      getItem: () =>
+        JSON.stringify({
+          version,
+          order:
+            version === 1
+              ? previous.filter((id) => sections.some((row) => row.id === id))
+              : previous,
+          hidden: ["mtv"],
+        }),
+    });
+    expect(restored.order.indexOf("mtv")).toBeLessThan(restored.order.indexOf("radio"));
+    expect(restored.order.indexOf("mtv")).toBeLessThan(restored.order.indexOf("podcasts"));
+    expect(restored.hidden).toContain("mtv");
+    expect(new Set(restored.order).size).toBe(restored.order.length);
+  }
+});

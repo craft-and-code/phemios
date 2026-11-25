@@ -341,3 +341,36 @@ fn listening_cards_keep_png_bytes_and_never_replace_downloads() {
     assert_eq!(fs::read_dir(&root).unwrap().count(), 2);
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn artist_pdf_download_uses_confirmed_name_preserves_unicode_and_never_overwrites() {
+    let folder = std::env::temp_dir().join(format!("phemios_artist_pdf_{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let detail = serde_json::json!({"reference":"artist:example","name":"Camille Étoile / Studio"});
+    let bytes = b"%PDF-1.7\nfixture\n%%EOF\n";
+    let first = publish_artist_pdf(&folder, "artist:example", &detail, bytes).unwrap();
+    let second = publish_artist_pdf(&folder, "artist:example", &detail, bytes).unwrap();
+    assert_ne!(first, second);
+    assert!(
+        first
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .contains("Camille Étoile - Studio")
+    );
+    assert_eq!(std::fs::read(&first).unwrap(), bytes);
+    assert!(publish_artist_pdf(&folder, "artist:other", &detail, bytes).is_err());
+    assert!(publish_artist_pdf(&folder, "artist:example", &detail, b"not a PDF").is_err());
+    assert!(
+        publish_artist_pdf(&folder, "artist:example", &detail, b"%PDF-1.7\ntruncated").is_err()
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            std::fs::metadata(&first).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
+    std::fs::remove_dir_all(folder).unwrap();
+}

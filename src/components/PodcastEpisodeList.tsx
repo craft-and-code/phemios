@@ -9,7 +9,9 @@ import type { Episode } from "../podcasts/feed";
 export function PodcastEpisodeList(props: {
   episodes: readonly Episode[];
   scope: unknown;
-  listened?: (episode: Episode) => boolean;
+  listened?: ((episode: Episode) => boolean) | undefined;
+  onListened?: ((episode: Episode, listened: boolean) => void) | undefined;
+  marking?: boolean | undefined;
   actions: (episode: Episode) => JSX.Element;
 }) {
   const page = createEpisodePaging(
@@ -24,17 +26,39 @@ export function PodcastEpisodeList(props: {
             <li>
               <div class="podcast-episode-text">
                 <strong>{row.title}</strong>
-                <small>
-                  {row.date ? new Date(row.date).toLocaleDateString(locale()) : ""}
-                  {row.duration
-                    ? ` · ${Math.floor(row.duration / 60)}:${String(Math.floor(row.duration % 60)).padStart(2, "0")}`
-                    : ""}
-                </small>
-                <Show when={props.listened?.(row)}>
-                  <small class="podcast-listened">
-                    <Icon name="check" /> {t("Écouté")}
-                  </small>
-                </Show>
+                <div class="podcast-episode-meta">
+                  <Show when={props.listened}>
+                    <span
+                      class="podcast-episode-status"
+                      classList={{ "podcast-listened": !!props.listened?.(row) }}
+                    >
+                      <button
+                        type="button"
+                        class="podcast-completion-toggle"
+                        aria-pressed={!!props.listened?.(row)}
+                        aria-label={
+                          props.listened?.(row)
+                            ? t("Marquer {0} comme non écouté", row.title)
+                            : t("Marquer {0} comme écouté", row.title)
+                        }
+                        disabled={!props.onListened || props.marking}
+                        onClick={() => props.onListened?.(row, !props.listened?.(row))}
+                      >
+                        <Icon name={props.listened?.(row) ? "check" : "circle"} />
+                        <span>{props.listened?.(row) ? t("Écouté") : t("Non écouté")}</span>
+                      </button>
+                    </span>
+                  </Show>
+                  <Show when={row.date || row.duration}>
+                    <small>
+                      {row.date ? new Date(row.date).toLocaleDateString(locale()) : ""}
+                      {row.date && row.duration ? " · " : ""}
+                      {row.duration
+                        ? `${Math.floor(row.duration / 60)}:${String(Math.floor(row.duration % 60)).padStart(2, "0")}`
+                        : ""}
+                    </small>
+                  </Show>
+                </div>
                 <Show when={row.summary}>
                   <p>{row.summary}</p>
                 </Show>

@@ -77,6 +77,7 @@ function fixture(options?: {
     state: native,
     queue: vi.fn(() => initial.map((r, index) => ({ ...r, index }))),
     busy: () => false,
+    appending: () => false,
     error: () => "",
     device: () => "output",
     isCd: () => false,
@@ -115,6 +116,7 @@ function fixture(options?: {
   });
   return {
     queue,
+    music,
     native,
     setNative,
     setSeeking,
@@ -877,6 +879,77 @@ function videoFixture() {
   });
   return { ...f, video };
 }
+
+it("appends only the explicitly chosen excluded clip, retaining album numbering and repeated occurrences without playback", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      const { queue, native, video, start } = videoFixture();
+      const before = native();
+      const list = { ...bonusVideos, excluded: bonusVideos.items.map((row) => row.id) };
+      expect(await queue.appendAlbumVideo(bonusAlbum, list, 1, 1)).toBe(1);
+      expect(await queue.appendAlbumVideo(bonusAlbum, list, 1, 1)).toBe(1);
+      expect(queue.queue().map((row) => row.title)).toEqual(["a", "b", "Studio", "Studio"]);
+      const clips = queue.queue().filter((row) => row.video);
+      expect(clips.map(({ number, albumTotal }) => [number, albumTotal])).toEqual([
+        [3, 3],
+        [3, 3],
+      ]);
+      expect(new Set(clips.map((row) => row.index)).size).toBe(2);
+      expect(start).not.toHaveBeenCalled();
+      expect(video.current()).toBeUndefined();
+      expect(native()).toBe(before);
+    } finally {
+      dispose();
+    }
+  });
+});
+it("can prepare a single clip in an empty queue without starting it", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      const { queue, nativeQueue, video, start, setNative } = videoFixture();
+      vi.mocked(nativeQueue).mockReturnValue([]);
+      setNative({ ...idlePlayback });
+      expect(await queue.appendAlbumVideo(bonusAlbum, bonusVideos, 0, 1)).toBe(1);
+      expect(queue.queue().map((row) => row.title)).toEqual(["Live"]);
+      expect(queue.state().status).toBe("idle");
+      expect(start).not.toHaveBeenCalled();
+      expect(video.current()).toBeUndefined();
+    } finally {
+      dispose();
+    }
+  });
+});
+it.each(["source", "cd", "hqplayer", "busy", "appending", "auditor", "unavailable", "missing"])(
+  "refuses an individual clip when %s admission fails without editing the queue",
+  async (reason) => {
+    await createRoot(async (dispose) => {
+      try {
+        const { queue, music, owner, setOwner, start, video } = videoFixture();
+        const before = queue.queue();
+        if (reason === "cd") music.isCd = () => true;
+        if (reason === "hqplayer") music.device = () => "@hqplayer";
+        if (reason === "busy") music.busy = () => true;
+        if (reason === "appending") music.appending = () => true;
+        if (reason === "unavailable") music.canStart = () => false;
+        if (reason === "auditor")
+          setOwner({ ...owner(), account: { ...owner().account, role: "auditor" } });
+        const album =
+          reason === "source"
+            ? { ...bonusAlbum, reference: "release:@phemios/server/bonus" }
+            : bonusAlbum;
+        expect(
+          await queue.appendAlbumVideo(album, bonusVideos, reason === "missing" ? 2 : 0, 1),
+        ).toBe(0);
+        expect(queue.queue()).toEqual(before);
+        expect(queue.error()).not.toBe("");
+        expect(start).not.toHaveBeenCalled();
+        expect(video.current()).toBeUndefined();
+      } finally {
+        dispose();
+      }
+    });
+  },
+);
 
 it("queues album clips before EOF, respects reorder and removal, and resumes a stopped clip at its own position", async () => {
   await createRoot(async (dispose) => {

@@ -1,4 +1,4 @@
-import { createEffect, onCleanup, onMount } from "solid-js";
+import { createEffect, createMemo, onCleanup, onMount } from "solid-js";
 import { createFallingPeaks } from "../visualizer/falling-peaks";
 /** DOM-only peak animation; existing consumed spectrum remains the sole source of levels. */
 export function FrequencyPeaks(props: {
@@ -8,13 +8,27 @@ export function FrequencyPeaks(props: {
   position: number;
   reference: string;
   playing: boolean;
+  background?: boolean | undefined;
 }) {
+  const playing = createMemo(() => props.playing);
   const model = createFallingPeaks(),
     nodes: HTMLSpanElement[] = [];
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   let frame = 0,
     last = 0,
-    lastDraw = 0;
+    lastDraw = 0,
+    timerFrame = false;
+  const hidden = () => !props.background && document.hidden;
+  const cancelFrame = () => {
+    if (timerFrame) window.clearTimeout(frame);
+    else cancelAnimationFrame(frame);
+  };
+  const nextFrame = () => {
+    timerFrame = props.background === true;
+    frame = timerFrame
+      ? window.setTimeout(() => tick(performance.now()), 33)
+      : requestAnimationFrame(tick);
+  };
   function render() {
     model.step(0).forEach((r, i) => {
       const node = nodes[i];
@@ -25,7 +39,7 @@ export function FrequencyPeaks(props: {
   }
   function tick(now: number) {
     frame = 0;
-    if (!props.playing || document.hidden || reduced.matches) {
+    if (!playing() || hidden() || reduced.matches) {
       last = 0;
       return;
     }
@@ -36,24 +50,24 @@ export function FrequencyPeaks(props: {
       lastDraw = now;
       render();
     }
-    frame = requestAnimationFrame(tick);
+    nextFrame();
   }
   function schedule() {
-    cancelAnimationFrame(frame);
+    cancelFrame();
     frame = 0;
     last = 0;
-    if (document.hidden) return;
+    if (hidden()) return;
     render();
-    if (props.playing && !reduced.matches) frame = requestAnimationFrame(tick);
+    if (playing() && !reduced.matches) nextFrame();
   }
   createEffect(() => {
-    if (props.playing) {
+    if (playing()) {
       model.observe(props.levels, props.position, props.reference);
-      if (!document.hidden) render();
+      if (!hidden()) render();
     }
   });
   createEffect(() => {
-    void props.playing;
+    void playing();
     schedule();
   });
   onMount(() => {
@@ -61,7 +75,7 @@ export function FrequencyPeaks(props: {
     reduced.addEventListener("change", schedule);
     schedule();
     onCleanup(() => {
-      cancelAnimationFrame(frame);
+      cancelFrame();
       document.removeEventListener("visibilitychange", schedule);
       reduced.removeEventListener("change", schedule);
     });

@@ -502,3 +502,54 @@ it("keeps a radio alarm silent until playback and excludes buffering from its ga
     vi.useRealTimers();
   }
 });
+
+it("resolves the stream while inherited volume is pending, without playing before the gain is known", async () => {
+  await createRoot(async (dispose) => {
+    let finish!: (value: number) => void;
+    const volume = new Promise<number>((done) => {
+      finish = done;
+    });
+    const resolve = vi.fn(async (uuid: string) => ({
+      stationuuid: uuid,
+      url: "https://radio.example.org/live.mp3",
+    }));
+    const audio = media();
+    const player = createRadioPlayback(
+      resolve,
+      async () => {},
+      () => audio,
+      () => volume,
+    );
+    const pending = player.start(station);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(resolve).toHaveBeenCalledOnce();
+    expect(audio.play).not.toHaveBeenCalled();
+    finish(0);
+    await pending;
+    expect(audio.volume).toHaveBeenLastCalledWith(0);
+    expect(audio.play).toHaveBeenCalledOnce();
+    dispose();
+  });
+});
+
+it("refreshes a failed stream on explicit retry instead of reusing its cached URL", async () => {
+  await createRoot(async (dispose) => {
+    const resolve = vi.fn(async (uuid: string) => ({
+      stationuuid: uuid,
+      url: "https://radio.example.org/live.mp3",
+    }));
+    const audio = media();
+    audio.play = vi.fn().mockRejectedValueOnce(Error("Unavailable")).mockResolvedValue(undefined);
+    const player = createRadioPlayback(
+      resolve,
+      async () => {},
+      () => audio,
+    );
+    await player.start(station);
+    expect(player.status()).toBe("error");
+    await player.start(station);
+    expect(resolve).toHaveBeenLastCalledWith(station.uuid, true);
+    dispose();
+  });
+});

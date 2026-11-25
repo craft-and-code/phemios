@@ -33,7 +33,7 @@ pub(super) fn stream(
     let mut read_position = offset;
     let mut ended = false;
     let mut paused = false;
-    let mut pending: Option<(u64, std::vec::IntoIter<[f32; 8]>)> = None;
+    let mut pending: Option<(u64, std::vec::IntoIter<[f64; 8]>)> = None;
     let mut sent = 0u64;
     let mut seek_id = None;
     let mut progress = Instant::now();

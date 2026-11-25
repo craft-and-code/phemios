@@ -1,3 +1,5 @@
+import { latestEpisode } from "../podcasts/latest";
+import { radioBrowseSession } from "../radio/browse-session";
 import {
   createEffect,
   createMemo,
@@ -123,6 +125,16 @@ export function createHomeMedia(
     }
     if (item.kind === "radio") return <StationLogo uuid={item.id} load={loadRadioLogo} />;
     if (item.kind === "podcast") {
+      if (item.feedUrl && item.image)
+        return (
+          <img
+            src={item.image}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer"
+          />
+        );
       const image = podcastImages.current()?.get(item.id);
       if (image)
         return (
@@ -189,9 +201,28 @@ export function createHomeMedia(
     );
   }
   function open(item: HomeMediaItem) {
+    if (current() && item.kind === "podcast" && item.feedUrl) {
+      onNavigate(`#/podcasts?feed=${encodeURIComponent(item.feedUrl)}`);
+      return;
+    }
+    if (current() && item.kind === "radio") {
+      const station = library.radioListenLater.stations().find((row) => row.uuid === item.id);
+      if (station) radioBrowseSession.inspect(station);
+    }
     if (current()) openHomeMedia(item, library.source(), onNavigate, onGenre);
   }
   function play(item: HomeMediaItem) {
+    if (current() && item.playable !== false && item.kind === "podcast" && item.feedUrl) {
+      const feed = library.podcastSubscriptions.feeds().find((row) => row.url === item.feedUrl),
+        episode = feed && latestEpisode(feed.episodes);
+      if (feed && episode) void library.podcast.start(feed, episode);
+      return;
+    }
+    if (current() && item.kind === "radio" && item.playable !== false) {
+      const station = library.radioListenLater.stations().find((row) => row.uuid === item.id);
+      if (station) void library.radio.start(station);
+      return;
+    }
     if (
       current() &&
       item.playable !== false &&

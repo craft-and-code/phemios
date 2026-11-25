@@ -68,7 +68,7 @@ export function DiagnosticControls(props: {
           </ActionButton>
         </Show>
         <ActionButton
-          icon="download"
+          icon="file-download"
           busy={props.busy === true && (!props.action || props.action === "export")}
           disabled={!props.available || props.busy === true}
           onClick={props.onExport}

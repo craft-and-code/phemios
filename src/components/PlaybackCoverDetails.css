@@ -322,3 +322,28 @@
     width: min(100%, max(120px, calc(100cqh - 210px)));
   }
 }
+
+.radio-song-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.radio-song-actions > a {
+  margin-inline-end: auto;
+}
+
+.radio-programme-facts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.radio-programme-facts > p {
+  margin: 0;
+  text-box: trim-both cap alphabetic;
+}
+.radio-song-actions:empty {
+  display: none;
+}

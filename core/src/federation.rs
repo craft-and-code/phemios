@@ -73,6 +73,7 @@ fn identity_key(key: &str) -> bool {
             | "archive_for"
             | "references"
             | "reference"
+            | "artist_reference"
             | "preferred"
             | "ref"
             | "release"

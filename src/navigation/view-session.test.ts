@@ -109,3 +109,22 @@ it("retains the collection display and selected edition by collection, source an
       .presentation(),
   ).toBe("grid");
 });
+
+it("shares scene orientation across views without publishing unrelated display controls", () => {
+  createRoot((dispose) => {
+    const session = createViewSession();
+    let updates = 0;
+    createComputed(() => {
+      session.control("labelsSort")[0]();
+      updates++;
+    });
+    const [readMac, rotate] = session.playbackOrbit;
+    const [readTV] = session.playbackOrbit;
+    rotate([0.6, -0.3]);
+    expect(readMac()).toEqual([0.6, -0.3]);
+    expect(readTV()).toBe(readMac());
+    expect(updates).toBe(1);
+    expect(createViewSession().playbackOrbit[0]()).toEqual([0, 0]);
+    dispose();
+  });
+});

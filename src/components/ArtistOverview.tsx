@@ -7,6 +7,7 @@ import { RelationsEntry } from "./RelationsEntry";
 export function ArtistOverview(
   props: ComponentProps<typeof ArtistFactsCard> & {
     children: JSX.Element;
+    annotations?: JSX.Element;
     actions?: {
       reference: string;
       showImages: () => void;
@@ -19,6 +20,7 @@ export function ArtistOverview(
     <div class="artist-introduction">
       <div class="artist-introduction-main">
         {props.children}
+        {props.annotations}
         <Show when={props.actions}>
           {(actions) => (
             <div class="artist-overview-actions">
@@ -42,6 +44,8 @@ export function ArtistOverview(
         </Show>
       </div>
       <ArtistFactsCard
+        onExport={props.onExport}
+        exportIdentity={props.exportIdentity}
         activity={props.activity}
         country={props.country}
         countryCode={props.countryCode}

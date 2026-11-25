@@ -99,3 +99,8 @@ pub mod os_alarms;
 
 /// Bounded parallel publication to independently admitted transfer destinations.
 pub mod transfer_parallel;
+
+/// Explicit temporary HLS delivery of the application presentation.
+pub mod presentation_server;
+
+pub mod mtv_player;
