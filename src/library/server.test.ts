@@ -307,3 +307,9 @@ it("retains an explicit inactive artist separately from an unknown or legacy act
   expect(snapshot.artists[1]?.activity?.active).toBeNull();
   expect(snapshot.artists[2]?.activity).toBeUndefined();
 });
+
+it("identifies malformed album metadata fields without including private values", () => {
+  for (const field of ["reference", "title", "artist"] as const) {
+    expect(() => parseAlbum({ ...album, [field]: {} })).toThrow(`album.${field}`);
+  }
+});

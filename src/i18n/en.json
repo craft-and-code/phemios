@@ -4971,5 +4971,11 @@
   "L’affichage TV n’a pas pu démarrer.": "The TV display could not start.",
   "L’affichage TV a été fermé.": "The TV display was closed.",
   "Partagez la vue Lecture, ses vidéos et son audio sur votre téléviseur.": "Share the Playback view, its videos and audio on your television.",
-  "L’affichage TV indépendant nécessite macOS 14 ou ultérieur.": "The independent TV display requires macOS 14 or later."
+  "L’affichage TV indépendant nécessite macOS 14 ou ultérieur.": "The independent TV display requires macOS 14 or later.",
+  "Champ Aède invalide : {0}.": "Invalid Aède field: {0}.",
+  "Vidéos exclues": "Excluded videos",
+  "Pistes et vidéos exclues": "Excluded tracks and videos",
+  "Recochez une vidéo pour la réinclure dans la lecture de son album et les ajouts groupés. Les fichiers restent inchangés.": "Check a video again to include it in album playback and bulk additions. Files remain unchanged.",
+  "Chargement des vidéos exclues…": "Loading excluded videos…",
+  "Aucune vidéo exclue dans cette bibliothèque.": "No excluded videos in this library."
 }

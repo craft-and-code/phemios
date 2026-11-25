@@ -1452,18 +1452,27 @@ describe("queue additions", () => {
       }
     });
   });
-  it.each([true, false])(
-    "appends the two remaining clips when the audio track and one bonus clip are excluded (cached edition=%s)",
-    async (cached) => {
+  it.each(
+    [true, false].flatMap((cached) =>
+      [undefined, "local", "server"].map((source) => [cached, source] as const),
+    ),
+  )(
+    "appends the two remaining clips when the audio track and one bonus clip are excluded (cached edition=%s, source=%s)",
+    async (cached, source) => {
       await createRoot(async (dispose) => {
         try {
+          const edition = {
+            ...album,
+            reference: source ? `release:@phemios/${source}/ep` : album.reference,
+            artist: source ? `artist:@phemios/${source}/portishead` : null,
+          };
           const owner = { account: { role: "user" } } as AccountSession;
           const deferAppend = vi.fn(
             async (rows: import("./playback-selection").PlayableSelection[]) => rows.length,
           );
           const player = createPlayback(
             () => true,
-            () => ({ albums: cached ? [{ ...album, trackCount: 1 }] : [], artists: [] }),
+            () => ({ albums: cached ? [{ ...edition, trackCount: 1 }] : [], artists: [] }),
             undefined,
             () => owner,
             undefined,
@@ -1471,22 +1480,28 @@ describe("queue additions", () => {
           );
           vi.mocked(requestAede).mockImplementation(async (path) => {
             if (path === "/api/v1/status")
-              return { capabilities: ["album_videos_v1", "album_video_visibility_v1"] };
+              return {
+                capabilities: [
+                  "album_track_visibility",
+                  "album_videos_v1",
+                  "album_video_visibility_v1",
+                ],
+              };
             if (path === "/api/v1/album")
               return {
-                reference: album.reference,
-                title: album.title,
+                reference: edition.reference,
+                title: edition.title,
                 kind: "release",
-                album_artist: album.artist,
-                year: album.year,
-                tracks: ["track:excluded"],
+                album_artist: edition.artist,
+                year: edition.year,
+                tracks: [source ? `track:@phemios/${source}/excluded` : "track:excluded"],
                 release_group: null,
                 labels: [],
                 cover_path: null,
               };
             if (path === "/api/v1/album-videos")
               return {
-                release: album.reference,
+                release: edition.reference,
                 items: [1, 2, 3].map((n) => ({
                   id: String(n).padStart(16, "0"),
                   name: `0${n} Clip ${n}.mp4`,
@@ -1496,9 +1511,9 @@ describe("queue additions", () => {
               };
             if (path === "/api/me/v1/annotation")
               return {
-                reference: album.reference,
+                reference: edition.reference,
                 annotation: {
-                  reference: album.reference,
+                  reference: edition.reference,
                   loved: false,
                   rating: null,
                   note: null,
@@ -1508,7 +1523,7 @@ describe("queue additions", () => {
               };
             return { items: [] };
           });
-          expect(await player.appendReference(album.reference)).toBe(2);
+          expect(await player.appendReference(edition.reference)).toBe(2);
           expect(player.error()).toBe("");
           expect(
             deferAppend.mock.calls[0]?.[0].map(({ title, number, albumTotal }) => [

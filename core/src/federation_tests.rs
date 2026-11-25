@@ -408,3 +408,18 @@ fn credit_audit_artist_links_keep_their_source() {
     );
     assert_eq!(value["items"][0]["artist"], "Example");
 }
+
+#[test]
+fn album_navigation_artist_retains_its_origin_for_video_only_selections() {
+    for source in [Source::Local, Source::Server] {
+        let mut value = json!({"kind":"release","reference":"release:ep","album_artist":"artist:portishead","tracks":["track:excluded"],"title":"EP"});
+        let original = value.clone();
+        map(&mut value, source, true).unwrap();
+        assert_eq!(value["album_artist"], qualify("artist:portishead", source));
+        assert_eq!(value["title"], "EP");
+        map(&mut value, source, false).unwrap();
+        assert_eq!(value, original);
+    }
+    let mut foreign = json!({"album_artist":qualify("artist:p", Source::Server)});
+    assert!(map(&mut foreign, Source::Local, false).is_err());
+}

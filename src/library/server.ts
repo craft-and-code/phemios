@@ -63,8 +63,9 @@ function object(value: unknown): Record<string, unknown> {
     throw new Error(t("Réponse Aède invalide."));
   return value as Record<string, unknown>;
 }
-function string(value: unknown): string {
-  if (typeof value !== "string") throw new Error(t("Champ Aède invalide."));
+function string(value: unknown, field?: string): string {
+  if (typeof value !== "string")
+    throw new Error(field ? t("Champ Aède invalide : {0}.", field) : t("Champ Aède invalide."));
   return value;
 }
 function strings(value: unknown): string[] {
@@ -217,7 +218,7 @@ export function parseAlbum(value: unknown): Album {
     row.disc_count !== undefined &&
     (!Number.isSafeInteger(row.disc_count) || Number(row.disc_count) < 0)
   )
-    throw new Error(t("Champ Aède invalide."));
+    throw new Error(t("Champ Aède invalide : {0}.", "album.disc_count"));
   return {
     ...(row.release_category === undefined
       ? {}
@@ -227,12 +228,12 @@ export function parseAlbum(value: unknown): Album {
       ? {}
       : { audioFormats: parseAlbumFormats(row.audio_formats) }),
     addedAt: row.added_at == null ? null : Number(row.added_at),
-    reference: string(row.reference),
-    artist: row.artist === null ? null : string(row.artist),
+    reference: string(row.reference, "album.reference"),
+    artist: row.artist === null ? null : string(row.artist, "album.artist"),
     ...(typeof row.artist_name === "string" && row.artist_name.trim()
       ? { artistName: row.artist_name }
       : {}),
-    title: string(row.title),
+    title: string(row.title, "album.title"),
     year: row.year as number | null,
     ...(typeof row.release_date === "string" &&
     /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(row.release_date)

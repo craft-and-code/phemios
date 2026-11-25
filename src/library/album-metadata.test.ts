@@ -99,17 +99,17 @@ it("stops between labels and binds every submitted read to the captured owner", 
 it("adapts a navigation release detail without requiring presentation-only fields", () => {
   const raw = {
     kind: "release",
-    reference: "release:fixture",
+    reference: "release:@phemios/local/fixture",
     title: "Edition",
     year: null,
-    album_artist: "artist:one",
-    tracks: ["track:first", "track:second"],
+    album_artist: "artist:@phemios/local/one",
+    tracks: ["track:@phemios/local/first", "track:@phemios/local/second"],
     cover_path: null,
   };
   expect(albumFromDetail(raw, raw.reference)).toMatchObject({
     reference: raw.reference,
     title: "Edition",
-    artist: "artist:one",
+    artist: "artist:@phemios/local/one",
     year: null,
     trackCount: 2,
   });
@@ -117,8 +117,8 @@ it("adapts a navigation release detail without requiring presentation-only field
     { ...raw, reference: "release:other" },
     { ...raw, tracks: ["artist:one"] },
     { ...raw, tracks: ["track:first", "track:first"] },
-    { ...raw, tracks: ["track:@phemios/local/foreign"] },
-    { ...raw, album_artist: "artist:@phemios/local/foreign" },
+    { ...raw, tracks: ["track:@phemios/server/foreign"] },
+    { ...raw, album_artist: "artist:@phemios/server/foreign" },
     { ...raw, year: "unknown" },
   ])
     expect(() => albumFromDetail(bad, raw.reference)).toThrow();
