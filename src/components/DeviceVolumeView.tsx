@@ -34,23 +34,25 @@ export function DeviceVolumeView(props: {
         {(level) => (
           <>
             <label for={id}>
-              {t("Niveau du périphérique")}{" "}
-              <output>
-                {Math.round(level().scalar * 100)} %
-                {level().decibels === null ? "" : ` · ${level().decibels!.toFixed(1)} dB`}
-              </output>
+              <span>
+                {t("Niveau du périphérique")}{" "}
+                <output>
+                  {Math.round(level().scalar * 100)} %
+                  {level().decibels === null ? "" : ` · ${level().decibels!.toFixed(1)} dB`}
+                </output>
+              </span>
+              <input
+                id={id}
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value={level().scalar * 100}
+                aria-describedby={hint}
+                disabled={props.disabled}
+                onInput={(e) => props.onChange(e.currentTarget.valueAsNumber / 100)}
+              />
             </label>
-            <input
-              id={id}
-              type="range"
-              min="0"
-              max="100"
-              step="1"
-              value={level().scalar * 100}
-              aria-describedby={hint}
-              disabled={props.disabled}
-              onInput={(e) => props.onChange(e.currentTarget.valueAsNumber / 100)}
-            />
           </>
         )}
       </Show>

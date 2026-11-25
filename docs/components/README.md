@@ -10,7 +10,7 @@ This development-only Storybook mounts the actual SolidJS presentation component
 
 The **Library/Identification** scenario exercises the recognition button at the start of the top bar, microphone cancellation and the local album and Apple Music result links with a fictional identification.
 
-`Settings/ListeningProfiles` uses the real output-profile, endpoint-volume and convolution presenters with memory-only native fixtures. Manage covers save-as, recall association, range input and FLAC metadata; OriginalOutput and UnsupportedVolume cover unavailable controls.
+`Settings/ListeningProfiles` uses the real output-profile, endpoint-volume and convolution presenters with memory-only native fixtures. Manage covers save-as, recall association, range input and FLAC metadata; OriginalOutput and UnsupportedVolume cover unavailable controls. The Footer scenario retains profile selection without device volume; `Media/PlaybackDsp` places that control in Quick settings, compares its label/range gap and accent with the treble control, preserves it on DSP reset, and keeps it available with DSP bypassed.
 
 ## Run and build
 

@@ -1,3 +1,4 @@
+import { DeviceVolume } from "./DeviceVolume";
 import { ConvolutionImportView } from "./ConvolutionImportView";
 import { OutputProfilesView } from "./OutputProfilesView";
 import "./OutputProfiles.css";
@@ -75,21 +76,26 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
         canActivate={output() === "off" && !player.busy()}
         onActivate={() => void player.choosePolicy("dsp")}
         basics={
-          <PlaybackDspBasics
-            value={player.dsp()}
-            guardedSamples={
-              output() === "local" &&
-              player.visualState().status === "playing" &&
-              player.visualState().dsp_processing_active
-                ? (player.visualState().dsp_feedback?.guarded_samples ??
-                  player.visualState().dsp_guarded_samples)
-                : undefined
-            }
-            crossfade={player.crossfade()}
-            disabled={disabled()}
-            onChange={(value) => void player.chooseDsp(value)}
-            onCrossfade={(value) => void player.chooseCrossfade(value)}
-          />
+          <>
+            <PlaybackDspBasics
+              value={player.dsp()}
+              guardedSamples={
+                output() === "local" &&
+                player.visualState().status === "playing" &&
+                player.visualState().dsp_processing_active
+                  ? (player.visualState().dsp_feedback?.guarded_samples ??
+                    player.visualState().dsp_guarded_samples)
+                  : undefined
+              }
+              crossfade={player.crossfade()}
+              disabled={disabled()}
+              onChange={(value) => void player.chooseDsp(value)}
+              onCrossfade={(value) => void player.chooseCrossfade(value)}
+            />
+            <Show when={isNative()}>
+              <DeviceVolume />
+            </Show>
+          </>
         }
         presets={
           <Show when={isNative()}>

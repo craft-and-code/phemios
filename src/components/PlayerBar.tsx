@@ -1,5 +1,4 @@
 import { OutputProfilesView } from "./OutputProfilesView";
-import { DeviceVolume } from "./DeviceVolume";
 import "./OutputProfiles.css";
 import type { AirPlayRoute } from "../platform/airplay";
 import { ChromecastControl } from "./ChromecastControl";
@@ -345,7 +344,6 @@ export function PlayerBar(
               model={player.outputProfiles}
               disabled={player.busy() || player.isCd() || player.device() === "@hqplayer"}
             />
-            <DeviceVolume />
           </Show>
           <PlaybackModeSelect
             policy={player.policy()}

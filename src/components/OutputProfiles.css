@@ -27,11 +27,22 @@
   margin-block: 12px;
 }
 .device-volume > label {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.device-volume label > span {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
 }
+.device-volume output {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .device-volume input[type="range"] {
   inline-size: 100%;
+  margin: 0;
 }

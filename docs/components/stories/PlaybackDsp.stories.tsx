@@ -1,3 +1,5 @@
+import { DeviceVolumeView } from "../../../src/components/DeviceVolumeView";
+import "../../../src/components/OutputProfiles.css";
 import { ActionButton } from "../../../src/components/ActionButton";
 import "../../../src/components/PlaybackCoverDetails.css";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -27,6 +29,7 @@ export const Workspace: Story = {
       [enabled, setEnabled] = createSignal(!args.blocked),
       [settings, setSettings] = createSignal({ ...defaultDspSettings }),
       [crossfade, setCrossfade] = createSignal(0),
+      [deviceLevel, setDeviceLevel] = createSignal(0.4),
       [expanded, setExpanded] = createSignal(false);
     const labels = createEqualizerLabels();
     const profileOwner = {};
@@ -104,13 +107,24 @@ export const Workspace: Story = {
                     canActivate={!enabled()}
                     onActivate={() => setEnabled(true)}
                     basics={
-                      <PlaybackDspBasics
-                        value={settings()}
-                        crossfade={crossfade()}
-                        disabled={!enabled()}
-                        onChange={setSettings}
-                        onCrossfade={setCrossfade}
-                      />
+                      <>
+                        <PlaybackDspBasics
+                          value={settings()}
+                          crossfade={crossfade()}
+                          disabled={!enabled()}
+                          onChange={setSettings}
+                          onCrossfade={setCrossfade}
+                        />
+                        <DeviceVolumeView
+                          snapshot={{
+                            device: "coreaudio:fixture",
+                            level: { scalar: deviceLevel(), decibels: null },
+                          }}
+                          error=""
+                          disabled={false}
+                          onChange={setDeviceLevel}
+                        />
+                      </>
                     }
                     presets={
                       <PresetLibrary
@@ -192,6 +206,25 @@ export const Workspace: Story = {
     await userEvent.click(button);
     const workspace = canvasElement.querySelector(".playback-dsp-workspace")!;
     await waitFor(() => expect(workspace.querySelector(".equalizer-curve svg")).not.toBeNull());
+    const deviceLevel = c.getByRole("slider", { name: /Niveau du périphérique/ });
+    expect(
+      within(deviceLevel.closest("section")!).getByRole("heading", { name: "Réglages rapides" }),
+    ).toBeVisible();
+    fireEvent.input(deviceLevel, { target: { value: "41" } });
+    expect(deviceLevel).toHaveValue("41");
+    const reference = c.getByRole("slider", { name: "Aigus" });
+    const levelLabel = deviceLevel.closest("fieldset")!.querySelector("label")!;
+    const referenceLabel = reference.closest("label")!;
+    const levelRow = levelLabel.querySelector("span") ?? levelLabel;
+    const referenceRow = referenceLabel.querySelector("span")!;
+    const levelGap =
+      deviceLevel.getBoundingClientRect().top - levelRow.getBoundingClientRect().bottom;
+    const referenceGap =
+      reference.getBoundingClientRect().top - referenceRow.getBoundingClientRect().bottom;
+    expect(Math.abs(levelGap - referenceGap)).toBeLessThan(1);
+    expect(getComputedStyle(levelLabel.querySelector("output")!).color).toBe(
+      getComputedStyle(referenceLabel.querySelector("output")!).color,
+    );
     const bass = c.getByRole("slider", { name: /^Graves/ });
     fireEvent.input(bass, { target: { value: "2.5" } });
     expect(c.getByText("2.5 dB")).toBeVisible();
@@ -221,6 +254,7 @@ export const Workspace: Story = {
     const rb = reset.getBoundingClientRect(),
       eb = expand.getBoundingClientRect();
     expect(Math.abs(rb.top + rb.height / 2 - eb.top - eb.height / 2)).toBeLessThan(1);
+    expect(deviceLevel).toHaveValue("41");
     expect(c.queryByText("Mode DSP sélectionné")).toBeNull();
     const content = workspace.querySelector(".dsp-workspace-content")!;
     expect(content.scrollHeight).toBeGreaterThan(content.clientHeight);
@@ -292,6 +326,7 @@ export const Inactive: Story = {
     const c = within(canvasElement);
     const bass = c.getByRole("slider", { name: /^Graves/ });
     expect(bass).toBeDisabled();
+    expect(c.getByRole("slider", { name: /Niveau du périphérique/ })).toBeEnabled();
     await userEvent.click(c.getByRole("button", { name: "Activer le mode DSP" }));
     expect(bass).toBeEnabled();
     canvasElement.dataset.playbackDspChecked = "passed";

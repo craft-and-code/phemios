@@ -105,12 +105,6 @@ function FooterControls() {
       <PlayerAudioSettings onOpenChange={setOpen}>
         <Show when={open()}>
           <OutputProfilesView model={model} disabled={false} compact />
-          <DeviceVolumeView
-            snapshot={{ device: "coreaudio:fixture", level: { scalar: 0.4, decibels: null } }}
-            error=""
-            disabled={false}
-            onChange={() => {}}
-          />
         </Show>
       </PlayerAudioSettings>
     </div>
@@ -127,6 +121,7 @@ export const Footer: Story = {
     }
     await userEvent.click(c.getByLabelText("Réglages audio"));
     await waitFor(() => expect(c.getByRole("combobox", { name: "Profil d’écoute" })).toBeVisible());
+    expect(c.queryByRole("group", { name: "Volume du périphérique" })).not.toBeInTheDocument();
     const panel = canvasElement.querySelector(".audio-settings-panel")!.getBoundingClientRect();
     expect(panel.top).toBeGreaterThanOrEqual(0);
     expect(panel.right).toBeLessThanOrEqual(window.innerWidth);
