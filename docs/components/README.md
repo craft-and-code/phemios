@@ -10,6 +10,8 @@ This development-only Storybook mounts the actual SolidJS presentation component
 
 The **Library/Identification** scenario exercises the recognition button at the start of the top bar, microphone cancellation and the local album and Apple Music result links with a fictional identification.
 
+`Settings/ListeningProfiles` uses the real output-profile, endpoint-volume and convolution presenters with memory-only native fixtures. Manage covers save-as, recall association, range input and FLAC metadata; OriginalOutput and UnsupportedVolume cover unavailable controls.
+
 ## Run and build
 
 From the repository root, run `npm run components:dev`, then open `http://127.0.0.1:6006`. The listener is loopback-only, opens no browser automatically and refuses an occupied port. Storybook telemetry and version checks are disabled. Stop it with Ctrl+C.

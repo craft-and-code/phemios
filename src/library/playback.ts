@@ -1,3 +1,5 @@
+import { createOutputProfiles } from "./output-profiles";
+import { outputRoute, type ListeningPolicy } from "./output-profile-store";
 import { hasCustomDspSettings } from "./playback-profile";
 import { bindPlaybackClose, waitForPlaybackPause } from "./playback-close";
 import { createQueueResume } from "./queue-resume";
@@ -37,6 +39,7 @@ import {
   playbackAppend,
   playbackControl,
   playbackImportImpulse,
+  playbackPresets,
   playbackProfile,
   playbackOutputs,
   playbackStart,
@@ -134,7 +137,9 @@ export function createPlayback(
     appliedDsp = { ...defaultDspSettings },
     appliedCrossfade = defaultAudioPreferences.crossfadeMs,
     appliedRepeat = defaultAudioPreferences.repeat;
+  let outputProfiles: ReturnType<typeof createOutputProfiles> | undefined;
   const [appliedProfile, setAppliedProfile] = createSignal<string | null>(null);
+  let routingIntent = 0;
   let dspIntent = 0,
     audioPreferenceRevision = 0;
   const [equalizerRevision, setEqualizerRevision] = createSignal(0);
@@ -179,6 +184,15 @@ export function createPlayback(
     volumeRevision++;
     setState((current) => ({ ...current, volume: next.volume }));
     audibleVolume = next.volume > 0 ? next.volume : 0.5;
+    outputProfiles?.reload();
+    restoreOutputChoice();
+  }
+  function restoreOutputChoice() {
+    const last = outputProfiles?.last();
+    if (last && ["idle", "ended", "error"].includes(state().status)) {
+      setDevice(last.device);
+      setPolicy(last.policy);
+    }
   }
   restoreAudio();
   function saveAudio(next: AudioPreferences) {
@@ -691,6 +705,7 @@ export function createPlayback(
       value === policy()
     )
       return;
+    routingIntent++;
     if (originalPolicy(value) || originalPolicy(policy())) {
       setBusy(true);
       setError("");
@@ -753,6 +768,7 @@ export function createPlayback(
         // A native DAC is chosen in this process, never synchronized into the browser or another machine.
         if (!originalPolicy(value))
           saveAudio({ ...audio(), policy: value as AudioPreferences["policy"] });
+        outputProfiles?.rememberOutput(device());
       } catch (failure) {
         if (epoch === generation) setError(message(failure));
       } finally {
@@ -777,6 +793,7 @@ export function createPlayback(
     }
     try {
       saveAudio({ ...audio(), policy: value as AudioPreferences["policy"] });
+      outputProfiles?.rememberOutput(device());
     } catch (failure) {
       setError(message(failure));
     }
@@ -1832,7 +1849,7 @@ export function createPlayback(
       await volume(latest > 0 ? 0 : audibleVolume);
     }
   }
-  async function chooseOutput(id: string) {
+  async function chooseOutputDirect(id: string) {
     if (busy()) return;
     if (id !== "" && !outputMatchesPolicy(policy(), id)) {
       setError(t("Cette sortie ne correspond pas au transport DSD/PCM choisi."));
@@ -1862,6 +1879,123 @@ export function createPlayback(
         device() === id
       )
         setDevice(previous);
+    }
+  }
+  async function chooseOutput(id: string) {
+    if (busy() || outputProfiles?.busy()) return;
+    const held = lifetime,
+      owner = interfaceProfileIdentity();
+    try {
+      const recalled = id === "@hqplayer" || isCd() ? undefined : outputProfiles?.recall(id);
+      let applied: boolean | undefined;
+      // Ordinary output commands retain synchronous admission when no profile is bound.
+      if (recalled === undefined) await chooseOutputDirect(id);
+      else applied = await recalled;
+      if (
+        held === lifetime &&
+        owner === interfaceProfileIdentity() &&
+        (applied === true || device() === id)
+      )
+        outputProfiles?.rememberOutput(device());
+    } catch (failure) {
+      if (held === lifetime && owner === interfaceProfileIdentity()) setError(message(failure));
+    }
+  }
+  async function applyListeningProfile(
+    document: string,
+    mode: ListeningPolicy,
+    destination: string,
+    current: () => boolean,
+  ) {
+    if (busy() || !nativeReady() || isCd() || destination === "@hqplayer")
+      throw Error(t("Le profil DSP ne peut pas être appliqué dans cette sortie."));
+    const held = lifetime,
+      owner = interfaceProfileIdentity();
+    let expectedTransport = generation,
+      expectedDsp = dspIntent,
+      expectedRouting = routingIntent;
+    const admitted = () =>
+      current() &&
+      held === lifetime &&
+      owner === interfaceProfileIdentity() &&
+      expectedTransport === generation &&
+      expectedDsp === dspIntent &&
+      expectedRouting === routingIntent;
+    async function owned<T>(operation: () => Promise<T>): Promise<T> {
+      if (!admitted()) throw Error(t("La sortie audio a changé."));
+      const pending = operation();
+      expectedTransport = generation;
+      expectedRouting = routingIntent;
+      const result = await pending;
+      if (!admitted()) throw Error(t("La sortie audio a changé."));
+      return result;
+    }
+    const canonical = await playbackProfile(document);
+    const route = outputRoute(destination, mode);
+    const inventory = parseOutputs(await playbackOutputs(mode));
+    if (!admitted()) throw Error(t("La sortie audio a changé."));
+    if (destination && !inventory.some((row) => row.id === route))
+      throw Error(t("Sortie audio indisponible ou déconnectée."));
+    const previous = { mode: policy(), device: device(), profile: await readProfile() };
+    const move = route !== device() || mode !== policy();
+    const resume = move && state().status === "playing";
+    if (resume) {
+      await owned(() => pauseForHandoff(admitted));
+      if (state().status !== "paused") throw Error(t("La lecture n’a pas pu être mise en pause."));
+    }
+    try {
+      if (!admitted()) throw Error(t("La sortie audio a changé."));
+      if (device() === "@hqplayer" || state().device === "@hqplayer")
+        await owned(() => chooseOutputDirect(""));
+      await owned(() => choosePolicy(mode));
+      if (!admitted() || policy() !== mode)
+        throw Error(error() || t("Le mode de lecture n’a pas pu être appliqué."));
+      if (!originalPolicy(mode)) {
+        expectedDsp = ++dspIntent;
+        retireEqualizer();
+        await owned(() => writeDsp(canonical));
+      } else {
+        // Retain the selected draft without sending PCM processing into original-word output.
+        const value = JSON.parse(canonical) as Record<string, unknown>;
+        const settings = parseDspSettings(
+          Object.fromEntries(
+            [
+              "normalize",
+              "bass",
+              "treble",
+              "preamp",
+              "true_peak",
+              "ceiling_db",
+              "crossfeed",
+              "equalizer",
+            ]
+              .filter((key) => Object.hasOwn(value, key))
+              .map((key) => [key, value[key]]),
+          ),
+        );
+        expectedDsp = ++dspIntent;
+        appliedDsp = settings;
+        setDsp(settings);
+        setAppliedProfile(canonical);
+        writePlaybackProfile(canonical);
+        saveAudio({ ...audio(), dsp: settings });
+      }
+      if (!admitted()) throw Error(t("La sortie audio a changé."));
+      setOutputs(inventory);
+      if (route !== device()) await owned(() => chooseOutputDirect(route));
+      if (!admitted() || device() !== route) throw Error(error() || t("La sortie audio a changé."));
+      if (resume && !originalPolicy(mode) && state().status === "paused")
+        await owned(() => action("resume"));
+    } catch (failure) {
+      if (admitted()) {
+        await owned(() => choosePolicy(previous.mode));
+        if (!originalPolicy(previous.mode)) {
+          expectedDsp = ++dspIntent;
+          await owned(() => writeDsp(previous.profile));
+        }
+        if (device() !== previous.device) await owned(() => chooseOutputDirect(previous.device));
+      }
+      throw failure;
     }
   }
   /** Remove exactly one occurrence; only the currently removed stream may stop or advance. */
@@ -2211,7 +2345,23 @@ export function createPlayback(
     },
     failure: (failure) => setError(message(failure)),
   });
+  const listeningProfiles = createOutputProfiles({
+    device,
+    policy: () => policy() as ListeningPolicy,
+    context: () => [lifetime, generation, dspIntent, routingIntent].join(":"),
+    revision: () => {
+      appliedProfile();
+      return dspIntent;
+    },
+    enabled: () => nativeReady() && !isCd(),
+    call: (request) => playbackPresets(request),
+    read: readProfile,
+    apply: applyListeningProfile,
+  });
+  outputProfiles = listeningProfiles;
+  restoreOutputChoice();
   return {
+    outputProfiles: listeningProfiles,
     pauseForHandoff,
     isCd,
     setDiscTarget,

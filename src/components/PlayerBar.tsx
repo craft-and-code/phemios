@@ -1,3 +1,6 @@
+import { OutputProfilesView } from "./OutputProfilesView";
+import { DeviceVolume } from "./DeviceVolume";
+import "./OutputProfiles.css";
 import type { AirPlayRoute } from "../platform/airplay";
 import { ChromecastControl } from "./ChromecastControl";
 import { AirPlayControl } from "./AirPlayControl";
@@ -20,7 +23,7 @@ import { ChoiceSelect } from "./ChoiceSelect";
 import { WaveformSeek } from "./WaveformSeek";
 import { PlayingFavourite } from "./PlayingFavourite";
 import { t } from "../i18n";
-import { createMemo, Show } from "solid-js";
+import { createMemo, createSignal, Show } from "solid-js";
 import { useLibrary } from "../library/context";
 import { PlayingBars } from "./PlayingBars";
 import { CatalogueArtwork } from "./CatalogueArtwork";
@@ -37,6 +40,7 @@ const time = (ms: number | null) =>
 export function PlayerBar(
   props: { playbackView?: boolean; airplay?: AirPlayRoute | undefined } = {},
 ) {
+  const [audioOpen, setAudioOpen] = createSignal(false);
   const library = useLibrary(),
     player = library.player,
     state = player.state;
@@ -265,6 +269,7 @@ export function PlayerBar(
           current={!!props.playbackView}
         />
         <PlayerAudioSettings
+          onOpenChange={setAudioOpen}
           disabled={externalActive()}
           onOpen={() => {
             if (!player.outputs().length) void player.discover();
@@ -275,7 +280,12 @@ export function PlayerBar(
               <span>{t("Sortie audio")}</span>{" "}
               <ChoiceSelect
                 label={t("Sortie audio")}
-                disabled={(!isNative() && !player.ready()) || player.busy() || player.discovering()}
+                disabled={
+                  (!isNative() && !player.ready()) ||
+                  player.busy() ||
+                  player.outputProfiles.busy() ||
+                  player.discovering()
+                }
                 value={player.device()}
                 onFocus={() => {
                   if (!player.outputs().length) void player.discover();
@@ -329,9 +339,17 @@ export function PlayerBar(
             nativePresentation={props.airplay === "presentation"}
           />
           <Show when={props.airplay}>{(route) => <AirPlayControl route={route()} />}</Show>
+          <Show when={isNative() && audioOpen()}>
+            <OutputProfilesView
+              compact
+              model={player.outputProfiles}
+              disabled={player.busy() || player.isCd() || player.device() === "@hqplayer"}
+            />
+            <DeviceVolume />
+          </Show>
           <PlaybackModeSelect
             policy={player.policy()}
-            busy={player.busy()}
+            busy={player.busy() || player.outputProfiles.busy()}
             web={webEnabled()}
             cd={player.isCd()}
             hq={player.device() === "@hqplayer"}

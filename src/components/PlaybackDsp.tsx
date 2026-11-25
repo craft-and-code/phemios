@@ -1,3 +1,6 @@
+import { ConvolutionImportView } from "./ConvolutionImportView";
+import { OutputProfilesView } from "./OutputProfilesView";
+import "./OutputProfiles.css";
 import { createMemo, createSignal, Show } from "solid-js";
 import { DspFeedback, ProfileEditor } from "../../packages/ui";
 import { useLibrary } from "../library/context";
@@ -20,7 +23,7 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
     labels = createDspLabels();
   const scope = createMemo(createPlaybackDspScope(player));
   const output = () => playbackDspOutput(library, isNative());
-  const disabled = () => output() !== "local" || player.busy();
+  const disabled = () => output() !== "local" || player.busy() || player.outputProfiles.busy();
   const unavailable = () => {
     switch (output()) {
       case "network":
@@ -90,7 +93,14 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
         }
         presets={
           <Show when={isNative()}>
-            <PlaybackPresets disabled={disabled()} />
+            <OutputProfilesView
+              model={player.outputProfiles}
+              disabled={player.busy() || player.isCd() || player.device() === "@hqplayer"}
+            />
+            <details>
+              <summary>{t("Bibliothèque de préréglages")}</summary>
+              <PlaybackPresets disabled={disabled()} />
+            </details>
           </Show>
         }
         editor={
@@ -99,44 +109,12 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
           </Show>
         }
         impulse={
-          <details class="dsp-impulse-editor">
-            <summary>{t("Réponse de correction WAV")}</summary>
-            <p class="muted">
-              {t(
-                "La convolution applique un filtre de correction préparé pour vos enceintes ou votre casque.",
-              )}
-            </p>
-            <p>
-              {player.state().convolution
-                ? t(
-                    "Réponse FIR : {0} coefficients · {1} Hz",
-                    player.state().convolution?.frames,
-                    player.state().convolution?.sample_rate,
-                  )
-                : t("Aucune réponse impulsionnelle sélectionnée.")}
-            </p>
-            <div class="settings-actions">
-              <button
-                type="button"
-                disabled={disabled()}
-                onClick={() => void player.importImpulse()}
-              >
-                {t("Charger une réponse WAV…")}
-              </button>
-              <button
-                type="button"
-                disabled={disabled() || !player.state().convolution}
-                onClick={() => void player.clearImpulse()}
-              >
-                {t("Retirer la réponse")}
-              </button>
-            </div>
-            <p class="muted">
-              {t(
-                "La réponse WAV reste locale à cette session. Son gain et sa fréquence sont conservés ; elle est adaptée à la fréquence de sortie avec une limite de 65 536 coefficients par canal.",
-              )}
-            </p>
-          </details>
+          <ConvolutionImportView
+            impulse={player.state().convolution}
+            disabled={disabled()}
+            onImport={() => void player.importImpulse()}
+            onRemove={() => void player.clearImpulse()}
+          />
         }
         document={
           <ProfileEditor

@@ -556,3 +556,7 @@ Seules les métadonnées du résultat servent à demander à Aède une édition 
 Native PCM starts explicitly request `pcm_encoding: "f64le"` from the matching Aède engine. Samples, source and output DSP, SRC, crossfade and bounded queues remain `f64`; final CPAL conversion uses the negotiated device format. Original integer PCM/DoP retain their own word formats. Transport evidence names `received_f64le_before_client_dsp`; the shared evidence reader continues to accept older float32 reports.
 
 The WebAssembly adapter uses a fixed float64 interleaved buffer and the same float64 DSP. The AudioWorklet widens browser input samples on entry and converts to browser-owned float32 output only on exit. Browser media decoding and Web Audio retain their own float32 boundaries; this route cannot recover precision already lost by the browser decoder. Native codecs with a float32 ABI likewise retain that inherent source limitation. No physical 64-bit DAC output is implied.
+
+## Output listening profiles and native IR import
+
+See [output profiles](output-profiles.md) for machine/account associations using the shared Aède preset library, explicit endpoint volume control and the WAV/FLAC convolution picker. These optional native capabilities require a matching host; they do not change ordinary source PCM, DoP framing or the software listening slider.

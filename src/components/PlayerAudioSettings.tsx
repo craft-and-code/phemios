@@ -6,6 +6,7 @@ import { Icon } from "./Icon";
 export function PlayerAudioSettings(props: {
   disabled?: boolean;
   onOpen?: () => void;
+  onOpenChange?: (open: boolean) => void;
   children?: JSX.Element;
 }) {
   let panel!: HTMLDetailsElement, summary!: HTMLElement;
@@ -30,6 +31,7 @@ export function PlayerAudioSettings(props: {
           panel = element;
         }}
         onToggle={(event) => {
+          props.onOpenChange?.(event.currentTarget.open);
           if (event.currentTarget.open) props.onOpen?.();
         }}
       >
