@@ -13,5 +13,7 @@ export interface ArtistReport {
   annotation: Annotation | null;
   biography?: WikipediaArticle | undefined;
   generatedAt: number;
+  imageNotice?: string;
+  imageCredits?: readonly { source: string; credit: string; licence: string }[];
   noteBlocks?: readonly { heading: boolean; text: string }[];
 }

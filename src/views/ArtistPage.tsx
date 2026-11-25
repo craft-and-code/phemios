@@ -353,6 +353,7 @@ export function ArtistPage(
               <ArtistOverview
                 onExport={reportExport.available() ? reportExport.export : undefined}
                 exportIdentity={reportExport.identity()}
+                onCancelExport={reportExport.cancel}
                 annotations={<AnnotationPanel reference={props.artist.reference} kind="artist" />}
                 activity={props.artist.activity}
                 country={props.artist.country}

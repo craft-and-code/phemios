@@ -1,9 +1,12 @@
 import { t, locale } from "../i18n";
+import type { ArtistReportEdition, ArtistReportImage } from "./artist-report-editions";
 import type { ArtistReport } from "./artist-report";
 /** PDF layout stays off the UI thread and is terminated when its captured owner retires. */
 export async function renderArtistReport(
   report: ArtistReport,
   signal: AbortSignal,
+  edition: ArtistReportEdition = "print",
+  images: readonly ArtistReportImage[] = [],
 ): Promise<Uint8Array> {
   signal.throwIfAborted();
   const { artistReportNotes } = await import("./artist-report-notes");
@@ -48,6 +51,9 @@ export async function renderArtistReport(
       else reject(Error(event.data.error ?? t("Génération de la fiche PDF impossible.")));
     };
     // JSON makes the boundary independent of any reactive proxies in a catalogue record.
-    worker.postMessage({ document, language: locale() });
+    worker.postMessage(
+      { document, language: locale(), edition, images },
+      images.map((image) => image.bytes.buffer as ArrayBuffer),
+    );
   });
 }

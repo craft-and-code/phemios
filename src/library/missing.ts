@@ -3,7 +3,6 @@ import { t } from "../i18n";
 import { requestAede } from "../platform/desktop";
 import { referenceSource, type SourceId } from "./sources";
 import type { AccountSession } from "./server";
-import type { Album } from "./types";
 export interface MissingAlbum {
   artist: string;
   artist_name: string;
@@ -31,17 +30,7 @@ export function parseMissing(raw: unknown): MissingAlbum {
     throw new Error(t("Album manquant Aède invalide."));
   return row;
 }
-/** Presentation-only filter projection; its identity can never be sent to album/playback routes. */
-export function missingAlbum(row: MissingAlbum): Album {
-  return {
-    reference: `missing:${row.artist}:${row.release_group}`,
-    artist: row.artist,
-    title: row.title,
-    year: row.year,
-    compilation: false,
-    tags: [],
-  };
-}
+export { missingAlbum } from "./missing-album";
 /** Keep coherent snapshots, acknowledged decisions and transient bulk edits under one source/account scope. */
 export function createMissingCatalog(
   local: Accessor<AccountSession | undefined>,

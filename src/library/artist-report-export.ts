@@ -7,6 +7,15 @@ import { biographyTarget } from "./biography-reading";
 import { wikipediaArticle } from "../encyclopedia/wikipedia";
 import { requestAede, downloadArtistPdf, readCachedBiography } from "../platform/desktop";
 import { t, locale } from "../i18n";
+import { appendArtistReportMissingCovers } from "./artist-report-missing-covers";
+import {
+  appendArtistReportImage,
+  artistReportImageNotice,
+  type ArtistReportImage,
+  type ArtistReportEdition,
+} from "./artist-report-editions";
+import { readArtistReportOnlineImages } from "./artist-report-online-images";
+import { readArtistReportImages } from "./artist-report-images";
 import type { Artist } from "./types";
 /** Capture the exact login/catalogue/artist for collection, worker rendering and native publication. */
 export function createArtistReportExport(artist: () => Artist) {
@@ -36,8 +45,9 @@ export function createArtistReportExport(artist: () => Artist) {
   });
   return {
     identity,
+    cancel,
     available: () => !library.demo && !!identity().owner && !!identity().snapshot,
-    async export() {
+    async export(edition: ArtistReportEdition = "print", online = false) {
       const held = identity(),
         owner = held.owner,
         snapshot = held.snapshot;
@@ -67,7 +77,27 @@ export function createArtistReportExport(artist: () => Artist) {
           }
         }
         check();
-        const bytes = await renderArtistReport(report, operation.signal);
+        const images: ArtistReportImage[] = [];
+        if (edition !== "print") {
+          const photos = online ? await readArtistReportOnlineImages(report, owner, current) : [];
+          const local = await readArtistReportImages(report, owner, current);
+          // Transfer only the selected gallery; unused local derivatives must not consume cover space.
+          for (const image of photos.length
+            ? photos
+            : local.filter((image) => image.kind !== "cover"))
+            appendArtistReportImage(images, image);
+          await appendArtistReportMissingCovers(report, owner, current, online, images);
+          let skipped = 0;
+          for (const image of local.filter((image) => image.kind === "cover"))
+            if (!appendArtistReportImage(images, image)) skipped++;
+          if (skipped)
+            artistReportImageNotice(
+              report,
+              t("La limite de taille du PDF empêche d’intégrer certains visuels."),
+            );
+        }
+        check();
+        const bytes = await renderArtistReport(report, operation.signal, edition, images);
         check();
         return await downloadArtistPdf(held.artist.reference, bytes, owner);
       } finally {

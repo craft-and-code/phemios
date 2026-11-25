@@ -45,6 +45,7 @@ export function ArtistOverview(
       </div>
       <ArtistFactsCard
         onExport={props.onExport}
+        onCancelExport={props.onCancelExport}
         exportIdentity={props.exportIdentity}
         activity={props.activity}
         country={props.country}

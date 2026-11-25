@@ -25,10 +25,14 @@ const meta = {
         <ArtistOverview
           country={null}
           activity={reportFixture.artist.activity}
-          onExport={async () => {
+          onExport={async (edition) => {
             if (args.fail)
               throw Error("Téléchargement de la fiche refusé pour cet exemple de vérification.");
-            const bytes = await renderArtistReport(reportFixture, new AbortController().signal);
+            const bytes = await renderArtistReport(
+              reportFixture,
+              new AbortController().signal,
+              edition,
+            );
             expect(new TextDecoder().decode(bytes.subarray(0, 5))).toBe("%PDF-");
             expect(new TextDecoder().decode(bytes.subarray(-16)).trimEnd().endsWith("%%EOF")).toBe(
               true,
@@ -120,6 +124,9 @@ export const LayoutAndPdf: Story = {
       "#/track/track%3Aguest",
     );
     await userEvent.click(download);
+    const dialog = within(canvasElement.ownerDocument.body).getByRole("dialog");
+    expect(canvas.getByLabelText("Résultat PDF")).toBeEmptyDOMElement();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Créer le PDF" }));
     await waitFor(
       () => expect(canvas.getByLabelText("Résultat PDF")).toHaveTextContent("PDF généré"),
       { timeout: 15000 },
@@ -137,14 +144,15 @@ export const RelationsOnly: Story = {
 export const ExportRefused: Story = {
   args: { fail: true },
   play: async ({ canvasElement }) => {
-    const { canvas, download, card } = checkLayout(canvasElement);
+    const { canvas, download } = checkLayout(canvasElement);
     await userEvent.click(download);
-    const error = await canvas.findByText(
+    const dialog = within(canvasElement.ownerDocument.body).getByRole("dialog");
+    expect(canvas.getByLabelText("Résultat PDF")).toBeEmptyDOMElement();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Créer le PDF" }));
+    const error = await within(dialog).findByText(
       "Téléchargement de la fiche refusé pour cet exemple de vérification.",
     );
-    expect(error.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      card.querySelector("header")!.getBoundingClientRect().bottom,
-    );
+    expect(error).toBeVisible();
     expect(download).toBeEnabled();
     expect(canvas.getByLabelText("Résultat PDF")).toBeEmptyDOMElement();
     canvasElement.dataset.artistSheetErrorChecked = "passed";
@@ -156,6 +164,8 @@ export const EnglishPdf: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "Download artist profile as PDF" }));
+    const dialog = within(canvasElement.ownerDocument.body).getByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Create PDF" }));
     await waitFor(
       () => expect(canvas.getByLabelText("Résultat PDF")).toHaveTextContent("PDF généré"),
       { timeout: 15000 },
@@ -263,5 +273,23 @@ export const NoFacts: Story = {
     const main = canvasElement.querySelector(".artist-introduction-main")!;
     expect(main.getBoundingClientRect().width).toBeCloseTo(main.parentElement!.clientWidth, 0);
     canvasElement.dataset.emptyArtistFactsChecked = "passed";
+  },
+};
+
+/** Exercises the actual browser worker and its selected display-font URL, rather than the mock export. */
+export const MagazineWorker: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Télécharger la fiche de l’artiste en PDF" }),
+    );
+    const dialog = within(canvasElement.ownerDocument.body).getByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("radio", { name: /Studio/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Créer le PDF" }));
+    await waitFor(
+      () => expect(canvas.getByLabelText("Résultat PDF")).toHaveTextContent("PDF généré"),
+      { timeout: 15000 },
+    );
+    canvasElement.dataset.artistSheetMagazineChecked = "passed";
   },
 };

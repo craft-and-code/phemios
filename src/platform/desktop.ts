@@ -665,8 +665,20 @@ export const saveLocalKeys = (
 ) => nativeCall<void>("local_keys", { fanart, acoustid, removeFanart, removeAcoustid });
 
 /** Automatic missing covers follow the user's chosen policy; credentials stay on their Aède source. */
-export const missingCoverAede = (artist: string, group: string, download: boolean) =>
-  nativeCall<ArrayBuffer>("aede_missing_cover", { artist, group, download });
+export async function missingCoverAede(
+  artist: string,
+  group: string,
+  download: boolean,
+  expectedSession?: string,
+) {
+  if (expectedSession) await requireArtistReportImages();
+  return nativeCall<ArrayBuffer>("aede_missing_cover", {
+    artist,
+    group,
+    download,
+    expectedSession: expectedSession ?? null,
+  });
+}
 
 /** Read mounted player/card/drive destinations; this command cannot mount or write them. */
 export const discoverPlayers = () => nativeCall<unknown>("players_discover");
@@ -1216,3 +1228,32 @@ export const presentationApi: import("../presentation/controller").PresentationA
 /** Bootstrap an isolated public-video page with a real desktop HTTP Referer. */
 export const openMtvPlayer = () => nativeCall<string>("mtv_player_open");
 export const closeMtvPlayer = (url: string) => nativeCall<void>("mtv_player_close", { url });
+
+/** Explicit public artist illustrations; native service credentials never cross this boundary. */
+export async function artistReportPhotos(
+  reference: string,
+  owner: import("../library/server").AccountSession,
+  wiki?: { language: string; title: string },
+) {
+  await requireArtistReportImages();
+  if (!owner.nativeSession) throw Error(t("Connectez-vous à Aède."));
+  return nativeCall<unknown>("artist_pdf_photos", {
+    reference,
+    expectedSession: owner.nativeSession,
+    wikiLanguage: wiki?.language ?? null,
+    wikiTitle: wiki?.title ?? null,
+  });
+}
+
+/** Refuse mixed old-native/new-frontend exports visibly, instead of silently losing online pictures. */
+async function requireArtistReportImages() {
+  if (!(await getRuntimeInfo()).capabilities?.includes("artist_pdf_images_v2"))
+    throw Object.assign(
+      Error(
+        t(
+          "Redémarrez Phémios avec la version native à jour pour récupérer les photos et les pochettes du PDF.",
+        ),
+      ),
+      { name: "ArtistReportImagesUnsupported" },
+    );
+}
