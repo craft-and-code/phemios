@@ -814,6 +814,13 @@ legend {
   .video-player {
     position: relative;
   }
+  /* Empty transport space must not intercept neighbouring output controls. */
+  .video-player .transport-buttons {
+    pointer-events: none;
+  }
+  .video-player .transport-buttons > * {
+    pointer-events: auto;
+  }
   .video-player .audio-settings {
     position: static;
   }

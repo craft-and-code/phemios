@@ -397,17 +397,7 @@ export const TelevisionFrame: Story = {
       <main>
         <section class="playback-page is-immersive is-television">
           <div class="playback-main" style={{ background: "#263a32" }}>
-            <PlaybackViewActions
-              expanded
-              queue={false}
-              onExpand={() => {}}
-              onQueue={() => {}}
-              receivers={
-                <span class="presentation-control">
-                  <ReceiverButton receiver="AirPlay" onOpen={() => {}} />
-                </span>
-              }
-            />
+            <PlaybackViewActions expanded queue={false} onExpand={() => {}} onQueue={() => {}} />
             <div class="playback-stage">
               <p>Vue Lecture · 16:9</p>
             </div>
@@ -428,7 +418,9 @@ export const TelevisionFrame: Story = {
       expect(view.getComputedStyle(doc.querySelector(selector)!).visibility).toBe("hidden");
     expect(frame.width).toBeLessThanOrEqual(view.innerWidth + 1);
     expect(frame.height).toBeLessThanOrEqual(view.innerHeight + 1);
-    expect(within(canvasElement).getByRole("button", { name: "AirPlay" })).toBeVisible();
+    expect(
+      within(canvasElement).queryByRole("button", { name: "AirPlay" }),
+    ).not.toBeInTheDocument();
     canvasElement.dataset.televisionFrameChecked = "passed";
   },
 };

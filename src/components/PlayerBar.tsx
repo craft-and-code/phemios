@@ -1,3 +1,4 @@
+import { ReceiverActions } from "./ReceiverDialog";
 import { OutputProfilesView } from "./OutputProfilesView";
 import "./OutputProfiles.css";
 import type { AirPlayRoute } from "../platform/airplay";
@@ -333,11 +334,17 @@ export function PlayerBar(
               onRefresh={() => player.discover()}
             />
           </div>
-          <ChromecastControl
-            video={preparedVideo()}
-            nativePresentation={props.airplay === "presentation"}
+          <ReceiverActions
+            airplay={
+              <Show when={props.airplay}>{(route) => <AirPlayControl route={route()} />}</Show>
+            }
+            chromecast={
+              <ChromecastControl
+                video={preparedVideo()}
+                nativePresentation={props.airplay === "presentation"}
+              />
+            }
           />
-          <Show when={props.airplay}>{(route) => <AirPlayControl route={route()} />}</Show>
           <Show when={isNative() && audioOpen()}>
             <OutputProfilesView
               compact

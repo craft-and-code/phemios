@@ -4,7 +4,6 @@ import { t } from "../i18n";
 /** Queue acquisition stays independent; the drawer supplies its own close control. */
 export function PlaybackViewActions(props: {
   children?: JSX.Element;
-  receivers?: JSX.Element;
   expanded: boolean;
   queue: boolean;
   onExpand: () => void;
@@ -17,9 +16,6 @@ export function PlaybackViewActions(props: {
   return (
     <div class="playback-top-controls">
       <div class="playback-view-actions">
-        <div class="playback-receivers" role="group" aria-label={t("Diffusion")}>
-          {props.receivers}
-        </div>
         {props.children}
         <button
           class="icon-button quiet"

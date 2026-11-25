@@ -2,7 +2,7 @@ import type { ComponentProps } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { VideoPlayerBar } from "../../../src/components/VideoPlayerBar";
-import { ReceiverButton } from "../../../src/components/ReceiverDialog";
+import { ReceiverActions, ReceiverButton } from "../../../src/components/ReceiverDialog";
 import { Icon } from "../../../src/components/Icon";
 import type { VideoSelection } from "../../../src/library/album-video-playback";
 
@@ -57,10 +57,14 @@ function Example() {
             </span>
           }
           receivers={
-            <>
-              <ReceiverButton receiver="Chromecast" withLabel onOpen={() => {}} />
-              <ReceiverButton receiver="AirPlay" withLabel onOpen={() => {}} />
-            </>
+            <ReceiverActions
+              airplay={<ReceiverButton receiver="AirPlay" withLabel onOpen={() => {}} />}
+              chromecast={
+                <span class="presentation-control">
+                  <ReceiverButton receiver="Chromecast" withLabel onOpen={() => {}} />
+                </span>
+              }
+            />
           }
         />
       </div>
@@ -76,6 +80,12 @@ export const TelevisionOutputs: Story = {
     const canvas = within(canvasElement);
     const settings = canvas.getByLabelText("Réglages audio");
     expect(settings).toBeEnabled();
+    const trigger = settings.getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      trigger.left + trigger.width / 2,
+      trigger.top + trigger.height / 2,
+    );
+    expect(hit && settings.contains(hit)).toBe(true);
     await userEvent.click(settings);
     const cast = await canvas.findByRole("button", { name: "Chromecast" });
     const airplay = canvas.getByRole("button", { name: "AirPlay" });
@@ -93,9 +103,15 @@ export const TelevisionOutputs: Story = {
       expect(box.left).toBeGreaterThanOrEqual(panel.left);
       expect(box.right).toBeLessThanOrEqual(panel.right);
     }
-    cast.focus();
+    const air = airplay.getBoundingClientRect(),
+      castBox = cast.getBoundingClientRect();
+    expect(air.right).toBeLessThan(castBox.left);
+    expect(Math.abs(air.top - castBox.top)).toBeLessThan(1);
+    expect(Math.abs(air.width - castBox.width)).toBeLessThan(1);
+    expect(Math.abs(air.height - castBox.height)).toBeLessThan(1);
+    airplay.focus();
     await userEvent.tab();
-    expect(airplay).toHaveFocus();
+    expect(cast).toHaveFocus();
     await userEvent.click(canvas.getByRole("button", { name: "Fermer les réglages audio" }));
     await waitFor(() => expect(settings).toHaveFocus());
     canvasElement.dataset.videoOutputsChecked = "passed";

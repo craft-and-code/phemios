@@ -1,3 +1,4 @@
+import { ReceiverActions } from "./components/ReceiverDialog";
 import { AccountAccessState } from "./components/AccountAccessState";
 import { ChromecastControl } from "./components/ChromecastControl";
 import { AirPlayControl } from "./components/AirPlayControl";
@@ -1462,7 +1463,6 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
             )}
           >
             <PlaybackPage
-              airplay={airplay()}
               dspAlbum={dspAlbum()}
               onYear={browseAlbumYear}
               visible={playbackAllowed()}
@@ -1494,10 +1494,10 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
             player={video}
             receivers={
               airplay() === "presentation" ? (
-                <>
-                  <ChromecastControl video nativePresentation />
-                  <AirPlayControl route="presentation" presentationOnly />
-                </>
+                <ReceiverActions
+                  airplay={<AirPlayControl route="presentation" presentationOnly />}
+                  chromecast={<ChromecastControl video nativePresentation />}
+                />
               ) : undefined
             }
             artwork={

@@ -1,3 +1,4 @@
+import { ReceiverActions, ReceiverButton } from "../../../src/components/ReceiverDialog";
 import { Show, createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, fireEvent, within, waitFor } from "storybook/test";
@@ -104,6 +105,14 @@ function FooterControls() {
     >
       <PlayerAudioSettings onOpenChange={setOpen}>
         <Show when={open()}>
+          <ReceiverActions
+            airplay={
+              <span class="presentation-control">
+                <ReceiverButton receiver="AirPlay" withLabel onOpen={() => {}} />
+              </span>
+            }
+            chromecast={<ReceiverButton receiver="Chromecast" withLabel onOpen={() => {}} />}
+          />
           <OutputProfilesView model={model} disabled={false} compact />
         </Show>
       </PlayerAudioSettings>
@@ -122,6 +131,17 @@ export const Footer: Story = {
     await userEvent.click(c.getByLabelText("Réglages audio"));
     await waitFor(() => expect(c.getByRole("combobox", { name: "Profil d’écoute" })).toBeVisible());
     expect(c.queryByRole("group", { name: "Volume du périphérique" })).not.toBeInTheDocument();
+    const air = c.getByRole("button", { name: "AirPlay" }),
+      cast = c.getByRole("button", { name: "Chromecast" });
+    const a = air.getBoundingClientRect(),
+      b = cast.getBoundingClientRect();
+    expect(a.right).toBeLessThan(b.left);
+    expect(Math.abs(a.top - b.top)).toBeLessThan(1);
+    expect(Math.abs(a.width - b.width)).toBeLessThan(1);
+    expect(Math.abs(a.height - b.height)).toBeLessThan(1);
+    air.focus();
+    await userEvent.tab();
+    expect(cast).toHaveFocus();
     const panel = canvasElement.querySelector(".audio-settings-panel")!.getBoundingClientRect();
     expect(panel.top).toBeGreaterThanOrEqual(0);
     expect(panel.right).toBeLessThanOrEqual(window.innerWidth);

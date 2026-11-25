@@ -6,13 +6,10 @@ import { PlaybackRadio } from "../components/PlaybackRadio";
 import { activeRadioStation } from "../radio/dial-transport";
 import { loadRadioLogo } from "../radio/logo-provider";
 import { radioStoreListing } from "../platform/desktop";
-import type { AirPlayRoute } from "../platform/airplay";
 import { PlaybackDsp, PlaybackDspReset } from "../components/PlaybackDsp";
 import { PlaybackDetails } from "../components/PlaybackDetails";
 import { playbackDspOutput } from "../components/playback-dsp-scope";
 import { isNative } from "../platform/desktop";
-import { ChromecastControl } from "../components/ChromecastControl";
-import { AirPlayControl } from "../components/AirPlayControl";
 import { PlaybackViewActions } from "../components/PlaybackViewActions";
 import { useViewSession } from "../navigation/ViewSession";
 import { Feedback } from "../components/Feedback";
@@ -45,7 +42,6 @@ import type { PlaybackPresentation } from "../visualizer/layers";
 /** Optional playback workspace; the queue and visuals use the same native clock as the footer. */
 export function PlaybackPage(props: {
   presentationOnly?: boolean;
-  airplay?: AirPlayRoute | undefined;
   onYear: (year: number) => void;
   dspAlbum?: string | undefined;
   visible: boolean;
@@ -231,24 +227,6 @@ export function PlaybackPage(props: {
       <div class="playback-main">
         <Show when={!props.presentationOnly}>
           <PlaybackViewActions
-            receivers={
-              <>
-                <ChromecastControl
-                  video={!!video.current()}
-                  nativePresentation={props.airplay === "presentation"}
-                  onPresent={() => setExpanded(true)}
-                />
-                <Show when={props.airplay}>
-                  {(route) => (
-                    <AirPlayControl
-                      route={route()}
-                      presentationOnly={!!video.current()}
-                      onPresent={() => setExpanded(true)}
-                    />
-                  )}
-                </Show>
-              </>
-            }
             expanded={expanded()}
             queue={queue()}
             onExpand={() => setExpanded(!expanded())}

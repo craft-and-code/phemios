@@ -2,7 +2,6 @@ import { createSignal, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { PlaybackViewActions } from "../../../src/components/PlaybackViewActions";
-import { Icon } from "../../../src/components/Icon";
 import { AudioScene } from "../../../src/components/AudioScene";
 import { t } from "../../../src/i18n";
 const meta = {
@@ -78,28 +77,14 @@ export const Immersive: Story = {
   },
 };
 
-export const Receivers: Story = {
-  args: {
-    receivers: (
-      <>
-        <button class="icon-button quiet" aria-label="Chromecast">
-          <Icon name="cast" />
-        </button>
-        <button class="icon-button quiet" aria-label="AirPlay">
-          <Icon name="airplay" />
-        </button>
-      </>
-    ),
-  },
+export const NoReceiverShortcuts: Story = {
   play: ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const cast = canvas.getByRole("button", { name: "Chromecast" }).getBoundingClientRect();
-    const airplay = canvas.getByRole("button", { name: "AirPlay" }).getBoundingClientRect();
-    const expand = canvas
-      .getByRole("button", { name: t("Afficher la vue Lecture en plein écran") })
-      .getBoundingClientRect();
-    expect(airplay.top).toBe(expand.top);
-    expect(expand.left - airplay.right).toBeGreaterThan(airplay.left - cast.right);
+    expect(canvas.queryByRole("button", { name: "AirPlay" })).not.toBeInTheDocument();
+    expect(canvas.queryByRole("button", { name: "Chromecast" })).not.toBeInTheDocument();
+    expect(
+      canvas.getByRole("button", { name: t("Afficher la vue Lecture en plein écran") }),
+    ).toBeVisible();
     canvasElement.dataset.receiversChecked = "passed";
   },
 };

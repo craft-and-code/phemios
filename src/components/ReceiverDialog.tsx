@@ -40,6 +40,16 @@ export function ReceiverButton(props: {
   );
 }
 
+/** Audio output controls share one ordered row, including wrapped native presentation buttons. */
+export function ReceiverActions(props: { airplay?: JSX.Element; chromecast?: JSX.Element }) {
+  return (
+    <div class="audio-receiver-actions" role="group" aria-label={t("Diffusion")}>
+      {props.airplay}
+      {props.chromecast}
+    </div>
+  );
+}
+
 /** Keep receiver pairing in the native dialog top layer above the Playback stage. */
 export function ReceiverDialog(props: {
   title: string;

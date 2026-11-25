@@ -2864,18 +2864,11 @@ main:has(> .tracks-page) {
   gap: var(--control-gap);
   pointer-events: none;
 }
-.playback-receivers,
 .playback-view-actions {
   display: flex;
   align-items: center;
   gap: var(--control-gap);
   pointer-events: auto;
-}
-.playback-receivers {
-  margin-inline-end: var(--control-gap);
-}
-.playback-receivers:not(:has(button)) {
-  display: none;
 }
 .playback-view-actions {
   margin-inline-start: auto;
@@ -2890,12 +2883,8 @@ main:has(> .tracks-page) {
   .playback-top-controls {
     inset-inline-end: 0;
   }
-  .playback-receivers,
   .playback-view-actions {
     gap: var(--compact-control-gap);
-  }
-  .playback-receivers {
-    margin-inline-end: var(--compact-control-gap);
   }
   .playback-main .playback-view-header {
     padding: 60px 0 0 42px;
@@ -2912,14 +2901,6 @@ main:has(> .tracks-page) {
   }
 }
 @container playback-main (max-width: 204px) {
-  .playback-view-actions:has(.playback-receivers button),
-  .playback-receivers {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-  .playback-top-controls:has(.playback-receivers button) + .playback-stage {
-    --playback-stage-top: 104px;
-  }
   .playback-stage > .playback-view-header {
     padding-block-start: var(--playback-stage-top, 60px);
   }

@@ -8,7 +8,6 @@ import { expect, fireEvent, userEvent, within, waitFor } from "storybook/test";
 import { PlaybackDspView } from "../../../src/components/PlaybackDspView";
 import { PlaybackDspBasics } from "../../../src/components/PlaybackDspBasics";
 import { PlaybackVisualControls } from "../../../src/components/PlaybackVisualControls";
-import { ReceiverButton, ReceiverDialog } from "../../../src/components/ReceiverDialog";
 import { PlaybackViewActions } from "../../../src/components/PlaybackViewActions";
 import { EqualizerEditor, PresetLibrary, ProfileEditor } from "../../../packages/ui";
 import { createEqualizerLabels } from "../../../src/components/equalizer-labels";
@@ -33,7 +32,6 @@ export const Workspace: Story = {
       [expanded, setExpanded] = createSignal(false);
     const labels = createEqualizerLabels();
     const profileOwner = {};
-    const [receiver, setReceiver] = createSignal<"Chromecast" | "AirPlay">();
     return (
       <>
         <style>{`.component-frame:has(> main > .playback-page) { max-width: none; padding: 0; border: 0; }`}</style>
@@ -46,22 +44,6 @@ export const Workspace: Story = {
           <section class="playback-page" classList={{ "is-immersive": expanded() }}>
             <div class="playback-main">
               <PlaybackViewActions
-                receivers={
-                  <>
-                    <ReceiverButton
-                      receiver="Chromecast"
-                      onOpen={() => setReceiver("Chromecast")}
-                    />
-                    <ReceiverButton receiver="AirPlay" onOpen={() => setReceiver("AirPlay")} />
-                    <Show when={receiver()}>
-                      {(name) => (
-                        <ReceiverDialog title={name()} onClose={() => setReceiver(undefined)}>
-                          {name()}
-                        </ReceiverDialog>
-                      )}
-                    </Show>
-                  </>
-                }
                 expanded={expanded()}
                 queue={false}
                 onExpand={() => setExpanded(!expanded())}
@@ -398,46 +380,22 @@ export const SidebarWidth: Story = {
   },
 };
 
-export const ReceiverRow: Story = {
+export const NoReceiverShortcuts: Story = {
   ...Workspace,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const controls = canvasElement.querySelector(".playback-view-actions")!;
+    expect(canvas.queryByRole("button", { name: "AirPlay" })).not.toBeInTheDocument();
+    expect(canvas.queryByRole("button", { name: "Chromecast" })).not.toBeInTheDocument();
+    const fullscreen = canvas.getByRole("button", {
+      name: /Afficher la vue Lecture en plein écran/,
+    });
+    await userEvent.click(fullscreen);
+    expect(controls.querySelectorAll("button")).toHaveLength(3);
+    await userEvent.click(canvas.getByRole("button", { name: /Quitter le plein écran/ }));
     const dsp = canvas.getByRole("button", { name: "Réglages DSP" });
-    const cast = canvas.getByRole("button", { name: "Chromecast" });
-    const air = canvas.getByRole("button", { name: "AirPlay" });
-    const stage = canvasElement.querySelector<HTMLElement>(".playback-stage")!;
     const rail = canvasElement.querySelector<HTMLElement>(".scene-controls")!;
-    const coords = (node: Element) => node.getBoundingClientRect();
-    const fullscreen = () => canvas.getByRole("button", { name: /plein écran/ });
-    function checkAlignment() {
-      const full = coords(fullscreen());
-      const bounds = coords(stage);
-      for (const button of [cast, air]) {
-        const rect = coords(button);
-        expect(rail.contains(button)).toBe(false);
-        expect(Math.abs(rect.top + rect.height / 2 - full.top - full.height / 2)).toBeLessThan(1);
-        expect(rect.height).toBe(coords(dsp).height);
-        expect(rect.width).toBe(coords(dsp).width);
-        expect(rect.left).toBeGreaterThanOrEqual(bounds.left);
-        expect(rect.right).toBeLessThan(full.left);
-        expect(rect.bottom).toBeLessThan(coords(rail).top);
-      }
-      expect(coords(cast).right).toBeLessThan(coords(air).left);
-      expect(full.right).toBeLessThanOrEqual(bounds.right);
-    }
-    checkAlignment();
-    for (const button of [cast, air]) {
-      await userEvent.click(button);
-      const dialog = within(document.body).getByRole("dialog", {
-        name: button.getAttribute("aria-label")!,
-      });
-      await userEvent.click(within(dialog).getByRole("button", { name: "Fermer" }));
-      expect(dialog.isConnected).toBe(false);
-    }
-    await userEvent.click(fullscreen());
-    checkAlignment();
-    await userEvent.click(fullscreen());
-    const main = stage.closest("main")!;
+    const main = canvasElement.querySelector("main")!;
     const height = main.style.height;
     try {
       main.style.height = "230px";
@@ -445,13 +403,12 @@ export const ReceiverRow: Story = {
       const wheel = new WheelEvent("wheel", { deltaY: 160, bubbles: true, cancelable: true });
       fireEvent(dsp, wheel);
       expect(wheel.defaultPrevented).toBe(false);
-      air.focus();
-      expect(air).toHaveFocus();
-      checkAlignment();
+      dsp.focus();
+      expect(dsp).toHaveFocus();
     } finally {
       main.style.height = height;
       rail.scrollTop = 0;
-      air.blur();
+      dsp.blur();
     }
     canvasElement.dataset.receiverRowChecked = "passed";
   },
