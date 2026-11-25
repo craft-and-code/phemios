@@ -937,7 +937,15 @@ export const openAwakeScope = () => nativeCall<string>("awake_open");
 export const updateAwakeScope = (scope: string, active: boolean) =>
   nativeCall<void>("awake_update", { scope, active });
 
-/** Read a bounded native-dialog-selected WAV impulse; no filesystem path enters JavaScript. */
+/** Read/change only the selected native endpoint; the observed identity guards default-output changes. */
+export const playbackDeviceVolume = (device: string, expectedDevice?: string, scalar?: number) =>
+  nativeCall<unknown>("playback_device_volume", {
+    device,
+    ...(expectedDevice === undefined ? {} : { expectedDevice }),
+    ...(scalar === undefined ? {} : { scalar }),
+  });
+
+/** Read a bounded native-dialog-selected WAV/FLAC impulse; no filesystem path enters JavaScript. */
 export const playbackImportImpulse = () => nativeCall<boolean>("playback_impulse", {});
 
 /** One opaque profile boundary; new core DSP fields need no new IPC command. */

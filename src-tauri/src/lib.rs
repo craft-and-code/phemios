@@ -342,6 +342,7 @@ pub fn run() -> Result<(), tauri::Error> {
             radio::radio_store_listing,
             radio::radio_headlines,
             playback::playback_devices,
+            playback::playback_device_volume,
             playback::playback_state,
             playback_close::playback_close_listen,
             playback_close::playback_close_unlisten,

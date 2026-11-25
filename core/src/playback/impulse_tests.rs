@@ -45,6 +45,10 @@ fn native_impulse_admission_is_bounded_and_a_retired_dialog_cannot_replace_the_p
     assert!(player.snapshot().unwrap()["convolution"].is_null());
     let snapshot = player.import_impulse_at(&owned.0, second).unwrap();
     assert_eq!(snapshot["convolution"]["frames"], 1);
+    assert_eq!(
+        snapshot["convolution"]["name"],
+        owned.0.file_name().unwrap().to_str().unwrap()
+    );
     assert_eq!(snapshot["convolution"]["sample_rate"], 48000);
     let pending = player.begin_impulse().unwrap();
     player.clear().unwrap();
@@ -53,4 +57,23 @@ fn native_impulse_admission_is_bounded_and_a_retired_dialog_cannot_replace_the_p
         .control("convolution_clear", serde_json::Value::Null)
         .unwrap();
     assert!(player.snapshot().unwrap()["convolution"].is_null());
+}
+
+#[test]
+fn flac_impulse_import_preserves_coefficients_and_exports_no_path() {
+    let player = Player::default();
+    let ticket = player.begin_impulse().unwrap();
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/impulses/mono.flac");
+    let snapshot = player.import_impulse_at(&path, ticket).unwrap();
+    assert_eq!(snapshot["convolution"]["name"], "mono.flac");
+    assert_eq!(snapshot["convolution"]["frames"], 4);
+    let profile: Value = serde_json::from_str(&player.profile_document(None).unwrap()).unwrap();
+    assert_eq!(
+        profile["impulse"]["samples"],
+        json!([0., 0.5, -0.25, 0.125])
+    );
+    assert!(!profile.to_string().contains("mono.flac"));
+    player.control("dsp_profile", profile).unwrap();
+    assert!(player.snapshot().unwrap()["convolution"]["name"].is_null());
 }

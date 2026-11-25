@@ -78,6 +78,8 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "transfer_reveal",
             "native_dsd_dop",
             "native_integer_pcm",
+            "native_device_volume_v1",
+            "native_flac_impulse_v1",
             "server_cache_clear",
             "image_cache_v1",
             "local_exclusion_picker",

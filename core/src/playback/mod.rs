@@ -10,6 +10,7 @@ mod crossfade_feedback;
 mod crossfade_integrity;
 mod crossfade_mix;
 mod crossfade_source;
+mod device_volume;
 mod dop_protocol;
 mod dop_stream;
 mod dsp_settings;
@@ -119,6 +120,7 @@ struct State {
     measure_album_normalization: bool,
     dsd_pcm_rate: Option<u32>,
     pending_impulse: Option<u64>,
+    impulse_name: Option<String>,
     guarded_samples: u64,
     protection: Option<aede_audio::dsp::effects::LimiterStats>,
     diagnostics: Option<aede_audio::dsp::effects::DspDiagnostics>,
@@ -140,6 +142,7 @@ impl State {
             repeat: self.repeat,
             crossfade_ms: self.crossfade_ms,
             dsp: self.dsp.clone(),
+            impulse_name: self.impulse_name.clone(),
             dsp_token: self.dsp_token.clone(),
             assume_alac_layout: self.assume_alac_layout,
             measure_album_normalization: self.measure_album_normalization,
@@ -246,7 +249,7 @@ impl Player {
         } else {
             [0.; 24]
         };
-        let mut value = json!({"playback_evidence":if s.policy!=Policy::Dop && matches!(s.status,"playing"|"paused") {s.playback_evidence.as_ref()}else{None},"dsp_feedback":s.diagnostics.as_ref().filter(|_|!s.policy.original() && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused")).map(aede_audio::playback::diagnostics_json),"preventive_headroom":s.preventive.map(|h|json!({"gain_db":h.gain_db,"measured":h.measured})),"dsp_guarded_samples":s.guarded_samples,"protection":s.protection.map(|p|json!({"reduction_db":p.reduction_db,"maximum_reduction_db":p.maximum_reduction_db,"input_peak_dbtp":p.input_peak_dbtp,"output_peak_dbtp":p.output_peak_dbtp,"headroom_db":s.preventive.map(|h|h.gain_db),"measured":s.preventive.is_some_and(|h|h.measured),"reserve_db":aede_audio::dsp::effects::RESERVE_DB})),"convolution":s.dsp.effects.impulse.as_ref().map(|p|json!({"sample_rate":p.sample_rate(),"channels":p.channels(),"frames":p.frames()})),"dsp_processing_active":!s.policy.original() && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused"|"connecting"),"dsp_settings":s.dsp.value(),"assume_alac_layout":s.assume_alac_layout,"dsd_pcm_rate":s.dsd_pcm_rate.unwrap_or(88200),"ramp_ms":self.signals.ramp_ms.load(Ordering::Acquire),"transport":if s.policy==Policy::Dop { "dop" } else if s.policy==Policy::Integer{"integer"}else{ "pcm" },"source_rate":s.dsd.as_ref().filter(|p|p.occurrence==s.index && p.reference==s.reference).map(|p|p.rate),"dop_muted":self.signals.dop_muted.load(Ordering::Acquire),"source":if s.local_cd { "cd" } else { "aede" },"cd_disc":s.cd_disc,"cd_waveform":if s.local_cd { s.cd_waveform.as_ref().filter(|wave| wave.reference == s.reference).map(|wave| wave.snapshot()) } else { None },"underrun_frames":if s.policy==Policy::Dop {0} else {self.signals.underrun_frames.load(Ordering::Relaxed)},"spectrum":spectrum,"spectrum_hz":spectrum::frequencies(),"crossfade_ms":s.crossfade_ms,"repeat":if s.repeat.is_empty() { "off" } else { s.repeat },"queue_id":s.queue_id,"shuffled":s.shuffled,"queue":s.queue,"protected_occurrences":s.protected,"seek_id":s.seek_id,"level":level,"levels":levels,"status":s.status,"reference":s.reference,"index":s.index,"total":s.total,"position_ms":s.position,"duration_ms":s.duration,"sample_rate":s.rate,"error":s.error,"history_confirmed":s.confirmed,"device":s.device,"policy":s.policy.name(),"volume":f64::from_bits(self.signals.volume.load(Ordering::Relaxed))});
+        let mut value = json!({"playback_evidence":if s.policy!=Policy::Dop && matches!(s.status,"playing"|"paused") {s.playback_evidence.as_ref()}else{None},"dsp_feedback":s.diagnostics.as_ref().filter(|_|!s.policy.original() && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused")).map(aede_audio::playback::diagnostics_json),"preventive_headroom":s.preventive.map(|h|json!({"gain_db":h.gain_db,"measured":h.measured})),"dsp_guarded_samples":s.guarded_samples,"protection":s.protection.map(|p|json!({"reduction_db":p.reduction_db,"maximum_reduction_db":p.maximum_reduction_db,"input_peak_dbtp":p.input_peak_dbtp,"output_peak_dbtp":p.output_peak_dbtp,"headroom_db":s.preventive.map(|h|h.gain_db),"measured":s.preventive.is_some_and(|h|h.measured),"reserve_db":aede_audio::dsp::effects::RESERVE_DB})),"convolution":s.dsp.effects.impulse.as_ref().map(|p|json!({"sample_rate":p.sample_rate(),"channels":p.channels(),"frames":p.frames(),"name":s.impulse_name})),"dsp_processing_active":!s.policy.original() && self.signals.processed.load(Ordering::Acquire) && matches!(s.status,"playing"|"paused"|"connecting"),"dsp_settings":s.dsp.value(),"assume_alac_layout":s.assume_alac_layout,"dsd_pcm_rate":s.dsd_pcm_rate.unwrap_or(88200),"ramp_ms":self.signals.ramp_ms.load(Ordering::Acquire),"transport":if s.policy==Policy::Dop { "dop" } else if s.policy==Policy::Integer{"integer"}else{ "pcm" },"source_rate":s.dsd.as_ref().filter(|p|p.occurrence==s.index && p.reference==s.reference).map(|p|p.rate),"dop_muted":self.signals.dop_muted.load(Ordering::Acquire),"source":if s.local_cd { "cd" } else { "aede" },"cd_disc":s.cd_disc,"cd_waveform":if s.local_cd { s.cd_waveform.as_ref().filter(|wave| wave.reference == s.reference).map(|wave| wave.snapshot()) } else { None },"underrun_frames":if s.policy==Policy::Dop {0} else {self.signals.underrun_frames.load(Ordering::Relaxed)},"spectrum":spectrum,"spectrum_hz":spectrum::frequencies(),"crossfade_ms":s.crossfade_ms,"repeat":if s.repeat.is_empty() { "off" } else { s.repeat },"queue_id":s.queue_id,"shuffled":s.shuffled,"queue":s.queue,"protected_occurrences":s.protected,"seek_id":s.seek_id,"level":level,"levels":levels,"status":s.status,"reference":s.reference,"index":s.index,"total":s.total,"position_ms":s.position,"duration_ms":s.duration,"sample_rate":s.rate,"error":s.error,"history_confirmed":s.confirmed,"device":s.device,"policy":s.policy.name(),"volume":f64::from_bits(self.signals.volume.load(Ordering::Relaxed))});
         if !s.policy.original() && matches!(s.status, "playing" | "paused") {
             value["ppm_levels"] = json!(
                 self.signals
@@ -643,6 +646,7 @@ impl Player {
             return update(&self.state, |s| {
                 s.pending_impulse = None;
                 s.dsp.effects.impulse = None;
+                s.impulse_name = None;
                 s.invalidate_dsp();
             });
         }
@@ -702,6 +706,9 @@ impl Player {
                     .effects
                     .filter_bound(observation.sample_rate)
                     .map_err(|e| e.to_string())?;
+            }
+            if action == "dsp_profile" {
+                state.impulse_name = None;
             }
             state.dsp = profile;
             state.invalidate_dsp();

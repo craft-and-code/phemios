@@ -47,6 +47,29 @@ pub(crate) async fn playback_devices(
     })
     .await
 }
+/// Explicit endpoint gain; keep the output owner stable throughout native admission and readback.
+#[tauri::command]
+pub(crate) async fn playback_device_volume(
+    version: u32,
+    device: String,
+    expected_device: Option<String>,
+    scalar: Option<f32>,
+    player: State<'_, Arc<Player>>,
+    hq: State<'_, crate::hqplayer::HqPlayer>,
+) -> Result<Value, String> {
+    bridge(version)?;
+    let player = player.inner().clone();
+    let routing = hq.routing.clone();
+    let controller = hq.controller.clone();
+    blocking(move || {
+        let _guard = routing.lock().map_err(|_| "État audio indisponible.")?;
+        if controller.active() {
+            return Err("Cette sortie est contrôlée par HQPlayer.".into());
+        }
+        player.device_volume(&device, expected_device.as_deref(), scalar)
+    })
+    .await
+}
 #[cfg(test)]
 #[path = "playback_outputs_tests.rs"]
 mod output_tests;
@@ -384,7 +407,7 @@ pub(crate) async fn playback_impulse(
         let Some(file) = app
             .dialog()
             .file()
-            .add_filter("Impulse response WAV", &["wav"])
+            .add_filter("Convolution filter WAV / FLAC", &["wav", "flac"])
             .blocking_pick_file()
         else {
             return Ok(false);

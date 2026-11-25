@@ -7,7 +7,7 @@ license.workspace = true
 [dependencies]
 aede-autoeq = { workspace = true, features = ["network"] }
 # Shared catalogue-independent PCM foundation, pinned by the workspace.
-aede-audio = { workspace = true, features = ["queue", "dop-output", "profiles-json", "device-events", "room-capture", "integrity-sha256", "integer-transport", "integer-output"] }
+aede-audio = { workspace = true, features = ["queue", "dop-output", "profiles-json", "device-events", "room-capture", "integrity-sha256", "integer-transport", "integer-output", "device-volume"] }
 phemios-cd = { path = "../crates/phemios-cd" }
 ureq = "=3.4.0"
 serde_json = "1"

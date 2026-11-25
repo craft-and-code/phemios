@@ -10,7 +10,7 @@ impl Player {
         update(&self.state, |s| s.pending_impulse = Some(ticket))?;
         Ok(ticket)
     }
-    /// Read one bounded user-selected WAV; only its decoded coefficients are retained.
+    /// Read one bounded user-selected WAV/FLAC; only its decoded coefficients are retained.
     pub fn import_impulse_at(
         &self,
         path: &std::path::Path,
@@ -30,6 +30,11 @@ impl Player {
                     .filter_bound(observation.sample_rate)
                     .map_err(|e| e.to_string())?;
             }
+            state.impulse_name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .filter(|name| name.len() <= 255 && !name.chars().any(char::is_control))
+                .map(str::to_owned);
             state.pending_impulse = None;
             state.dsp.effects.impulse = Some(impulse);
             state.invalidate_dsp();

@@ -35,7 +35,12 @@ export interface PlaybackState {
     measured: boolean;
     reserve_db: number;
   } | null;
-  convolution?: { sample_rate: number; channels: number; frames: number } | null;
+  convolution?: {
+    sample_rate: number;
+    channels: number;
+    frames: number;
+    name?: string | null;
+  } | null;
   dsp_processing_active?: boolean;
   dsp_guarded_samples?: number;
   preventive_headroom?: { gain_db: number; measured: boolean } | null;
@@ -245,7 +250,9 @@ export function parsePlayback(value: unknown): PlaybackState {
       (ir.channels !== 1 && ir.channels !== 2) ||
       !Number.isInteger(ir.frames) ||
       Number(ir.frames) < 1 ||
-      Number(ir.frames) > 65536
+      Number(ir.frames) > 65536 ||
+      (ir.name != null &&
+        (typeof ir.name !== "string" || ir.name.length > 255 || /\p{Cc}/u.test(ir.name)))
     )
       throw new Error(t("État de lecture invalide."));
   }

@@ -1,0 +1,1 @@
+Original mono PCM16 coefficients (0, 0.5, -0.25, 0.125) at 48 kHz, encoded with the reference FLAC encoder using `--no-padding --no-seektable`. Shared with the Aède native IR decoder regression; no third-party recording is included.
