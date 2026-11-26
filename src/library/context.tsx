@@ -1,3 +1,5 @@
+import { createPreferredCovers } from "./preferred-covers";
+import { sourceCapabilities } from "./album-visibility";
 import { createMtvSession } from "../mtv/session";
 import { createTelevisionWindow } from "../presentation/television-window";
 import { createPresentation } from "../presentation/controller";
@@ -191,6 +193,7 @@ interface Library {
   /** Last confirmed catalogue publication for the current login, in milliseconds. */
   lastSynchronizedAt: (source: SourceId) => number | undefined;
   disconnect: () => Promise<void>;
+  refreshPreferredCovers: (source: SourceId) => Promise<unknown> | void | null;
   image: (reference: string, kind: string) => string | undefined;
   imageError: (reference: string, kind: string) => string | undefined;
   warmImage: (reference: string, kind: string) => Promise<void>;
@@ -848,7 +851,33 @@ export function LibraryProvider(props: ParentProps) {
       (album) => annotateAlbum(album, annotations[album.reference]),
     ),
   );
-  const key = (ref: string, kind: string) => `${kind}:${ref}`;
+  const preferredCovers = createPreferredCovers(
+    (source) => {
+      const owner = sessionAt(source),
+        snapshot = admittedSnapshot(source);
+      if (!owner || !snapshot || demo) return false;
+      return {
+        owner,
+        revision: String(snapshot.catalogueOnDemand?.revision ?? snapshot.scannedAt),
+        stamp: Object.values(annotations)
+          .filter((row) => row?.preferred_edition && referenceSource(row.reference) === source)
+          .map((row) => row!.reference)
+          .sort()
+          .join("\n"),
+        policy: parental.viewScope(),
+      };
+    },
+    async (source, owner) =>
+      (await sourceCapabilities(source, owner)).includes("preferred_edition_covers_v1")
+        ? requestAede("/api/me/v1/preferred-edition-covers", {}, "GET", null, source, owner)
+        : { items: [] },
+  );
+  const exactKey = (ref: string, kind: string) => `${kind}:${ref}`;
+  const key = (ref: string, kind: string) => exactKey(preferredCovers.reference(ref, kind), kind);
+  const resolvedKey = (id: string) => {
+    const split = id.indexOf(":");
+    return key(id.slice(split + 1), id.slice(0, split));
+  };
   const mediaEpochs: Record<SourceId, number> = { local: 0, server: 0 };
   let warming = 0;
   let artworkWorker: Promise<void> | undefined;
@@ -874,9 +903,10 @@ export function LibraryProvider(props: ParentProps) {
     return release;
   }
   function prioritizeHomeArtwork(reference: string, kind: string) {
-    const id = key(reference, kind);
+    const id = exactKey(reference, kind),
+      cached = key(reference, kind);
     homeArtwork.set(id, (homeArtwork.get(id) ?? 0) + 1);
-    if (!images[id] || refreshingImages.has(id)) {
+    if (!images[cached] || refreshingImages.has(cached)) {
       if (artworkWorker) wakeHomeArtwork?.();
       else void warmCovers();
     }
@@ -895,10 +925,15 @@ export function LibraryProvider(props: ParentProps) {
   }
   function prioritizeVisibleArtwork(reference: string, kinds: readonly string[], nearby = false) {
     const priority = nearby ? nearbyArtwork : visibleArtwork;
-    const ids = kinds.map((kind) => key(reference, kind));
+    // Retain the observed edition, not the current alias destination.
+    const ids = kinds.map((kind) => exactKey(reference, kind));
     for (const id of ids) priority.set(id, (priority.get(id) ?? 0) + 1);
     // Indexed label/album rows may not be present in the resident catalogue.
-    if (!artworkWorker && ids.some((id) => !images[id] && !imageErrors[id])) void warmCovers();
+    if (
+      !artworkWorker &&
+      ids.some((id) => !images[resolvedKey(id)] && !imageErrors[resolvedKey(id)])
+    )
+      void warmCovers();
     return () => {
       for (const id of ids) {
         const count = priority.get(id);
@@ -908,7 +943,8 @@ export function LibraryProvider(props: ParentProps) {
     };
   }
   async function warmImage(reference: string, kind: string) {
-    const id = key(reference, kind);
+    reference = preferredCovers.reference(reference, kind);
+    const id = exactKey(reference, kind);
     if (images[id] && !refreshingImages.has(id)) return;
     if (webEnabled() && webMode() === "demo") {
       const url = demoArtwork(reference);
@@ -1017,7 +1053,7 @@ export function LibraryProvider(props: ParentProps) {
         .filter((a) => a.media?.background)
         .map((a) => ({ ref: a.reference, kind: "background" })),
     ];
-    const queue = new Map(candidates.map((row) => [key(row.ref, row.kind), row]));
+    const queue = new Map(candidates.map((row) => [exactKey(row.ref, row.kind), row]));
     const total = queue.size;
     const current = () => wave === warming;
     // A new page supersedes queued items, but waits for the current image.
@@ -1026,7 +1062,10 @@ export function LibraryProvider(props: ParentProps) {
     const worker = (async () => {
       await previous;
       if (!current()) return;
-      const eligible = (id: string) => !images[id] || refreshingImages.has(id);
+      const eligible = (id: string) => {
+        const cached = resolvedKey(id);
+        return !images[cached] || refreshingImages.has(cached);
+      };
       for (const id of queue.keys()) if (!eligible(id)) queue.delete(id);
       const reportProgress = () => {
         const done = total - queue.size;
@@ -1047,7 +1086,7 @@ export function LibraryProvider(props: ParentProps) {
         }
         const home = [...homeArtwork.keys()].find(
           (id) =>
-            (!images[id] || refreshingImages.has(id)) &&
+            eligible(id) &&
             !attemptedHome.has(id) &&
             !!admittedSnapshot(referenceSource(id.slice(id.indexOf(":") + 1))),
         );
@@ -1066,7 +1105,7 @@ export function LibraryProvider(props: ParentProps) {
           .filter(
             (id) =>
               eligible(id) &&
-              !imageErrors[id] &&
+              !imageErrors[resolvedKey(id)] &&
               !attemptedHome.has(id) &&
               !attemptedVisible.has(id) &&
               !!admittedSnapshot(referenceSource(id.slice(id.indexOf(":") + 1))),
@@ -1107,6 +1146,14 @@ export function LibraryProvider(props: ParentProps) {
       if (artworkWorker === worker) artworkWorker = undefined;
     }
   }
+  createEffect(() => {
+    const chosen = preferredCovers.entries();
+    untrack(() => {
+      for (const reference of new Set(chosen.map(([, preferred]) => preferred)))
+        prioritizeImage(reference, "cover");
+      void warmCovers();
+    });
+  });
   const annotationsLoader = createAnnotationLoader({
     session: (owner) => (owner === "local" ? localSession() : serverSession()),
     request: (owner, offset, session) =>
@@ -1591,6 +1638,7 @@ export function LibraryProvider(props: ParentProps) {
     sync,
     lastSynchronizedAt,
     disconnect,
+    refreshPreferredCovers: preferredCovers.refresh,
     image: (ref, kind) =>
       admittedSnapshot(referenceSource(ref)) ? images[key(ref, kind)] : undefined,
     imageError: (ref, kind) => imageErrors[key(ref, kind)],

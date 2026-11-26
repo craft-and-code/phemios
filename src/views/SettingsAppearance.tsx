@@ -1,3 +1,5 @@
+import { ChoiceSelect } from "../../packages/ui/ChoiceSelect";
+import { createToolPreferences } from "../library/tool-preferences";
 import { SearchInput } from "../components/SearchField";
 import { bundledAsset } from "../bundled-assets";
 import { BrandWordmark } from "../components/BrandWordmark";
@@ -17,6 +19,7 @@ import {
 } from "../library/preferences";
 /** Colours apply live; portable theme documents contain no language or credentials. */
 export function SettingsAppearance() {
+  const tools = createToolPreferences();
   const [value, setValue] = createSignal<Preferences>({ ...defaultPreferences }),
     [error, setError] = createSignal("");
   const [name, setName] = createSignal("Phémios"),
@@ -70,6 +73,16 @@ export function SettingsAppearance() {
   return (
     <div class="settings-card">
       <h2>{t("Couleurs et thèmes")}</h2>
+      <ChoiceSelect
+        label={t("Éditions dans les listes d’albums")}
+        value={tools.value().artistEditionView}
+        options={[
+          { value: "grouped", label: t("Un album, avec l’édition préférée") },
+          { value: "separate", label: t("Toutes les éditions") },
+        ]}
+        onChange={(value) => tools.update({ artistEditionView: value as "grouped" | "separate" })}
+      />
+      <Feedback error message={tools.error()} />
       <div class="theme-preview">
         <span>{t("Aperçu")}</span>
         <div class="theme-preview-shell">

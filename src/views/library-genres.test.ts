@@ -99,7 +99,12 @@ it.each([true, false])(
       .mockReset()
       .mockImplementation(async (path: string, query: Record<string, string>) => {
         if (path === "/api/v1/status")
-          return { capabilities: capable ? ["catalogue_album_genres_v1"] : [] };
+          return {
+            capabilities: [
+              "grouped_album_browse_v1",
+              ...(capable ? ["catalogue_album_genres_v1"] : []),
+            ],
+          };
         const offset = Number(query.offset),
           limit = Number(query.limit);
         const page = { offset, limit, scanned_at: 1, catalog_revision: "9" };

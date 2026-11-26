@@ -26,6 +26,7 @@ export interface Snapshot {
   parentalPolicy?: ParentalPolicy;
 }
 export interface Annotation {
+  preferred_edition?: boolean;
   reference: string;
   loved: boolean;
   catalogue_title?: string;
@@ -220,6 +221,9 @@ export function parseAlbum(value: unknown): Album {
   )
     throw new Error(t("Champ Aède invalide : {0}.", "album.disc_count"));
   return {
+    ...(typeof row.edition_group === "string" && row.edition_group
+      ? { editionGroup: row.edition_group }
+      : {}),
     ...(row.release_category === undefined
       ? {}
       : { releaseCategory: parseReleaseCategory(row.release_category) }),

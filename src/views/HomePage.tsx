@@ -1,3 +1,4 @@
+import { createToolPreferences } from "../library/tool-preferences";
 import { CoverPlay } from "../components/CoverPlay";
 import { latestEpisode, recentSubscriptions } from "../podcasts/latest";
 import { createHomeRandom } from "../home/discovery";
@@ -54,6 +55,7 @@ export function HomePage(props: {
   onRecentAlbums?: (() => void) | undefined;
 }) {
   const library = useLibrary();
+  const albumTools = createToolPreferences();
   const releaseArtwork = library.waitForHomeArtwork();
   onCleanup(releaseArtwork);
   onMount(() => {
@@ -324,10 +326,16 @@ export function HomePage(props: {
         profile.value().layout.some((row) => row.id === "recentAlbums" && row.visible) &&
         owner &&
         snapshot
-        ? { source, owner, snapshot, policy: library.parental.viewScope() }
+        ? {
+            source,
+            owner,
+            snapshot,
+            policy: library.parental.viewScope(),
+            editions: albumTools.value().artistEditionView,
+          }
         : false;
     },
-    async ({ source, owner, snapshot }, admission) => {
+    async ({ source, owner, snapshot, editions }, admission) => {
       if (!(await sourceCapabilities(source, owner)).includes("catalogue_added_order_v1"))
         throw Error(
           t("Mettez à jour puis redémarrez Aède pour afficher les derniers albums ajoutés."),
@@ -339,6 +347,7 @@ export function HomePage(props: {
         owner,
         snapshot,
         {
+          separate_editions: String(editions === "separate"),
           sort: "added",
           order: "desc",
           added_min: "0",

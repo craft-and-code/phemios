@@ -1,3 +1,4 @@
+import { groupAlbumEditions } from "../library/group-album-editions";
 import { CATALOGUE_PREFETCH_LIMIT, CATALOGUE_RENDER_SIZE } from "../library/catalogue-window";
 import { CatalogueTail } from "../components/CatalogueTail";
 import { createKeyedRows } from "../library/keyed-rows";
@@ -170,6 +171,7 @@ export function LibraryPage(props: LibraryPageProps) {
       ["albums", "compilations", "boxsets", "composers", "genres"].includes(props.section)
         ? {
             query: {
+              separate_editions: String(tools.value().artistEditionView === "separate"),
               ...catalogueFilters(props.filters, !props.chronological && props.reverse, props.now),
               ...(props.section === "compilations" ? { compilation: "true" } : {}),
               ...(props.section === "boxsets" ? { boxset: "true" } : {}),
@@ -316,7 +318,14 @@ export function LibraryPage(props: LibraryPageProps) {
   const catalogueUnavailable = () =>
     !!deferred().error() && !(artistView() ? artists() : albums()).length;
   const artistRows = createKeyedRows(artists, (artist) => artist.reference);
-  const catalogueAlbums = createMemo(() => catalogAlbumsForView(baseAlbums(), props.section));
+  const catalogueAlbums = createMemo(() =>
+    catalogAlbumsForView(
+      tools.value().artistEditionView === "separate"
+        ? baseAlbums()
+        : groupAlbumEditions(baseAlbums(), library.annotations),
+      props.section,
+    ),
+  );
   const albums = createMemo(() => {
     const matched = filterAlbums(
       deferredAlbums.active()

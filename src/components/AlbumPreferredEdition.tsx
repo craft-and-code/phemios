@@ -9,6 +9,7 @@ import {
 import { PreferredEditionView } from "./PreferredEditionView";
 import { AlbumEditionComparison } from "./AlbumEditionComparison";
 import { ActionButton } from "./ActionButton";
+import { referenceSource } from "../library/sources";
 import { t } from "../i18n";
 import { Feedback } from "./Feedback";
 /** The preference is private to this exact login/source and never mutates displayed album facts. */
@@ -55,6 +56,9 @@ export function AlbumPreferredEdition(props: {
       const confirmed = await savePreferredEdition(held.reference, value || null, held.owner);
       if (!alive || scope() !== held) return;
       read.acceptWrite(held, confirmed);
+      await library.refreshAnnotations(referenceSource(held.reference));
+      await library.refreshPreferredCovers(referenceSource(held.reference));
+      if (!alive || scope() !== held) return;
       if (confirmed.preferred && confirmed.preferred !== held.reference)
         props.onOpen(confirmed.preferred);
     } catch (failure) {

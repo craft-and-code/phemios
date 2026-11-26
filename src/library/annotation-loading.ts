@@ -24,6 +24,8 @@ export function parseAnnotation(raw: unknown, reference?: string): Annotation {
     throw new Error(t("L’annotation reçue ne correspond pas à l’élément demandé."));
   if (
     typeof row.loved !== "boolean" ||
+    (row.preferred_edition !== undefined &&
+      (typeof row.preferred_edition !== "boolean" || !row.reference.startsWith("release:"))) ||
     (row.catalogue_title !== undefined && typeof row.catalogue_title !== "string") ||
     (row.created_at !== undefined &&
       (!Number.isSafeInteger(row.created_at) || row.created_at < 0)) ||

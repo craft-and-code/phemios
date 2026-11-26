@@ -514,6 +514,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/me/v1/parental"
                     | "/api/me/v1/annotation"
                     | "/api/me/v1/preferred-edition"
+                    | "/api/me/v1/preferred-edition-covers"
                     | "/api/me/v1/reattachments"
                     | "/api/me/v1/relation-annotations"
                     | "/api/me/v1/annotations"

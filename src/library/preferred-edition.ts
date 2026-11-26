@@ -1,3 +1,4 @@
+import { invalidateCatalogueBrowse } from "./catalogue-request";
 import { t } from "../i18n";
 import { requestAede } from "../platform/desktop";
 import { sourceCapabilities } from "./album-visibility";
@@ -73,7 +74,7 @@ export async function savePreferredEdition(
   preferred: string | null,
   owner: AccountSession,
 ) {
-  return parsePreferredEdition(
+  const confirmed = parsePreferredEdition(
     await requestAede(
       "/api/me/v1/preferred-edition",
       { ref: reference },
@@ -84,6 +85,8 @@ export async function savePreferredEdition(
     ),
     reference,
   );
+  invalidateCatalogueBrowse();
+  return confirmed;
 }
 export function editionChoices(value: PreferredEdition) {
   const labels = value.items.map((row) =>

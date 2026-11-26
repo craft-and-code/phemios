@@ -29,7 +29,7 @@ export function PreferredEditionView(props: {
       <small role={props.conflict ? "status" : undefined}>
         {props.conflict
           ? t("Plusieurs éditions sont préférées. Choisissez une édition ou effacez la préférence.")
-          : t("Ce choix concerne uniquement la lecture de l’album.")}
+          : t("Ce choix définit l’édition lue et la pochette dans les listes regroupées.")}
       </small>
     </div>
   );
