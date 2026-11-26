@@ -20,6 +20,20 @@ pub struct Engine {
     address: Option<String>,
     certificate: Option<Vec<u8>>,
 }
+fn require_named_administrator(value: &Value) -> Result<(), String> {
+    if value.as_array().is_some_and(|rows| {
+        rows.iter().any(|row| {
+            row["enabled"] == true
+                && row["role"] == "admin"
+                && row["username"]
+                    .as_str()
+                    .is_some_and(|name| !name.eq_ignore_ascii_case("phemios-local"))
+        })
+    }) {
+        return Ok(());
+    }
+    Err("Créez d’abord un compte administrateur personnel dans Préférences → Comptes.".into())
+}
 impl Engine {
     /// Construct a manager for a fixed bundled executable and isolated app data.
     /// Unix roots reject shared write access; Windows retains inherited ACLs.
@@ -107,6 +121,12 @@ impl Engine {
         if value["version"] != 1 || !value["roots"].is_array() || !value["keys"].is_object() {
             return Err("Configuration locale incompatible.".into());
         }
+        if value
+            .get("interactive_login")
+            .is_some_and(|mode| !mode.is_boolean())
+        {
+            return Err("Mode de connexion locale invalide.".into());
+        }
         Ok(value)
     }
     fn save(&self, value: &Value) -> Result<(), String> {
@@ -155,8 +175,67 @@ impl Engine {
             })
             .collect::<Vec<_>>();
         Ok(
-            json!({"enabled":value["enabled"],"running":running,"roots":roots,"keys":{"fanart":value["keys"]["fanart"].as_str().is_some(),"acoustid":value["keys"]["acoustid"].as_str().is_some()}}),
+            json!({"interactive_login":value["interactive_login"].as_bool().unwrap_or(false),"enabled":value["enabled"],"running":running,"roots":roots,"keys":{"fanart":value["keys"]["fanart"].as_str().is_some(),"acoustid":value["keys"]["acoustid"].as_str().is_some()}}),
         )
+    }
+    /// Automatic bootstrap is unavailable once a human account has been admitted.
+    pub fn start_managed(&mut self) -> Result<crate::network::Client, String> {
+        if self.config()?["interactive_login"] == true {
+            return Err("Connectez-vous à votre compte local avec votre mot de passe.".into());
+        }
+        self.start()
+    }
+    /// Authenticate only against this owned engine and its retained TLS pin.
+    /// Keep a named administrator available before leaving automatic bootstrap mode.
+    pub fn login_account(
+        &mut self,
+        username: &str,
+        password: &str,
+    ) -> Result<crate::network::Client, String> {
+        if username.trim().eq_ignore_ascii_case("phemios-local") {
+            return Err("Le compte technique local ne peut pas être sélectionné.".into());
+        }
+        let first_account = self
+            .config()?
+            .get("interactive_login")
+            .and_then(Value::as_bool)
+            != Some(true);
+        let bootstrap = self.start()?;
+        let admission = (|| {
+            if !first_account {
+                return Ok(());
+            }
+            let accounts = bootstrap.request("GET", "/api/admin/v1/accounts", &[], None)?;
+            require_named_administrator(&accounts)
+        })();
+        crate::session_cleanup::complete(
+            || admission,
+            || {
+                bootstrap
+                    .request("DELETE", "/api/auth/v1/session", &[], None)
+                    .map(|_| ())
+            },
+        )?;
+        let client = crate::network::Client::login_pinned(
+            self.address.as_deref().ok_or("Adresse locale absente.")?,
+            username,
+            password,
+            self.certificate
+                .as_deref()
+                .ok_or("Identité TLS locale absente.")?,
+        )?;
+        let save = (|| {
+            let mut value = self.config()?;
+            value["interactive_login"] = Value::Bool(true);
+            self.save(&value)
+        })();
+        if let Err(failure) = save {
+            return match client.request("DELETE", "/api/auth/v1/session", &[], None) {
+                Ok(_) => Err(failure),
+                Err(revoke) => Err(format!("{failure}\n{revoke}")),
+            };
+        }
+        Ok(client)
     }
     /// Start or reuse only this process's child, authenticating with a retained generated secret.
     pub fn start(&mut self) -> Result<crate::network::Client, String> {

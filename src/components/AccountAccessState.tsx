@@ -15,9 +15,9 @@ export function AccountAccessState(props: { error?: string; pending?: boolean })
         <span>{t("La session Aède doit être vérifiée. Reconnectez-vous dans les réglages.")}</span>
         <br />
         <span>{errorMessage(props.error)}</span>
-        <br />
-        <a href="#/settings">{t("Ouvrir les réglages")}</a>
       </Show>
+      <br />
+      <a href="#/settings">{t("Connexion et bibliothèques")}</a>
     </EmptyState>
   );
 }

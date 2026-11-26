@@ -245,6 +245,8 @@ it("keeps the current local shutdown failure visible", async () => {
   await library.disableLocal();
   expect(library.localSession()).toBeUndefined();
   expect(library.error()).toBe("current local shutdown failed");
+  await library.disableLocal();
+  expect(library.error()).toBe("");
 });
 
 it.each([

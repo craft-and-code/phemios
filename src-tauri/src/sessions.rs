@@ -61,7 +61,20 @@ pub(crate) fn publish_remote_login(
     client: Client,
     release: impl FnOnce(&Client) -> Result<(), String>,
 ) -> Result<Value, String> {
-    match publish_login(session, generation, expected, client.clone(), false) {
+    publish_checked_login(
+        client,
+        |client| publish_login(session, generation, expected, client, false),
+        release,
+    )
+}
+
+/// Revoke a successfully authenticated client if its exact publication boundary retires.
+pub(crate) fn publish_checked_login(
+    client: Client,
+    publish: impl FnOnce(Client) -> Result<Value, String>,
+    release: impl FnOnce(&Client) -> Result<(), String>,
+) -> Result<Value, String> {
+    match publish(client.clone()) {
         Ok(account) => Ok(account),
         Err(publication) => match release(&client) {
             Ok(()) => Err(publication),

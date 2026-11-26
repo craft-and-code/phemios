@@ -69,7 +69,7 @@ export type Route =
       relationReference?: string;
       targetCollection?: string;
       targetSource?: "local" | "server";
-      tab?: "services" | "playback" | "excluded-tracks" | "aede" | "language";
+      tab?: "accounts" | "services" | "playback" | "excluded-tracks" | "aede" | "language";
       collectionMenu?: CollectionMenuId;
     }
   | { kind: "artist" | "label"; reference: string }
@@ -202,6 +202,8 @@ export function parseRoute(hash: string): Route {
   if (path === "playback") return { kind: "section", section: "playback" };
   if (path === "identify") return { kind: "section", section: "identify" };
   if (path === "advanced-search") return { kind: "section", section: "advanced-search" };
+  if (path === "settings/accounts")
+    return { kind: "section", section: "settings", tab: "accounts" };
   if (path === "settings/aede") return { kind: "section", section: "settings", tab: "aede" };
   if (path === "settings/services")
     return { kind: "section", section: "settings", tab: "services" };

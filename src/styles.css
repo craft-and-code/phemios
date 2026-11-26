@@ -3031,3 +3031,10 @@ main:has(> .tracks-page) {
   position: absolute;
   transform: translateX(-50%);
 }
+
+.account-recovery {
+  display: grid;
+  gap: 16px;
+  max-width: 420px;
+  margin: 20px auto;
+}

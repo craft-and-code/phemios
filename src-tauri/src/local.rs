@@ -25,7 +25,7 @@ pub(crate) async fn local_start(version: u32, state: State<'_, Aede>) -> Result<
     blocking(move || {
         lifecycle
             .with_resource(&engine, ticket, |engine| {
-                let client = engine.start()?;
+                let client = engine.start_managed()?;
                 lifecycle.publish(ticket, || {
                     crate::sessions::publish_login(
                         &session,
@@ -40,6 +40,63 @@ pub(crate) async fn local_start(version: u32, state: State<'_, Aede>) -> Result<
     })
     .await
 }
+#[tauri::command]
+pub(crate) async fn local_login(
+    version: u32,
+    username: String,
+    password: String,
+    state: State<'_, Aede>,
+) -> Result<Value, String> {
+    bridge(version)?;
+    let lifecycle = state.local_lifecycle.clone();
+    let (ticket, generation) = lifecycle.begin(|| {
+        Ok(state
+            .local
+            .generation
+            .load(std::sync::atomic::Ordering::SeqCst))
+    })?;
+    let engine = state.engine.clone();
+    let session = state.local.session.clone();
+    let epoch = state.local.generation.clone();
+    let snapshot = state.local.snapshot.clone();
+    blocking(move || {
+        lifecycle
+            .with_resource(&engine, ticket, |engine| {
+                let client = engine.login_account(&username, &password)?;
+                let account = crate::sessions::publish_checked_login(
+                    client.clone(),
+                    |client| {
+                        lifecycle.publish(ticket, || {
+                            crate::sessions::publish_login(
+                                &session, &epoch, generation, client, false,
+                            )
+                        })
+                    },
+                    |client| {
+                        client
+                            .request("DELETE", "/api/auth/v1/session", &[], None)
+                            .map(|_| ())
+                    },
+                )?;
+                crate::sessions::with_current(
+                    &session,
+                    &epoch,
+                    account["nativeSession"]
+                        .as_str()
+                        .ok_or("Session native indisponible.")?,
+                    &client,
+                    || {
+                        *snapshot.lock().map_err(|_| "Cache natif indisponible.")? = None;
+                        Ok(())
+                    },
+                )?;
+                Ok(account)
+            })?
+            .ok_or_else(|| "Connexion locale annulée.".into())
+    })
+    .await
+}
+
 #[tauri::command]
 pub(crate) async fn local_stop(
     version: u32,

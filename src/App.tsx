@@ -1,6 +1,7 @@
+import { SidebarAccountMenu } from "./components/SidebarAccountMenu";
 import { MtvPage } from "./views/MtvPage";
 import { ReceiverActions } from "./components/ReceiverDialog";
-import { AccountAccessState } from "./components/AccountAccessState";
+import { AccountRecovery } from "./components/AccountRecovery";
 import { ChromecastControl } from "./components/ChromecastControl";
 import { AirPlayControl } from "./components/AirPlayControl";
 import { CatalogueArtwork } from "./components/CatalogueArtwork";
@@ -841,6 +842,9 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
               <small role="alert">{t("Pont desktop indisponible")}</small>
             </Show>
           </div>
+          <Show when={!library.demo}>
+            <SidebarAccountMenu />
+          </Show>
         </aside>
       </Show>
       <main
@@ -1107,7 +1111,12 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                     <Show
                       when={webEnabled() && webUnavailable.has(section())}
                       fallback={
-                        <AccountAccessState
+                        <AccountRecovery
+                          source={
+                            "reference" in route
+                              ? referenceSource(route.reference)
+                              : library.source()
+                          }
                           error={library.parental.error(
                             "reference" in route
                               ? referenceSource(route.reference)

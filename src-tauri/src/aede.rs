@@ -130,14 +130,17 @@ pub(crate) async fn aede_login(
 #[tauri::command]
 pub(crate) async fn aede_logout(
     version: u32,
+    source: Option<String>,
     state: State<'_, Aede>,
     player: State<'_, std::sync::Arc<phemios_core::playback::Player>>,
     hq: State<'_, crate::hqplayer::HqPlayer>,
 ) -> Result<(), String> {
     bridge(version)?;
+    let retiring_source = self::source(source.as_deref())?;
+    let owner = state.owner(retiring_source);
     let generation = hq.reserve_cleanup();
     let published = hq.published_epoch.clone();
-    let session = crate::sessions::invalidate(&state.server.session, &state.server.generation)?;
+    let session = crate::sessions::invalidate(&owner.session, &owner.generation)?;
     let player = player.inner().clone();
     let controller = hq.controller.clone();
     let routing = hq.routing.clone();
@@ -146,9 +149,7 @@ pub(crate) async fn aede_logout(
         phemios_core::session_cleanup::complete(
             || {
                 crate::playback_routing::retire(&routing, &published, generation, || {
-                    if *source.lock().map_err(|_| "État audio indisponible.")?
-                        == phemios_core::federation::Source::Server
-                    {
+                    if *source.lock().map_err(|_| "État audio indisponible.")? == retiring_source {
                         return phemios_core::session_cleanup::complete(
                             || player.halt(),
                             || controller.halt(),

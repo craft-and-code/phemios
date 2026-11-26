@@ -11,7 +11,7 @@ export const Expired: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     expect(c.getByText("Session absente ou expirée. Reconnectez-vous.")).toBeVisible();
-    expect(c.getByRole("link", { name: "Ouvrir les réglages" })).toHaveAttribute(
+    expect(c.getByRole("link", { name: "Connexion et bibliothèques" })).toHaveAttribute(
       "href",
       "#/settings",
     );

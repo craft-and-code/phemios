@@ -51,6 +51,7 @@ import { t } from "../i18n";
 import { catalogOrigins, effectiveSource, referenceSource, type SourceId } from "./sources";
 import {
   startLocal,
+  loginLocalAccount,
   stopLocal,
   localStatus,
   setRequestSource,
@@ -164,6 +165,12 @@ interface Library {
   sessionFor: (reference: string) => AccountSession | undefined;
   enableLocal: () => Promise<void>;
   disableLocal: () => Promise<void>;
+  switchAccount: (
+    source: SourceId,
+    server: string,
+    username: string,
+    password: string,
+  ) => Promise<void>;
   busy: Accessor<boolean>;
   connected: Accessor<boolean>;
   error: Accessor<string>;
@@ -1346,13 +1353,69 @@ export function LibraryProvider(props: ParentProps) {
       startingLocal = false;
     }
   }
+  async function switchAccount(
+    target: SourceId,
+    server: string,
+    username: string,
+    password: string,
+  ) {
+    if (busy() || startingLocal) throw Error(t("Une opération est déjà en cours."));
+    await mtv.stop();
+    albumVideo.stop();
+    radio.stop();
+    podcast.stop();
+    await networkAudio.stop();
+    if (networkAudio.active())
+      throw Error(t("Arrêtez la diffusion réseau avant de changer de compte."));
+    await presentation.stop();
+    await player.action("stop");
+    if (target === "server") {
+      await connect(server, username, password);
+      if (error()) throw Error(error());
+      if (
+        serverSession()?.account.username.toLocaleLowerCase() !==
+        username.trim().toLocaleLowerCase()
+      )
+        throw Error(t("Connexion impossible."));
+      chooseSource("server");
+      return;
+    }
+    startingLocal = true;
+    const operation = ++localOperation;
+    bootstrap.invalidate("local");
+    setBusy(true);
+    setError("");
+    try {
+      await logoutAede("local");
+      if (!bootstrap.active() || operation !== localOperation) return;
+      batch(() => {
+        setLocalSession(undefined);
+        annotationsLoader.reset("local");
+      });
+      const account = await loginLocalAccount(username, password);
+      if (!bootstrap.active() || operation !== localOperation) return;
+      setLocalSession(account);
+      chooseSource("local");
+    } catch (failure) {
+      if (bootstrap.active() && operation === localOperation)
+        setError(failure instanceof Error ? failure.message : String(failure));
+      throw failure;
+    } finally {
+      startingLocal = false;
+      setBusy(false);
+    }
+    if (localSession()) await sync("local");
+  }
   async function disableLocal() {
     // A late shutdown reply must not clear a newer local login or its feedback.
     const operation = ++localOperation;
     const current = () => bootstrap.active() && operation === localOperation;
     bootstrap.invalidate("local");
-    setLocalSession(undefined);
-    annotationsLoader.reset("local");
+    batch(() => {
+      setError("");
+      setLocalSession(undefined);
+      annotationsLoader.reset("local");
+    });
     try {
       await stopLocal();
       if (!current()) return;
@@ -1514,6 +1577,7 @@ export function LibraryProvider(props: ParentProps) {
     sessionFor,
     enableLocal,
     disableLocal,
+    switchAccount,
     busy,
     connected,
     error,

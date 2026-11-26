@@ -920,3 +920,98 @@ legend {
   user-select: text;
   -webkit-user-select: text;
 }
+
+.sidebar > nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.sidebar > .connection {
+  flex-shrink: 0;
+  margin-top: 0;
+}
+.sidebar-account {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: start;
+  padding: 12px 4px;
+  margin-top: 12px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--sidebar);
+  min-width: 0;
+  flex-shrink: 0;
+}
+.sidebar-account:hover,
+.sidebar-account:focus-visible {
+  color: var(--accent);
+}
+.sidebar-account-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  overflow: hidden;
+}
+.sidebar-account-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sidebar-account-avatar svg {
+  width: 24px;
+  height: 24px;
+}
+.sidebar-account-label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.sidebar-account-label strong,
+.sidebar-account-label small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-account-label small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.account-switch-dialog {
+  width: min(480px, calc(100vw - 32px));
+  box-sizing: border-box;
+}
+.account-switch-dialog form,
+.account-switch-dialog label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.account-switch-dialog form {
+  gap: 14px;
+}
+.account-switch-dialog input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.account-switch-heading,
+.account-switch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--control-gap);
+}
+.account-switch-heading {
+  justify-content: space-between;
+}
+.account-switch-heading > h2 {
+  margin-block: 0;
+}
+.account-switch-actions > .account-manage-link {
+  margin-inline-end: auto;
+}

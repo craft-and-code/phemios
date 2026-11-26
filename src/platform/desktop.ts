@@ -408,13 +408,24 @@ export const openAlbumBooklet = (
 /** Fetch the server-selected complete report and save it under the native Downloads folder. */
 export const downloadAnalysisAede = (reference: string) =>
   nativeCall<string>("aede_download_analysis", { reference });
-export function logoutAede() {
-  sessionOperations.server++;
-  delete nativeSessions.server;
-  retireTidalOwner("server");
-  aedeAvailability.owner("server");
-  aedeDiagnostics.owner("server");
-  return nativeCall<void>("aede_logout");
+export function logoutAede(source: SourceId = "server") {
+  sessionOperations[source]++;
+  delete nativeSessions[source];
+  retireTidalOwner(source);
+  aedeAvailability.owner(source);
+  aedeDiagnostics.owner(source);
+  return nativeCall<void>("aede_logout", source === "server" ? undefined : { source });
+}
+export async function loginLocalAccount(username: string, password: string) {
+  const operation = ++sessionOperations.local;
+  const account = await nativeCall<import("../library/server").AccountSession>("local_login", {
+    username,
+    password,
+  });
+  if (operation !== sessionOperations.local)
+    throw Error(t("Session remplacée ou déconnectée. Reconnectez-vous."));
+  rememberNativeSession("local", account);
+  return account;
 }
 export const syncAede = (source: SourceId = requestSource) =>
   reachableCall<unknown>(source, nativeSessions[source], "aede_sync", { source });
@@ -619,6 +630,7 @@ export function setRequestSource(source: SourceId) {
   requestSource = source;
 }
 export interface LocalStatus {
+  interactive_login?: boolean;
   enabled: boolean;
   running: boolean;
   roots: { path: string; available: boolean; mount: string | null }[];

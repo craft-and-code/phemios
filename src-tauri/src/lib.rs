@@ -340,6 +340,7 @@ pub fn run() -> Result<(), tauri::Error> {
             transfer::transfer_cancel,
             local::local_status,
             local::local_start,
+            local::local_login,
             local::local_stop,
             local::local_pick_roots,
             local::local_pick_exclusions,

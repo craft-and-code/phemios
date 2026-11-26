@@ -362,3 +362,35 @@ fn protected_roots_include_offline_configuration_and_refuse_corruption() {
     assert!(engine.library_roots().is_err());
     assert_eq!(fs::read(engine.file()).unwrap(), b"damaged");
 }
+
+#[test]
+fn named_local_login_mode_never_silently_restores_the_technical_administrator() {
+    let data = Sandbox::new("named-login");
+    let mut engine = Engine::new(data.0.clone(), PathBuf::from("missing-engine"));
+    let mut value = engine.config().unwrap();
+    value["interactive_login"] = json!(true);
+    engine.save(&value).unwrap();
+    assert!(
+        engine
+            .start_managed()
+            .err()
+            .unwrap()
+            .contains("mot de passe")
+    );
+    assert_eq!(engine.status().unwrap()["interactive_login"], true);
+    value["interactive_login"] = json!("unknown");
+    engine.save(&value).unwrap();
+    assert!(engine.config().is_err());
+    assert!(
+        require_named_administrator(
+            &json!([{"username":"phemios-local","enabled":true,"role":"admin"}])
+        )
+        .is_err()
+    );
+    assert!(
+        require_named_administrator(
+            &json!([{"username":"Example admin","enabled":true,"role":"admin"}])
+        )
+        .is_ok()
+    );
+}
