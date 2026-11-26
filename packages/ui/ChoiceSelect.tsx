@@ -61,14 +61,15 @@ export function ChoiceSelect(props: ChoiceSelectProps) {
     const rect = trigger.getBoundingClientRect();
     const width = Math.max(140, rect.width);
     const height = Math.min(280, props.options.length * 38 + (props.filter ? 52 : 12));
-    const below = window.innerHeight - rect.bottom - 12;
+    const view = trigger.ownerDocument.defaultView ?? window;
+    const below = view.innerHeight - rect.bottom - 12;
     const above = rect.top - 12;
     const opensAbove = below < height && (!props.filter || above > below);
     setPosition({
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+      left: Math.max(8, Math.min(rect.left, view.innerWidth - width - 8)),
       edge: opensAbove
         ? props.filter
-          ? window.innerHeight - rect.top + 4
+          ? view.innerHeight - rect.top + 4
           : Math.max(8, rect.top - height - 4)
         : rect.bottom + 4,
       width,
@@ -170,25 +171,32 @@ export function ChoiceSelect(props: ChoiceSelectProps) {
     }
   }
   onMount(() => {
+    const doc = trigger.ownerDocument,
+      view = doc.defaultView ?? window;
     const outside = (event: PointerEvent) => {
       if (
-        event.target instanceof Node &&
-        !trigger.contains(event.target) &&
-        !popup?.contains(event.target)
+        event.target !== null &&
+        "nodeType" in event.target &&
+        !trigger.contains(event.target as Node) &&
+        !popup?.contains(event.target as Node)
       )
         setOpen(false);
     };
     const resize = () => setOpen(false);
     const scroll = (event: Event) => {
-      if (!(event.target instanceof Node) || !popup?.contains(event.target)) setOpen(false);
+      if (
+        !(event.target !== null && "nodeType" in event.target) ||
+        !popup?.contains(event.target as Node)
+      )
+        setOpen(false);
     };
-    document.addEventListener("pointerdown", outside);
-    window.addEventListener("resize", resize);
-    window.addEventListener("scroll", scroll, true);
+    doc.addEventListener("pointerdown", outside);
+    view.addEventListener("resize", resize);
+    view.addEventListener("scroll", scroll, true);
     onCleanup(() => {
-      document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("resize", resize);
-      window.removeEventListener("scroll", scroll, true);
+      doc.removeEventListener("pointerdown", outside);
+      view.removeEventListener("resize", resize);
+      view.removeEventListener("scroll", scroll, true);
     });
   });
   return (
@@ -225,7 +233,7 @@ export function ChoiceSelect(props: ChoiceSelectProps) {
         </svg>
       </button>
       <Show when={open()}>
-        <Portal mount={trigger.closest("dialog[open]") ?? document.body}>
+        <Portal mount={trigger.closest("dialog[open]") ?? trigger.ownerDocument.body}>
           <div
             ref={(element) => {
               popup = element;

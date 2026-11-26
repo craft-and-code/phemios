@@ -1,3 +1,5 @@
+import { TelevisionDocument } from "../presentation/TelevisionDocument";
+import type { MtvBookmark } from "../mtv/bookmark";
 import { MtvVideo, type MtvVideoHost } from "./MtvVideo";
 import { Show } from "solid-js";
 import { ChoiceSelect } from "../../packages/ui/ChoiceSelect";
@@ -12,6 +14,14 @@ export function MtvPlayerView(props: {
   channel: string;
   year?: number | undefined;
   active: boolean;
+  paused?: boolean;
+  videoWindow?: Window | undefined;
+  visible?: boolean;
+  bookmark?: MtvBookmark | undefined;
+  displayRevision?: number | undefined;
+  onBookmark?: (bookmark: MtvBookmark) => void;
+  onPause?: () => void;
+  onState?: (state: "playing" | "paused" | "connecting") => void;
   playerHost?: MtvVideoHost | undefined;
   busy: boolean;
   error?: string | undefined;
@@ -20,8 +30,37 @@ export function MtvPlayerView(props: {
   onStart: () => void;
   onStop: () => void;
 }) {
+  const video = (eventWindow?: Window) => (
+    <Show
+      when={props.active}
+      fallback={
+        <div class="mtv-idle">
+          <Icon name="tv" />
+          <p>{props.busy ? t("Préparation du lecteur…") : t("MTV est à l’arrêt.")}</p>
+        </div>
+      }
+    >
+      <Show
+        when={mtvPlaylist(props.catalog, props.channel, props.year).length}
+        fallback={<p role="status">{t("Chargement des programmes MTV…")}</p>}
+      >
+        <MtvVideo
+          ids={mtvPlaylist(props.catalog, props.channel, props.year)}
+          host={props.playerHost}
+          eventWindow={eventWindow}
+          bookmark={props.bookmark}
+          displayRevision={props.displayRevision}
+          onBookmark={props.onBookmark}
+          paused={props.paused}
+          onState={props.onState}
+          onResume={props.onStart}
+          onPause={props.onPause}
+        />
+      </Show>
+    </Show>
+  );
   return (
-    <section class="page mtv-page" aria-label="MTV">
+    <section class="page mtv-page" aria-label="MTV" hidden={props.visible === false}>
       <StickyHeader class="mtv-header">
         <h1 aria-label="MTV">
           <span class="mtv-logo" aria-hidden="true" />
@@ -53,6 +92,17 @@ export function MtvPlayerView(props: {
             ]}
             onChange={(value) => props.onYear(value ? Number(value) : undefined)}
           />
+          <Show when={props.active && props.onPause}>
+            <button
+              type="button"
+              disabled={props.busy}
+              aria-label={t(props.paused ? "Reprendre MTV" : "Mettre MTV en pause")}
+              onClick={() => (props.paused ? props.onStart() : props.onPause?.())}
+            >
+              <Icon name={props.paused ? "play" : "pause"} />
+              {t(props.paused ? "Reprendre" : "Pause")}
+            </button>
+          </Show>
           <button
             type="button"
             disabled={props.busy}
@@ -68,24 +118,12 @@ export function MtvPlayerView(props: {
           {props.error}
         </p>
       </Show>
-      <Show
-        when={props.active}
-        fallback={
-          <div class="mtv-idle">
-            <Icon name="tv" />
-            <p>{props.busy ? t("Préparation du lecteur…") : t("MTV est à l’arrêt.")}</p>
-          </div>
-        }
-      >
-        <Show
-          when={mtvPlaylist(props.catalog, props.channel, props.year).length}
-          fallback={<p role="status">{t("Chargement des programmes MTV…")}</p>}
-        >
-          <MtvVideo
-            ids={mtvPlaylist(props.catalog, props.channel, props.year)}
-            host={props.playerHost}
-          />
-        </Show>
+      <Show when={props.videoWindow} keyed fallback={video()}>
+        {(target) => (
+          <TelevisionDocument interactive target={target} title="Phémios · MTV" onReady={() => {}}>
+            <main class="mtv-window-video">{video(target)}</main>
+          </TelevisionDocument>
+        )}
       </Show>
     </section>
   );

@@ -1,15 +1,18 @@
 import { onMount, onCleanup, type JSX } from "solid-js";
-import { Portal } from "solid-js/web";
+import { Portal, delegateEvents, clearDelegatedEvents, DelegatedEvents } from "solid-js/web";
 /** A related window uses the existing styles and live Solid tree, with no account bootstrap. */
 export function TelevisionDocument(props: {
   target: Window;
+  title?: string;
+  interactive?: boolean;
   onReady: () => void;
   children: JSX.Element;
 }) {
   const target = props.target,
     doc = target.document;
   onMount(() => {
-    doc.title = "Phémios · Lecture TV";
+    if (props.interactive) delegateEvents([...DelegatedEvents], doc);
+    doc.title = props.title ?? "Phémios · Lecture TV";
     const base = doc.createElement("base");
     base.href = location.href;
     doc.head.append(base);
@@ -64,6 +67,7 @@ export function TelevisionDocument(props: {
       frame = window.requestAnimationFrame(props.onReady);
     });
     onCleanup(() => {
+      if (props.interactive) clearDelegatedEvents(doc);
       window.cancelAnimationFrame(frame);
       observer.disconnect();
       styleObserver.disconnect();

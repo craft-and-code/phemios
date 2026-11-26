@@ -95,6 +95,27 @@ pub fn run() -> Result<(), tauri::Error> {
                 let handle = app.handle().clone();
                 main.on_new_window(move |url, features| {
                     use tauri::webview::NewWindowResponse;
+                    if let Some(key) = url.as_str().strip_prefix("about:blank#phemios-mtv-") {
+                        let Ok(label) = mtv::window_label(key) else { return NewWindowResponse::Deny; };
+                        if handle.get_webview_window(&label).is_some() { return NewWindowResponse::Deny; }
+                        let permitted = url.clone();
+                        let mut initial = url.clone(); initial.set_fragment(None);
+                        let player = handle.state::<mtv::Player>().0.clone();
+                        let result = tauri::WebviewWindowBuilder::new(&handle, label, tauri::WebviewUrl::External(initial))
+                            .window_features(features)
+                            .title("Phémios · MTV")
+                            .inner_size(960.0, 640.0)
+                            .min_inner_size(480.0, 360.0)
+                            .decorations(true)
+                            .resizable(true)
+                            .focused(true)
+                            .on_navigation(move |url| {
+                                let Ok(held) = player.lock() else { return false; };
+                                mtv::navigation_allowed(url, &permitted, held.as_ref().map(|page| page.url()))
+                            })
+                            .build();
+                        return match result { Ok(window) => NewWindowResponse::Create { window }, Err(_) => NewWindowResponse::Deny };
+                    }
                     let Some(key) = url.as_str().strip_prefix("about:blank#phemios-television-") else {
                         return NewWindowResponse::Allow;
                     };
@@ -331,6 +352,8 @@ pub fn run() -> Result<(), tauri::Error> {
             podcast::podcast_download,
             mtv::mtv_player_open,
             mtv::mtv_player_close,
+            mtv::mtv_window_close,
+            mtv::mtv_window_focus,
             podcast::podcast_state,
             podcast::podcast_update,
             articles::article_state,

@@ -1228,6 +1228,8 @@ export const presentationApi: import("../presentation/controller").PresentationA
 /** Bootstrap an isolated public-video page with a real desktop HTTP Referer. */
 export const openMtvPlayer = () => nativeCall<string>("mtv_player_open");
 export const closeMtvPlayer = (url: string) => nativeCall<void>("mtv_player_close", { url });
+export const closeMtvWindow = (key: string) => nativeCall<void>("mtv_window_close", { key });
+export const focusMtvWindow = (key: string) => nativeCall<void>("mtv_window_focus", { key });
 
 /** Explicit public artist illustrations; native service credentials never cross this boundary. */
 export async function artistReportPhotos(

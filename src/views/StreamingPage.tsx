@@ -51,6 +51,8 @@ export function StreamingPage(props: {
   tidalAlbum?: string | undefined;
   onNavigate?: ((hash: string) => void) | undefined;
   audioActive?: boolean | undefined;
+  beforePlayerOpen?: (() => Promise<void>) | undefined;
+  suspendPlayer?: boolean | undefined;
 }) {
   const [selected, setSelected] = createSignal<Service["id"]>();
   const [dialog, setDialog] = createSignal<Service>();
@@ -322,6 +324,8 @@ export function StreamingPage(props: {
                 <TidalAlbumPlayer
                   id={id}
                   audioActive={props.audioActive}
+                  beforeOpen={props.beforePlayerOpen}
+                  suspended={props.suspendPlayer}
                   onBack={() => props.onNavigate?.("#/streaming")}
                 />
               )}

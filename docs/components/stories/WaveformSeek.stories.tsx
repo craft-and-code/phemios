@@ -97,6 +97,10 @@ export const Restored: Story = {
     const cursor = () => canvasElement.querySelector(".waveform-cursor")!;
     const envelope = () => canvasElement.querySelector(".waveform-envelope")!;
     const path = envelope().getAttribute("d");
+    expect(getComputedStyle(canvasElement.querySelector(".waveform-played")!).stroke).toBe(
+      getComputedStyle(envelope()).stroke,
+    );
+    expect(getComputedStyle(cursor()).stroke).toBe(getComputedStyle(envelope()).stroke);
     expect(path).not.toBe("");
     expect(cursor()).toHaveAttribute("visibility", "visible");
     expect(Number(cursor().getAttribute("x1"))).toBe(312.5);
@@ -118,5 +122,57 @@ export const Restored: Story = {
     expect(cursor()).toHaveAttribute("visibility", "visible");
     expect(c.getByLabelText("Demandes de lecture")).toHaveTextContent("1");
     canvasElement.dataset.restoredWaveformChecked = "passed";
+  },
+};
+
+export const PlaybackColour: Story = {
+  render: (args) => {
+    const [status, setStatus] = createSignal(args.state.status);
+    return (
+      <>
+        <WaveformSeekView
+          {...args}
+          state={{
+            ...args.state,
+            get status() {
+              return status();
+            },
+          }}
+        />
+        <div class="component-controls">
+          {["idle", "playing", "paused", "connecting", "ended", "error"].map((value) => (
+            <button onClick={() => setStatus(value as typeof args.state.status)}>{value}</button>
+          ))}
+        </div>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      cursor = canvasElement.querySelector(".waveform-cursor")!,
+      played = canvasElement.querySelector(".waveform-played")!,
+      envelope = canvasElement.querySelector(".waveform-envelope")!;
+    const bounds = canvasElement.querySelector(".waveform-seek")!.getBoundingClientRect();
+    for (const status of [
+      "idle",
+      "playing",
+      "paused",
+      "connecting",
+      "ended",
+      "error",
+      "playing",
+      "idle",
+    ]) {
+      await userEvent.click(c.getByRole("button", { name: status }));
+      const stroke = getComputedStyle(played).stroke;
+      if (status === "playing") expect(stroke).not.toBe(getComputedStyle(envelope).stroke);
+      else expect(stroke).toBe(getComputedStyle(envelope).stroke);
+      expect(getComputedStyle(cursor).stroke).toBe(stroke);
+      expect(canvasElement.querySelector(".waveform-seek")!.getBoundingClientRect().height).toBe(
+        bounds.height,
+      );
+      expect(cursor.getAttribute("x1")).toBe("312.5");
+    }
+    canvasElement.dataset.waveformColourChecked = "passed";
   },
 };

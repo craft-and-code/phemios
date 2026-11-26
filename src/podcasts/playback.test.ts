@@ -42,6 +42,7 @@ it("pauses and resumes the same finite episode, seeks, mutes and keeps catalogue
     f.change("connecting");
     expect(player.status()).toBe("paused");
     await player.resume();
+    expect(before).toHaveBeenCalledTimes(2);
     expect(create).toHaveBeenCalledOnce();
     expect(f.media.source).toHaveBeenCalledOnce();
     player.seek(50);
@@ -187,6 +188,7 @@ it("ignores an older resume rejection after a newer resume succeeds on the same 
         }),
     );
     const older = player.resume();
+    await vi.waitFor(() => expect(reject).toBeTypeOf("function"));
     player.pause();
     await player.resume();
     reject(new DOMException("Interrupted previous request", "AbortError"));

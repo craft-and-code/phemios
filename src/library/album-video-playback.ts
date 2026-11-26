@@ -26,6 +26,7 @@ export function createAlbumVideoPlayback(options: {
   session: (reference: string) => AccountSession | undefined;
   policy: () => string;
   prepare: (current: () => boolean) => Promise<number>;
+  beforeResume?: (current: () => boolean) => Promise<void>;
   observe: (held: VideoSelection, status: VideoPlaybackStatus) => void;
   unmutedVolume: () => number;
   rememberVolume: (value: number) => void;
@@ -62,6 +63,7 @@ export function createAlbumVideoPlayback(options: {
   let lastSampleTime = -Infinity;
   let firstFrame: ReturnType<typeof setTimeout> | undefined;
   let pauseCheckpoint: number | undefined;
+  let resumeIntent = 0;
   const valid = (held: VideoSelection) =>
     current() === held &&
     options.session(held.album.reference) === held.owner &&
@@ -161,23 +163,42 @@ export function createAlbumVideoPlayback(options: {
     }),
   );
   function resume() {
-    const node = element;
-    if (!node) return;
-    if (seeking?.node === node) {
-      seeking.resume = true;
+    const node = element,
+      held = current(),
+      ticket = ++resumeIntent;
+    if (!node || !held) return;
+    const admitted = () => ticket === resumeIntent && element === node && valid(held);
+    const play = () => {
+      if (!admitted()) return;
+      if (seeking?.node === node) {
+        seeking.resume = true;
+        setTransportPlaying(true);
+        return;
+      }
+      clearTimeout(firstFrame);
+      firstFrame = undefined;
+      pauseCheckpoint = undefined;
       setTransportPlaying(true);
+      void node.play().catch(() => {
+        if (element !== node) return;
+        setTransportPlaying(!node.paused);
+        // A browser can require Play again once a legacy download is ready.
+        if (status() === "loading") setStatus("paused");
+      });
+    };
+    if (!options.beforeResume) {
+      play();
       return;
     }
-    clearTimeout(firstFrame);
-    firstFrame = undefined;
-    pauseCheckpoint = undefined;
-    setTransportPlaying(true);
-    void node.play().catch(() => {
-      if (element !== node) return;
-      setTransportPlaying(!node.paused);
-      // A browser can require Play again once a legacy download is ready.
-      if (status() === "loading") setStatus("paused");
-    });
+    void options
+      .beforeResume(admitted)
+      .then(play)
+      .catch((failure) => {
+        if (!admitted()) return;
+        setTransportPlaying(false);
+        setStatus("paused");
+        setError(failure instanceof Error ? failure.message : String(failure));
+      });
   }
   function attach(held: VideoSelection, node: HTMLVideoElement) {
     if (valid(held) && /^(?:phemios-video|blob):/.test(source()?.url ?? "")) {
@@ -296,6 +317,7 @@ export function createAlbumVideoPlayback(options: {
     });
   }
   function pause() {
+    resumeIntent++;
     if (seeking) {
       seeking.resume = false;
       setTransportPlaying(false);

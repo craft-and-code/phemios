@@ -1,3 +1,4 @@
+import type { MtvBookmark } from "./bookmark";
 import { publicJson } from "../web/public-http";
 import { t } from "../i18n";
 const origin = "https://wantmymtv.org";
@@ -100,12 +101,15 @@ export function mtvPlaylist(
     : (catalog?.yearVideos?.[String(year)] ?? []);
 }
 /** Browser fallback uses the official embedded playlist and keeps source controls/branding intact. */
-export function youtubePlaylistUrl(ids: readonly string[]): string {
+export function youtubePlaylistUrl(ids: readonly string[], bookmark?: MtvBookmark): string {
   if (!ids.length || ids.some((id) => !/^[-_A-Za-z0-9]{11}$/.test(id)))
     throw Error(t("Sélection MTV invalide."));
-  const url = new URL(`https://www.youtube-nocookie.com/embed/${ids[0]}`);
+  const restore = bookmark && ids.includes(bookmark.id) ? bookmark : undefined;
+  const url = new URL(`https://www.youtube-nocookie.com/embed/${restore?.id ?? ids[0]}`);
   url.search = new URLSearchParams({
     autoplay: "1",
+    ...(restore ? { start: String(Math.floor(restore.position)) } : {}),
+    enablejsapi: "1",
     playsinline: "1",
     loop: "1",
     rel: "0",

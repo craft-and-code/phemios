@@ -260,6 +260,8 @@ export function createPodcastPlayback(
     try {
       if (authorize) await authorize({ kind: "podcast", feed: selected.url });
       if (epoch !== held || attempt !== playAttempt || !ownerCurrent() || !media) return;
+      await beforePlay(() => epoch === held && attempt === playAttempt && ownerCurrent());
+      if (epoch !== held || attempt !== playAttempt || !ownerCurrent() || !media) return;
       await media.play();
     } catch (failure) {
       if (held === epoch && attempt === playAttempt) {

@@ -1,4 +1,6 @@
-import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
+import { readMtvBookmark, type MtvBookmark } from "../mtv/bookmark";
+import { prepareMtvRelay } from "../mtv/window-relay-loader";
+import { createEffect, createSignal, untrack, onCleanup, onMount, on, Show } from "solid-js";
 import { youtubePlaylistUrl } from "../mtv/catalog";
 import { t } from "../i18n";
 /** The isolated public-video frame owns the official API; no remote executable enters the account page. */
@@ -6,46 +8,132 @@ export interface MtvVideoHost {
   open: () => Promise<string>;
   close: (url: string) => Promise<unknown>;
 }
-export function MtvVideo(props: { ids: readonly string[]; host?: MtvVideoHost | undefined }) {
+export function MtvVideo(props: {
+  ids: readonly string[];
+  bookmark?: MtvBookmark | undefined;
+  displayRevision?: number | undefined;
+  onBookmark?: ((bookmark: MtvBookmark) => void) | undefined;
+  eventWindow?: Window | undefined;
+  host?: MtvVideoHost | undefined;
+  paused?: boolean | undefined;
+  onState?: ((state: "playing" | "paused" | "connecting") => void) | undefined;
+  onResume?: (() => void) | undefined;
+  onPause?: (() => void) | undefined;
+}) {
+  let initialBookmark = untrack(() => props.bookmark);
   const native = !!props.host,
-    [src, setSrc] = createSignal(native ? "" : youtubePlaylistUrl(props.ids)),
+    [src, setSrc] = createSignal(""),
     [error, setError] = createSignal(""),
     [blocked, setBlocked] = createSignal(false),
     [skipping, setSkipping] = createSignal(false);
   let frame: HTMLIFrameElement | undefined,
     alive = true,
     opened = "",
-    ready = false;
+    ready = false,
+    intent = 0;
+  const contextWindow = props.eventWindow ?? window;
+  const post = (message: unknown) => {
+    if (!frame?.contentWindow || !src()) return;
+    if (contextWindow !== window)
+      contextWindow.postMessage({ type: "phemios-mtv-forward", message }, "*");
+    else frame.contentWindow.postMessage(message, new URL(src()).origin);
+  };
   const send = (type = "phemios-mtv-load") => {
-    if (frame?.contentWindow && src())
-      frame.contentWindow.postMessage({ type, ids: props.ids }, new URL(src()).origin);
+    const bookmark = type === "phemios-mtv-load" ? initialBookmark : undefined;
+    post(
+      native
+        ? {
+            type,
+            ids: [...props.ids],
+            paused: !!props.paused,
+            intent,
+            ...(bookmark ? { bookmark } : {}),
+          }
+        : {
+            event: "command",
+            func: type === "phemios-mtv-pause" ? "pauseVideo" : "playVideo",
+            args: [],
+          },
+    );
+    if (type === "phemios-mtv-load") initialBookmark = undefined;
   };
   onMount(() => {
-    if (!native) return;
     const receive = (event: MessageEvent) => {
       if (event.source !== frame?.contentWindow || !src() || event.origin !== new URL(src()).origin)
         return;
-      if (event.data?.type === "phemios-mtv-ready" && !ready) {
+      let data = event.data;
+      if (!native && typeof data === "string" && data.length < 65536) {
+        try {
+          data = JSON.parse(data);
+        } catch {
+          return;
+        }
+      }
+      if (!native && data?.event === "onStateChange") {
+        const status =
+          data.info === 1
+            ? "playing"
+            : data.info === 2
+              ? "paused"
+              : data.info === 3
+                ? "connecting"
+                : undefined;
+        if (status) props.onState?.(status);
+        if (status === "playing" && props.paused) {
+          send("phemios-mtv-pause");
+          props.onResume?.();
+        }
+      }
+      if (
+        native &&
+        Number.isSafeInteger(data?.intent) &&
+        data.intent < intent &&
+        data.type !== "phemios-mtv-ready"
+      )
+        return;
+      if (data?.type === "phemios-mtv-ready" && !ready) {
+        if (data.detail !== 3) {
+          setError(t("Redémarrez Phémios avec le lecteur MTV mis à jour."));
+          props.onPause?.();
+          props.onState?.("paused");
+          return;
+        }
         ready = true;
         send();
       }
-      if (event.data?.type === "phemios-mtv-error")
-        setError(
-          t("Le lecteur YouTube a refusé la lecture (code {0}).", String(event.data.detail)),
-        );
-      if (event.data?.type === "phemios-mtv-skipping") setSkipping(true);
-      if (event.data?.type === "phemios-mtv-blocked") setBlocked(true);
-      if (event.data?.type === "phemios-mtv-playing") {
+      if (data?.type === "phemios-mtv-error")
+        setError(t("Le lecteur YouTube a refusé la lecture (code {0}).", String(data.detail)));
+      if (data?.type === "phemios-mtv-skipping") setSkipping(true);
+      if (data?.type === "phemios-mtv-blocked") setBlocked(true);
+      if (data?.type === "phemios-mtv-pause-requested") props.onPause?.();
+      if (data?.type === "phemios-mtv-resume-requested") props.onResume?.();
+      if (data?.type === "phemios-mtv-bookmark") {
+        const bookmark = readMtvBookmark(data.detail, props.ids);
+        if (bookmark) props.onBookmark?.(bookmark);
+      }
+      if (data?.type === "phemios-mtv-paused") props.onState?.("paused");
+      if (data?.type === "phemios-mtv-buffering") props.onState?.("connecting");
+      if (data?.type === "phemios-mtv-playing") {
+        props.onState?.("playing");
+        if (props.paused) send("phemios-mtv-pause");
         setBlocked(false);
         setSkipping(false);
         setError("");
       }
     };
-    window.addEventListener("message", receive);
-    onCleanup(() => window.removeEventListener("message", receive));
-    void props
-      .host!.open()
+    contextWindow.addEventListener("message", receive);
+    onCleanup(() => contextWindow.removeEventListener("message", receive));
+    void (async () => {
+      if (contextWindow !== window) await prepareMtvRelay(contextWindow);
+      if (!alive) return;
+      if (!native) {
+        send(props.paused ? "phemios-mtv-pause" : "phemios-mtv-play");
+        return;
+      }
+      return props.host!.open();
+    })()
       .then((url) => {
+        if (!url) return;
         opened = url;
         if (alive) setSrc(url);
         else void props.host!.close(url);
@@ -54,14 +142,30 @@ export function MtvVideo(props: { ids: readonly string[]; host?: MtvVideoHost | 
         if (alive) setError(String(failure));
       });
   });
-  createEffect(() => {
-    void props.ids;
-    setError("");
-    setBlocked(false);
-    setSkipping(false);
-    if (native && ready) send();
-    else if (!native) setSrc(youtubePlaylistUrl(props.ids));
-  });
+  // One command per transition: selecting a year must not also replay the retired clip.
+  createEffect(
+    on([() => props.ids, () => props.paused, () => props.displayRevision], (next, previous) => {
+      const changed =
+        !previous ||
+        next[0].length !== previous[0].length ||
+        next[0].some((id, index) => id !== previous[0][index]);
+      intent++;
+      if (changed) {
+        setError("");
+        setBlocked(false);
+        setSkipping(false);
+      }
+      if (native) {
+        if (ready)
+          send(
+            changed ? "phemios-mtv-load" : props.paused ? "phemios-mtv-pause" : "phemios-mtv-play",
+          );
+      } else if (changed) {
+        setSrc(youtubePlaylistUrl(props.ids, initialBookmark));
+        initialBookmark = undefined;
+      } else if (src()) send(props.paused ? "phemios-mtv-pause" : "phemios-mtv-play");
+    }),
+  );
   onCleanup(() => {
     alive = false;
     if (opened) void props.host!.close(opened).catch(() => {});
@@ -74,6 +178,13 @@ export function MtvVideo(props: { ids: readonly string[]; host?: MtvVideoHost | 
             frame = element;
           }}
           title="MTV · YouTube"
+          onLoad={() => {
+            if (!native) {
+              post({ event: "listening", id: "phemios-mtv" });
+              post({ event: "command", func: "addEventListener", args: ["onStateChange"] });
+              send(props.paused ? "phemios-mtv-pause" : "phemios-mtv-play");
+            }
+          }}
           src={src()}
           class="mtv-frame"
           sandbox="allow-scripts allow-same-origin allow-presentation"
@@ -83,7 +194,10 @@ export function MtvVideo(props: { ids: readonly string[]; host?: MtvVideoHost | 
         />
       </Show>
       <Show when={blocked()}>
-        <button type="button" onClick={() => send("phemios-mtv-play")}>
+        <button
+          type="button"
+          onClick={() => (props.onResume ? props.onResume() : send("phemios-mtv-play"))}
+        >
           {t("Lancer la lecture")}
         </button>
       </Show>

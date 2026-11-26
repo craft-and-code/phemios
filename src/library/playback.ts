@@ -70,6 +70,7 @@ export function createPlayback(
   localCd?: {
     native: Accessor<boolean>;
     beforeClose?: () => Promise<void>;
+    beforeOutput?: (current: () => boolean) => Promise<void>;
     deferAppend?: (rows: PlayableSelection[]) => number | undefined | Promise<number | undefined>;
     deferSelection?: (rows: PlayableSelection[], index: number, fadeIn?: boolean) => Promise<void>;
     repeatOverride?: () => "off" | "one" | undefined;
@@ -846,6 +847,10 @@ export function createPlayback(
     resume?: Pick<PlaybackBookmark, "positionMs" | "order" | "shuffled" | "repeat">,
     fadeIn = false,
   ) {
+    if (localCd?.beforeOutput) {
+      await localCd.beforeOutput(() => epoch === generation);
+      if (epoch !== generation) return;
+    }
     if (resume) {
       const runtime = await getRuntimeInfo();
       if (epoch !== generation) return;
@@ -1630,6 +1635,10 @@ export function createPlayback(
       profile === interfaceProfileIdentity() &&
       (command !== "policy" || preferences === audioPreferenceRevision);
     try {
+      if (localCd?.beforeOutput && ["resume", "jump", "next", "previous"].includes(command)) {
+        await localCd?.beforeOutput?.(() => epoch === generation);
+        if (epoch !== generation) return;
+      }
       if (command === "resume" && pendingOutputGain !== undefined) {
         if (policy() === "dop") await playbackControl("mute", dopSilence());
         else if (!originalPolicy(policy())) await applyOutputGain(epoch);

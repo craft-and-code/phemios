@@ -50,7 +50,10 @@ export function WaveformSeekView(props: {
   return (
     <div
       class="waveform-seek"
-      classList={{ "waveform-idle": props.state.status === "idle" }}
+      classList={{
+        "waveform-idle": props.state.status === "idle",
+        "waveform-playing": props.state.status === "playing",
+      }}
       aria-busy={props.loading}
       title={props.title}
     >

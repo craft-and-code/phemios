@@ -16,3 +16,13 @@ it("derives available nonempty years and programme keys without accepting URLs o
   expect(() => youtubePlaylistUrl(["https://evil.example"])).toThrow();
   expect(() => parseMtvCatalog([], {})).toThrow();
 });
+
+it("restores a programme clip in the browser fallback at its recorded position", () => {
+  const ids = ["M7lc1UVf-VE", "z5rRZdiu1UE"];
+  const url = new URL(youtubePlaylistUrl(ids, { id: ids[1]!, position: 42.25 }));
+  expect(url.pathname).toBe("/embed/z5rRZdiu1UE");
+  expect(url.searchParams.get("start")).toBe("42");
+  const foreign = new URL(youtubePlaylistUrl(ids, { id: "abcdefghijk", position: 42 }));
+  expect(foreign.pathname).toBe("/embed/M7lc1UVf-VE");
+  expect(foreign.searchParams.has("start")).toBe(false);
+});

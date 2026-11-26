@@ -9,7 +9,10 @@ const config: StorybookConfig = {
       builder: { viteConfigPath: path.resolve(import.meta.dirname, "../vite.config.ts") },
     },
   },
-  staticDirs: [{ from: "../../../public/geography", to: "/geography" }],
+  staticDirs: [
+    { from: "../../../public/geography", to: "/geography" },
+    { from: "../fixtures/mtv-player", to: "/mtv-fixture" },
+  ],
   addons: ["@storybook/addon-docs"],
   // Serve metadata separately instead of blocking every preview transform on extraction.
   features: { experimentalDocgenServer: true },

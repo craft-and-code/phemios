@@ -75,7 +75,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-function setup(allowLocal = false) {
+function setup(allowLocal = false, beforeOutput?: (current: () => boolean) => Promise<void>) {
   return createRoot((cleanup) => {
     dispose = cleanup;
     return createPlayback(
@@ -83,6 +83,8 @@ function setup(allowLocal = false) {
       () => ({ albums: [], artists: [] }),
       () => {},
       (reference) => (!allowLocal && reference.includes("@phemios/local/") ? undefined : session),
+      undefined,
+      { native: () => false, allowed: () => true, ...(beforeOutput ? { beforeOutput } : {}) },
     );
   });
 }
@@ -437,4 +439,40 @@ it("persists an acknowledged paused seek before the next native clock snapshot",
   window.dispatchEvent(new Event("pagehide"));
   dispose();
   expect(setup().seekPosition()).toBe(45000);
+});
+
+it("waits for the competing public player before both initial output and footer resume", async () => {
+  let release!: () => void;
+  const handoff = vi.fn(
+    () =>
+      new Promise<void>((done) => {
+        release = done;
+      }),
+  );
+  const player = setup(false, handoff);
+  const starting = player.togglePlayback();
+  expect(handoff).toHaveBeenCalledOnce();
+  expect(playbackStart).not.toHaveBeenCalled();
+  release();
+  await starting;
+  expect(player.state().status).toBe("playing");
+  vi.mocked(playbackState).mockResolvedValue({ ...active, status: "paused" });
+  await player.action("pause");
+  vi.mocked(playbackControl).mockClear();
+  const resuming = player.togglePlayback();
+  expect(handoff).toHaveBeenCalledTimes(2);
+  expect(playbackControl).not.toHaveBeenCalledWith("resume", null);
+  vi.mocked(playbackState).mockResolvedValue(active);
+  release();
+  await resuming;
+  expect(playbackControl).toHaveBeenCalledWith("resume", null);
+  expect(player.state().status).toBe("playing");
+});
+it("keeps audio silent when the competing player's pause is refused", async () => {
+  const player = setup(false, async () => {
+    throw Error("Pause MTV non confirmée");
+  });
+  await player.togglePlayback();
+  expect(playbackStart).not.toHaveBeenCalled();
+  expect(player.error()).toBe("Pause MTV non confirmée");
 });

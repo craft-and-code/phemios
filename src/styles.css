@@ -355,8 +355,12 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
 }
 .waveform-played,
 .waveform-cursor {
-  stroke: var(--accent);
+  stroke: var(--muted);
   stroke-width: 1;
+}
+.waveform-playing .waveform-played,
+.waveform-playing .waveform-cursor {
+  stroke: var(--accent);
 }
 .waveform-warning {
   position: absolute;

@@ -1,3 +1,4 @@
+import { MtvPage } from "./views/MtvPage";
 import { ReceiverActions } from "./components/ReceiverDialog";
 import { AccountAccessState } from "./components/AccountAccessState";
 import { ChromecastControl } from "./components/ChromecastControl";
@@ -129,6 +130,7 @@ export function App(props: { onStartupReady?: (() => void) | undefined } = {}) {
 /** Navigation may remount pages without recreating their presentation memory. */
 function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   const library = useLibrary();
+  const [mtvVisited, setMtvVisited] = createSignal(false);
   const browsing = createToolPreferences();
   const menu = createMenuPreferences();
   const shortcuts = createShortcuts();
@@ -365,8 +367,11 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
     const route = current();
     if (route.kind === "section" && route.section === "search") setGlobalQuery(route.query ?? "");
   });
-  const activePage = (page: "settings" | "playback") =>
+  const activePage = (page: "settings" | "playback" | "mtv") =>
     current().kind === "section" && section() === page;
+  createEffect(() => {
+    if (activePage("mtv")) setMtvVisited(true);
+  });
   const video = library.albumVideo;
   const videoArtist = () => {
     const album = video.current()?.album;
@@ -1138,7 +1143,10 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
                 </Show>
                 <Show
                   when={
-                    route.kind === "section" && section() !== "labels" && section() !== "identify"
+                    route.kind === "section" &&
+                    section() !== "labels" &&
+                    section() !== "identify" &&
+                    section() !== "mtv"
                   }
                 >
                   <Show
@@ -1469,6 +1477,9 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
               videoArtist={videoArtist()}
             />
           </ErrorBoundary>
+        </Show>
+        <Show when={mtvVisited()}>
+          <MtvPage visible={activePage("mtv")} />
         </Show>
       </main>
       <Show

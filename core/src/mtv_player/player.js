@@ -1,12 +1,41 @@
 /* Public-video-only frame. The remote API never enters the account WebView. */
 let player,
   ready = false,
+  paused = false,
+  loading = false,
+  pauseAcknowledged = false,
+  intent = 0,
   ids = [],
   previous = "",
   failures = 0,
-  retry;
+  retry,
+  pendingBookmark;
 const unavailable = new Set();
-const report = (type, detail) => parent.postMessage({ type: `phemios-mtv-${type}`, detail }, "*");
+const report = (type, detail) =>
+  parent.postMessage({ type: `phemios-mtv-${type}`, detail, intent }, "*");
+function checkpoint() {
+  if (!ready || !previous) return;
+  const position = player.getCurrentTime();
+  if (Number.isFinite(position) && position >= 0 && position <= 604800)
+    report("bookmark", { id: previous, position });
+}
+function restore(bookmark) {
+  if (
+    !bookmark ||
+    !ids.includes(bookmark.id) ||
+    typeof bookmark.position !== "number" ||
+    !Number.isFinite(bookmark.position) ||
+    bookmark.position < 0 ||
+    bookmark.position > 604800
+  )
+    return false;
+  previous = bookmark.id;
+  loading = !paused;
+  const video = { videoId: previous, startSeconds: bookmark.position };
+  if (paused) player.cueVideoById(video);
+  else player.loadVideoById(video);
+  return true;
+}
 function next() {
   clearTimeout(retry);
   if (!ready || !player || !ids.length) return;
@@ -15,24 +44,49 @@ function next() {
   let index = Math.floor(Math.random() * available.length);
   if (available.length > 1 && available[index] === previous) index = (index + 1) % available.length;
   previous = available[index];
-  player.loadVideoById(previous);
+  loading = !paused;
+  if (paused) player.cueVideoById(previous);
+  else player.loadVideoById(previous);
 }
 window.addEventListener("message", (event) => {
   if (event.source !== parent || !event.data || typeof event.data !== "object") return;
+  if (Number.isSafeInteger(event.data.intent) && event.data.intent >= intent)
+    intent = event.data.intent;
   if (
     event.data.type === "phemios-mtv-load" &&
     Array.isArray(event.data.ids) &&
     event.data.ids.length <= 50000 &&
     event.data.ids.every((id) => typeof id === "string" && /^[A-Za-z0-9_-]{11}$/.test(id))
   ) {
+    paused = event.data.paused === true;
     const incoming = [...new Set(event.data.ids)];
     if (ids.length === incoming.length && ids.every((id, index) => id === incoming[index])) return;
     clearTimeout(retry);
     ids = incoming;
+    pauseAcknowledged = false;
     previous = "";
     failures = 0;
-    next();
-  } else if (event.data.type === "phemios-mtv-play") player?.playVideo();
+    pendingBookmark = event.data.bookmark;
+    if (ready) {
+      if (!restore(pendingBookmark)) next();
+      pendingBookmark = undefined;
+    }
+  } else if (event.data.type === "phemios-mtv-play") {
+    paused = false;
+    pauseAcknowledged = false;
+    if (unavailable.has(previous)) next();
+    else player?.playVideo();
+  } else if (event.data.type === "phemios-mtv-pause") {
+    paused = true;
+    pauseAcknowledged = false;
+    clearTimeout(retry);
+    if (!ready || ![1, 3].includes(player.getPlayerState())) {
+      pauseAcknowledged = true;
+      checkpoint();
+      report("paused");
+    }
+    if (ready) player.pauseVideo();
+  }
 });
 window.onYouTubeIframeAPIReady = () => {
   player = new YT.Player("player", {
@@ -45,12 +99,33 @@ window.onYouTubeIframeAPIReady = () => {
         // Delegate only the receiver features; YouTube owns discovery and its controls.
         const frame = player.getIframe();
         frame.allow += "; presentation; remote-playback";
-        report("ready");
-        if (ids.length) next();
+        report("ready", 3);
+        if (ids.length && !restore(pendingBookmark)) next();
+        pendingBookmark = undefined;
       },
       onStateChange: (event) => {
-        if (event.data === 0) next();
+        if (event.data === 0 && !paused && !loading) next();
+        if (event.data === 5 && paused) {
+          pauseAcknowledged = true;
+          checkpoint();
+          report("paused");
+        }
+        if (event.data === 2 && (paused || !loading)) {
+          if (!paused && previous) report("pause-requested");
+          if (paused) pauseAcknowledged = true;
+          checkpoint();
+          report("paused");
+        }
+        if (event.data === 3 && !paused) report("buffering");
         if (event.data === 1) {
+          if (paused) {
+            const requested = pauseAcknowledged;
+            player.pauseVideo();
+            if (requested) report("resume-requested");
+            return;
+          }
+          loading = false;
+          pauseAcknowledged = false;
           failures = 0;
           report("playing");
         }
@@ -62,7 +137,7 @@ window.onYouTubeIframeAPIReady = () => {
           unavailable.add(previous);
           if (++failures < 20 && ids.some((id) => !unavailable.has(id))) {
             report("skipping");
-            retry = setTimeout(next, 350);
+            if (!paused) retry = setTimeout(next, 0);
             return;
           }
         }

@@ -7,12 +7,18 @@ function player(ready = true) {
   const parent = {},
     loads = [],
     reports = [],
+    commands = [],
+    payloads = [],
+    delays = [],
     timers = new Map(),
     frame = { allow: "autoplay; fullscreen" };
   let receive,
     events,
     timer = 0;
-  parent.postMessage = (message) => reports.push(message.type);
+  parent.postMessage = (message) => {
+    payloads.push(message);
+    reports.push(message.type);
+  };
   const window = {
     addEventListener: (_type, callback) => {
       receive = callback;
@@ -22,7 +28,8 @@ function player(ready = true) {
     window,
     parent,
     location: { origin: "http://127.0.0.1:12345" },
-    setTimeout: (callback) => {
+    setTimeout: (callback, delay) => {
+      delays.push(delay);
       timers.set(++timer, callback);
       return timer;
     },
@@ -34,6 +41,24 @@ function player(ready = true) {
         }
         getIframe() {
           return frame;
+        }
+        pauseVideo() {
+          commands.push("pause");
+          events.onStateChange({ data: 2 });
+        }
+        playVideo() {
+          commands.push("play");
+          events.onStateChange({ data: 1 });
+        }
+        getCurrentTime() {
+          return 42.25;
+        }
+        getPlayerState() {
+          return 1;
+        }
+        cueVideoById(id) {
+          commands.push("cue:" + id);
+          events.onStateChange({ data: 5 });
         }
         loadVideoById(id) {
           loads.push(id);
@@ -47,10 +72,15 @@ function player(ready = true) {
   return {
     ready: () => events.onReady(),
     frame,
+    commands,
+    send: (type, source = parent) => receive({ source, data: { type: `phemios-mtv-${type}` } }),
     loads,
     reports,
+    payloads,
+    delays,
     events,
-    load: (ids, source = parent) => receive({ source, data: { type: "phemios-mtv-load", ids } }),
+    load: (ids, source = parent, paused = false, bookmark) =>
+      receive({ source, data: { type: "phemios-mtv-load", ids, paused, bookmark } }),
     tick: () => {
       const callbacks = [...timers.values()];
       timers.clear();
@@ -118,4 +148,122 @@ test("the public player announces readiness once and consumes a pre-ready select
 
 test("receiver permissions extend the official frame without removing existing media permissions", () => {
   assert.equal(player().frame.allow, "autoplay; fullscreen; presentation; remote-playback");
+});
+
+test("pause/resume keeps the loaded clip and rejects commands from other frames", () => {
+  const view = player();
+  view.load(["M7lc1UVf-VE"]);
+  view.send("pause", {});
+  assert.deepEqual(view.commands, []);
+  view.send("pause");
+  assert.equal(view.commands.at(-1), "pause");
+  assert.equal(view.reports.at(-1), "phemios-mtv-paused");
+  view.send("play");
+  assert.equal(view.commands.at(-1), "play");
+  assert.deepEqual(view.loads, ["M7lc1UVf-VE"]);
+});
+
+test("a paused programme cues its video and clicking it requests an admitted resume", () => {
+  const view = player();
+  view.load(["M7lc1UVf-VE"], undefined, true);
+  assert.equal(view.loads.length, 0);
+  assert.deepEqual(view.commands, ["cue:M7lc1UVf-VE"]);
+  assert.equal(view.reports.at(-1), "phemios-mtv-paused");
+  view.events.onStateChange({ data: 3 });
+  view.events.onStateChange({ data: 1 });
+  assert.equal(view.commands.at(-1), "pause");
+  assert.equal(view.reports.includes("phemios-mtv-resume-requested"), true);
+  view.events.onStateChange({ data: 1 });
+  assert.equal(view.reports.at(-1), "phemios-mtv-resume-requested");
+});
+
+test("the related-window relay forwards only bounded public playback commands from its opener", () => {
+  const opener = {},
+    messages = [];
+  let receive;
+  const frame = {
+    src: "http://127.0.0.1:12345/opaque/index.html",
+    contentWindow: { postMessage: (...args) => messages.push(args) },
+  };
+  runInNewContext(readFileSync(new URL("../src/mtv/window-relay.js", import.meta.url), "utf8"), {
+    window: {
+      opener,
+      addEventListener: (_event, listener) => {
+        receive = listener;
+      },
+    },
+    document: { querySelector: () => frame },
+    URL,
+  });
+  const command = { type: "phemios-mtv-pause", ids: ["M7lc1UVf-VE"], paused: true, intent: 2 };
+  const send = (message, source = opener) =>
+    receive({ source, data: { type: "phemios-mtv-forward", message } });
+  send(command, {});
+  send({ ...command, ids: ["invalid-private-value"] });
+  send({ event: "command", func: "eval", args: ["anything"] });
+  assert.equal(messages.length, 0);
+  send(command);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0][0], command);
+  assert.equal(messages[0][1], "http://127.0.0.1:12345");
+});
+
+test("a click on the paused video requests resume even after YouTube buffers first", () => {
+  const view = player();
+  view.load(["M7lc1UVf-VE"]);
+  view.send("pause");
+  view.events.onStateChange({ data: 3 });
+  view.events.onStateChange({ data: 1 });
+  assert.equal(view.reports.at(-1), "phemios-mtv-resume-requested");
+});
+
+test("a transferred player restores the exact programme clip and fractional position", () => {
+  const view = player();
+  view.load(["M7lc1UVf-VE", "z5rRZdiu1UE"], undefined, true, {
+    id: "z5rRZdiu1UE",
+    position: 42.25,
+  });
+  assert.equal(view.commands[0], "cue:[object Object]");
+  view.send("pause");
+  const snapshot = view.payloads.findLast((message) => message.type === "phemios-mtv-bookmark");
+  assert.equal(snapshot.detail.id, "z5rRZdiu1UE");
+  assert.equal(snapshot.detail.position, 42.25);
+  const next = player();
+  next.load(["M7lc1UVf-VE", "z5rRZdiu1UE"], undefined, false, snapshot.detail);
+  assert.equal(next.loads[0].videoId, "z5rRZdiu1UE");
+  assert.equal(next.loads[0].startSeconds, 42.25);
+});
+
+test("loading a new programme ignores the retired video's Pause and End events", () => {
+  const view = player();
+  view.load(["M7lc1UVf-VE"]);
+  view.events.onStateChange({ data: 1 });
+  view.load(["z5rRZdiu1UE"]);
+  const requests = view.reports.filter((type) => type === "phemios-mtv-pause-requested").length;
+  view.events.onStateChange({ data: 2 });
+  view.events.onStateChange({ data: 0 });
+  assert.equal(view.loads.length, 2, "the selected clip loads exactly once");
+  assert.equal(
+    view.reports.filter((type) => type === "phemios-mtv-pause-requested").length,
+    requests,
+  );
+  view.events.onStateChange({ data: 3 });
+  view.events.onStateChange({ data: 1 });
+  assert.equal(view.reports.at(-1), "phemios-mtv-playing");
+  view.events.onStateChange({ data: 2 });
+  assert.equal(
+    view.reports.includes("phemios-mtv-pause-requested"),
+    true,
+    "an actual playing-video Pause still reaches the parent",
+  );
+});
+
+test("an unavailable clip does not remain on the provider error card before advancing", () => {
+  const view = player();
+  view.load(["M7lc1UVf-VE", "z5rRZdiu1UE"]);
+  view.events.onError({ data: 150 });
+  assert.equal(view.delays.at(-1), 0);
+  view.tick();
+  assert.equal(view.loads.length, 2);
+  assert.notEqual(view.loads[0], view.loads[1]);
 });

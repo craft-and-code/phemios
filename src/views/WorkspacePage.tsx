@@ -1,5 +1,4 @@
 import { GlobalSearchPage } from "./GlobalSearchPage";
-import { MtvPage } from "./MtvPage";
 import { HomePage } from "./HomePage";
 import { FavouritesPage } from "./FavouritesPage";
 import { webEnabled } from "../web/runtime";
@@ -190,9 +189,6 @@ export function WorkspacePage(props: {
             <PodcastsPage query={props.query} initialShow={props.podcastShow} />
           </Show>
         </Match>
-        <Match when={props.section === "mtv"}>
-          <MtvPage />
-        </Match>
         <Match when={props.section === "cd"}>
           <CdPage />
         </Match>
@@ -301,6 +297,8 @@ function StreamingWorkspace(props: {
             tidalCatalogue={props.tidalCatalogue}
             tidalAlbum={props.tidalAlbum}
             onNavigate={props.onNavigate}
+            beforePlayerOpen={() => library.mtv.pauseForHandoff()}
+            suspendPlayer={library.mtv.busy() || (library.mtv.active() && !library.mtv.paused())}
             audioActive={
               library.albumVideo.transportPlaying() ||
               library.albumVideo.status() === "loading" ||

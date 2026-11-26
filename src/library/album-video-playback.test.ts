@@ -25,7 +25,10 @@ const list: AlbumVideoList = {
     { id: "second", name: "02 Second.m4v", bytes: 5, duration_ms: 6000 },
   ],
 };
-function fixture(prepare = vi.fn(async () => 0)) {
+function fixture(
+  prepare = vi.fn(async () => 0),
+  beforeResume?: (current: () => boolean) => Promise<void>,
+) {
   const release = vi.fn();
   const open = vi.fn(async (): Promise<{ url: string; release: () => void }> => ({
     url: "video:ready",
@@ -41,6 +44,7 @@ function fixture(prepare = vi.fn(async () => 0)) {
       session: owner,
       policy,
       prepare,
+      ...(beforeResume ? { beforeResume } : {}),
       observe,
       open,
       rememberVolume,
@@ -476,3 +480,31 @@ it.each([
     }
   },
 );
+
+it("waits for the competing player before video resume and cancels it on Pause", async () => {
+  let release!: () => void;
+  const handoff = vi.fn(
+    () =>
+      new Promise<void>((done) => {
+        release = done;
+      }),
+  );
+  const f = fixture(undefined, handoff);
+  try {
+    f.start(false);
+    await vi.waitFor(() => expect(f.controller.source()).toBeDefined());
+    const node = { volume: 1, muted: false, play: vi.fn(async () => {}), pause: vi.fn() };
+    f.controller.attach(f.controller.current()!, node as unknown as HTMLVideoElement);
+    await vi.waitFor(() => expect(handoff).toHaveBeenCalledOnce());
+    expect(node.play).not.toHaveBeenCalled();
+    f.controller.pause();
+    release();
+    await Promise.resolve();
+    expect(node.play).not.toHaveBeenCalled();
+    f.controller.resume();
+    release();
+    await vi.waitFor(() => expect(node.play).toHaveBeenCalledOnce());
+  } finally {
+    f.dispose();
+  }
+});

@@ -1,3 +1,4 @@
+import { createMtvSession } from "../mtv/session";
 import { createTelevisionWindow } from "../presentation/television-window";
 import { createPresentation } from "../presentation/controller";
 import { presentationApi } from "../platform/desktop";
@@ -96,6 +97,7 @@ import {
 import { parseSnapshot, type AccountSession, type Snapshot, type Annotation } from "./server";
 import type { Artist, Album } from "./types";
 interface Library {
+  mtv: ReturnType<typeof createMtvSession>;
   radioListenLater: ReturnType<typeof createAccountRadioFavourites>;
   albumVideo: ReturnType<typeof createAlbumVideoPlayback>;
   externalListening: ReturnType<typeof createExternalListening>;
@@ -458,7 +460,9 @@ export function LibraryProvider(props: ParentProps) {
     (reference) => referenceSource(reference) === "local" || connected(),
     {
       native: isNative,
+      beforeOutput: (current) => mtv.pauseForHandoff(current),
       beforeClose: async () => {
+        mtv.pause();
         albumVideo.pause();
         const listening = externalListening.suspend();
         try {
@@ -521,6 +525,8 @@ export function LibraryProvider(props: ParentProps) {
   const radio = createRadioPlayback(
     resolveRadio,
     async (current) => {
+      await mtv.pauseForHandoff(current);
+      if (!current()) return;
       nativePlayer.dismissAlbumVideos();
       albumVideo.stop();
       const selected = radio.station();
@@ -560,6 +566,8 @@ export function LibraryProvider(props: ParentProps) {
   const podcastDirectory = createPodcastDirectory(podcastDirectoryOwner, browsePodcastDirectory);
   const podcast = createPodcastPlayback(
     async (current) => {
+      await mtv.pauseForHandoff(current);
+      if (!current()) return;
       nativePlayer.dismissAlbumVideos();
       albumVideo.stop();
       mixed?.suspendMixedQueue();
@@ -581,9 +589,11 @@ export function LibraryProvider(props: ParentProps) {
     podcastListened.capture,
   );
   const albumVideo = createAlbumVideoPlayback({
+    beforeResume: (current) => mtv.pauseForHandoff(current),
     session: sessionFor,
     policy: parental.viewScope,
     prepare: async (current) => {
+      await mtv.pauseForHandoff(current);
       radio.stop();
       podcast.pause();
       await nativePlayer.pauseForHandoff(current);
@@ -716,6 +726,7 @@ export function LibraryProvider(props: ParentProps) {
     session: sessionAt,
     queue: player.queue,
     beforeStart: async () => {
+      await mtv.pauseForHandoff();
       albumVideo.stop();
       radio.stop();
       podcast.stop();
@@ -724,6 +735,35 @@ export function LibraryProvider(props: ParentProps) {
         t("Arrêtez la lecture locale avant la diffusion réseau."),
       );
     },
+  });
+  const mtvIdentity = createMemo(() => ({
+    owner: session(),
+    source: source(),
+    policy: parental.viewScope(),
+  }));
+  const mtv = createMtvSession({
+    identity: mtvIdentity,
+    allowed: () =>
+      !!session() &&
+      parental.available() &&
+      !session()?.account.parental_enabled &&
+      !parental.status()?.policy.enabled,
+    prepare: async (current) => {
+      radio.stop();
+      podcast.pause();
+      albumVideo.pause();
+      if (networkAudio.active()) {
+        await networkAudio.stop();
+        if (networkAudio.active()) throw Error(t("Arrêtez la diffusion réseau avant MTV."));
+      }
+      await player.pauseForHandoff(current);
+    },
+    playing: () =>
+      ["playing", "connecting"].includes(player.state().status) ||
+      ["playing", "connecting"].includes(radio.status()) ||
+      ["playing", "connecting"].includes(podcast.status()) ||
+      albumVideo.status() === "playing" ||
+      networkAudio.active(),
   });
   const lyricsTiming = createLyricsTiming();
   const queueLyrics = createQueueLyrics({
@@ -1409,6 +1449,7 @@ export function LibraryProvider(props: ParentProps) {
     failure: setError,
   });
   const value: Library = {
+    mtv,
     radioListenLater,
     albumVideo,
     externalListening,

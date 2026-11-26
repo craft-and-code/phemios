@@ -38,6 +38,8 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "media_keys_v1",
             #[cfg(target_os = "macos")]
             "macos_airplay_v1",
+            #[cfg(target_os = "macos")]
+            "mtv_detached_window_v1",
             "native_session_read",
             "diagnostic_export",
             "support_host_v1",
