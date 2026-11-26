@@ -2078,6 +2078,37 @@ button.biography-link:hover:not(:disabled) {
   gap: 0;
   min-width: 0;
 }
+.album-track-totals[data-boxset] {
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  align-items: start;
+  column-gap: 16px;
+  overflow-wrap: anywhere;
+}
+.album-tracks:has(.album-track-totals[data-boxset]) {
+  container-type: inline-size;
+}
+.album-tracks > .section-heading:has(.album-track-totals[data-boxset]) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.album-tracks > .section-heading:has(.album-track-totals[data-boxset]) > .detail-export-actions {
+  align-self: center;
+}
+.album-tracks > .section-heading:has(.album-track-totals[data-boxset]) > .album-track-summary {
+  display: contents;
+}
+@container (max-width: 630px) {
+  .album-track-totals[data-boxset] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .album-tracks > .section-heading:has(.album-track-totals[data-boxset]) > .detail-export-actions {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
 .album-track-total-row {
   display: flex;
   flex-wrap: wrap;

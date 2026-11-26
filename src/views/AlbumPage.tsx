@@ -221,6 +221,7 @@ export function AlbumPage(props: {
             <AlbumTrackTotals
               tracks={loadingTracks() || trackRead.error() ? undefined : tracks()}
               storage={trackRead.current()?.storage}
+              discs={discs()}
               disc={selectedDisc()}
               excluded={(reference) => library.annotations[reference]?.album_hidden === true}
             />
