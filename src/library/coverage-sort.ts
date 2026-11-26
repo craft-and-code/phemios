@@ -4,8 +4,8 @@ export interface CoverageSort {
   column: CoverageColumn;
   direction: "asc" | "desc";
 }
-/** Missing counts descend on opening; clicking the selected column reverses its order. */
-export const initialCoverageSort: CoverageSort = { column: "missing", direction: "desc" };
+/** The analysis table opens in the album picker's title order. */
+export const initialCoverageSort: CoverageSort = { column: "title", direction: "asc" };
 export function nextCoverageSort(current: CoverageSort, column: CoverageColumn): CoverageSort {
   return {
     column,

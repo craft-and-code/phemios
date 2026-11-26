@@ -45,6 +45,7 @@ it("reads analysis coverage with the captured owner once per local completion", 
       ["/api/v1/status", "local", session],
       ["/api/v1/presentation/analysis", "local", session],
     ]);
+    expect(request.mock.calls[1]?.[1]).toMatchObject({ sort: "title", direction: "asc" });
     const active = { task_id: 1, kind: "analyze", source: "local", status: "running" } as const;
     const other = { task_id: 1, kind: "analyze", source: "server", status: "completed" } as const;
     setJobs([active]);

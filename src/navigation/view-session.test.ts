@@ -51,12 +51,12 @@ it("starts a new App with defaults, without sharing mutable state between sessio
   previous.control("labelsSort")[1]("albums");
   previous.control("labelsDescending")[1](true);
   previous.control("collectionsReverse")[1](true);
-  previous.control("analysisSort")[1]({ column: "title", direction: "asc" });
+  previous.control("analysisSort")[1]({ column: "missing", direction: "desc" });
   const next = createViewSession();
   expect(next.control("labelsSort")[0]()).toBe("name");
   expect(next.control("labelsDescending")[0]()).toBe(false);
   expect(next.control("collectionsReverse")[0]()).toBe(false);
-  expect(next.control("analysisSort")[0]()).toEqual({ column: "missing", direction: "desc" });
+  expect(next.control("analysisSort")[0]()).toEqual({ column: "title", direction: "asc" });
 });
 
 it("retains the selected rating entity type without changing the saved star range", () => {
