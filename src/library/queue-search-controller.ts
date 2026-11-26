@@ -19,7 +19,7 @@ export function createQueueSearch(
   const [owner, setOwner] = createSignal(owners());
   const [query, setQuery] = createSignal(""),
     [term, setTerm] = createSignal(""),
-    [category, setCategory] = createSignal<QueueCategory>("tracks"),
+    [category, setCategory] = createSignal<QueueCategory>("all"),
     [offset, setOffset] = createSignal(0);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stopTimer = () => clearTimeout(timer);

@@ -22,6 +22,23 @@ const settle = async () => {
 };
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
+it("opens on All and searches multiple catalogue categories without selecting a tab", async () => {
+  let dispose!: () => void;
+  const search = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createQueueSearch(
+      () => ({ ...context(), categories: ["tracks", "albums"] }),
+      async () => ({ items: [], total: 0, offset: 0, limit: 50, scanned_at: 1 }),
+    );
+  });
+  try {
+    expect(search.category()).toBe("all");
+    await settle();
+    expect(search.read.current()?.items.map((row) => row.category)).toEqual(["albums", "albums"]);
+  } finally {
+    dispose();
+  }
+});
 it("retires old results immediately during typing, before the debounce admits the new search", async () => {
   let dispose!: () => void;
   const search = createRoot((cleanup) => {
@@ -68,14 +85,15 @@ it("keeps Enter and category changes from leaving a timer that resets later pagi
 });
 it("ignores an older search completing after the next one and retires requests on close", async () => {
   const pending = new Map<string, (value: unknown) => void>();
-  const request = vi.fn(async (_path: string, query: Record<string, string>) => {
-    if (!query.q) return { items: [], total: 0, offset: 0, limit: 50, scanned_at: 1 };
+  const request = vi.fn(async (path: string, query: Record<string, string>) => {
+    if (path !== "/api/v1/presentation/tracks" || !query.q)
+      return { items: [], total: 0, offset: 0, limit: 50, scanned_at: 1 };
     return new Promise((resolve) => pending.set(query.q!, resolve));
   });
   let dispose!: () => void;
   const search = createRoot((cleanup) => {
     dispose = cleanup;
-    return createQueueSearch(context, request);
+    return createQueueSearch(() => ({ ...context(), categories: ["tracks", "albums"] }), request);
   });
   const page = (title: string) => ({
     items: [

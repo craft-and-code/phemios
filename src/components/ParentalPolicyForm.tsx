@@ -1,32 +1,20 @@
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show, type JSX } from "solid-js";
 import { t } from "../i18n";
 import {
   parentalMenuSections,
   parentalPodcastFeed,
   type ParentalPolicy,
 } from "../library/parental-controls";
-import type { Artist, Album } from "../library/types";
-import { engineReference, referenceSource, type SourceId } from "../library/sources";
-import { ParentalArtistPicker, ParentalRestrictionPicker } from "./ParentalArtistPicker";
+
 import { ParentalSchedule, ParentalLimit } from "./ParentalSchedule";
 import { ActionButton } from "./ActionButton";
 import { Feedback } from "./Feedback";
 import { Icon } from "./Icon";
 /** Controlled policy form writes nothing by itself and can be exercised independently of account IO. */
 export function ParentalPolicyForm(props: {
+  contentPicker?: JSX.Element;
   policy: ParentalPolicy;
-  source: SourceId;
-  artists: readonly Artist[];
-  catalogueArtists?: readonly Artist[] | undefined;
-  albums: readonly Album[];
-  catalogueAlbums?: readonly Album[] | undefined;
-  albumImage?: ((reference: string) => string | undefined) | undefined;
-  onAlbumQuery?: ((query: string) => void) | undefined;
-  moreAlbums?: boolean | undefined;
-  onMoreAlbums?: (() => void) | undefined;
-  albumSearchPending?: boolean | undefined;
-  image: (reference: string) => string | undefined;
   busy: boolean;
   readOnly?: boolean;
   dirty: boolean;
@@ -38,23 +26,6 @@ export function ParentalPolicyForm(props: {
     [feedError, setFeedError] = createSignal("");
   const update = (patch: Partial<ParentalPolicy>) => props.onChange({ ...props.policy, ...patch });
   const disabled = () => props.busy || props.readOnly || !props.policy.enabled;
-  const albumRows = createMemo(() =>
-    (props.catalogueAlbums ?? props.albums)
-      .filter((album) => referenceSource(album.reference) === props.source)
-      .map((album) => ({
-        reference: engineReference(album.reference, props.source),
-        title: album.title,
-        detail: [
-          album.artistName ??
-            props.artists.find(({ reference }) => reference === album.artist)?.name,
-          album.year,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-        searchFields: album.searchFields ?? [],
-        image: () => props.albumImage?.(album.reference),
-      })),
-  );
   function addFeed() {
     if (!feed().trim() || disabled()) return;
     try {
@@ -119,29 +90,7 @@ export function ParentalPolicyForm(props: {
         disabled={disabled()}
         onChange={(days) => update({ days })}
       />
-      <ParentalArtistPicker
-        artists={props.artists}
-        catalogueArtists={props.catalogueArtists}
-        albums={props.albums}
-        source={props.source}
-        blocked={props.policy.blocked_artists}
-        image={props.image}
-        disabled={disabled()}
-        onChange={(blocked_artists) => update({ blocked_artists })}
-      />
-      <Show when={props.policy.blocked_albums !== undefined}>
-        <ParentalRestrictionPicker
-          kind="album"
-          rows={albumRows()}
-          blocked={props.policy.blocked_albums ?? []}
-          disabled={disabled()}
-          onQuery={props.onAlbumQuery}
-          more={props.moreAlbums}
-          onMore={props.onMoreAlbums}
-          pending={props.albumSearchPending}
-          onChange={(blocked_albums) => update({ blocked_albums })}
-        />
-      </Show>
+      {props.contentPicker}
       <Show when={props.policy.hidden_menus !== undefined}>
         <fieldset class="parental-menus" disabled={disabled()}>
           <legend>{t("Menus masqués")}</legend>

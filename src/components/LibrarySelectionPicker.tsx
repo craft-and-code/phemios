@@ -58,7 +58,9 @@ export function LibrarySelectionPicker(props: {
     (path, query, source, owner) => requestAede(path, query, "GET", null, source, owner),
     sourceCapabilities,
   );
-  search.chooseCategory(props.categories?.[0] ?? "all");
+  if (props.categories && !props.categories.includes("all")) {
+    search.chooseCategory(props.categories[0] ?? "all");
+  }
   return (
     <QueueAddView
       onRadios={props.radios ? () => setTab("radio") : undefined}

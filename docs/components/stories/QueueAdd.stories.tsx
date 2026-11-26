@@ -52,7 +52,6 @@ const meta = {
       <aside
         class="playback-queue"
         style={{
-          width: "440px",
           height: "660px",
           "max-height": "none",
           display: "flex",
@@ -82,6 +81,11 @@ export const SearchAndAdd: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement),
       field = canvas.getByRole("searchbox");
+    expect(
+      [...canvasElement.querySelectorAll(".queue-add-categories button")].map(
+        (button) => button.textContent,
+      ),
+    ).toEqual(["Tous", "Artistes", "Albums", "Pistes", "M3U", "Collections"]);
     await userEvent.type(field, "Northern");
     await expect(field).toHaveValue("Northern");
     await userEvent.click(canvas.getByRole("button", { name: /^Albums$/ }));
@@ -94,6 +98,7 @@ export const SearchAndAdd: Story = {
     await waitFor(() => expect(add).toHaveClass("download-complete"));
     const results = canvasElement.querySelector(".queue-add-results")!;
     if (results.clientHeight < 50) throw Error("Search results collapsed");
+    canvasElement.dataset.queueAddChecked = "passed";
   },
 };
 export const Loading: Story = { args: { loading: true, rows: [] } };

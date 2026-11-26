@@ -11,6 +11,7 @@ export interface ParentalPolicy {
   timezone: string;
   blocked_artists: string[];
   blocked_albums?: string[];
+  blocked_tracks?: string[];
   hidden_menus?: Section[];
   radio_allowed: boolean;
   podcasts_allowed: boolean;
@@ -76,10 +77,10 @@ export const parentalMenuSections = sections.filter(
   ({ id }) => id !== "radio" && id !== "podcasts",
 );
 
-function blockedReferences(raw: unknown, kind: "artist" | "release") {
+function blockedReferences(raw: unknown, kind: "artist" | "release" | "track") {
   return strings(
     raw,
-    256,
+    kind === "track" ? 1024 : 256,
     (value) =>
       value.startsWith(kind + ":") &&
       !value.startsWith(kind + ":@phemios/") &&
@@ -135,6 +136,9 @@ export function parseParentalPolicy(raw: unknown): ParentalPolicy {
     ...(row.blocked_albums === undefined
       ? {}
       : { blocked_albums: blockedReferences(row.blocked_albums, "release") }),
+    ...(row.blocked_tracks === undefined
+      ? {}
+      : { blocked_tracks: blockedReferences(row.blocked_tracks, "track") }),
     ...(row.hidden_menus === undefined
       ? {}
       : {
@@ -244,6 +248,7 @@ export function parentalPolicyStamp(policy: ParentalPolicy | undefined): string 
           policy.podcasts_allowed,
           policy.blocked_artists,
           policy.blocked_albums ?? [],
+          policy.blocked_tracks ?? [],
           policy.hidden_menus ?? [],
           policy.blocked_podcasts,
           policy.week_limit_seconds,

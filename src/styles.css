@@ -3038,3 +3038,14 @@ main:has(> .tracks-page) {
   max-width: 420px;
   margin: 20px auto;
 }
+
+.parental-selected-content {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+  display: grid;
+  gap: 8px;
+}
+.parental-content .queue-add-panel {
+  max-width: 100%;
+}

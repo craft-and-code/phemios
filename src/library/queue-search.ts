@@ -11,9 +11,9 @@ import { parseM3UPage } from "./m3u-files";
 import { validCollectionId } from "../navigation/collection-menu";
 export const queueCategoryLabels = {
   all: "Tous",
-  tracks: "Pistes",
-  albums: "Albums",
   artists: "Artistes",
+  albums: "Albums",
+  tracks: "Pistes",
   m3u: "M3U",
   collections: "Collections",
 } as const;
@@ -34,6 +34,7 @@ export interface QueueSearchItem {
   playlist?: { id: string; kind: "files" | "exports" };
 }
 export interface QueueSearchScope {
+  categories?: readonly Exclude<QueueCategory, "all">[];
   category: QueueCategory;
   query: string;
   offset: number;
@@ -64,7 +65,7 @@ export async function searchQueue(
   } = {},
 ): Promise<QueueSearchPage> {
   if (scope.category === "all") {
-    const categories: Exclude<QueueCategory, "all">[] = [
+    const categories: readonly Exclude<QueueCategory, "all">[] = scope.categories ?? [
       "tracks",
       "albums",
       "artists",

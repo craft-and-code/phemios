@@ -160,6 +160,7 @@ export const SearchCategoriesAndAdd: Story = {
     const canvas = within(canvasElement),
       field = canvas.getByRole("searchbox");
     expect(field).toHaveFocus();
+    expect(canvas.getByRole("button", { name: /^Tous$/ })).toHaveAttribute("aria-pressed", "true");
     await userEvent.type(field, "north");
     await waitFor(() =>
       expect(

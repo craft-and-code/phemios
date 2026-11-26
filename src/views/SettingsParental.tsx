@@ -1,10 +1,11 @@
-import { batch, createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { ParentalContentPicker } from "../components/ParentalContentPicker";
+import { batch, createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { sourceLabel } from "../library/sources";
 import { createAccountList } from "../library/account-list";
 import { createParentalAdmin, parentalAdministrative } from "../library/parental-admin";
-import { createDemandCatalogue } from "../library/demand-catalogue";
+
 import { ChoiceSelect } from "../components/ChoiceSelect";
 import { Feedback } from "../components/Feedback";
 import { PageLoader } from "../components/PageLoader";
@@ -31,35 +32,6 @@ export function SettingsParental() {
       : undefined;
   });
   const admin = createParentalAdmin(scope);
-  const catalogue = createDemandCatalogue(
-    "artists",
-    () =>
-      scope()
-        ? {
-            query: { view: "artists", sort: "name" },
-            source: library.source(),
-          }
-        : false,
-    true,
-  );
-  const [albumQuery, setAlbumQuery] = createSignal("");
-  const [submittedAlbumQuery, submitAlbumQuery] = createSignal("");
-  createEffect(() => {
-    scope();
-    setAlbumQuery("");
-    submitAlbumQuery("");
-  });
-  createEffect(() => {
-    const query = albumQuery().trim();
-    const timer = setTimeout(() => submitAlbumQuery(query), 250);
-    onCleanup(() => clearTimeout(timer));
-  });
-  const catalogueAlbums = createDemandCatalogue("albums", () => {
-    if (!scope() || admin.draft()?.blocked_albums === undefined) return false;
-    const query: Record<string, string> = { view: "albums", sort: "name" };
-    if (submittedAlbumQuery()) query.q = submittedAlbumQuery();
-    return { query, source: library.source(), scroll: true };
-  });
   const refreshIdentity = createMemo(() => ({ owner: identity(), target: selected() }));
   const origins = createMemo(() =>
     (["local", "server"] as const).filter((source) =>
@@ -137,13 +109,10 @@ export function SettingsParental() {
             />
           </label>
         </Show>
-        <Show
-          when={(accounts.loading() && !targets().length) || admin.loading() || catalogue.pending()}
-        >
+        <Show when={(accounts.loading() && !targets().length) || admin.loading()}>
           <PageLoader inline />
         </Show>
         <Feedback error message={admin.error()} persistent />
-        <Feedback error message={catalogue.error() || catalogueAlbums.error()} persistent />
         <Feedback message={admin.message()} onClose={admin.dismiss} />
         <Show when={admin.locked()}>
           <p class="notice">
@@ -156,21 +125,15 @@ export function SettingsParental() {
           {(policy) => (
             <ParentalPolicyForm
               policy={policy()}
-              source={library.source()}
-              artists={library.artists()}
-              catalogueArtists={catalogue.current()?.items}
-              albums={library.albums()}
-              catalogueAlbums={
-                catalogueAlbums.active() ? (catalogueAlbums.current()?.items ?? []) : undefined
+              contentPicker={
+                <ParentalContentPicker
+                  identity={scope()}
+                  source={library.source()}
+                  policy={policy()}
+                  disabled={admin.saving() || admin.locked() || !policy().enabled}
+                  onChange={admin.update}
+                />
               }
-              albumImage={(reference) => library.image(reference, "cover")}
-              onAlbumQuery={setAlbumQuery}
-              moreAlbums={catalogueAlbums.current()?.more}
-              onMoreAlbums={catalogueAlbums.appendScroll}
-              albumSearchPending={
-                catalogueAlbums.pending() || albumQuery().trim() !== submittedAlbumQuery()
-              }
-              image={(reference) => library.image(reference, "portrait")}
               busy={admin.saving()}
               readOnly={admin.locked()}
               dirty={admin.dirty()}

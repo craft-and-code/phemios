@@ -35,6 +35,10 @@ Aède canonicalizes and deduplicates saved references/addresses and orders daily
 
 Civil dates, weekday windows, daylight-saving transitions and Monday-to-Monday weeks are evaluated by Aède in the saved timezone. A client clock or language change cannot change the server's quota. Status includes `day_used_seconds`, `week_used_seconds`, `remaining_seconds`, `allowed`, `reason` and `next_change_at`. Reserved audio makes displayed usage conservative while a short lease is open. Settlement refunds only unused future time; elapsed time under an active grant remains charged, including short startup or network delays. Refusal codes are `outside_schedule`, `daily_limit`, `weekly_limit`, `radio_blocked`, `podcast_blocked`, `artist_blocked` and `policy_unavailable`.
 
+## Unified content selection
+
+The existing queue-search composer selects artists, albums or tracks to hide, without queueing or playing them. Each selected exact reference remains individually removable. Artist/album restrictions keep their prior meaning; `blocked_tracks` admits up to 1,024 exact unfederated placements. Older engines without that field cannot accept track restrictions. Selecting one source never searches private collections/M3Us or another account's catalogue.
+
 ## Catalogue and cache admission
 
 Aède owns artist hiding and credit propagation. A blocked principal artist removes its albums; blocked credited artists also remove the affected audio and its other placements, including compilation appearances. The public source graph and stable identities remain intact. Search, detail reads and playback must use the admitted projection rather than hiding only visible cards.
