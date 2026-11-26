@@ -1,4 +1,5 @@
-import { createUniqueId, For, Show } from "solid-js";
+import { createUniqueId, Show } from "solid-js";
+import { ChoiceSelect } from "../../packages/ui/ChoiceSelect";
 import { t } from "../i18n";
 import type { PlaybackMeterMode } from "../library/playback-meter-preference";
 
@@ -17,25 +18,14 @@ export function PlaybackMeterSettings(props: {
   return (
     <section class="settings-card">
       <h2>{t("Mesure des niveaux")}</h2>
-      <label for={id}>
+      <label>
         {t("Indicateur sous la pochette")}
-        <select
-          id={id}
-          name="playback-meter"
-          aria-describedby={`${id}-help`}
-          onChange={(event) => {
-            props.onChange(event.currentTarget.value);
-            event.currentTarget.value = props.mode;
-          }}
-        >
-          <For each={options}>
-            {(option) => (
-              <option value={option.value} selected={props.mode === option.value}>
-                {t(option.label)}
-              </option>
-            )}
-          </For>
-        </select>
+        <ChoiceSelect
+          label={t("Indicateur sous la pochette")}
+          value={props.mode}
+          options={options.map((option) => ({ ...option, label: t(option.label) }))}
+          onChange={props.onChange}
+        />
       </label>
       <p id={`${id}-help`}>
         {t(

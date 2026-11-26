@@ -35,16 +35,17 @@ const meta = {
   render: (args) => {
     const [options, setOptions] = createSignal<TransferOptions>(args.options),
       [preview, setPreview] = createSignal<TransferPreview | undefined>(args.preview),
-      [destination, setDestination] = createSignal(args.destination);
+      [destination, setDestination] = createSignal(args.destination),
+      [rows, setRows] = createSignal(args.rows);
     return (
       <main style={{ "max-width": "1000px", height: "560px" }}>
         <section class="page result-page players-page">
           <div class="transfer-workspace">
             <TransferSelection
-              rows={args.rows}
+              rows={rows()}
               disabled={args.preparing || args.status.running}
-
-              onRemove={() => {}}
+              onRemove={(ref) => setRows(rows().filter((row) => row.reference !== ref))}
+              onClear={() => setRows([])}
             />
           </div>
           <section class="transfer-panel transfer-destination">
@@ -207,5 +208,30 @@ export const ExcludedTrackOption: Story = {
     const label = box.closest("label")!.getBoundingClientRect();
     expect(label.width).toBeGreaterThan(30);
     canvasElement.dataset.exportOptionsChecked = "passed";
+  },
+};
+
+export const ClearSelection: Story = {
+  args: {
+    rows: [
+      ...meta.args.rows,
+      { ...meta.args.rows[0]!, reference: "track:fictional-2", title: "Another Track" },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      clear = c.getByRole("button", { name: t("Vider la sélection de transfert") });
+    expect(clear).toBeEnabled();
+    expect(getComputedStyle(clear).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    const restingBorder = getComputedStyle(clear).borderTopColor;
+    expect(restingBorder).not.toBe(getComputedStyle(clear).color);
+    clear.focus();
+    expect(getComputedStyle(clear).borderTopColor).toBe(getComputedStyle(clear).color);
+    expect(getComputedStyle(clear).borderTopColor).not.toBe(restingBorder);
+    expect(getComputedStyle(clear).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    await userEvent.keyboard("{Enter}");
+    expect(clear).toBeDisabled();
+    expect(c.queryByText("Another Track")).toBeNull();
+    canvasElement.dataset.clearTransferChecked = "passed";
   },
 };

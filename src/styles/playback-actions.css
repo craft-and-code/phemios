@@ -202,7 +202,8 @@ button.cover-play.cover-queue-append {
   inset: 8px auto auto 8px;
 }
 
-:is(.playback-queue, .queue-add-panel) .icon-button:enabled:is(:hover, :focus-visible) {
+:is(.playback-queue, .queue-add-panel, .transfer-selection-panel > .page-heading)
+  .icon-button:enabled:is(:hover, :focus-visible) {
   color: var(--accent);
   border-color: var(--accent);
 }

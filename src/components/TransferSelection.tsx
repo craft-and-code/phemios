@@ -16,7 +16,7 @@ export function TransferSelection(props: {
         <h3>{t("Musique à transférer")}</h3>
         <button
           type="button"
-          class="icon-button"
+          class="icon-button quiet"
           aria-label={t("Vider la sélection de transfert")}
           title={t("Vider la sélection de transfert")}
           disabled={props.disabled || props.loading || props.rows.length < 2 || !props.onClear}
