@@ -77,6 +77,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "share_card_download",
             "artist_pdf_download_v1",
             "artist_pdf_images_v2",
+            "physical_collection_bridge_v1",
             "cloudinary_share_upload",
             "transfer_reveal",
             "native_dsd_dop",

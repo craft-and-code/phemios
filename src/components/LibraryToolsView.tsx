@@ -12,6 +12,7 @@ const summaryLabels: Record<string, string> = {
   accounts: "Comptes",
   parental: "Contrôle parental",
   integrity: "Références d’intégrité",
+  physical_photos: "Photos de la collection physique",
   made_at: "Date de la sauvegarde",
   managed_principal_preserved: "Administrateur local Phémios conservé",
   records: "Informations sources",

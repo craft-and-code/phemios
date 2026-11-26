@@ -36,6 +36,51 @@ pub(super) fn request_failure(
     detail: Option<&Value>,
 ) -> String {
     let code = detail.and_then(|v| v["error"]["code"].as_str());
+    if path.starts_with("/api/me/v1/physical-") {
+        let message = match (status, code) {
+            (409, Some("physical_invalid")) => Some(
+                "Cet exemplaire a changé. Fermez puis rechargez sa fiche avant de réessayer ; votre saisie reste affichée.",
+            ),
+            (_, Some("physical_not_found")) => Some(
+                "Cet exemplaire ou sa photo n’est plus disponible. Actualisez votre collection.",
+            ),
+            (_, Some("physical_unavailable")) => {
+                Some("La collection physique n’est pas disponible pour un compte supervisé.")
+            }
+            (_, Some("physical_provider_unavailable")) => Some(
+                "Ce moteur ne propose pas ce fournisseur. La saisie manuelle reste disponible.",
+            ),
+            (_, Some("physical_provider_busy")) => Some(
+                "MusicBrainz est temporairement occupé (HTTP 503), même après une nouvelle tentative automatique. Réessayez dans quelques instants ; votre saisie est conservée.",
+            ),
+            (_, Some("physical_provider_limited")) => Some(
+                "MusicBrainz limite les requêtes (HTTP 429). Patientez avant de réessayer ; votre saisie est conservée.",
+            ),
+            (_, Some("physical_provider_network")) => Some(
+                "Impossible de joindre MusicBrainz. Vérifiez la connexion réseau, ou continuez la saisie manuellement.",
+            ),
+            (_, Some("physical_provider_invalid_response")) => Some(
+                "La réponse de MusicBrainz est invalide. Réessayez plus tard, ou continuez la saisie manuellement.",
+            ),
+            (_, Some("physical_cover_unavailable")) => Some(
+                "Aucune pochette n’est disponible pour cette édition ni pour cet album. Vous pouvez importer une photo.",
+            ),
+            (_, Some("physical_discogs_unlinked")) => Some(
+                "MusicBrainz ne fournit pas de lien unique vers cette édition sur Discogs. Renseignez son ID Discogs dans Identification en ligne et revente.",
+            ),
+            (_, Some("physical_provider_failed")) => Some(
+                "Le fournisseur n’a pas répondu. Vérifiez l’édition puis réessayez, ou continuez la saisie manuellement.",
+            ),
+            (_, Some("physical_invalid")) => Some(
+                "Opération refusée : vérifiez les champs, les photos, les composants et les prêts en cours. Les données enregistrées sont conservées.",
+            ),
+            _ => None,
+        };
+        if let Some(message) = message {
+            return message.into();
+        }
+    }
+
     if method == "POST" && path == "/api/me/v1/search/editor" && code == Some("invalid_query") {
         return match detail.and_then(|value| value["error"]["message"].as_str()) {
             Some("Missing numeric value." | "a field needs something after the colon") => "Une condition ne contient pas de valeur. Complétez les champs avant de lancer la recherche.",

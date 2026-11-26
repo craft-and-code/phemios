@@ -125,6 +125,7 @@ impl Client {
                 ("POST", "/api/admin/v1/analysis/import") => 2 * 16 * 1024 * 1024 + 1024,
                 ("POST", "/api/admin/v1/check") => 64 * 1024,
                 ("PATCH", "/api/me/v1/collection") => 512 * 1024,
+                ("POST", "/api/me/v1/physical-items") => 12 * 1024 * 1024 + 256 * 1024,
                 _ => 16 * 1024,
             };
             if data.len() > limit {

@@ -1347,3 +1347,63 @@ fn indexed_snapshot_keeps_the_summary_and_never_downloads_other_projections() {
     assert_eq!(snapshot["catalogueOnDemand"]["years"], json!([1970, 2024]));
     assert!(crate::cache::validate(&snapshot).is_ok());
 }
+
+#[test]
+fn physical_inventory_bridge_exposes_only_exact_owner_routes() {
+    for path in ["/api/me/v1/physical-items", "/api/me/v1/physical-photo"] {
+        assert!(allowed("GET", path));
+    }
+    for path in [
+        "/api/me/v1/physical-items",
+        "/api/me/v1/physical-identify",
+        "/api/me/v1/physical-price",
+        "/api/me/v1/physical-cover",
+    ] {
+        assert!(allowed("POST", path));
+    }
+    assert!(!allowed("POST", "/api/me/v1/physical-photo"));
+    assert!(!allowed("GET", "/api/me/v1/physical-cover"));
+    assert!(!allowed("GET", "/api/admin/v1/physical-items"));
+    assert!(!allowed("DELETE", "/api/me/v1/physical-items"));
+    assert!(!allowed("POST", "/api/me/v1/physical-items/../accounts"));
+}
+
+#[test]
+fn private_inventory_errors_preserve_conflict_context_without_echoing_private_details() {
+    let body = json!({"error":{"code":"physical_invalid","message":"secret borrower and path"}});
+    let message =
+        errors::request_failure(409, "POST", "/api/me/v1/physical-items", false, Some(&body));
+    assert!(message.contains("a changé"));
+    assert!(!message.contains("secret"));
+    let message =
+        errors::request_failure(400, "POST", "/api/me/v1/physical-items", false, Some(&body));
+    assert!(message.contains("prêts"));
+    assert!(!message.contains("borrower"));
+}
+
+#[test]
+fn physical_identification_reports_busy_network_and_invalid_responses_without_echoing_provider_text()
+ {
+    for (code, expected) in [
+        ("physical_provider_busy", "HTTP 503"),
+        ("physical_cover_unavailable", "Aucune pochette"),
+        ("physical_discogs_unlinked", "ID Discogs"),
+        ("physical_provider_limited", "HTTP 429"),
+        ("physical_provider_network", "connexion réseau"),
+        (
+            "physical_provider_invalid_response",
+            "réponse de MusicBrainz est invalide",
+        ),
+    ] {
+        let detail = json!({"error":{"code":code,"message":"untrusted private URL"}});
+        let message = errors::request_failure(
+            502,
+            "POST",
+            "/api/me/v1/physical-identify",
+            false,
+            Some(&detail),
+        );
+        assert!(message.contains(expected), "{message}");
+        assert!(!message.contains("untrusted"));
+    }
+}

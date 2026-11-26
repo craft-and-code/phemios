@@ -73,6 +73,7 @@ fn identity_key(key: &str) -> bool {
             | "archive_for"
             | "references"
             | "reference"
+            | "digital_reference"
             | "artist_reference"
             | "album_artist"
             | "preferred"
@@ -99,6 +100,14 @@ pub fn map(value: &mut Value, source: Source, incoming: bool) -> Result<(), Stri
     fn walk(value: &mut Value, key: &str, source: Source, incoming: bool) -> Result<(), String> {
         match value {
             Value::Object(fields) => {
+                // Physical observed artist/label text is not a catalogue reference. Only its explicit digital link is structural.
+                if key == "item" && fields.contains_key("condition") && fields.contains_key("wear")
+                {
+                    if let Some(reference) = fields.get_mut("digital_reference") {
+                        walk(reference, "digital_reference", source, incoming)?;
+                    }
+                    return Ok(());
+                }
                 // Aède rule documents retain the original identities of the selected engine.
                 if key == "document"
                     && fields.get("root").and_then(|root| root["kind"].as_str()) == Some("browse")

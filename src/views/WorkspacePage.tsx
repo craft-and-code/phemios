@@ -1,3 +1,4 @@
+import { PhysicalCollectionPage } from "./PhysicalCollectionPage";
 import { GlobalSearchPage } from "./GlobalSearchPage";
 import { HomePage } from "./HomePage";
 import { FavouritesPage } from "./FavouritesPage";
@@ -118,6 +119,9 @@ export function WorkspacePage(props: {
       }
     >
       <Switch>
+        <Match when={props.section === "physical"}>
+          <PhysicalCollectionPage />
+        </Match>
         <Match when={props.section === "search"}>
           <GlobalSearchPage
             query={props.searchQuery ?? ""}

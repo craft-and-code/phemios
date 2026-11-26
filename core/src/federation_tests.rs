@@ -423,3 +423,20 @@ fn album_navigation_artist_retains_its_origin_for_video_only_selections() {
     let mut foreign = json!({"album_artist":qualify("artist:p", Source::Server)});
     assert!(map(&mut foreign, Source::Local, false).is_err());
 }
+
+#[test]
+fn physical_observations_remain_literal_while_the_digital_link_is_qualified() {
+    let original = serde_json::json!({"item":{"artist":"artist:literal","label":"label:literal","condition":{},"wear":{},"digital_reference":"release:abc","details":{"reference":"artist:literal"}}});
+    let mut value = original.clone();
+    map(&mut value, Source::Local, true).unwrap();
+    assert_eq!(
+        value["item"]["digital_reference"],
+        "release:@phemios/local/abc"
+    );
+    assert_eq!(value["item"]["artist"], "artist:literal");
+    assert_eq!(value["item"]["label"], "label:literal");
+    assert_eq!(value["item"]["details"]["reference"], "artist:literal");
+    map(&mut value, Source::Local, false).unwrap();
+    assert_eq!(value, original);
+    assert!(map(&mut serde_json::json!({"item":{"condition":{},"wear":{},"digital_reference":"release:@phemios/server/abc"}}),Source::Local,false).is_err());
+}

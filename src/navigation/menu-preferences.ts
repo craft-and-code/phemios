@@ -131,7 +131,8 @@ function validate(raw: unknown): MenuPreferences {
       value.version !== 6 &&
       value.version !== 7 &&
       value.version !== 8 &&
-      value.version !== 9) ||
+      value.version !== 9 &&
+      value.version !== 10) ||
     !valid(value.order) ||
     !valid(value.hidden)
   )
@@ -147,6 +148,7 @@ function validate(raw: unknown): MenuPreferences {
     value.version !== 7 &&
     value.version !== 8 &&
     value.version !== 9 &&
+    value.version !== 10 &&
     (value.collections !== undefined || [...value.order, ...value.hidden].some(isCollectionMenuId))
   )
     throw new Error(t("Configuration du menu illisible."));
@@ -161,6 +163,7 @@ function validate(raw: unknown): MenuPreferences {
     value.version !== 7 &&
     value.version !== 8 &&
     value.version !== 9 &&
+    value.version !== 10 &&
     tools.join(",") === "doctor,analysis,relations,statistics,players"
   ) {
     saved.splice(saved.indexOf("relations"), 1);
@@ -179,6 +182,7 @@ function validate(raw: unknown): MenuPreferences {
     value.version !== 7 &&
     value.version !== 8 &&
     value.version !== 9 &&
+    value.version !== 10 &&
     saved.filter((id) => id !== "support").join(",") === legacyDefault.join(",")
   ) {
     for (const id of ["achievements", "encyclopedia"] as const) saved.splice(saved.indexOf(id), 1);
@@ -198,6 +202,7 @@ function validate(raw: unknown): MenuPreferences {
     value.version !== 7 &&
     value.version !== 8 &&
     value.version !== 9 &&
+    value.version !== 10 &&
     priorTools.join(",") ===
       "relations,doctor,analysis,statistics,achievements,encyclopedia,players"
   ) {
@@ -220,6 +225,29 @@ function validate(raw: unknown): MenuPreferences {
     saved.splice(saved.indexOf("podcasts") + 1, 0, "streaming");
   if (!saved.includes("cd") && saved.includes("streaming"))
     saved.splice(saved.indexOf("streaming") + 1, 0, "cd");
+  // Migrate the initial placement once; later explicit custom ordering remains editable.
+  if (value.version !== 10 || !saved.includes("physical")) {
+    const previous = saved.indexOf("physical");
+    if (previous >= 0) saved.splice(previous, 1);
+    let last = -1;
+    for (const [index, id] of saved.entries()) {
+      if (
+        [
+          "artists",
+          "albums",
+          "tracks",
+          "countries",
+          "genres",
+          "composers",
+          "compilations",
+          "boxsets",
+          "labels",
+        ].includes(id)
+      )
+        last = index;
+    }
+    if (last >= 0) saved.splice(last + 1, 0, "physical");
+  }
   if (!saved.includes("composers") && saved.includes("genres"))
     saved.splice(saved.indexOf("genres") + 1, 0, "composers");
   if (!saved.includes("boxsets") && saved.includes("compilations"))
@@ -264,7 +292,7 @@ function validate(raw: unknown): MenuPreferences {
       if (retiredMenuItem(id) || id === "achievements") continue;
       if (
         !order.includes(id as MenuItem) ||
-        (id.startsWith("separator:") && value.version !== 9) ||
+        (id.startsWith("separator:") && value.version !== 9 && value.version !== 10) ||
         typeof name !== "string" ||
         !name.trim() ||
         name.trim().length > 80 ||
@@ -277,7 +305,7 @@ function validate(raw: unknown): MenuPreferences {
   const collections = collectionMenuEntries(order, value.collections);
   if (
     value.collectionIds !== undefined &&
-    ((value.version !== 8 && value.version !== 9) ||
+    ((value.version !== 8 && value.version !== 9 && value.version !== 10) ||
       !value.collectionIds ||
       typeof value.collectionIds !== "object" ||
       Array.isArray(value.collectionIds))
@@ -308,8 +336,8 @@ export function readMenuPreferences(storage: Pick<Storage, "getItem">): MenuPref
 /** Check the retained store before publishing a validated device-local menu configuration. */
 export function saveMenuPreferences(storage: Store, value: MenuPreferences): MenuPreferences {
   readMenuPreferences(storage);
-  const next = validate({ version: 9, ...value });
-  const raw = JSON.stringify({ version: 9, ...next });
+  const next = validate({ version: 10, ...value });
+  const raw = JSON.stringify({ version: 10, ...next });
   if (raw.length > 8192) throw new Error(t("Configuration du menu illisible."));
   storage.setItem(key, raw);
   announceSetting(key, raw);

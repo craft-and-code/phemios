@@ -136,7 +136,7 @@ it("migrates legacy name pins once and thereafter follows immutable identity acr
   expect(menuLabel(id, legacy)).toBe("Alias");
   const bound = reconcileCollectionMenus(legacy, [{ id: targetId, name: "Jazz" }]);
   saveMenuPreferences(memory, bound);
-  expect(JSON.parse(memory.getItem()!).version).toBe(9);
+  expect(JSON.parse(memory.getItem()!).version).toBe(10);
   expect(bound.collectionIds?.[id]).toBe(targetId);
   expect(bound.labels?.[id]).toBeUndefined();
   expect(bound.labels?.albums).toBe("Disques");

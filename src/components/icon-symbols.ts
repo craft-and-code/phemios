@@ -41,6 +41,8 @@ import Compass from "lucide-solid/icons/compass";
 import Combine from "lucide-solid/icons/combine";
 import GitCompareArrows from "lucide-solid/icons/git-compare-arrows";
 import Disc3 from "lucide-solid/icons/disc-3";
+import CassetteTape from "lucide-solid/icons/cassette-tape";
+import Archive from "lucide-solid/icons/archive";
 import DiscAlbum from "lucide-solid/icons/disc-album";
 import Download from "lucide-solid/icons/download";
 import Eject from "lucide-solid/icons/eject";
@@ -238,6 +240,8 @@ const symbols = new Map<string, LucideIcon>(
     sort: ArrowDownWideNarrow,
     users: Users,
     cd: DiscAlbum,
+    physical: Archive,
+    cassette: CassetteTape,
     eject: Eject,
     disc: Disc3,
     "edition-compare": GitCompareArrows,

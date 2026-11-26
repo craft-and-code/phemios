@@ -15,6 +15,7 @@ export type Section =
   | "encyclopedia"
   | "achievements"
   | "artists"
+  | "physical"
   | "albums"
   | "tracks"
   | "boxsets"
@@ -88,6 +89,7 @@ export const sections: readonly { id: Section; label: string; symbol: string }[]
   { id: "compilations", label: t("Compilations"), symbol: "layers" },
   { id: "boxsets", label: t("Coffrets"), symbol: "boxsets" },
   { id: "labels", label: t("Labels"), symbol: "label" },
+  { id: "physical", label: t("Collection physique"), symbol: "physical" },
   { id: "moods", label: t("Ambiances"), symbol: "moods" },
   { id: "favourites", label: t("Favoris"), symbol: "heart" },
   { id: "rated", label: t("Notes"), symbol: "star" },

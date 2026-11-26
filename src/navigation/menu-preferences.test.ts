@@ -187,10 +187,9 @@ it("migrates old flat recent-menu preferences and still rejects duplicated legac
     getItem: () =>
       JSON.stringify({ version: 1, order: ["recent", "albums", "artists"], hidden: ["recent"] }),
   });
-  expect(restored.order.filter((id) => menuItem(id).kind === "section").slice(0, 2)).toEqual([
-    "albums",
-    "artists",
-  ]);
+  expect(
+    restored.order.filter((id) => menuItem(id).kind === "section" && id !== "physical").slice(0, 2),
+  ).toEqual(["albums", "artists"]);
   expect(restored.hidden).toEqual([]);
   expect(() =>
     readMenuPreferences({
@@ -211,7 +210,7 @@ it("inserts the new composers menu between existing genres and labels without re
 
 it("retires the old Concerts menu entry, preserves CD audio and updates the old default library order", () => {
   const defaults = defaultMenuOrder();
-  expect(defaults.slice(1, 10)).toEqual([
+  expect(defaults.slice(1, 11)).toEqual([
     "artists",
     "albums",
     "tracks",
@@ -221,6 +220,7 @@ it("retires the old Concerts menu entry, preserves CD audio and updates the old 
     "compilations",
     "boxsets",
     "labels",
+    "physical",
   ]);
   expect(defaults).not.toContain("concerts");
   const oldLibrary = [
@@ -234,7 +234,7 @@ it("retires the old Concerts menu entry, preserves CD audio and updates the old 
     "composers",
     "labels",
   ];
-  const oldOrder = [...defaults];
+  const oldOrder: typeof defaults = defaults.filter((id) => id !== "physical");
   oldOrder.splice(1, 9, ...(oldLibrary as typeof defaults));
   oldOrder.splice(oldOrder.indexOf("cd"), 1, "concerts");
   const next = readMenuPreferences({
@@ -316,7 +316,7 @@ it("preserves old spacer positions and refuses invalid new heading labels withou
     store,
     renameMenuItem(old, "separator:custom", "Mes disques"),
   );
-  expect(JSON.parse(raw).version).toBe(9);
+  expect(JSON.parse(raw).version).toBe(10);
   expect(migrated.order).toEqual(old.order);
   expect(migrated.hidden).toEqual(old.hidden);
   expect(migrated.labels?.artists).toBe("Artistes préférés");
@@ -421,4 +421,30 @@ it("places MTV before other musical sources for new and previously saved menus",
     expect(restored.hidden).toContain("mtv");
     expect(new Set(restored.order).size).toBe(restored.order.length);
   }
+});
+
+it("places physical inventory last in Library while preserving other order and hidden choices", () => {
+  const next = readMenuPreferences({
+    getItem: () =>
+      JSON.stringify({ version: 9, order: ["genres", "albums", "artists"], hidden: ["artists"] }),
+  });
+  expect(
+    next.order.filter((id) => ["genres", "albums", "artists", "physical"].includes(id)),
+  ).toEqual(["genres", "albums", "artists", "physical"]);
+  expect(next.hidden).toEqual(["artists"]);
+  expect(next.order.filter((id) => id === "physical")).toHaveLength(1);
+});
+
+it("migrates an existing physical entry once and preserves subsequent custom choices", () => {
+  const saved = { order: ["artists", "physical", "albums", "labels"], hidden: ["physical"] };
+  const migrated = readMenuPreferences({ getItem: () => JSON.stringify({ version: 9, ...saved }) });
+  expect(migrated.order.filter((id) => saved.order.includes(id))).toEqual([
+    "artists",
+    "albums",
+    "labels",
+    "physical",
+  ]);
+  const custom = readMenuPreferences({ getItem: () => JSON.stringify({ version: 10, ...saved }) });
+  expect(custom.order.filter((id) => saved.order.includes(id))).toEqual(saved.order);
+  expect(custom.hidden).toEqual(["physical"]);
 });
