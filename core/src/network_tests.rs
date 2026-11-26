@@ -1407,3 +1407,23 @@ fn physical_identification_reports_busy_network_and_invalid_responses_without_ec
         assert!(!message.contains("untrusted"));
     }
 }
+
+#[test]
+fn artwork_review_failures_are_actionable_without_echoing_provider_details() {
+    for (code, expected) in [
+        ("artwork_candidate_expired", "expiré"),
+        ("artwork_provider_failed", "sources externes"),
+        ("artwork_exists", "existe déjà"),
+    ] {
+        let detail = json!({"error":{"code":code,"message":"untrusted private URL"}});
+        let result = errors::request_failure(
+            410,
+            "POST",
+            "/api/admin/v1/label-logo",
+            false,
+            Some(&detail),
+        );
+        assert!(result.contains(expected), "{result}");
+        assert!(!result.contains("untrusted"));
+    }
+}

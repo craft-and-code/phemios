@@ -265,6 +265,7 @@ export const ArtworkActions: Story = {
         items: [
           {
             reference: "artist:example",
+            musicbrainz_id: "11111111-2222-4333-8444-555555555555",
             name: "Un artiste au nom suffisamment long pour provoquer un retour à la ligne",
             missing: ["logo", "portrait", "banner", "background"],
           },
@@ -316,7 +317,13 @@ export const ArtworkActions: Story = {
       expect(
         within(actions).getByRole("button", { name: /Importer une image pour/ }),
       ).toBeVisible();
-      expect(action.closest("li")!.querySelector("small")).toBeNull();
+      expect(action.closest("li")!.querySelector(":scope > small")).toBeNull();
+      expect(
+        within(row).getByRole("link", { name: "11111111-2222-4333-8444-555555555555" }),
+      ).toHaveAttribute(
+        "href",
+        "https://musicbrainz.org/artist/11111111-2222-4333-8444-555555555555",
+      );
     }
     await userEvent.click(canvas.getByRole("button", { name: "Tous les visuels" }));
     expect(canvasElement.querySelector(".doctor-artwork-list button")).toBeNull();

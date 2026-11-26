@@ -175,7 +175,7 @@ impl Engine {
             })
             .collect::<Vec<_>>();
         Ok(
-            json!({"interactive_login":value["interactive_login"].as_bool().unwrap_or(false),"enabled":value["enabled"],"running":running,"roots":roots,"keys":{"fanart":value["keys"]["fanart"].as_str().is_some(),"acoustid":value["keys"]["acoustid"].as_str().is_some()}}),
+            json!({"interactive_login":value["interactive_login"].as_bool().unwrap_or(false),"enabled":value["enabled"],"running":running,"roots":roots,"keys":{"fanart":value["keys"]["fanart"].as_str().is_some(),"acoustid":value["keys"]["acoustid"].as_str().is_some(),"discogs":self.discogs_token()?.is_some()}}),
         )
     }
     /// Automatic bootstrap is unavailable once a human account has been admitted.
@@ -591,3 +591,6 @@ impl Drop for Engine {
 #[cfg(test)]
 #[path = "local_tests.rs"]
 mod tests;
+
+#[path = "local_discogs.rs"]
+mod discogs;

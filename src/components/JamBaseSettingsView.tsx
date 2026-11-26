@@ -1,6 +1,6 @@
 import { Show } from "solid-js";
 import { t, locale } from "../i18n";
-import { ActionButton } from "./ActionButton";
+import { ApiKeyField } from "./ApiKeyField";
 import type { ConcertConfig } from "../concerts/config";
 /** Native-free settings presentation; credentials are never populated from retained storage. */
 export function JamBaseSettingsView(props: {
@@ -15,48 +15,21 @@ export function JamBaseSettingsView(props: {
   onSave: (remove: boolean) => void;
 }) {
   const provider = () => props.provider ?? "JamBase";
-  const label = () =>
-    provider() === "Ticketmaster" ? t("Clé API Ticketmaster") : t("Clé API JamBase");
   return (
-    <section class="jambase-settings">
-      <h3>
-        {provider()} ·{" "}
-        {(props.ticketmaster ?? props.status)?.ready ? t("configurée") : t("absente")}
-      </h3>
-      <form
-        method="post"
-        aria-label={label()}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (props.native && !props.busy && props.key.trim()) props.onSave(false);
-        }}
-      >
-        <label>
-          {label()}
-          <input
-            name={provider().toLowerCase() + "-key"}
-            type="password"
-            required
-            autocomplete="off"
-            value={props.key}
-            disabled={props.busy}
-            onInput={(event) => props.onKey(event.currentTarget.value)}
-          />
-        </label>
-        <div class="settings-actions">
-          <ActionButton type="submit" icon="check" busy={props.busy} disabled={!props.native}>
-            {t("Enregistrer")}
-          </ActionButton>
-          <ActionButton
-            type="button"
-            icon="trash"
-            disabled={!props.removable}
-            onClick={() => props.onSave(true)}
-          >
-            {t("Supprimer la clé")}
-          </ActionButton>
-        </div>
-      </form>
+    <section
+      class="jambase-settings"
+      classList={{ "jambase-settings-last": provider() === "Ticketmaster" }}
+    >
+      <ApiKeyField
+        label={provider()}
+        value={props.key}
+        configured={(props.ticketmaster ?? props.status)?.ready === true}
+        disabled={!props.native}
+        busy={props.busy}
+        removable={props.removable}
+        onInput={props.onKey}
+        onSave={props.onSave}
+      />
       <Show when={props.status}>
         {(status) => (
           <p class="jambase-budget" role="status">

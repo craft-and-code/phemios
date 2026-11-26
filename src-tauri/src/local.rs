@@ -270,3 +270,25 @@ pub(crate) async fn local_keys(
     })
     .await
 }
+
+#[tauri::command]
+pub(crate) async fn local_discogs(
+    version: u32,
+    token: String,
+    remove: bool,
+    state: State<'_, Aede>,
+) -> Result<(), String> {
+    bridge(version)?;
+    let engine = state.engine.clone();
+    blocking(move || {
+        engine
+            .lock()
+            .map_err(|_| "Moteur local occupé.")?
+            .set_discogs_token(&token, remove)
+    })
+    .await
+}
+
+#[cfg(test)]
+#[path = "local_tests.rs"]
+mod tests;

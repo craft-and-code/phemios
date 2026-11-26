@@ -4,10 +4,11 @@ export function artistArtworkRequest(
   name: string,
   family: "portrait" | "banner" | "background",
 ): EnrichmentOptions {
-  if (family === "portrait") return { targets: [name], portraits: true, yes: true };
+  if (family === "portrait") return { targets: [name], portraits: true, full: true, yes: true };
   return {
     targets: [name],
     fanart: true,
+    full: true,
     banners: family === "banner",
     no_logo: true,
     no_label_logo: true,

@@ -52,7 +52,7 @@ export function SettingsJamBase(props: { provider?: "Ticketmaster" }) {
         status={budget()}
         ticketmaster={ticketmaster ? configured() : undefined}
         key={key()}
-        busy={busy()}
+        busy={busy() || configuration.loading}
         native={isNative()}
         removable={
           ticketmaster

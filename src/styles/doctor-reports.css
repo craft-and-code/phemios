@@ -187,8 +187,16 @@
 }
 
 .label-logo-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
   flex: 1 1 12rem;
   min-inline-size: 0;
+}
+
+.label-logo-name > small {
+  flex-basis: 100%;
 }
 
 .label-logo-list small {
@@ -294,4 +302,26 @@
   justify-content: flex-end;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.artwork-candidate {
+  flex-basis: 100%;
+  margin: 12px 0 0;
+  min-inline-size: 0;
+}
+.artwork-candidate img {
+  display: block;
+  max-inline-size: min(100%, 240px);
+  max-block-size: 180px;
+  object-fit: contain;
+  object-position: left;
+}
+.artwork-candidate figcaption {
+  margin-block: 8px;
+  overflow-wrap: anywhere;
+}
+.artwork-candidate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

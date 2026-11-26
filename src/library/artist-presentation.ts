@@ -60,3 +60,10 @@ export function artistPresentationImage(
   const [first, second, fallback] = artistPresentationKinds(view);
   return read(first) ?? read(second) ?? read(fallback);
 }
+
+/** Artist thumbnails use the resident background only when the portrait is absent. */
+export function artistThumbnailImage(
+  read: (kind: "portrait" | "background") => string | undefined,
+) {
+  return read("portrait") ?? read("background");
+}

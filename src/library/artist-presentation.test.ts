@@ -120,3 +120,12 @@ it("does not fetch another page after the visible card has been retired", async 
   expect(albums).toBeUndefined();
   expect(offsets).toEqual([0]);
 });
+
+it("uses the background for artist thumbnails only while their portrait is absent", async () => {
+  const { artistThumbnailImage } = await import("./artist-presentation");
+  const images: { portrait?: string; background?: string } = { background: "background-image" };
+  expect(artistThumbnailImage((kind) => images[kind])).toBe("background-image");
+  images.portrait = "portrait-image";
+  expect(artistThumbnailImage((kind) => images[kind])).toBe("portrait-image");
+  expect(artistThumbnailImage(() => undefined)).toBeUndefined();
+});

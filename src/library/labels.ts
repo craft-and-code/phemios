@@ -13,6 +13,7 @@ export interface LabelDetail {
   releases: string[];
   logo?: boolean;
   logoCredit?: { author: string; licence: string; source: string; licenceUrl: string };
+  logoDiscogsSource?: string;
   biography?: { text: string; url: string; lang: string; licence: string; source: string };
 }
 /** Labels retain their exact source-qualified identity and their known album count. */
@@ -70,7 +71,7 @@ export function parseLabelDetail(raw: unknown, reference: string): LabelDetail {
     biography = prose;
   }
   const logoOrigin = row.logo_origin as
-    { provider?: unknown; attribution?: Record<string, unknown> } | undefined;
+    { provider?: unknown; source?: unknown; attribution?: Record<string, unknown> } | undefined;
   const credit = logoOrigin?.provider === "commons" ? logoOrigin.attribution : undefined;
   const logoCredit =
     credit &&
@@ -92,6 +93,11 @@ export function parseLabelDetail(raw: unknown, reference: string): LabelDetail {
     reference,
     name: row.name,
     ...(logoCredit ? { logoCredit } : {}),
+    ...(logoOrigin?.provider === "discogs" &&
+    typeof logoOrigin.source === "string" &&
+    /^https:\/\/www\.discogs\.com\/label\/[1-9]\d*$/.test(logoOrigin.source)
+      ? { logoDiscogsSource: logoOrigin.source }
+      : {}),
     releases: row.releases as string[],
     ...logoPresence(row as Record<string, unknown>),
     ...(biography ? { biography } : {}),

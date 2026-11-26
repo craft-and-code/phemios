@@ -36,7 +36,10 @@ export const SearchAndImport: Story = {
               : undefined
           }
           onPage={() => undefined}
-          onSearch={(row) => setActive(row.reference)}
+          onSearch={(row) => {
+            setImported("");
+            setActive(row.reference);
+          }}
           onImport={(row, file) => setImported(`${row.name} · ${file.name}`)}
         />
         <button
@@ -55,10 +58,28 @@ export const SearchAndImport: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "Rechercher un logo" }));
     expect(canvas.getByRole("button", { name: "Rechercher un logo" })).toBeDisabled();
-    expect(canvas.getByText("Opération en cours…")).toBeVisible();
+    const status = canvas.getByText("Opération en cours…");
+    expect(status).toBeVisible();
+    const search = canvas.getByRole("button", { name: "Rechercher un logo" });
+    const bounds = search.closest(".label-logo-row")!.getBoundingClientRect();
+    const progress = status.getBoundingClientRect();
+    expect(status.closest(".label-logo-row")).toBe(search.closest(".label-logo-row"));
+    expect(progress.left).toBeGreaterThanOrEqual(bounds.left);
+    expect(progress.right).toBeLessThanOrEqual(bounds.right + 1);
+    if (bounds.width >= 700) {
+      const button = search.getBoundingClientRect();
+      expect(
+        Math.abs((progress.top + progress.bottom - button.top - button.bottom) / 2),
+      ).toBeLessThanOrEqual(1);
+    }
     await userEvent.click(canvas.getByRole("button", { name: "End search" }));
     const fallback = canvas.getByRole("link", { name: "Consulter le label sur Discogs" });
     expect(fallback).toHaveAttribute("href", "https://www.discogs.com/label/33088");
+    const name = canvas.getByRole("link", { name: "Example Records" }).getBoundingClientRect(),
+      link = fallback.getBoundingClientRect();
+    if (link.top < name.bottom) expect(link.left - name.right).toBeGreaterThanOrEqual(10);
+    else expect(link.top - name.bottom).toBeGreaterThanOrEqual(4);
+
     expect(fallback.closest("li")).toContainElement(
       canvas.getByRole("link", { name: "Example Records" }),
     );

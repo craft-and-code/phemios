@@ -634,7 +634,7 @@ export interface LocalStatus {
   enabled: boolean;
   running: boolean;
   roots: { path: string; available: boolean; mount: string | null }[];
-  keys: { fanart: boolean; acoustid: boolean };
+  keys: { fanart: boolean; acoustid: boolean; discogs?: boolean };
 }
 export const localStatus = () => nativeCall<LocalStatus>("local_status");
 export async function startLocal() {
@@ -675,6 +675,10 @@ export const saveLocalKeys = (
   removeFanart: boolean,
   removeAcoustid: boolean,
 ) => nativeCall<void>("local_keys", { fanart, acoustid, removeFanart, removeAcoustid });
+
+/** Retain the device-local token without returning a stored credential to the WebView. */
+export const saveDiscogsToken = (token: string, remove = false) =>
+  nativeCall<void>("local_discogs", { token, remove });
 
 /** Automatic missing covers follow the user's chosen policy; credentials stay on their Aède source. */
 export async function missingCoverAede(

@@ -146,7 +146,11 @@ export function LabelPage(
                       <h1>{row().name}</h1>
                       <SourceBadge reference={props.reference} />
                     </div>
-                    <LabelLogoCredit reference={props.reference} available={row().logo} />
+                    <LabelLogoCredit
+                      reference={props.reference}
+                      available={row().logo}
+                      source={row().logoDiscogsSource}
+                    />
                     <Show when={row().logoCredit}>
                       {(credit) => (
                         <p class="muted">

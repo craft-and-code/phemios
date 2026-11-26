@@ -1,3 +1,4 @@
+import { artistThumbnailImage } from "../library/artist-presentation";
 import { groupAlbumEditions } from "../library/group-album-editions";
 import { CATALOGUE_PREFETCH_LIMIT, CATALOGUE_RENDER_SIZE } from "../library/catalogue-window";
 import { CatalogueTail } from "../components/CatalogueTail";
@@ -778,7 +779,9 @@ export function LibraryPage(props: LibraryPageProps) {
                             }
                             artwork={
                               <Show
-                                when={library.image(reference, "portrait")}
+                                when={artistThumbnailImage((type) =>
+                                  library.image(reference, type),
+                                )}
                                 fallback={
                                   <Show
                                     when={selection().cover}

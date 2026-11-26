@@ -1,10 +1,14 @@
 import { createRoot, getOwner, runWithOwner } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
+import type { ApiKeyField } from "../components/ApiKeyField";
 import type { Feedback } from "../components/Feedback";
 import { SettingsServices } from "./SettingsServices";
 
 const fixture = vi.hoisted(() => ({
+  identity: {},
   localStatus: vi.fn(),
+  discogsSave: vi.fn(),
+  field: vi.fn<(props: Parameters<typeof ApiKeyField>[0]) => undefined>(),
   feedback: vi.fn<(props: Parameters<typeof Feedback>[0]) => undefined>(),
 }));
 vi.mock("solid-js/web", async (original) => ({
@@ -24,6 +28,10 @@ vi.mock("solid-js/web", async (original) => ({
 vi.mock("../platform/desktop", () => ({
   localStatus: fixture.localStatus,
   saveLocalKeys: vi.fn(),
+  saveDiscogsToken: fixture.discogsSave,
+}));
+vi.mock("../library/account-preferences", () => ({
+  interfaceProfileIdentity: () => fixture.identity,
 }));
 vi.mock("../library/context", () => ({
   useLibrary: () => ({
@@ -43,6 +51,7 @@ vi.mock("../library/tool-preferences", () => ({
   createToolPreferences: () => ({ value: () => ({ excluded: [] }), error: () => "" }),
 }));
 vi.mock("../components/Feedback", () => ({ Feedback: fixture.feedback }));
+vi.mock("../components/ApiKeyField", () => ({ ApiKeyField: fixture.field }));
 vi.mock("../components/Icon", () => ({ Icon: () => undefined }));
 vi.mock("../components/ActionButton", () => ({ ActionButton: () => undefined }));
 vi.mock("../components/EnrichmentOptionsView", () => ({ EnrichmentOptionsView: () => undefined }));
@@ -67,6 +76,59 @@ it("keeps external-service settings usable and reports a failed native status re
         ).toContain("Native key status unavailable"),
       { timeout: 150 },
     );
+  } finally {
+    dispose();
+  }
+});
+
+it("saves and removes the Discogs token through the native bridge, returning only configured state", async () => {
+  const status = (configured: boolean) => ({
+    enabled: false,
+    running: false,
+    roots: [],
+    keys: { fanart: false, acoustid: false, discogs: configured },
+  });
+  fixture.localStatus.mockResolvedValue(status(false));
+  fixture.discogsSave.mockImplementation(async (_token, remove) => {
+    fixture.localStatus.mockResolvedValue(status(!remove));
+  });
+  const { dispose, owner } = createRoot((dispose) => {
+    SettingsServices();
+    return { dispose, owner: getOwner() };
+  });
+  try {
+    await vi.waitFor(() =>
+      expect(fixture.field.mock.calls.some(([props]) => props.label === "Discogs")).toBe(true),
+    );
+    const field = fixture.field.mock.calls.find(([props]) => props.label === "Discogs")![0];
+    await vi.waitFor(() => expect(runWithOwner(owner, () => field.disabled)).toBe(false));
+    runWithOwner(owner, () => field.onInput("fictional-discogs-token-12345"));
+    runWithOwner(owner, () => field.onSave(false));
+    await vi.waitFor(() =>
+      expect(fixture.discogsSave).toHaveBeenCalledWith("fictional-discogs-token-12345", false),
+    );
+    await vi.waitFor(() => expect(runWithOwner(owner, () => field.configured)).toBe(true));
+    expect(runWithOwner(owner, () => field.value)).toBe("");
+    runWithOwner(owner, () => field.onSave(true));
+    await vi.waitFor(() => expect(fixture.discogsSave).toHaveBeenLastCalledWith("", true));
+    await vi.waitFor(() => expect(runWithOwner(owner, () => field.configured)).toBe(false));
+  } finally {
+    dispose();
+  }
+});
+it("disables Discogs storage on an older native host", async () => {
+  fixture.localStatus.mockResolvedValue({ keys: { fanart: false, acoustid: false } });
+  const { dispose, owner } = createRoot((dispose) => {
+    SettingsServices();
+    return { dispose, owner: getOwner() };
+  });
+  try {
+    await vi.waitFor(() =>
+      expect(fixture.field.mock.calls.some(([props]) => props.label === "Discogs")).toBe(true),
+    );
+    const field = fixture.field.mock.calls.find(([props]) => props.label === "Discogs")![0];
+    expect(runWithOwner(owner, () => field.disabled)).toBe(true);
+    expect(fixture.discogsSave).not.toHaveBeenCalled();
   } finally {
     dispose();
   }

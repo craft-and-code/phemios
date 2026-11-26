@@ -22,7 +22,13 @@ export type ArtworkPage = {
   artist_count: number;
   missing: Record<ArtworkFamily, number>;
   missing_artists: number;
-  items: { reference: string; name: string; missing: ArtworkFamily[]; logo_searchable?: boolean }[];
+  items: {
+    reference: string;
+    name: string;
+    missing: ArtworkFamily[];
+    logo_searchable?: boolean;
+    musicbrainz_id?: string | null;
+  }[];
   logo_import_supported?: boolean;
   offset: number;
   limit: number;
@@ -50,6 +56,7 @@ export function ArtistArtworkReport(props: {
   error: string;
   refresh: JSX.Element;
   artworkAction?: (row: ArtworkPage["items"][number], family: ArtworkFamily) => JSX.Element;
+  artworkPreview?: (row: ArtworkPage["items"][number]) => JSX.Element;
   logoStatus?: string;
   labels: JSX.Element;
   onKind: (kind: ArtworkCategory) => void;
@@ -109,13 +116,44 @@ export function ArtistArtworkReport(props: {
                           const missing = createUniqueId();
                           return (
                             <li>
-                              <a
-                                class="metadata-link"
-                                href={`#/artist/${encodeURIComponent(row.reference)}`}
-                                aria-describedby={props.kind === "all" ? missing : undefined}
-                              >
-                                {row.name}
-                              </a>
+                              <div class="doctor-artwork-name">
+                                <a
+                                  class="metadata-link"
+                                  href={`#/artist/${encodeURIComponent(row.reference)}`}
+                                  aria-describedby={props.kind === "all" ? missing : undefined}
+                                >
+                                  {row.name}
+                                </a>
+                                <Show when={row.musicbrainz_id !== undefined}>
+                                  <small class="doctor-artwork-identity">
+                                    <Show
+                                      when={row.musicbrainz_id}
+                                      fallback={
+                                        <>
+                                          {t("ID MusicBrainz absent")} ·{" "}
+                                          <a href="#/settings/services">
+                                            {t("Vérifier les correspondances")}
+                                          </a>
+                                        </>
+                                      }
+                                    >
+                                      {(id) => (
+                                        <>
+                                          MusicBrainz ·{" "}
+                                          <a
+                                            href={`https://musicbrainz.org/artist/${encodeURIComponent(id())}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                          >
+                                            {id()}
+                                          </a>
+                                        </>
+                                      )}
+                                    </Show>
+                                  </small>
+                                </Show>
+                                {props.artworkPreview?.(row)}
+                              </div>
                               <Show
                                 when={props.kind === "all"}
                                 fallback={

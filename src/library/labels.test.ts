@@ -120,3 +120,21 @@ it("accepts the same 200-row continuation limit as Albums", () => {
   expect(parseLabelPage(page, 50, "server", 3, undefined, 200).items).toHaveLength(9);
   expect(() => parseLabelPage(page, 50, "server", 3)).toThrow();
 });
+
+it("retains linked Discogs attribution only for the exact confirmed label page", () => {
+  const ref = "label:@phemios/server/example";
+  const body = {
+    reference: ref,
+    name: "Example",
+    releases: [],
+    logo: true,
+    logo_origin: { provider: "discogs", source: "https://www.discogs.com/label/42" },
+  };
+  expect(parseLabelDetail(body, ref).logoDiscogsSource).toBe("https://www.discogs.com/label/42");
+  expect(
+    parseLabelDetail(
+      { ...body, logo_origin: { provider: "discogs", source: "javascript:alert(1)" } },
+      ref,
+    ).logoDiscogsSource,
+  ).toBeUndefined();
+});

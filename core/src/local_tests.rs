@@ -394,3 +394,38 @@ fn named_local_login_mode_never_silently_restores_the_technical_administrator() 
         .is_ok()
     );
 }
+
+#[test]
+fn discogs_token_is_protected_retained_and_excluded_from_public_and_general_fetch_data() {
+    let data = Sandbox::new("discogs-token");
+    let mut engine = Engine::new(data.0.clone(), PathBuf::from("missing-engine"));
+    engine
+        .keys("fanart-key", "acoustid-key", false, false)
+        .unwrap();
+    let token = "fictional-discogs-token-12345";
+    assert!(engine.discogs_token().unwrap().is_none());
+    engine.set_discogs_token(token, false).unwrap();
+    engine.set_discogs_token("", false).unwrap();
+    assert_eq!(engine.discogs_token().unwrap().as_deref(), Some(token));
+    let status = engine.status().unwrap();
+    assert_eq!(status["keys"]["discogs"], true);
+    assert!(!status.to_string().contains(token));
+    assert!(!engine.fetch_keys().unwrap().to_string().contains(token));
+    let mut restored = Engine::new(data.0.clone(), PathBuf::from("missing-engine"));
+    assert_eq!(restored.discogs_token().unwrap().as_deref(), Some(token));
+    for invalid in [
+        "short",
+        "secret\nwith-linebreak",
+        "token with spaces",
+        &"a".repeat(129),
+    ] {
+        assert!(restored.set_discogs_token(invalid, false).is_err());
+        assert_eq!(restored.discogs_token().unwrap().as_deref(), Some(token));
+    }
+    restored.set_discogs_token("", true).unwrap();
+    assert_eq!(restored.status().unwrap()["keys"]["discogs"], false);
+    assert_eq!(restored.fetch_keys().unwrap()["fanart"], "fanart-key");
+    fs::write(restored.file(), b"broken").unwrap();
+    assert!(restored.set_discogs_token(token, false).is_err());
+    assert_eq!(fs::read(restored.file()).unwrap(), b"broken");
+}

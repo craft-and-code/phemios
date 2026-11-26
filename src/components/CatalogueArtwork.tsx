@@ -1,3 +1,4 @@
+import { artistThumbnailImage } from "../library/artist-presentation";
 import { Show, createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import { useLibrary } from "../library/context";
 import { PersonalArtwork } from "./PersonalArtwork";
@@ -18,11 +19,21 @@ export function CatalogueArtwork(props: {
   const library = useLibrary();
   const [visible, setVisible] = createSignal(false);
   const kind = () => (props.reference.startsWith("artist:") ? "portrait" : "cover");
-  const image = () => library.image(props.reference, kind());
+  const image = () =>
+    kind() === "portrait"
+      ? artistThumbnailImage((type) => library.image(props.reference, type))
+      : library.image(props.reference, kind());
   createEffect(() => {
     const ref = props.reference;
     if (!visible() || !library.sessionFor(ref)) return;
-    onCleanup(untrack(() => library.prioritizeVisibleArtwork(ref, [kind()])));
+    onCleanup(
+      untrack(() =>
+        library.prioritizeVisibleArtwork(
+          ref,
+          kind() === "portrait" ? ["portrait", "background"] : [kind()],
+        ),
+      ),
+    );
   });
   createEffect(() => {
     const fallback = props.fallbackRelease;

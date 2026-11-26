@@ -52,3 +52,34 @@ fn unsupported_servers_and_webview_key_injection_fail_before_transmission() {
         );
     }
 }
+
+#[test]
+fn discogs_credentials_are_attached_only_to_supported_explicit_label_images() {
+    let token = "fictional-discogs-personal-token";
+    let status = json!({"capabilities":["label_logo_discogs_token_v1"]});
+    let original =
+        json!({"reference":"label:example", "discogs_fallback":true, "discogs_image":true});
+    let mut body = original.clone();
+    assert!(attach_discogs_token(&mut body, Some(token), &json!({})).is_err());
+    assert_eq!(body, original);
+    attach_discogs_token(&mut body, Some(token), &status).unwrap();
+    assert_eq!(body["discogs_token"], token);
+    for mut other in [
+        json!({"reference":"artist:example"}),
+        json!({"reference":"label:example","bytes":[1]}),
+    ] {
+        let before = other.clone();
+        attach_discogs_token(&mut other, Some(token), &status).unwrap();
+        assert_eq!(other, before);
+    }
+    for forged in [
+        json!({"discogs_token":token}),
+        json!({"service_keys":{},"discogs_token":token}),
+    ] {
+        assert!(attach_service_keys(&mut forged.clone(), &json!({}), &status).is_err());
+        assert!(attach_discogs_token(&mut forged.clone(), None, &status).is_err());
+    }
+    let mut without_token = original.clone();
+    attach_discogs_token(&mut without_token, None, &json!({})).unwrap();
+    assert_eq!(without_token, original);
+}

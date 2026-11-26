@@ -7,7 +7,8 @@ import {
 import { logoResultMessage, type LogoOrigin } from "../library/artwork-logo-result";
 import { RefreshButton } from "../components/RefreshButton";
 import { t } from "../i18n";
-import { discogsLabelLogo, rememberDiscogsLabelLogo } from "../library/discogs-label-logo";
+import { createArtworkReview } from "../library/artwork-review";
+import { ArtworkCandidatePreview } from "../components/ArtworkCandidatePreview";
 import { errorMessage } from "../library/aede-availability";
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
@@ -65,6 +66,7 @@ export function MissingLabelLogos() {
     );
     return capabilities?.includes("missing_label_logos_v1")
       ? {
+          review: capabilities.includes("artwork_review_v1"),
           discogs: capabilities.includes("label_logo_discogs_page_v1"),
           discogsImage: capabilities.includes("label_logo_discogs_image_v1"),
         }
@@ -74,13 +76,11 @@ export function MissingLabelLogos() {
   const [active, setActive] = createSignal<string>();
   const [error, setError] = createSignal("");
   const [message, setMessage] = createSignal("");
-  const [discogs, setDiscogs] = createSignal<{ reference: string; url: string }>();
   let alive = true;
   onCleanup(() => (alive = false));
   createEffect(() => {
     scope();
     setOffset(0);
-    setDiscogs(undefined);
     setActive(undefined);
     setError("");
     setMessage("");
@@ -116,7 +116,16 @@ export function MissingLabelLogos() {
       !!held && held.owner.account.role === "admin" && results.current()?.import_supported === true
     );
   };
-  async function update(label: MissingLabel, file?: File) {
+  const review = createArtworkReview(
+    scope,
+    (held, body) =>
+      requestAede("/api/admin/v1/label-logo", {}, "POST", body, held.source, held.owner),
+    async (held) => {
+      await results.refetchAfterWrite();
+      if (alive && scope() === held) void library.sync(held.source);
+    },
+  );
+  async function update(label: MissingLabel, file: File) {
     const held = scope(),
       page = results.current();
     if (
@@ -124,66 +133,32 @@ export function MissingLabelLogos() {
       !page ||
       !writable() ||
       active() ||
-      referenceSource(label.reference) !== held.source ||
-      !page.items.some((row) => row.reference === label.reference) ||
-      (!file && !label.searchable)
+      review.active() ||
+      review.candidate() ||
+      !page.items.some((row) => row.reference === label.reference)
     )
       return;
-    if (file && (!file.size || file.size > page.max_import_bytes)) {
+    if (!file.size || file.size > page.max_import_bytes) {
       setError(t("Choisissez une image PNG ou JPEG de 1 Mio maximum."));
       return;
     }
     const current = () => alive && scope() === held;
     setActive(label.reference);
-    if (discogs()?.reference === label.reference) setDiscogs(undefined);
     setError("");
     setMessage("");
     try {
-      const bytes = file ? Array.from(new Uint8Array(await file.arrayBuffer())) : undefined;
+      const bytes = Array.from(new Uint8Array(await file.arrayBuffer()));
       if (!current()) return;
-      const capabilities = support.current();
-      const result = await requestAede<
-        LogoOrigin | { discogs_url: string; preview?: unknown; discogs_status?: string } | null
-      >(
+      const result = await requestAede<LogoOrigin>(
         "/api/admin/v1/label-logo",
         {},
         "POST",
-        {
-          reference: label.reference,
-          ...(bytes
-            ? { bytes }
-            : capabilities && capabilities.discogs
-              ? {
-                  discogs_fallback: true,
-                  ...(capabilities.discogsImage && { discogs_image: true }),
-                }
-              : {}),
-        },
+        { reference: label.reference, bytes },
         held.source,
         held.owner,
       );
       if (!current()) return;
-      if (result && "discogs_url" in result) {
-        if (
-          typeof result.discogs_url !== "string" ||
-          !/^https:\/\/www\.discogs\.com\/label\/[1-9]\d*$/.test(result.discogs_url)
-        )
-          throw Error(t("Réponse d’Aède invalide pour ce logo."));
-        setDiscogs({ reference: label.reference, url: result.discogs_url });
-        if (result.preview !== undefined) {
-          rememberDiscogsLabelLogo(label.reference, held.owner, result.discogs_url, result.preview);
-          setMessage(t("Logo Discogs affiché temporairement pour {0}.", label.name));
-        } else if (result.discogs_status === "token_required") {
-          setMessage(t("Configurez le jeton Discogs dans Aède pour afficher le logo."));
-        } else if (result.discogs_status === "unavailable") {
-          setMessage(t("Discogs n’a pas pu fournir le logo. Vérifiez le jeton ou réessayez."));
-        } else {
-          setMessage(logoResultMessage(null, label.name));
-        }
-        return;
-      }
       setMessage(logoResultMessage(result, label.name));
-      if (result === null) return;
       await results.refetchAfterWrite();
       if (current()) void library.sync(held.source);
     } catch (failure) {
@@ -213,16 +188,35 @@ export function MissingLabelLogos() {
         }
         unavailable={support.current() === false}
         writable={writable()}
-        active={active()}
-        error={error() || results.error() || support.error()}
-        message={message()}
-        discogs={discogs()}
-        preview={(label) => {
-          const held = scope();
-          return held ? discogsLabelLogo(label.reference, held.owner) : undefined;
-        }}
+        active={active() || review.active() || (review.candidate() ? "review" : undefined)}
+        searchSupported={support.current() ? !!(support.current() || undefined)?.review : false}
+        error={error() || review.error() || results.error() || support.error()}
+        message={message() || review.message()}
+        discogs={review.discogs()}
+        candidate={(row) => (
+          <Show when={review.candidate()?.reference === row.reference && review.candidate()}>
+            {(candidate) => (
+              <ArtworkCandidatePreview
+                candidate={candidate()}
+                busy={!!active() || !!review.active()}
+                onReview={(accept) => void review.review(accept)}
+              />
+            )}
+          </Show>
+        )}
         onPage={setOffset}
-        onSearch={(label) => void update(label)}
+        onSearch={(label) => {
+          if (
+            writable() &&
+            support.current() &&
+            (support.current() || undefined)?.review &&
+            !active()
+          ) {
+            setError("");
+            setMessage("");
+            void review.search(label, "logo");
+          }
+        }}
         onImport={(label, file) => void update(label, file)}
       />
     </Show>

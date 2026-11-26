@@ -1,3 +1,4 @@
+import { DiscogsTokenField } from "../components/DiscogsTokenField";
 import { EnrichmentOptionsView } from "../components/EnrichmentOptionsView";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { TaskRecoveryButton, type TaskRecovery } from "../components/TaskRecoveryButton";
@@ -12,7 +13,7 @@ import { Feedback } from "../components/Feedback";
 import { createToolPreferences } from "../library/tool-preferences";
 import { t } from "../i18n";
 import { createMemo, createSignal, onCleanup, For, Show } from "solid-js";
-import { localStatus, saveLocalKeys } from "../platform/desktop";
+import { localStatus, saveLocalKeys, saveDiscogsToken } from "../platform/desktop";
 import { useLibrary } from "../library/context";
 import { sourceLabel } from "../library/sources";
 import {
@@ -24,6 +25,7 @@ import {
 } from "../library/enrichment";
 import { ActionButton } from "../components/ActionButton";
 import { Icon } from "../components/Icon";
+import { ApiKeyField } from "../components/ApiKeyField";
 /** One private native key store serves explicit jobs on either library; no automatic enrichment. */
 export function SettingsServices() {
   const prefs = createToolPreferences();
@@ -41,6 +43,7 @@ export function SettingsServices() {
   const library = useLibrary(),
     [fanart, setFanart] = createSignal(""),
     [acoustid, setAcoustid] = createSignal(""),
+    [discogsKey, setDiscogsKey] = createSignal(""),
     [message, setMessage] = createSignal(""),
     [busy, setBusy] = createSignal(false),
     [failure, setFailure] = createSignal(false),
@@ -55,10 +58,6 @@ export function SettingsServices() {
   const device = {};
   const statusRead = createDiagnosticRead(() => (library.demo ? false : device), localStatus);
   const status = statusRead.current;
-  const keyLabel = (key: "fanart" | "acoustid") => {
-    const configured = status()?.keys[key];
-    return configured === true ? t("configurée") : configured === false ? t("absente") : "—";
-  };
   const targets = createMemo(() =>
     (["local", "server"] as const).filter((source) => {
       const session = source === "local" ? library.localSession() : library.serverSession();
@@ -105,13 +104,14 @@ export function SettingsServices() {
       },
     });
   }
-  async function save(remove?: "fanart" | "acoustid") {
+  async function save(key: "fanart" | "acoustid" | "discogs", remove = false) {
     if (busy()) return;
     const held = interfaceProfileIdentity(),
       current = () => alive && interfaceProfileIdentity() === held,
       fanartKey = fanart(),
       acoustidKey = acoustid(),
-      activateFanart = !remove && !!fanartKey.trim();
+      discogsToken = discogsKey(),
+      activateFanart = key === "fanart" && !remove && !!fanartKey.trim();
     setBusy(true);
     setMessage("");
     setFailure(false);
@@ -119,23 +119,32 @@ export function SettingsServices() {
       await completeServiceKeySave({
         current,
         save: () =>
-          saveLocalKeys(
-            remove ? "" : fanartKey,
-            remove ? "" : acoustidKey,
-            remove === "fanart",
-            remove === "acoustid",
-          ),
+          key === "discogs"
+            ? saveDiscogsToken(remove ? "" : discogsToken, remove)
+            : saveLocalKeys(
+                key === "fanart" && !remove ? fanartKey : "",
+                key === "acoustid" && !remove ? acoustidKey : "",
+                key === "fanart" && remove,
+                key === "acoustid" && remove,
+              ),
         refresh: async () => {
           await statusRead.refetchAfterWrite();
           if (statusRead.error()) throw new Error(statusRead.error());
         },
         commit: () => {
-          if ((!remove || remove === "fanart") && fanart() === fanartKey) setFanart("");
-          if ((!remove || remove === "acoustid") && acoustid() === acoustidKey) setAcoustid("");
+          if (key === "fanart" && fanart() === fanartKey) setFanart("");
+          if (key === "acoustid" && acoustid() === acoustidKey) setAcoustid("");
+          if (key === "discogs" && discogsKey() === discogsToken) setDiscogsKey("");
           if (activateFanart) setFanartPass(true);
-          if (remove === "fanart") setFanartPass(false);
+          if (key === "fanart" && remove) setFanartPass(false);
           setMessage(
-            t("Clés communes enregistrées. Elles s’appliquent aux prochains enrichissements."),
+            key === "discogs"
+              ? t(
+                  remove
+                    ? "Jeton Discogs supprimé."
+                    : "Jeton Discogs enregistré. Vous pouvez relancer la recherche de logos.",
+                )
+              : t("Clés communes enregistrées. Elles s’appliquent aux prochains enrichissements."),
           );
         },
       });
@@ -156,69 +165,36 @@ export function SettingsServices() {
           "Une seule configuration pour vos bibliothèques. Les clés restent dans les données privées de Phémios et sont transmises uniquement lorsque vous lancez un enrichissement. La configuration propre du serveur est conservée.",
         )}
       </p>
-      <form
-        method="post"
-        aria-label={t("Enregistrer les clés communes")}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <div class="service-key">
-          <div class="service-key-header">
-            <label for="fanart-key">
-              {t("Fanart.tv ·")} {keyLabel("fanart")}
-            </label>
-            <button
-              type="button"
-              class="icon-button quiet"
-              aria-label={t("Supprimer la clé Fanart.tv")}
-              title={t("Supprimer la clé Fanart.tv")}
-              disabled={busy() || library.demo || !status()?.keys.fanart}
-              onClick={() => void save("fanart")}
-            >
-              <Icon name="trash" />
-            </button>
-          </div>
-          <input
-            id="fanart-key"
-            name="fanart-key"
-            type="password"
-            autocomplete="off"
-            value={fanart()}
-            onInput={(event) => setFanart(event.currentTarget.value)}
-          />
-        </div>
-        <div class="service-key">
-          <div class="service-key-header">
-            <label for="acoustid-key">
-              {t("AcoustID ·")} {keyLabel("acoustid")}
-            </label>
-            <button
-              type="button"
-              class="icon-button quiet"
-              aria-label={t("Supprimer la clé AcoustID")}
-              title={t("Supprimer la clé AcoustID")}
-              disabled={busy() || library.demo || !status()?.keys.acoustid}
-              onClick={() => void save("acoustid")}
-            >
-              <Icon name="trash" />
-            </button>
-          </div>
-          <input
-            id="acoustid-key"
-            name="acoustid-key"
-            type="password"
-            autocomplete="off"
-            value={acoustid()}
-            onInput={(event) => setAcoustid(event.currentTarget.value)}
-          />
-        </div>
-        <button type="submit" disabled={busy() || library.demo}>
-          {t("Enregistrer les clés communes")}
-        </button>
-        <small>{t("Un champ vide conserve la clé existante.")}</small>
-      </form>
+      <ApiKeyField
+        label="Fanart.tv"
+        value={fanart()}
+        configured={status()?.keys.fanart === true}
+        disabled={library.demo || !status()}
+        busy={busy()}
+        removable={status()?.keys.fanart === true}
+        onInput={setFanart}
+        onSave={(remove) => void save("fanart", remove)}
+      />
+      <ApiKeyField
+        label="AcoustID"
+        value={acoustid()}
+        configured={status()?.keys.acoustid === true}
+        disabled={library.demo || !status()}
+        busy={busy()}
+        removable={status()?.keys.acoustid === true}
+        onInput={setAcoustid}
+        onSave={(remove) => void save("acoustid", remove)}
+      />
+      <DiscogsTokenField
+        value={discogsKey()}
+        configured={status()?.keys.discogs === true}
+        supported={status() ? typeof status()?.keys.discogs === "boolean" : undefined}
+        disabled={library.demo || !status()}
+        busy={busy()}
+        removable={status()?.keys.discogs === true}
+        onInput={setDiscogsKey}
+        onSave={(remove) => void save("discogs", remove)}
+      />
       <Feedback error persistent message={statusRead.error()} />
       <p class="muted">
         {t(
@@ -227,7 +203,7 @@ export function SettingsServices() {
       </p>
       <p class="muted">
         {t(
-          "Discogs fournit les biographies des labels sans article Wikipédia, à partir de leur lien MusicBrainz. Le repli pour les logos nécessite le jeton AEDE_DISCOGS_TOKEN dans l’environnement d’Aède.",
+          "Discogs fournit les biographies des labels sans article Wikipédia, à partir de leur lien MusicBrainz. Le jeton ci-dessus permet de récupérer leurs logos.",
         )}
       </p>
       <p class="muted">

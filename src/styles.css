@@ -1700,9 +1700,18 @@ body {
 }
 
 .jambase-settings {
-  border-block: 1px solid var(--border);
+  border-block-start: 1px solid var(--border);
   padding-block: 16px;
-  margin-block: 20px;
+  margin-block: 0;
+}
+.jambase-settings-last {
+  border-block-end: 1px solid var(--border);
+}
+.jambase-settings > .api-key-field {
+  margin-block-start: 0;
+}
+.jambase-settings > p:last-child {
+  margin-block-end: 0;
 }
 
 /* Chrome is interactive, while input and editorial/library content remain selectable. */
@@ -3032,11 +3041,43 @@ main:has(> .tracks-page) {
   transform: translateX(-50%);
 }
 
+.api-key-field {
+  display: grid;
+  gap: 8px;
+  margin-block: 16px;
+  min-width: 0;
+}
+.api-key-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.api-key-controls > input {
+  flex: 1 1 200px;
+  min-width: 0;
+  width: 100%;
+}
+.api-key-field > .service-configured {
+  color: var(--accent);
+}
+
 .account-recovery {
   display: grid;
   gap: 16px;
   max-width: 420px;
   margin: 20px auto;
+}
+
+.doctor-artwork-name {
+  margin-inline-end: auto;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.doctor-artwork-identity {
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .parental-selected-content {

@@ -5,6 +5,8 @@ it.each(["portrait", "banner", "background"] as const)(
   (family) => {
     const request = artistArtworkRequest("Example", family);
     expect(request.targets).toEqual(["Example"]);
+    expect(request.full).toBe(true);
+    expect(request).not.toHaveProperty("again");
     if (family === "portrait") {
       expect(request.portraits).toBe(true);
       expect(request.fanart).not.toBe(true);

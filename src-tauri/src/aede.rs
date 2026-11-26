@@ -362,14 +362,18 @@ async fn aede_request_inner(
                     )
                 };
                 let logo_update = path == "/api/admin/v1/label-logo";
-                let logo_search =
-                    logo_update && body.as_ref().is_some_and(|body| body["bytes"].is_null());
+                let logo_search = logo_update
+                    && body
+                        .as_ref()
+                        .is_some_and(|body| body["bytes"].is_null() && body["candidate"].is_null());
                 if method == "POST" && (path == "/api/admin/v1/fetch" || logo_update) {
                     if client.account()["account"]["role"] != "admin" {
                         return Err("Un administrateur Aède est nécessaire.".into());
                     }
                     let mut keys = if logo_update
-                        && (!logo_search || origin != phemios_core::federation::Source::Local)
+                        && (!logo_search
+                            || (origin != phemios_core::federation::Source::Local
+                                && !body.as_ref().is_some_and(|body| body["preview"] == true)))
                     {
                         serde_json::json!({})
                     } else {
@@ -381,7 +385,25 @@ async fn aede_request_inner(
                     if logo_search && let Some(keys) = keys.as_object_mut() {
                         keys.remove("acoustid");
                     }
-                    let status = if keys.as_object().is_some_and(|rows| !rows.is_empty()) {
+                    let discogs_search = logo_search
+                        && body.as_ref().is_some_and(|body| {
+                            body["discogs_fallback"] == true
+                                && body["discogs_image"] == true
+                                && body["reference"]
+                                    .as_str()
+                                    .is_some_and(|value| value.starts_with("label:"))
+                        });
+                    let discogs_token = if discogs_search {
+                        engine
+                            .lock()
+                            .map_err(|_| "Moteur local occupé.")?
+                            .discogs_token()?
+                    } else {
+                        None
+                    };
+                    let status = if discogs_token.is_some()
+                        || keys.as_object().is_some_and(|rows| !rows.is_empty())
+                    {
                         client.request_admitted("GET", "/api/v1/status", &[], None, current)?
                     } else {
                         serde_json::json!({})
@@ -391,6 +413,13 @@ async fn aede_request_inner(
                         &keys,
                         &status,
                     )?;
+                    if logo_update {
+                        phemios_core::enrichment::attach_discogs_token(
+                            body.as_mut().ok_or("Demande de logo invalide.")?,
+                            discogs_token.as_deref(),
+                            &status,
+                        )?;
+                    }
                 }
                 let query: Vec<_> = query
                     .iter()

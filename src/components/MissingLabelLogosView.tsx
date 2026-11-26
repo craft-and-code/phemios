@@ -26,6 +26,8 @@ export function MissingLabelLogosView(props: {
   unavailable?: boolean;
   writable: boolean;
   active?: string | undefined;
+  searchSupported?: boolean;
+  candidate?: (row: MissingLabel) => JSX.Element;
   error: string;
   message: string;
   discogs?: { reference: string; url: string } | undefined;
@@ -48,6 +50,13 @@ export function MissingLabelLogosView(props: {
       </Show>
       <Show when={props.loading && !props.page}>
         <p role="status">{t("Recherche des labels sans logo…")}</p>
+      </Show>
+      <Show when={props.writable && props.searchSupported === false}>
+        <p class="notice">
+          {t(
+            "Mettez à jour puis redémarrez Aède pour prévisualiser les visuels avant de les enregistrer.",
+          )}
+        </p>
       </Show>
       <Feedback error persistent message={props.error} />
       <p role="status" hidden={!props.message}>
@@ -77,6 +86,7 @@ export function MissingLabelLogosView(props: {
                             >
                               {label.name}
                             </a>
+                            {props.candidate?.(label)}
                             <Show when={props.preview?.(label)}>
                               {(logo) => (
                                 <div class="discogs-logo-preview">
@@ -111,10 +121,13 @@ export function MissingLabelLogosView(props: {
                           </div>
                           <Show when={props.writable}>
                             <div class="label-logo-actions">
+                              <Show when={props.active === label.reference}>
+                                <small role="status">{t("Opération en cours…")}</small>
+                              </Show>
                               <Show when={label.searchable}>
                                 <ActionButton
                                   icon="search"
-                                  disabled={!!props.active}
+                                  disabled={!!props.active || props.searchSupported === false}
                                   onClick={() => props.onSearch(label)}
                                 >
                                   {t("Rechercher un logo")}
@@ -128,11 +141,6 @@ export function MissingLabelLogosView(props: {
                             </div>
                           </Show>
                         </div>
-                        <Show when={props.writable}>
-                          <Show when={props.active === label.reference}>
-                            <small role="status">{t("Opération en cours…")}</small>
-                          </Show>
-                        </Show>
                       </li>
                     );
                   }}
