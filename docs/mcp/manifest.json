@@ -1,0 +1,35 @@
+[
+  {
+    "slug": "index",
+    "title": {
+      "fr": "Piloter Phémios avec MCP",
+      "en": "Control Phémios with MCP"
+    },
+    "description": {
+      "fr": "Relier votre assistant à l’App, à son lecteur et au compte connecté.",
+      "en": "Connect your assistant to the App, its player and the signed-in account."
+    }
+  },
+  {
+    "slug": "configuration",
+    "title": {
+      "fr": "Installer et connecter le MCP",
+      "en": "Install and connect MCP"
+    },
+    "description": {
+      "fr": "Configurer le compagnon Aède et le relais privé de Phémios.",
+      "en": "Configure the Aède companion and Phémios private relay."
+    }
+  },
+  {
+    "slug": "commands",
+    "title": {
+      "fr": "Commandes et exemples",
+      "en": "Commands and examples"
+    },
+    "description": {
+      "fr": "Navigation, médias, file de lecture, favoris et téléviseurs.",
+      "en": "Navigation, media, queue, favourites and television outputs."
+    }
+  }
+]

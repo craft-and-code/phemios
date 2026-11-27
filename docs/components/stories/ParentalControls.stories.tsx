@@ -247,6 +247,15 @@ export const AlbumAndMenus: Story = {
     expect(value.days[0].limit_seconds).toBe(1800);
     expect(value.days[1].limit_seconds).toBe(3600);
     expect(canvas.getByRole("button", { name: "Rendre visible Album 1" })).toBeEnabled();
+    const action = canvas.getByRole("button", { name: "Rendre visible Album 1" });
+    const row = action.closest(".library-picker-row")!;
+    expect(action.scrollWidth).toBeLessThanOrEqual(action.clientWidth);
+    expect(action.getBoundingClientRect().right).toBeLessThanOrEqual(
+      row.getBoundingClientRect().right,
+    );
+    expect(action.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      row.querySelector(".queue-add-description")!.getBoundingClientRect().right,
+    );
     canvasElement.dataset.albumAndMenusChecked = "passed";
   },
 };

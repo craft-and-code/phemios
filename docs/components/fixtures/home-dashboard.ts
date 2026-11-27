@@ -89,13 +89,13 @@ export const homeData: HomeDashboardData = {
   weeklyListening: {
     status: "ready",
     value: [
-      { label: "Mer.", amount: 25, valueLabel: "25 min" },
-      { label: "Jeu.", amount: 75, valueLabel: "1 h 15" },
+      { label: "Mer.", amount: 25 * 60_000, valueLabel: "25 min" },
+      { label: "Jeu.", amount: 75 * 60_000, valueLabel: "1 h 15" },
       { label: "Ven.", amount: 0, valueLabel: "0 min" },
       { label: "Sam.", valueLabel: "Inconnue" },
-      { label: "Dim.", amount: 110, valueLabel: "1 h 50" },
-      { label: "Lun.", amount: 40, valueLabel: "40 min" },
-      { label: "Mar.", amount: 90, valueLabel: "1 h 30" },
+      { label: "Dim.", amount: 110 * 60_000, valueLabel: "1 h 50" },
+      { label: "Lun.", amount: 40 * 60_000, valueLabel: "40 min" },
+      { label: "Mar.", amount: 90 * 60_000, valueLabel: "1 h 30" },
     ],
   },
   radios: {

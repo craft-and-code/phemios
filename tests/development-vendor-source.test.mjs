@@ -53,9 +53,9 @@ test("local development admits owned crates but refuses changed or escaped vendo
     ]);
     await writeFile(
       join(root, "Cargo.toml"),
-      '[workspace.dependencies]\naede-audio = { path = "../aede/crates/aede-audio" }\naede-autoeq = { path = "../aede/crates/aede-autoeq" }\naede-devices = { path = "../aede/crates/aede-devices" }\n',
+      '[workspace.dependencies]\naede-audio = { path = "../aede/crates/aede-audio" }\naede-autoeq = { path = "../aede/crates/aede-autoeq" }\naede-devices = { path = "../aede/crates/aede-devices" }\naede-mcp = { path = "../aede/crates/aede-mcp", default-features = false }\n',
     );
-    for (const name of ["aede-devices", "aede-core", "aede-moods", "aede-accounts"]) {
+    for (const name of ["aede-devices", "aede-core", "aede-moods", "aede-accounts", "aede-mcp"]) {
       const directory = join(source, "crates", name);
       await mkdir(directory, { recursive: true });
       await writeFile(join(directory, "Cargo.toml"), "owned first-party source");
@@ -71,6 +71,7 @@ test("local development admits owned crates but refuses changed or escaped vendo
       "aede-accounts",
       "aede-core",
       "aede-devices",
+      "aede-mcp",
       "aede-moods",
       "sdk",
       "vendor",

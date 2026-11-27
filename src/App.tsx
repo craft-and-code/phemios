@@ -1,4 +1,4 @@
-import { SidebarAccountMenu } from "./components/SidebarAccountMenu";
+import { installNavigationApplicationControls } from "./navigation/application-controls";
 import { MtvPage } from "./views/MtvPage";
 import { ReceiverActions } from "./components/ReceiverDialog";
 import { AccountRecovery } from "./components/AccountRecovery";
@@ -13,9 +13,9 @@ import { MusicEntityPage } from "./views/MusicEntityPage";
 import { listenDiagnosticFaults, listenForMediaKeys, publishMediaKeys } from "./platform/desktop";
 import { catalogAlbumsForView } from "./library/filtering";
 import { webEnabled, webUnavailable } from "./web/runtime";
-import { WebStatus } from "./web/WebStatus";
 import { TelevisionHost } from "./presentation/TelevisionHost";
 import { ViewSessionProvider, useViewSession } from "./navigation/ViewSession";
+import { createLoginViews } from "./navigation/view-session";
 import { createCollectionMenuChoices } from "./library/collection-menu-choices";
 import { createCollectionAlbums } from "./library/collection-albums";
 import { AlbumCatalog, type AlbumCatalogControls } from "./views/AlbumCatalog";
@@ -41,7 +41,6 @@ import { RecognitionButton } from "./components/RecognitionButton";
 import { RecognitionPage } from "./views/RecognitionPage";
 import { CatalogSearch } from "./components/CatalogSearch";
 import { searchContext } from "./navigation/search-context";
-import { AlbumCount } from "./components/AlbumCount";
 import { HomeHeaderAvatar } from "./components/HomeHeaderAvatar";
 import { BrandWordmark } from "./components/BrandWordmark";
 import { parentalRouteAllowed } from "./library/parental-route";
@@ -120,16 +119,21 @@ import { createPlaybackArtwork, playbackDisplay } from "./library/playback-displ
 /** Shared shell; the explicit Web demo has a separate synthetic authority and no real server session. */
 export function App(props: { onStartupReady?: (() => void) | undefined } = {}) {
   onCleanup(listenDiagnosticFaults());
+  const lifetime = createLoginViews(useLibrary().session);
   return (
-    <ViewSessionProvider>
-      <TelevisionHost />
-      <AppContent onStartupReady={props.onStartupReady} />
-    </ViewSessionProvider>
+    <Show when={lifetime()} keyed>
+      {(login) => (
+        <ViewSessionProvider>
+          <TelevisionHost />
+          <AppContent onStartupReady={props.onStartupReady} freshLogin={login.fresh} />
+        </ViewSessionProvider>
+      )}
+    </Show>
   );
 }
 
 /** Navigation may remount pages without recreating their presentation memory. */
-function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
+function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLogin: boolean }) {
   const library = useLibrary();
   const [mtvVisited, setMtvVisited] = createSignal(false);
   const browsing = createToolPreferences();
@@ -149,6 +153,13 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
     const policy = library.parental.status()?.policy;
     return !(policy?.enabled && policy.hidden_menus?.some((entry) => entry === id));
   };
+  const admittedRoute = (route: Route) =>
+    parentalRouteAllowed(
+      route,
+      library.parental.available,
+      parentalSectionAllowed,
+      !library.session(),
+    );
   const visibleMenus = createMemo(() =>
     visibleMenu(
       menu.value(),
@@ -167,24 +178,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
     })),
   );
   const principalArtists = createMemo(() => browseArtists(library.artists(), library.albums()));
-  const catalogueCounts = createMemo(() => {
-    const indexed = (["local", "server"] as const).flatMap((source) => {
-      const counts = library.publicSnapshot(source)?.catalogueOnDemand;
-      return counts ? [{ source, counts }] : [];
-    });
-    const cached = (reference: string) =>
-      !indexed.some((row) => referenceSource(reference) === row.source);
-    return {
-      indexed: indexed.length > 0,
-      artists: indexed.length
-        ? indexed.reduce((total, row) => total + row.counts.artists, 0) +
-          library.artists().filter((artist) => cached(artist.reference)).length
-        : principalArtists().length,
-      albums:
-        indexed.reduce((total, row) => total + row.counts.albums, 0) +
-        library.albums().filter((album) => cached(album.reference)).length,
-    };
-  });
+
   const yearDomain = createMemo(() => {
     const values = [...(library.snapshot()?.albums ?? (library.demo ? library.albums() : []))];
     let low = Infinity,
@@ -227,6 +221,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
       ),
     filterOwner,
   );
+  if (props.freshLogin) navigation.reset();
   const recognitionSupported = () =>
     runtime()?.capabilities?.includes("macos_shazam_v1") === true &&
     library.parental.available() &&
@@ -381,9 +376,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
       library.artists().find((artist) => artist.reference === album?.artist)?.name
     );
   };
-  const playbackAllowed = () =>
-    activePage("playback") &&
-    parentalRouteAllowed(current(), library.parental.available, parentalSectionAllowed);
+  const playbackAllowed = () => activePage("playback") && admittedRoute(current());
   const dspAlbum = () => {
     const route = current();
     return route.kind === "section" ? route.dspAlbum : undefined;
@@ -428,10 +421,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
       session = library.session(),
       source = library.source(),
       snapshot = library.publicSnapshot(source);
-    return target?.id &&
-      target.name &&
-      session &&
-      parentalRouteAllowed(current(), library.parental.available, parentalSectionAllowed)
+    return target?.id && target.name && session && admittedRoute(current())
       ? {
           id: target.id,
           name: target.name,
@@ -694,6 +684,24 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
   const [biographyReturn, setBiographyReturn] = createSignal<BiographyReturn>();
   const closeBiography = () => (backLink()?.fromBiography ? biographyReturn() : undefined);
   const hasFilters = () => catalogRails(current());
+  installNavigationApplicationControls({
+    controls: library.applicationControls,
+    route: current,
+    navigate: (route) => navigation.navigate(route),
+    allowed: parentalSectionAllowed,
+    hasFilters,
+    filters,
+    setFilters,
+    years: yearDomain,
+    presentation: presentation.value,
+    selectPresentation,
+    coverFlow: () => supportsCoverFlow(catalogScope()),
+    dateSortAvailable,
+    dateSort,
+    setDateSort: setAlbumsByDate,
+    reverse,
+    setReverse,
+  });
   return (
     <div
       class="app"
@@ -800,51 +808,6 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
             items={visibleMenus()}
             current={navigation.collectionMenu() ?? section()}
           />
-          <div class="connection">
-            <Show when={webEnabled()}>
-              <WebStatus />
-            </Show>
-            <span class="status-dot" />
-            {webEnabled()
-              ? t("Session navigateur")
-              : library.demo
-                ? t("Aperçu hors ligne")
-                : library.session()
-                  ? t("Bibliothèque Aède")
-                  : t("Cache local · hors ligne")}
-            <small>
-              {catalogueCounts().artists}{" "}
-              {t(catalogueCounts().indexed ? "artistes ·" : "artistes d’album ·")}{" "}
-              <AlbumCount value={catalogueCounts().albums} />
-            </small>
-            <Show when={library.mediaProgress()[1]}>
-              <small>
-                {t("Images")} {library.mediaProgress()[0]} / {library.mediaProgress()[1]}
-              </small>
-            </Show>
-            <Show when={library.mediaErrors()}>
-              <small role="status">
-                {library.mediaErrors()}{" "}
-                {t("image(s) indisponible(s) · resynchronisez pour réessayer")}{" "}
-              </small>
-            </Show>
-            <small>
-              <Show when={runtime()} fallback={t("Initialisation du pont…")}>
-                {runtime()?.native
-                  ? t("Application desktop")
-                  : webEnabled()
-                    ? "Phémios Web"
-                    : t("Aperçu navigateur")}{" "}
-                · {runtime()?.version}
-              </Show>
-            </small>
-            <Show when={runtime.error}>
-              <small role="alert">{t("Pont desktop indisponible")}</small>
-            </Show>
-          </div>
-          <Show when={!library.demo}>
-            <SidebarAccountMenu />
-          </Show>
         </aside>
       </Show>
       <main
@@ -1104,7 +1067,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined }) {
               <Show
                 when={
                   (!webEnabled() || route.kind !== "section" || !webUnavailable.has(section())) &&
-                  parentalRouteAllowed(route, library.parental.available, parentalSectionAllowed)
+                  admittedRoute(route)
                 }
                 fallback={
                   <div class="page">

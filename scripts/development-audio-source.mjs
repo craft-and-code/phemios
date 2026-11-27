@@ -42,7 +42,7 @@ export function prepareDevelopmentAudioSource({ root, run = runCommand, env = pr
     beforeLock = readFileSync(lockPath, "utf8");
   // Validate allowed declarations before replacing sources. Release preparation reverses this.
   let manifest = pinnedManifest(before, revision);
-  for (const name of ["aede-audio", "aede-autoeq", "aede-devices"])
+  for (const name of ["aede-audio", "aede-autoeq", "aede-devices", "aede-mcp"])
     manifest = manifest.replace(
       new RegExp(`(^${name}\\s*=\\s*\\{)\\s*git = "${repository}", rev = "${revision}"`, "m"),
       `$1 path = "../aede/crates/${name}"`,
@@ -75,7 +75,7 @@ export function prepareDevelopmentAudioSource({ root, run = runCommand, env = pr
         ),
       );
     }
-    for (const name of ["aede-audio", "aede-autoeq", "aede-devices"]) {
+    for (const name of ["aede-audio", "aede-autoeq", "aede-devices", "aede-mcp"]) {
       if (!new RegExp(`^${name}\\s*=`, "m").test(manifest)) continue;
       const packages = resolved.packages?.filter((p) => p.name === name);
       if (

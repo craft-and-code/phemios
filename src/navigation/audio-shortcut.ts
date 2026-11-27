@@ -66,7 +66,6 @@ export async function toggleAudioShortcut(
     return;
   }
   const player = audio.player;
-  if (player.busy()) return;
   const keyboardTransport =
     !system && player.queue().length > 0
       ? "catalog"
@@ -83,14 +82,15 @@ export async function toggleAudioShortcut(
   const status = media?.status() ?? player.state().status;
   if (
     (system?.intent === "play" && status === "playing") ||
-    (system?.intent === "pause" && status !== "playing")
+    (system?.intent === "pause" && status !== "playing" && status !== "connecting")
   )
     return;
   if (media) {
-    if (media.status() === "playing") media.pause();
+    if (system?.intent === "pause" || media.status() === "playing") media.pause();
     else if (media.status() !== "connecting") await media.resume();
     return;
   }
+  if (player.busy()) return;
   if (player.queue().length) {
     await player.togglePlayback();
     return;

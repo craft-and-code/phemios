@@ -26,7 +26,9 @@ mod hqplayer;
 mod hqplayer_state;
 mod library_documents;
 mod library_folders;
+mod listenbrainz;
 mod local;
+mod local_control;
 mod local_lifecycle;
 #[cfg(target_os = "macos")]
 mod media_keys;
@@ -64,6 +66,7 @@ use tauri::Manager;
 /// Start the local desktop window with its minimal capability set.
 pub fn run() -> Result<(), tauri::Error> {
     let app = tauri::Builder::default()
+        .manage(std::sync::Arc::new(local_control::Control::default()))
         .manage(mtv::Player::default())
         .manage(album_video::VideoGrant::default())
         .register_asynchronous_uri_scheme_protocol("phemios-video", album_video::respond)
@@ -156,6 +159,9 @@ pub fn run() -> Result<(), tauri::Error> {
             media_keys::install();
             #[cfg(target_os = "macos")]
             app.manage(presentation::Sharing::default());
+            app.manage(std::sync::Arc::new(listenbrainz::ListenBrainz(std::sync::Mutex::new(
+                phemios_core::listenbrainz::Store::new(app.path().app_data_dir()?.join("private")),
+            ))));
             app.manage(std::sync::Arc::new(calendar::Calendars(
                 std::sync::Mutex::new(phemios_core::calendar::Store::new(
                     app.path().app_data_dir()?.join("private"),
@@ -265,6 +271,7 @@ pub fn run() -> Result<(), tauri::Error> {
             #[cfg(target_os = "macos")]
             tidal::library::tidal_connection_status,
             alarms::alarm_job,
+            listenbrainz::listenbrainz,
             calendar::calendar_sources,
             calendar::calendar_feed,
             window_placement::window_placement_read,
@@ -341,6 +348,7 @@ pub fn run() -> Result<(), tauri::Error> {
             local::local_status,
             local::local_start,
             local::local_login,
+            local::local_initialize_account,
             local::local_stop,
             local::local_pick_roots,
             local::local_pick_exclusions,
@@ -371,6 +379,9 @@ pub fn run() -> Result<(), tauri::Error> {
             playback::playback_devices,
             playback::playback_device_volume,
             playback::playback_state,
+            local_control::local_control_listen,
+            local_control::local_control_unlisten,
+            local_control::local_control_reply,
             playback_close::playback_close_listen,
             playback_close::playback_close_unlisten,
             playback_close::playback_finish_close,

@@ -53,6 +53,7 @@ export function AnnotationPanel(props: {
     () => props.reference,
     () => library.sessionFor(props.reference),
     (reference) => requestAede("/api/me/v1/annotation", { ref: reference }),
+    () => library.annotations[props.reference],
   );
   const scope = read.scope;
   const writer = createMemo(() => {
@@ -118,7 +119,16 @@ export function AnnotationPanel(props: {
   );
   createEffect(() => {
     const saved = library.annotations[props.reference];
-    if (!pending()) setFavourite(saved?.loved ?? false);
+    if (!pending()) {
+      setFavourite(saved?.loved ?? false);
+      setRating(saved?.rating ?? null);
+      if (!editing() && !savingNotes()) {
+        setNote(saved?.note ?? "");
+        setSavedNote(saved?.note ?? "");
+        setTags(saved?.tags.slice() ?? []);
+        setSavedTags(saved?.tags.slice() ?? []);
+      }
+    }
   });
   const current = (held: ReturnType<typeof annotationWriter>) => !disposed && held === writer();
   async function quickSave(field: "rating" | "loved", value: number | boolean | null) {

@@ -99,7 +99,8 @@ impl Client {
             for (key, value) in query {
                 request = request.query(key, value);
             }
-            (if path == "/api/me/v1/history" {
+            // Forward explicit account confirmations; ordinary sign-out and key revocations stay bodyless.
+            (if body.is_some() || path == "/api/me/v1/history" {
                 let data = body.unwrap_or(&Value::Null).to_string();
                 if data.len() > 1024 {
                     return Err("Confirmation trop grande.".into());
@@ -199,6 +200,11 @@ impl Client {
                     .and_then(|value: &Value| value["error"]["code"].as_str()),
                 started.elapsed(),
             );
+            // Expiration and password changes can revoke the credential before logout.
+            // Its native owner has already retired; an absent session needs no further deletion.
+            if method == "DELETE" && path == "/api/auth/v1/session" && status == 401 {
+                return Ok(Value::Null);
+            }
             return Err(errors::request_failure(
                 status,
                 method,

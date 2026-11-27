@@ -55,6 +55,7 @@ function Example(props: {
   const reference = "release:story-album";
   const detail = () => ({
     reference,
+    release_group: "release_group:story-group",
     edition: props.localOnly
       ? { ...edition, external_credits: [], credit_status: "waiting" }
       : props.singleCredit
@@ -100,6 +101,9 @@ type Story = StoryObj<typeof meta>;
 export const Credits: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    expect(
+      canvas.queryByRole("link", { name: "Voir les autres éditions de cet album" }),
+    ).toBeNull();
     const relations = canvas.getByRole("link", { name: "Explorer dans Relations" });
     expect(relations).toHaveClass("phemios-button");
     expect(relations.querySelector("svg")).not.toBeNull();
@@ -234,6 +238,7 @@ export const EditionActionsAboveCard: Story = {
   args: { preferredLayout: true },
   play: ({ canvasElement }) => {
     const view = within(canvasElement);
+    expect(view.queryByRole("link", { name: "Voir les autres éditions de cet album" })).toBeNull();
     const select = view.getByRole("combobox", { name: "Édition à lire par défaut" });
     const compare = view.getByRole("button", { name: "Comparer les éditions" });
     const card = canvasElement.querySelector(".album-edition-card")!.getBoundingClientRect();

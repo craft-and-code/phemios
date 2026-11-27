@@ -5,9 +5,10 @@ import { pathToFileURL } from "node:url";
 /** Check authored/generated editorial pages; bundled third-party technical HTML keeps its own contracts. */
 export async function checkSite(root, { technical = true } = {}) {
   const pages = ["index.html", "en/index.html"];
-  for (const lang of ["fr", "en"])
-    for (const item of await readdir(path.join(root, "docs", lang)))
-      if (item.endsWith(".html")) pages.push(`docs/${lang}/${item}`);
+  for (const section of ["docs", "mcp"])
+    for (const lang of ["fr", "en"])
+      for (const item of await readdir(path.join(root, section, lang)))
+        if (item.endsWith(".html")) pages.push(`${section}/${lang}/${item}`);
   const html = new Map();
   for (const page of pages) html.set(page, await readFile(path.join(root, page), "utf8"));
   for (const [page, text] of html) {

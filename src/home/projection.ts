@@ -181,10 +181,12 @@ export function homeDataFromStatistics(stats: HomeStatistics): HomeDashboardData
         }).format(new Date(`${day.date}T12:00:00Z`));
         const known =
           day.coverage === "complete" || day.coverage === "not_started" || day.native_ms > 0;
+        const duration =
+          day.native_ms > 0 && day.native_ms < 60_000 ? t("< 1 min") : durationLabel(day.native_ms);
         const valueLabel =
           day.coverage === "complete" || day.coverage === "not_started"
-            ? durationLabel(day.native_ms)
-            : t("{0} · minimum", durationLabel(day.native_ms));
+            ? duration
+            : t("{0} · minimum", duration);
         return {
           label,
           ...(known ? { amount: day.native_ms, valueLabel } : { valueLabel: t("Durée inconnue") }),

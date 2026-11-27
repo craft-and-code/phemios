@@ -16,8 +16,13 @@ impl Identity {
             private_key_pem: signing_key.serialize_pem(),
         })
     }
-    pub(super) fn bootstrap(&self, username: &str, password: &str) -> Value {
-        json!({"username":username,"password":password,"tls":{"certificate":self.certificate_pem,"private_key":self.private_key_pem}})
+    pub(super) fn bootstrap(&self, password: Option<&str>) -> Value {
+        let mut value = json!({"interactive":true,"tls":{"certificate":self.certificate_pem,"private_key":self.private_key_pem}});
+        if let Some(password) = password {
+            value["username"] = "phemios-local".into();
+            value["password"] = password.into();
+        }
+        value
     }
 }
 pub(super) fn address(value: &Value) -> Option<String> {

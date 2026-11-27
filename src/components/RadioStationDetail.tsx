@@ -5,7 +5,8 @@ import { radioTrackTitle, type RadioTrack } from "../radio/now-playing";
 import { trackDuration } from "../library/detail-format";
 import { StationLogo } from "./StationLogo";
 import { Feedback } from "./Feedback";
-import { ActionButton } from "./ActionButton";
+import { DetailTitle } from "./DetailTitle";
+import { Icon } from "./Icon";
 import { countryName, t } from "../i18n";
 /** Public directory facts stay distinct from observed stream playback. */
 export function RadioStationDetail(props: {
@@ -30,9 +31,26 @@ export function RadioStationDetail(props: {
 }) {
   return (
     <section class="radio-station-detail">
-      <ActionButton icon="back" onClick={props.onBack}>
-        {t("Retour aux radios")}
-      </ActionButton>
+      <a
+        class="back"
+        href="#/radio"
+        aria-label={t("Retour aux radios")}
+        onClick={(event) => {
+          if (
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return;
+          event.preventDefault();
+          props.onBack();
+        }}
+      >
+        <Icon name="back" />
+        {t("Radio")}
+      </a>
       <div class="album-hero radio-detail-hero">
         <div class="radio-detail-logo cover-corners">
           <StationLogo
@@ -57,9 +75,7 @@ export function RadioStationDetail(props: {
         </div>
         <div class="detail-hero-text">
           <p class="eyebrow">{t("Radio en direct")}</p>
-          <div class="detail-title">
-            <h1>{props.station.name}</h1>
-          </div>
+          <DetailTitle title={props.station.name} />
 
           <div class="radio-detail-facts muted">
             <p class="album-edition-line">

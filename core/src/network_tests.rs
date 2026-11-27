@@ -370,6 +370,11 @@ fn settings_routes_do_not_expand_to_arbitrary_admin_paths() {
     assert!(allowed("GET", "/api/v1/roots"));
     assert!(allowed("POST", "/api/admin/v1/scan"));
     assert!(allowed("PATCH", "/api/admin/v1/accounts/listener"));
+    assert!(allowed("DELETE", "/api/admin/v1/accounts/listener"));
+    assert!(!allowed(
+        "DELETE",
+        "/api/admin/v1/accounts/listener/unknown"
+    ));
     assert!(allowed(
         "DELETE",
         "/api/admin/v1/accounts/listener/sessions"
@@ -941,26 +946,38 @@ fn network_audio_admits_only_the_explicit_admin_endpoints() {
 #[test]
 fn managed_principal_mutation_refuses_all_case_insensitive_login_spellings() {
     for name in ["phemios-local", "PHEMIOS-LOCAL", "Phemios-Local"] {
-        for (method, suffix) in [("PATCH", ""), ("DELETE", "/sessions"), ("PUT", "/parental")] {
+        for (method, suffix) in [
+            ("PATCH", ""),
+            ("DELETE", ""),
+            ("DELETE", "/sessions"),
+            ("PUT", "/parental"),
+        ] {
             let path = format!("/api/admin/v1/accounts/{name}{suffix}");
             assert!(allowed(method, &path));
             assert!(
-                managed_account_request(method, &path).is_err(),
+                managed_account_request(method, &path, "phemios-local").is_err(),
                 "{method} {path}"
             );
         }
     }
-    assert!(managed_account_request("PUT", "/api/auth/v1/password").is_err());
+    assert!(managed_account_request("PUT", "/api/auth/v1/password", "phemios-local").is_err());
 }
 
 #[test]
 fn managed_principal_guard_does_not_protect_unrelated_prefix_named_accounts() {
     for name in ["phemios-local-child", "phemios-local2"] {
         assert!(
-            managed_account_request("PATCH", &format!("/api/admin/v1/accounts/{name}")).is_ok()
+            managed_account_request(
+                "PATCH",
+                &format!("/api/admin/v1/accounts/{name}"),
+                "operator"
+            )
+            .is_ok()
         );
     }
-    assert!(managed_account_request("GET", "/api/admin/v1/accounts/phemios-local").is_ok());
+    assert!(
+        managed_account_request("GET", "/api/admin/v1/accounts/phemios-local", "operator").is_ok()
+    );
 }
 
 #[test]
@@ -1425,5 +1442,45 @@ fn artwork_review_failures_are_actionable_without_echoing_provider_details() {
         );
         assert!(result.contains(expected), "{result}");
         assert!(!result.contains("untrusted"));
+    }
+}
+
+#[test]
+fn personal_local_administrators_can_manage_passwords_and_create_accounts_after_initialization() {
+    assert!(managed_account_request("POST", "/api/admin/v1/accounts", "phemios-local").is_err());
+    assert!(managed_account_request("POST", "/api/admin/v1/accounts", "operator").is_ok());
+    assert!(managed_account_request("PUT", "/api/auth/v1/password", "operator").is_ok());
+}
+
+#[test]
+fn personal_account_names_cannot_recreate_the_technical_principal() {
+    for name in ["phemios-local", " PHEMIOS-LOCAL ", ""] {
+        assert!(personal_account_name(name).is_err());
+    }
+    assert!(personal_account_name("operator").is_ok());
+}
+
+#[test]
+fn logout_of_a_revoked_session_completes_without_masking_other_http_errors() {
+    for (method, path, status, succeeds) in [
+        ("DELETE", "/api/auth/v1/session", 401, true),
+        ("DELETE", "/api/auth/v1/session", 204, true),
+        ("DELETE", "/api/auth/v1/session", 500, false),
+        ("GET", "/api/auth/v1/session", 401, false),
+        ("GET", "/api/v1/status", 401, false),
+    ] {
+        let (authority, worker) = test_support::status_response(method, path, status);
+        let result = test_support::client(authority).request(method, path, &[], None);
+        worker
+            .join()
+            .unwrap_or_else(|_| panic!("fixture {method} {path} {status}: {result:?}"));
+        assert_eq!(
+            result.is_ok(),
+            succeeds,
+            "{method} {path} {status}: {result:?}"
+        );
+        if succeeds {
+            assert_eq!(result.unwrap(), Value::Null);
+        }
     }
 }

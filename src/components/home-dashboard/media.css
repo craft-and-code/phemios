@@ -307,10 +307,11 @@
   border-radius: 4px 4px 0 0;
   background: color-mix(in srgb, var(--accent) 45%, var(--surface));
 }
-.home-chart-day:last-child .home-chart-bar {
+.home-chart-day:last-child .home-chart-bar:not(.home-chart-unknown):not(.home-chart-empty) {
   background: var(--accent);
 }
-.home-chart-bar.home-chart-unknown {
+.home-chart-bar.home-chart-unknown,
+.home-chart-bar.home-chart-empty {
   background: repeating-linear-gradient(
     -45deg,
     transparent,
@@ -480,4 +481,22 @@
 .home-media-art .station-logo > svg {
   width: 24px;
   height: 24px;
+}
+
+.home-widget-header .home-account-connect {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.home-widget-header .home-account-connect:hover {
+  color: var(--accent);
+}
+
+.home-widget-header .home-account-connect {
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
 }

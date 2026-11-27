@@ -374,7 +374,8 @@ main > .playback-page:not(.playlist-page) {
   min-width: 0;
   gap: 2px;
 }
-.playback-queue .queue-track-description > :is(strong, small) {
+.playback-queue .queue-track-description > :is(strong, small),
+.playback-queue .queue-track-title > strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1021,4 +1022,19 @@ dialog::backdrop {
 .tidal-albums-more,
 .tidal-albums-notice {
   margin-block: 16px;
+}
+
+.playback-queue .queue-track-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.playback-queue .queue-track-title > strong {
+  min-width: 0;
+}
+.playback-queue .queue-track-duration {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }

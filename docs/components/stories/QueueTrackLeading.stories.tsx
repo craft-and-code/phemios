@@ -23,7 +23,9 @@ const meta = {
               <QueueTrackLeading
                 {...args}
                 busy={args.busy && !stopped()}
-                onAction={() => setStopped(true)}
+                onAction={() => {
+                  setStopped(true);
+                }}
               />
               <button class="queue-track">
                 <span class="queue-track-description">

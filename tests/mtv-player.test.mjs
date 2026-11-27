@@ -50,6 +50,12 @@ function player(ready = true) {
           commands.push("play");
           events.onStateChange({ data: 1 });
         }
+        setVolume(value) {
+          commands.push(`volume:${value}`);
+        }
+        seekTo(position) {
+          commands.push(`seek:${position}`);
+        }
         getCurrentTime() {
           return 42.25;
         }
@@ -74,6 +80,7 @@ function player(ready = true) {
     frame,
     commands,
     send: (type, source = parent) => receive({ source, data: { type: `phemios-mtv-${type}` } }),
+    media: (data, source = parent) => receive({ source, data }),
     loads,
     reports,
     payloads,
@@ -206,6 +213,26 @@ test("the related-window relay forwards only bounded public playback commands fr
   assert.equal(messages.length, 1);
   assert.equal(messages[0][0], command);
   assert.equal(messages[0][1], "http://127.0.0.1:12345");
+  const volume = JSON.stringify({ event: "command", func: "setVolume", args: [40] });
+  const seek = JSON.stringify({ event: "command", func: "seekTo", args: [42.25, true] });
+  send(volume, {});
+  for (const message of [
+    "{",
+    "null",
+    JSON.stringify({ event: "command", func: "eval", args: ["anything"] }),
+    JSON.stringify({ event: "command", func: "setVolume", args: [101] }),
+    JSON.stringify({ event: "command", func: "seekTo", args: [-1, true] }),
+    JSON.stringify({ event: "command", func: "seekTo", args: [604801, true] }),
+    JSON.stringify({ event: "command", func: "seekTo", args: [42.25, "true"] }),
+  ])
+    send(message);
+  assert.equal(messages.length, 1);
+  send(volume);
+  send(seek);
+  assert.equal(messages.length, 3);
+  assert.equal(messages[1][0], volume);
+  assert.equal(messages[2][0], seek);
+  assert.equal(messages[2][1], "http://127.0.0.1:12345");
 });
 
 test("a click on the paused video requests resume even after YouTube buffers first", () => {
@@ -266,4 +293,17 @@ test("an unavailable clip does not remain on the provider error card before adva
   view.tick();
   assert.equal(view.loads.length, 2);
   assert.notEqual(view.loads[0], view.loads[1]);
+});
+
+test("parent-only volume and seek commands are bounded and never reload the clip", () => {
+  const view = player();
+  view.load(["M7lc1UVf-VE"]);
+  view.media({ type: "phemios-mtv-volume", value: 0.4 }, {});
+  view.media({ type: "phemios-mtv-volume", value: 2 });
+  view.media({ type: "phemios-mtv-seek", id: "another-id", position: 40 });
+  assert.deepEqual(view.commands, []);
+  view.media({ type: "phemios-mtv-volume", value: 0.4 });
+  view.media({ type: "phemios-mtv-seek", id: "M7lc1UVf-VE", position: 40 });
+  assert.deepEqual(view.commands, ["volume:40", "seek:40"]);
+  assert.deepEqual(view.loads, ["M7lc1UVf-VE"]);
 });

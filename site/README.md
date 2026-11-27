@@ -10,7 +10,7 @@ npm run site:check
 python3 -m http.server 1439 --bind 127.0.0.1 --directory dist-site
 ```
 
-Open `http://127.0.0.1:1439/`. English is under `en/`; the manual starts at `docs/fr/` or `docs/en/`. Storybook, Rustdoc and TypeScript documentation are copied into `components/`, `rust/` and `typescript/`. Relative navigation also supports a project subdirectory. The **Tester Phémios / Try Phémios** button opens `demo/#/albums` (production: <https://craft-and-code.github.io/phemios/demo/#/albums>). Ten attributed CC BY 4.0 recordings and covers are hosted with that demo, separately from the desktop installer. Public-demo Settings links to installation/self-hosting instructions and accepts no private Aède credentials.
+Open `http://127.0.0.1:1439/`. English is under `en/`; the manual starts at `docs/fr/` or `docs/en/`. MCP has its own three-page bilingual section at `mcp/fr/` and `mcp/en/`, authored under `docs/mcp/`. Storybook, Rustdoc and TypeScript documentation are copied into `components/`, `rust/` and `typescript/`. Relative navigation also supports a project subdirectory. The **Tester Phémios / Try Phémios** button opens `demo/#/albums` (production: <https://craft-and-code.github.io/phemios/demo/#/albums>). Ten attributed CC BY 4.0 recordings and covers are hosted with that demo, separately from the desktop installer. Public-demo Settings links to installation/self-hosting instructions and accepts no private Aède credentials.
 
 Serve `dist-site`, not the source `site` folder: the latter intentionally contains no generated manual or technical output.
 

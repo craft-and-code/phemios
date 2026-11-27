@@ -8,6 +8,7 @@ pub(crate) enum Kind {
     Podcasts,
     Articles,
     Calendars,
+    ListenBrainz,
     Alarms,
 }
 impl Kind {
@@ -16,6 +17,7 @@ impl Kind {
             Self::Podcasts => "podcasts",
             Self::Articles => "articles",
             Self::Calendars => "calendars",
+            Self::ListenBrainz => "listenbrainz",
             Self::Alarms => "alarms",
         }
     }
@@ -24,6 +26,7 @@ impl Kind {
             Self::Podcasts => 8 * 1024 * 1024 + 4096,
             Self::Articles => 3 * 1024 * 1024 + 4096,
             Self::Calendars | Self::Alarms => 32768,
+            Self::ListenBrainz => 8 * 1024 * 1024,
         }
     }
 }

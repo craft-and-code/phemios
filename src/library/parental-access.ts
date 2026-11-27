@@ -213,6 +213,16 @@ export function createParentalAccess(input: {
     catalogVisible(source: SourceId, snapshot: Snapshot | undefined) {
       const owner = input.session(source),
         row = policyRecord[source]();
+      // Public catalogues may be reused; a supervised projection belongs to its exact account.
+      // Local loopback ports can change when the owned engine restarts.
+      if (
+        owner &&
+        snapshot &&
+        ((source === "server" && snapshot.server !== owner.server) ||
+          (snapshot.parentalEnabled &&
+            (snapshot.accountId !== owner.account.id || owner.account.role === "admin")))
+      )
+        return false;
       if (!supported(owner) && !row?.value) return true;
       if (!row?.value || row.error) return false;
       return (

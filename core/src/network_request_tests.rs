@@ -347,3 +347,95 @@ fn refused_missing_decisions_are_not_replayed() {
     fixture.stop.send(()).unwrap();
     assert_eq!(fixture.worker.join().unwrap().len(), 1);
 }
+
+#[test]
+fn delete_requests_transmit_confirmations_and_keep_bodyless_operations_empty() {
+    use std::io::{Read, Write};
+    for (path, payload) in [
+        (
+            "/api/admin/v1/accounts/listener",
+            Some(json!({"expected_owner":"listener-owner"})),
+        ),
+        ("/api/me/v1/history", Some(json!({"confirm":true}))),
+        (
+            "/api/admin/v1/accounts/listener/sessions",
+            Some(json!({"expected_owner":"listener-owner"})),
+        ),
+        ("/api/admin/v1/accounts/listener/sessions", None),
+        ("/api/auth/v1/session", None),
+    ] {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let client = crate::network::test_support::client(format!(
+            "http://{}",
+            listener.local_addr().unwrap()
+        ));
+        let expected = payload.as_ref().map(Value::to_string).unwrap_or_default();
+        let worker = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(3);
+            let mut stream = loop {
+                match listener.accept() {
+                    Ok((stream, _)) => break stream,
+                    Err(error)
+                        if error.kind() == std::io::ErrorKind::WouldBlock
+                            && Instant::now() < deadline =>
+                    {
+                        std::thread::sleep(Duration::from_millis(2))
+                    }
+                    Err(error) => panic!("missing delete request: {error}"),
+                }
+            };
+            stream.set_nonblocking(false).unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            stream
+                .set_write_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            let mut header = Vec::new();
+            while !header.ends_with(b"\r\n\r\n") {
+                assert!(header.len() < 8192);
+                let mut byte = [0];
+                stream.read_exact(&mut byte).unwrap();
+                header.push(byte[0]);
+            }
+            let header = String::from_utf8(header).unwrap();
+            assert!(header.starts_with(&format!("DELETE {path} HTTP/1.1")));
+            assert!(
+                header
+                    .to_ascii_lowercase()
+                    .contains("authorization: bearer fictional")
+            );
+            let length = header
+                .lines()
+                .find_map(|line| {
+                    line.to_ascii_lowercase()
+                        .strip_prefix("content-length:")
+                        .map(|v| v.trim().parse::<usize>().unwrap())
+                })
+                .unwrap_or(0);
+            assert!(length <= 1024);
+            let mut body = vec![0; length];
+            stream.read_exact(&mut body).unwrap();
+            let valid = body == expected.as_bytes()
+                && (expected.is_empty()
+                    || header
+                        .to_ascii_lowercase()
+                        .contains("content-type: application/json"));
+            if valid {
+                write!(
+                    stream,
+                    "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"
+                )
+                .unwrap();
+            } else {
+                let error = r#"{"error":{"code":"invalid_body"}}"#;
+                write!(stream, "HTTP/1.1 400 Bad Request\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{error}", error.len()).unwrap();
+            }
+            body
+        });
+        let result = client.request("DELETE", path, &[], payload.as_ref());
+        let received = worker.join().unwrap();
+        assert!(result.is_ok(), "{path}: {result:?}; received {received:?}");
+    }
+}

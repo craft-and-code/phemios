@@ -1,3 +1,5 @@
+import { createAccountConnection } from "./account-connection";
+import { PasswordInput } from "./PasswordInput";
 import { createEffect, on, createSignal, Show } from "solid-js";
 import { AccountAccessState } from "./AccountAccessState";
 import { ActionButton } from "./ActionButton";
@@ -6,9 +8,10 @@ import { useLibrary } from "../library/context";
 import { errorMessage } from "../library/aede-availability";
 import type { SourceId } from "../library/sources";
 import { t } from "../i18n";
-/** Reauthenticate the current source; this does not introduce account switching. */
+/** Reauthenticate the captured source or open the existing account dialog when signed out. */
 export function AccountRecovery(props: { source: SourceId; error?: string; pending?: boolean }) {
   const library = useLibrary();
+  const connection = createAccountConnection();
   const [password, setPassword] = createSignal(""),
     [busy, setBusy] = createSignal(false),
     [failure, setFailure] = createSignal("");
@@ -53,8 +56,15 @@ export function AccountRecovery(props: { source: SourceId; error?: string; pendi
   }
   return (
     <>
-      <AccountAccessState error={props.error ?? ""} pending={props.pending ?? false} />
-      <Show when={props.error || !props.pending}>
+      <connection.Dialog />
+      <AccountAccessState
+        restoring={library.restoringSessions()}
+        error={props.error ?? ""}
+        pending={props.pending ?? false}
+        anonymous={!owner()}
+        onConnect={() => connection.open(props.source)}
+      />
+      <Show when={!library.restoringSessions() && owner() && (props.error || !props.pending)}>
         <form
           class="account-recovery"
           onSubmit={(event) => {
@@ -68,17 +78,14 @@ export function AccountRecovery(props: { source: SourceId; error?: string; pendi
               owner()
             }
           >
-            <label>
-              {t("Mot de passe de {0}", owner()?.account.username ?? "")}
-              <input
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                value={password()}
-                disabled={busy()}
-                onInput={(event) => setPassword(event.currentTarget.value)}
-              />
-            </label>
+            <PasswordInput
+              label={t("Mot de passe de {0}", owner()?.account.username ?? "")}
+              name="password"
+              autocomplete="current-password"
+              value={password()}
+              disabled={busy()}
+              onInput={(event) => setPassword(event.currentTarget.value)}
+            />
           </Show>
           <Show when={props.source === "local" || owner()}>
             <ActionButton

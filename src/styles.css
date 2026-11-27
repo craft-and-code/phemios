@@ -158,8 +158,9 @@ small,
 }
 .eyebrow {
   color: var(--accent);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 2px;
+  text-transform: uppercase;
   margin: 0;
 }
 .notice {
@@ -388,12 +389,12 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
   display: grid;
   gap: 8px;
 }
-.lyrics-version-dialog select {
-  box-sizing: border-box;
+.lyrics-version-dialog label {
+  display: grid;
+  gap: 8px;
+}
+.lyrics-version-dialog .choice-select {
   inline-size: 100%;
-  min-block-size: 48px;
-  font: inherit;
-  font-size: max(1rem, 1em);
 }
 .lyrics-version-dialog .confirmation-actions {
   margin-block-start: 8px;
@@ -2876,6 +2877,11 @@ main:has(> .tracks-page) {
   align-items: center;
   gap: var(--control-gap);
   pointer-events: none;
+}
+@media (min-width: 1101px) {
+  .playback-page.queue-open .playback-top-controls {
+    inset-inline-end: 0;
+  }
 }
 .playback-view-actions {
   display: flex;

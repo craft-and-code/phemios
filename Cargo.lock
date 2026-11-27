@@ -96,6 +96,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "aede-mcp"
+version = "0.7.5"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "aede-moods"
 version = "0.7.5"
 dependencies = [
@@ -3800,6 +3808,7 @@ dependencies = [
  "aede-audio",
  "aede-autoeq",
  "aede-devices",
+ "aede-mcp",
  "base64 0.22.1",
  "cpal",
  "getrandom 0.4.3",

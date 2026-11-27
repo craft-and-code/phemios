@@ -1,6 +1,6 @@
 import type { PersonalSortMode } from "../library/personal-sort";
 import type { PersonalKind } from "../library/personal-items";
-import { createSignal } from "solid-js";
+import { createEffect, createSignal, on, type Accessor } from "solid-js";
 import { locale, type Language } from "../i18n";
 import { initialCoverageSort, type CoverageSort } from "../library/coverage-sort";
 import type { Severity } from "../library/doctor";
@@ -129,4 +129,18 @@ export function createViewSession() {
       return [read, write] as const;
     },
   };
+}
+
+/** Each newly authenticated login owns fresh shell state; selecting an existing source does not. */
+export function createLoginViews(session: Accessor<AccountSession | undefined>) {
+  const seen = new WeakSet<AccountSession>();
+  const [lifetime, setLifetime] = createSignal({ fresh: false });
+  createEffect(
+    on(session, (owner) => {
+      if (!owner || seen.has(owner)) return;
+      seen.add(owner);
+      setLifetime({ fresh: true });
+    }),
+  );
+  return lifetime;
 }

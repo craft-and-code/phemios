@@ -30,7 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for check in checks {
             let start = Instant::now();
             let path = check["path"].as_str().ok_or("missing page route")?;
-            phemios_core::network::managed_account_request("GET", path)?;
+            phemios_core::network::managed_account_request("GET", path, "phemios-local")?;
             let total = check["total"]
                 .as_u64()
                 .filter(|total| *total <= 100_000)

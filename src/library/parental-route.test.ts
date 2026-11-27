@@ -35,3 +35,29 @@ it("refuses direct links to hidden menus while permitting catalogue detail links
     parentalRouteAllowed({ kind: "album", reference: "release:visible" }, () => true, allowed),
   ).toBe(true);
 });
+
+it("keeps anonymous Home reachable for sign-in without admitting private views or failed account policies", () => {
+  const available = () => false;
+  expect(
+    parentalRouteAllowed({ kind: "section", section: "home" }, available, () => true, true),
+  ).toBe(true);
+  expect(
+    parentalRouteAllowed({ kind: "section", section: "tags" }, available, () => true, true),
+  ).toBe(false);
+  expect(
+    parentalRouteAllowed(
+      { kind: "album", reference: "release:private" },
+      available,
+      () => true,
+      true,
+    ),
+  ).toBe(false);
+  expect(parentalRouteAllowed({ kind: "section", section: "home" }, available)).toBe(false);
+  expect(
+    parentalRouteAllowed(
+      { kind: "section", section: "home" },
+      () => true,
+      () => false,
+    ),
+  ).toBe(false);
+});

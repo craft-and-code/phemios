@@ -7,6 +7,8 @@ use std::{
     process::{Child, ChildStdin, Command, Stdio},
     time::Duration,
 };
+#[path = "local_account.rs"]
+mod account;
 #[path = "local_mounts.rs"]
 mod mounts;
 #[path = "local_tls.rs"]
@@ -89,7 +91,8 @@ impl Engine {
         let meta = match fs::symlink_metadata(&path) {
             Ok(meta) => meta,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(json!({"version":1,"enabled":false,"roots":[],"keys":{}}));
+                // A pristine installation uses the generated administrator without a login dialog.
+                return Ok(json!({"version":1,"enabled":true,"roots":[],"keys":{}}));
             }
             Err(_) => return Err("Configuration locale illisible.".into()),
         };
@@ -195,27 +198,34 @@ impl Engine {
         if username.trim().eq_ignore_ascii_case("phemios-local") {
             return Err("Le compte technique local ne peut pas être sélectionné.".into());
         }
+        self.prepare_process()?;
         let first_account = self
             .config()?
             .get("interactive_login")
             .and_then(Value::as_bool)
             != Some(true);
-        let bootstrap = self.start()?;
         let admission = (|| {
             if !first_account {
                 return Ok(());
             }
-            let accounts = bootstrap.request("GET", "/api/admin/v1/accounts", &[], None)?;
-            require_named_administrator(&accounts)
+            let bootstrap = self.start()?;
+            crate::session_cleanup::complete(
+                || {
+                    require_named_administrator(&bootstrap.request(
+                        "GET",
+                        "/api/admin/v1/accounts",
+                        &[],
+                        None,
+                    )?)
+                },
+                || {
+                    bootstrap
+                        .request("DELETE", "/api/auth/v1/session", &[], None)
+                        .map(|_| ())
+                },
+            )
         })();
-        crate::session_cleanup::complete(
-            || admission,
-            || {
-                bootstrap
-                    .request("DELETE", "/api/auth/v1/session", &[], None)
-                    .map(|_| ())
-            },
-        )?;
+        admission?;
         let client = crate::network::Client::login_pinned(
             self.address.as_deref().ok_or("Adresse locale absente.")?,
             username,
@@ -249,31 +259,39 @@ impl Engine {
         result
     }
     fn start_inner(&mut self) -> Result<crate::network::Client, String> {
+        self.prepare_process()?;
+        let value = self.config()?;
+        if value["interactive_login"] == true {
+            return Err("Connectez-vous à votre compte local avec votre mot de passe.".into());
+        }
+        crate::network::Client::login_pinned(
+            self.address.as_deref().ok_or("Adresse locale absente.")?,
+            "phemios-local",
+            value["password"].as_str().ok_or("Secret local invalide.")?,
+            self.certificate
+                .as_deref()
+                .ok_or("Identité TLS locale absente.")?,
+        )
+    }
+    fn prepare_process(&mut self) -> Result<(), String> {
         let mut value = self.config()?;
-        if value["password"].is_null() {
+        if value["password"].is_null() && value["interactive_login"] != true {
             let mut bytes = [0; 32];
             getrandom::fill(&mut bytes).map_err(|_| "Générateur sécurisé indisponible.")?;
             value["password"] = Value::String(bytes.iter().map(|b| format!("{b:02x}")).collect());
         }
         value["enabled"] = Value::Bool(true);
         self.save(&value)?;
-        let password = value["password"]
-            .as_str()
-            .filter(|s| s.len() == 64)
-            .ok_or("Secret local invalide.")?;
+        let password = value["password"].as_str();
+        if password.is_some_and(|secret| secret.len() != 64) {
+            return Err("Secret local invalide.".into());
+        }
         if self
             .child
             .as_mut()
             .is_some_and(|child| child.try_wait().ok() == Some(None))
         {
-            return crate::network::Client::login_pinned(
-                self.address.as_deref().ok_or("Adresse locale absente.")?,
-                "phemios-local",
-                password,
-                self.certificate
-                    .as_deref()
-                    .ok_or("Identité TLS locale absente.")?,
-            );
+            return Ok(());
         }
         self.stop_process();
         let identity = tls::Identity::generate()?;
@@ -290,7 +308,7 @@ impl Engine {
             .spawn()
             .map_err(|_| "Le moteur Aède embarqué ne peut pas démarrer.")?;
         let mut stdin = child.stdin.take().ok_or("Entrée du moteur indisponible.")?;
-        writeln!(stdin, "{}", identity.bootstrap("phemios-local", password))
+        writeln!(stdin, "{}", identity.bootstrap(password))
             .map_err(|_| "Initialisation du moteur impossible.")?;
         let stdout = child
             .stdout
@@ -322,12 +340,22 @@ impl Engine {
         self.certificate = Some(identity.certificate_der.clone());
         self.child = Some(child);
         self.lease = Some(stdin);
-        crate::network::Client::login_pinned(
-            &address,
-            "phemios-local",
-            password,
-            &identity.certificate_der,
-        )
+        if ready
+            .as_ref()
+            .and_then(|reply| reply["interactiveLogin"].as_bool())
+            == Some(true)
+        {
+            value["interactive_login"] = Value::Bool(true);
+            value
+                .as_object_mut()
+                .ok_or("Configuration locale invalide.")?
+                .remove("password");
+            if let Err(failure) = self.save(&value) {
+                self.stop_process();
+                return Err(failure);
+            }
+        }
+        Ok(())
     }
     fn command(&self) -> Command {
         let mut command = Command::new(&self.executable);

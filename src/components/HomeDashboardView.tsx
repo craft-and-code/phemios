@@ -28,7 +28,13 @@ export function HomeDashboardView(props: HomeDashboardProps) {
   const [editing, setEditing] = createSignal(false),
     [target, setTarget] = createSignal<HomeInsertion>();
   const hint = createUniqueId(),
-    visible = createMemo(() => props.layout.filter((row) => row.visible).map((row) => row.id)),
+    visible = createMemo(() =>
+      props.layout
+        .filter(
+          (row) => row.visible || (row.id === "profile" && props.account?.connected === false),
+        )
+        .map((row) => row.id),
+    ),
     rendered = createMemo(() => (editing() ? props.layout.map((row) => row.id) : visible()));
   const now = createHomeTime(
     () => props.clockNow,
@@ -162,14 +168,16 @@ export function HomeDashboardView(props: HomeDashboardProps) {
               {t("Actualiser")}
             </Button>
           </Show>
-          <Button
-            icon={<Icon name="settings" />}
-            aria-expanded={editing()}
-            aria-pressed={editing()}
-            onClick={() => setEditing(!editing())}
-          >
-            {t("Personnaliser")}
-          </Button>
+          <Show when={props.account?.connected !== false}>
+            <Button
+              icon={<Icon name="settings" />}
+              aria-expanded={editing()}
+              aria-pressed={editing()}
+              onClick={() => setEditing(!editing())}
+            >
+              {t("Personnaliser")}
+            </Button>
+          </Show>
         </div>
       </header>
       <Feedback error persistent message={props.error ?? ""} />
@@ -209,7 +217,7 @@ export function HomeDashboardView(props: HomeDashboardProps) {
                   id={id}
                   host={host}
                   editing={editing()}
-                  hidden={!props.layout.find((row) => row.id === id)?.visible}
+                  hidden={!visible().includes(id)}
                   drag={drag}
                   hint={hint}
                   onMove={(direction) => move(id, direction)}

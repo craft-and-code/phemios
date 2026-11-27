@@ -23,6 +23,14 @@ for (const language of ["fr", "en"]) {
       assert.match(home, /href="https:\/\/craft-and-code\.github\.io\/FlacCompagnon\/"/);
       assert.doesNotMatch(home, /<iframe|<form|https?:\/\/[^" ]+\.(?:js|css|png|woff)/);
       assert.equal(pages.length, 12);
+      assert.match(home, /mcp\/(fr|en)\/index\.html/);
+      for (const slug of ["index", "configuration", "commands"]) {
+        const document = await readFile(path.join(out, "mcp", language, slug + ".html"), "utf8");
+        assert.ok(document.includes(`../${language === "fr" ? "en" : "fr"}/${slug}.html`));
+        assert.match(document, /phemios_application|phemios-player/);
+        assert.match(document, /class="manual-content"/);
+      }
+
       assert.ok(pages.some((page) => page.slug === "project-statistics"));
       const snapshot = JSON.parse(
         await readFile(path.join(out, "project-statistics.json"), "utf8"),

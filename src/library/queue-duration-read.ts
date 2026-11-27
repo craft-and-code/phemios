@@ -79,6 +79,7 @@ export function createQueueDurationRead(
   );
   return {
     total: createMemo(() => queueDuration(rows(), durations())),
+    durationMs: (reference: string) => durations().get(reference),
     hasTracks: () => rows().length > 0,
     pending: () => sources.some(({ exact }) => exact.pending()),
   };

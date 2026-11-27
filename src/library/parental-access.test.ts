@@ -363,3 +363,47 @@ it("refuses all podcasts without RSS entries and restores guest/admin access ind
     dispose();
   }
 });
+
+it.each(["local", "server"] as const)(
+  "never reuses a supervised catalogue for a returning administrator on %s",
+  async (source) => {
+    const session = { ...owner(), account: { id: "parent", username: "parent", role: "admin" } };
+    const state = createRoot((dispose) => ({
+      dispose,
+      access: createParentalAccess({
+        session: (at) => (at === source ? session : undefined),
+        source: () => source,
+        changed: vi.fn(),
+        unavailable: vi.fn(),
+        request: vi.fn().mockResolvedValue({ ...session.account, enabled: true }),
+      }),
+    }));
+    try {
+      await settleParental();
+      const snapshot: Snapshot = {
+        artists: [],
+        albums: [],
+        scannedAt: 1,
+        server: session.server,
+        accountId: session.account.id,
+      };
+      expect(state.access.catalogVisible(source, snapshot)).toBe(true);
+      expect(
+        state.access.catalogVisible(source, {
+          ...snapshot,
+          parentalEnabled: true,
+          accountId: "previous-child",
+        }),
+      ).toBe(false);
+      expect(state.access.catalogVisible(source, { ...snapshot, parentalEnabled: true })).toBe(
+        false,
+      );
+      if (source === "server")
+        expect(
+          state.access.catalogVisible(source, { ...snapshot, server: "http://another.invalid" }),
+        ).toBe(false);
+    } finally {
+      state.dispose();
+    }
+  },
+);

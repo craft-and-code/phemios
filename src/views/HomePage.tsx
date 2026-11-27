@@ -1,3 +1,5 @@
+import { HomeSignInView } from "../components/HomeSignInView";
+import { createAccountConnection } from "../components/account-connection";
 import { createToolPreferences } from "../library/tool-preferences";
 import { CoverPlay } from "../components/CoverPlay";
 import { latestEpisode, recentSubscriptions } from "../podcasts/latest";
@@ -21,7 +23,7 @@ import { HomeWeatherDialog } from "../components/HomeWeatherDialog";
 import { ConcertsWidget } from "../components/home-dashboard/ConcertsWidget";
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
-import { requestAede } from "../platform/desktop";
+import { isNative, requestAede } from "../platform/desktop";
 import { readFavouriteCollectionCount } from "../library/collection-card-actions";
 import { parseAccountRadioFavourites } from "../radio/account-favourites";
 import {
@@ -48,13 +50,42 @@ import { createHomeWeatherRead } from "../home/weather-read";
 import type { HomeWeatherLocation } from "../home/weather";
 import type { HomeResource, HomeWeather } from "../components/home-dashboard/types";
 /** The Home host reuses Aède facts, shared private preferences and the existing player/artwork services. */
-export function HomePage(props: {
+type HomePageProps = {
   onNavigate: (hash: string) => void;
   onGenre?: ((genre: string) => void) | undefined;
   onStartupReady?: (() => void) | undefined;
   onRecentAlbums?: (() => void) | undefined;
-}) {
+};
+/** Sign-in is available before the engine starts; private Home services mount only after admission. */
+export function HomePage(props: HomePageProps) {
   const library = useLibrary();
+  const account = createAccountConnection();
+  onMount(() => {
+    if (!library.session() && !library.demo) props.onStartupReady?.();
+  });
+  return (
+    <>
+      <account.Dialog />
+      <Show
+        when={library.demo || library.session()}
+        fallback={
+          <HomeSignInView
+            ready={!library.restoringSessions() && !account.busy()}
+            opened={account.opened()}
+            onConnect={() => account.open(isNative() ? "local" : "server")}
+          />
+        }
+      >
+        <ConnectedHomePage {...props} account={account} />
+      </Show>
+    </>
+  );
+}
+function ConnectedHomePage(
+  props: HomePageProps & { account: ReturnType<typeof createAccountConnection> },
+) {
+  const library = useLibrary();
+  const account = props.account;
   const albumTools = createToolPreferences();
   const releaseArtwork = library.waitForHomeArtwork();
   onCleanup(releaseArtwork);
@@ -573,6 +604,17 @@ export function HomePage(props: {
         />
       </Show>
       <HomeDashboardView
+        account={
+          library.demo
+            ? undefined
+            : {
+                connected: !!library.session(),
+                busy: account.busy(),
+                error: account.error(),
+                onConnect: account.open,
+                onDisconnect: account.disconnect,
+              }
+        }
         randomKind={profile.value().randomKind ?? "album"}
         onRandomKindChange={(randomKind) => profile.update((value) => ({ ...value, randomKind }))}
         onRandomPlay={random.play}

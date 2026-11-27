@@ -8,6 +8,12 @@ In **Shortcuts**, **Search** focuses the main search field with **⌘ + F** on M
 
 In Playback, Keep the screen active during playback makes a temporary system request. Pause and stop release it. Operating-system capabilities and policies can limit the behaviour; permanent lock settings are not changed.
 
+## Artwork cache
+
+In **Settings → Libraries → Image cache**, choose an **Artist**, then **Refresh artwork** to clear only that artist’s cached portraits, banners, backgrounds and logos on this device. Available artwork reloads from the library when next displayed, without restarting Phémios. Album covers, other artists and original files are retained. This action does not search the Internet.
+
+**Clear images** remains a global disk-cache purge.
+
 ## Tag vocabulary
 
 In **Tags**, use **Sort tags A to Z** for natural alphanumeric order: Tag 2 precedes Tag 10. Drag a row’s grip for a custom order; with the keyboard, select a row and use **Alt + Up/Down**. The first ten tags are offered directly when adding tags, alongside autocomplete. Choosing a tag preserves any unfinished text in the input.
@@ -25,6 +31,8 @@ The **Excluded tracks** tab lists unchecked album tracks in the selected library
 Audio files and existing saved playlists remain unchanged. Older engines need an update and restart to provide this private search. The checkbox tooltip describes its available action: **Exclude** for an included track, **Include** for an excluded track.
 
 ## Several accounts, one catalogue
+
+Sign in directly from **Home → Connect**, even when the local engine is stopped. Before sign-in, Home shows only a neutral account widget; personal widgets appear after authentication. Entering credentials starts Aède against the existing library. Settings are not required for sign-in.
 
 Aède owns accounts, permissions and parental rules. Phémios exposes them in Settings. An administrator can restrict artists, radio, podcasts and listening budgets for a supervised account; administration and locking details belong to the [Aède manual](https://craft-and-code.github.io/aede/docs/en/server/accounts.html).
 
@@ -85,3 +93,11 @@ The alphabet threshold also applies to Boxsets, Compilations and Composers, usin
 The index follows reverse sorting (Z–A). Settings → Libraries has independent album and artist thresholds, defaulting to 1000 and 200. Zero hides the corresponding index. Artist posters keep their existing inner scrolling viewport.
 
 The per-album profile panel and the playback profile summary are temporarily hidden pending centralized DSP profile management. Saved album bindings remain active in Aède; global DSP controls remain in Playback preferences.
+
+## Sign-in and inactivity delay
+
+On Home, the profile widget displays **Connect** while disconnected. **Switch account**, beside Local or Server, reopens the sign-in dialog. The **Sign out** icon retires the selected session; the former bottom sidebar button is removed.
+
+Settings → Accounts lets you choose automatic sign-out after 5, 15, 30, 60 or 120 inactive minutes, or **Never**. The default is 30 minutes and applies to this device. Active playback prevents this sign-out; absolute server expiry and revocation remain authoritative.
+
+For assistants, see the separate [MCP section](../../mcp/en/index.html).

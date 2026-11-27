@@ -156,7 +156,8 @@ export function createNavigation(
     backPending = false,
     restoration = 0,
     positionEpoch = crypto.randomUUID(),
-    epochResetPending = false;
+    epochResetPending = false,
+    loginBoundary = false;
   const wrapped = (value: Entry) => ({
     ...record(host.current().state),
     phemiosNavigation: { version: 1, ...value, positionEpoch },
@@ -227,13 +228,15 @@ export function createNavigation(
   const unlisten = host.listen(() => {
     const current = host.current(),
       hash = current.hash || "#/home";
-    if (hash === entry().hash) return;
+    if (hash === entry().hash && !backPending) return;
     remember();
     const sameOwner =
       record(record(current.state).phemiosNavigation).positionEpoch === positionEpoch;
     // Historical display names and collection context are private to the initiating owner too.
-    const next = sameOwner ? read(hash, current.state) : { hash: retireSearch(hash), top: 0 };
-    if (next.hash !== hash) host.replace(wrapped(next), next.hash);
+    const next = sameOwner
+      ? read(hash, current.state)
+      : { hash: loginBoundary ? "#/home" : retireSearch(hash), top: 0 };
+    if (!sameOwner || next.hash !== hash) host.replace(wrapped(next), next.hash);
     const queued = pendingDestination;
     pendingDestination = undefined;
     backPending = false;
@@ -253,6 +256,23 @@ export function createNavigation(
     host.cancelRestore?.();
     unlisten();
   });
+  /** A new login cannot return into a predecessor's views through browser Back/Forward. */
+  function reset() {
+    positionEpoch = crypto.randomUUID();
+    loginBoundary = true;
+    epochResetPending = true;
+    positions.clear();
+    cataloguePositions.clear();
+    biographies.clear();
+    catalogueViewport = undefined;
+    pendingDestination = backPending
+      ? { hash: "#/home", options: { resetScroll: true } }
+      : undefined;
+    const next: Entry = { hash: "#/home", top: 0 };
+    host.replace(wrapped(next), next.hash);
+    setEntry(next);
+    restore(next);
+  }
   function navigate(hash: string, options: NavigationOptions = {}) {
     if (!safeHash(hash)) return false;
     if (backPending) {
@@ -346,6 +366,7 @@ export function createNavigation(
     bindCatalogueViewport,
     retainedBiography,
     retainBiography,
+    reset,
     navigate,
     goBack,
     toggleSection,

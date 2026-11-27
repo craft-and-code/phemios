@@ -8,6 +8,7 @@ edition = "2024"
 rust-version = "1.90"
 license = "MPL-2.0"
 [workspace.dependencies]
+aede-mcp = { path = "../aede/crates/aede-mcp", default-features = false }
 aede-devices = { path = "../aede/crates/aede-devices" }
 # Reproducible release/check pin; native development switches both crates to ../aede.
 aede-audio = { path = "../aede/crates/aede-audio", default-features = false }

@@ -113,6 +113,29 @@ impl Images {
         })
     }
 
+    pub(super) fn remove(&self, paths: &[PathBuf]) -> Result<ImageCacheUsage, String> {
+        self.locked(|index, folders, limit_mib| {
+            self.retire_downloads()?;
+            for path in paths {
+                match fs::remove_file(path) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == ErrorKind::NotFound => {}
+                    Err(_) => {
+                        index.stamps = None;
+                        return Err("Suppression du cache impossible.".into());
+                    }
+                }
+                index.remove(path);
+            }
+            index.stamps = Some(stamps(folders)?);
+            Ok(ImageCacheUsage {
+                used_bytes: index.used,
+                limit_mib,
+                max_mib: MAX_MIB,
+            })
+        })
+    }
+
     pub(super) fn clear_source(&self, folder: &Path) -> Result<(), String> {
         self.locked(|index, _, _| {
             self.retire_downloads()?;

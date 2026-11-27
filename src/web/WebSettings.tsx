@@ -1,3 +1,4 @@
+import { PasswordInput } from "../components/PasswordInput";
 import { createSignal, Show } from "solid-js";
 import { useLibrary } from "../library/context";
 import { publicWebDemo, webMode } from "./runtime";
@@ -118,18 +119,15 @@ export function WebSettings() {
                     required
                   />
                 </label>
-                <label>
-                  {t("Mot de passe")}
-                  <input
-                    name="password"
-                    type="password"
-                    enterkeyhint="go"
-                    value={password()}
-                    onInput={(event) => setPassword(event.currentTarget.value)}
-                    autocomplete="current-password"
-                    required
-                  />
-                </label>
+                <PasswordInput
+                  label={t("Mot de passe")}
+                  name="password"
+                  enterkeyhint="go"
+                  value={password()}
+                  onInput={(event) => setPassword(event.currentTarget.value)}
+                  autocomplete="current-password"
+                  required
+                />
                 <ActionButton
                   type="submit"
                   icon="users"

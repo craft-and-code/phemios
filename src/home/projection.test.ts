@@ -306,3 +306,11 @@ it("formats the numeric total after adding collections and keeps legacy totals u
     }).value,
   ).toHaveLength(legacy.value!.length + 2);
 });
+
+it("distinguishes brief measured listening from zero without inflating its amount", () => {
+  const raw = homeStatisticsFixture("local");
+  raw.daily = raw.daily.map((day, index) => ({ ...day, native_ms: index === 6 ? 15000 : 0 }));
+  const days = homeDataFromStatistics(parseHomeStatistics(raw, "local")).weeklyListening.value!;
+  expect(days[0]).toMatchObject({ amount: 0, valueLabel: "0 h 0 min" });
+  expect(days[6]).toMatchObject({ amount: 15000, valueLabel: "< 1 min" });
+});

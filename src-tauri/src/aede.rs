@@ -211,6 +211,7 @@ pub(crate) enum ImageCacheAction {
     Status,
     Limit { mib: u32 },
     Clear,
+    RefreshArtist { reference: String },
 }
 
 /// Device-wide controls are confined to the application-owned image cache.
@@ -221,11 +222,28 @@ pub(crate) async fn aede_image_cache(
     state: State<'_, Aede>,
 ) -> Result<Value, String> {
     bridge(version)?;
-    let cache = state.server.cache.clone();
-    let usage = blocking(move || match action {
-        ImageCacheAction::Status => cache.image_usage(),
-        ImageCacheAction::Limit { mib } => cache.set_image_limit(mib),
-        ImageCacheAction::Clear => cache.clear_images(),
+    let (cache, target) = match &action {
+        ImageCacheAction::RefreshArtist { reference } => {
+            let (origin, reference) = phemios_core::federation::resolve(reference)?;
+            let source = state.owner(origin);
+            let snapshot = source
+                .snapshot
+                .lock()
+                .map_err(|_| "Cache natif indisponible.")?
+                .clone()
+                .ok_or("Synchronisez le catalogue avant les images.")?;
+            (source.cache.clone(), Some((snapshot, reference)))
+        }
+        _ => (state.server.cache.clone(), None),
+    };
+    let usage = blocking(move || match (action, target) {
+        (ImageCacheAction::Status, _) => cache.image_usage(),
+        (ImageCacheAction::Limit { mib }, _) => cache.set_image_limit(mib),
+        (ImageCacheAction::Clear, _) => cache.clear_images(),
+        (ImageCacheAction::RefreshArtist { .. }, Some((snapshot, reference))) => {
+            cache.clear_artist_images(&snapshot, &reference)
+        }
+        _ => Err("Référence d’artiste invalide.".into()),
     })
     .await?;
     Ok(serde_json::json!({
@@ -328,9 +346,6 @@ async fn aede_request_inner(
         }
     }
     let origin = phemios_core::federation::request_origin(&mut query, &mut body, fallback)?;
-    if origin == phemios_core::federation::Source::Local {
-        phemios_core::network::managed_account_request(&method, &path)?;
-    }
     // Owner-bearing reads and all mutations must retain the frontend's original
     // process ticket; choosing whichever client is current after IPC queuing is unsafe.
     if expected_session.is_none()
@@ -342,6 +357,22 @@ async fn aede_request_inner(
         return Err("Session remplacée ou déconnectée. Reconnectez-vous.".into());
     }
     let client = client(state.owner(origin))?;
+    if origin == phemios_core::federation::Source::Local {
+        if matches!(method.as_str(), "POST" | "PATCH")
+            && path.starts_with("/api/admin/v1/accounts")
+            && let Some(username) = body.as_ref().and_then(|body| body["username"].as_str())
+        {
+            phemios_core::network::personal_account_name(username)?;
+        }
+        let identity = client.account();
+        phemios_core::network::managed_account_request(
+            &method,
+            &path,
+            identity["account"]["username"]
+                .as_str()
+                .ok_or("Compte local invalide.")?,
+        )?;
+    }
     let session = state.owner(origin).session.clone();
     let generation = state.owner(origin).generation.clone();
     let engine = state.engine.clone();

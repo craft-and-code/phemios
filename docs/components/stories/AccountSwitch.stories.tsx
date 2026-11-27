@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { createSignal, Show, For } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { expect, userEvent, within, waitFor } from "storybook/test";
-import { AccountSwitchView, SidebarAccountButton } from "../../../src/components/AccountSwitchView";
+import { AccountSwitchView } from "../../../src/components/AccountSwitchView";
 import { AccountAccessState } from "../../../src/components/AccountAccessState";
 import type { SourceId } from "../../../src/library/sources";
 function Demo(props: { busy?: boolean; needsAdministrator?: boolean; managed?: boolean }) {
@@ -22,24 +22,9 @@ function Demo(props: { busy?: boolean; needsAdministrator?: boolean; managed?: b
         "max-height": "calc(100dvh - 40px)",
       }}
     >
-      <aside class="sidebar" aria-label="Navigation principale">
-        <nav>
-          <For each={Array.from({ length: 30 }, (_, i) => `Menu ${i + 1}`)}>
-            {(label) => (
-              <a href="#" onClick={(e) => e.preventDefault()}>
-                {label}
-              </a>
-            )}
-          </For>
-        </nav>
-        <div class="connection">Bibliothèque locale</div>
-        <SidebarAccountButton
-          name="Camille Laurent · un nom de compte très long"
-          username={props.managed ? (signedIn() ? "phemios-local" : "") : "camille"}
-          busy={false}
-          onOpen={() => setOpen(true)}
-        />
-      </aside>
+      <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        Changer de compte
+      </button>
       <div>
         <Show when={props.managed && signedIn()}>
           <AccountAccessState error="Session expirée." pending={false} />
@@ -112,13 +97,7 @@ type Story = StoryObj<typeof meta>;
 export const SwitchAccount: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement),
-      trigger = c.getByRole("button", { name: /Camille Laurent/ });
-    const sidebar = canvasElement.querySelector(".sidebar")!,
-      nav = sidebar.querySelector("nav")!;
-    expect(trigger.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      sidebar.getBoundingClientRect().bottom,
-    );
-    expect(nav.scrollHeight).toBeGreaterThan(nav.clientHeight);
+      trigger = c.getByRole("button", { name: "Changer de compte" });
     await userEvent.click(trigger);
     const dialog = within(document.body).getByRole("dialog"),
       d = within(dialog);
@@ -145,7 +124,7 @@ export const SwitchAccount: Story = {
 };
 export const Dialog: Story = {
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: /Camille Laurent/ }));
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Changer de compte" }));
   },
 };
 export const AdministratorRequired: Story = { ...Dialog, args: { needsAdministrator: true } };
@@ -155,7 +134,7 @@ export const LockedManagedAccount: Story = {
   args: { managed: true, needsAdministrator: true },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement),
-      trigger = c.getByRole("button", { name: /Camille Laurent/ });
+      trigger = c.getByRole("button", { name: "Changer de compte" });
     expect(c.getByText("Session expirée.")).toBeVisible();
     await userEvent.click(trigger);
     const d = within(document.body).getByRole("dialog");

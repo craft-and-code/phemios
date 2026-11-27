@@ -205,6 +205,7 @@ export function PlaybackQueue(props: {
           {(row) => (
             <QueueTrackRow
               row={row}
+              durationMs={duration.durationMs(row.reference)}
               position={positions().get(row.index)!}
               total={player.queue().length}
               standalone={props.standalone}
@@ -274,8 +275,8 @@ export function PlaybackQueue(props: {
                 },
                 onChoose: (candidate) => void lyrics.acquire(row.reference, candidate),
                 onAction: () => {
-                  if (lyrics.trackBusy(row.reference)) void lyrics.cancel();
-                  else void lyrics.acquire(row.reference);
+                  if (lyrics.trackBusy(row.reference)) return lyrics.cancel();
+                  return lyrics.acquire(row.reference);
                 },
               }}
               removeDisabled={

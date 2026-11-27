@@ -1,5 +1,5 @@
 import { LyricsIcon, lyricsTimingLabel } from "./LyricsIcon";
-import { createSignal, Show } from "solid-js";
+import { createSignal, onCleanup, Show } from "solid-js";
 import { t } from "../i18n";
 import { ActivityGlyph } from "./ActivityGlyph";
 import { Icon } from "./Icon";
@@ -7,6 +7,7 @@ import { LyricsVersionDialog } from "./LyricsVersionDialog";
 import type { LyricsVersion } from "../library/lyrics-versions";
 /** Align the number with the title and optional lyric acquisition underneath it. */
 export function QueueTrackLeading(props: {
+  identity?: string;
   position: number;
   total: number;
   available: boolean;
@@ -17,8 +18,12 @@ export function QueueTrackLeading(props: {
   disabled: boolean;
   versions?: readonly LyricsVersion[] | undefined;
   onChoose?: (candidate: number) => void;
-  onAction: () => void;
+  onAction: () => void | Promise<void>;
 }) {
+  let alive = true;
+  onCleanup(() => {
+    alive = false;
+  });
   const [opened, setOpened] = createSignal<readonly LyricsVersion[]>();
   const choices = () => (props.onChoose && props.versions?.length ? props.versions : undefined);
   const label = () =>
@@ -54,11 +59,25 @@ export function QueueTrackLeading(props: {
               aria-label={label()}
               aria-haspopup={!props.busy && choices() ? "dialog" : undefined}
               disabled={props.disabled}
-              onClick={(event) => {
+              onClick={async (event) => {
                 // Swapping the icon for activity can detach the original SVG target before row delegation.
                 event.stopPropagation();
                 if (!props.busy && choices()) setOpened(choices());
-                else props.onAction();
+                else {
+                  const cancelled = props.busy,
+                    identity = props.identity;
+                  await props.onAction();
+                  if (
+                    alive &&
+                    identity === props.identity &&
+                    !cancelled &&
+                    !props.busy &&
+                    !props.disabled &&
+                    !props.available &&
+                    choices()
+                  )
+                    setOpened(choices());
+                }
               }}
             >
               <Show when={props.busy} fallback={<Icon name="lyrics-download" />}>

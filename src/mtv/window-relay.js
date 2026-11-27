@@ -5,8 +5,15 @@ window.addEventListener("message", (event) => {
     event.data?.type !== "phemios-mtv-forward"
   )
     return;
-  const frame = document.querySelector("iframe.mtv-frame"),
-    message = event.data.message;
+  const frame = document.querySelector("iframe.mtv-frame");
+  let message = event.data.message;
+  if (typeof message === "string") {
+    try {
+      message = JSON.parse(message);
+    } catch {
+      return;
+    }
+  }
   if (!frame?.contentWindow || !message || typeof message !== "object") return;
   const native =
     ["phemios-mtv-load", "phemios-mtv-play", "phemios-mtv-pause"].includes(message.type) &&
@@ -16,11 +23,33 @@ window.addEventListener("message", (event) => {
     typeof message.paused === "boolean" &&
     Number.isSafeInteger(message.intent) &&
     message.intent >= 0;
+  const nativeMedia =
+    (message.type === "phemios-mtv-volume" &&
+      typeof message.value === "number" &&
+      Number.isFinite(message.value) &&
+      message.value >= 0 &&
+      message.value <= 1) ||
+    (message.type === "phemios-mtv-seek" &&
+      /^[A-Za-z0-9_-]{11}$/.test(message.id) &&
+      typeof message.position === "number" &&
+      Number.isFinite(message.position) &&
+      message.position >= 0 &&
+      message.position <= 604800);
   const youtube =
     message.event === "command" &&
-    ["playVideo", "pauseVideo"].includes(message.func) &&
     Array.isArray(message.args) &&
-    message.args.length === 0;
+    ((["playVideo", "pauseVideo"].includes(message.func) && message.args.length === 0) ||
+      (message.func === "setVolume" &&
+        message.args.length === 1 &&
+        Number.isFinite(message.args[0]) &&
+        message.args[0] >= 0 &&
+        message.args[0] <= 100) ||
+      (message.func === "seekTo" &&
+        message.args.length === 2 &&
+        Number.isFinite(message.args[0]) &&
+        message.args[0] >= 0 &&
+        message.args[0] <= 604800 &&
+        message.args[1] === true));
   const subscribe =
     message.event === "command" &&
     message.func === "addEventListener" &&
@@ -28,6 +57,6 @@ window.addEventListener("message", (event) => {
     message.args.length === 1 &&
     message.args[0] === "onStateChange";
   const listening = message.event === "listening" && message.id === "phemios-mtv";
-  if (native || youtube || subscribe || listening)
-    frame.contentWindow.postMessage(message, new URL(frame.src).origin);
+  if (native || nativeMedia || youtube || subscribe || listening)
+    frame.contentWindow.postMessage(event.data.message, new URL(frame.src).origin);
 });

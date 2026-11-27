@@ -13,7 +13,8 @@ export async function localDevelopmentPackages(root, metadata) {
     throw error;
   }
   const names = ["aede-audio", "aede-autoeq"];
-  if (/^aede-devices\s*=/m.test(manifest)) names.push("aede-devices");
+  for (const name of ["aede-devices", "aede-mcp"])
+    if (new RegExp(`^${name}\\s*=`, "m").test(manifest)) names.push(name);
   if (
     !names.every((name) =>
       new RegExp(`^${name}\\s*=\\s*\\{\\s*path = "../aede/crates/${name}"`, "m").test(manifest),
@@ -26,6 +27,7 @@ export async function localDevelopmentPackages(root, metadata) {
   if (names.includes("aede-devices"))
     for (const name of ["aede-devices", "aede-core", "aede-moods", "aede-accounts"])
       owned.add(name);
+  if (names.includes("aede-mcp")) owned.add("aede-mcp");
   for (const item of metadata.packages.filter((p) => p.source === null)) {
     if (!item.manifest_path) continue;
     let location;

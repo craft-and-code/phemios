@@ -427,6 +427,26 @@ export async function loginLocalAccount(username: string, password: string) {
   rememberNativeSession("local", account);
   return account;
 }
+/** Replace the default account credentials while preserving its stable personal owner. */
+export async function initializeLocalAccount(
+  username: string,
+  password: string,
+  owner: import("../library/server").AccountSession,
+) {
+  const operation = ++sessionOperations.local;
+  const account = await nativeCall<import("../library/server").AccountSession>(
+    "local_initialize_account",
+    {
+      username,
+      password,
+      expectedSession: owner.nativeSession,
+    },
+  );
+  if (operation !== sessionOperations.local)
+    throw Error(t("Session remplacée ou déconnectée. Reconnectez-vous."));
+  rememberNativeSession("local", account);
+  return account;
+}
 export const syncAede = (source: SourceId = requestSource) =>
   reachableCall<unknown>(source, nativeSessions[source], "aede_sync", { source });
 /** Do not replay mutations; only publish availability for the login captured before IPC. */
@@ -460,7 +480,10 @@ export async function clearServerCache(current: () => boolean = () => true) {
   return nativeCall<void>("aede_clear_server_cache");
 }
 export type ImageCacheAction =
-  { kind: "status" } | { kind: "limit"; mib: number } | { kind: "clear" };
+  | { kind: "status" }
+  | { kind: "limit"; mib: number }
+  | { kind: "clear" }
+  | { kind: "refresh_artist"; reference: string };
 export interface ImageCacheUsage {
   usedBytes: number;
   limitMib: number;
@@ -468,7 +491,11 @@ export interface ImageCacheUsage {
 }
 /** Device-local controls require the additive native bridge capability. */
 export async function manageImageCache(action: ImageCacheAction): Promise<ImageCacheUsage> {
-  if (!(await getRuntimeInfo()).capabilities?.includes("image_cache_v1"))
+  if (
+    !(await getRuntimeInfo()).capabilities?.includes(
+      action.kind === "refresh_artist" ? "image_cache_artist_refresh_v1" : "image_cache_v1",
+    )
+  )
     throw new Error(t("Mettez à jour puis redémarrez Phémios pour gérer le cache des images."));
   return nativeCall<ImageCacheUsage>("aede_image_cache", { action });
 }
@@ -1274,4 +1301,53 @@ async function requireArtistReportImages() {
       ),
       { name: "ArtistReportImagesUnsupported" },
     );
+}
+
+/** Account-owned ListenBrainz operations; only a process ticket selects credentials and files. */
+export const listenBrainzRequest = (
+  source: SourceId,
+  owner: import("../library/server").AccountSession,
+  change: import("../library/listenbrainz").ListenBrainzChange,
+) => nativeCall<unknown>("listenbrainz", { source, session: owner.nativeSession, change });
+
+/** Only the current main-window account can own the private MCP player relay. */
+export async function listenForLocalPlayer(
+  session: string,
+  callback: (
+    request: import("../library/local-player-control").LocalPlayerRequest,
+  ) => Promise<unknown>,
+  source: SourceId = "local",
+): Promise<(() => Promise<void>) | undefined> {
+  const runtime = await getRuntimeInfo();
+  if (!runtime.capabilities?.includes("local_player_control_v1")) return;
+  if (source === "server" && !runtime.capabilities.includes("local_application_control_v1"))
+    throw Error("Update Phémios to control its server account");
+  type Event = {
+    registration: number;
+    ticket: number;
+    request: import("../library/local-player-control").LocalPlayerRequest;
+  };
+  const channel = new Channel<Event>();
+  channel.onmessage = (event) => {
+    void (async () => {
+      let result: unknown, error: string | undefined;
+      try {
+        result = await callback(event.request);
+      } catch (failure) {
+        error = String(failure).slice(0, 512);
+      }
+      await nativeCall<void>("local_control_reply", {
+        registration: event.registration,
+        ticket: event.ticket,
+        result: error === undefined ? result : null,
+        error: error ?? null,
+      });
+    })().catch(console.error);
+  };
+  const registration = await nativeCall<number>("local_control_listen", {
+    session,
+    source,
+    channel,
+  });
+  return () => nativeCall<void>("local_control_unlisten", { registration });
 }

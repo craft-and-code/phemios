@@ -1,3 +1,4 @@
+import { trackDuration } from "../library/detail-format";
 import { PlayingBarsView } from "./PlayingBarsView";
 import { children, Show, onCleanup, type JSX } from "solid-js";
 import { t } from "../i18n";
@@ -10,6 +11,7 @@ import { QueueTrackLeading } from "./QueueTrackLeading";
 /** Queue occurrence presentation keeps remove, lyric acquisition and transport independent. */
 export function QueueTrackRow(props: {
   row: PlayableSelection & { index: number };
+  durationMs?: number | null | undefined;
   position: number;
   total: number;
   standalone?: boolean | undefined;
@@ -33,7 +35,7 @@ export function QueueTrackRow(props: {
     disabled: boolean;
     versions?: readonly LyricsVersion[] | undefined;
     onChoose?: (candidate: number) => void;
-    onAction: () => void;
+    onAction: () => void | Promise<void>;
   };
 }) {
   // JSX-valued props are getters; resolve once so layout probes do not mount hidden artwork copies.
@@ -44,6 +46,12 @@ export function QueueTrackRow(props: {
       : [props.row.video ? t("Vidéo") : undefined, props.row.artist, props.row.album?.title]
           .filter(Boolean)
           .join(" · ");
+  const duration = () => {
+    const ms = props.durationMs ?? props.row.durationMs ?? props.row.video?.item.duration_ms;
+    return !props.row.radio && typeof ms === "number" && Number.isFinite(ms) && ms > 0
+      ? trackDuration(ms)
+      : "";
+  };
   const activity = () => (
     <span class="queue-track-state" onClick={(event) => event.stopPropagation()}>
       <Show when={props.status}>
@@ -97,6 +105,7 @@ export function QueueTrackRow(props: {
         <Icon name="grip" />
       </button>
       <QueueTrackLeading
+        identity={props.row.reference}
         position={props.position}
         total={props.total}
         video={!!props.row.video}
@@ -119,7 +128,12 @@ export function QueueTrackRow(props: {
       </Show>
       <button class="queue-track" disabled={!props.playable} onClick={props.onPlay}>
         <span class="queue-track-description">
-          <strong>{props.row.title}</strong>
+          <span class="queue-track-title">
+            <strong>{props.row.title}</strong>
+            <Show when={duration()}>
+              {(value) => <small class="queue-track-duration">{value()}</small>}
+            </Show>
+          </span>
           <Show when={description()}>{(value) => <small>{value()}</small>}</Show>
         </span>
         <Show when={!props.standalone}>{activity()}</Show>

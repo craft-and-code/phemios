@@ -52,7 +52,22 @@ window.addEventListener("message", (event) => {
   if (event.source !== parent || !event.data || typeof event.data !== "object") return;
   if (Number.isSafeInteger(event.data.intent) && event.data.intent >= intent)
     intent = event.data.intent;
-  if (
+  if (event.data.type === "phemios-mtv-volume") {
+    const value = event.data.value;
+    if (ready && typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1)
+      player.setVolume(value * 100);
+  } else if (event.data.type === "phemios-mtv-seek") {
+    const position = event.data.position;
+    if (
+      ready &&
+      event.data.id === previous &&
+      typeof position === "number" &&
+      Number.isFinite(position) &&
+      position >= 0 &&
+      position <= 604800
+    )
+      player.seekTo(position, true);
+  } else if (
     event.data.type === "phemios-mtv-load" &&
     Array.isArray(event.data.ids) &&
     event.data.ids.length <= 50000 &&

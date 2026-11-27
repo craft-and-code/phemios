@@ -86,6 +86,7 @@ export function createSavedSettings(
     [status, setStatus] = createSignal("");
   const [nameRevision, setNameRevision] = createSignal(0);
   const refreshName = () => setNameRevision((revision) => revision + 1);
+  let hydration: Promise<void> = Promise.resolve();
   let generation = 0,
     loaded = false,
     loading = false,
@@ -119,7 +120,7 @@ export function createSavedSettings(
       window.dispatchEvent(new Event("phemios-preferences"));
       if (!identity) return;
       const projection = interfaceProfileIdentity();
-      void (async () => {
+      hydration = (async () => {
         try {
           const info = await requestAede<{ capabilities?: string[] }>(
             "/api/v1/status",
@@ -250,7 +251,7 @@ export function createSavedSettings(
   }
   const localAccount = () => {
     const identity = session();
-    return identity && managedLocalAccount(identity.account, source()) ? identity : undefined;
+    return identity && source() === "local" ? identity : undefined;
   };
   function localAccountName(): string {
     nameRevision();
@@ -261,9 +262,12 @@ export function createSavedSettings(
     return raw === null ? "" : (JSON.parse(raw) as string);
   }
   async function saveAccountName(identity: AccountSession, raw: string) {
-    if (!loaded || identity !== localAccount())
+    if (identity !== localAccount())
       throw Error(t("Synchronisation des préférences indisponible."));
     const epoch = generation;
+    await hydration;
+    if (!loaded || epoch !== generation || identity !== localAccount())
+      throw Error(error() || t("Synchronisation des préférences indisponible."));
     const value = parseAccountName(raw);
     await enqueue(accountNameKey, value, identity, "local", epoch);
     if (epoch !== generation || identity !== localAccount())
@@ -293,7 +297,10 @@ export function createSavedSettings(
     localAccount,
     localAccountName,
     accountName: () =>
-      localAccount() ? localAccountName() || t("Compte local") : session()?.account.username,
+      localAccountName() ||
+      (localAccount() && managedLocalAccount(localAccount()!.account, "local")
+        ? t("Compte local")
+        : session()?.account.username),
     saveAccountName,
     async flush() {
       await queue;

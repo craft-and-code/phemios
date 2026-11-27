@@ -61,6 +61,8 @@ it("loads each legacy edition from its own library, totals repeats and reuses re
   }));
   try {
     await vi.waitFor(() => expect(read.total()).toEqual({ milliseconds: 45000, unknown: 1 }));
+    expect(read.durationMs(track.reference)).toBe(10000);
+    expect(read.durationMs(oldRemoteTrack.reference)).toBe(25000);
     expect(albums).toHaveBeenCalledTimes(2);
     expect(albums).toHaveBeenCalledWith(album.reference, expect.objectContaining({ owner: local }));
     expect(albums).toHaveBeenCalledWith(

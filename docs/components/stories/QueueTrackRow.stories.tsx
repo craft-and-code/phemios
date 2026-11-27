@@ -30,6 +30,7 @@ function Demo(props: {
         album: null,
         number: index + 1,
         albumTotal: 3,
+        durationMs: index === 0 ? 185000 : null,
         ...(props.videoRow && index === 1
           ? {
               video: {
@@ -357,14 +358,16 @@ export const ChooseLyrics: Story = {
     expect(select).toHaveFocus();
     expect(dialog.getBoundingClientRect().right).toBeLessThan(window.innerWidth);
     await userEvent.click(within(dialog).getByText("Version LRCLIB"));
-    await userEvent.selectOptions(select, "20");
+    await userEvent.click(select);
+    await userEvent.click(within(dialog).getByRole("option", { name: /Version 2/ }));
     expect(result).toHaveTextContent("Aucune");
     expect(canvas.getByLabelText("Starts")).toHaveTextContent("0");
     await userEvent.click(within(dialog).getByRole("button", { name: "Annuler" }));
     expect(launch).toHaveFocus();
     await userEvent.click(launch);
     const reopened = within(document.body).getByRole("dialog");
-    await userEvent.selectOptions(within(reopened).getByRole("combobox"), "20");
+    await userEvent.click(within(reopened).getByRole("combobox"));
+    await userEvent.click(within(reopened).getByRole("option", { name: /Version 2/ }));
     await userEvent.click(
       within(reopened).getByRole("button", { name: "Télécharger cette version" }),
     );
@@ -519,5 +522,17 @@ export const RadioPlaying: Story = {
       ),
     );
     canvasElement.dataset.radioBarsChecked = "passed";
+  },
+};
+
+export const Durations: Story = {
+  args: { count: 2, numberingMax: 9 },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement),
+      title = c.getByText("Northern Lights").getBoundingClientRect(),
+      duration = c.getByText("3:05").getBoundingClientRect();
+    expect(duration.left).toBeGreaterThan(title.right);
+    expect(Math.abs(duration.top + duration.height - title.top - title.height)).toBeLessThan(5);
+    expect(c.queryByText("0:00")).toBeNull();
   },
 };

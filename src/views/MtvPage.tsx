@@ -30,9 +30,7 @@ export function MtvPage(props: { visible: boolean }) {
       !library.parental.status()?.policy.enabled,
   );
   const [catalog, setCatalog] = createSignal<MtvCatalog>(),
-    [error, setError] = createSignal(""),
-    [channel, setChannel] = createSignal("1stday"),
-    [year, setYear] = createSignal<number>();
+    [error, setError] = createSignal("");
   const playerHost = isNative() ? { open: openMtvPlayer, close: closeMtvPlayer } : undefined;
   const session = library.mtv;
   const popup = createMtvWindow({
@@ -64,8 +62,6 @@ export function MtvPage(props: { visible: boolean }) {
     identity();
     setCatalog(undefined);
     setError("");
-    setChannel("1stday");
-    setYear(undefined);
   });
   createEffect(() => {
     if (!props.visible || !allowed() || catalog()) return;
@@ -98,12 +94,13 @@ export function MtvPage(props: { visible: boolean }) {
         visible={props.visible}
         videoWindow={popup.target()}
         bookmark={session.bookmark()}
+        media={session.media()}
         displayRevision={session.displayRevision()}
         onBookmark={session.captureBookmark}
         catalog={catalog()}
         playerHost={playerHost}
-        channel={channel()}
-        year={year()}
+        channel={session.channel()}
+        year={session.year()}
         active={session.active()}
         paused={session.paused()}
         busy={display.moving() || session.busy()}
@@ -112,15 +109,12 @@ export function MtvPage(props: { visible: boolean }) {
         onState={session.observe}
         onChannel={(value) => {
           void session.start(() => {
-            setChannel(value);
-            setYear(undefined);
-            session.captureBookmark(undefined);
+            session.selectProgramme(value, undefined);
           });
         }}
         onYear={(value) => {
           void session.start(() => {
-            setYear(value);
-            session.captureBookmark(undefined);
+            session.selectProgramme(session.channel(), value);
           });
         }}
         onStart={() => {

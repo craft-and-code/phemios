@@ -1,3 +1,9 @@
+import { installMediaApplicationControls } from "./application-media-controls";
+import { createApplicationControls } from "./application-controls";
+import { installLibraryApplicationControls } from "./application-library-controls";
+import { createSessionIdle } from "./session-idle";
+import { createLocalPlayerControl } from "./local-player-control";
+import { createListenBrainz } from "./listenbrainz";
 import { createPreferredCovers } from "./preferred-covers";
 import { sourceCapabilities } from "./album-visibility";
 import { createMtvSession } from "../mtv/session";
@@ -54,6 +60,7 @@ import { catalogOrigins, effectiveSource, referenceSource, type SourceId } from 
 import {
   startLocal,
   loginLocalAccount,
+  initializeLocalAccount as initializeLocalAccountNative,
   stopLocal,
   localStatus,
   setRequestSource,
@@ -89,6 +96,7 @@ import { createStore } from "solid-js/store";
 import { demoAlbums, demoArtists } from "../demo/catalog";
 import {
   artworkAede,
+  manageImageCache,
   cachedAede,
   clearServerCache as clearServerCacheNative,
   isNative,
@@ -101,6 +109,7 @@ import { parseSnapshot, type AccountSession, type Snapshot, type Annotation } fr
 import type { Artist, Album } from "./types";
 interface Library {
   mtv: ReturnType<typeof createMtvSession>;
+  listenBrainz: ReturnType<typeof createListenBrainz>;
   radioListenLater: ReturnType<typeof createAccountRadioFavourites>;
   albumVideo: ReturnType<typeof createAlbumVideoPlayback>;
   externalListening: ReturnType<typeof createExternalListening>;
@@ -113,6 +122,10 @@ interface Library {
   lyricsTiming: ReturnType<typeof createLyricsTiming>;
   albumLyrics: ReturnType<typeof createAlbumLyrics>;
   savedSettings: ReturnType<typeof createSavedSettings>;
+  idleSession: ReturnType<typeof createSessionIdle>;
+  applicationControls: ReturnType<typeof createApplicationControls>;
+  /** Snapshot the active account reservation for external-command admission. */
+  accountChanging: () => boolean;
   missing: ReturnType<typeof createMissingCatalog>;
   missingArtwork: {
     image: (row: import("./missing").MissingAlbum) => string | undefined;
@@ -167,6 +180,7 @@ interface Library {
   sessionFor: (reference: string) => AccountSession | undefined;
   enableLocal: () => Promise<void>;
   disableLocal: () => Promise<void>;
+  initializeLocalAccount: (username: string, password: string) => Promise<void>;
   switchAccount: (
     source: SourceId,
     server: string,
@@ -197,6 +211,9 @@ interface Library {
   image: (reference: string, kind: string) => string | undefined;
   imageError: (reference: string, kind: string) => string | undefined;
   warmImage: (reference: string, kind: string) => Promise<void>;
+  refreshArtistImages: (
+    reference: string,
+  ) => Promise<import("../platform/desktop").ImageCacheUsage>;
   prioritizeImage: (reference: string, kind: string) => void;
   /** Promote images for visible cards, with nearby cards queued behind them. */
   prioritizeVisibleArtwork: (
@@ -956,8 +973,9 @@ export function LibraryProvider(props: ParentProps) {
     const source = referenceSource(reference);
     const sourceEpoch = mediaEpochs[source];
     const epoch = generation;
-    const current = () => epoch === generation && sourceEpoch === mediaEpochs[source];
-    const work = (async () => {
+    const current = (): boolean =>
+      epoch === generation && sourceEpoch === mediaEpochs[source] && pending.get(id) === work;
+    const work: Promise<void> = (async () => {
       let unpublished: string | undefined;
       try {
         const bytes = await artworkAede(reference, kind);
@@ -995,6 +1013,30 @@ export function LibraryProvider(props: ParentProps) {
     })();
     pending.set(id, work);
     await work;
+  }
+  async function refreshArtistImages(reference: string) {
+    const owner = sessionFor(reference);
+    if (
+      !owner ||
+      !reference.startsWith("artist:") ||
+      !parental.available(referenceSource(reference))
+    )
+      throw new Error(t("Artiste indisponible pour ce compte."));
+    const usage = await manageImageCache({ kind: "refresh_artist", reference });
+    if (sessionFor(reference) !== owner)
+      throw new Error(t("Session remplacée ou déconnectée. Reconnectez-vous."));
+    for (const kind of ["portrait", "banner", "background", "logo"]) {
+      const id = exactKey(reference, kind);
+      pending.delete(id);
+      priorityImages.delete(id);
+      refreshingImages.delete(id);
+      const previous = images[id];
+      if (previous) URL.revokeObjectURL(previous);
+      setImages(id, undefined);
+      setImageErrors(id, undefined);
+      forgetDecoded(id);
+    }
+    return usage;
   }
   function clearMedia(source?: SourceId, retain?: ReadonlySet<string>) {
     warming++;
@@ -1309,14 +1351,26 @@ export function LibraryProvider(props: ParentProps) {
       if (next) void sync(next);
     }
   });
-  let disconnectingServer = false;
+  let disconnectingServer = false,
+    connectingServer = false,
+    serverOperation = 0;
   async function connect(
     server: string,
     username: string,
     password: string,
     certificate?: number[],
+    accountChange = false,
   ) {
-    if (!bootstrap.active() || busy() || disconnectingServer) return;
+    if (
+      !bootstrap.active() ||
+      (startingLocal && !accountChange) ||
+      (busy() && !(accountChange && startingLocal)) ||
+      disconnectingServer
+    )
+      return;
+    const operation = ++serverOperation;
+    const current = () => bootstrap.active() && operation === serverOperation;
+    connectingServer = true;
     bootstrap.invalidate("server");
     setBusy(true);
     setError("");
@@ -1324,20 +1378,20 @@ export function LibraryProvider(props: ParentProps) {
     try {
       // Revoke and halt the previous server account before admitting new credentials.
       if (serverSession()) await releaseServer();
-      if (!bootstrap.active()) return;
+      if (!current()) return;
       const account = await loginAede(server, username, password, certificate);
       // Native process ownership may survive a frontend reload; this retired context must not resume.
-      if (!bootstrap.active()) return;
+      if (!current()) return;
       setSession(account);
       authenticated = true;
       connection.start();
     } catch (failure) {
-      if (!bootstrap.active()) return;
+      if (!current()) return;
       let message = failure instanceof Error ? failure.message : t("Connexion impossible.");
       if (activeNativeSessionConflict(failure)) {
         try {
           const retained = await restoreAedeSession("server");
-          if (retained && bootstrap.active() && !disconnectingServer && !serverSession()) {
+          if (retained && current() && !disconnectingServer && !serverSession()) {
             setSession(retained);
             connection.start();
           }
@@ -1345,11 +1399,12 @@ export function LibraryProvider(props: ParentProps) {
           message += `\n${recovery instanceof Error ? recovery.message : String(recovery)}`;
         }
       }
-      if (bootstrap.active()) setError(message);
+      if (current()) setError(message);
     } finally {
+      connectingServer = false;
       setBusy(false);
     }
-    if (authenticated && serverSession()) await sync("server");
+    if (authenticated && current() && serverSession()) await sync("server");
   }
   async function releaseServer() {
     bootstrap.invalidate("server");
@@ -1368,7 +1423,8 @@ export function LibraryProvider(props: ParentProps) {
     }
   }
   async function disconnect() {
-    if (disconnectingServer) return;
+    if (!bootstrap.active() || disconnectingServer) return;
+    serverOperation++;
     disconnectingServer = true;
     try {
       await releaseServer();
@@ -1400,13 +1456,7 @@ export function LibraryProvider(props: ParentProps) {
       startingLocal = false;
     }
   }
-  async function switchAccount(
-    target: SourceId,
-    server: string,
-    username: string,
-    password: string,
-  ) {
-    if (busy() || startingLocal) throw Error(t("Une opération est déjà en cours."));
+  async function stopForAccountChange() {
     await mtv.stop();
     albumVideo.stop();
     radio.stop();
@@ -1416,37 +1466,84 @@ export function LibraryProvider(props: ParentProps) {
       throw Error(t("Arrêtez la diffusion réseau avant de changer de compte."));
     await presentation.stop();
     await player.action("stop");
-    if (target === "server") {
-      await connect(server, username, password);
-      if (error()) throw Error(error());
-      if (
-        serverSession()?.account.username.toLocaleLowerCase() !==
-        username.trim().toLocaleLowerCase()
-      )
-        throw Error(t("Connexion impossible."));
-      chooseSource("server");
-      return;
-    }
+  }
+  async function initializeLocalAccount(username: string, password: string) {
+    if (!bootstrap.active()) throw Error(t("Session remplacée ou déconnectée. Reconnectez-vous."));
+    const owner = localSession();
+    if (busy() || startingLocal) throw Error(t("Une opération est déjà en cours."));
+    if (!owner || owner.account.role !== "admin")
+      throw Error(t("Reconnectez un compte administrateur local avant l’initialisation."));
     startingLocal = true;
     const operation = ++localOperation;
+    const current = () => bootstrap.active() && operation === localOperation;
     bootstrap.invalidate("local");
     setBusy(true);
     setError("");
     try {
-      await logoutAede("local");
-      if (!bootstrap.active() || operation !== localOperation) return;
+      await stopForAccountChange();
+      if (!current() || owner !== localSession())
+        throw Error(t("Session remplacée ou déconnectée. Reconnectez-vous."));
+      const account = await initializeLocalAccountNative(username, password, owner);
+      if (!current()) return;
       batch(() => {
-        setLocalSession(undefined);
+        setLocalSession(account);
         annotationsLoader.reset("local");
+        chooseSource("local");
       });
-      const account = await loginLocalAccount(username, password);
-      if (!bootstrap.active() || operation !== localOperation) return;
-      setLocalSession(account);
-      chooseSource("local");
-    } catch (failure) {
-      if (bootstrap.active() && operation === localOperation)
-        setError(failure instanceof Error ? failure.message : String(failure));
-      throw failure;
+    } finally {
+      startingLocal = false;
+      setBusy(false);
+    }
+    if (current()) await sync("local");
+  }
+  async function switchAccount(
+    target: SourceId,
+    server: string,
+    username: string,
+    password: string,
+  ) {
+    if (!bootstrap.active()) throw Error(t("Session remplacée ou déconnectée. Reconnectez-vous."));
+    if (busy() || startingLocal) throw Error(t("Une opération est déjà en cours."));
+    // Reserve the transition before stopping asynchronous media, across both sources.
+    const attempt = target === "local" ? localOperation : serverOperation;
+    startingLocal = true;
+    setBusy(true);
+    setError("");
+    try {
+      await stopForAccountChange();
+      if (
+        !bootstrap.active() ||
+        attempt !== (target === "local" ? localOperation : serverOperation)
+      )
+        return;
+      if (target === "server") {
+        // Keep the existing transition reserved through credential admission.
+        await connect(server, username, password, undefined, true);
+        if (error()) throw Error(error());
+        if (serverSession()?.account.username.toLowerCase() !== username.trim().toLowerCase())
+          throw Error(t("Connexion impossible."));
+        chooseSource("server");
+        return;
+      }
+      const operation = ++localOperation;
+      bootstrap.invalidate("local");
+      try {
+        // Native logout retires ownership before its fallible cleanup; retire the UI with it.
+        batch(() => {
+          setLocalSession(undefined);
+          annotationsLoader.reset("local");
+        });
+        await logoutAede("local");
+        if (!bootstrap.active() || operation !== localOperation) return;
+        const account = await loginLocalAccount(username, password);
+        if (!bootstrap.active() || operation !== localOperation) return;
+        setLocalSession(account);
+        chooseSource("local");
+      } catch (failure) {
+        if (bootstrap.active() && operation === localOperation)
+          setError(failure instanceof Error ? failure.message : String(failure));
+        throw failure;
+      }
     } finally {
       startingLocal = false;
       setBusy(false);
@@ -1454,6 +1551,7 @@ export function LibraryProvider(props: ParentProps) {
     if (localSession()) await sync("local");
   }
   async function disableLocal() {
+    if (!bootstrap.active()) return;
     // A late shutdown reply must not clear a newer local login or its feedback.
     const operation = ++localOperation;
     const current = () => bootstrap.active() && operation === localOperation;
@@ -1502,7 +1600,8 @@ export function LibraryProvider(props: ParentProps) {
     if (!bootstrap.unused("local")) return;
     try {
       const status = await localStatus();
-      if (bootstrap.unused("local") && status.enabled) await enableLocal();
+      if (bootstrap.unused("local") && status.enabled && !status.interactive_login)
+        await enableLocal();
     } catch (failure) {
       if (bootstrap.unused("local"))
         setError(failure instanceof Error ? failure.message : t("Cache inaccessible."));
@@ -1545,6 +1644,20 @@ export function LibraryProvider(props: ParentProps) {
       return `legacy:${current.queue_id}:${current.index}:${current.reference}`;
     if (!confirmedOnly) return `${current.queue_id}:${current.index}:${current.reference}`;
   }
+  const listenBrainz = createListenBrainz({
+    native: isNative(),
+    session: (source) => (source === "local" ? localSession() : serverSession()),
+    checkpoint: (source) => listeningCheckpoint(source),
+    playing: (source) => {
+      const state = nativePlayer.state();
+      return (
+        state.status === "playing" &&
+        !!state.reference &&
+        state.source !== "cd" &&
+        referenceSource(state.reference) === source
+      );
+    },
+  });
   const listenLater = createListenLater({
     session: (owner) => {
       parentalEpochs[owner][0]();
@@ -1558,13 +1671,43 @@ export function LibraryProvider(props: ParentProps) {
     checkpoint: (source) => listeningCheckpoint(source, false) ?? "",
     failure: setError,
   });
+  const idleSession = createSessionIdle({
+    sessions: () =>
+      demo
+        ? []
+        : (["local", "server"] as const).flatMap((source) => {
+            const owner = sessionAt(source);
+            return owner ? [{ source, owner }] : [];
+          }),
+    playing: () =>
+      anyAudioPlaying(
+        player.state().status,
+        radio.status(),
+        podcast.status(),
+        albumVideo.status(),
+      ) ||
+      (mtv.active() && !mtv.paused()),
+    disconnect: async (source, owner) => {
+      if (sessionAt(source) !== owner) return;
+      if (source === "local") await disableLocal();
+      else await disconnect();
+      if (sessionAt(source) === owner) throw Error(error() || "Automatic logout was not confirmed");
+    },
+    keepAlive: (source, owner) =>
+      requestAede("/api/auth/v1/session", {}, "GET", null, source, owner),
+  });
+  const applicationControls = createApplicationControls();
   const value: Library = {
+    applicationControls,
+    accountChanging: () => startingLocal || connectingServer || disconnectingServer,
     mtv,
+    listenBrainz,
     radioListenLater,
     albumVideo,
     externalListening,
     parental,
     savedSettings,
+    idleSession,
     queueLyrics,
     lyricsTiming,
     albumLyrics,
@@ -1625,6 +1768,7 @@ export function LibraryProvider(props: ParentProps) {
     enableLocal,
     disableLocal,
     switchAccount,
+    initializeLocalAccount,
     busy,
     connected,
     error,
@@ -1643,6 +1787,7 @@ export function LibraryProvider(props: ParentProps) {
       admittedSnapshot(referenceSource(ref)) ? images[key(ref, kind)] : undefined,
     imageError: (ref, kind) => imageErrors[key(ref, kind)],
     warmImage,
+    refreshArtistImages,
     prioritizeImage,
     prioritizeVisibleArtwork,
     prioritizeHomeArtwork,
@@ -1663,6 +1808,9 @@ export function LibraryProvider(props: ParentProps) {
       if (changed) globalSearch.invalidate();
     },
   };
+  installLibraryApplicationControls(value);
+  installMediaApplicationControls(value);
+  createLocalPlayerControl(value, (error) => console.error("Local player relay", error));
   return <Context.Provider value={value}>{props.children}</Context.Provider>;
 }
 export function useLibrary(): Library {

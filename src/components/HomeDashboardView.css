@@ -306,15 +306,15 @@
     gap: 14px;
   }
 }
-/* The clock's two actions and the card edges share one spacing. */
-.home-widget-clock .home-widget-header {
-  --clock-control-space: 12px;
-  padding-block-start: var(--clock-control-space);
-  padding-inline-end: var(--clock-control-space);
+/* Profile and clock actions share their spacing from the card edges. */
+:is(.home-widget-clock, .home-widget-profile) .home-widget-header {
+  --widget-control-space: 12px;
+  padding-block-start: var(--widget-control-space);
+  padding-inline-end: var(--widget-control-space);
   align-content: start;
 }
-.home-widget-clock .home-widget-header-actions {
-  column-gap: var(--clock-control-space);
+:is(.home-widget-clock, .home-widget-profile) .home-widget-header-actions {
+  column-gap: var(--widget-control-space);
   justify-content: end;
   align-self: start;
 }

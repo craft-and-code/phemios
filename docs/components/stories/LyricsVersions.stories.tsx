@@ -46,19 +46,22 @@ export const Choice: Story = {
     let dialog = within(document.body).getByRole("dialog", {
       name: "Choisir la version des paroles",
     });
-    let select = within(dialog).getByRole("combobox") as HTMLSelectElement;
+    let select = within(dialog).getByRole("combobox");
     expect(select).toHaveFocus();
-    expect(select.validity.valueMissing).toBe(true);
+    expect(
+      within(dialog).getByRole("button", { name: "Télécharger cette version" }),
+    ).toBeDisabled();
     await userEvent.click(within(dialog).getByRole("button", { name: "Annuler" }));
     expect(launch).toHaveFocus();
     await userEvent.click(launch);
     dialog = within(document.body).getByRole("dialog");
-    select = within(dialog).getByRole("combobox") as HTMLSelectElement;
+    select = within(dialog).getByRole("combobox");
     const bounds = dialog.getBoundingClientRect();
     expect(bounds.left).toBeGreaterThan(0);
     expect(bounds.right).toBeLessThan(window.innerWidth);
     expect(select.getBoundingClientRect().right).toBeLessThan(bounds.right);
-    await userEvent.selectOptions(select, "20");
+    await userEvent.click(select);
+    await userEvent.click(within(dialog).getByRole("option", { name: /Version 2/ }));
     expect(result).toHaveTextContent("Aucune");
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Télécharger cette version" }),
@@ -159,5 +162,43 @@ export const RetainedTiming: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Album" }));
     expect(button().querySelector("svg")?.innerHTML).toBe(glyph);
     button().dataset.lyricsTimingChecked = "passed";
+  },
+};
+
+export const FirstLookup: Story = {
+  render: () => {
+    const [busy, setBusy] = createSignal(false),
+      [versions, setVersions] =
+        createSignal<readonly import("../../../src/library/lyrics-versions").LyricsVersion[]>();
+    return (
+      <QueueTrackLeading
+        position={1}
+        total={2}
+        available={false}
+        busy={busy()}
+        disabled={false}
+        versions={versions()}
+        onChoose={() => {}}
+        onAction={async () => {
+          setBusy(true);
+          await new Promise<void>((resolve) => setTimeout(resolve, 30));
+          setVersions([
+            { id: 10, album: "Original", duration_secs: 120 },
+            { id: 20, album: "Live", duration_secs: 121 },
+          ]);
+          setBusy(false);
+        }}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Télécharger les paroles" }),
+    );
+    const dialog = await within(document.body).findByRole("dialog", {
+      name: "Choisir la version des paroles",
+    });
+    expect(dialog).toBeVisible();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Annuler" }));
   },
 };

@@ -1,11 +1,11 @@
 import { Index, Show } from "solid-js";
 import { t } from "../../i18n";
 import type { HomeListeningDay } from "./types";
-/** Chart scaling is presentation-only; unknown days remain hatched instead of acquiring a zero. */
+/** Empty and unknown days use neutral hatching; their labels retain the difference. */
 export function WeeklyChart(props: { days: readonly HomeListeningDay[] }) {
   const maximum = () =>
     Math.max(
-      1,
+      60_000,
       ...props.days.map((day) =>
         Number.isFinite(day.amount) && day.amount !== undefined ? Math.max(0, day.amount) : 0,
       ),
@@ -27,11 +27,15 @@ export function WeeklyChart(props: { days: readonly HomeListeningDay[] }) {
                 <div class="home-chart-track">
                   <span
                     class="home-chart-bar"
-                    classList={{ "home-chart-unknown": !known() }}
+                    classList={{
+                      "home-chart-unknown": !known(),
+                      "home-chart-empty": known() && day().amount === 0,
+                    }}
                     style={{
-                      height: known()
-                        ? `${Math.max(0, (day().amount! / maximum()) * 100)}%`
-                        : "100%",
+                      height:
+                        known() && day().amount! > 0
+                          ? `${Math.max(0, (day().amount! / maximum()) * 100)}%`
+                          : "100%",
                     }}
                   />
                 </div>

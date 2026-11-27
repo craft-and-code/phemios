@@ -21,7 +21,7 @@ fn each_child_receives_a_distinct_memory_only_identity_through_its_bootstrap() {
     let first = Identity::generate().unwrap();
     let second = Identity::generate().unwrap();
     assert_ne!(first.certificate_der, second.certificate_der);
-    let value = first.bootstrap("desktop-test", "fictional-passphrase");
+    let value = first.bootstrap(Some("fictional-passphrase"));
     assert!(
         value["tls"]["certificate"]
             .as_str()
@@ -35,4 +35,8 @@ fn each_child_receives_a_distinct_memory_only_identity_through_its_bootstrap() {
             .contains("BEGIN PRIVATE KEY")
     );
     assert!(value.to_string().len() < 32768);
+    let interactive = first.bootstrap(None);
+    assert_eq!(interactive["interactive"], true);
+    assert!(interactive.get("password").is_none());
+    assert!(interactive.get("username").is_none());
 }

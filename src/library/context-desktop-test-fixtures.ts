@@ -9,6 +9,7 @@ export async function mockLibraryDesktop(): Promise<Record<string, unknown>> {
     isNative: () => false,
     loginAede: vi.fn(),
     startLocal: vi.fn(),
+    initializeLocalAccount: vi.fn(),
     restoreAedeSession: vi.fn(),
     setRequestSource: vi.fn(),
     stopLocal: vi.fn(async () => {}),

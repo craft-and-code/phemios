@@ -1,3 +1,4 @@
+import { PasswordInput } from "./PasswordInput";
 import { activeNativeSessionConflict } from "../library/connection-recovery";
 import { ActionButton } from "./ActionButton";
 import { importLocalServerProfile, type LocalServerProfile } from "../platform/desktop";
@@ -167,18 +168,15 @@ export function ConnectionPanel() {
                   onInput={(event) => setUsername(event.currentTarget.value)}
                 />
               </label>
-              <label>
-                {t("Mot de passe")}{" "}
-                <input
-                  required
-                  name="password"
-                  type="password"
-                  enterkeyhint="go"
-                  autocomplete="current-password"
-                  value={password()}
-                  onInput={(event) => setPassword(event.currentTarget.value)}
-                />
-              </label>
+              <PasswordInput
+                label={t("Mot de passe")}
+                required
+                name="password"
+                enterkeyhint="go"
+                autocomplete="current-password"
+                value={password()}
+                onInput={(event) => setPassword(event.currentTarget.value)}
+              />
               <button
                 type="submit"
                 class="primary"

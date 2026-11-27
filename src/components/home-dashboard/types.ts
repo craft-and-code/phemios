@@ -59,7 +59,7 @@ export interface HomeMetric {
 }
 export interface HomeListeningDay {
   label: string;
-  /** Chart magnitude only: already measured by the host, never inferred from other widgets. */
+  /** Measured listening milliseconds supplied by the host, never inferred from other widgets. */
   amount?: number | undefined;
   valueLabel?: string | undefined;
 }
@@ -127,6 +127,15 @@ export interface HomeDashboardProps {
   calendarError?: string | undefined;
   calendarPartial?: boolean | undefined;
   onCalendarConfigure?: (() => void) | undefined;
+  account?:
+    | {
+        connected: boolean;
+        busy: boolean;
+        error?: string | undefined;
+        onConnect: () => void;
+        onDisconnect: () => void;
+      }
+    | undefined;
   profile: {
     name: string;
     subtitle?: string | undefined;

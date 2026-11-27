@@ -1,9 +1,12 @@
+import { createAccountConnection } from "../components/account-connection";
 import { ArtistPublicationChoice } from "../components/ArtistPublicationChoice";
 import { ChoiceSelect } from "../components/ChoiceSelect";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { ExcludedFolders } from "../components/ExcludedFolders";
 import { Icon } from "../components/Icon";
 import { ActionButton } from "../components/ActionButton";
+import { createDemandCatalogue } from "../library/demand-catalogue";
+import { referenceSource } from "../library/sources";
 import { ImageCacheSettings } from "../components/ImageCacheSettings";
 import { ServerCacheSettings } from "../components/ServerCacheSettings";
 import { CoverSizeSettings } from "../components/CoverSizeSettings";
@@ -28,6 +31,7 @@ import {
 
 /** Registered folders, availability and explicit tasks are kept distinct. */
 export function SettingsLibraries(props: { menu: MenuPreferences }) {
+  const connection = createAccountConnection();
   const prefs = createToolPreferences();
   const full = () => prefs.value().full,
     threads = () => prefs.value().threads;
@@ -38,6 +42,14 @@ export function SettingsLibraries(props: { menu: MenuPreferences }) {
     [busy, setBusy] = createSignal(false),
     [action, setAction] = createSignal(""),
     [message, setMessage] = createSignal("");
+  const cacheArtists = createDemandCatalogue(
+    "artists",
+    () =>
+      !library.demo && library.session()
+        ? { source: library.source(), query: { sort: "name" } }
+        : false,
+    true,
+  );
   const scan = library.scans;
   const task = scan.task,
     taskSource = scan.source;
@@ -108,6 +120,7 @@ export function SettingsLibraries(props: { menu: MenuPreferences }) {
   }
   return (
     <div class="settings-libraries">
+      <connection.Dialog />
       <Show when={prefs.error()}>
         <p role="alert">{prefs.error()}</p>
       </Show>
@@ -232,19 +245,25 @@ export function SettingsLibraries(props: { menu: MenuPreferences }) {
               busy() ||
               library.busy() ||
               library.demo ||
+              status.pending() ||
+              !!status.error() ||
               (!!library.localSession() && !!local()?.running)
             }
             onClick={() =>
-              void perform(
-                () => library.enableLocal(),
-                "start",
-                t("Aède local est démarré et son catalogue a été chargé."),
-              )
+              local()?.interactive_login && !library.localSession()
+                ? connection.open("local")
+                : void perform(
+                    () => library.enableLocal(),
+                    "start",
+                    t("Aède local est démarré et son catalogue a été chargé."),
+                  )
             }
           >
             {library.localSession() && local()?.running
               ? t("Aède local actif")
-              : t("Démarrer Aède local")}
+              : local()?.interactive_login
+                ? t("Se connecter à Aède local")
+                : t("Démarrer Aède local")}
           </ActionButton>
           <button
             disabled={busy() || !library.localSession()}
@@ -270,7 +289,9 @@ export function SettingsLibraries(props: { menu: MenuPreferences }) {
         <Show when={local()?.enabled && !local()?.running}>
           <p class="notice">
             {t(
-              "Le moteur local est arrêté. Reconnectez-le pour lire ou modifier la bibliothèque.",
+              local()?.interactive_login
+                ? "Connectez-vous au compte local pour démarrer Aède et accéder à la bibliothèque."
+                : "Le moteur local est arrêté. Reconnectez-le pour lire ou modifier la bibliothèque.",
             )}{" "}
           </p>
         </Show>
@@ -404,7 +425,22 @@ export function SettingsLibraries(props: { menu: MenuPreferences }) {
         </Show>
       </div>
       <Show when={isNative()}>
-        <ImageCacheSettings request={manageImageCache} />
+        <ImageCacheSettings
+          artists={
+            cacheArtists.active()
+              ? (cacheArtists.current()?.items ?? [])
+              : library
+                  .artists()
+                  .filter((row) => referenceSource(row.reference) === library.source())
+          }
+          artistsPending={cacheArtists.pending()}
+          artistsError={cacheArtists.error()}
+          request={(action) =>
+            action.kind === "refresh_artist"
+              ? library.refreshArtistImages(action.reference)
+              : manageImageCache(action)
+          }
+        />
       </Show>
       <Show when={task()}>
         {(current) => (

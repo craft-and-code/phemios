@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import type { ImageCacheAction } from "../../../src/platform/desktop";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { ImageCacheSettings } from "../../../src/components/ImageCacheSettings";
 
@@ -6,7 +7,12 @@ const sampleUsage = { usedBytes: 768 * 1024 ** 2, limitMib: 1024, maxMib: 65536 
 const meta = {
   title: "Settings/ImageCache",
   component: ImageCacheSettings,
-  args: { request: async () => sampleUsage },
+  render: (args) => (
+    <div id="settings-panel" class="settings-libraries">
+      <ImageCacheSettings {...args} />
+    </div>
+  ),
+  args: { request: async (_action: ImageCacheAction) => sampleUsage },
 } satisfies Meta<typeof ImageCacheSettings>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -56,5 +62,28 @@ export const ChangeAndClear: Story = {
     await expect(canvas.getByText("Espace occupé · 0 o")).toBeVisible();
     await expect(input).toHaveValue(512);
     await expect(clear).toBeDisabled();
+  },
+};
+
+export const RefreshArtist: Story = {
+  args: {
+    artists: [{ reference: "artist:@phemios/local/orion", name: "Orion" }],
+    request: async (action) => {
+      if (action.kind === "refresh_artist") {
+        expect(action.reference).toBe("artist:@phemios/local/orion");
+        return { ...sampleUsage, usedBytes: 512 * 1024 ** 2 };
+      }
+      return sampleUsage;
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const refresh = await c.findByRole("button", { name: "Actualiser les visuels" });
+    expect(refresh).toBeDisabled();
+    await userEvent.click(c.getByRole("button", { name: "Artiste" }));
+    await userEvent.click(within(document.body).getByRole("option", { name: "Orion" }));
+    await userEvent.click(refresh);
+    await waitFor(() => expect(c.getByText("Espace occupé · 512 Mio")).toBeVisible());
+    expect(c.getByRole("button", { name: "Vider les images" })).toBeEnabled();
   },
 };

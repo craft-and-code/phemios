@@ -435,8 +435,16 @@ impl Client {
     }
 }
 /// Protect the application-owned principal on the managed-local source only.
+/// Keep the bootstrap login name reserved when personal accounts are created or renamed.
+pub fn personal_account_name(username: &str) -> Result<(), String> {
+    if username.trim().is_empty() || username.trim().eq_ignore_ascii_case("phemios-local") {
+        return Err("Choisissez un identifiant personnel pour votre compte administrateur.".into());
+    }
+    Ok(())
+}
+
 /// Server accounts remain governed by the selected server's own administration rules.
-pub fn managed_account_request(method: &str, path: &str) -> Result<(), String> {
+pub fn managed_account_request(method: &str, path: &str, username: &str) -> Result<(), String> {
     let managed = path
         .strip_prefix("/api/admin/v1/accounts/")
         .and_then(|suffix| suffix.split('/').next())
@@ -444,7 +452,15 @@ pub fn managed_account_request(method: &str, path: &str) -> Result<(), String> {
     if managed && method != "GET" {
         return Err("Le compte du moteur local est géré par Phémios.".into());
     }
-    if path == "/api/auth/v1/password" {
+    if username.eq_ignore_ascii_case("phemios-local")
+        && method == "POST"
+        && path == "/api/admin/v1/accounts"
+    {
+        return Err(
+            "Initialisez votre compte administrateur avant de créer d’autres comptes.".into(),
+        );
+    }
+    if path == "/api/auth/v1/password" && username.eq_ignore_ascii_case("phemios-local") {
         return Err("Le secret du moteur local est géré par Phémios.".into());
     }
     Ok(())
@@ -570,6 +586,7 @@ fn allowed(method: &str, path: &str) -> bool {
         }
         "DELETE" => {
             account_path(path, true)
+                || account_path(path, false)
                 || subsonic_account_path(path, true)
                 || matches!(
                     path,

@@ -1,16 +1,14 @@
 import { createMemo, createResource, createSignal, Show } from "solid-js";
 import { useLibrary } from "../library/context";
 import { isNative, localStatus } from "../platform/desktop";
-import { createCurrentAccountAvatar } from "./current-account-avatar";
 import { createAccountList } from "../library/account-list";
 import { readKnownLogins, rememberLogin, loginKey, type KnownLogin } from "../library/known-logins";
 import { readLoginPreference } from "../library/login-preference";
 import type { SourceId } from "../library/sources";
-import { AccountSwitchView, SidebarAccountButton } from "./AccountSwitchView";
+import { AccountSwitchView } from "./AccountSwitchView";
 /** Known login labels are local; only an administrator can enumerate its own engine's accounts. */
-export function SidebarAccountMenu() {
-  const library = useLibrary(),
-    avatar = createCurrentAccountAvatar(library);
+export function createAccountConnection() {
+  const library = useLibrary();
   const [open, setOpen] = createSignal(false),
     [source, setSource] = createSignal<SourceId>(library.source()),
     [server, setServer] = createSignal("http://127.0.0.1:3412"),
@@ -64,13 +62,14 @@ export function SidebarAccountMenu() {
     !accounts
       .values()
       .some((row) => row.enabled && row.role === "admin" && row.username !== "phemios-local");
-  function show() {
+  function show(requested?: SourceId) {
     setError("");
     setPassword("");
     setUsername("");
     const local = library.localSession(),
       remote = library.serverSession();
-    if (local && remote) setSource(library.source());
+    if (requested) setSource(requested);
+    else if (local && remote) setSource(library.source());
     else setSource(local || (isNative() && !remote) ? "local" : "server");
     try {
       setKnown(readKnownLogins(localStorage));
@@ -135,75 +134,77 @@ export function SidebarAccountMenu() {
       setPending(undefined);
     }
   }
-  return (
-    <>
-      <SidebarAccountButton
-        name={avatar.name()}
-        username={library.session()?.account.username ?? ""}
-        avatarUrl={avatar.profile()?.avatarUrl}
-        avatarInstrument={avatar.profile()?.avatarInstrument}
-        identity={avatar.profile()?.identity ?? avatar.identity()}
-        busy={library.busy()}
-        onOpen={show}
-      />
-      <Show when={open()}>
-        <AccountSwitchView
-          source={source()}
-          local={isNative()}
-          options={choices().map((row) => ({
-            value: loginKey(row),
-            label: row.source === "server" ? `${row.username} · ${row.server}` : row.username,
-          }))}
-          selected={selected() ? loginKey(selected()!) : ""}
-          username={username()}
-          server={server()}
-          password={password()}
-          pending={pending()}
-          blocked={
-            library.busy() ||
-            accounts.loading() ||
-            needsAdministrator() ||
-            (source() === "local" && status.loading)
-          }
-          needsAdministrator={needsAdministrator()}
-          error={error() || accounts.error() || (status.error ? String(status.error) : "")}
-          onSource={(value) => {
-            setSource(value);
-            setUsername("");
-            setPassword("");
-            setError("");
-          }}
-          onSelect={(value) => {
-            const row = choices().find((row) => loginKey(row) === value);
-            setUsername(row?.username ?? "");
-            if (row?.source === "server") setServer(row.server);
-            setPassword("");
-          }}
-          onUsername={(value) => {
-            setUsername(value);
-            setPassword("");
-          }}
-          onServer={(value) => {
-            setServer(value);
-            setPassword("");
-          }}
-          onPassword={setPassword}
-          onSubmit={() => void submit()}
-          onDisconnect={owner() ? () => void changeSession("logout") : undefined}
-          onManagedLogin={canStartManaged() ? () => void changeSession("local") : undefined}
-          onClose={() => {
-            if (!pending()) {
-              setPassword("");
-              setOpen(false);
-            }
-          }}
-          onManage={() => {
+  const Dialog = () => (
+    <Show when={open()}>
+      <AccountSwitchView
+        connecting={!owner()}
+        canCancel={!!library.localSession() || !!library.serverSession()}
+        source={source()}
+        local={isNative()}
+        options={choices().map((row) => ({
+          value: loginKey(row),
+          label: row.source === "server" ? `${row.username} · ${row.server}` : row.username,
+        }))}
+        selected={selected() ? loginKey(selected()!) : ""}
+        username={username()}
+        server={server()}
+        password={password()}
+        pending={pending()}
+        blocked={
+          library.busy() ||
+          accounts.loading() ||
+          needsAdministrator() ||
+          (source() === "local" && status.loading)
+        }
+        needsAdministrator={needsAdministrator()}
+        error={error() || accounts.error() || (status.error ? String(status.error) : "")}
+        onSource={(value) => {
+          setSource(value);
+          setUsername("");
+          setPassword("");
+          setError("");
+        }}
+        onSelect={(value) => {
+          const row = choices().find((row) => loginKey(row) === value);
+          setUsername(row?.username ?? "");
+          if (row?.source === "server") setServer(row.server);
+          setPassword("");
+        }}
+        onUsername={(value) => {
+          setUsername(value);
+          setPassword("");
+        }}
+        onServer={(value) => {
+          setServer(value);
+          setPassword("");
+        }}
+        onPassword={setPassword}
+        onSubmit={() => void submit()}
+        onDisconnect={owner() ? () => void changeSession("logout") : undefined}
+        onManagedLogin={canStartManaged() ? () => void changeSession("local") : undefined}
+        onClose={() => {
+          if (!pending()) {
             setPassword("");
             setOpen(false);
-            location.hash = "#/settings/accounts";
-          }}
-        />
-      </Show>
-    </>
+          }
+        }}
+        onManage={() => {
+          setPassword("");
+          setOpen(false);
+          location.hash = "#/settings/accounts";
+        }}
+      />
+    </Show>
   );
+  return {
+    Dialog,
+    opened: open,
+    open: show,
+    busy: () => !!pending() || library.busy(),
+    disconnect: () => {
+      setSource(library.source());
+      void changeSession("logout");
+    },
+    error,
+  };
 }

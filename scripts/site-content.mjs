@@ -93,16 +93,17 @@ export function renderMarkdown(source) {
   return { html, headings };
 }
 
-export function siteHeader(language, prefix, manual = false, slug = "index") {
+export function siteHeader(language, prefix, manual = false, slug = "index", section = "manual") {
+  const local = manual || section === "mcp";
   const home = prefix + (language === "en" ? "en/" : "");
   const guide = manual ? "index.html" : prefix + `docs/${language}/index.html`;
-  const counterpart = manual
+  const counterpart = local
     ? `../${language === "fr" ? "en" : "fr"}/${slug}.html`
     : prefix + (language === "fr" ? "en/" : "index.html");
-  return `<a class="skip" href="#main">${words("Aller au contenu", "Skip to content", language)}</a><header class="site-header"><a href="${home}" aria-label="Phémios"><img src="${prefix}assets/phemios-wordmark.svg" width="145" height="48" alt="Phémios"></a><nav aria-label="${words("Navigation principale", "Main navigation", language)}"><a href="${home}#library">${words("Découvrir", "Discover", language)}</a><a href="${guide}" ${manual ? 'aria-current="page"' : ""}>${words("Manuel", "Manual", language)}</a><a href="${prefix}components/index.html">Storybook</a></nav><div class="languages" aria-label="${words("Langue", "Language", language)}"><a href="${language === "fr" ? (manual ? `${slug}.html` : home) : counterpart}" lang="fr" ${language === "fr" ? 'aria-current="page"' : ""}>FR</a><span aria-hidden="true">/</span><a href="${language === "en" ? (manual ? `${slug}.html` : home) : counterpart}" lang="en" ${language === "en" ? 'aria-current="page"' : ""}>EN</a></div></header>`;
+  return `<a class="skip" href="#main">${words("Aller au contenu", "Skip to content", language)}</a><header class="site-header"><a href="${home}" aria-label="Phémios"><img src="${prefix}assets/phemios-wordmark.svg" width="145" height="48" alt="Phémios"></a><nav aria-label="${words("Navigation principale", "Main navigation", language)}"><a href="${home}#library">${words("Découvrir", "Discover", language)}</a><a href="${guide}" ${manual ? 'aria-current="page"' : ""}>${words("Manuel", "Manual", language)}</a><a href="${prefix}mcp/${language}/index.html" ${section === "mcp" ? 'aria-current="page"' : ""}>MCP</a><a href="${prefix}components/index.html">Storybook</a></nav><div class="languages" aria-label="${words("Langue", "Language", language)}"><a href="${language === "fr" ? (local ? `${slug}.html` : home) : counterpart}" lang="fr" ${language === "fr" ? 'aria-current="page"' : ""}>FR</a><span aria-hidden="true">/</span><a href="${language === "en" ? (local ? `${slug}.html` : home) : counterpart}" lang="en" ${language === "en" ? 'aria-current="page"' : ""}>EN</a></div></header>`;
 }
 export function siteFooter(language, prefix) {
-  return `<footer class="site-footer"><div><img src="${prefix}assets/phemios-wordmark.svg" width="120" height="40" alt="Phémios"><p>${words("Votre musique reste à vous.", "Your music stays yours.", language)}</p></div><nav aria-label="${words("Ressources", "Resources", language)}"><a href="${prefix}docs/${language}/index.html">${words("Manuel utilisateur", "User manual", language)}</a><a href="${prefix}rust/phemios_core/index.html">Rustdoc</a><a href="${prefix}components/index.html">Storybook</a><a href="${prefix}typescript/index.html">TypeScript</a></nav><small>MPL-2.0 · 2026</small></footer>`;
+  return `<footer class="site-footer"><div><img src="${prefix}assets/phemios-wordmark.svg" width="120" height="40" alt="Phémios"><p>${words("Votre musique reste à vous.", "Your music stays yours.", language)}</p></div><nav aria-label="${words("Ressources", "Resources", language)}"><a href="${prefix}docs/${language}/index.html">${words("Manuel utilisateur", "User manual", language)}</a><a href="${prefix}mcp/${language}/index.html">MCP</a><a href="${prefix}rust/phemios_core/index.html">Rustdoc</a><a href="${prefix}components/index.html">Storybook</a><a href="${prefix}typescript/index.html">TypeScript</a></nav><small>MPL-2.0 · 2026</small></footer>`;
 }
 export function htmlPage(language, title, description, prefix, body, extra = "") {
   return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)} — Phémios</title><meta name="description" content="${escapeHtml(description)}"><meta name="theme-color" content="#121314"><meta property="og:title" content="${escapeHtml(title)} — Phémios"><meta property="og:description" content="${escapeHtml(description)}"><meta property="og:type" content="website"><link rel="icon" href="${prefix}assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="${prefix}styles.css">${extra}</head><body>${body}</body></html>`;
@@ -178,5 +179,42 @@ export async function generateSite(root, output) {
       ),
     );
   }
+  await generateMcpSection(root, output);
   return pages;
+}
+
+/** MCP is a separate bilingual guide section, not another interface-manual chapter. */
+export async function generateMcpSection(root, output) {
+  const pages = JSON.parse(await readFile(path.join(root, "docs/mcp/manifest.json"), "utf8"));
+  for (const language of ["fr", "en"]) {
+    const folder = path.join(output, "mcp", language),
+      prefix = "../../";
+    await mkdir(folder, { recursive: true });
+    for (const page of pages) {
+      const source = await readFile(
+          path.join(root, "docs/mcp", language, page.slug + ".md"),
+          "utf8",
+        ),
+        rendered = renderMarkdown(source);
+      const navigation = `<aside class="manual-sidebar"><p>MCP · Phémios</p><nav aria-label="MCP">${pages.map((row) => `<a href="${row.slug}.html" ${row.slug === page.slug ? 'aria-current="page"' : ""}>${escapeHtml(row.title[language])}</a>`).join("")}</nav></aside>`;
+      const body =
+        siteHeader(language, prefix, false, page.slug, "mcp") +
+        `<div class="manual-layout">${navigation}<main id="main" class="manual-content"><p class="eyebrow">MCP · PHÉMIOS</p><h1>${escapeHtml(page.title[language])}</h1><p class="manual-lead">${escapeHtml(page.description[language])}</p><article>${rendered.html}</article></main><aside class="manual-toc"><p>${words("Sur cette page", "On this page", language)}</p>${rendered.headings
+          .filter((row) => row.level === 2)
+          .map((row) => `<a href="#${row.id}">${escapeHtml(row.title)}</a>`)
+          .join("")}</aside></div>` +
+        siteFooter(language, prefix);
+      await writeFile(
+        path.join(folder, page.slug + ".html"),
+        htmlPage(
+          language,
+          page.title[language],
+          page.description[language],
+          prefix,
+          body,
+          '<link rel="stylesheet" href="../../manual.css">',
+        ),
+      );
+    }
+  }
 }

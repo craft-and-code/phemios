@@ -39,7 +39,7 @@ export function ParentalContentSelection(props: {
                 action={
                   <ActionButton
                     type="button"
-                    icon="x"
+                    icon="close"
                     disabled={props.disabled}
                     aria-label={t("Rendre visible {0}", props.label(ref))}
                     onClick={() => props.onChange(changeParentalContent(props.policy, ref, false))}

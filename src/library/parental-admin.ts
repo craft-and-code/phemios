@@ -1,6 +1,6 @@
 import { batch, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { t } from "../i18n";
-import { requestAede } from "../platform/desktop";
+import type { requestAede } from "../platform/desktop";
 import type { Account } from "./account-list";
 import type { AccountSession } from "./server";
 import type { SourceId } from "./sources";
@@ -21,10 +21,7 @@ export function parentalAdministrative(session: AccountSession | undefined): boo
 }
 type Request = typeof requestAede;
 /** Explicit policy writes retain their draft on conflicts; no child-editable preference store is involved. */
-export function createParentalAdmin(
-  input: () => ParentalAdminScope | undefined,
-  request: Request = requestAede,
-) {
+export function createParentalAdmin(input: () => ParentalAdminScope | undefined, request: Request) {
   const scope = createMemo(input),
     [draft, setDraft] = createSignal<ParentalPolicy>(),
     [confirmed, setConfirmed] = createSignal<{

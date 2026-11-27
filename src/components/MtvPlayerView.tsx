@@ -1,3 +1,4 @@
+import type { MtvMediaControl } from "../mtv/media-control";
 import { TelevisionDocument } from "../presentation/TelevisionDocument";
 import type { MtvBookmark } from "../mtv/bookmark";
 import { MtvVideo, type MtvVideoHost } from "./MtvVideo";
@@ -18,6 +19,7 @@ export function MtvPlayerView(props: {
   videoWindow?: Window | undefined;
   visible?: boolean;
   bookmark?: MtvBookmark | undefined;
+  media?: MtvMediaControl | undefined;
   displayRevision?: number | undefined;
   onBookmark?: (bookmark: MtvBookmark) => void;
   onPause?: () => void;
@@ -49,6 +51,7 @@ export function MtvPlayerView(props: {
           host={props.playerHost}
           eventWindow={eventWindow}
           bookmark={props.bookmark}
+          media={props.media}
           displayRevision={props.displayRevision}
           onBookmark={props.onBookmark}
           paused={props.paused}

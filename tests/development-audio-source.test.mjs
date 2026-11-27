@@ -233,3 +233,33 @@ test("development unifies transitive Git audio with the local SDK and releases r
     assert.ok(!released.includes("../aede"));
     assert.ok(!released.includes("[patch."));
   }));
+
+test("development resolves the featureless MCP contract from the same exact working tree", () =>
+  fixture((root, source, manifest) => {
+    const sdk = resolver(source, []);
+    writeFileSync(
+      join(root, "Cargo.toml"),
+      manifest +
+        `aede-mcp = { git = "${repository}", rev = "${revision}", default-features = false }\n`,
+    );
+    prepareDevelopmentAudioSource({
+      root,
+      env: {},
+      run: (...args) => {
+        const reply = sdk(...args);
+        if (args[0] !== "cargo" || args[1][0] !== "metadata") return reply;
+        const metadata = JSON.parse(reply);
+        metadata.packages.push({
+          name: "aede-mcp",
+          source: null,
+          manifest_path: join(source, "crates/aede-mcp/Cargo.toml"),
+        });
+        return JSON.stringify(metadata);
+      },
+    });
+    const actual = readFileSync(join(root, "Cargo.toml"), "utf8");
+    assert.match(
+      actual,
+      /aede-mcp = \{ path = "\.\.\/aede\/crates\/aede-mcp", default-features = false \}/,
+    );
+  }));

@@ -53,7 +53,7 @@ export function ProfileWidget(props: { host: HomeDashboardProps }) {
           aria-label={t("Modifier ma photo de profil")}
           aria-expanded={editing()}
           aria-haspopup="dialog"
-          disabled={props.host.busy}
+          disabled={props.host.busy || props.host.account?.connected === false}
           onClick={() => {
             editorOwner = props.host.identity;
             setUrl(props.host.profile.avatarUrl ?? "");
@@ -72,40 +72,49 @@ export function ProfileWidget(props: { host: HomeDashboardProps }) {
         </button>
         <div>
           <p class="home-eyebrow">{t("Bienvenue chez vous")}</p>
-          <h3>{props.host.profile.name || t("Mon espace")}</h3>
+          <Show when={props.host.account?.connected !== false}>
+            <h3>{props.host.profile.name || t("Mon espace")}</h3>
+          </Show>
           <Show when={props.host.profile.subtitle}>
             <p class="muted">{props.host.profile.subtitle}</p>
           </Show>
         </div>
       </div>
-      <div class="home-profile-shortcuts">
-        <RandomPlayback host={props.host} compact />
-        <button
-          type="button"
-          disabled={!props.host.onRecentAlbums}
-          onClick={() => props.host.onRecentAlbums?.()}
-        >
-          <Icon name="recent" />
-          {t("Nouveauté")}
-        </button>
-      </div>
-      <Show when={props.host.randomError}>
+      <Show when={props.host.account?.error}>
         <p class="error" role="alert">
-          {props.host.randomError}
+          {props.host.account?.error}
         </p>
       </Show>
-      <ListenLaterWidget host={props.host} />
-      <Show when={quote()}>
-        {(value) => (
-          <figure class="home-daily-quote">
-            <figcaption>{t("Citation du jour")}</figcaption>
-            <blockquote>{value().text}</blockquote>
-            <p>— {value().author}</p>
-            <a href={value().source} target="_blank" rel="noopener noreferrer">
-              {value().work} · Wikisource
-            </a>
-          </figure>
-        )}
+      <Show when={props.host.account?.connected !== false}>
+        <div class="home-profile-shortcuts">
+          <RandomPlayback host={props.host} compact />
+          <button
+            type="button"
+            disabled={!props.host.onRecentAlbums}
+            onClick={() => props.host.onRecentAlbums?.()}
+          >
+            <Icon name="recent" />
+            {t("Nouveauté")}
+          </button>
+        </div>
+        <Show when={props.host.randomError}>
+          <p class="error" role="alert">
+            {props.host.randomError}
+          </p>
+        </Show>
+        <ListenLaterWidget host={props.host} />
+        <Show when={quote()}>
+          {(value) => (
+            <figure class="home-daily-quote">
+              <figcaption>{t("Citation du jour")}</figcaption>
+              <blockquote>{value().text}</blockquote>
+              <p>— {value().author}</p>
+              <a href={value().source} target="_blank" rel="noopener noreferrer">
+                {value().work} · Wikisource
+              </a>
+            </figure>
+          )}
+        </Show>
       </Show>
       <Portal>
         <dialog

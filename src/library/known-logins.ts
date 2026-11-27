@@ -8,7 +8,7 @@ export function loginKey(row: KnownLogin) {
   return JSON.stringify([
     row.source,
     row.source === "local" ? "local" : row.server,
-    row.username.toLocaleLowerCase(),
+    row.username.toLowerCase(),
   ]);
 }
 function valid(row: KnownLogin) {
@@ -27,7 +27,7 @@ function valid(row: KnownLogin) {
   )
     return false;
   if (row.source === "local")
-    return row.server === "local" && row.username.toLocaleLowerCase() !== "phemios-local";
+    return row.server === "local" && row.username.toLowerCase() !== "phemios-local";
   try {
     const url = new URL(row.server);
     return (
@@ -56,11 +56,17 @@ export function readKnownLogins(store: Store): KnownLogin[] {
     value.version !== 1 ||
     !Array.isArray(value.items) ||
     value.items.length > 20 ||
-    !value.items.every(valid) ||
-    new Set(value.items.map(loginKey)).size !== value.items.length
+    !value.items.every(valid)
   )
     throw Error(t("Liste des comptes mémorisés illisible."));
-  return value.items;
+  // Older locale-sensitive keys could retain case variants of the same ASCII login.
+  // Project the newest label once; reading never rewrites the retained bytes.
+  const unique = new Map<string, KnownLogin>();
+  for (const row of value.items) {
+    const identity = loginKey(row);
+    if (!unique.has(identity)) unique.set(identity, row);
+  }
+  return [...unique.values()];
 }
 export function rememberLogin(store: Store, row: KnownLogin) {
   if (!valid(row)) throw Error(t("Compte à mémoriser invalide."));

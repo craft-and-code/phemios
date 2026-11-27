@@ -205,3 +205,22 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 0 var(--control-gap);
 }
+
+.parental-selected-content {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  max-height: 300px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.parental-selected-content .library-picker-row {
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+}
+.parental-selected-content .action-button {
+  white-space: nowrap;
+}
+.parental-save-feedback {
+  display: grid;
+  gap: 8px;
+}

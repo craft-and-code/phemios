@@ -257,6 +257,7 @@
   flex: 0 0 auto;
 }
 .album-hero h1 {
+  font-size: clamp(30px, 3vw, 42px);
   max-width: 580px;
   overflow-wrap: anywhere;
 }

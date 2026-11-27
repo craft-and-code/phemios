@@ -753,3 +753,35 @@ it("keeps local colour changes responsive and sends only the latest queued palet
     dispose();
   }
 });
+
+it("waits for the personalized account preferences before saving its shared display and login name", async () => {
+  const owner = account("local");
+  owner.account.username = "operator";
+  let finish!: (value: unknown) => void;
+  const patch = vi.fn();
+  vi.mocked(requestAede).mockImplementation(async (path, _query, method, body) => {
+    if (path === "/api/v1/status") return { capabilities: ["account_preferences"] };
+    if (method === "PATCH") {
+      patch(body);
+      return { values: (body as { values: unknown }).values };
+    }
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  });
+  const state = createRoot((dispose) => ({
+    settings: createSavedSettings(
+      () => owner,
+      () => "local",
+    ),
+    dispose,
+  }));
+  await settle();
+  const save = state.settings.saveAccountName(owner, "Operator");
+  expect(patch).not.toHaveBeenCalled();
+  finish({ values: { [accountNameKey]: "Previous display name" } });
+  await save;
+  expect(patch).toHaveBeenCalledWith({ values: { [accountNameKey]: "Operator" } });
+  expect(state.settings.accountName()).toBe("Operator");
+  state.dispose();
+});

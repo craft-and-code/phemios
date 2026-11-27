@@ -68,6 +68,28 @@ impl Cache {
     pub fn clear_images(&self) -> Result<ImageCacheUsage, String> {
         self.images.usage(None, true)
     }
+    /// Remove only this artist's current and legacy visual keys from this catalogue source.
+    pub fn clear_artist_images(
+        &self,
+        snapshot: &Value,
+        reference: &str,
+    ) -> Result<ImageCacheUsage, String> {
+        if !reference.starts_with("artist:") || reference.len() <= 7 || reference.len() > 4096 {
+            return Err("Référence d’artiste invalide.".into());
+        }
+        let paths = ["portrait", "banner", "background", "logo"]
+            .into_iter()
+            .flat_map(|kind| {
+                [
+                    self.image_key(snapshot),
+                    ImageKey::Shared,
+                    ImageKey::Account,
+                ]
+                .map(|key| self.image_path(snapshot, reference, kind, key))
+            })
+            .collect::<Vec<_>>();
+        self.images.remove(&paths)
+    }
     /// Capture before starting an image download so a clear retires its publication.
     pub fn image_revision(&self) -> Result<u64, String> {
         self.images.revision()

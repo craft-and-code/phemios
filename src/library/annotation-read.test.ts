@@ -148,3 +148,30 @@ it("refuses wrong or absent outer targets even for null while retaining the conf
     dispose();
   }
 });
+
+it("keeps a confirmed live edit when an older detail request arrives after it", async () => {
+  let finish!: (value: unknown) => void, dispose!: () => void;
+  const reference = "release:example";
+  const fresh = { reference, loved: true, rating: 5, note: "New note", tags: ["Current"] };
+  let confirmed: typeof fresh | undefined;
+  const read = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createAnnotationRead(
+      () => reference,
+      () => ({
+        server: "https://music.example",
+        account: { id: "one", username: "One", role: "user" as const },
+      }),
+      async () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      () => confirmed,
+    );
+  });
+  confirmed = fresh;
+  finish({ reference, annotation: { ...fresh, loved: false, rating: 1, note: "Stale" } });
+  await settle();
+  expect(read.current()).toEqual(fresh);
+  dispose();
+});

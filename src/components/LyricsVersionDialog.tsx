@@ -1,6 +1,7 @@
-import { createUniqueId, For, onCleanup, onMount } from "solid-js";
+import { createSignal, createUniqueId, onCleanup, onMount } from "solid-js";
 import { Portal } from "solid-js/web";
 import { Button } from "../../packages/ui/Button";
+import { ChoiceSelect } from "../../packages/ui/ChoiceSelect";
 import { t } from "../i18n";
 import { trackDuration } from "../library/detail-format";
 import type { LyricsVersion } from "../library/lyrics-versions";
@@ -12,7 +13,8 @@ export function LyricsVersionDialog(props: {
 }) {
   const id = createUniqueId();
   let dialog!: HTMLDialogElement;
-  let select!: HTMLSelectElement;
+  const [selected, setSelected] = createSignal("");
+  const choice = () => props.versions.find((row) => String(row.id) === selected());
   onMount(() => dialog.showModal());
   onCleanup(() => dialog.close());
   return (
@@ -36,42 +38,39 @@ export function LyricsVersionDialog(props: {
           method="post"
           onSubmit={(event) => {
             event.preventDefault();
-            const choice = props.versions.find((row) => row.id === Number(select.value));
-            if (choice) props.onChoose(choice.id);
+            const version = choice();
+            if (version) props.onChoose(version.id);
           }}
         >
-          <label for={`${id}-version`}>{t("Version LRCLIB")}</label>
-          <select
-            ref={(element) => {
-              select = element;
-            }}
-            id={`${id}-version`}
-            name="version"
-            required
-            autofocus
-          >
-            <option value="">{t("Sélectionner une version")}</option>
-            <For each={props.versions}>
-              {(row, index) => (
-                <option value={row.id}>
-                  {t(
-                    "Version {0} · {1} · {2}",
-                    index() + 1,
-                    trackDuration(row.duration_secs * 1000),
-                    row.album || t("Édition inconnue"),
-                  )}
-                  {row.first_cue_ms === undefined
-                    ? ""
-                    : ` · ${t("Première ligne à {0}", trackDuration(row.first_cue_ms))}`}
-                </option>
-              )}
-            </For>
-          </select>
+          <label>
+            {t("Version LRCLIB")}
+            <ChoiceSelect
+              label={t("Version LRCLIB")}
+              value={selected()}
+              onChange={setSelected}
+              options={[
+                { value: "", label: t("Sélectionner une version") },
+                ...props.versions.map((row, index) => ({
+                  value: String(row.id),
+                  label:
+                    t(
+                      "Version {0} · {1} · {2}",
+                      index + 1,
+                      trackDuration(row.duration_secs * 1000),
+                      row.album || t("Édition inconnue"),
+                    ) +
+                    (row.first_cue_ms === undefined
+                      ? ""
+                      : ` · ${t("Première ligne à {0}", trackDuration(row.first_cue_ms))}`),
+                })),
+              ]}
+            />
+          </label>
           <div class="confirmation-actions">
             <Button type="button" onClick={() => dialog.close()}>
               {t("Annuler")}
             </Button>
-            <Button type="submit" tone="primary">
+            <Button type="submit" tone="primary" disabled={!choice()}>
               {t("Télécharger cette version")}
             </Button>
           </div>

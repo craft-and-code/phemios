@@ -429,3 +429,35 @@ fn discogs_token_is_protected_retained_and_excluded_from_public_and_general_fetc
     assert!(restored.set_discogs_token(token, false).is_err());
     assert_eq!(fs::read(restored.file()).unwrap(), b"broken");
 }
+
+#[test]
+fn a_pristine_installation_admits_automatic_bootstrap_without_overriding_saved_choices() {
+    let data = Sandbox::new("first-launch");
+    let mut engine = Engine::new(
+        data.0.join("new-installation"),
+        PathBuf::from("missing-engine"),
+    );
+    let first = engine.status().unwrap();
+    assert_eq!(first["enabled"], true);
+    assert_eq!(first["interactive_login"], false);
+    assert_eq!(first["running"], false);
+    assert!(
+        !engine.file().exists(),
+        "Inspecting first-launch policy must not create credentials"
+    );
+    engine
+        .save(&json!({"version":1,"enabled":false,"roots":[],"keys":{}}))
+        .unwrap();
+    assert_eq!(engine.status().unwrap()["enabled"], false);
+    engine
+        .save(&json!({"version":1,"enabled":true,"interactive_login":true,"roots":[],"keys":{}}))
+        .unwrap();
+    assert_eq!(engine.status().unwrap()["interactive_login"], true);
+    assert!(
+        engine
+            .start_managed()
+            .err()
+            .unwrap()
+            .contains("mot de passe")
+    );
+}

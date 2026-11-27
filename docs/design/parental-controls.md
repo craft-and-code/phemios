@@ -6,9 +6,13 @@ Settings → Parental controls lets an authenticated administrator configure a n
 
 The catalogue remains shared. Aède produces a restricted projection for a supervised account without deleting artists, changing source files or modifying another owner's annotations, collections, history, preferences or trophies. Administrators cannot enable a policy on an administrator account. Disabled policies retain their configuration without enforcing it.
 
+Settings → Accounts allows confirmed promotion to Administrator through `account_promotion_v1`. The responsible administrator confirms that all hidden content/menus, schedules, budgets and radio/podcast rules will be cleared; personal data stays with its existing owner. Cancel leaves the role unchanged. Rejected promotions retain the confirmation and error. The engine validates the captured owner and policy revision, publishes the reset with the role and revokes existing access. Later demotion does not revive old restrictions; configuring a new policy remains an explicit operation. Another supervisor’s lock cannot be overridden.
+
 Guest listening remains unrestricted by explicit product choice. These controls govern authenticated use of the application and server; they are not an operating-system lock, file encryption or a mechanism for preventing playback in another application. Switching to an unrestricted account or using a file outside this account boundary remains outside their scope. The UI must not imply a device-wide child lock.
 
 ## Administration and schema
+
+Policy edits are drafts until Save succeeds. The editor announces unsaved changes, retains rejected drafts and places persistent write feedback beside the save action. Changing accounts never acknowledges an unconfirmed write. Selected content uses text-sized action columns and a bounded list, preserving the title and removal control at narrow widths.
 
 Policy editing is available to current named administrator sessions over HTTPS or local HTTP. Aède refuses legacy installation tokens over HTTPS. Enabling a policy claims an exclusive lock for the administrator’s stable identity. Other administrators may read but cannot change the rules or the protected account’s login, role, enabled state, password or sessions. Only the supervising administrator may disable the rules to release that lock. Other administrators also cannot alter that supervisor’s account or reset its password while it owns locks, preventing impersonation. An administrator with active locks cannot be disabled or demoted until it releases them. Old unclaimed policies can be claimed by the first named administrator who saves them. This is an API/account boundary: a trusted local installation operator can still modify files or restore protected backups outside this interface.
 
@@ -80,6 +84,8 @@ A global podcast refusal hides the Podcasts menu, guards direct navigation and r
 Standalone episode downloads are disabled for supervised accounts, including in native admission, because an exported file can be played outside controlled transport. This cannot revoke files already exported before a policy was enabled. Ordinary account-private document backup remains distinct from playable media export.
 
 ## Storage and verification boundaries
+
+An unrestricted administrator must not reuse a retained supervised catalogue after switching accounts. The restricted projection is admitted only for its matching owner and live policy. Ordinary public catalogue reuse remains supported, including managed-local engine restarts with a new loopback port; remote authority replacement remains fenced.
 
 Policies and listening accounting are protected Aède account data. They are not part of Phémios's child-editable presentation preferences, theme files or portable preference import/export. Aède's protected backup contract handles its own policy/accounting data. Changing a menu, shortcut, language or cover-size preference cannot modify a policy. Ordinary personal-account records and their existing preservation rules remain unchanged; see [account isolation](../coding/account-isolation.md).
 

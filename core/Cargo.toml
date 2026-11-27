@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 [dependencies]
+aede-mcp = { workspace = true }
 aede-autoeq = { workspace = true, features = ["network"] }
 # Shared catalogue-independent PCM foundation, pinned by the workspace.
 aede-audio = { workspace = true, features = ["queue", "dop-output", "profiles-json", "device-events", "room-capture", "integrity-sha256", "integer-transport", "integer-output", "device-volume"] }

@@ -624,8 +624,20 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 7px;
 }
-.account-name-form input {
-  width: min(100%, 22rem);
+.account-name-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  align-items: end;
+  gap: 12px;
+  width: min(100%, 650px);
+}
+.account-name-fields > label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.account-name-fields input {
+  width: 100%;
 }
 .account-name-form .settings-actions {
   align-items: center;
@@ -1031,4 +1043,28 @@
 }
 .spectrogram-preferences .settings-actions > label {
   margin-block: 0;
+}
+
+.settings-session-idle {
+  margin-block: 18px 24px;
+}
+.settings-session-idle > label {
+  max-width: 280px;
+}
+
+.image-cache-target {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+.image-cache-target > label {
+  flex: 0 1 24rem;
+  min-width: 0;
+  margin: 0;
+}
+.image-cache-target .choice-select {
+  width: 100%;
+  max-width: 100%;
 }

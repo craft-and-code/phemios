@@ -88,3 +88,32 @@ export const NoReceiverShortcuts: Story = {
     canvasElement.dataset.receiversChecked = "passed";
   },
 };
+
+export const QueueGap: Story = {
+  render: () => (
+    <main style={{ margin: "0", padding: "0" }}>
+      <section class="playback-page queue-open" style={{ "min-height": "400px" }}>
+        <div class="playback-main">
+          <PlaybackViewActions queue expanded={false} onExpand={() => {}} onQueue={() => {}} />
+        </div>
+        <aside class="playback-queue">
+          <h2>Liste de lecture</h2>
+        </aside>
+      </section>
+    </main>
+  ),
+  play: ({ canvasElement }) => {
+    const icon = within(canvasElement)
+      .getByRole("button", { name: t("Afficher la vue Lecture en plein écran") })
+      .getBoundingClientRect();
+    const drawer = canvasElement.querySelector(".playback-queue")!.getBoundingClientRect();
+    if (window.innerWidth > 1100) {
+      expect(drawer.left - icon.right).toBeGreaterThanOrEqual(0);
+      expect(drawer.left - icon.right).toBeLessThanOrEqual(24);
+    } else {
+      const page = canvasElement.querySelector(".playback-page")!.getBoundingClientRect();
+      expect(drawer.right).toBeLessThanOrEqual(page.right);
+      expect(drawer.left).toBeGreaterThanOrEqual(page.left);
+    }
+  },
+};

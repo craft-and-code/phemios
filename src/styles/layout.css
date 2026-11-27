@@ -139,26 +139,6 @@
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
 }
-.connection {
-  padding: 24px 12px 0;
-  font-size: 11px;
-  margin-top: auto;
-  color: var(--muted);
-}
-.connection small {
-  display: block;
-  margin: 3px 0 0 13px;
-  line-height: 1.3;
-  font-size: 10px;
-}
-.status-dot {
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-  margin-right: 8px;
-}
 main {
   overflow-y: auto;
   min-width: 0;
@@ -458,11 +438,6 @@ legend {
   padding: 10px 36px;
   font-size: 12px;
   color: var(--muted);
-}
-.connection button {
-  margin-top: 10px;
-  font-size: 11px;
-  padding: 6px 8px;
 }
 
 .connection-panel input {
@@ -929,58 +904,6 @@ legend {
 .sidebar > .connection {
   flex-shrink: 0;
   margin-top: 0;
-}
-.sidebar-account {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  text-align: start;
-  padding: 12px 4px;
-  margin-top: 12px;
-  border: 0;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  background: var(--sidebar);
-  min-width: 0;
-  flex-shrink: 0;
-}
-.sidebar-account:hover,
-.sidebar-account:focus-visible {
-  color: var(--accent);
-}
-.sidebar-account-avatar {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  overflow: hidden;
-}
-.sidebar-account-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.sidebar-account-avatar svg {
-  width: 24px;
-  height: 24px;
-}
-.sidebar-account-label {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-.sidebar-account-label strong,
-.sidebar-account-label small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sidebar-account-label small {
-  font-size: 11px;
-  color: var(--muted);
 }
 .account-switch-dialog {
   width: min(480px, calc(100vw - 32px));

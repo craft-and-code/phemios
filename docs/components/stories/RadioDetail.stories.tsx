@@ -79,7 +79,9 @@ export const Station: Story = {
     expect(website).toHaveAttribute("href", "https://radio.example.org/programmes");
     expect(website).toHaveAttribute("target", "_blank");
     website.addEventListener("click", (event) => event.preventDefault());
+    await userEvent.tab();
     website.focus();
+    expect(website).toHaveFocus();
     expect(getComputedStyle(website).color).toBe(
       getComputedStyle(c.getByRole("heading", { name: "Example Radio", level: 1 })).color,
     );

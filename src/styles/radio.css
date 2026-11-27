@@ -594,6 +594,9 @@
   overflow-wrap: anywhere;
   user-select: none;
 }
+.radio-station-detail > .back {
+  margin-bottom: 0;
+}
 .radio-station-detail > :last-child {
   margin-block-end: 0;
 }

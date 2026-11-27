@@ -15,6 +15,8 @@ import { Icon } from "./Icon";
 export function ParentalPolicyForm(props: {
   contentPicker?: JSX.Element;
   policy: ParentalPolicy;
+  error?: string;
+  message?: string;
   busy: boolean;
   readOnly?: boolean;
   dirty: boolean;
@@ -65,6 +67,13 @@ export function ParentalPolicyForm(props: {
           "Activer ces règles verrouille ce compte pour les autres administrateurs. Les désactiver libère le verrou.",
         )}
       </p>
+      <Show when={props.dirty}>
+        <p class="notice" role="status">
+          {t(
+            "Modifications non enregistrées. Cliquez sur Enregistrer pour appliquer les restrictions à ce compte.",
+          )}
+        </p>
+      </Show>
       <div class="parental-clock">
         <label>
           {t("Fuseau horaire")}
@@ -194,6 +203,10 @@ export function ParentalPolicyForm(props: {
           </For>
         </ul>
       </section>
+      <div class="parental-save-feedback">
+        <Feedback error persistent message={props.error ?? ""} />
+        <Feedback persistent message={props.message ?? ""} />
+      </div>
       <div class="settings-actions parental-save">
         <ActionButton
           type="submit"

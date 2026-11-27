@@ -1,4 +1,5 @@
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { ChoiceSelect } from "../../packages/ui/ChoiceSelect";
+import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { t } from "../i18n";
 import { bytesLabel } from "../library/statistics";
 import type { ImageCacheAction, ImageCacheUsage } from "../platform/desktop";
@@ -8,8 +9,15 @@ import { Feedback } from "./Feedback";
 /** Manage only the persistent artwork stored on this device. */
 export function ImageCacheSettings(props: {
   request: (action: ImageCacheAction) => Promise<ImageCacheUsage>;
+  artists?: readonly { reference: string; name: string }[];
+  artistsPending?: boolean;
+  artistsError?: string;
 }) {
   const [usage, setUsage] = createSignal<ImageCacheUsage>();
+  const [artist, setArtist] = createSignal("");
+  createEffect(() => {
+    if (artist() && !props.artists?.some((row) => row.reference === artist())) setArtist("");
+  });
   const [draft, setDraft] = createSignal<string>();
   const [pending, setPending] = createSignal<ImageCacheAction["kind"]>();
   const [error, setError] = createSignal("");
@@ -32,6 +40,8 @@ export function ImageCacheSettings(props: {
         setMessage(t("Plafond du cache enregistré."));
       } else if (action.kind === "clear") {
         setMessage(t("Images en cache supprimées."));
+      } else if (action.kind === "refresh_artist") {
+        setMessage(t("Cache des visuels de cet artiste supprimé."));
       }
     } catch (failure) {
       if (mounted) setError(failure instanceof Error ? failure.message : String(failure));
@@ -110,6 +120,45 @@ export function ImageCacheSettings(props: {
                 "Les images les moins récemment consultées sont supprimées en premier. Saisissez 0 pour désactiver le cache sur disque.",
               )}
             </p>
+            <Show when={props.artists !== undefined}>
+              <div class="image-cache-target">
+                <label>
+                  {t("Artiste")}
+                  <ChoiceSelect
+                    label={t("Artiste")}
+                    value={artist()}
+                    disabled={!!pending() || props.artistsPending || !props.artists?.length}
+                    options={[
+                      { value: "", label: t("Choisir un artiste") },
+                      ...(props.artists ?? []).map((row) => ({
+                        value: row.reference,
+                        label: row.name,
+                      })),
+                    ]}
+                    filter={{
+                      label: t("Rechercher un artiste"),
+                      empty: t("Aucun artiste trouvé."),
+                    }}
+                    onChange={setArtist}
+                  />
+                </label>
+                <ActionButton
+                  type="button"
+                  icon="refresh"
+                  disabled={!!pending() || !artist() || props.artistsPending}
+                  busy={pending() === "refresh_artist"}
+                  onClick={() => void run({ kind: "refresh_artist", reference: artist() })}
+                >
+                  {t("Actualiser les visuels")}
+                </ActionButton>
+              </div>
+              <p class="muted">
+                {t(
+                  "Recharge les visuels de l’artiste choisi sans vider les autres images ni modifier les fichiers originaux.",
+                )}
+              </p>
+              <Feedback error message={props.artistsError ?? ""} />
+            </Show>
           </>
         )}
       </Show>

@@ -8,6 +8,12 @@ Dans **Raccourcis**, **Recherche** place le curseur dans le champ principal avec
 
 Dans Lecture, Garder l’écran actif pendant la lecture demande temporairement au système de maintenir l’écran. La pause et l’arrêt libèrent la demande. Les politiques et capacités du système peuvent limiter ce comportement ; aucun réglage permanent de verrouillage n’est modifié.
 
+## Cache des visuels
+
+Dans **Réglages → Bibliothèques → Cache des images**, choisissez un **Artiste** puis **Actualiser les visuels** pour retirer seulement ses photos, bannières, arrière-plans et logos du cache de cet appareil. Les visuels disponibles seront rechargés depuis la bibliothèque lors de leur prochain affichage, sans redémarrer Phémios. Les pochettes d’albums, les autres artistes et les fichiers originaux sont conservés. Ce bouton ne lance pas de recherche sur Internet.
+
+**Vider les images** reste une purge globale du cache sur disque.
+
 ## Vocabulaire des étiquettes
 
 Dans **Étiquettes**, utilisez **Trier les étiquettes de A à Z** pour un ordre alphanumérique : Tag 2 précède Tag 10. Glissez la poignée d’une ligne pour choisir votre propre ordre ; au clavier, sélectionnez la ligne puis utilisez **Alt + flèche haut/bas**. Les dix premières étiquettes sont proposées directement dans les champs d’ajout, en plus de l’autocomplétion. Choisir une étiquette conserve le texte encore en cours de saisie.
@@ -25,6 +31,8 @@ L’onglet **Pistes exclues** retrouve les morceaux décochés dans les albums d
 Les fichiers audio et les listes de lecture déjà enregistrées restent inchangés. Un moteur ancien doit être mis à jour puis redémarré pour fournir cette recherche privée. L’info-bulle de la case indique l’action disponible : **Exclure** pour une piste incluse, **Inclure** pour une piste exclue.
 
 ## Plusieurs comptes, un catalogue
+
+La connexion se fait directement depuis **Accueil → Connexion**, même si le moteur local est arrêté. Avant la connexion, seul un accueil neutre est affiché ; vos widgets personnels apparaissent après authentification. Saisir les identifiants démarre Aède avec la bibliothèque existante. Aucun passage par les Préférences n’est nécessaire pour se connecter.
 
 Aède porte les comptes, permissions et règles de contrôle parental. Phémios les présente dans les réglages. Un administrateur peut limiter artistes, radios, podcasts et budgets d’écoute d’un compte supervisé ; les détails d’administration et de verrouillage sont dans le [manuel Aède](https://craft-and-code.github.io/aede/docs/fr/server/accounts.html).
 
@@ -85,3 +93,11 @@ Le seuil de l’index alphabétique s’applique aussi aux vues Coffrets, Compil
 L’index suit le tri inverse (Z–A). Dans Préférences → Bibliothèques, les albums et les artistes ont des seuils indépendants, de 1000 et 200 par défaut. La valeur 0 masque l’index concerné. L’index des artistes utilise le défilement des cartes sans déplacer la page entière.
 
 Le panneau de profil par album et le résumé de profil dans Lecture sont masqués en attendant une gestion DSP centralisée. Les associations d’album enregistrées restent actives dans Aède ; les réglages DSP globaux restent dans les préférences Lecture.
+
+## Connexion et délai d’inactivité
+
+Dans Accueil, le widget du profil affiche **Connexion** lorsqu’aucun compte n’est connecté. **Changer de compte**, à côté de Local ou Serveur, rouvre la fenêtre de connexion. L’icône **Se déconnecter** retire la session courante ; l’ancien bouton au bas du menu latéral est supprimé.
+
+Préférences → Comptes permet de choisir la déconnexion automatique après 5, 15, 30, 60 ou 120 minutes d’inactivité, ou **Jamais**. Le délai par défaut est de 30 minutes et reste propre à cet appareil. La lecture en cours empêche cette déconnexion ; les expirations absolues et révocations du serveur restent applicables.
+
+Pour les assistants, consultez la [section MCP](../../mcp/fr/index.html).

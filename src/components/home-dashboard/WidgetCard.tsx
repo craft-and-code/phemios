@@ -34,11 +34,34 @@ export function WidgetCard(props: {
         <header class="home-widget-header">
           <h2 id={heading}>
             <Icon name={definition().icon} />
-            {t(definition().title)}
+            <Show
+              when={props.id === "profile" && props.host.account && !props.host.account.connected}
+              fallback={t(definition().title)}
+            >
+              <button
+                type="button"
+                class="home-account-connect"
+                aria-haspopup="dialog"
+                disabled={props.host.account?.busy}
+                onClick={() => props.host.account?.onConnect()}
+              >
+                {t("Connexion")}
+              </button>
+            </Show>
           </h2>
           <div class="home-widget-header-actions">
             <Show when={!props.hidden}>
               <WidgetLimit id={props.id} host={props.host} />
+              <Show when={props.id === "profile" && props.host.account?.connected}>
+                <IconButton
+                  type="button"
+                  class="icon-button quiet"
+                  label={t("Se déconnecter")}
+                  disabled={props.host.account?.busy}
+                  onClick={() => props.host.account?.onDisconnect()}
+                  icon={<Icon name="disconnect" />}
+                />
+              </Show>
               <Show when={props.id === "clock" && props.host.onAlarmCreate}>
                 <IconButton
                   type="button"

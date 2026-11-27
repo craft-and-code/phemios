@@ -1,11 +1,6 @@
 import { expect, it } from "vitest";
 import { parseRoute } from "../navigation/routes";
-import {
-  albumReleaseGroup,
-  musicEntityLink,
-  parseMusicEntity,
-  parsePortraitAttribution,
-} from "./music-entity";
+import { musicEntityLink, parseMusicEntity, parsePortraitAttribution } from "./music-entity";
 
 it("keeps Commons licensing on the exact portrait file page", () => {
   const source = "https://commons.wikimedia.org/wiki/File:Portrait.jpg";
@@ -52,19 +47,6 @@ it("preserves local movement and contributor links while rejecting cross-library
     ),
   ).toThrow();
 });
-it("keeps an album group on the same engine", () => {
-  const reference = "release:@phemios/local/album";
-  expect(
-    albumReleaseGroup(
-      { reference, release_group: "release_group:@phemios/local/group" },
-      reference,
-    ),
-  ).toBe("release_group:@phemios/local/group");
-  expect(
-    albumReleaseGroup({ reference, release_group: "release_group:foreign" }, reference),
-  ).toBeUndefined();
-});
-
 it("keeps member participations on the same library and requested page", () => {
   const reference = "artist:@phemios/local/member";
   const row = {

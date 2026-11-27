@@ -1,3 +1,4 @@
+import { localPlayerCommand } from "./local-player-control";
 import { expect, it, vi } from "vitest";
 import { controlAudioShortcut, toggleAudioShortcut } from "../navigation/audio-shortcut";
 import { mountLibrary } from "./context-test-fixtures";
@@ -906,4 +907,73 @@ it("changes meter scales during playback without issuing a transport command or 
   }
   expect(playbackControl).toHaveBeenCalledTimes(commands);
   expect(playbackStart).toHaveBeenCalledTimes(starts);
+});
+
+it("MCP playback uses the shared player queue, observed clock and footer pause/next transport", async () => {
+  const library = mountLibrary();
+  await library.enableLocal();
+  mockMedia();
+  const owner = library.localSession()!;
+  const read = vi.mocked(requestAede).getMockImplementation();
+  const album = {
+    reference: "release:@phemios/local/relay",
+    title: "Relay Album",
+    artist: null,
+    year: 1983,
+    compilation: false,
+    tags: [],
+  };
+  vi.mocked(requestAede).mockImplementation(async (path, ...args) =>
+    path === "/api/v1/presentation/playback"
+      ? {
+          items: ["one", "two"].map((key, index) => ({
+            reference: `track:@phemios/local/${key}`,
+            title: `Track ${index + 1}`,
+            release: album.reference,
+            album,
+            number: index + 1,
+            album_total: 2,
+            duration_ms: 5000,
+          })),
+        }
+      : read?.(path, ...args),
+  );
+  let status: "playing" | "paused" = "playing",
+    index = 0;
+  vi.mocked(playbackState).mockImplementation(async () => ({
+    ...idlePlayback,
+    status,
+    reference: `track:@phemios/local/${index === 0 ? "one" : "two"}`,
+    index,
+    total: 2,
+    position_ms: 1234,
+    duration_ms: 5000,
+    history_confirmed: true,
+  }));
+  vi.mocked(playbackControl).mockImplementation(async (action) => {
+    if (action === "pause") status = "paused";
+    if (action === "resume") status = "playing";
+    if (action === "next") index = 1;
+  });
+  const playing = await localPlayerCommand(library, owner, () => true, {
+    action: "play",
+    reference: "release:relay",
+  });
+  expect(playing).toMatchObject({
+    player: "phemios",
+    status: "playing",
+    position_ms: 1234,
+    history_confirmed: true,
+  });
+  expect(library.player.queue()).toHaveLength(2);
+  expect(library.player.current()?.title).toBe("Track 1");
+  expect(playbackStart).toHaveBeenCalledOnce();
+  await toggleAudioShortcut(library, "", { intent: "pause" });
+  expect(library.player.state().status).toBe("paused");
+  await localPlayerCommand(library, owner, () => true, { action: "resume" });
+  await controlAudioShortcut("next", library);
+  expect(library.player.current()?.title).toBe("Track 2");
+  await localPlayerCommand(library, owner, () => true, { action: "pause" });
+  expect(library.player.state().status).toBe("paused");
+  expect(playbackStart).toHaveBeenCalledOnce();
 });

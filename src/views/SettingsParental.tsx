@@ -1,3 +1,4 @@
+import { requestAede } from "../platform/desktop";
 import { ParentalContentPicker } from "../components/ParentalContentPicker";
 import { batch, createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { t } from "../i18n";
@@ -31,7 +32,7 @@ export function SettingsParental() {
       ? { target: account, session, source: library.source() }
       : undefined;
   });
-  const admin = createParentalAdmin(scope);
+  const admin = createParentalAdmin(scope, requestAede);
   const refreshIdentity = createMemo(() => ({ owner: identity(), target: selected() }));
   const origins = createMemo(() =>
     (["local", "server"] as const).filter((source) =>
@@ -112,8 +113,9 @@ export function SettingsParental() {
         <Show when={(accounts.loading() && !targets().length) || admin.loading()}>
           <PageLoader inline />
         </Show>
-        <Feedback error message={admin.error()} persistent />
-        <Feedback message={admin.message()} onClose={admin.dismiss} />
+        <Show when={!admin.draft()}>
+          <Feedback error persistent message={admin.error()} />
+        </Show>
         <Show when={admin.locked()}>
           <p class="notice">
             {t(
@@ -134,6 +136,8 @@ export function SettingsParental() {
                   onChange={admin.update}
                 />
               }
+              error={admin.error()}
+              message={admin.message()}
               busy={admin.saving()}
               readOnly={admin.locked()}
               dirty={admin.dirty()}

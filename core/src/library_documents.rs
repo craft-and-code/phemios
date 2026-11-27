@@ -172,7 +172,7 @@ impl Store {
         if !kind.importable() || document.len() > MAX_DOCUMENT {
             return Err("Document invalide ou trop volumineux (64 Mio maximum).".into());
         }
-        let raw=client.request_admitted("POST",ROUTE,&[],Some(&json!({"kind":kind.name(),"document":document,"apply":false,"preserve_local_admin":source==Source::Local})),&current)?;
+        let raw=client.request_admitted("POST",ROUTE,&[],Some(&json!({"kind":kind.name(),"document":document,"apply":false,"preserve_local_admin":source==Source::Local && client.account()["account"]["id"]=="local"})),&current)?;
         current()?;
         if raw["applied"] != false
             || !valid_stamp(&raw["revision"])
@@ -220,7 +220,7 @@ impl Store {
                     && s.created.elapsed() < Duration::from_secs(15 * 60)
             })
             .ok_or("Aperçu expiré ou connexion remplacée. Ouvrez de nouveau le document.")?;
-        let request = json!({"kind":stage.kind.name(),"document":stage.document,"apply":true,"revision":stage.revision,"document_revision":stage.document_revision,"preserve_local_admin":source==Source::Local});
+        let request = json!({"kind":stage.kind.name(),"document":stage.document,"apply":true,"revision":stage.revision,"document_revision":stage.document_revision,"preserve_local_admin":source==Source::Local && client.account()["account"]["id"]=="local"});
         self.clear();
         let raw = client.request_admitted("POST", ROUTE, &[], Some(&request), &current)?;
         current()?;

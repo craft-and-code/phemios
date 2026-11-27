@@ -97,6 +97,62 @@ pub(crate) async fn local_login(
     .await
 }
 
+/// Replace the bootstrap credentials without changing the account's personal-data owner.
+#[tauri::command]
+pub(crate) async fn local_initialize_account(
+    version: u32,
+    username: String,
+    password: String,
+    expected_session: String,
+    state: State<'_, Aede>,
+) -> Result<Value, String> {
+    bridge(version)?;
+    let current = client(&state.local)?;
+    let lifecycle = state.local_lifecycle.clone();
+    let session = state.local.session.clone();
+    let generation = state.local.generation.clone();
+    let (ticket, epoch) = lifecycle.begin(|| {
+        crate::sessions::with_current(&session, &generation, &expected_session, &current, || {
+            Ok(generation.load(std::sync::atomic::Ordering::SeqCst))
+        })
+    })?;
+    let engine = state.engine.clone();
+    blocking(move || {
+        lifecycle
+            .with_resource(&engine, ticket, |engine| {
+                crate::sessions::with_current(
+                    &session,
+                    &generation,
+                    &expected_session,
+                    &current,
+                    || Ok(()),
+                )?;
+                let client = engine.initialize_account(&current, &username, &password)?;
+                crate::sessions::publish_checked_login(
+                    client,
+                    |client| {
+                        lifecycle.publish(ticket, || {
+                            crate::sessions::publish_login(
+                                &session,
+                                &generation,
+                                epoch,
+                                client,
+                                true,
+                            )
+                        })
+                    },
+                    |client| {
+                        client
+                            .request("DELETE", "/api/auth/v1/session", &[], None)
+                            .map(|_| ())
+                    },
+                )
+            })?
+            .ok_or_else(|| "Initialisation locale annulée.".into())
+    })
+    .await
+}
+
 #[tauri::command]
 pub(crate) async fn local_stop(
     version: u32,

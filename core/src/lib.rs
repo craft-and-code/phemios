@@ -106,3 +106,9 @@ pub mod presentation_server;
 pub mod mtv_player;
 
 pub mod artist_photos;
+
+/// Account-private opt-in ListenBrainz credential and outgoing-listen service.
+pub mod listenbrainz;
+
+/// Private local command relay into the existing application player.
+pub mod local_control;

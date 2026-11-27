@@ -594,3 +594,106 @@ fn managed_local_images_survive_a_new_loopback_port_at_the_same_catalogue_revisi
     );
     fs::remove_dir_all(cache.root).unwrap();
 }
+
+#[test]
+fn artist_image_refresh_is_targeted_and_preserves_originals_and_other_sources() {
+    let cache = fixture();
+    let snapshot = cache.save(json!({"server":"https://library.invalid", "accountId":"one", "scannedAt":1, "artists":[], "albums":[]})).unwrap();
+    let local = cache.local();
+    let mut other = snapshot.clone();
+    other["server"] = json!("https://other.invalid");
+    for kind in ["portrait", "banner", "background", "logo"] {
+        cache
+            .save_image(&snapshot, "artist:one", kind, b"target")
+            .unwrap();
+        write_atomic(
+            &cache.image_path(&snapshot, "artist:one", kind, ImageKey::Account),
+            b"legacy",
+        )
+        .unwrap();
+    }
+    cache
+        .save_image(&snapshot, "artist:two", "portrait", b"other artist")
+        .unwrap();
+    cache
+        .save_image(&snapshot, "release:one", "cover", b"album")
+        .unwrap();
+    cache
+        .save_image(&other, "artist:one", "portrait", b"other server")
+        .unwrap();
+    local
+        .save_image(&snapshot, "artist:one", "portrait", b"local")
+        .unwrap();
+    fs::write(cache.root.join("original.jpg"), b"original").unwrap();
+    let catalog = fs::read(cache.root.join("catalog.json")).unwrap();
+    let revision = cache.image_revision().unwrap();
+    let usage = cache.clear_artist_images(&snapshot, "artist:one").unwrap();
+    assert!(usage.used_bytes > 0);
+    for kind in ["portrait", "banner", "background", "logo"] {
+        assert!(
+            cache
+                .image(&snapshot, "artist:one", kind)
+                .unwrap()
+                .is_none()
+        );
+    }
+    assert_eq!(
+        cache.image(&snapshot, "artist:two", "portrait").unwrap(),
+        Some(b"other artist".to_vec())
+    );
+    assert_eq!(
+        cache.image(&snapshot, "release:one", "cover").unwrap(),
+        Some(b"album".to_vec())
+    );
+    assert_eq!(
+        cache.image(&other, "artist:one", "portrait").unwrap(),
+        Some(b"other server".to_vec())
+    );
+    assert_eq!(
+        local.image(&snapshot, "artist:one", "portrait").unwrap(),
+        Some(b"local".to_vec())
+    );
+    assert_eq!(
+        fs::read(cache.root.join("original.jpg")).unwrap(),
+        b"original"
+    );
+    assert_eq!(fs::read(cache.root.join("catalog.json")).unwrap(), catalog);
+    cache
+        .save_image_at(
+            &snapshot,
+            "artist:one",
+            "portrait",
+            b"stale download",
+            revision,
+        )
+        .unwrap();
+    assert!(
+        cache
+            .image(&snapshot, "artist:one", "portrait")
+            .unwrap()
+            .is_none()
+    );
+    fs::remove_dir_all(cache.root).unwrap();
+}
+
+#[test]
+fn artist_image_refresh_rejects_non_artist_references_without_clearing_images() {
+    let cache = fixture();
+    let snapshot = json!({"server":"https://library.invalid", "accountId":"one", "scannedAt":1});
+    cache
+        .save_image(&snapshot, "artist:one", "portrait", b"keep")
+        .unwrap();
+    for reference in [
+        "",
+        "artist:",
+        "release:one",
+        &format!("artist:{}", "a".repeat(4096)),
+    ] {
+        assert!(cache.clear_artist_images(&snapshot, reference).is_err());
+    }
+    assert_eq!(
+        cache.image(&snapshot, "artist:one", "portrait").unwrap(),
+        Some(b"keep".to_vec())
+    );
+    fs::remove_dir_all(cache.root).unwrap();
+}

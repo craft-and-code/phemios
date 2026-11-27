@@ -3,8 +3,10 @@ use std::io::{Read, Write};
 fn transport(replies: Vec<Value>) -> (Client, std::thread::JoinHandle<Vec<Value>>) {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
-    let client =
-        crate::network::test_support::client(format!("http://{}", listener.local_addr().unwrap()));
+    let client = crate::network::test_support::local_administrator(format!(
+        "http://{}",
+        listener.local_addr().unwrap()
+    ));
     let worker = std::thread::spawn(move || {
         let mut requests = Vec::new();
         for reply in replies {

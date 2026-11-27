@@ -1,48 +1,17 @@
+import { PasswordInput } from "./PasswordInput";
 import { createUniqueId, onMount, onCleanup, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { ChoiceSelect } from "../../packages/ui/ChoiceSelect";
 import { ActionButton } from "./ActionButton";
 import { Feedback } from "./Feedback";
-import { AccountAvatarFace } from "./AccountAvatarFace";
-import type { HomeAvatarInstrument } from "../home/avatar-instruments";
 import type { SourceId } from "../library/sources";
 import { t } from "../i18n";
-export function SidebarAccountButton(props: {
-  name: string;
-  username: string;
-  avatarUrl?: string | undefined;
-  avatarInstrument?: HomeAvatarInstrument | undefined;
-  identity?: unknown;
-  busy: boolean;
-  onOpen: () => void;
-}) {
-  return (
-    <button
-      class="sidebar-account"
-      type="button"
-      aria-haspopup="dialog"
-      disabled={props.busy}
-      onClick={props.onOpen}
-      title={t("Changer de compte")}
-    >
-      <span class="sidebar-account-avatar">
-        <AccountAvatarFace
-          name={props.name}
-          url={props.avatarUrl}
-          instrument={props.avatarInstrument}
-          identity={props.identity}
-        />
-      </span>
-      <span class="sidebar-account-label">
-        <strong>{props.name || t("Se connecter")}</strong>
-        <small>{props.username || t("Changer de compte")}</small>
-      </span>
-    </button>
-  );
-}
 /** Password stays controlled and ephemeral; native form validation precedes submission. */
 export function AccountSwitchView(props: {
   source: SourceId;
+  connecting?: boolean;
+  /** Any authenticated source permits cancellation, including when signing into another source. */
+  canCancel?: boolean;
   local: boolean;
   options: readonly { value: string; label: string }[];
   selected: string;
@@ -65,6 +34,7 @@ export function AccountSwitchView(props: {
   onManagedLogin?: (() => void) | undefined;
 }) {
   const busy = () => !!props.pending;
+  const canCancel = () => !busy() && (props.canCancel ?? !props.connecting);
   let dialog!: HTMLDialogElement;
   const id = createUniqueId();
   let previous: Element | null = null;
@@ -86,11 +56,11 @@ export function AccountSwitchView(props: {
         aria-labelledby={id}
         onCancel={(event) => {
           event.preventDefault();
-          if (!busy()) props.onClose();
+          if (canCancel()) props.onClose();
         }}
       >
         <div class="account-switch-heading">
-          <h2 id={id}>{t("Changer de compte")}</h2>
+          <h2 id={id}>{t(props.connecting ? "Connexion" : "Changer de compte")}</h2>
           <Show when={props.onDisconnect || props.pending === "logout"}>
             <ActionButton
               type="button"
@@ -105,7 +75,9 @@ export function AccountSwitchView(props: {
         </div>
         <p class="muted">
           {t(
-            "La lecture s’arrête avant le changement de compte. Saisissez le mot de passe du compte choisi.",
+            props.connecting
+              ? "Choisissez votre compte pour ouvrir votre bibliothèque."
+              : "La lecture s’arrête avant le changement de compte. Saisissez le mot de passe du compte choisi.",
           )}
         </p>
         <form
@@ -167,22 +139,19 @@ export function AccountSwitchView(props: {
               onInput={(event) => props.onUsername(event.currentTarget.value)}
             />
           </label>
-          <label>
-            {t("Mot de passe")}
-            <input
-              name="password"
-              type="password"
-              autocomplete="current-password"
-              required
-              value={props.password}
-              disabled={busy()}
-              onInput={(event) => props.onPassword(event.currentTarget.value)}
-            />
-          </label>
+          <PasswordInput
+            label={t("Mot de passe")}
+            name="password"
+            autocomplete="current-password"
+            required
+            value={props.password}
+            disabled={busy()}
+            onInput={(event) => props.onPassword(event.currentTarget.value)}
+          />
           <Show when={props.needsAdministrator}>
             <p role="status">
               {t(
-                "Créez d’abord un compte administrateur personnel pour pouvoir revenir à vos réglages.",
+                "Initialisez d’abord votre compte administrateur dans les Réglages pour conserver vos données et choisir votre mot de passe.",
               )}
             </p>
           </Show>
@@ -206,7 +175,7 @@ export function AccountSwitchView(props: {
             >
               {t("Gérer les comptes")}
             </button>
-            <ActionButton type="button" disabled={busy()} onClick={props.onClose}>
+            <ActionButton type="button" disabled={!canCancel()} onClick={props.onClose}>
               {t("Annuler")}
             </ActionButton>
             <ActionButton

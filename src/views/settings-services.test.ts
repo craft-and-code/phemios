@@ -36,6 +36,15 @@ vi.mock("../library/account-preferences", () => ({
 vi.mock("../library/context", () => ({
   useLibrary: () => ({
     demo: false,
+    source: () => "local",
+    session: () => undefined,
+    listenBrainz: {
+      supported: () => false,
+      status: () => undefined,
+      busy: () => false,
+      error: () => "",
+      change: vi.fn(),
+    },
     origins: () => [],
     localSession: () => undefined,
     serverSession: () => undefined,

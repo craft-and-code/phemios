@@ -1,3 +1,4 @@
+import { SettingsListenBrainz } from "./SettingsListenBrainz";
 import { DiscogsTokenField } from "../components/DiscogsTokenField";
 import { EnrichmentOptionsView } from "../components/EnrichmentOptionsView";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
@@ -160,6 +161,7 @@ export function SettingsServices() {
   return (
     <div class="settings-card settings-services">
       <h2>{t("Sources externes")}</h2>
+      <SettingsListenBrainz />
       <p>
         {t(
           "Une seule configuration pour vos bibliothèques. Les clés restent dans les données privées de Phémios et sont transmises uniquement lorsque vous lancez un enrichissement. La configuration propre du serveur est conservée.",

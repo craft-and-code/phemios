@@ -379,6 +379,79 @@ export const UnknownHistory: Story = {
     canvasElement.dataset.homeDashboardChecked = "passed";
   },
 };
+const quietWeek = ["Sam.", "Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven."].map((label) => ({
+  label,
+  amount: 0,
+  valueLabel: "0 h 0 min",
+}));
+const weeklyOnly = homeLayout.map((row) => ({ ...row, visible: row.id === "weeklyListening" }));
+export const NoListening: Story = {
+  args: {
+    layout: weeklyOnly,
+    data: { ...homeData, weeklyListening: { status: "ready", value: quietWeek } },
+  },
+  play: async ({ canvasElement }) => {
+    const chart = within(canvasElement).getByRole("list", {
+      name: "Écoute des sept derniers jours",
+    });
+    expect(within(chart).getAllByRole("listitem")).toHaveLength(7);
+    for (const day of within(chart).getAllByRole("listitem")) {
+      expect(day).toHaveAccessibleName(/0 h 0 min/);
+      const bar = day.querySelector<HTMLElement>(".home-chart-bar")!;
+      expect(getComputedStyle(bar).backgroundImage).toContain("repeating-linear-gradient");
+      expect(bar.getBoundingClientRect().height).toBeGreaterThan(100);
+      expect(bar.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+        chart.getBoundingClientRect().left,
+      );
+      expect(bar.getBoundingClientRect().right).toBeLessThanOrEqual(
+        chart.getBoundingClientRect().right,
+      );
+    }
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+export const UnknownLatestDay: Story = {
+  args: {
+    layout: weeklyOnly,
+    data: {
+      ...homeData,
+      weeklyListening: {
+        status: "ready",
+        value: [...quietWeek.slice(0, 6), { label: "Ven." }],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const day = within(canvasElement).getByRole("listitem", { name: "Ven. · Durée inconnue" });
+    expect(day).toHaveTextContent("—");
+    const bar = day.querySelector<HTMLElement>(".home-chart-bar")!;
+    expect(getComputedStyle(bar).backgroundImage).toContain("repeating-linear-gradient");
+    expect(bar.getBoundingClientRect().height).toBeGreaterThan(100);
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
+const briefWeek = homeStatisticsFixture("local");
+briefWeek.daily = briefWeek.daily.map((day, index) => ({
+  ...day,
+  native_ms: index === 6 ? 15000 : 0,
+  native_visits: index === 6 ? 1 : 0,
+}));
+export const ShortListening: Story = {
+  args: {
+    layout: weeklyOnly,
+    data: homeDataFromStatistics(parseHomeStatistics(briefWeek, "local")),
+  },
+  play: async ({ canvasElement }) => {
+    const days = within(canvasElement).getAllByRole("listitem");
+    const day = days.at(-1)!;
+    expect(day).toHaveTextContent("< 1 min");
+    const bar = day.querySelector<HTMLElement>(".home-chart-bar")!;
+    expect(getComputedStyle(bar).backgroundImage).toBe("none");
+    expect(bar.getBoundingClientRect().height).toBeGreaterThan(0);
+    expect(bar.getBoundingClientRect().height).toBeLessThan(40);
+    canvasElement.dataset.homeDashboardChecked = "passed";
+  },
+};
 export const Rain: Story = {
   args: {
     layout: homeLayout.map((row) => ({

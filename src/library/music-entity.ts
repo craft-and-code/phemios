@@ -100,15 +100,6 @@ function matchingReference(value: unknown, kind: string, owner: string): value i
     referenceSource(value) === referenceSource(owner)
   );
 }
-/** The album and its group always belong to the same engine. */
-export function albumReleaseGroup(raw: unknown, owner: string): string | undefined {
-  if (raw === undefined) return undefined;
-  const row = record(raw);
-  return row.reference === owner && matchingReference(row.release_group, "release_group", owner)
-    ? row.release_group
-    : undefined;
-}
-
 export function parseMusicEntity(raw: unknown, expected: string, offset?: number): MusicEntity {
   const value = record(raw);
   const invalid = () => new Error(t("Fiche musicale Aède invalide."));

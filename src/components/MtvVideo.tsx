@@ -1,3 +1,4 @@
+import type { MtvMediaControl } from "../mtv/media-control";
 import { readMtvBookmark, type MtvBookmark } from "../mtv/bookmark";
 import { prepareMtvRelay } from "../mtv/window-relay-loader";
 import { createEffect, createSignal, untrack, onCleanup, onMount, on, Show } from "solid-js";
@@ -11,6 +12,7 @@ export interface MtvVideoHost {
 export function MtvVideo(props: {
   ids: readonly string[];
   bookmark?: MtvBookmark | undefined;
+  media?: MtvMediaControl | undefined;
   displayRevision?: number | undefined;
   onBookmark?: ((bookmark: MtvBookmark) => void) | undefined;
   eventWindow?: Window | undefined;
@@ -57,6 +59,26 @@ export function MtvVideo(props: {
     );
     if (type === "phemios-mtv-load") initialBookmark = undefined;
   };
+  let appliedMedia: MtvMediaControl | undefined;
+  const applyMedia = () => {
+    const media = props.media;
+    if (!media || media === appliedMedia || !frame?.contentWindow || !src() || (native && !ready))
+      return;
+    if (media.volume !== undefined)
+      post(
+        native
+          ? { type: "phemios-mtv-volume", value: media.volume, intent }
+          : JSON.stringify({ event: "command", func: "setVolume", args: [media.volume * 100] }),
+      );
+    if (media.seek && media.seek !== appliedMedia?.seek)
+      post(
+        native
+          ? { type: "phemios-mtv-seek", id: media.seek.id, position: media.seek.position, intent }
+          : JSON.stringify({ event: "command", func: "seekTo", args: [media.seek.position, true] }),
+      );
+    appliedMedia = media;
+  };
+  createEffect(applyMedia);
   onMount(() => {
     const receive = (event: MessageEvent) => {
       if (event.source !== frame?.contentWindow || !src() || event.origin !== new URL(src()).origin)
@@ -79,6 +101,7 @@ export function MtvVideo(props: {
                 ? "connecting"
                 : undefined;
         if (status) props.onState?.(status);
+        if (status === "playing" || status === "paused") applyMedia();
         if (status === "playing" && props.paused) {
           send("phemios-mtv-pause");
           props.onResume?.();
@@ -100,6 +123,7 @@ export function MtvVideo(props: {
         }
         ready = true;
         send();
+        applyMedia();
       }
       if (data?.type === "phemios-mtv-error")
         setError(t("Le lecteur YouTube a refusé la lecture (code {0}).", String(data.detail)));

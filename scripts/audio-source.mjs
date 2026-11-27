@@ -164,7 +164,7 @@ function acquireSource(cache, release, run) {
 export function pinnedManifest(manifest, revision) {
   if (!sha.test(revision)) throw new Error("Audio source needs a full commit SHA.");
   manifest = manifest.replace(developmentAudioPatch, "");
-  const names = ["aede-audio", "aede-autoeq", "aede-devices"];
+  const names = ["aede-audio", "aede-autoeq", "aede-devices", "aede-mcp"];
   for (const name of names) {
     const declarations = [
       ...manifest.matchAll(new RegExp(`^${name}\\s*=\\s*\\{[^\\n}]+\\}`, "gm")),

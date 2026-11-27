@@ -34,6 +34,8 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
         os_alarms: serde_json::json!({"supported":phemios_core::os_alarms::supported(),"wakeId":phemios_core::os_alarms::wake_id(std::env::args_os()),"wakeSource":phemios_core::os_alarms::wake_source(std::env::args_os())}),
         support_available: phemios_core::support::available(),
         capabilities: [
+            "local_player_control_v1",
+            "local_application_control_v1",
             #[cfg(target_os = "macos")]
             "media_keys_v1",
             #[cfg(target_os = "macos")]
@@ -41,6 +43,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             #[cfg(target_os = "macos")]
             "mtv_detached_window_v1",
             "native_session_read",
+            "local_account_init_v1",
             "diagnostic_export",
             "support_host_v1",
             "library_tools_v1",
@@ -72,6 +75,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "native_alarm_fade",
             "native_window_placement",
             "calendar_subscriptions",
+            "listenbrainz_v1",
             "native_playback_resume",
             "parallel_transfer_destinations",
             "share_card_download",
@@ -86,6 +90,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "native_flac_impulse_v1",
             "server_cache_clear",
             "image_cache_v1",
+            "image_cache_artist_refresh_v1",
             "local_exclusion_picker",
             "library_folder_actions",
             "library_folder_download",
