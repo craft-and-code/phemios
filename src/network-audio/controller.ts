@@ -15,7 +15,7 @@ export function createNetworkAudio(options: {
   source: () => SourceId;
   session: (source: SourceId) => AccountSession | undefined;
   queue: () => readonly { reference: string }[];
-  beforeStart: () => Promise<void>;
+  beforeStart: (current: () => boolean) => Promise<void>;
   profile?: () => Promise<unknown>;
   policy?: () => string;
   report?: (command: string, outcome: string) => void;
@@ -37,6 +37,7 @@ export function createNetworkAudio(options: {
     [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal(""),
     [readError, setReadError] = createSignal("");
+  let submittedPlay: Promise<void> | undefined;
   let alive = true,
     serial = 0,
     timer: ReturnType<typeof setTimeout> | undefined;
@@ -153,6 +154,87 @@ export function createNetworkAudio(options: {
       }
     }
   }
+  function start(
+    bind: string,
+    endpoint: string,
+    settings: { pin?: string; replace?: boolean } = {},
+  ) {
+    const completion = perform(async (held, ticket) => {
+      const tracks = options.queue().map((row) => row.reference);
+      if (tracks.some((reference) => reference.startsWith("video:")))
+        throw Error(t("La diffusion audio ne prend pas en charge les vidéos de la file."));
+      const device = devices().find(
+        (row) => deviceKey(row) === endpoint || row.endpoint === endpoint,
+      );
+      if (
+        !device ||
+        discoveredBind() !== bind ||
+        active() ||
+        !tracks.length ||
+        tracks.length > 64 ||
+        tracks.some((ref) => !ref.startsWith("track:") || referenceSource(ref) !== held.source)
+      )
+        throw new Error(
+          t("Sélectionnez de 1 à 64 pistes de la même bibliothèque pour le lecteur réseau."),
+        );
+      if (
+        device.protocol === "googlecast" &&
+        (!settings.pin ||
+          observed()?.key !== deviceKey(device) ||
+          observed()?.sha256 !== settings.pin)
+      )
+        throw new Error(t("Inspectez puis vérifiez l’empreinte du récepteur Cast."));
+      const mode = desiredProcessing();
+      if (mode === "dsp" && !dspReady())
+        throw new Error(t("Mettez à jour Aède pour appliquer le DSP aux sorties réseau."));
+      const dsp = mode === "dsp" && options.profile ? await options.profile() : undefined;
+      if (!current(held, ticket)) return;
+      await options.beforeStart(() => current(held, ticket));
+      if (!current(held, ticket)) return;
+      submittedPlay = settled;
+      const value = checkedRun(
+        await requestAede(
+          `${root}/play`,
+          {},
+          "POST",
+          profiles()
+            ? {
+                bind,
+                device: device.endpoint,
+                tracks,
+                protocol: device.protocol,
+                replace: settings.replace === true,
+                ...(dspReady() ? { processing: mode } : {}),
+                ...(dsp === undefined ? {} : { dsp }),
+                ...(device.protocol === "googlecast" ? { certificate_sha256: settings.pin } : {}),
+              }
+            : { bind, device: device.endpoint, tracks },
+          held.source,
+          held.owner,
+        ),
+      );
+      if (!current(held, ticket)) {
+        // A late accepted command must not leave an unowned receiver playing.
+        await requestAede(
+          `${root}/stop`,
+          {},
+          "POST",
+          { id: value.id },
+          held.source,
+          held.owner,
+        ).catch(() => {});
+        return;
+      }
+      setReadError("");
+      setRunDevice(device);
+      setRunProcessing(mode);
+      publishRun(value);
+    });
+    const settled = completion.finally(() => {
+      if (submittedPlay === settled) submittedPlay = undefined;
+    });
+    return settled;
+  }
   return {
     devices,
     discoveredBind,
@@ -168,6 +250,8 @@ export function createNetworkAudio(options: {
     run,
     active,
     busy,
+    /** A submitted Play must settle before another source can stop its exact run. */
+    pendingStart: () => submittedPlay,
     error: () => error() || readError(),
     enabled: () => scope().owner?.account.role === "admin",
     clearError: () => {
@@ -264,77 +348,7 @@ export function createNetworkAudio(options: {
           throw new Error(t("Empreinte Cast invalide."));
         setObserved({ key, sha256: raw.sha256 });
       }),
-    start: (bind: string, endpoint: string, settings: { pin?: string; replace?: boolean } = {}) =>
-      perform(async (held, ticket) => {
-        const tracks = options.queue().map((row) => row.reference);
-        if (tracks.some((reference) => reference.startsWith("video:")))
-          throw Error(t("La diffusion audio ne prend pas en charge les vidéos de la file."));
-        const device = devices().find(
-          (row) => deviceKey(row) === endpoint || row.endpoint === endpoint,
-        );
-        if (
-          !device ||
-          discoveredBind() !== bind ||
-          active() ||
-          !tracks.length ||
-          tracks.length > 64 ||
-          tracks.some((ref) => !ref.startsWith("track:") || referenceSource(ref) !== held.source)
-        )
-          throw new Error(
-            t("Sélectionnez de 1 à 64 pistes de la même bibliothèque pour le lecteur réseau."),
-          );
-        if (
-          device.protocol === "googlecast" &&
-          (!settings.pin ||
-            observed()?.key !== deviceKey(device) ||
-            observed()?.sha256 !== settings.pin)
-        )
-          throw new Error(t("Inspectez puis vérifiez l’empreinte du récepteur Cast."));
-        const mode = desiredProcessing();
-        if (mode === "dsp" && !dspReady())
-          throw new Error(t("Mettez à jour Aède pour appliquer le DSP aux sorties réseau."));
-        const dsp = mode === "dsp" && options.profile ? await options.profile() : undefined;
-        if (!current(held, ticket)) return;
-        await options.beforeStart();
-        if (!current(held, ticket)) return;
-        const value = checkedRun(
-          await requestAede(
-            `${root}/play`,
-            {},
-            "POST",
-            profiles()
-              ? {
-                  bind,
-                  device: device.endpoint,
-                  tracks,
-                  protocol: device.protocol,
-                  replace: settings.replace === true,
-                  ...(dspReady() ? { processing: mode } : {}),
-                  ...(dsp === undefined ? {} : { dsp }),
-                  ...(device.protocol === "googlecast" ? { certificate_sha256: settings.pin } : {}),
-                }
-              : { bind, device: device.endpoint, tracks },
-            held.source,
-            held.owner,
-          ),
-        );
-        if (!current(held, ticket)) {
-          // A late accepted command must not leave an unowned receiver playing.
-          await requestAede(
-            `${root}/stop`,
-            {},
-            "POST",
-            { id: value.id },
-            held.source,
-            held.owner,
-          ).catch(() => {});
-          return;
-        }
-        setReadError("");
-        setRunDevice(device);
-        setRunProcessing(mode);
-        publishRun(value);
-      }),
+    start,
     stop: () =>
       perform(async (held, ticket) => {
         const value = run();

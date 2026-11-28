@@ -5290,6 +5290,7 @@
   "Mettre MTV en pause": "Pause MTV",
   "Arrêter MTV": "Stop MTV",
   "Arrêtez la diffusion réseau avant MTV.": "Stop network playback before MTV.",
+  "Arrêtez la diffusion réseau avant une nouvelle lecture.": "Stop network playback before starting another source.",
   "Redémarrez Phémios avec le lecteur MTV mis à jour pour utiliser la pause.": "Restart Phémios with the updated MTV player to use pause.",
   "Impossible d’ouvrir la fenêtre MTV.": "Unable to open the MTV window.",
   "La fenêtre MTV a été fermée.": "The MTV window was closed.",

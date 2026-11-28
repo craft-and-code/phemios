@@ -977,3 +977,68 @@ it("MCP playback uses the shared player queue, observed clock and footer pause/n
   expect(library.player.state().status).toBe("paused");
   expect(playbackStart).toHaveBeenCalledOnce();
 });
+
+it.each(
+  (["radio", "podcast"] as const).flatMap((source) =>
+    (["queue", "resume", "next", "previous"] as const).map((command) => ({ source, command })),
+  ),
+)(
+  "retires $source before the retained music queue executes $command",
+  async ({ source, command }) => {
+    const library = mountLibrary();
+    await library.enableLocal();
+    const media = mockMedia();
+    media.play.mockImplementation(async () => {
+      media.callbacks.mock.lastCall?.[0]?.(source === "podcast" ? "playing" : undefined);
+    });
+    const references = ["track:@phemios/local/one", "track:@phemios/local/two"];
+    let index = command === "previous" ? 1 : 0;
+    let status: "playing" | "paused" = "playing";
+    const handoffs: { command: string; sourceStatus: string; released: number }[] = [];
+    vi.mocked(playbackState).mockImplementation(async () => ({
+      ...idlePlayback,
+      status,
+      reference: references[index]!,
+      index,
+      total: 2,
+      queue: [0, 1],
+      queue_id: 12,
+    }));
+    vi.mocked(playbackControl).mockImplementation(async (action, value) => {
+      if (action === "pause") status = "paused";
+      if (["jump", "resume", "next", "previous"].includes(action)) {
+        handoffs.push({
+          command: action,
+          sourceStatus: library[source].status(),
+          released: media.release.mock.calls.length,
+        });
+        if (action === "jump") index = Number(value);
+        if (action === "next") index++;
+        if (action === "previous") index--;
+        status = "playing";
+      }
+    });
+    await library.player.startPreparedSelection(
+      references.map((reference) => ({
+        reference,
+        title: reference,
+        artist: "Fixture Artist",
+        album: null,
+        number: 1,
+        albumTotal: 2,
+      })),
+    );
+    if (source === "radio") await library.radio.start(station);
+    else await library.podcast.start(feed, episode);
+    expect(library[source].status()).toBe("playing");
+    expect(library.player.state().status).toBe("paused");
+    expect(media.release).not.toHaveBeenCalled();
+    if (command === "queue") await library.player.playQueueOccurrence(1);
+    else await library.player.action(command);
+    expect(handoffs).toEqual([
+      { command: command === "queue" ? "jump" : command, sourceStatus: "idle", released: 1 },
+    ]);
+    expect(library.player.error()).toBe("");
+    expect(library.player.state().status).toBe("playing");
+  },
+);

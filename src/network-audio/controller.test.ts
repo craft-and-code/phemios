@@ -30,7 +30,7 @@ function setup(tracks = ["track:one"], profile?: () => Promise<unknown>, policy?
   return createRoot((end) => {
     dispose = end;
     const [session, setSession] = createSignal<AccountSession | undefined>(owner);
-    const beforeStart = vi.fn(async () => {});
+    const beforeStart = vi.fn<(_current: () => boolean) => Promise<void>>(async () => {});
     const report = vi.fn();
     const audio = createNetworkAudio({
       source: () => "server",
@@ -774,4 +774,75 @@ it("admits DSP on a manually added SlimProto receiver before any discovery", asy
     "server",
     owner,
   );
+});
+
+it("supplies a live ownership guard while retiring local audio for network Play", async () => {
+  const { audio, beforeStart, setSession } = setup();
+  await audio.discover("192.168.1.10");
+  let current: (() => boolean) | undefined, finish!: () => void;
+  beforeStart.mockImplementationOnce(async (guard) => {
+    current = guard;
+    await new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+  });
+  const pending = audio.start("192.168.1.10", "http://192.168.1.20/device.xml");
+  try {
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    expect(current).toBeTypeOf("function");
+    expect(current!()).toBe(true);
+    setSession(undefined);
+    expect(current!()).toBe(false);
+  } finally {
+    finish();
+    await pending;
+  }
+  expect(request.mock.calls.some(([path]) => path.endsWith("/play"))).toBe(false);
+});
+
+it("waits for a submitted Play before handing its confirmed run to Stop", async () => {
+  const { audio } = setup();
+  await audio.discover("192.168.1.10");
+  let finish!: (value: unknown) => void;
+  request.mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        finish = done;
+      }),
+  );
+  const starting = audio.start("192.168.1.10", "http://192.168.1.20/device.xml");
+  await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+  let settled = false;
+  const handoff = audio.pendingStart()!.then(() => {
+    settled = true;
+  });
+  await Promise.resolve();
+  expect(settled).toBe(false);
+  finish({ id: 7, status: "running" });
+  await handoff;
+  expect(audio.busy()).toBe(false);
+  expect(audio.run()).toEqual(expect.objectContaining({ id: 7, status: "running" }));
+  request.mockResolvedValueOnce({ id: 7, status: "stopped" });
+  await audio.stop();
+  await starting;
+  expect(audio.run()?.status).toBe("stopped");
+});
+it("cancels preparation before Play submission without waiting for metadata", async () => {
+  const { audio, beforeStart } = setup();
+  await audio.discover("192.168.1.10");
+  let finish!: () => void;
+  beforeStart.mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        finish = done;
+      }),
+  );
+  const starting = audio.start("192.168.1.10", "http://192.168.1.20/device.xml");
+  await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+  expect(audio.pendingStart()).toBeUndefined();
+  audio.cancelRead();
+  expect(audio.busy()).toBe(false);
+  finish();
+  await starting;
+  expect(request.mock.calls.some(([path]) => path.endsWith("/play"))).toBe(false);
 });

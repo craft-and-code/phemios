@@ -53,7 +53,7 @@ export function StreamingPage(props: {
   onNavigate?: ((hash: string) => void) | undefined;
   audioActive?: boolean | undefined;
   capture?: PcmRelay | undefined;
-  beforePlayerOpen?: (() => Promise<void>) | undefined;
+  beforePlayerOpen?: ((current: () => boolean) => Promise<void>) | undefined;
   suspendPlayer?: boolean | undefined;
 }) {
   const [selected, setSelected] = createSignal<Service["id"]>();

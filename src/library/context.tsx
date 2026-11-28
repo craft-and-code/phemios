@@ -110,6 +110,8 @@ interface Library {
   dvd: ReturnType<typeof createDvdPlayback>;
   mtv: ReturnType<typeof createMtvSession>;
   mediaDsp: ReturnType<typeof createMediaDsp>;
+  streamingSuspended: () => boolean;
+  prepareStreaming: (current: () => boolean) => Promise<void>;
   listenBrainz: ReturnType<typeof createListenBrainz>;
   radioListenLater: ReturnType<typeof createAccountRadioFavourites>;
   albumVideo: ReturnType<typeof createAlbumVideoPlayback>;
@@ -472,6 +474,53 @@ export function LibraryProvider(props: ParentProps) {
       );
     });
   let mixed: ReturnType<typeof createMixedQueue> | undefined;
+  const [streamingSuspended, setStreamingSuspended] = createSignal(false);
+  let streamingIntent = 0;
+  /** Every audible entry point retires competing decoders before opening its output. */
+  async function preparePlaybackSource(
+    target: "native" | "dvd" | "radio" | "podcast" | "video" | "mtv" | "streaming" | "network",
+    current: () => boolean,
+  ) {
+    if (!current()) return;
+    if (target === "streaming") setStreamingSuspended(false);
+    else streamingIntent++;
+    if (target !== "dvd") await dvd.pauseForHandoff();
+    if (!current()) return;
+    if (target !== "mtv") await mtv.pauseForHandoff(current);
+    if (!current()) return;
+    if (target !== "radio") radio.stop();
+    if (target !== "podcast") {
+      if (["dvd", "mtv", "streaming", "video"].includes(target)) podcast.pause();
+      else podcast.stop();
+    }
+    if (target !== "video") {
+      if (target === "dvd" || target === "mtv" || target === "streaming") albumVideo.pause();
+      else albumVideo.stop();
+    }
+    if (target !== "network") {
+      const submitted = networkAudio.pendingStart();
+      if (submitted) {
+        await submitted;
+        if (!current()) return;
+        if (networkAudio.error() && !networkAudio.run()) throw Error(networkAudio.error());
+      }
+      if (networkAudio.busy() && !networkAudio.active()) networkAudio.cancelRead();
+      if (networkAudio.active() || networkAudio.run()?.status === "stop_unconfirmed") {
+        await networkAudio.stop();
+        if (!current()) return;
+        const remaining = networkAudio.run();
+        if (
+          networkAudio.active() ||
+          (remaining && !["stopped", "completed"].includes(remaining.status))
+        )
+          throw Error(t("Arrêtez la diffusion réseau avant une nouvelle lecture."));
+      }
+    }
+    if (target !== "native") await nativePlayer.pauseForHandoff(current);
+    if (!current()) return;
+    await mediaDsp.park();
+    if (current() && target !== "streaming") setStreamingSuspended(true);
+  }
   const nativePlayer = createPlayback(
     () =>
       [localSession(), serverSession()].some(
@@ -488,11 +537,7 @@ export function LibraryProvider(props: ParentProps) {
     (reference) => referenceSource(reference) === "local" || connected(),
     {
       native: isNative,
-      beforeOutput: async (current) => {
-        await dvd.pauseForHandoff();
-        await mtv.pauseForHandoff(current);
-        if (current()) await mediaDsp.park();
-      },
+      beforeOutput: (current) => preparePlaybackSource("native", current),
       beforeClose: async () => {
         await dvd.stop();
         mtv.pause();
@@ -540,17 +585,7 @@ export function LibraryProvider(props: ParentProps) {
     identity: dvdIdentity,
     allowed: cdAllowed,
     prepare: async (current) => {
-      await mtv.pauseForHandoff(current);
-      if (!current()) return;
-      radio.stop();
-      podcast.pause();
-      albumVideo.pause();
-      if (networkAudio.active()) {
-        await networkAudio.stop();
-        if (networkAudio.active()) throw Error(t("Arrêtez la diffusion réseau avant le DVD."));
-      }
-      await nativePlayer.pauseForHandoff(current);
-      if (current()) await mediaDsp.park();
+      await preparePlaybackSource("dvd", current);
     },
     device: nativePlayer.device,
     policy: nativePlayer.policy,
@@ -609,15 +644,11 @@ export function LibraryProvider(props: ParentProps) {
   const radio = createRadioPlayback(
     resolveRadio,
     async (current) => {
-      await dvd.pauseForHandoff();
-      await mtv.pauseForHandoff(current);
+      await preparePlaybackSource("radio", current);
       if (!current()) return;
       nativePlayer.dismissAlbumVideos();
-      albumVideo.stop();
       const selected = radio.station();
       if (selected) externalListening.beginRadio(selected);
-      podcast.stop();
-      await nativePlayer.pauseForHandoff(current);
       await mediaDsp.prepare(current);
     },
     dspMedia(() => browserRadioMedia({ dsp: mediaDsp }), mediaDsp),
@@ -652,17 +683,13 @@ export function LibraryProvider(props: ParentProps) {
   const podcastDirectory = createPodcastDirectory(podcastDirectoryOwner, browsePodcastDirectory);
   const podcast = createPodcastPlayback(
     async (current) => {
-      await dvd.pauseForHandoff();
-      await mtv.pauseForHandoff(current);
+      await preparePlaybackSource("podcast", current);
       if (!current()) return;
       nativePlayer.dismissAlbumVideos();
-      albumVideo.stop();
       mixed?.suspendMixedQueue();
       const feed = podcast.podcast(),
         selected = podcast.episode();
       if (feed && selected) externalListening.beginPodcast(feed, selected);
-      radio.stop();
-      await nativePlayer.pauseForHandoff(current);
       await mediaDsp.prepare(current);
     },
     dspMedia(() => browserPodcastMedia({ dsp: mediaDsp }), mediaDsp),
@@ -678,18 +705,14 @@ export function LibraryProvider(props: ParentProps) {
   );
   const albumVideo = createAlbumVideoPlayback({
     beforeResume: async (current) => {
-      await dvd.pauseForHandoff();
-      await mtv.pauseForHandoff(current);
+      await preparePlaybackSource("video", current);
       await mediaDsp.prepare(current);
     },
     audio: mediaDsp,
     session: sessionFor,
     policy: parental.viewScope,
     prepare: async (current) => {
-      await mtv.pauseForHandoff(current);
-      radio.stop();
-      podcast.pause();
-      await nativePlayer.pauseForHandoff(current);
+      await preparePlaybackSource("video", current);
       await mediaDsp.prepare(current);
       return nativePlayer.settledVolume();
     },
@@ -818,12 +841,9 @@ export function LibraryProvider(props: ParentProps) {
     queue: player.queue,
     policy: nativePlayer.policy,
     profile: async () => JSON.parse(await nativePlayer.readProfile()),
-    beforeStart: async () => {
-      await dvd.pauseForHandoff();
-      await mtv.pauseForHandoff();
-      albumVideo.stop();
-      radio.stop();
-      podcast.stop();
+    beforeStart: async (current) => {
+      await preparePlaybackSource("network", current);
+      if (!current()) return;
       await prepareNetworkPlayback(
         player,
         t("Arrêtez la lecture locale avant la diffusion réseau."),
@@ -843,15 +863,7 @@ export function LibraryProvider(props: ParentProps) {
       !session()?.account.parental_enabled &&
       !parental.status()?.policy.enabled,
     prepare: async (current) => {
-      await dvd.pauseForHandoff();
-      radio.stop();
-      podcast.pause();
-      albumVideo.pause();
-      if (networkAudio.active()) {
-        await networkAudio.stop();
-        if (networkAudio.active()) throw Error(t("Arrêtez la diffusion réseau avant MTV."));
-      }
-      await player.pauseForHandoff(current);
+      await preparePlaybackSource("mtv", current);
       await mediaDsp.prepare(current, "embedded");
       if (current()) mtv.setVolume(await nativePlayer.settledVolume());
     },
@@ -1773,6 +1785,18 @@ export function LibraryProvider(props: ParentProps) {
     accountChanging: () => startingLocal || connectingServer || disconnectingServer,
     mtv,
     mediaDsp,
+    streamingSuspended,
+    prepareStreaming: async (admitted) => {
+      const owner = session(),
+        origin = source(),
+        intent = ++streamingIntent;
+      const current = () =>
+        admitted() && intent === streamingIntent && owner === session() && origin === source();
+      await preparePlaybackSource("streaming", current);
+      if (!current()) throw Error(t("La sortie audio a changé."));
+      await mediaDsp.prepare(current, "embedded");
+      if (!current()) throw Error(t("La sortie audio a changé."));
+    },
     listenBrainz,
     radioListenLater,
     albumVideo,

@@ -12,7 +12,7 @@ export function TidalAlbumPlayer(props: {
   audioActive?: boolean | undefined;
   capture?: PcmRelay | undefined;
   onBack: () => void;
-  beforeOpen?: (() => Promise<void>) | undefined;
+  beforeOpen?: ((current: () => boolean) => Promise<void>) | undefined;
   suspended?: boolean | undefined;
 }) {
   const title = createUniqueId();
@@ -59,8 +59,10 @@ export function TidalAlbumPlayer(props: {
     window.removeEventListener("message", receive);
   });
   const embed = () => tidalAlbumEmbed(props.id);
+  // Managed handoffs retain the frame until PCM suspension is acknowledged.
+  const unmanagedAudio = () => !props.beforeOpen && !!props.audioActive;
   createEffect(() => {
-    if (props.audioActive || props.suspended) {
+    if (unmanagedAudio() || props.suspended) {
       generation++;
       setVisible(false);
       setBusy(false);
@@ -82,7 +84,7 @@ export function TidalAlbumPlayer(props: {
           <div class="tidal-player-actions">
             <ActionButton
               type="button"
-              disabled={props.audioActive || busy()}
+              disabled={busy() || unmanagedAudio()}
               busy={busy()}
               aria-expanded={visible()}
               aria-controls={frame}
@@ -96,7 +98,7 @@ export function TidalAlbumPlayer(props: {
                 setError("");
                 setBusy(true);
                 try {
-                  await props.beforeOpen?.();
+                  await props.beforeOpen?.(() => held === generation);
                   if (held === generation && !props.audioActive && !props.suspended)
                     setVisible(true);
                 } catch (failure) {
@@ -122,13 +124,13 @@ export function TidalAlbumPlayer(props: {
               {error()}
             </p>
           </Show>
-          <Show when={props.audioActive}>
+          <Show when={unmanagedAudio()}>
             <p class="muted">
               {t("Mettez la lecture en cours en pause pour ouvrir le lecteur TIDAL.")}
             </p>
           </Show>
           <div id={frame}>
-            <Show when={visible() && !props.audioActive}>
+            <Show when={visible() && !unmanagedAudio()}>
               <iframe
                 ref={(node) => {
                   element = node;

@@ -412,10 +412,14 @@ export const TidalAlbumEmbed: Story = {
   render: () => {
     const [album, setAlbum] = createSignal<string>();
     const [audioActive, setAudioActive] = createSignal(false);
+    const [suspended, setSuspended] = createSignal(true);
     return (
       <>
-        <button type="button" onClick={() => setAudioActive((active) => !active)}>
-          Basculer la lecture locale de test
+        <button type="button" onClick={() => setAudioActive(true)}>
+          Préparer la lecture locale de test
+        </button>
+        <button type="button" onClick={() => setSuspended(true)}>
+          Confirmer la libération audio de test
         </button>
         <StreamingPage
           tidalLibrary={{
@@ -432,6 +436,12 @@ export const TidalAlbumEmbed: Story = {
             setAlbum(new URLSearchParams(href.split("?")[1]).get("album") ?? undefined)
           }
           audioActive={audioActive()}
+          suspendPlayer={suspended()}
+          beforePlayerOpen={async (current) => {
+            setSuspended(false);
+            await Promise.resolve();
+            if (current()) setAudioActive(false);
+          }}
         />
       </>
     );
@@ -457,14 +467,16 @@ export const TidalAlbumEmbed: Story = {
     const bounds = contents()!.getBoundingClientRect();
     expect(bounds.width).toBeGreaterThan(220);
     expect(bounds.right).toBeLessThanOrEqual(panel.getBoundingClientRect().right + 1);
+    const retained = contents();
     await userEvent.click(
-      canvas.getByRole("button", { name: "Basculer la lecture locale de test" }),
+      canvas.getByRole("button", { name: "Préparer la lecture locale de test" }),
+    );
+    expect(contents()).toBe(retained);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Confirmer la libération audio de test" }),
     );
     expect(contents()).toBeNull();
-    expect(activate).toBeDisabled();
-    await userEvent.click(
-      canvas.getByRole("button", { name: "Basculer la lecture locale de test" }),
-    );
+    expect(activate).toBeEnabled();
     await userEvent.click(activate);
     expect(contents()).toBeTruthy();
     await userEvent.click(
