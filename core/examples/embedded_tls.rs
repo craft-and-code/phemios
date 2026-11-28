@@ -1,4 +1,6 @@
 //! Explicit host acceptance against a separately built Aède binary and disposable data.
+#[path = "support/secrets.rs"]
+mod secrets;
 use phemios_core::local::Engine;
 use serde_json::Value;
 use std::{
@@ -15,7 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "phemios-embedded-tls-{}-{nonce}",
         std::process::id()
     ));
-    let mut engine = Engine::new(root.clone(), binary);
+    let mut engine = Engine::new(root.clone(), binary).with_secret_storage(secrets::codec()?);
     let client = engine.start()?;
     let account = client.account();
     assert!(

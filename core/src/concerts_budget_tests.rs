@@ -121,7 +121,8 @@ fn symlinked_or_public_budget_files_are_refused_without_following_targets() {
 #[test]
 fn removing_or_replacing_a_key_does_not_reset_the_shared_local_budget() {
     let root = Sandbox::new();
-    let engine = crate::local::Engine::new(root.0.clone(), PathBuf::from("missing-engine"));
+    let engine = crate::local::Engine::new(root.0.clone(), PathBuf::from("missing-engine"))
+        .with_secret_storage(crate::secret_storage_test_support::codec());
     engine
         .configure_concerts(Some("jbd_abcdefghijklmnop"), false)
         .unwrap();

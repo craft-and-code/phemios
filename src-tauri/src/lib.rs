@@ -30,6 +30,8 @@ mod listenbrainz;
 mod local;
 mod local_control;
 mod local_lifecycle;
+#[cfg(test)]
+mod local_secret_test_support;
 mod media_audio;
 #[cfg(target_os = "macos")]
 mod media_keys;
@@ -37,6 +39,7 @@ mod media_proxy;
 #[cfg(target_os = "macos")]
 mod menu;
 mod mtv;
+mod native_ipc;
 mod notes;
 mod personal_backup;
 mod playback;
@@ -50,6 +53,7 @@ mod qobuz;
 mod radio;
 #[cfg(target_os = "macos")]
 mod recognition;
+mod secret_storage;
 mod server_profile;
 mod sessions;
 mod share_card;
@@ -170,13 +174,14 @@ pub fn run() -> Result<(), tauri::Error> {
             media_keys::install();
             #[cfg(target_os = "macos")]
             app.manage(presentation::Sharing::default());
+            let secret_storage = std::sync::Arc::new(phemios_core::secret_storage::Codec::new(std::sync::Arc::new(secret_storage::NativeKeys::new(app.path().app_data_dir()?))));
             app.manage(std::sync::Arc::new(listenbrainz::ListenBrainz(std::sync::Mutex::new(
-                phemios_core::listenbrainz::Store::new(app.path().app_data_dir()?.join("private")),
+                phemios_core::listenbrainz::Store::new(app.path().app_data_dir()?.join("private")).with_secret_storage(secret_storage.clone()),
             ))));
             app.manage(std::sync::Arc::new(calendar::Calendars(
                 std::sync::Mutex::new(phemios_core::calendar::Store::new(
                     app.path().app_data_dir()?.join("private"),
-                )),
+                ).with_secret_storage(secret_storage.clone())),
             )));
             app.manage(std::sync::Arc::new(alarms::Alarms(std::sync::Mutex::new(
                 phemios_core::os_alarms::Store::new(app.path().app_data_dir()?.join("private")),
@@ -204,7 +209,7 @@ pub fn run() -> Result<(), tauri::Error> {
                     phemios_core::local::Engine::new(
                         app.path().app_data_dir()?.join("local-engine"),
                         executable,
-                    ),
+                    ).with_secret_storage(secret_storage.clone()),
                 )),
                 local_lifecycle: std::sync::Arc::new(local_lifecycle::Lifecycle::default()),
                 playback_source: std::sync::Arc::new(std::sync::Mutex::new(
@@ -247,7 +252,7 @@ pub fn run() -> Result<(), tauri::Error> {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(native_ipc::main_only(tauri::generate_handler![
             #[cfg(target_os = "macos")]
             media_keys::media_keys_listen,
             #[cfg(target_os = "macos")]
@@ -424,7 +429,7 @@ pub fn run() -> Result<(), tauri::Error> {
             library_folders::library_folder_download,
             aede::aede_download_analysis,
             aede::aede_download_spectrum
-        ])
+        ]))
         .build(tauri::generate_context!())?;
     app.run(|handle, event| {
         if matches!(event, tauri::RunEvent::Exit) {

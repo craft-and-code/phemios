@@ -157,3 +157,7 @@ Native initialization captures the exact engine, source and process login before
 ## Home sign-in before engine startup
 
 The native IPC channel exists independently of the owned Aède process. Reading local status and displaying the sign-in dialog do not start a second engine or expose a catalogue. Home is the primary interactive login entry point when no session is active; settings remain an optional management surface. `Engine::login_account` prepares the real owned process and retained TLS pin before authenticating against its existing store, then the frontend admits the account and synchronizes its normal data. A neutral anonymous Home mounts no private dashboard services.
+
+## Credential encryption
+
+The native desktop configuration, ListenBrainz credentials and private calendar subscriptions use an OS-key-backed AES-256-GCM envelope. Valid legacy files migrate on their first admitted read after rebuilding the App; unavailable storage preserves them and refuses a plaintext fallback. See [native credential storage](credential-storage.md) for platform prerequisites, lifecycle, migration and verification limits.

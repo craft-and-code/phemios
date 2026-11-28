@@ -21,7 +21,7 @@ pub(super) fn detail() -> Value {
     json!({"duration_ms":300000,"recording":"recording:11111111-2222-3333-4444-555555555555"})
 }
 pub(super) fn seeded(root: std::path::PathBuf, client: &Client) -> Store {
-    let store = Store::new(root);
+    let store = Store::new(root).with_secret_storage(crate::secret_storage_test_support::codec());
     let document = Document {
         token: Some(TOKEN.into()),
         username: Some("listener".into()),

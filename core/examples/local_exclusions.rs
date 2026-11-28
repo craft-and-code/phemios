@@ -1,4 +1,6 @@
 //! Explicit host acceptance of the local picker/roots exclusion contract, using disposable silent WAVs.
+#[path = "support/secrets.rs"]
+mod secrets;
 use phemios_core::{local::Engine, network::Client};
 use serde_json::Value;
 use std::{
@@ -68,7 +70,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     wav.resize(wav.len() + samples as usize, 0);
     std::fs::write(music.join("kept.wav"), &wav)?;
     std::fs::write(excluded.join("skipped.wav"), &wav)?;
-    let mut engine = Engine::new(root.join("app"), binary);
+    let mut engine = Engine::new(root.join("app"), binary).with_secret_storage(secrets::codec()?);
     engine.add_roots(std::slice::from_ref(&music))?;
     let client = engine.start()?;
     let result = (|| -> Result<(), Box<dyn std::error::Error>> {

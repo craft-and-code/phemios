@@ -25,7 +25,7 @@ fn accepted_listens_survive_restart_retry_and_are_not_uploaded_twice() {
     assert_eq!(status["pending"], 1);
     assert_eq!(status["sent"], 0);
     assert!(status["error"].is_string());
-    let mut reopened = Store::new(root.clone());
+    let mut reopened = secure_store(root.clone());
     reopened.provider.origin = origin;
     let status = run(&mut reopened, &client, Change::Sync, NOW + 33);
     assert_eq!(status["pending"], 0);
@@ -47,7 +47,7 @@ fn tokens_are_private_disabled_until_opt_in_and_existing_visits_are_not_backfill
     ]);
     let client = local_administrator(server);
     let (origin, remote) = provider(vec![200], true);
-    let mut store = Store::new(root.clone());
+    let mut store = secure_store(root.clone());
     store.provider.origin = origin;
     assert_eq!(
         run(&mut store, &client, Change::Read, NOW)["configured"],
@@ -239,5 +239,41 @@ fn uncommitted_collection_never_reaches_the_provider() {
         0
     );
     engine.join().unwrap();
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+fn secure_store(root: std::path::PathBuf) -> Store {
+    Store::new(root).with_secret_storage(crate::secret_storage_test_support::codec())
+}
+
+#[test]
+fn legacy_tokens_are_migrated_and_a_missing_vault_never_falls_back_to_plaintext() {
+    let root = folder();
+    let (server, worker) = replies(vec![]);
+    let client = local_administrator(server);
+    let store = seeded(root.clone(), &client);
+    let owner = crate::private_documents::owner(Source::Local, &client).unwrap();
+    let path = store.document.path(&owner);
+    let legacy = serde_json::to_vec(&store.document.read(&owner).unwrap().unwrap()).unwrap();
+    std::fs::write(&path, &legacy).unwrap();
+    assert!(
+        Store::new(root.clone())
+            .load(Source::Local, &client)
+            .is_err()
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), legacy);
+    let reopened = secure_store(root.clone());
+    let expected = store.load(Source::Local, &client).unwrap();
+    let migrated = reopened.load(Source::Local, &client).unwrap();
+    assert_eq!(migrated.token, expected.token);
+    let bytes = std::fs::read(&path).unwrap();
+    assert!(crate::secret_storage::Codec::is_sealed(&bytes));
+    assert!(
+        Store::new(root.clone())
+            .load(Source::Local, &client)
+            .is_err()
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    worker.join().unwrap();
     std::fs::remove_dir_all(root).unwrap();
 }

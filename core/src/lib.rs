@@ -113,3 +113,8 @@ pub mod listenbrainz;
 
 /// Private local command relay into the existing application player.
 pub mod local_control;
+
+/// OS-key-backed authenticated encryption for retained native credentials.
+pub mod secret_storage;
+#[cfg(test)]
+mod secret_storage_test_support;

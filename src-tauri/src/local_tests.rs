@@ -1,4 +1,4 @@
-use phemios_core::local::Engine;
+use crate::local_secret_test_support::{read_config, test_engine};
 use serde_json::json;
 use std::{fs, path::PathBuf};
 struct Workspace(PathBuf);
@@ -16,7 +16,7 @@ fn local_named_login_survives_restart_without_restoring_the_technical_administra
     let root = std::env::temp_dir().join(format!("phemios-named-local-{}", std::process::id()));
     fs::create_dir(&root).unwrap();
     let _workspace = Workspace(root.clone());
-    let mut engine = Engine::new(root.clone(), executable.clone());
+    let mut engine = test_engine(root.clone(), executable.clone());
     let admin = engine.start_managed().unwrap();
     let secret = "Fictional-fixture-password-123";
     assert!(engine.login_account("listener", secret).is_err());
@@ -41,9 +41,10 @@ fn local_named_login_survives_restart_without_restoring_the_technical_administra
     );
     assert!(engine.start_managed().is_err());
     assert!(
-        !fs::read_to_string(root.join("desktop.json"))
+        !fs::read(root.join("desktop.json"))
             .unwrap()
-            .contains(secret)
+            .windows(secret.len())
+            .any(|bytes| bytes == secret.as_bytes())
     );
     engine.stop().unwrap();
     // Stop releases the desktop lease asynchronously; wait for this fixture's listener to retire.
@@ -55,7 +56,7 @@ fn local_named_login_survives_restart_without_restoring_the_technical_administra
         assert!(std::time::Instant::now() < deadline);
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    let mut restored = Engine::new(root, executable);
+    let mut restored = test_engine(root, executable);
     assert!(restored.start_managed().is_err());
     assert!(
         restored
@@ -84,7 +85,7 @@ fn default_administrator_initialization_retains_ownership_preferences_and_restar
         std::env::temp_dir().join(format!("phemios-initialize-local-{}", std::process::id()));
     fs::create_dir(&root).unwrap();
     let _workspace = Workspace(root.clone());
-    let mut engine = Engine::new(root.clone(), executable.clone());
+    let mut engine = test_engine(root.clone(), executable.clone());
     let original = engine.start_managed().unwrap();
     assert_eq!(original.account()["account"]["id"], "local");
     let previous_config = fs::read(root.join("desktop.json")).unwrap();
@@ -114,8 +115,7 @@ fn default_administrator_initialization_retains_ownership_preferences_and_restar
             .request("GET", "/api/auth/v1/session", &[], None)
             .is_err()
     );
-    let config: serde_json::Value =
-        serde_json::from_slice(&fs::read(root.join("desktop.json")).unwrap()).unwrap();
+    let config: serde_json::Value = read_config(&root.join("desktop.json"));
     assert!(config.get("password").is_none());
     assert!(!config.to_string().contains(secret));
     assert_eq!(fs::read(root.join("engine/user.json")).unwrap(), personal);
@@ -143,14 +143,13 @@ fn default_administrator_initialization_retains_ownership_preferences_and_restar
     }
     // Simulate a crash after credential publication and before desktop-config cleanup.
     fs::write(root.join("desktop.json"), previous_config).unwrap();
-    let mut restarted = Engine::new(root.clone(), executable);
+    let mut restarted = test_engine(root.clone(), executable);
     let failure = restarted
         .start_managed()
         .err()
         .expect("personal login required");
     assert!(failure.contains("mot de passe"), "{failure}");
-    let cleaned: serde_json::Value =
-        serde_json::from_slice(&fs::read(root.join("desktop.json")).unwrap()).unwrap();
+    let cleaned: serde_json::Value = read_config(&root.join("desktop.json"));
     assert_eq!(cleaned["interactive_login"], true);
     assert!(cleaned.get("password").is_none());
     assert!(
@@ -189,7 +188,7 @@ fn interrupted_desktop_configuration_publication_recovers_the_chosen_administrat
     ));
     fs::create_dir(&root).unwrap();
     let _workspace = Workspace(root.clone());
-    let mut engine = Engine::new(root.clone(), executable.clone());
+    let mut engine = test_engine(root.clone(), executable.clone());
     let original = engine.start_managed().unwrap();
     let secret = "Fictional-initialization-password-456";
     fs::write(root.join("desktop.pending"), b"busy").unwrap();
@@ -209,12 +208,11 @@ fn interrupted_desktop_configuration_publication_recovers_the_chosen_administrat
         assert!(std::time::Instant::now() < deadline);
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    let mut restarted = Engine::new(root.clone(), executable);
+    let mut restarted = test_engine(root.clone(), executable);
     assert!(restarted.start_managed().is_err());
     let operator = restarted.login_account("operator", secret).unwrap();
     assert_eq!(operator.account()["account"]["id"], "local");
-    let config: serde_json::Value =
-        serde_json::from_slice(&fs::read(root.join("desktop.json")).unwrap()).unwrap();
+    let config: serde_json::Value = read_config(&root.join("desktop.json"));
     assert!(config.get("password").is_none());
     restarted.stop().unwrap();
 }
@@ -229,10 +227,10 @@ fn interactive_startup_never_recreates_a_missing_account_store() {
     ));
     fs::create_dir(&root).unwrap();
     let _workspace = Workspace(root.clone());
-    let mut engine = Engine::new(root.clone(), executable);
+    let mut engine = test_engine(root.clone(), executable);
     engine.stop().unwrap();
     let path = root.join("desktop.json");
-    let mut config: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let mut config: serde_json::Value = read_config(&path);
     config["interactive_login"] = true.into();
     fs::write(&path, config.to_string()).unwrap();
     assert!(
@@ -241,6 +239,6 @@ fn interactive_startup_never_recreates_a_missing_account_store() {
             .is_err()
     );
     assert!(!root.join("engine/accounts.json").exists());
-    let retained: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let retained: serde_json::Value = read_config(&path);
     assert!(retained.get("password").is_none());
 }

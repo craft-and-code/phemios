@@ -20,6 +20,14 @@ impl Store {
             provider: Default::default(),
         }
     }
+    /// Bind the native OS-key envelope for retained tokens and migrate readable legacy data.
+    pub fn with_secret_storage(
+        mut self,
+        storage: std::sync::Arc<crate::secret_storage::Codec>,
+    ) -> Self {
+        self.document = self.document.with_secret_storage(storage);
+        self
+    }
     fn load(&self, source: Source, client: &Client) -> Result<Document, String> {
         let owner = private_documents::owner(source, client)?;
         let Some(value) = self.document.read(&owner)? else {

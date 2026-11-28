@@ -33,7 +33,8 @@ fn subscriptions_are_exact_owner_private_and_readers_never_receive_the_secret_ur
             .unwrap()
             .as_nanos()
     ));
-    let store = Store::new(folder.clone());
+    let store =
+        Store::new(folder.clone()).with_secret_storage(crate::secret_storage_test_support::codec());
     let secret = "https://calendar.example/private-token/calendar.ics";
     let list = store
         .change(Source::Local, &clients[0], None, "Personal", secret)
@@ -51,7 +52,8 @@ fn subscriptions_are_exact_owner_private_and_readers_never_receive_the_secret_ur
             .change(Source::Local, &clients[2], None, "Read only", secret)
             .is_err()
     );
-    let reopened = Store::new(folder.clone());
+    let reopened =
+        Store::new(folder.clone()).with_secret_storage(crate::secret_storage_test_support::codec());
     assert_eq!(reopened.list(Source::Local, &clients[0]).unwrap(), list);
     assert_eq!(
         reopened

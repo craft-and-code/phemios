@@ -21,6 +21,7 @@ pub struct Engine {
     lease: Option<ChildStdin>,
     address: Option<String>,
     certificate: Option<Vec<u8>>,
+    secret_storage: Option<std::sync::Arc<crate::secret_storage::Codec>>,
 }
 fn require_named_administrator(value: &Value) -> Result<(), String> {
     if value.as_array().is_some_and(|rows| {
@@ -48,7 +49,29 @@ impl Engine {
             lease: None,
             address: None,
             certificate: None,
+            secret_storage: None,
         }
+    }
+    /// Bind native OS-key encryption before loading or retaining any credential.
+    pub fn with_secret_storage(
+        mut self,
+        storage: std::sync::Arc<crate::secret_storage::Codec>,
+    ) -> Self {
+        self.secret_storage = Some(storage);
+        self
+    }
+    fn has_secrets(value: &Value) -> bool {
+        [
+            "password",
+            "jambase",
+            "ticketmaster_discovery",
+            "discogs_token",
+        ]
+        .iter()
+        .any(|key| value.get(key).is_some_and(|v| !v.is_null()))
+            || value["keys"]
+                .as_object()
+                .is_some_and(|keys| !keys.is_empty())
     }
     /// Fixed bundled engine for read-only staging scans and explicit destination copies.
     pub fn copy_executable(&self) -> PathBuf {
@@ -96,7 +119,7 @@ impl Engine {
             }
             Err(_) => return Err("Configuration locale illisible.".into()),
         };
-        if !meta.is_file() || meta.len() > 128 * 1024 {
+        if !meta.is_file() || meta.len() > 128 * 1024 + crate::secret_storage::OVERHEAD as u64 {
             return Err("Configuration locale invalide.".into());
         }
         #[cfg(unix)]
@@ -113,9 +136,21 @@ impl Engine {
         let mut bytes = Vec::new();
         fs::File::open(path)
             .map_err(|_| "Configuration locale illisible.")?
-            .take(128 * 1024 + 1)
+            .take(128 * 1024 + crate::secret_storage::OVERHEAD as u64 + 1)
             .read_to_end(&mut bytes)
             .map_err(|_| "Configuration locale illisible.")?;
+        if bytes.len() > 128 * 1024 + crate::secret_storage::OVERHEAD {
+            return Err("Configuration locale invalide.".into());
+        }
+        let sealed = crate::secret_storage::Codec::is_sealed(&bytes);
+        let bytes = if sealed {
+            self.secret_storage
+                .as_ref()
+                .ok_or("Le stockage sécurisé des clés n’est pas disponible.")?
+                .open("local-engine", &bytes)?
+        } else {
+            bytes
+        };
         if bytes.len() > 128 * 1024 {
             return Err("Configuration locale invalide.".into());
         }
@@ -130,9 +165,27 @@ impl Engine {
         {
             return Err("Mode de connexion locale invalide.".into());
         }
+        if !sealed && Self::has_secrets(&value) {
+            if self.secret_storage.is_none() {
+                return Err("Le stockage sécurisé des clés n’est pas disponible. Les données existantes sont conservées.".into());
+            }
+            self.save(&value)?;
+        }
         Ok(value)
     }
     fn save(&self, value: &Value) -> Result<(), String> {
+        let plaintext = serde_json::to_vec(value).map_err(|_| "Configuration locale invalide.")?;
+        if plaintext.len() > 128 * 1024 {
+            return Err("Configuration locale invalide.".into());
+        }
+        let bytes = if let Some(storage) = &self.secret_storage {
+            storage.seal("local-engine", &plaintext)?
+        } else {
+            if Self::has_secrets(value) {
+                return Err("Le stockage sécurisé des clés n’est pas disponible.".into());
+            }
+            plaintext
+        };
         crate::private_storage::create_root(&self.root)?;
         let tmp = self.root.join("desktop.pending");
         let mut options = fs::OpenOptions::new();
@@ -146,7 +199,7 @@ impl Engine {
             .open(&tmp)
             .map_err(|_| "Configuration locale occupée.")?;
         let work = (|| {
-            file.write_all(value.to_string().as_bytes())
+            file.write_all(&bytes)
                 .map_err(|_| "Écriture locale impossible.")?;
             file.sync_all().map_err(|_| "Écriture locale impossible.")?;
             fs::rename(&tmp, self.file()).map_err(|_| "Publication locale impossible.")?;

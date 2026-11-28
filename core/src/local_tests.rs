@@ -17,7 +17,7 @@ impl Drop for Sandbox {
 #[test]
 fn public_settings_never_return_secrets_and_corrupt_config_is_retained() {
     let data = Sandbox::new("secrets");
-    let mut engine = Engine::new(data.0.clone(), PathBuf::from("missing-engine"));
+    let mut engine = test_engine(data.0.clone(), PathBuf::from("missing-engine"));
     engine
         .keys("private-key", "another-key", false, false)
         .unwrap();
@@ -33,7 +33,7 @@ fn public_settings_never_return_secrets_and_corrupt_config_is_retained() {
 #[test]
 fn unavailable_registered_folder_is_preserved_by_scan_request() {
     let data = Sandbox::new("roots");
-    let engine = Engine::new(data.0.join("app"), PathBuf::from("missing-engine"));
+    let engine = test_engine(data.0.join("app"), PathBuf::from("missing-engine"));
     let path = data.0.join("offline");
     engine.add_roots(std::slice::from_ref(&path)).unwrap();
     let request = engine.scan_request(false, 2).unwrap();
@@ -48,7 +48,7 @@ fn unavailable_registered_folder_is_preserved_by_scan_request() {
 #[test]
 fn reselecting_a_folder_at_capacity_keeps_the_existing_configuration() {
     let data = Sandbox::new("duplicate-roots");
-    let engine = Engine::new(data.0.join("app"), PathBuf::from("missing-engine"));
+    let engine = test_engine(data.0.join("app"), PathBuf::from("missing-engine"));
     let paths: Vec<_> = (0..64)
         .map(|index| data.0.join(index.to_string()))
         .collect();
@@ -62,7 +62,7 @@ fn reselecting_a_folder_at_capacity_keeps_the_existing_configuration() {
 #[test]
 fn api_keys_preserve_empty_inputs_and_support_explicit_removal() {
     let data = Sandbox::new("keys");
-    let mut engine = Engine::new(data.0.clone(), PathBuf::from("missing-engine"));
+    let mut engine = test_engine(data.0.clone(), PathBuf::from("missing-engine"));
     engine.keys("first", "second", false, false).unwrap();
     engine.keys("", "", true, false).unwrap();
     let result = engine.status().unwrap();
@@ -74,7 +74,7 @@ fn api_keys_preserve_empty_inputs_and_support_explicit_removal() {
 #[test]
 fn unscanned_root_can_be_removed_without_starting_engine_or_touching_music() {
     let data = Sandbox::new("remove-new");
-    let mut engine = Engine::new(data.0.join("app"), PathBuf::from("missing-engine"));
+    let mut engine = test_engine(data.0.join("app"), PathBuf::from("missing-engine"));
     let music = data.0.join("music");
     fs::create_dir(&music).unwrap();
     fs::write(music.join("original.flac"), b"untouched").unwrap();
@@ -89,7 +89,7 @@ fn unscanned_root_can_be_removed_without_starting_engine_or_touching_music() {
 #[test]
 fn concert_key_is_protected_separate_from_engine_fetch_keys_and_survives_restart() {
     let data = Sandbox::new("concert-key");
-    let engine = Engine::new(data.0.clone(), PathBuf::from("missing-engine"));
+    let engine = test_engine(data.0.clone(), PathBuf::from("missing-engine"));
     assert!(engine.concert_key().unwrap().is_none());
     engine.set_concert_key("abcdefghijklmnop", false).unwrap();
     assert!(
@@ -99,7 +99,7 @@ fn concert_key_is_protected_separate_from_engine_fetch_keys_and_survives_restart
             .to_string()
             .contains("abcdefghijklmnop")
     );
-    let mut restored = Engine::new(data.0.clone(), PathBuf::from("missing-engine"));
+    let mut restored = test_engine(data.0.clone(), PathBuf::from("missing-engine"));
     assert_eq!(
         restored.concert_key().unwrap().as_deref(),
         Some("abcdefghijklmnop")
@@ -125,7 +125,7 @@ fn concert_key_is_protected_separate_from_engine_fetch_keys_and_survives_restart
 fn dangling_private_config_link_is_refused_and_retained_on_key_update() {
     use std::os::unix::fs::symlink;
     let data = Sandbox::new("dangling-config");
-    let mut engine = Engine::new(data.0.clone(), PathBuf::from("missing-engine"));
+    let mut engine = test_engine(data.0.clone(), PathBuf::from("missing-engine"));
     let missing = data.0.join("unavailable-private-config");
     symlink(&missing, engine.file()).unwrap();
     let status = engine.status();
@@ -147,14 +147,14 @@ fn private_config_rejects_a_symlink_root_without_reading_or_writing_its_target()
     use std::os::unix::fs::symlink;
     let data = Sandbox::new("symlink-root");
     let target = data.0.join("target");
-    let mut original = Engine::new(target.clone(), PathBuf::from("missing-engine"));
+    let mut original = test_engine(target.clone(), PathBuf::from("missing-engine"));
     original
         .keys("fictional-retained-key", "", false, false)
         .unwrap();
     let before = fs::read(original.file()).unwrap();
     let linked = data.0.join("linked");
     symlink(&target, &linked).unwrap();
-    let mut engine = Engine::new(linked.clone(), PathBuf::from("missing-engine"));
+    let mut engine = test_engine(linked.clone(), PathBuf::from("missing-engine"));
     assert!(engine.fetch_keys().is_err());
     assert!(
         engine
@@ -172,7 +172,7 @@ fn private_config_rejects_existing_group_or_world_writable_roots_and_preserves_t
     let data = Sandbox::new("writable-root");
     for mode in [0o770, 0o707] {
         let root = data.0.join(format!("root-{mode:o}"));
-        let mut engine = Engine::new(root.clone(), PathBuf::from("missing-engine"));
+        let mut engine = test_engine(root.clone(), PathBuf::from("missing-engine"));
         engine
             .keys("fictional-retained-key", "", false, false)
             .unwrap();
@@ -206,7 +206,7 @@ fn new_private_config_root_is_mode_700_without_changing_an_existing_safe_root() 
     use std::os::unix::fs::PermissionsExt;
     let data = Sandbox::new("private-root-mode");
     let root = data.0.join("new");
-    let mut engine = Engine::new(root.clone(), PathBuf::from("missing-engine"));
+    let mut engine = test_engine(root.clone(), PathBuf::from("missing-engine"));
     engine
         .keys("fictional-retained-key", "", false, false)
         .unwrap();
@@ -227,7 +227,7 @@ fn new_private_config_root_is_mode_700_without_changing_an_existing_safe_root() 
 #[test]
 fn invalid_retained_concert_key_can_be_explicitly_removed_without_losing_other_config() {
     let data = Sandbox::new("remove-invalid-concert-key");
-    let mut engine = Engine::new(data.0.clone(), PathBuf::from("missing-engine"));
+    let mut engine = test_engine(data.0.clone(), PathBuf::from("missing-engine"));
     engine
         .keys("fictional-fanart-key", "", false, false)
         .unwrap();
@@ -253,7 +253,7 @@ fn invalid_retained_concert_key_can_be_explicitly_removed_without_losing_other_c
 #[test]
 fn selecting_new_concert_provider_removes_retired_key_without_touching_other_secrets() {
     let root = Sandbox::new("concert-provider-migration");
-    let mut engine = Engine::new(root.0.clone(), PathBuf::from("missing-engine"));
+    let mut engine = test_engine(root.0.clone(), PathBuf::from("missing-engine"));
     engine.keys("fictional-fanart", "", false, false).unwrap();
     let mut value = engine.config().unwrap();
     value["ticketmaster"] = json!("retired-secret");
@@ -270,7 +270,7 @@ fn selecting_new_concert_provider_removes_retired_key_without_touching_other_sec
 #[test]
 fn a_busy_concert_budget_refuses_key_changes_before_persisting_them() {
     let root = Sandbox::new("concert-key-busy");
-    let engine = Engine::new(root.0.clone(), PathBuf::from("missing-engine"));
+    let engine = test_engine(root.0.clone(), PathBuf::from("missing-engine"));
     engine
         .set_concert_key("jbd_originalfixturekey", false)
         .unwrap();
@@ -304,13 +304,13 @@ fn a_busy_concert_budget_refuses_key_changes_before_persisting_them() {
 #[test]
 fn concert_configuration_projection_never_exposes_the_key_or_resets_usage() {
     let root = Sandbox::new("concert-key-projection");
-    let engine = Engine::new(root.0.clone(), PathBuf::from("missing-engine"));
+    let engine = test_engine(root.0.clone(), PathBuf::from("missing-engine"));
     let secret = "jbd_fictionalconfigurationkey";
     let saved = engine.configure_concerts(Some(secret), false).unwrap();
     assert_eq!(saved["ready"], true);
     assert!(!saved.to_string().contains(secret));
     assert!(!engine.fetch_keys().unwrap().to_string().contains(secret));
-    let restored = Engine::new(root.0.clone(), PathBuf::from("missing-engine"));
+    let restored = test_engine(root.0.clone(), PathBuf::from("missing-engine"));
     assert_eq!(restored.configure_concerts(None, false).unwrap(), saved);
     let removed = restored.configure_concerts(None, true).unwrap();
     assert_eq!(removed["ready"], false);
@@ -322,7 +322,7 @@ fn concert_configuration_projection_never_exposes_the_key_or_resets_usage() {
 #[test]
 fn unreadable_config_cannot_keep_an_owned_engine_lease_alive_after_stop() {
     let data = Sandbox::new("stop-corrupt-config");
-    let mut engine = Engine::new(data.0.clone(), PathBuf::from("missing-engine"));
+    let mut engine = test_engine(data.0.clone(), PathBuf::from("missing-engine"));
     engine.keys("", "", false, false).unwrap();
     let mut child = Command::new("cat")
         .stdin(Stdio::piped())
@@ -353,7 +353,7 @@ fn unreadable_config_cannot_keep_an_owned_engine_lease_alive_after_stop() {
 #[test]
 fn protected_roots_include_offline_configuration_and_refuse_corruption() {
     let data = Sandbox::new("transfer-protection");
-    let engine = Engine::new(data.0.join("app"), PathBuf::from("missing-engine"));
+    let engine = test_engine(data.0.join("app"), PathBuf::from("missing-engine"));
     let offline = data.0.join("offline");
     engine.add_roots(std::slice::from_ref(&offline)).unwrap();
     assert_eq!(engine.library_roots().unwrap(), vec![offline]);
@@ -366,7 +366,7 @@ fn protected_roots_include_offline_configuration_and_refuse_corruption() {
 #[test]
 fn named_local_login_mode_never_silently_restores_the_technical_administrator() {
     let data = Sandbox::new("named-login");
-    let mut engine = Engine::new(data.0.clone(), PathBuf::from("missing-engine"));
+    let mut engine = test_engine(data.0.clone(), PathBuf::from("missing-engine"));
     let mut value = engine.config().unwrap();
     value["interactive_login"] = json!(true);
     engine.save(&value).unwrap();
@@ -398,7 +398,7 @@ fn named_local_login_mode_never_silently_restores_the_technical_administrator() 
 #[test]
 fn discogs_token_is_protected_retained_and_excluded_from_public_and_general_fetch_data() {
     let data = Sandbox::new("discogs-token");
-    let mut engine = Engine::new(data.0.clone(), PathBuf::from("missing-engine"));
+    let mut engine = test_engine(data.0.clone(), PathBuf::from("missing-engine"));
     engine
         .keys("fanart-key", "acoustid-key", false, false)
         .unwrap();
@@ -411,7 +411,7 @@ fn discogs_token_is_protected_retained_and_excluded_from_public_and_general_fetc
     assert_eq!(status["keys"]["discogs"], true);
     assert!(!status.to_string().contains(token));
     assert!(!engine.fetch_keys().unwrap().to_string().contains(token));
-    let mut restored = Engine::new(data.0.clone(), PathBuf::from("missing-engine"));
+    let mut restored = test_engine(data.0.clone(), PathBuf::from("missing-engine"));
     assert_eq!(restored.discogs_token().unwrap().as_deref(), Some(token));
     for invalid in [
         "short",
@@ -433,7 +433,7 @@ fn discogs_token_is_protected_retained_and_excluded_from_public_and_general_fetc
 #[test]
 fn a_pristine_installation_admits_automatic_bootstrap_without_overriding_saved_choices() {
     let data = Sandbox::new("first-launch");
-    let mut engine = Engine::new(
+    let mut engine = test_engine(
         data.0.join("new-installation"),
         PathBuf::from("missing-engine"),
     );
@@ -460,4 +460,49 @@ fn a_pristine_installation_admits_automatic_bootstrap_without_overriding_saved_c
             .unwrap()
             .contains("mot de passe")
     );
+}
+
+fn test_engine(root: PathBuf, executable: PathBuf) -> Engine {
+    Engine::new(root, executable).with_secret_storage(crate::secret_storage_test_support::codec())
+}
+#[test]
+fn provider_secrets_and_legacy_bootstrap_are_encrypted_and_unavailable_keys_preserve_bytes() {
+    let data = Sandbox::new("encrypted-secrets");
+    let mut secured = test_engine(data.0.clone(), PathBuf::from("missing-engine"));
+    secured
+        .keys(
+            "fictional-fanart-token",
+            "fictional-acoustid-token",
+            false,
+            false,
+        )
+        .unwrap();
+    let path = secured.file();
+    let bytes = fs::read(&path).unwrap();
+    assert!(crate::secret_storage::Codec::is_sealed(&bytes));
+    assert!(
+        !bytes
+            .windows(b"fictional-fanart-token".len())
+            .any(|window| window == b"fictional-fanart-token")
+    );
+    assert!(
+        Engine::new(data.0.clone(), PathBuf::from("missing-engine"))
+            .status()
+            .is_err()
+    );
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    fs::write(&path, br#"{"version":1,"roots":[],"keys":{"fanart":"legacy-token"},"password":"legacy-bootstrap"}"#).unwrap();
+    assert_eq!(secured.fetch_keys().unwrap()["fanart"], "legacy-token");
+    assert!(crate::secret_storage::Codec::is_sealed(
+        &fs::read(&path).unwrap()
+    ));
+    let reopened = test_engine(data.0.clone(), PathBuf::from("missing-engine"));
+    assert_eq!(reopened.config().unwrap()["password"], "legacy-bootstrap");
+}
+#[test]
+fn retaining_a_provider_key_without_os_key_storage_is_refused() {
+    let data = Sandbox::new("missing-secure-storage");
+    let mut engine = Engine::new(data.0.clone(), PathBuf::from("missing-engine"));
+    assert!(engine.keys("do-not-write-this", "", false, false).is_err());
+    assert!(!engine.file().exists());
 }

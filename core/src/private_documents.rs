@@ -46,10 +46,25 @@ pub(crate) fn owner(source: Source, client: &Client) -> Result<Value, String> {
 pub(crate) struct Store {
     root: PathBuf,
     kind: Kind,
+    secret_storage: Option<std::sync::Arc<crate::secret_storage::Codec>>,
 }
 impl Store {
     pub(crate) fn new(root: PathBuf, kind: Kind) -> Self {
-        Self { root, kind }
+        Self {
+            root,
+            kind,
+            secret_storage: None,
+        }
+    }
+    pub(crate) fn with_secret_storage(
+        mut self,
+        storage: std::sync::Arc<crate::secret_storage::Codec>,
+    ) -> Self {
+        self.secret_storage = Some(storage);
+        self
+    }
+    fn purpose(&self, owner: &Value) -> String {
+        format!("{}:{}", self.kind.name(), owner)
     }
     pub(crate) fn path(&self, owner: &Value) -> PathBuf {
         // Stable FNV selectors are not an authorization boundary. Exact owner/namespace
@@ -77,7 +92,9 @@ impl Store {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(_) => return Err("Données privées illisibles.".into()),
         };
-        if !metadata.is_file() || metadata.len() > self.kind.limit() as u64 {
+        if !metadata.is_file()
+            || metadata.len() > (self.kind.limit() + crate::secret_storage::OVERHEAD) as u64
+        {
             return Err("Données privées illisibles.".into());
         }
         #[cfg(unix)]
@@ -90,9 +107,21 @@ impl Store {
         let mut bytes = Vec::new();
         fs::File::open(&path)
             .map_err(|_| "Données privées illisibles.")?
-            .take(self.kind.limit() as u64 + 1)
+            .take((self.kind.limit() + crate::secret_storage::OVERHEAD + 1) as u64)
             .read_to_end(&mut bytes)
             .map_err(|_| "Données privées illisibles.")?;
+        if bytes.len() > self.kind.limit() + crate::secret_storage::OVERHEAD {
+            return Err("Limite de stockage privé atteinte.".into());
+        }
+        let sealed = crate::secret_storage::Codec::is_sealed(&bytes);
+        let bytes = if sealed {
+            self.secret_storage
+                .as_ref()
+                .ok_or("Le stockage sécurisé n’est pas disponible.")?
+                .open(&self.purpose(owner), &bytes)?
+        } else {
+            bytes
+        };
         if bytes.len() > self.kind.limit() {
             return Err("Limite de stockage privé atteinte.".into());
         }
@@ -103,6 +132,9 @@ impl Store {
             || value["namespace"] != self.kind.name()
         {
             return Err("Données privées illisibles.".into());
+        }
+        if !sealed && matches!(self.kind, Kind::ListenBrainz | Kind::Calendars) {
+            self.publish(owner, &bytes)?;
         }
         Ok(Some(value))
     }
@@ -124,6 +156,19 @@ impl Store {
     pub(crate) fn write(&self, owner: &Value, value: Value) -> Result<(), String> {
         self.read(owner)?;
         let bytes = self.encoded(owner, value)?;
+        self.publish(owner, &bytes)
+    }
+    fn publish(&self, owner: &Value, plaintext: &[u8]) -> Result<(), String> {
+        let bytes = if matches!(self.kind, Kind::ListenBrainz | Kind::Calendars) {
+            self.secret_storage
+                .as_ref()
+                .ok_or(
+                    "Le stockage sécurisé n’est pas disponible. Le jeton n’a pas été enregistré.",
+                )?
+                .seal(&self.purpose(owner), plaintext)?
+        } else {
+            plaintext.to_vec()
+        };
         private_storage::create_root(&self.root)?;
         let path = self.path(owner);
         let pending = path.with_extension("pending");

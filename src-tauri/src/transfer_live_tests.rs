@@ -69,7 +69,7 @@ fn live_export(format: &str) {
         &|| Ok(()),
     )
     .unwrap();
-    let mut engine = phemios_core::local::Engine::new(engine_root, executable.clone());
+    let mut engine = crate::local_secret_test_support::test_engine(engine_root, executable.clone());
     let client = engine.start().unwrap();
     assert!(
         client.account()["server"]
