@@ -1,5 +1,6 @@
 import "./media-capture-client.js";
-import moduleUrl from "./media-pcm-worklet.js?url";
+// The native CSP admits app-owned scripts, not data: worklet modules.
+import moduleUrl from "./media-pcm-worklet.js?url&no-inline";
 export type PcmPacket = {
   token: string;
   voice: string;

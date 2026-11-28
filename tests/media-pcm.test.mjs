@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
+import { fileURLToPath } from "node:url";
 const base = new URL("../", import.meta.url);
 const worklet = readFileSync(new URL("src/library/media-pcm-worklet.js", base), "utf8");
 function fixture() {
@@ -195,4 +196,31 @@ test("a new admitted capture can resume after bounded backpressure was reported"
   for (let i = 0; i < 8; i++) f.pump();
   assert.equal(f.packets.length, previous + 1);
   assert.equal(f.packets.at(-1).token, "d".repeat(32));
+});
+
+test("the production PCM graph emits an app-owned worklet script admitted by the native CSP", async () => {
+  const { build } = await import("vite");
+  const result = await build({
+    configFile: fileURLToPath(new URL("vite.config.ts", base)),
+    publicDir: false,
+    logLevel: "silent",
+    build: {
+      write: false,
+      rolldownOptions: {
+        input: fileURLToPath(new URL("src/library/media-pcm.ts", base)),
+        preserveEntrySignatures: "strict",
+      },
+    },
+  });
+  const script = result.output.find(
+    (item) => item.type === "asset" && Buffer.from(item.source).toString("utf8") === worklet,
+  );
+  assert.ok(
+    script,
+    "The native CSP refuses data: audio scripts; retain a real same-origin worklet asset.",
+  );
+  assert.ok(
+    result.output.some((item) => item.type === "chunk" && item.code.includes(script.fileName)),
+    "The PCM graph must actually reference its emitted worklet.",
+  );
 });

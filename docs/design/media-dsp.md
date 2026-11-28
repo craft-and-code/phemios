@@ -4,14 +4,14 @@
 
 The numerical DSP is shared portable Rust. Device/backend availability and physical qualification are separate from the precision of that code.
 
-| Route in the current sources   | macOS 14.2+                                                         | Native Windows/Linux                                                                              | Browser demo                   |
-| ------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------ |
-| Catalogue PCM                  | Shared float64 DSP                                                  | Shared float64 DSP                                                                                | Separate browser/WASM route    |
-| Radio, podcast, album-video    | Private app-owned Core Audio tap → shared float64 DSP               | Browser decoder → silent AudioWorklet handoff → shared float64 DSP                                | Existing browser playback      |
-| MTV / official embedded player | Same private app tap                                                | Restricted document-start decoder handoff → shared float64 DSP, subject to provider/codec support | Existing official player       |
-| CD-DA / CUE                    | Native PCM16/44.1 kHz → shared float64 session                      | Same native CD decoder/session contract                                                           | No optical access              |
-| DVD video                      | Isolated libVLC native-clock/speaker PCM64 → shared float64 session | Same private VLC 3.0.24 module/SDK contract; native execution pending                             | No optical access              |
-| Original integer PCM / DoP     | Separate original-word paths, supported devices only                | Existing separate backend/build contracts                                                         | No native original-word output |
+| Route in the current sources   | macOS 14.2+                                                         | Native Windows/Linux                                                                              |
+| ------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Catalogue PCM                  | Shared float64 DSP                                                  | Shared float64 DSP                                                                                |
+| Radio, podcast, album-video    | Private app-owned Core Audio tap → shared float64 DSP               | Browser decoder → silent AudioWorklet handoff → shared float64 DSP                                |
+| MTV / official embedded player | Same private app tap                                                | Restricted document-start decoder handoff → shared float64 DSP, subject to provider/codec support |
+| CD-DA / CUE                    | Native PCM16/44.1 kHz → shared float64 session                      | Same native CD decoder/session contract                                                           |
+| DVD video                      | Isolated libVLC native-clock/speaker PCM64 → shared float64 session | Same private VLC 3.0.24 module/SDK contract; native execution pending                             |
+| Original integer PCM / DoP     | Separate original-word paths, supported devices only                | Existing separate backend/build contracts                                                         |
 
 Native Windows/Linux advertise `media_pcm_ingress_v1` alongside `media_dsp_f64_v1`. Older macOS still refuses this media route. Source implementation and host software tests do not establish target-platform execution, installer or physical-device qualification.
 
@@ -24,6 +24,8 @@ The upstream-gain flag and final quantization intent are separate. Without DSP r
 ## Windows and Linux decoded input
 
 The app owns one decoded stereo input at 48 kHz, independent of the chosen physical output clock. Web Audio performs browser decoding and copies its float32 frames into bounded packets; native deserialization widens them to float64 before the shared source/post processors, rate conversion, queue and final device callback. This preserves the same DSP settings and avoids a new numerical implementation or a system-wide loopback device. It cannot recover precision absent from the browser decoder, and browser codec support remains platform dependent.
+
+The account-document AudioWorklet is packaged as a same-origin JavaScript asset. Its module request therefore stays inside the native CSP. The production-bundle regression uses the actual application Vite configuration; the shared Rust DSP remains the sole processing path after the decoded-frame handoff.
 
 The AudioWorklet always writes zeros to its browser output. Its four transferable blocks and native half-second input reserve have explicit overflow/gap refusal. Commands are serialized before entering the native blocking pool. A real silent priming callback admits the native output; each subsequent preparation replaces the opaque capture token even if the output can be reused. Exact login/source, token, route and decoder sequence checks reject stale packets. Account changes close the graph, media cleanup disconnects its source, and failed handoff never falls back to unprocessed audio.
 
@@ -53,7 +55,7 @@ Bit-perfect integer PCM and DoP keep their existing separate paths and exact-wor
 
 Application TV sharing now takes the owned output directly after the shared float64 DSP, before the Mac device: ALAC for AirPlay and synchronized H.264/FLAC HLS for Chromecast. It retains admitted clocks, useful precision and explicit speakers, and refuses unsupported formats without a lossy/stereo fallback. Opaque decoders that already supply stereo cannot recover original channels. Standalone legacy capture tests retain their separate AAC path. See [presentation ownership](presentation-sharing.md). Finite catalogue network Play offers Original or shared float64 DSP rendering. Without DSP initially selects Original without WAV preparation; DSP mode captures the active profile at Play. Explicit original-file transfers and DoP remain distinct modes. The network WAV profile is not a live receiver DSP control; source clock is retained unless explicitly changed, and unsupported receiver formats are refused.
 
-The Web demo retains browser playback. Older macOS still refuses this native media route. Windows/Linux use the decoded input described above; native target execution and physical DSP/USB output acceptance remain pending. Radio analyser availability still depends on the existing provider/CORS graph and is not proof of post-DSP metering. The media element retains the video clock; acoustic/video synchronization, device exclusivity and long-run capture continuity require physical acceptance on the intended Mac/output/TV.
+Older macOS still refuses this native media route. Windows/Linux use the decoded input described above; native target execution and physical DSP/USB output acceptance remain pending. Radio analyser availability still depends on the existing provider/CORS graph and is not proof of post-DSP metering. The media element retains the video clock; acoustic/video synchronization, device exclusivity and long-run capture continuity require physical acceptance on the intended Mac/output/TV.
 
 Software checks cover float64 low bits, shared SRC/FIR/gain equality, invalid frames, live filter updates, stale account cleanup, original-mode refusal, device-retirement acknowledgement, native capture callback formats and the real MTV gain interaction. Synthetic native HLS tests verify the existing 1080p video/audio presentation routes separately from actual authorization, acoustic playback and installed-App delivery.
 
