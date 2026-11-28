@@ -150,11 +150,12 @@ export function browserPodcastMedia(
           audio.src = opened.url;
         }
         if (ticket !== playback) return;
-        releaseCapture = await options.dsp.captureElement(audio);
+        const detach = await options.dsp.captureElement(audio);
         if (released || ticket !== playback) {
-          releaseCapture();
+          detach();
           return;
         }
+        releaseCapture = detach;
       }
 
       try {

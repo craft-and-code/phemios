@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { browserRadioMedia } from "../radio/browser-media";
 import { browserPodcastMedia } from "../podcasts/browser-media";
 import { mediaFixture } from "../podcasts/browser-media.test-fixtures";
+import { deferred } from "../imports/test-fixtures";
 it.each([browserRadioMedia, browserPodcastMedia])(
   "a delayed relay cannot replace the source of a successor media visit",
   async (create) => {
@@ -37,3 +38,42 @@ it.each([browserRadioMedia, browserPodcastMedia])(
     expect(newRelease).toHaveBeenCalledOnce();
   },
 );
+
+for (const [kind, create] of [
+  ["radio", browserRadioMedia],
+  ["podcast", browserPodcastMedia],
+] as const)
+  it.each(["before", "after"] as const)(
+    `${kind}: a stale capture settling %s final release cannot discard the current decoder cleanup`,
+    async (completion) => {
+      const f = mediaFixture();
+      const oldCapture = deferred<() => void>();
+      const releaseOld = vi.fn(),
+        releaseCurrent = vi.fn();
+      const captureElement = vi.fn<(_node: HTMLMediaElement) => Promise<() => void>>(
+        async () => releaseCurrent,
+      );
+      captureElement.mockReturnValueOnce(oldCapture.promise);
+      const media = create({
+        audio: f.createAudio,
+        dsp: {
+          portable: () => true,
+          proxy: async (url) => ({ url, release: () => {} }),
+          captureElement,
+        },
+      });
+      media.source("https://example.test/old.mp3");
+      const obsolete = media.play();
+      await vi.waitFor(() => expect(captureElement).toHaveBeenCalledOnce());
+      media.source("https://example.test/current.mp3");
+      await media.play();
+      expect(releaseCurrent).not.toHaveBeenCalled();
+      if (completion === "after") media.release();
+      oldCapture.resolve(releaseOld);
+      await obsolete;
+      if (completion === "before") media.release();
+      expect(releaseCurrent).toHaveBeenCalledOnce();
+      expect(releaseOld).toHaveBeenCalledOnce();
+      expect(f.audios[0]?.play).toHaveBeenCalledOnce();
+    },
+  );
