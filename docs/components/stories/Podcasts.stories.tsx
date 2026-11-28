@@ -121,9 +121,12 @@ function Scenario(props: {
           setFocused(false);
         }}
         onSelect={(value) => {
+          reader.cancel();
           setPreview(undefined);
           select(value);
           setFocused(true);
+          const saved = feeds().find((row) => row.url === value);
+          if (saved && !props.readOnly) void reader.load(value, "refresh", saved.image);
         }}
         onOpenFeed={() => setDialog(true)}
         subscriptionActions={
@@ -433,7 +436,9 @@ export const Subscriptions: Story = {
     expect(detail.querySelector("img")).not.toBeNull();
     expect(c.queryByRole("region", { name: t("Abonnements podcasts") })).toBeNull();
     expect(c.getByRole("region", { name: t("Aperçu du podcast") })).toBeVisible();
-    expect(c.getByLabelText("Reads")).toHaveTextContent("0");
+    await waitFor(() => expect(c.getByLabelText("Reads")).toHaveTextContent("1"));
+    await waitFor(() => expect(c.getByLabelText("Saves")).toHaveTextContent("1"));
+    expect(c.getByLabelText("Plays")).toHaveTextContent("0");
     await userEvent.click(c.getByRole("button", { name: t("Retour aux podcasts") }));
     expect(c.getByRole("button", { name: t("Consulter {0}", shows[1]!.title) })).toHaveAttribute(
       "aria-pressed",

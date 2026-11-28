@@ -48,7 +48,11 @@ vi.mock("../podcasts/reader", async (original) => {
     },
   };
 });
-function mount(feeds: (typeof feed)[] = [], directory?: ReturnType<typeof createPodcastDirectory>) {
+function mount(
+  feeds: (typeof feed)[] = [],
+  directory?: ReturnType<typeof createPodcastDirectory>,
+  initialShow?: string,
+) {
   const [policy, setPolicy] = createSignal(0),
     save = vi.fn(async () => true);
   const session = { account: { role: "user" } };
@@ -65,7 +69,7 @@ function mount(feeds: (typeof feed)[] = [], directory?: ReturnType<typeof create
   };
   const root = createRoot((dispose) => {
     held.library.podcastDirectory = directory ?? createPodcastDirectory(policy, vi.fn());
-    PodcastsPage({ query: "" });
+    PodcastsPage({ query: "", ...(initialShow ? { initialShow } : {}) });
     return { dispose };
   });
   return { ...root, setPolicy, save, reader: held.reader!, view: held.view! };
@@ -141,5 +145,61 @@ it("restores the discovery tab and completed search after leaving and remounting
   } finally {
     returned.dispose();
     host.dispose();
+  }
+});
+
+it("refreshes a subscription each time it is opened, without fetching on ordinary page/tab navigation", async () => {
+  const read = vi.fn(async () => "xml");
+  held.read = read;
+  const state = mount([feed]);
+  try {
+    expect(read).not.toHaveBeenCalled();
+    state.view.onDiscover(true);
+    state.view.onDiscover(false);
+    expect(read).not.toHaveBeenCalled();
+    state.view.onSelect(feed.url);
+    await vi.waitFor(() => expect(state.save).toHaveBeenCalledOnce());
+    expect(read).toHaveBeenCalledExactlyOnceWith(feed.url);
+    expect(state.view.focused).toBe(true);
+    state.view.onBack!();
+    state.view.onSelect(feed.url);
+    await vi.waitFor(() => expect(state.save).toHaveBeenCalledTimes(2));
+    expect(read).toHaveBeenCalledTimes(2);
+  } finally {
+    state.dispose();
+  }
+});
+it("refreshes a directly opened retained subscription without requiring Refresh", async () => {
+  const read = vi.fn(async () => "xml");
+  held.read = read;
+  const state = mount([feed], undefined, feed.url);
+  try {
+    await vi.waitFor(() => expect(state.save).toHaveBeenCalledOnce());
+    expect(read).toHaveBeenCalledExactlyOnceWith(feed.url);
+    expect(state.view.focused).toBe(true);
+    expect(state.view.selected).toBe(feed.url);
+  } finally {
+    state.dispose();
+  }
+});
+it("keeps saved episodes visible and retires an automatic refresh on Back", async () => {
+  let finish!: (xml: string) => void;
+  held.read = () =>
+    new Promise((resolve) => {
+      finish = resolve;
+    });
+  const state = mount([feed]);
+  try {
+    state.view.onSelect(feed.url);
+    expect(state.reader.busy()).toBe("refresh");
+    expect(state.view.selected).toBe(feed.url);
+    expect(state.view.focused).toBe(true);
+    state.view.onBack!();
+    finish("xml");
+    await vi.waitFor(() => expect(state.reader.busy()).toBe(""));
+    expect(state.save).not.toHaveBeenCalled();
+    expect(state.view.focused).toBe(false);
+  } finally {
+    state.dispose();
   }
 });

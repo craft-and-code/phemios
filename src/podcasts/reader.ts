@@ -21,9 +21,11 @@ export function createPodcastReader(options: {
   const [busy, setBusy] = createSignal<"" | ReadAction>(""),
     [error, setError] = createSignal("");
   let revision = 0,
-    alive = true;
+    alive = true,
+    refreshSelection: string | undefined;
   function cancel() {
     revision++;
+    refreshSelection = undefined;
     setBusy("");
     setError("");
   }
@@ -40,7 +42,7 @@ export function createPodcastReader(options: {
     on(
       options.selected,
       () => {
-        if (busy() === "refresh") cancel();
+        if (busy() === "refresh" && refreshSelection !== options.selected()) cancel();
       },
       { defer: true },
     ),
@@ -64,6 +66,7 @@ export function createPodcastReader(options: {
       (!actor || actor.current()) &&
       ticket === revision &&
       (action !== "refresh" || selected === options.selected());
+    refreshSelection = action === "refresh" ? selected : undefined;
     setBusy(action);
     setError("");
     try {

@@ -22,7 +22,7 @@ import { RefreshButton } from "../components/RefreshButton";
 import { PodcastEpisodeList } from "../components/PodcastEpisodeList";
 import { Icon } from "../components/Icon";
 import { createPodcastReader } from "../podcasts/reader";
-/** RSS subscriptions stay usable offline; adding/updating is explicit and never starts an episode. */
+/** Selecting a retained subscription refreshes its metadata without starting an episode. */
 export function PodcastsPage(props: { query: string; initialShow?: string | undefined }) {
   const library = useLibrary(),
     subscriptions = library.podcastSubscriptions,
@@ -121,9 +121,8 @@ export function PodcastsPage(props: { query: string; initialShow?: string | unde
         if (!show) return;
         const saved = subscriptions.feeds().find((row) => row.url === show);
         if (saved && library.parental.podcastAllowed(saved.url)) {
-          setSelected(saved.url);
           setDiscover(false);
-          setFocused(true);
+          openSubscription(saved.url);
           return;
         }
         setDiscover(true);
@@ -189,6 +188,16 @@ export function PodcastsPage(props: { query: string; initialShow?: string | unde
       )}
     />
   );
+  function openSubscription(value: string) {
+    cancelLoad();
+    setPreview(undefined);
+    unsubscribe.cancel();
+    setSelected(value);
+    setFocused(true);
+    const retained = subscriptions.feeds().find((feed) => feed.url === value);
+    if (retained && hasWebServices() && subscriptions.writable())
+      void load(retained.url, "refresh", retained.image);
+  }
   function backToList() {
     cancelLoad();
     setFocused(false);
@@ -214,13 +223,7 @@ export function PodcastsPage(props: { query: string; initialShow?: string | unde
         feeds={cards()}
         selected={preview()?.url ?? selected()}
         onDiscover={changeView}
-        onSelect={(value) => {
-          cancelLoad();
-          setPreview(undefined);
-          unsubscribe.cancel();
-          setSelected(value);
-          setFocused(true);
-        }}
+        onSelect={openSubscription}
         onOpenFeed={() => {
           unsubscribe.cancel();
           setFeedDialog(true);
