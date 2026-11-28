@@ -1,3 +1,4 @@
+import { createMediaDsp, dspMedia } from "./media-dsp";
 import { installMediaApplicationControls } from "./application-media-controls";
 import { createApplicationControls } from "./application-controls";
 import { installLibraryApplicationControls } from "./application-library-controls";
@@ -109,6 +110,7 @@ import { parseSnapshot, type AccountSession, type Snapshot, type Annotation } fr
 import type { Artist, Album } from "./types";
 interface Library {
   mtv: ReturnType<typeof createMtvSession>;
+  mediaDsp: ReturnType<typeof createMediaDsp>;
   listenBrainz: ReturnType<typeof createListenBrainz>;
   radioListenLater: ReturnType<typeof createAccountRadioFavourites>;
   albumVideo: ReturnType<typeof createAlbumVideoPlayback>;
@@ -487,7 +489,10 @@ export function LibraryProvider(props: ParentProps) {
     (reference) => referenceSource(reference) === "local" || connected(),
     {
       native: isNative,
-      beforeOutput: (current) => mtv.pauseForHandoff(current),
+      beforeOutput: async (current) => {
+        await mtv.pauseForHandoff(current);
+        if (current()) await mediaDsp.park();
+      },
       beforeClose: async () => {
         mtv.pause();
         albumVideo.pause();
@@ -535,6 +540,22 @@ export function LibraryProvider(props: ParentProps) {
     session: sessionAt,
     report: (message) => setError(t("Statistiques") + " : " + message),
   });
+  const mediaDsp = createMediaDsp({
+    owner: session,
+    source,
+    device: nativePlayer.device,
+    policy: nativePlayer.policy,
+    volume: nativePlayer.settledVolume,
+    profile: nativePlayer.readProfile,
+    revision: () => ({ dsp: nativePlayer.dsp(), profile: nativePlayer.profileRevision() }),
+    error: setError,
+    pause: async () => {
+      radio.pause();
+      podcast.pause();
+      albumVideo.pause();
+      await mtv.pauseForHandoff();
+    },
+  });
   const radioGuard = createParentalMedia({
     access: parental,
     source,
@@ -560,8 +581,9 @@ export function LibraryProvider(props: ParentProps) {
       if (selected) externalListening.beginRadio(selected);
       podcast.stop();
       await nativePlayer.pauseForHandoff(current);
+      await mediaDsp.prepare(current);
     },
-    browserRadioMedia,
+    dspMedia(() => browserRadioMedia({ dsp: mediaDsp }), mediaDsp),
     player.settledVolume,
     {
       capture: (origin) => {
@@ -603,8 +625,9 @@ export function LibraryProvider(props: ParentProps) {
       if (feed && selected) externalListening.beginPodcast(feed, selected);
       radio.stop();
       await nativePlayer.pauseForHandoff(current);
+      await mediaDsp.prepare(current);
     },
-    browserPodcastMedia,
+    dspMedia(() => browserPodcastMedia({ dsp: mediaDsp }), mediaDsp),
     (feed, id) => {
       void podcastListened.mark(feed, id);
     },
@@ -616,7 +639,11 @@ export function LibraryProvider(props: ParentProps) {
     podcastListened.capture,
   );
   const albumVideo = createAlbumVideoPlayback({
-    beforeResume: (current) => mtv.pauseForHandoff(current),
+    beforeResume: async (current) => {
+      await mtv.pauseForHandoff(current);
+      await mediaDsp.prepare(current);
+    },
+    audio: mediaDsp,
     session: sessionFor,
     policy: parental.viewScope,
     prepare: async (current) => {
@@ -624,6 +651,7 @@ export function LibraryProvider(props: ParentProps) {
       radio.stop();
       podcast.pause();
       await nativePlayer.pauseForHandoff(current);
+      await mediaDsp.prepare(current);
       return nativePlayer.settledVolume();
     },
     unmutedVolume: nativePlayer.unmutedVolume,
@@ -784,6 +812,12 @@ export function LibraryProvider(props: ParentProps) {
         if (networkAudio.active()) throw Error(t("Arrêtez la diffusion réseau avant MTV."));
       }
       await player.pauseForHandoff(current);
+      await mediaDsp.prepare(current, "embedded");
+      if (current()) mtv.setVolume(await nativePlayer.settledVolume());
+    },
+    volume: (value) => {
+      mediaDsp.volume(value);
+      nativePlayer.rememberVolume(value);
     },
     playing: () =>
       ["playing", "connecting"].includes(player.state().status) ||
@@ -1701,6 +1735,7 @@ export function LibraryProvider(props: ParentProps) {
     applicationControls,
     accountChanging: () => startingLocal || connectingServer || disconnectingServer,
     mtv,
+    mediaDsp,
     listenBrainz,
     radioListenLater,
     albumVideo,

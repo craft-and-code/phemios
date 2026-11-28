@@ -1,3 +1,4 @@
+import { createPcmParking, type PcmRelay } from "../library/media-pcm";
 import { createEffect, createSignal, createUniqueId, onCleanup, Show } from "solid-js";
 import { tidalAlbumEmbed } from "../library/tidal-embed";
 import { t } from "../i18n";
@@ -9,6 +10,7 @@ import logo from "../assets/streaming/tidal.png";
 export function TidalAlbumPlayer(props: {
   id: string;
   audioActive?: boolean | undefined;
+  capture?: PcmRelay | undefined;
   onBack: () => void;
   beforeOpen?: (() => Promise<void>) | undefined;
   suspended?: boolean | undefined;
@@ -19,8 +21,42 @@ export function TidalAlbumPlayer(props: {
   const [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal("");
   let generation = 0;
+  let element: HTMLIFrameElement | undefined;
+  const enableCapture = () =>
+    element?.contentWindow?.postMessage(
+      { type: "phemios-pcm-enable", token: props.capture?.token ?? "" },
+      "https://embed.tidal.com",
+    );
+  createEffect(enableCapture);
+  const parking = createPcmParking();
+  createEffect(() => {
+    const capture = props.capture;
+    const unregister = capture?.registerPark?.(() =>
+      !visible() || !element?.contentWindow
+        ? Promise.resolve()
+        : parking.park(capture.token, () =>
+            element?.contentWindow?.postMessage(
+              { type: "phemios-pcm-park", token: capture.token },
+              "https://embed.tidal.com",
+            ),
+          ),
+    );
+    onCleanup(() => unregister?.());
+  });
+  const receive = (event: MessageEvent) => {
+    if (event.source !== element?.contentWindow || event.origin !== "https://embed.tidal.com")
+      return;
+    if (event.data?.type === "phemios-pcm-parked") parking.acknowledge(event.data.token);
+    if (event.data?.type === "phemios-pcm-ready") enableCapture();
+    if (event.data?.type === "phemios-pcm") props.capture?.submit(event.data.packet);
+    if (event.data?.type === "phemios-pcm-error" && event.data.token === props.capture?.token)
+      props.capture?.error();
+  };
+  window.addEventListener("message", receive);
   onCleanup(() => {
     generation++;
+    parking.dispose();
+    window.removeEventListener("message", receive);
   });
   const embed = () => tidalAlbumEmbed(props.id);
   createEffect(() => {
@@ -94,6 +130,10 @@ export function TidalAlbumPlayer(props: {
           <div id={frame}>
             <Show when={visible() && !props.audioActive}>
               <iframe
+                ref={(node) => {
+                  element = node;
+                }}
+                onLoad={enableCapture}
                 class="tidal-album-frame"
                 title={t("Lecteur d’album TIDAL")}
                 src={url()}

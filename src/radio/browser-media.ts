@@ -5,9 +5,17 @@ export function browserRadioMedia(
   options: {
     audio?: () => HTMLAudioElement;
     context?: () => AudioContext;
+    dsp?: {
+      portable: () => boolean;
+      proxy: (url: string) => Promise<{ url: string; release: () => void }>;
+      captureElement: (node: HTMLMediaElement) => Promise<() => void>;
+    };
   } = {},
 ): RadioMedia {
   const createAudio = options.audio ?? (() => new Audio());
+  let playback = 0;
+  let relay: { url: string; release: () => void } | undefined;
+  let releaseCapture: (() => void) | undefined;
   let audio = createAudio(),
     context: AudioContext | undefined,
     analyser: AnalyserNode | undefined,
@@ -102,6 +110,7 @@ export function browserRadioMedia(
     }
   }
   function prepare() {
+    if (options.dsp?.portable()) return;
     if (released) return;
     if (!plain && !context) {
       try {
@@ -147,14 +156,19 @@ export function browserRadioMedia(
     prepare,
     playedMs,
     source(value, direct = false) {
+      playback++;
+      releaseCapture?.();
+      releaseCapture = undefined;
+      relay?.release();
+      relay = undefined;
       url = value;
       // Alarm URLs may redirect to HLS. Keep their gain on the audible system player.
-      plain = direct || /\.m3u8(?:$|[?#])/i.test(value);
+      plain = !!options.dsp?.portable() || direct || /\.m3u8(?:$|[?#])/i.test(value);
       if (plain && context && !source) {
         void context.close().catch(() => {});
         context = undefined;
       }
-      audio.crossOrigin = plain ? null : "anonymous";
+      audio.crossOrigin = options.dsp?.portable() ? "anonymous" : plain ? null : "anonymous";
       audio.src = value;
     },
     fadeVolume(value, remainingMs) {
@@ -176,12 +190,33 @@ export function browserRadioMedia(
     },
     async play() {
       if (released) return;
+      const ticket = ++playback;
       prepare();
+      if (options.dsp?.portable()) {
+        if (!relay) {
+          const opened = await options.dsp.proxy(url);
+          if (released || ticket !== playback) {
+            opened.release();
+            return;
+          }
+          relay = opened;
+          audio.crossOrigin = "anonymous";
+          audio.src = opened.url;
+        }
+        if (ticket !== playback) return;
+        releaseCapture = await options.dsp.captureElement(audio);
+        if (released || ticket !== playback) {
+          releaseCapture();
+          return;
+        }
+      }
+
       try {
         await audio.play();
       } catch (error) {
         if (
           released ||
+          options.dsp?.portable() ||
           plain ||
           played ||
           !(
@@ -216,6 +251,11 @@ export function browserRadioMedia(
       return true;
     },
     release() {
+      playback++;
+      relay?.release();
+      relay = undefined;
+      releaseCapture?.();
+      releaseCapture = undefined;
       if (released) return;
       released = true;
       clearAudio();

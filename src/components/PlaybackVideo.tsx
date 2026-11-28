@@ -56,7 +56,7 @@ export function PlaybackVideo(props: {
                 playsinline
                 preload="auto"
                 aria-label={player.title()}
-                crossorigin={media.meterable ? "anonymous" : undefined}
+                crossorigin={media.meterable || player.portable() ? "anonymous" : undefined}
                 src={media.url}
                 ref={(element) => {
                   node = element;

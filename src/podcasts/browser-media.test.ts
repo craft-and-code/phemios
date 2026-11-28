@@ -82,3 +82,56 @@ it("leaves native HLS on its ordinary media path", async () => {
   expect(f.audios[0]?.crossOrigin).toBeNull();
   media.release();
 });
+it("releases the portable relay and capture after an episode ends or is retired", async () => {
+  const f = mediaFixture();
+  const release = vi.fn(),
+    detach = vi.fn();
+  const dsp = {
+    portable: () => true,
+    proxy: vi.fn(async () => ({ url: "http://127.0.0.1:1/opaque/0", release })),
+    captureElement: vi.fn(async () => detach),
+  };
+  const media = browserPodcastMedia({ audio: f.createAudio, dsp });
+  media.source("https://example.test/episode.mp3");
+  await media.play();
+  expect(f.audios[0]?.src).toBe("http://127.0.0.1:1/opaque/0");
+  expect(f.audios[0]?.crossOrigin).toBe("anonymous");
+  media.release();
+  media.release();
+  expect(release).toHaveBeenCalledOnce();
+  expect(detach).toHaveBeenCalledOnce();
+});
+it("does not start a podcast after Pause while PCM capture was being attached", async () => {
+  const f = mediaFixture(),
+    detach = vi.fn();
+  let finish!: (detach: () => void) => void;
+  const dsp = {
+    portable: () => true,
+    proxy: async () => ({ url: "http://127.0.0.1:1/opaque/0", release: vi.fn() }),
+    captureElement: vi.fn(
+      () =>
+        new Promise<() => void>((resolve) => {
+          finish = resolve;
+        }),
+    ),
+  };
+  const media = browserPodcastMedia({ audio: f.createAudio, dsp });
+  media.source("https://example.test/episode.mp3");
+  const pending = media.play();
+  await vi.waitFor(() => expect(dsp.captureElement).toHaveBeenCalled());
+  media.pause();
+  finish(detach);
+  await pending;
+  expect(f.audios[0]?.play).not.toHaveBeenCalled();
+  expect(detach).toHaveBeenCalledOnce();
+  media.release();
+});
+it("does not preload an unrelayed cross-origin podcast before its portable input is ready", () => {
+  const f = mediaFixture();
+  const dsp = { portable: () => true, proxy: vi.fn(), captureElement: vi.fn() };
+  const media = browserPodcastMedia({ audio: f.createAudio, dsp });
+  media.source("https://example.test/episode.mp3");
+  expect(f.audios[0]?.src).not.toBe("https://example.test/episode.mp3");
+  expect(f.audios[0]?.removeAttribute).toHaveBeenCalledWith("src");
+  media.release();
+});

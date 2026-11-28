@@ -301,7 +301,11 @@ function StreamingWorkspace(props: {
             tidalCatalogue={props.tidalCatalogue}
             tidalAlbum={props.tidalAlbum}
             onNavigate={props.onNavigate}
-            beforePlayerOpen={() => library.mtv.pauseForHandoff()}
+            capture={library.mediaDsp.relay()}
+            beforePlayerOpen={async () => {
+              await library.mtv.pauseForHandoff();
+              await library.mediaDsp.prepare(undefined, "embedded");
+            }}
             suspendPlayer={library.mtv.busy() || (library.mtv.active() && !library.mtv.paused())}
             audioActive={
               library.albumVideo.transportPlaying() ||

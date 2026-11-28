@@ -5421,5 +5421,16 @@
   "Aucun artiste trouvé.": "No artists found.",
   "Cache des visuels de cet artiste supprimé.": "Cached artwork for this artist cleared.",
   "Recharge les visuels de l’artiste choisi sans vider les autres images ni modifier les fichiers originaux.": "Reloads the selected artist’s artwork without clearing other images or changing original files.",
-  "Artiste indisponible pour ce compte.": "This artist is unavailable for this account."
+  "Artiste indisponible pour ce compte.": "This artist is unavailable for this account.",
+  "État du DSP des médias invalide.": "Invalid media DSP state.",
+  "Connectez-vous pour démarrer ce média.": "Sign in to start this media.",
+  "Cette source nécessite une sortie PCM ; le bit-perfect et le DoP restent réservés aux sources compatibles.": "This source requires PCM output; bit-perfect and DoP remain reserved for compatible original sources.",
+  "Le DSP des médias n’est pas prêt.": "Media DSP is not ready.",
+  "La sortie DSP des médias a été interrompue.": "The media DSP output was interrupted.",
+  "Volume des médias invalide.": "Invalid media volume.",
+  "La sortie DSP des médias n’est pas disponible.": "The media DSP output is not available.",
+  "Le DSP des médias nécessite une version native compatible de Phémios (macOS 14.2+, Windows ou Linux).": "Media DSP requires a compatible native Phémios build (macOS 14.2+, Windows or Linux).",
+  "La transmission audio est trop lente. Relancez le lecteur.": "Audio transfer is too slow. Restart the player.",
+  "La capture audio a été interrompue.": "Audio capture was interrupted.",
+  "La capture audio du lecteur intégré a été interrompue.": "Embedded player audio capture was interrupted."
 }

@@ -11,7 +11,11 @@ function player(ready = true) {
     payloads = [],
     delays = [],
     timers = new Map(),
-    frame = { allow: "autoplay; fullscreen" };
+    frame = {
+      allow: "autoplay; fullscreen",
+      src: "https://www.youtube.com/embed/example",
+      contentWindow: { postMessage() {} },
+    };
   let receive,
     events,
     timer = 0;
@@ -26,6 +30,7 @@ function player(ready = true) {
   };
   const context = {
     window,
+    URL,
     parent,
     location: { origin: "http://127.0.0.1:12345" },
     setTimeout: (callback, delay) => {
@@ -80,7 +85,7 @@ function player(ready = true) {
     frame,
     commands,
     send: (type, source = parent) => receive({ source, data: { type: `phemios-mtv-${type}` } }),
-    media: (data, source = parent) => receive({ source, data }),
+    media: (data, source = parent, origin = "") => receive({ source, data, origin }),
     loads,
     reports,
     payloads,
@@ -306,4 +311,24 @@ test("parent-only volume and seek commands are bounded and never reload the clip
   view.media({ type: "phemios-mtv-seek", id: "M7lc1UVf-VE", position: 40 });
   assert.deepEqual(view.commands, ["volume:40", "seek:40"]);
   assert.deepEqual(view.loads, ["M7lc1UVf-VE"]);
+});
+
+test("only the current YouTube child and opaque capture token forward PCM", () => {
+  const view = player();
+  const token = "a".repeat(32);
+  view.media({ type: "phemios-mtv-capture", token });
+  const data = {
+    type: "phemios-pcm",
+    packet: { token, voice: "decoder", sequence: 1, samples: [0.2, -0.2] },
+  };
+  view.media(data, {}, "https://www.youtube.com");
+  view.media(data, view.frame.contentWindow, "https://unrelated.example");
+  view.media(
+    { ...data, packet: { ...data.packet, token: "b".repeat(32) } },
+    view.frame.contentWindow,
+    "https://www.youtube.com",
+  );
+  assert.equal(view.reports.filter((type) => type === "phemios-mtv-pcm").length, 0);
+  view.media(data, view.frame.contentWindow, "https://www.youtube.com");
+  assert.equal(view.reports.filter((type) => type === "phemios-mtv-pcm").length, 1);
 });

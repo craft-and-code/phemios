@@ -10,7 +10,7 @@
 <key>NSScreenCaptureUsageDescription</key>
 <string>Share only the Phémios Playback view and application audio with the television you choose.</string>
 <key>NSAudioCaptureUsageDescription</key>
-<string>Share Phémios application audio with the AirPlay receiver you choose.</string>
+<string>Process only Phémios embedded-player audio through its shared DSP and optionally share it with your selected television. Audio from other applications is excluded.</string>
 <key>NSMicrophoneUsageDescription</key>
 <string>Use the microphone when you ask Phémios to identify a song or measure your room for speaker correction.</string>
 <key>NSLocationUsageDescription</key>

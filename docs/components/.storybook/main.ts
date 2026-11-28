@@ -10,6 +10,7 @@ const config: StorybookConfig = {
     },
   },
   staticDirs: [
+    { from: "../fixtures/audio", to: "/audio-fixture" },
     { from: "../../../public/geography", to: "/geography" },
     { from: "../fixtures/mtv-player", to: "/mtv-fixture" },
   ],

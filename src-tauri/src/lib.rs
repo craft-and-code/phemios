@@ -30,8 +30,10 @@ mod listenbrainz;
 mod local;
 mod local_control;
 mod local_lifecycle;
+mod media_audio;
 #[cfg(target_os = "macos")]
 mod media_keys;
+mod media_proxy;
 #[cfg(target_os = "macos")]
 mod menu;
 mod mtv;
@@ -68,6 +70,8 @@ pub fn run() -> Result<(), tauri::Error> {
     let app = tauri::Builder::default()
         .manage(std::sync::Arc::new(local_control::Control::default()))
         .manage(mtv::Player::default())
+        .manage(phemios_core::playback::MediaInput::default())
+        .manage(media_proxy::Proxies::default())
         .manage(album_video::VideoGrant::default())
         .register_asynchronous_uri_scheme_protocol("phemios-video", album_video::respond)
         .manage(playback_close::Close::default())
@@ -92,8 +96,8 @@ pub fn run() -> Result<(), tauri::Error> {
                 .iter()
                 .find(|window| window.label == "main")
                 .ok_or("Main window configuration is missing")?;
-            let main = tauri::WebviewWindowBuilder::from_config(app, config)?;
-            #[cfg(target_os = "macos")]
+            let main = tauri::WebviewWindowBuilder::from_config(app, config)?
+                .initialization_script_for_all_frames(media_audio::bootstrap()?);
             let main = {
                 let handle = app.handle().clone();
                 main.on_new_window(move |url, features| {
@@ -104,8 +108,10 @@ pub fn run() -> Result<(), tauri::Error> {
                         let permitted = url.clone();
                         let mut initial = url.clone(); initial.set_fragment(None);
                         let player = handle.state::<mtv::Player>().0.clone();
+                        let Ok(audio) = media_audio::bootstrap() else { return NewWindowResponse::Deny; };
                         let result = tauri::WebviewWindowBuilder::new(&handle, label, tauri::WebviewUrl::External(initial))
                             .window_features(features)
+                            .initialization_script_for_all_frames(audio)
                             .title("Phémios · MTV")
                             .inner_size(960.0, 640.0)
                             .min_inner_size(480.0, 360.0)
@@ -119,6 +125,10 @@ pub fn run() -> Result<(), tauri::Error> {
                             .build();
                         return match result { Ok(window) => NewWindowResponse::Create { window }, Err(_) => NewWindowResponse::Deny };
                     }
+                    #[cfg(not(target_os = "macos"))]
+                    return NewWindowResponse::Allow;
+                    #[cfg(target_os = "macos")]
+                    {
                     let Some(key) = url.as_str().strip_prefix("about:blank#phemios-television-") else {
                         return NewWindowResponse::Allow;
                     };
@@ -148,6 +158,7 @@ pub fn run() -> Result<(), tauri::Error> {
                     match result {
                         Ok(window) => NewWindowResponse::Create { window },
                         Err(_) => NewWindowResponse::Deny,
+                    }
                     }
                 })
             };
@@ -272,6 +283,9 @@ pub fn run() -> Result<(), tauri::Error> {
             tidal::library::tidal_connection_status,
             alarms::alarm_job,
             listenbrainz::listenbrainz,
+            media_audio::media_audio,
+            media_proxy::media_proxy_open,
+            media_proxy::media_proxy_close,
             calendar::calendar_sources,
             calendar::calendar_feed,
             window_placement::window_placement_read,

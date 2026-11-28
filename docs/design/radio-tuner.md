@@ -1,5 +1,7 @@
 # Radio tuning interactions
 
+Native audio uses the [shared media DSP](media-dsp.md) on its documented platform routes, including explicit PCM admission, source suppression and original-word exclusions. Decoder, provider and metering details below retain their own boundaries.
+
 The dial indexes the current Radio Browser result page; its marks do not represent FM frequencies. Directory browsing and stream playback use the existing account-independent radio services. Personal favourites, notes and Listen later require an authenticated Aède account.
 
 ## Preview and commit

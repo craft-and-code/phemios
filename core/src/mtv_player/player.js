@@ -10,6 +10,16 @@ let player,
   failures = 0,
   retry,
   pendingBookmark;
+let captureToken = "";
+const capturedFrame = () => player?.getIframe?.();
+const enableCapture = () => {
+  const frame = capturedFrame();
+  if (frame?.contentWindow)
+    frame.contentWindow.postMessage(
+      { type: "phemios-pcm-enable", token: captureToken },
+      new URL(frame.src).origin,
+    );
+};
 const unavailable = new Set();
 const report = (type, detail) =>
   parent.postMessage({ type: `phemios-mtv-${type}`, detail, intent }, "*");
@@ -49,10 +59,56 @@ function next() {
   else player.loadVideoById(previous);
 }
 window.addEventListener("message", (event) => {
+  const frame = capturedFrame();
+  if (
+    frame?.contentWindow &&
+    event.source === frame.contentWindow &&
+    ["https://www.youtube.com", "https://www.youtube-nocookie.com"].includes(event.origin)
+  ) {
+    if (event.data?.type === "phemios-pcm-ready") enableCapture();
+    else if (
+      captureToken &&
+      event.data?.token === captureToken &&
+      event.data?.type === "phemios-pcm-parked"
+    )
+      report("pcm-parked", captureToken);
+    else if (
+      captureToken &&
+      event.data?.token === captureToken &&
+      event.data?.type === "phemios-pcm-resume-requested"
+    )
+      report("resume-requested");
+    else if (
+      captureToken &&
+      event.data?.type === "phemios-pcm" &&
+      event.data.packet?.token === captureToken
+    )
+      report("pcm", event.data.packet);
+    else if (
+      captureToken &&
+      event.data?.type === "phemios-pcm-error" &&
+      event.data.token === captureToken
+    )
+      report("pcm-error", captureToken);
+    return;
+  }
   if (event.source !== parent || !event.data || typeof event.data !== "object") return;
   if (Number.isSafeInteger(event.data.intent) && event.data.intent >= intent)
     intent = event.data.intent;
-  if (event.data.type === "phemios-mtv-volume") {
+  if (event.data.type === "phemios-mtv-park" && event.data.token === captureToken && captureToken) {
+    const frame = capturedFrame();
+    frame?.contentWindow?.postMessage(
+      { type: "phemios-pcm-park", token: captureToken },
+      new URL(frame.src).origin,
+    );
+  } else if (
+    event.data.type === "phemios-mtv-capture" &&
+    typeof event.data.token === "string" &&
+    (event.data.token === "" || /^[a-f0-9]{32}$/.test(event.data.token))
+  ) {
+    captureToken = event.data.token;
+    enableCapture();
+  } else if (event.data.type === "phemios-mtv-volume") {
     const value = event.data.value;
     if (ready && typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1)
       player.setVolume(value * 100);
@@ -114,6 +170,7 @@ window.onYouTubeIframeAPIReady = () => {
         // Delegate only the receiver features; YouTube owns discovery and its controls.
         const frame = player.getIframe();
         frame.allow += "; presentation; remote-playback";
+        enableCapture();
         report("ready", 3);
         if (ids.length && !restore(pendingBookmark)) next();
         pendingBookmark = undefined;

@@ -1,3 +1,4 @@
+import type { PcmRelay } from "../library/media-pcm";
 import type { MtvMediaControl } from "../mtv/media-control";
 import { TelevisionDocument } from "../presentation/TelevisionDocument";
 import type { MtvBookmark } from "../mtv/bookmark";
@@ -20,6 +21,8 @@ export function MtvPlayerView(props: {
   visible?: boolean;
   bookmark?: MtvBookmark | undefined;
   media?: MtvMediaControl | undefined;
+  processedAudio?: boolean | undefined;
+  capture?: PcmRelay | undefined;
   displayRevision?: number | undefined;
   onBookmark?: (bookmark: MtvBookmark) => void;
   onPause?: () => void;
@@ -52,6 +55,8 @@ export function MtvPlayerView(props: {
           eventWindow={eventWindow}
           bookmark={props.bookmark}
           media={props.media}
+          processedAudio={props.processedAudio}
+          capture={props.capture}
           displayRevision={props.displayRevision}
           onBookmark={props.onBookmark}
           paused={props.paused}

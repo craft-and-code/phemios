@@ -23,6 +23,14 @@ export type VideoSelection = Plan & { video: AlbumVideo };
 
 /** The active video outlives catalogue navigation and retains its initiating Aède session. */
 export function createAlbumVideoPlayback(options: {
+  audio?: {
+    processing: () => boolean;
+    volume: (value: number) => void;
+    settled: () => Promise<void>;
+    portable?: () => boolean;
+    level?: () => number;
+    captureElement?: (node: HTMLMediaElement) => Promise<() => void>;
+  };
   session: (reference: string) => AccountSession | undefined;
   policy: () => string;
   prepare: (current: () => boolean) => Promise<number>;
@@ -51,6 +59,7 @@ export function createAlbumVideoPlayback(options: {
   const [volume, setVolume] = createSignal(0.5);
   const [level, setLevel] = createSignal(0);
   let releaseMeter: (() => void) | undefined;
+  let releaseCapture: (() => void) | undefined;
   let element: HTMLVideoElement | undefined;
   let presentedFrame: number | undefined;
   let audibleVolume = 0.5;
@@ -114,6 +123,8 @@ export function createAlbumVideoPlayback(options: {
         clearTimeout(firstFrame);
         firstFrame = undefined;
         pauseCheckpoint = undefined;
+        releaseCapture?.();
+        releaseCapture = undefined;
         releaseMeter?.();
         releaseMeter = undefined;
         setLevel(0);
@@ -179,7 +190,18 @@ export function createAlbumVideoPlayback(options: {
       firstFrame = undefined;
       pauseCheckpoint = undefined;
       setTransportPlaying(true);
-      void node.play().catch(() => {
+      const playing = options.audio
+        ? options.audio.settled().then(async () => {
+            const release = await options.audio?.captureElement?.(node);
+            if (!admitted()) {
+              release?.();
+              return;
+            }
+            releaseCapture = release;
+            return node.play();
+          })
+        : node.play();
+      void playing.catch(() => {
         if (element !== node) return;
         setTransportPlaying(!node.paused);
         // A browser can require Play again once a legacy download is ready.
@@ -215,8 +237,10 @@ export function createAlbumVideoPlayback(options: {
       if (!valid(held)) return;
       element = node;
       const media = source();
-      if (media?.meterable) releaseMeter = observeVideoLevel(node, setLevel, media.liveFrames);
-      node.volume = volume();
+      if (media?.meterable && !options.audio?.portable?.())
+        releaseMeter = observeVideoLevel(node, setLevel, media.liveFrames);
+      node.volume = options.audio?.processing() ? 1 : volume();
+      options.audio?.volume(volume());
       // Play on a decoded frame when available. Until then WebKit can expose an estimated clock.
       if (node.readyState < node.HAVE_CURRENT_DATA) {
         firstFrame = setTimeout(() => {
@@ -342,12 +366,14 @@ export function createAlbumVideoPlayback(options: {
   }
   function changeVolume(value: number) {
     if (!element || !Number.isFinite(value) || value < 0 || value > 1) return;
-    element.volume = value;
+    options.audio?.volume(value);
+    element.volume = options.audio?.processing() ? 1 : value;
     element.muted = false;
     remember(value);
   }
   return {
     current,
+    portable: () => !!options.audio?.portable?.(),
     launch,
     source,
     /** Display-only access; a TV mirror never attaches or controls this decoder. */
@@ -357,7 +383,7 @@ export function createAlbumVideoPlayback(options: {
     status,
     compatible,
     progress,
-    level,
+    level: () => (options.audio?.portable?.() ? (options.audio.level?.() ?? 0) : level()),
     position,
     duration,
     error,
@@ -370,8 +396,11 @@ export function createAlbumVideoPlayback(options: {
     stop,
     attach,
     retryPlain(held: VideoSelection) {
+      if (options.audio?.portable?.()) return false;
       const media = source();
       if (!valid(held) || media?.held !== held || !media.meterable) return false;
+      releaseCapture?.();
+      releaseCapture = undefined;
       releaseMeter?.();
       releaseMeter = undefined;
       clearTimeout(firstFrame);

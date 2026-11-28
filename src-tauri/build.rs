@@ -1,5 +1,12 @@
 fn main() {
     println!("cargo:rerun-if-changed=binaries/versions.json");
+    for file in [
+        "src/media_frame_bootstrap.js",
+        "../src/library/media-pcm-worklet.js",
+        "../src/library/media-capture-client.js",
+    ] {
+        println!("cargo:rerun-if-changed={file}");
+    }
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         #[cfg(feature = "video-gstreamer")]
         if let Ok(sdk) = pkg_config::Config::new()
@@ -14,6 +21,7 @@ fn main() {
         println!("cargo:rerun-if-changed=src/airplay.m");
         println!("cargo:rerun-if-changed=src/presentation.m");
         println!("cargo:rerun-if-changed=src/presentation_audio.h");
+        println!("cargo:rerun-if-changed=src/media_audio.h");
         println!("cargo:rerun-if-changed=src/presentation_processes.h");
         println!("cargo:rerun-if-changed=src/recognition.m");
         println!("cargo:rustc-link-arg=-Wl,-weak_framework,ShazamKit");

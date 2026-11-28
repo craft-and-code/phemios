@@ -95,6 +95,8 @@ export function MtvPage(props: { visible: boolean }) {
         videoWindow={popup.target()}
         bookmark={session.bookmark()}
         media={session.media()}
+        processedAudio={library.mediaDsp.processing()}
+        capture={library.mediaDsp.relay()}
         displayRevision={session.displayRevision()}
         onBookmark={session.captureBookmark}
         catalog={catalog()}

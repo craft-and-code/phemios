@@ -1,5 +1,7 @@
 # Native television presentation
 
+Native Mac audio now uses the [shared media DSP](media-dsp.md), including its explicit PCM admission, source suppression and original-word exclusions. Decoder, provider and metering details below retain their own boundaries.
+
 On macOS 14.2 or later, Chromecast and AirPlay can share a dedicated read-only Playback view and Phémios application audio while the main Mac window stays independent. `macos_presentation_independent_v1` advertises this path. The older `macos_presentation_v1` contract remains available for existing hosts; `macos_presentation_modes_v1` also admits audio-only AirPlay. It does not require Chrome, a web Cast SDK, an Aède administrator or a separate receiver application. Ordinary navigation never starts discovery or capture.
 
 ## User path

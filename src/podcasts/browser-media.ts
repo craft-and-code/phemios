@@ -5,9 +5,17 @@ export function browserPodcastMedia(
   options: {
     audio?: () => HTMLAudioElement;
     context?: () => AudioContext;
+    dsp?: {
+      portable: () => boolean;
+      proxy: (url: string) => Promise<{ url: string; release: () => void }>;
+      captureElement: (node: HTMLMediaElement) => Promise<() => void>;
+    };
   } = {},
 ): PodcastMedia {
   const createAudio = options.audio ?? (() => new Audio());
+  let playback = 0;
+  let relay: { url: string; release: () => void } | undefined;
+  let releaseCapture: (() => void) | undefined;
   let audio = createAudio(),
     context: AudioContext | undefined,
     source: MediaElementAudioSourceNode | undefined,
@@ -51,6 +59,7 @@ export function browserPodcastMedia(
     }
   }
   function prepare() {
+    if (options.dsp?.portable()) return;
     if (plain || released) return;
     try {
       context ??= (options.context ?? (() => new AudioContext()))();
@@ -112,19 +121,48 @@ export function browserPodcastMedia(
       ),
     source: (value) => {
       pendingSeek = undefined;
+      playback++;
+      releaseCapture?.();
+      releaseCapture = undefined;
+      relay?.release();
+      relay = undefined;
       url = value;
-      plain = /\.m3u8(?:$|[?#])/i.test(value);
-      audio.crossOrigin = plain ? null : "anonymous";
-      audio.src = value;
+      plain = !!options.dsp?.portable() || /\.m3u8(?:$|[?#])/i.test(value);
+      audio.crossOrigin = options.dsp?.portable() ? "anonymous" : plain ? null : "anonymous";
+      if (options.dsp?.portable()) {
+        audio.removeAttribute("src");
+        audio.load();
+      } else audio.src = value;
     },
     async play() {
       if (released) return;
+      const ticket = ++playback;
       prepare();
+      if (options.dsp?.portable()) {
+        if (!relay) {
+          const opened = await options.dsp.proxy(url);
+          if (released || ticket !== playback) {
+            opened.release();
+            return;
+          }
+          relay = opened;
+          audio.crossOrigin = "anonymous";
+          audio.src = opened.url;
+        }
+        if (ticket !== playback) return;
+        releaseCapture = await options.dsp.captureElement(audio);
+        if (released || ticket !== playback) {
+          releaseCapture();
+          return;
+        }
+      }
+
       try {
         await audio.play();
       } catch (failure) {
         if (
           released ||
+          options.dsp?.portable() ||
           plain ||
           played ||
           !(
@@ -146,7 +184,10 @@ export function browserPodcastMedia(
         await audio.play();
       }
     },
-    pause: () => audio.pause(),
+    pause: () => {
+      playback++;
+      audio.pause();
+    },
     volume: (n) => {
       level = n;
       setMediaGain(audio, n);
@@ -172,6 +213,11 @@ export function browserPodcastMedia(
     release: () => {
       if (released) return;
       released = true;
+      playback++;
+      relay?.release();
+      relay = undefined;
+      releaseCapture?.();
+      releaseCapture = undefined;
       clear();
       closeTap();
     },

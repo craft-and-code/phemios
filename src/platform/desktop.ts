@@ -1351,3 +1351,40 @@ export async function listenForLocalPlayer(
   });
   return () => nativeCall<void>("local_control_unlisten", { registration });
 }
+
+/** App-only decoded-media routing; exact native leases protect source/account retirement. */
+export interface MediaDspStatus {
+  revision: number;
+  ready: boolean;
+  suspended: boolean;
+  inputRate: number;
+  outputRate: number;
+  processedFrames: number;
+  error: string;
+}
+export type MediaDspAction =
+  | {
+      kind: "prepare";
+      device: string;
+      policy: string;
+      profile: string;
+      capture?: import("../library/media-pcm").PcmCapture;
+    }
+  | { kind: "status"; revision: number }
+  | { kind: "stop"; revision: number; capture_token?: string }
+  | { kind: "frames"; packet: import("../library/media-pcm").PcmPacket }
+  | { kind: "volume"; revision: number; value: number }
+  | { kind: "profile"; revision: number; profile: string; policy: string };
+export const mediaDspRequest = (
+  source: SourceId,
+  owner: import("../library/server").AccountSession,
+  action: MediaDspAction,
+) => nativeCall<MediaDspStatus>("media_audio", { source, session: owner.nativeSession, action });
+
+/** Explicit public-media relay; its opaque URL is playback-only and must not be persisted. */
+export const openMediaProxy = (
+  source: SourceId,
+  owner: import("../library/server").AccountSession,
+  address: string,
+) => nativeCall<string>("media_proxy_open", { source, session: owner.nativeSession, address });
+export const closeMediaProxy = (url: string) => nativeCall<void>("media_proxy_close", { url });

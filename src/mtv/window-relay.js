@@ -57,6 +57,10 @@ window.addEventListener("message", (event) => {
     message.args.length === 1 &&
     message.args[0] === "onStateChange";
   const listening = message.event === "listening" && message.id === "phemios-mtv";
-  if (native || nativeMedia || youtube || subscribe || listening)
+  const capture =
+    ["phemios-mtv-capture", "phemios-mtv-park"].includes(message.type) &&
+    typeof message.token === "string" &&
+    (message.token === "" || /^[a-f0-9]{32}$/.test(message.token));
+  if (native || nativeMedia || youtube || subscribe || listening || capture)
     frame.contentWindow.postMessage(event.data.message, new URL(frame.src).origin);
 });

@@ -1,0 +1,52 @@
+# Shared DSP for embedded media
+
+## Platform coverage
+
+The numerical DSP is shared portable Rust. Device/backend availability and physical qualification are separate from the precision of that code.
+
+| Route in the current sources   | macOS 14.2+                                           | Native Windows/Linux                                                                              | Browser demo                   |
+| ------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Catalogue PCM                  | Shared float64 DSP                                    | Shared float64 DSP                                                                                | Separate browser/WASM route    |
+| Radio, podcast, album-video    | Private app-owned Core Audio tap → shared float64 DSP | Browser decoder → silent AudioWorklet handoff → shared float64 DSP                                | Existing browser playback      |
+| MTV / official embedded player | Same private app tap                                  | Restricted document-start decoder handoff → shared float64 DSP, subject to provider/codec support | Existing official player       |
+| Original integer PCM / DoP     | Separate original-word paths, supported devices only  | Existing separate backend/build contracts                                                         | No native original-word output |
+
+Native Windows/Linux advertise `media_pcm_ingress_v1` alongside `media_dsp_f64_v1`. Older macOS still refuses this media route. Source implementation and host software tests do not establish target-platform execution, installer or physical-device qualification.
+
+## Windows and Linux decoded input
+
+The app owns one decoded stereo input at 48 kHz, independent of the chosen physical output clock. Web Audio performs browser decoding and copies its float32 frames into bounded packets; native deserialization widens them to float64 before the shared source/post processors, rate conversion, queue and final device callback. This preserves the same DSP settings and avoids a new numerical implementation or a system-wide loopback device. It cannot recover precision absent from the browser decoder, and browser codec support remains platform dependent.
+
+The AudioWorklet always writes zeros to its browser output. Its four transferable blocks and native half-second input reserve have explicit overflow/gap refusal. Commands are serialized before entering the native blocking pool. A real silent priming callback admits the native output; each subsequent preparation replaces the opaque capture token even if the output can be reused. Exact login/source, token, route and decoder sequence checks reject stale packets. Account changes close the graph, media cleanup disconnects its source, and failed handoff never falls back to unprocessed audio.
+
+Public radio/podcast playback explicitly creates an ephemeral loopback relay so non-CORS media can enter Web Audio. It carries no Aède/provider credentials, rejects private addresses and private DNS/redirect targets, and rewrites public HLS segments, variants, initialization and key URLs through the same admission. URLs are opaque, owner-scoped and never persisted as source addresses. Resource storage, connections, request headers and manifest bodies are bounded; executable documents are sandboxed. Protected or authenticated streaming is outside this public relay.
+
+Official YouTube embed and TIDAL embed documents receive only a decoder-copy initializer at document start. They never receive account credentials, native session identifiers or generic IPC. The main account document accepts PCM only from its actual player frame, official origin and current opaque capture token. A separate related MTV window retains the same relay. When a provider CSP refuses a worklet module, a local ScriptProcessor compatibility adapter can only copy decoded buffers to the same native DSP while writing zeros; no CSP weakening, remote URL extraction or DRM removal is implemented. Provider restrictions may refuse or silence capture, so these paths require real target/provider acceptance before claiming full coverage.
+
+## Native Mac route
+
+The source-tree development command `npm run tauri dev` resolves the sibling Aède working tree, including the new shared adapter. The published stable SDK must include that adapter before a release bundle can use it.
+
+On macOS 14.2 or later, the rebuilt native application requires `media_dsp_f64_v1` before starting radio, podcast, album-video or MTV playback. TIDAL's embedded player uses the same admission. The provider/media element retains decoding, video, seeking and history. Phémios captures only its own WebKit GPU audio clients through a private Core Audio process tap, suppresses their direct output, and feeds stereo float64 PCM to Aède's shared `MediaProcessor`. The ordinary native output queue and final device conversion remain the only audible local route. No YouTube stream extraction or change to the official embed is involved.
+
+A zero-valued Web Audio source establishes the app's WebKit audio client before tap admission. Its bounded preparation is cancelled on source/account retirement. The native producer confirms a real PCM callback before Ready. No source files, captured recording or credentials are written. The existing per-host launchd ownership query is reused; an unrecognized process-list format is refused rather than selecting unrelated WebKit applications. macOS may request authorization to capture Phémios audio; a denied or missing capture fails visibly without returning to unprocessed sound.
+
+The process tap accepts float32 or float64 stereo PCM at its actual clock. Float32 is widened at that decoder/system boundary. All subsequent source processing, output-rate conversion, gain/tone, EQ, FIR, crossfeed, volume ramps, protection and queue samples use float64. Source low bits already absent from WebKit cannot be recovered, and the DAC still receives its negotiated hardware representation. This is a shared 64-bit DSP contract, not a claim of 64-bit source data, lossless streaming services or a 64-bit hardware wire.
+
+## Ownership and original-word routes
+
+One media lease belongs to an exact Aède source/login and native revision. Every start/resume awaits its admission and current account profile before starting the media element. Later filter edits are coalesced and scoped to that lease; unchanged FIR profiles are not copied/compared for every block. User gain, mute and sleep fades reach the native post stage once; WebKit gain is neutral only while a suppression lease exists. A late response or cleanup cannot change another account's successor. Capture activation and producer reads share the output-construction gate: an older constructor or suspended drain cannot reinstall an expired token or consume the next preparation's silent primer.
+
+Ordinary catalogue playback suspends the media output and waits for its device release. The source mute stays armed while the native renderer owns the device: clicking a paused provider iframe cannot add raw WebKit audio over an original-word stream. Disposal/failure pauses the source before releasing suppression. On portable input, native catalogue starts/resumes also await the selected public frame's opaque-token suspension acknowledgement and suspend the main AudioContext. A timed-out acknowledgement refuses handoff; silence alone is not treated as release of the browser's device. A parked public frame requests an admitted resume before it can restart decoding, retaining the native original-word output until that admission succeeds. Clock/device changes reopen the media route; filter-only updates keep shared smoothing. Clock, layout and limiter configuration changes take effect on the next resume. Live filters retain the captured source headroom; the final transition reserves any additional filter gain once. A filter valid only at the requested future output clock is deferred without interrupting the current voice. This adapter admits stereo media, not an original multichannel source contract.
+
+Bit-perfect integer PCM and DoP keep their existing separate paths and exact-word admission. They never pass through float DSP, gain, mixing or the WebKit tap. Selecting an original-word or virtual output for opaque media produces an explicit PCM-output error; no automatic conversion to PCM or change of the user's saved policy occurs. Normalization requires trustworthy full-source measurements, so unknown live/embedded voices do not invent LUFS or an album peak; their stored normalization preference remains intact.
+
+## Television, limits and acceptance
+
+While the media DSP is active, the TV capture excludes raw WebKit clients and captures only Phémios' processed native output. This avoids a raw plus processed duplicate. The TV capture ring also uses float64; presentation encoding still performs the existing conversion and lossy AAC transport. Direct original-file/network rendering and DoP remain distinct modes.
+
+The Web demo retains browser playback. Older macOS still refuses this native media route. Windows/Linux use the decoded input described above; native target execution and physical DSP/USB output acceptance remain pending. Radio analyser availability still depends on the existing provider/CORS graph and is not proof of post-DSP metering. The media element retains the video clock; acoustic/video synchronization, device exclusivity and long-run capture continuity require physical acceptance on the intended Mac/output/TV.
+
+Software checks cover float64 low bits, shared SRC/FIR/gain equality, invalid frames, live filter updates, stale account cleanup, original-mode refusal, device-retirement acknowledgement, native capture callback formats and the real MTV gain interaction. Synthetic native HLS tests verify the existing 1080p video/audio presentation routes separately from actual authorization, acoustic playback and installed-App delivery.
+
+A Linux ARM64 VM on an Apple Silicon Mac can check application startup, decoding and software DSP. Its virtual sound device cannot qualify bit-perfect output or DoP; direct USB DAC passthrough and a suitable guest output backend are required for that acceptance. Windows needs separate native/guest execution as well. No VM is installed or configured by the source tests.

@@ -8,6 +8,7 @@ export function createMtvSession(options: {
   allowed: () => boolean;
   prepare: (current: () => boolean) => Promise<void>;
   playing: () => boolean;
+  volume?: (value: number) => void;
 }) {
   const [active, setActive] = createSignal(false),
     [requestedPaused, setPaused] = createSignal(false),
@@ -109,6 +110,7 @@ export function createMtvSession(options: {
     setVolume(value: number) {
       if (!Number.isFinite(value) || value < 0 || value > 1) throw Error("Invalid MTV volume");
       setMedia((old) => ({ ...old, volume: value }));
+      options.volume?.(value);
     },
     seek(position_ms: number) {
       const clip = bookmark();

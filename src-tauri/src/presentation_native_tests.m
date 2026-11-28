@@ -75,17 +75,51 @@ static void external_playback_does_not_wait_for_the_local_player_clock(void) {
 }
 static void audio_callback_preserves_stereo_and_bounds_its_reserve(void) {
     struct PresentationAudioRing *ring = calloc(1, sizeof(*ring)); assert(ring);
+    ring->bits = 32;
     float samples[] = {0.25, -0.5, 0.75, -1};
     AudioBufferList input = {1, {{2, sizeof(samples), samples}}};
     AudioTimeStamp time = {0}; time.mHostTime = 123; time.mFlags = kAudioTimeStampHostTimeValid;
     presentation_audio_copy(0, NULL, &input, &time, NULL, NULL, ring);
     assert(atomic_load(&ring->write) == 1 && !atomic_load(&ring->invalid));
     assert(ring->blocks[0].frames == 2 && ring->blocks[0].host == 123);
-    assert(memcmp(samples, ring->blocks[0].samples, sizeof(samples)) == 0);
+    for (unsigned i = 0; i < 4; i++) assert(ring->blocks[0].samples[i] == (double)samples[i]);
     for (int index=1; index<PRESENTATION_AUDIO_SLOTS; index++) presentation_audio_copy(0, NULL, &input, &time, NULL, NULL, ring);
     assert(!atomic_load(&ring->invalid));
     presentation_audio_copy(0, NULL, &input, &time, NULL, NULL, ring);
     assert(atomic_load(&ring->invalid) && atomic_load(&ring->write) == PRESENTATION_AUDIO_SLOTS);
+    free(ring);
+}
+static void media_capture_preserves_float64_and_excludes_its_own_processed_output(void) {
+    struct PresentationAudioRing *ring = calloc(1, sizeof(*ring)); assert(ring); ring->bits = 64;
+    double samples[] = {0.5 + 0x1p-40, -0.5 - 0x1p-40};
+    AudioBufferList input = {1, {{2, sizeof(samples), samples}}};
+    AudioTimeStamp time = {0}; time.mHostTime = 7; time.mFlags = kAudioTimeStampHostTimeValid;
+    presentation_audio_copy(0, NULL, &input, &time, NULL, NULL, ring);
+    assert(atomic_load(&ring->write) == 1 && !atomic_load(&ring->invalid));
+    assert(memcmp(samples, ring->blocks[0].samples, sizeof(samples)) == 0); free(ring);
+    NSSet *webkit = [NSSet setWithObject:@52];
+    assert(presentation_process_selected(52, 71, webkit, YES, YES));
+    assert(!presentation_process_selected(71, 71, webkit, YES, YES));
+    assert(!presentation_process_selected(54, 71, webkit, YES, YES));
+    assert(presentation_process_selected(71, 71, webkit, NO, YES));
+    assert(!presentation_process_selected(52, 71, webkit, NO, YES));
+    assert(presentation_process_selected(52, 71, webkit, NO, NO));
+}
+static void media_capture_drains_small_callbacks_in_order_without_backlog(void) {
+    struct PresentationAudioRing *ring = calloc(1, sizeof(*ring)); assert(ring); ring->bits = 64;
+    double samples[] = {0.5 + 0x1p-40, -0.5 - 0x1p-40};
+    AudioBufferList input = {1, {{2, sizeof(samples), samples}}};
+    AudioTimeStamp time = {0}; time.mHostTime = 7; time.mFlags = kAudioTimeStampHostTimeValid;
+    for (int i=0; i<16; i++) presentation_audio_copy(0, NULL, &input, &time, NULL, NULL, ring);
+    double output[64] = {0};
+    assert(presentation_audio_read(ring, output, 10) == 10);
+    assert(atomic_load(&ring->read) == 10);
+    assert(presentation_audio_read(ring, output + 20, 22) == 6);
+    assert(atomic_load(&ring->read) == 16);
+    for (int i=0; i<32; i++) assert(output[i] == samples[i%2]);
+    assert(presentation_audio_read(ring, output, 32) == 0);
+    atomic_store(&ring->invalid, true);
+    assert(presentation_audio_read(ring, output, 32) == -1);
     free(ring);
 }
 static void startup_ready(void *context, const char *json) {
@@ -194,6 +228,8 @@ int main(int argc, const char **argv) {
     @autoreleasepool {
         playback_crop_excludes_chrome_and_fills_a_sixteen_nine_frame();
         audio_callback_preserves_stereo_and_bounds_its_reserve();
+        media_capture_preserves_float64_and_excludes_its_own_processed_output();
+        media_capture_drains_small_callbacks_in_order_without_backlog();
         audio_tap_resamples_the_signal_off_the_device_callback();
         webkit_audio_selection_stays_in_the_exact_owner_domain();
         playback_pixels_exclude_chrome_and_capture_letterboxing();

@@ -1,3 +1,4 @@
+import type { PcmRelay } from "../library/media-pcm";
 import { For, Show, batch, createSignal, createUniqueId, onCleanup, onMount } from "solid-js";
 import { Portal } from "solid-js/web";
 import { QobuzAccountControls } from "../components/QobuzAccountControls";
@@ -51,6 +52,7 @@ export function StreamingPage(props: {
   tidalAlbum?: string | undefined;
   onNavigate?: ((hash: string) => void) | undefined;
   audioActive?: boolean | undefined;
+  capture?: PcmRelay | undefined;
   beforePlayerOpen?: (() => Promise<void>) | undefined;
   suspendPlayer?: boolean | undefined;
 }) {
@@ -324,6 +326,7 @@ export function StreamingPage(props: {
                 <TidalAlbumPlayer
                   id={id}
                   audioActive={props.audioActive}
+                  capture={props.capture}
                   beforeOpen={props.beforePlayerOpen}
                   suspended={props.suspendPlayer}
                   onBack={() => props.onNavigate?.("#/streaming")}

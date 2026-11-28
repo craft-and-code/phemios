@@ -1,5 +1,7 @@
 # RSS podcast subscriptions
 
+Native audio uses the [shared media DSP](media-dsp.md) on its documented platform routes, including explicit PCM admission, source suppression and original-word exclusions. Decoder, provider and metering details below retain their own boundaries.
+
 Podcasts sits beside Radio under Music sources. A user explicitly adds a public RSS/Atom URL or Apple Podcasts sharing link, or refreshes an existing subscription. Opening/navigating the page reads retained local metadata only and never starts audio or fetches a feed automatically. Subscriptions and listened evidence require a connected Aède account; public feed/media transport remains independent of its credentials. An explicit Discover action opens the public directory described below. OPML import and automatic episode download remain unavailable.
 
 The native ureq client is separate from Aède authentication. URLs exclude credentials, local files, fragments and non-HTTP(S) schemes; only ordinary HTTP(S) ports are allowed. Its resolver checks the actual socket addresses used by every initial/redirected connection, refusing private/link-local/loopback/non-public addresses. DNS and the entire request are bounded; redirects stop after three and XML bodies after eight MiB. No Aède bearer, service key or cookie is sent. Only UTF-8 XML is accepted in this version. One serialized native reader bounds concurrent feed work.

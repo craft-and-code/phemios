@@ -1,3 +1,4 @@
+import { createPcmParking, type PcmRelay } from "../library/media-pcm";
 import type { MtvMediaControl } from "../mtv/media-control";
 import { readMtvBookmark, type MtvBookmark } from "../mtv/bookmark";
 import { prepareMtvRelay } from "../mtv/window-relay-loader";
@@ -13,6 +14,8 @@ export function MtvVideo(props: {
   ids: readonly string[];
   bookmark?: MtvBookmark | undefined;
   media?: MtvMediaControl | undefined;
+  processedAudio?: boolean | undefined;
+  capture?: PcmRelay | undefined;
   displayRevision?: number | undefined;
   onBookmark?: ((bookmark: MtvBookmark) => void) | undefined;
   eventWindow?: Window | undefined;
@@ -40,7 +43,12 @@ export function MtvVideo(props: {
       contextWindow.postMessage({ type: "phemios-mtv-forward", message }, "*");
     else frame.contentWindow.postMessage(message, new URL(src()).origin);
   };
+  const applyCapture = () => {
+    if (native && ready) post({ type: "phemios-mtv-capture", token: props.capture?.token ?? "" });
+  };
+  createEffect(applyCapture);
   const send = (type = "phemios-mtv-load") => {
+    applyCapture();
     const bookmark = type === "phemios-mtv-load" ? initialBookmark : undefined;
     post(
       native
@@ -59,24 +67,45 @@ export function MtvVideo(props: {
     );
     if (type === "phemios-mtv-load") initialBookmark = undefined;
   };
+  const parking = createPcmParking();
+  createEffect(() => {
+    const capture = props.capture;
+    const unregister = capture?.registerPark?.(() =>
+      !native || !ready
+        ? Promise.resolve()
+        : parking.park(capture.token, () =>
+            post({ type: "phemios-mtv-park", token: capture.token }),
+          ),
+    );
+    onCleanup(() => unregister?.());
+  });
   let appliedMedia: MtvMediaControl | undefined;
+  let appliedProcessed: boolean | undefined;
   const applyMedia = () => {
-    const media = props.media;
-    if (!media || media === appliedMedia || !frame?.contentWindow || !src() || (native && !ready))
+    const media = props.media,
+      processed = !!props.processedAudio;
+    if (
+      (media === appliedMedia && processed === appliedProcessed) ||
+      !frame?.contentWindow ||
+      !src() ||
+      (native && !ready)
+    )
       return;
-    if (media.volume !== undefined)
+    const volume = processed ? 1 : media?.volume;
+    if (volume !== undefined)
       post(
         native
-          ? { type: "phemios-mtv-volume", value: media.volume, intent }
-          : JSON.stringify({ event: "command", func: "setVolume", args: [media.volume * 100] }),
+          ? { type: "phemios-mtv-volume", value: volume, intent }
+          : JSON.stringify({ event: "command", func: "setVolume", args: [volume * 100] }),
       );
-    if (media.seek && media.seek !== appliedMedia?.seek)
+    if (media?.seek && media.seek !== appliedMedia?.seek)
       post(
         native
           ? { type: "phemios-mtv-seek", id: media.seek.id, position: media.seek.position, intent }
           : JSON.stringify({ event: "command", func: "seekTo", args: [media.seek.position, true] }),
       );
     appliedMedia = media;
+    appliedProcessed = processed;
   };
   createEffect(applyMedia);
   onMount(() => {
@@ -125,6 +154,10 @@ export function MtvVideo(props: {
         send();
         applyMedia();
       }
+      if (data?.type === "phemios-mtv-pcm-parked") parking.acknowledge(data.detail);
+      if (data?.type === "phemios-mtv-pcm") props.capture?.submit(data.detail);
+      if (data?.type === "phemios-mtv-pcm-error" && data.detail === props.capture?.token)
+        props.capture?.error();
       if (data?.type === "phemios-mtv-error")
         setError(t("Le lecteur YouTube a refusé la lecture (code {0}).", String(data.detail)));
       if (data?.type === "phemios-mtv-skipping") setSkipping(true);
@@ -192,6 +225,7 @@ export function MtvVideo(props: {
   );
   onCleanup(() => {
     alive = false;
+    parking.dispose();
     if (opened) void props.host!.close(opened).catch(() => {});
   });
   return (

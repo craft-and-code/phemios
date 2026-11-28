@@ -41,6 +41,7 @@ static CMSampleBufferRef presentation_pcm(CMTime time, size_t frames, const floa
     return status == noErr ? buffer : NULL;
 }
 #include "presentation_audio.h"
+#include "media_audio.h"
 typedef void (*PresentationReply)(void *, const char *);
 @interface PhemiosPresentation : NSObject <SCStreamOutput, SCStreamDelegate, AVAssetWriterDelegate, AVRoutePickerViewDelegate>
 @property SCStream *stream;

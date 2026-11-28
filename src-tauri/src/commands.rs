@@ -40,7 +40,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "media_keys_v1",
             #[cfg(target_os = "macos")]
             "macos_airplay_v1",
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             "mtv_detached_window_v1",
             "native_session_read",
             "local_account_init_v1",
@@ -107,6 +107,8 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "native_album_video_gstreamer_v1",
         ]
         .into_iter()
+        .chain(crate::media_audio::available().then_some("media_dsp_f64_v1"))
+        .chain(crate::media_audio::buffered().then_some("media_pcm_ingress_v1"))
         .chain(recognition)
         .chain(presentation)
         .chain(presentation.map(|_| "macos_presentation_modes_v1"))

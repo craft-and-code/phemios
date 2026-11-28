@@ -41,6 +41,7 @@ window.addEventListener("message", (event) => {
     paused = false;
     report("playing");
   }
+  if (data.type === "phemios-mtv-volume") document.body.dataset.volume = String(data.value);
   update();
 });
 document.getElementById("toggle").addEventListener("click", () => {
