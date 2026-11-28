@@ -1,6 +1,12 @@
 use super::*;
 use std::io::{Read, Write};
 fn transport(replies: Vec<Value>) -> (Client, std::thread::JoinHandle<Vec<Value>>) {
+    transport_at(replies, "/api/admin/v1/library-tools/documents")
+}
+fn transport_at(
+    replies: Vec<Value>,
+    route: &'static str,
+) -> (Client, std::thread::JoinHandle<Vec<Value>>) {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let client = crate::network::test_support::local_administrator(format!(
@@ -36,7 +42,7 @@ fn transport(replies: Vec<Value>) -> (Client, std::thread::JoinHandle<Vec<Value>
                 assert!(header.len() < 8192);
             }
             let header = String::from_utf8(header).unwrap();
-            assert!(header.starts_with("POST /api/admin/v1/library-tools/documents"));
+            assert!(header.starts_with(&format!("POST {route}")));
             let length = header
                 .lines()
                 .find_map(|l| {
@@ -155,4 +161,42 @@ fn arbitrary_server_text_is_not_an_import_summary() {
     assert!(checked_summary(&json!({"password_hash":"secret"})).is_err());
     assert!(checked_summary(&json!({"catalog":"untrusted raw error"})).is_err());
     assert!(Kind::parse("../accounts.json").is_err());
+}
+
+#[test]
+fn personal_documents_use_the_account_route_without_installation_credential_options() {
+    let (client, worker) = transport_at(
+        vec![
+            json!({"applied":false,"revision":"1111111111111111","document_revision":"2222222222222222","summary":{"personal":"replace","annotations":2,"photos":1}}),
+            json!({"applied":true,"reconnect_required":false,"summary":{"personal":"replace"}}),
+        ],
+        "/api/me/v1/backup",
+    );
+    let mut documents = Store::default();
+    let preview = documents
+        .stage(
+            &client,
+            Source::Local,
+            "captured-login",
+            Kind::Account,
+            "fictional personal document".into(),
+            || Ok(()),
+        )
+        .unwrap();
+    assert!(!preview.to_string().contains("fictional personal document"));
+    let applied = documents
+        .apply(
+            &client,
+            Source::Local,
+            "captured-login",
+            preview["ticket"].as_u64().unwrap(),
+            || Ok(()),
+        )
+        .unwrap();
+    assert_eq!(applied["reconnect_required"], false);
+    for request in worker.join().unwrap() {
+        assert_eq!(request["kind"], "account");
+        assert_eq!(request["preserve_local_admin"], false);
+        assert!(request.get("owner").is_none());
+    }
 }

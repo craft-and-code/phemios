@@ -74,10 +74,10 @@ export const Administration: Story = {
   },
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
-    await userEvent.click(c.getByRole("button", { name: "Examiner une sauvegarde à restaurer" }));
+    await userEvent.click(c.getByRole("button", { name: "Importer des sources" }));
     expect(c.getByRole("heading", { name: "Aperçu avant application" })).toBeVisible();
     const buttons = [
-      c.getByRole("button", { name: "Restaurer cette sauvegarde" }),
+      c.getByRole("button", { name: "Appliquer cet import" }),
       c.getByRole("button", { name: "Annuler" }),
     ];
     const [a, b] = buttons.map((e) => e.getBoundingClientRect());

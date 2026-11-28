@@ -27,7 +27,7 @@ export interface MergePage {
 }
 export interface DocumentPreview {
   ticket: number;
-  kind: "backup" | "sources" | "rules";
+  kind: "account" | "backup" | "sources" | "rules";
   summary: Record<string, string | number | boolean>;
 }
 const invalid = () => new Error(t("Réponse d’administration Aède invalide."));
@@ -130,7 +130,7 @@ export function parseDocumentPreview(raw: unknown): DocumentPreview | null {
   if (
     !Number.isSafeInteger(row.ticket) ||
     Number(row.ticket) <= 0 ||
-    !["backup", "sources", "rules"].includes(String(row.kind))
+    !["account", "backup", "sources", "rules"].includes(String(row.kind))
   )
     throw invalid();
   const summary = object(row.summary);
@@ -141,6 +141,13 @@ export function parseDocumentPreview(raw: unknown): DocumentPreview | null {
         typeof value !== "boolean" &&
         !(typeof value === "number" && Number.isSafeInteger(value) && value >= 0) &&
         !["replace", "preserve", "unreadable_preserved"].includes(String(value)),
+    )
+  )
+    throw invalid();
+  if (
+    row.kind === "account" &&
+    ["annotations", "playlists", "collections", "physical_items", "photos"].some(
+      (key) => !Number.isSafeInteger(summary[key]) || Number(summary[key]) < 0,
     )
   )
     throw invalid();
@@ -189,4 +196,17 @@ export async function editCredits(
     ),
   );
   if (raw.saved !== true) throw invalid();
+}
+
+/** Account backups need matching source/native support, independently of administrator privileges. */
+export async function requireAccountBackup(source: SourceId, owner: AccountSession) {
+  const [runtime, status] = await Promise.all([
+    getRuntimeInfo(),
+    requestAede<{ capabilities?: string[] }>("/api/v1/status", {}, "GET", null, source, owner),
+  ]);
+  if (
+    !runtime.capabilities?.includes("account_backup_v1") ||
+    !status.capabilities?.includes("account_backup_v1")
+  )
+    throw Error(t("Mettez à jour Aède et Phémios pour activer la sauvegarde personnelle."));
 }

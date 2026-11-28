@@ -53,3 +53,11 @@ Still required under Linux:
 No Linux host/container runtime is available in this session, so those items remain **NOT RUN**. Windows, minimum-toolchain execution and installed packaging are likewise not claimed by Mac checks. The known full-gate stable-engine prerequisite remains separate: published Aède v0.6.1 lacks shared crates. It is reported with the actual gate exit, not waived as a successful gate.
 
 Status: **source fix implemented; Linux validation and independent review pending**. This is not whole-campaign closure or release approval. The larger proc-macro-error backport remains Lot 3b.
+
+## Security follow-up: 2026-11-28
+
+The native renderer review reproduces and closes local secondary-webview access to custom application commands; the central dispatcher now admits only `main`. The existing Tauri test feature is enabled for a mock runtime only; no product package is introduced. The [account-isolation record](../coding/account-isolation.md#native-renderer-command-admission) describes the boundary and regression cases.
+
+Current RustSec checks resolve patched `url 2.5.9`, `cookie 0.18.3`, `rustix 1.1.6` and the shared DST adapter's `anyhow 1.0.103`. Source resolution also retains the engine's patched SQLite dependencies. Registry vulnerability matches are zero; npm reports zero advisories. The four registry maintenance warnings and the explicitly assessed upstream GLib unsoundness record remain visible. The supplemental vendor advisory assessment passes with no unassessed ID; it does not constitute Linux runtime acceptance.
+
+The complete provenance command deliberately refuses the uncommitted Aède `vendor/dst-decoder-0.1.2/Cargo.toml` change. Its one-line dependency correction and patch note were reviewed, but the clean-source guard was not relaxed or bypassed for a clearance claim. Registry/upstream advisory scans were run separately; source-contract regressions still prove dirty/escaped vendor refusal. Run the full provenance command again after the Aède vendor correction is committed. No commit, installed binary, real credential store or OS permission was changed by this review.

@@ -67,7 +67,7 @@ export function SettingsAede() {
       <h2>{t("Administration Aède")}</h2>
       <p class="muted">
         {t(
-          "Sauvegardes, exports, sources manuelles, règles et variantes de noms se trouvent dans Administration de la bibliothèque. Les générations ci-dessous traitent toute la bibliothèque sélectionnée en arrière-plan, sans modifier les fichiers audio.",
+          "Exports, sources manuelles, règles et variantes de noms se trouvent dans Administration de la bibliothèque. La sauvegarde de vos données se trouve dans Préférences → Sauvegarde. Les générations ci-dessous traitent toute la bibliothèque sélectionnée en arrière-plan, sans modifier les fichiers audio.",
         )}
       </p>
       <Show when={sources().length > 1}>

@@ -82,6 +82,7 @@ export function createSavedSettings(
   source: () => SourceId,
 ) {
   const [ready, setReady] = createSignal(false);
+  const [reloadRevision, setReloadRevision] = createSignal(0);
   const [error, setError] = createSignal(""),
     [status, setStatus] = createSignal("");
   const [nameRevision, setNameRevision] = createSignal(0);
@@ -95,7 +96,7 @@ export function createSavedSettings(
     queue: Promise<void> = Promise.resolve(),
     pendingAppearance: { value: unknown } | undefined;
   createEffect(
-    on([session, source], ([identity, origin]) => {
+    on([session, source, reloadRevision], ([identity, origin]) => {
       // Settings listeners read playback/UI signals; only identity changes may rehydrate the profile.
       const epoch = ++generation;
       // Retired patches retain their own guards but must not delay this profile's first write.
@@ -302,6 +303,12 @@ export function createSavedSettings(
         ? t("Compte local")
         : session()?.account.username),
     saveAccountName,
+    async reload() {
+      setReloadRevision((value) => value + 1);
+      await Promise.resolve();
+      await hydration;
+      if (error()) throw Error(error());
+    },
     async flush() {
       await queue;
       if (session() && (!loaded || error()))

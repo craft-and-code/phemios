@@ -49,3 +49,15 @@ The public cache is populated from explicit public presentation routes, not from
 ## Parental policy authority
 
 Parental policies and usage belong to Aède and the immutable target account, independently for Local and Server. They are excluded from child-editable Phémios preferences and portable preference backup. Exact-owner optimistic administration, policy-stamped process-only catalogue projections and bounded media leases add restriction admission without making the shared catalogue private. Guest playback remains unrestricted by explicit choice. See the [parental-control design](../design/parental-controls.md) for contracts and enforcement limits.
+
+## Account backup and credential follow-up
+
+Preferences → Backup now exports/restores the authenticated owner’s Aède records and managed physical photos through the account-only route, separately from the existing selected-owner podcast/article/preferences snapshot. Raw archive bytes remain native. Preview tickets retire across source/login changes and restore requires confirmation; replacement preserves other owners, credentials and parental usage. Named sessions, even administrators, no longer access installation archives. The common graph-owner projection also filters physical items and radio/podcast/video journals. See [backup coverage](../design/library-administration.md#backup-coverage).
+
+Native provider/ListenBrainz credentials, private calendar URLs and the generated bootstrap secret now use authenticated encryption with an OS-protected master key and fail closed without a vault. Aède’s named account passwords retain salted Argon2id verifiers. See [credential storage and source-check limits](../design/credential-storage.md).
+
+## Native renderer command admission
+
+Every registered application command now passes through one native admission wrapper before dispatch. Only the exact primary `main` webview may reach an application handler. Auxiliary MTV and television renderers cannot obtain catalogue sessions, configuration, file dialogs or other native commands merely by loading a local application origin. Tauri's independent remote-origin admission remains in force; no remote capability is granted. An empty plugin permission list alone does not restrict custom application handlers, as documented by [Tauri capabilities](https://v2.tauri.app/security/capabilities/).
+
+A mocked Tauri invocation first reproduced a secondary local renderer reaching a harmless application command. It now proves primary access and secondary refusal; a separate case confirms remote content is refused even in the primary window. These tests create no real windows and never inspect credentials. Main-window media transport, account ownership/session checks and the existing narrow command contracts remain authoritative after this outer renderer check.

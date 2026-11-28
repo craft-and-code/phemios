@@ -42,8 +42,8 @@ export function SettingsPage(props: {
     { icon: "palette", id: "appearance", label: "Couleurs et thèmes" },
     { icon: "menu", id: "navigation", label: "Navigation" },
     { icon: "keyboard", id: "shortcuts", label: "Raccourcis" },
-    { icon: "download", id: "backup", label: "Sauvegarde" },
-    { icon: "upload", id: "imports", label: "Imports" },
+    { icon: "upload", id: "backup", label: "Sauvegarde" },
+    { icon: "download", id: "imports", label: "Imports" },
     { icon: "share", id: "sharing", label: "Réseaux sociaux" },
     { icon: "help", id: "about", label: "À propos" },
   ].filter(

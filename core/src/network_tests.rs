@@ -1484,3 +1484,18 @@ fn logout_of_a_revoked_session_completes_without_masking_other_http_errors() {
         }
     }
 }
+
+#[test]
+fn personal_backup_errors_use_known_messages_without_echoing_private_details() {
+    for (status, code, expected) in [
+        (409, "account_backup_changed", "aperçu"),
+        (500, "account_backup_unavailable", "données existantes"),
+        (400, "account_backup_refused", "format du document"),
+    ] {
+        let detail = json!({"error":{"code":code,"message":"private account document"}});
+        let message =
+            errors::request_failure(status, "POST", "/api/me/v1/backup", false, Some(&detail));
+        assert!(message.contains(expected), "{message}");
+        assert!(!message.contains("private account document"));
+    }
+}

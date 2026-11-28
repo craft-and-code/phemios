@@ -8,6 +8,8 @@ const ROUTE: &str = "/api/admin/v1/library-tools/documents";
 /// Narrow document formats understood by Aède; never an arbitrary URL, path or shell command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
+    /// Authenticated account-only backup.
+    Account,
     /// Complete installation backup.
     Backup,
     /// Structural catalogue JSON.
@@ -29,6 +31,7 @@ impl Kind {
     /// Validate the explicit UI vocabulary.
     pub fn parse(value: &str) -> Result<Self, String> {
         Ok(match value {
+            "account" => Self::Account,
             "backup" => Self::Backup,
             "catalog" => Self::Catalog,
             "graph" => Self::Graph,
@@ -43,6 +46,7 @@ impl Kind {
     /// Stable wire name.
     pub fn name(self) -> &'static str {
         match self {
+            Self::Account => "account",
             Self::Backup => "backup",
             Self::Catalog => "catalog",
             Self::Graph => "graph",
@@ -56,6 +60,7 @@ impl Kind {
     /// Fixed proposed filename, never taken from untrusted server content.
     pub fn filename(self) -> &'static str {
         match self {
+            Self::Account => "aede-account.json",
             Self::Backup => "aede-backup.aede",
             Self::Catalog => "aede-catalog.json",
             Self::Graph => "aede-graph.json",
@@ -66,8 +71,18 @@ impl Kind {
             Self::SourceTemplate => "aede-manual-sources.json",
         }
     }
+    fn route(self) -> &'static str {
+        if self == Self::Account {
+            "/api/me/v1/backup"
+        } else {
+            ROUTE
+        }
+    }
     fn importable(self) -> bool {
-        matches!(self, Self::Backup | Self::Sources | Self::Rules)
+        matches!(
+            self,
+            Self::Account | Self::Backup | Self::Sources | Self::Rules
+        )
     }
 }
 struct Staged {
@@ -96,6 +111,11 @@ fn checked_summary(value: &Value) -> Result<Value, String> {
     if row.len() > 16
         || row.iter().any(|(key, value)| {
             ![
+                "annotations",
+                "playlists",
+                "collections",
+                "physical_items",
+                "photos",
                 "catalog",
                 "conclusions",
                 "personal",
@@ -131,7 +151,13 @@ pub fn export(
     kind: Kind,
     current: impl Fn() -> Result<(), String>,
 ) -> Result<String, String> {
-    let raw = client.request_admitted("GET", ROUTE, &[("kind", kind.name())], None, &current)?;
+    let raw = client.request_admitted(
+        "GET",
+        kind.route(),
+        &[("kind", kind.name())],
+        None,
+        &current,
+    )?;
     current()?;
     let text = raw["document"]
         .as_str()
@@ -172,7 +198,7 @@ impl Store {
         if !kind.importable() || document.len() > MAX_DOCUMENT {
             return Err("Document invalide ou trop volumineux (64 Mio maximum).".into());
         }
-        let raw=client.request_admitted("POST",ROUTE,&[],Some(&json!({"kind":kind.name(),"document":document,"apply":false,"preserve_local_admin":source==Source::Local && client.account()["account"]["id"]=="local"})),&current)?;
+        let raw=client.request_admitted("POST",kind.route(),&[],Some(&json!({"kind":kind.name(),"document":document,"apply":false,"preserve_local_admin":kind==Kind::Backup && source==Source::Local && client.account()["account"]["id"]=="local"})),&current)?;
         current()?;
         if raw["applied"] != false
             || !valid_stamp(&raw["revision"])
@@ -220,9 +246,10 @@ impl Store {
                     && s.created.elapsed() < Duration::from_secs(15 * 60)
             })
             .ok_or("Aperçu expiré ou connexion remplacée. Ouvrez de nouveau le document.")?;
-        let request = json!({"kind":stage.kind.name(),"document":stage.document,"apply":true,"revision":stage.revision,"document_revision":stage.document_revision,"preserve_local_admin":source==Source::Local && client.account()["account"]["id"]=="local"});
+        let request = json!({"kind":stage.kind.name(),"document":stage.document,"apply":true,"revision":stage.revision,"document_revision":stage.document_revision,"preserve_local_admin":stage.kind==Kind::Backup && source==Source::Local && client.account()["account"]["id"]=="local"});
+        let route = stage.kind.route();
         self.clear();
-        let raw = client.request_admitted("POST", ROUTE, &[], Some(&request), &current)?;
+        let raw = client.request_admitted("POST", route, &[], Some(&request), &current)?;
         current()?;
         if raw["applied"] != true || !raw["reconnect_required"].is_boolean() {
             return Err(

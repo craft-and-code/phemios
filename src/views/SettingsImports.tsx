@@ -224,7 +224,7 @@ export function SettingsImports() {
       </Show>
       <div class="settings-actions">
         <ActionButton
-          icon="upload"
+          icon="download"
           disabled={!isNative() || !writable() || !!busy()}
           onClick={() => setOpened(!opened())}
         >

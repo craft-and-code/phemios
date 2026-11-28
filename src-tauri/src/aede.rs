@@ -335,7 +335,10 @@ async fn aede_request_inner(
     state: State<'_, Aede>,
 ) -> Result<Value, String> {
     bridge(version)?;
-    if path == "/api/admin/v1/library-tools/documents" {
+    if matches!(
+        path.as_str(),
+        "/api/admin/v1/library-tools/documents" | "/api/me/v1/backup"
+    ) {
         return Err("Utilisez le transfert natif de documents Aède.".into());
     }
     let fallback = self::source(source.as_deref())?;

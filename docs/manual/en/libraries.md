@@ -52,3 +52,11 @@ Aède does not traverse excluded folders or their subfolders. Changing these rul
 Configured local-folder and exclusion changes trigger one incremental scan after the batch, including removing the final catalogued root. Cancelling the picker or changing only display order does not scan. Accepted work stays tracked when leaving Settings. No source audio or annotations are deleted. This does not add a background filesystem watcher.
 
 Scanning does not download provider data. **Enrich** submits one Aède task: MusicBrainz identification first, then the selected data/artwork passes, reusing known identifiers and retained answers. Uncertain matches still require review.
+
+## Back up your account
+
+In **Preferences → Backup**, **My account backup** exports your favourites, notes, ratings, histories, playlists, collections, settings and physical items, including their photos. Each account manages its own file; other accounts, passwords and API keys are excluded. Import previews the snapshot and requests confirmation before replacing the connected account’s data. Other accounts and parental rules are preserved.
+
+Also keep **Export preferences** for that account’s interface settings, podcast subscriptions, listened episodes and saved articles. Personal export files are not encrypted: choose a private location. Back up original audio/video and shared library artwork separately.
+
+API keys are encrypted on the device using the system vault. After the native update, legacy credential files migrate on their first read. An unavailable vault refuses plaintext retention. Account passwords use salted Argon2id verifiers.

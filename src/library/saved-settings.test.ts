@@ -785,3 +785,29 @@ it("waits for the personalized account preferences before saving its shared disp
   expect(state.settings.accountName()).toBe("Operator");
   state.dispose();
 });
+
+it("reloads a restored preference snapshot without relogging or rewriting its old projection", async () => {
+  const owner = account("alice");
+  let duration = false;
+  vi.mocked(requestAede).mockImplementation(async (path) =>
+    path === "/api/v1/status"
+      ? { capabilities: ["account_preferences"] }
+      : { values: { "phemios.duration": duration } },
+  );
+  let dispose!: () => void;
+  const settings = createRoot((stop) => {
+    dispose = stop;
+    return createSavedSettings(
+      () => owner,
+      () => "local",
+    );
+  });
+  await settle();
+  expect(JSON.parse(interfacePreferences.getItem("phemios.duration")!)).toBe(false);
+  duration = true;
+  await settings.reload();
+  expect(JSON.parse(interfacePreferences.getItem("phemios.duration")!)).toBe(true);
+  expect(settings.ready()).toBe(true);
+  expect(vi.mocked(requestAede).mock.calls.filter((call) => call[2] === "PATCH")).toHaveLength(0);
+  dispose();
+});

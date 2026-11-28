@@ -47,6 +47,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "diagnostic_export",
             "support_host_v1",
             "library_tools_v1",
+            "account_backup_v1",
             "library_integrity_v1",
             "library_maintenance_v1",
             "eac_verification_v1",

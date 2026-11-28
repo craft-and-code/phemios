@@ -50,3 +50,11 @@ Dans **Bibliothèque locale → Dossiers exclus du scan**, la liste est en lectu
 Les changements de dossiers surveillés et d’exclusions lancent automatiquement un seul scan après le lot de modifications. Les pistes retirées du catalogue restent présents sur disque ; retirer une exclusion permet leur réintégration. Annuler le sélecteur ou réorganiser la liste ne lance pas de scan. Le suivi reste actif si vous quittez les Préférences.
 
 Le scan local ne déclenche pas de téléchargement automatique. **Enrichir** demande une seule tâche à Aède : identification MusicBrainz, puis passes sélectionnées (biographies, discographies, images, etc.). Les identifiants des tags et les réponses déjà conservées sont réutilisés ; les correspondances incertaines nécessitent toujours une validation.
+
+## Sauvegarder votre compte
+
+Dans **Préférences → Sauvegarde**, **Sauvegarde de mon compte** exporte vos favoris, notes, étoiles, historiques, listes de lecture, collections, réglages et objets physiques, avec leurs photos. Chaque compte gère son propre fichier ; les données des autres comptes, les mots de passe et les clés API sont exclus. L’import affiche un aperçu puis une confirmation avant de remplacer les données du compte connecté. Les autres comptes et les règles parentales sont conservés.
+
+Conservez aussi **Exporter les préférences** pour les réglages d’interface, abonnements podcasts, épisodes écoutés et articles enregistrés de ce compte. Les fichiers personnels exportés ne sont pas chiffrés : choisissez un emplacement privé. Les originaux audio/vidéo et les visuels de la bibliothèque se sauvegardent séparément.
+
+Les clés API sont chiffrées sur l’appareil à l’aide du coffre du système. Après la mise à jour native, les anciens fichiers de secrets sont migrés lors de leur première lecture. Un coffre indisponible empêche l’enregistrement en clair. Les mots de passe des comptes utilisent des empreintes salées Argon2id.

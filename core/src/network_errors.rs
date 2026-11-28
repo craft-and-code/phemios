@@ -129,16 +129,16 @@ pub(super) fn request_failure(
             _ => {}
         }
     }
-    if path.starts_with("/api/admin/v1/library-tools/") {
+    if path.starts_with("/api/admin/v1/library-tools/") || path == "/api/me/v1/backup" {
         match code {
             Some("integrity_unavailable") => return "Les références d’intégrité sont illisibles ou indisponibles. Actualisez le rapport et consultez le diagnostic ; aucune référence ne doit être remplacée.".into(),
             Some("library_maintenance_busy") => return "Une tâche Aède est en cours. Attendez sa fin ou arrêtez-la avant d’oublier des données.".into(),
             Some("integrity_filtered_account" | "maintenance_filtered_account") => return "Cette opération demande un administrateur sans filtrage de la bibliothèque.".into(),
             Some("credit_artist_mbid_invalid") => return "Identifiant MusicBrainz invalide : indiquez un UUID ou le lien MusicBrainz d’un artiste, ou laissez ce champ vide.".into(),
-            Some("library_tools_changed") => return "Les données ont changé. Actualisez puis vérifiez de nouveau l’aperçu avant de confirmer.".into(),
+            Some("library_tools_changed" | "account_backup_changed") => return "Les données ont changé. Actualisez puis vérifiez de nouveau l’aperçu avant de confirmer.".into(),
             Some("library_restore_busy") => return "Arrêtez la lecture et les tâches Aède en cours avant de restaurer la bibliothèque.".into(),
-            Some("library_tools_unavailable") => return "Aède ne peut pas lire ou enregistrer ces données. Consultez le diagnostic ; les données existantes doivent être préservées.".into(),
-            Some("library_tools_refused") => return "Opération refusée par Aède. Vérifiez le format du document, les identités et les champs renseignés.".into(),
+            Some("library_tools_unavailable" | "account_backup_unavailable") => return "Aède ne peut pas lire ou enregistrer ces données. Consultez le diagnostic ; les données existantes doivent être préservées.".into(),
+            Some("library_tools_refused" | "account_backup_refused") => return "Opération refusée par Aède. Vérifiez le format du document, les identités et les champs renseignés.".into(),
             _ => {},
         }
     }

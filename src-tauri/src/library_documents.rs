@@ -20,10 +20,10 @@ fn readable(path: &Path, kind: Kind) -> Result<String, String> {
         return Err("Document Aède invalide ou trop volumineux (64 Mio maximum).".into());
     }
     #[cfg(unix)]
-    if kind == Kind::Backup {
+    if matches!(kind, Kind::Backup | Kind::Account) {
         use std::os::unix::fs::PermissionsExt;
         if metadata.permissions().mode() & 0o077 != 0 {
-            return Err("Cette sauvegarde contient des accès de comptes. Limitez ses permissions au propriétaire avant de l’ouvrir.".into());
+            return Err("Cette sauvegarde contient des données personnelles. Limitez ses permissions au propriétaire avant de l’ouvrir.".into());
         }
     }
     #[cfg(not(unix))]
@@ -105,7 +105,10 @@ pub(crate) async fn library_document_export(
             crate::sessions::scoped_dispatch(&held, &generation, Some(&session), &client, || Ok(()))
         };
         current()?;
-        if client.account()["account"]["role"] != "admin" {
+        if kind == Kind::Backup {
+            return Err("La sauvegarde globale est réservée à l’opérateur technique. Utilisez la sauvegarde de votre compte.".into());
+        }
+        if kind != Kind::Account && client.account()["account"]["role"] != "admin" {
             return Err("Droits administrateur nécessaires.".into());
         }
         let extension = if kind == Kind::Backup {
@@ -158,7 +161,10 @@ pub(crate) async fn library_document_preview(
             crate::sessions::scoped_dispatch(&held, &generation, Some(&session), &client, || Ok(()))
         };
         current()?;
-        if client.account()["account"]["role"] != "admin" {
+        if kind == Kind::Backup {
+            return Err("La sauvegarde globale est réservée à l’opérateur technique. Utilisez la sauvegarde de votre compte.".into());
+        }
+        if kind != Kind::Account && client.account()["account"]["role"] != "admin" {
             return Err("Droits administrateur nécessaires.".into());
         }
         documents

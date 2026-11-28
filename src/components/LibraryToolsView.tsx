@@ -61,30 +61,6 @@ export function LibraryToolsView(props: {
   return (
     <div class="library-tools">
       <section class="library-tools-card">
-        <h3>{t("Sauvegarde complète d’Aède")}</h3>
-        <p class="muted">
-          {t(
-            "Catalogue, analyses, références d’intégrité, données personnelles, sources, comptes et contrôle parental. Les fichiers audio et les images sont à sauvegarder séparément.",
-          )}
-        </p>
-        <div class="library-tools-actions">
-          <ActionButton
-            icon="download"
-            disabled={props.busy}
-            onClick={() => props.onExport("backup")}
-          >
-            {t("Créer une sauvegarde complète")}
-          </ActionButton>
-          <ActionButton
-            icon="upload"
-            disabled={props.busy}
-            onClick={() => props.onPreview("backup")}
-          >
-            {t("Examiner une sauvegarde à restaurer")}
-          </ActionButton>
-        </div>
-      </section>
-      <section class="library-tools-card">
         <h3>{t("Exporter le catalogue")}</h3>
         <div class="library-tools-actions">
           <ChoiceSelect
@@ -95,7 +71,7 @@ export function LibraryToolsView(props: {
             onChange={props.onFormat}
           />
           <ActionButton
-            icon="download"
+            icon="upload"
             disabled={props.busy}
             onClick={() => props.onExport(props.format)}
           >
@@ -117,21 +93,21 @@ export function LibraryToolsView(props: {
         </p>
         <div class="library-tools-actions">
           <ActionButton
-            icon="download"
+            icon="upload"
             disabled={props.busy}
             onClick={() => props.onExport("sources")}
           >
             {t("Exporter les sources")}
           </ActionButton>
           <ActionButton
-            icon="download"
+            icon="upload"
             disabled={props.busy}
             onClick={() => props.onExport("source_template")}
           >
             {t("Créer un modèle de sources manuelles")}
           </ActionButton>
           <ActionButton
-            icon="upload"
+            icon="download"
             disabled={props.busy}
             onClick={() => props.onPreview("sources")}
           >
@@ -139,15 +115,11 @@ export function LibraryToolsView(props: {
           </ActionButton>
         </div>
         <div class="library-tools-actions">
-          <ActionButton
-            icon="download"
-            disabled={props.busy}
-            onClick={() => props.onExport("rules")}
-          >
+          <ActionButton icon="upload" disabled={props.busy} onClick={() => props.onExport("rules")}>
             {t("Exporter les règles")}
           </ActionButton>
           <ActionButton
-            icon="upload"
+            icon="download"
             disabled={props.busy}
             onClick={() => props.onPreview("rules")}
           >

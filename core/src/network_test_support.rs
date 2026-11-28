@@ -152,3 +152,10 @@ pub(crate) fn status_response(
     });
     (authority, worker)
 }
+
+/// An independent fictional login on the same authority.
+pub(crate) fn replacement_session(client: &super::Client) -> super::Client {
+    let mut next = client.clone();
+    next.token.push_str("-replacement");
+    next
+}
