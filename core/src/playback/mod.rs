@@ -14,6 +14,10 @@ mod device_volume;
 mod dop_protocol;
 mod dop_stream;
 mod dsp_settings;
+mod media;
+mod media_input;
+pub use media::{MediaSource, MediaStatus};
+pub use media_input::{MediaCapture, MediaInput, MediaPacket, MediaRoute};
 mod impulse;
 mod integer_stream;
 mod music_clock;
@@ -164,6 +168,8 @@ fn next_command(
 }
 /// One bounded actor owns the socket and device; no credential enters the UI or audio callback.
 pub struct Player {
+    media: Mutex<Option<media::MediaWorker>>,
+    media_revision: AtomicU64,
     worker: Mutex<Option<Worker>>,
     next_seek: AtomicU64,
     next_queue: AtomicU64,
@@ -174,6 +180,8 @@ impl Default for Player {
     fn default() -> Self {
         Self {
             worker: Mutex::new(None),
+            media: Mutex::new(None),
+            media_revision: AtomicU64::new(1),
             next_seek: AtomicU64::new(1),
             next_queue: AtomicU64::new(1),
             state: Arc::new(Mutex::new(State {
@@ -363,6 +371,7 @@ impl Player {
         resume: Option<ResumeStart>,
         fade_in: bool,
     ) -> Result<(), String> {
+        self.suspend_media()?;
         let local_cd = matches!(source, actor::Source::Disc(..));
         let cd_disc = match &source {
             actor::Source::Disc(disc, _) => Some(disc.token.clone()),
@@ -601,6 +610,9 @@ impl Player {
 
     /// Narrow transport controls; unsupported values are explicit errors.
     pub fn control(&self, action: &str, value: Value) -> Result<(), String> {
+        if action == "resume" {
+            self.suspend_media()?;
+        }
         if action == "sleep_fade" {
             if value.as_u64() != Some(10_000)
                 || self.original_active()?
@@ -935,6 +947,11 @@ fn valid_device(policy: Policy, value: &str) -> bool {
 }
 impl Drop for Player {
     fn drop(&mut self) {
+        if let Ok(slot) = self.media.get_mut()
+            && let Some(worker) = slot.take()
+        {
+            let _ = worker.retire();
+        }
         self.signals.paused.store(true, Ordering::Relaxed);
         if let Ok(slot) = self.worker.get_mut()
             && let Some(worker) = slot.take()

@@ -41,7 +41,17 @@ fn public_ip(ip: IpAddr) -> bool {
 }
 /// Only explicit public HTTP(S) feeds without URL credentials/fragments may enter the RSS client.
 pub fn feed_address(value: &str) -> Result<Uri, String> {
-    if value.len() > 2048 || value.chars().any(char::is_control) || value.contains('#') {
+    public_address(value, false)
+}
+/// Explicit playback accepts public media ports as well as ordinary HTTP(S).
+pub(crate) fn media_address(value: &str) -> Result<Uri, String> {
+    public_address(value, true)
+}
+fn public_address(value: &str, media: bool) -> Result<Uri, String> {
+    if value.len() > (if media { 16384 } else { 2048 })
+        || value.chars().any(char::is_control)
+        || value.contains('#')
+    {
         return Err("Adresse RSS invalide.".into());
     }
     let uri: Uri = value.trim().parse().map_err(|_| "Adresse RSS invalide.")?;
@@ -52,7 +62,8 @@ pub fn feed_address(value: &str) -> Result<Uri, String> {
         .trim_matches(['[', ']']);
     if !matches!(uri.scheme_str(), Some("http" | "https"))
         || authority.as_str().contains('@')
-        || !matches!(uri.port_u16(), None | Some(80 | 443))
+        || uri.port_u16() == Some(0)
+        || (!media && !matches!(uri.port_u16(), None | Some(80 | 443)))
         || host.eq_ignore_ascii_case("localhost")
         || host.ends_with(".local")
         || host.parse::<IpAddr>().is_ok_and(|ip| !public_ip(ip))
@@ -71,6 +82,23 @@ impl Resolver for PublicResolver {
         timeout: NextTimeout,
     ) -> Result<ResolvedSocketAddrs, ureq::Error> {
         feed_address(&uri.to_string()).map_err(|_| ureq::Error::HostNotFound)?;
+        let addresses = DefaultResolver::default().resolve(uri, config, timeout)?;
+        if addresses.iter().any(|address| !public_ip(address.ip())) {
+            return Err(ureq::Error::HostNotFound);
+        }
+        Ok(addresses)
+    }
+}
+#[derive(Debug)]
+pub(crate) struct PublicMediaResolver;
+impl Resolver for PublicMediaResolver {
+    fn resolve(
+        &self,
+        uri: &Uri,
+        config: &ureq::config::Config,
+        timeout: NextTimeout,
+    ) -> Result<ResolvedSocketAddrs, ureq::Error> {
+        media_address(&uri.to_string()).map_err(|_| ureq::Error::HostNotFound)?;
         let addresses = DefaultResolver::default().resolve(uri, config, timeout)?;
         if addresses.iter().any(|address| !public_ip(address.ip())) {
             return Err(ureq::Error::HostNotFound);

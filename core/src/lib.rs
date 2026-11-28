@@ -23,6 +23,7 @@ pub fn validate_bridge(version: u32) -> Result<(), &'static str> {
 #[path = "lib_tests.rs"]
 mod tests;
 
+pub mod media_proxy;
 pub mod playback;
 
 pub mod radio;
