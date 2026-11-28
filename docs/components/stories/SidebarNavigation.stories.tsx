@@ -59,3 +59,32 @@ export const RememberSections: Story = {
     canvasElement.dataset.sidebarChecked = "passed";
   },
 };
+
+export const FullHeight: Story = {
+  render: () => (
+    <aside class="sidebar" style={{ width: "230px", height: "360px" }}>
+      <SidebarNavigation
+        storage={{ getItem: () => null, setItem: () => {} }}
+        items={Array.from({ length: 20 }, (_, index) => ({
+          id: `collection:${index.toString(16).padStart(16, "0")}` as const,
+          kind: "collection" as const,
+          label: `Entrée ${index + 1}`,
+          symbol: "album",
+        }))}
+      />
+    </aside>
+  ),
+  play: async ({ canvasElement }) => {
+    const sidebar = canvasElement.querySelector<HTMLElement>(".sidebar")!;
+    const nav = within(canvasElement).getByRole("navigation", { name: "Navigation principale" });
+    const frame = sidebar.getBoundingClientRect(),
+      bounds = nav.getBoundingClientRect();
+    expect(Math.abs(bounds.top - frame.top)).toBeLessThan(1);
+    expect(Math.abs(bounds.bottom - frame.bottom)).toBeLessThan(1);
+    expect(nav.scrollHeight).toBeGreaterThan(nav.clientHeight);
+    nav.scrollTop = nav.scrollHeight;
+    const last = within(nav).getByRole("link", { name: "Entrée 20" }).getBoundingClientRect();
+    expect(Math.abs(last.bottom - bounds.bottom)).toBeLessThan(1);
+    canvasElement.dataset.sidebarFullHeightChecked = "passed";
+  },
+};
