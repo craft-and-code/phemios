@@ -1,4 +1,7 @@
-import { StickyHeader } from "./StickyHeader";
+import { Show } from "solid-js";
+import { Icon } from "./Icon";
+import { RefreshButton } from "./RefreshButton";
+import { OpticalHeader } from "./OpticalHeader";
 import { ActionButton } from "./ActionButton";
 import { t } from "../i18n";
 import "./DvdContent.css";
@@ -6,44 +9,65 @@ import "./DvdContent.css";
 export function DvdHeader(props: {
   native: boolean;
   busy: boolean;
+  selected?: boolean;
+  reading?: boolean;
+  playing?: boolean;
+  ejecting?: boolean;
+  refreshing?: boolean;
+  onEject: () => unknown;
+  onRefresh: () => unknown;
+  onCancelRefresh: () => unknown;
   opening?: "disc" | "iso" | "folder" | undefined;
   onOpen: (kind: "disc" | "iso" | "folder") => unknown;
   onCd: () => unknown;
 }) {
   return (
-    <StickyHeader>
-      <div class="page-heading cd-header-heading">
-        <h1 class="dvd-heading">{t("Lecteur DVD")}</h1>
-        <div class="dvd-source-actions">
-          <ActionButton
-            icon="disc"
-            busy={props.opening === "disc"}
-            disabled={!props.native || props.busy}
-            onClick={() => void props.onOpen("disc")}
-          >
-            {t("Lire un DVD")}
-          </ActionButton>
-          <ActionButton
-            icon="document"
-            busy={props.opening === "iso"}
-            disabled={!props.native || props.busy}
-            onClick={() => void props.onOpen("iso")}
-          >
-            {t("Ouvrir une ISO")}
-          </ActionButton>
-          <ActionButton
-            icon="folder"
-            busy={props.opening === "folder"}
-            disabled={!props.native || props.busy}
-            onClick={() => void props.onOpen("folder")}
-          >
-            {t("Ouvrir VIDEO_TS")}
-          </ActionButton>
-          <ActionButton icon="cd" disabled={props.busy} onClick={() => void props.onCd()}>
-            {t("CD audio")}
-          </ActionButton>
-        </div>
+    <OpticalHeader dvd disabled={props.busy} onChange={() => props.onCd()}>
+      <ActionButton
+        icon="disc"
+        busy={props.opening === "disc"}
+        disabled={!props.native || props.busy}
+        onClick={() => void props.onOpen("disc")}
+      >
+        {t("Lire un DVD")}
+      </ActionButton>
+      <ActionButton
+        icon="document"
+        busy={props.opening === "iso"}
+        disabled={!props.native || props.busy}
+        onClick={() => void props.onOpen("iso")}
+      >
+        {t("Ouvrir une ISO")}
+      </ActionButton>
+      <ActionButton
+        icon="folder"
+        busy={props.opening === "folder"}
+        disabled={!props.native || props.busy}
+        onClick={() => void props.onOpen("folder")}
+      >
+        {t("Ouvrir VIDEO_TS")}
+      </ActionButton>
+      <div class="cd-header-maintenance">
+        <button
+          type="button"
+          class="icon-button"
+          title={t("Éjecter le DVD")}
+          aria-label={t("Éjecter le DVD")}
+          aria-busy={props.ejecting}
+          disabled={!props.native || !props.selected || props.busy || props.playing}
+          onClick={() => void props.onEject()}
+        >
+          <Show when={!props.ejecting} fallback={<span class="spinner" />}>
+            <Icon name="eject" />
+          </Show>
+        </button>
+        <RefreshButton
+          busy={!!props.refreshing}
+          disabled={!props.native || !!props.reading || (props.busy && !props.refreshing)}
+          onCancel={props.onCancelRefresh}
+          onRefresh={props.onRefresh}
+        />
       </div>
-    </StickyHeader>
+    </OpticalHeader>
   );
 }

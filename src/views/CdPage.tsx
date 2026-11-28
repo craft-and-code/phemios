@@ -154,8 +154,16 @@ export function CdPage() {
           native={isNative()}
           busy={dvd.busy()}
           opening={dvd.opening()}
+          selected={!!dvd.selection()}
+          reading={dvd.reading()}
+          playing={dvd.playing() || dvd.selection()?.media.status === "connecting"}
+          ejecting={dvd.ejecting()}
+          refreshing={dvd.refreshing()}
+          onEject={dvd.eject}
+          onRefresh={dvd.refresh}
+          onCancelRefresh={dvd.cancelRefresh}
           onOpen={dvd.open}
-          onCd={() => void dvd.stop().then(() => setDvdMode(false))}
+          onCd={() => dvd.stop().then(() => setDvdMode(false))}
         />
         <DvdContent
           media={dvd.selection()?.media}

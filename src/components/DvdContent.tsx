@@ -4,6 +4,7 @@ import { ActionButton } from "./ActionButton";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { Feedback } from "./Feedback";
 import { Icon } from "./Icon";
+import { EmptyState } from "./EmptyState";
 import { t } from "../i18n";
 import "./DvdContent.css";
 /** DVD presentation shared by the native view and component explorer. */
@@ -25,20 +26,16 @@ export function DvdContent(props: {
     if (!props.busy) void props.onCommand(value);
   };
   return (
-    <section class="dvd-content">
+    <>
       <Feedback error persistent message={props.error} />
       <Show
         when={props.media}
         fallback={
-          <p class="muted">
-            {t(
-              "Insérez un DVD vidéo, ouvrez une image ISO ou sélectionnez un dossier VIDEO_TS. Les menus s’affichent dans une fenêtre vidéo de Phémios.",
-            )}
-          </p>
+          <EmptyState icon="cd">{t("Branchez un lecteur et insérez un DVD vidéo.")}</EmptyState>
         }
       >
         {(media) => (
-          <>
+          <section class="dvd-content">
             <h2>{media().name}</h2>
             <p class="muted">
               <Show
@@ -70,7 +67,7 @@ export function DvdContent(props: {
               </ActionButton>
               <ActionButton
                 icon="list"
-                disabled={props.busy}
+                disabled={props.busy || media().status === "idle"}
                 onClick={() => command({ kind: "menu" })}
               >
                 {t("Menu du DVD")}
@@ -138,7 +135,7 @@ export function DvdContent(props: {
                     class="icon-button"
                     aria-label={item.label}
                     title={item.label}
-                    disabled={props.busy}
+                    disabled={props.busy || media().status === "idle"}
                     onClick={() => command({ kind: "navigate", direction: item.direction })}
                   >
                     <Icon name={item.icon} />
@@ -151,9 +148,9 @@ export function DvdContent(props: {
                 "Utilisez les boutons de navigation ou cliquez directement dans les menus de la fenêtre vidéo.",
               )}
             </p>
-          </>
+          </section>
         )}
       </Show>
-    </section>
+    </>
   );
 }

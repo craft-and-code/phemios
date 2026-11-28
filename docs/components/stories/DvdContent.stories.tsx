@@ -6,10 +6,21 @@ const meta = {
   title: "Sources/DvdContent",
   component: DvdContent,
   render: (args) => (
-    <>
-      <DvdHeader native busy={args.busy} onOpen={() => {}} onCd={() => {}} />
+    <section class="page result-page cd-page" style={{ "min-height": "640px" }}>
+      <DvdHeader
+        native
+        onEject={() => {}}
+        onRefresh={() => {}}
+        onCancelRefresh={() => {}}
+        busy={args.busy}
+        selected={!!args.media}
+        reading={["playing", "paused", "connecting"].includes(args.media?.status ?? "")}
+        playing={["playing", "connecting"].includes(args.media?.status ?? "")}
+        onOpen={() => {}}
+        onCd={() => {}}
+      />
       <DvdContent {...args} />
-    </>
+    </section>
   ),
   args: {
     media: {
@@ -48,11 +59,10 @@ export const InteractiveMenu: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     expect(c.getByRole("heading", { name: "Example concert" })).toBeVisible();
-    const heading = c.getByRole("heading", { name: "Lecteur DVD" });
-    const headingStyle = getComputedStyle(heading);
-    const toolbarStyle = getComputedStyle(heading.parentElement!);
-    expect(headingStyle.letterSpacing).toBe(toolbarStyle.letterSpacing);
-    expect(headingStyle.fontSize).toBe(toolbarStyle.fontSize);
+    expect(c.getByRole("switch", { name: "Lecteur DVD" })).toHaveAttribute("aria-checked", "true");
+    expect(c.queryByText("Lecteur DVD", { exact: true })).toBeNull();
+    expect(c.getByRole("button", { name: "Éjecter le DVD" })).toBeDisabled();
+    expect(c.getByRole("button", { name: "Actualiser" })).toBeDisabled();
     const next = c.getByRole("button", { name: "Droite" });
     await userEvent.click(next);
     expect(next.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);

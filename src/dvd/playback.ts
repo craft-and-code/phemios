@@ -132,10 +132,56 @@ export function createDvdPlayback(options: {
       if (openingTicket === request) setOpening(undefined);
     });
   };
+  const reading = () =>
+    ["playing", "paused", "connecting"].includes(selection()?.media.status ?? "");
+  const refreshing = () => busy() && maintenance() === "refresh";
+  const [maintenance, setMaintenance] = createSignal<"refresh" | "eject">();
+  async function maintain(kind: "refresh" | "eject") {
+    if (
+      busy() ||
+      (kind === "refresh"
+        ? reading()
+        : ["playing", "connecting"].includes(selection()?.media.status ?? ""))
+    )
+      return;
+    const previous = selection();
+    if (kind === "eject" && !previous) return;
+    const request = operation + 1;
+    setMaintenance(kind);
+    try {
+      await run(async () => {
+        const ticket = capture(),
+          attempt = ++starts;
+        const raw = await call(
+          ticket.source,
+          ticket.owner,
+          kind === "eject"
+            ? { kind, token: previous!.token }
+            : { kind, ...(previous ? { token: previous.token } : {}) },
+        );
+        if (!ticket.current() || starts !== attempt) {
+          const retired = kind === "refresh" ? dvdSelection(raw) : undefined;
+          if (retired)
+            await call(ticket.source, ticket.owner, { kind: "stop", token: retired.token });
+          if (ticket.current() && selection()?.token === previous?.token) {
+            setSelection(undefined);
+            setForeground(false);
+            held = undefined;
+          }
+          return;
+        }
+        held = ticket;
+        setSelection(kind === "refresh" ? dvdSelection(raw) : undefined);
+        setForeground(false);
+      });
+    } finally {
+      if (operation === request) setMaintenance(undefined);
+    }
+  }
   async function control(command: DvdCommand) {
     const previous = selection(),
       ticket = held;
-    if (!previous || !ticket?.current()) return;
+    if (!previous || !ticket?.current() || previous.media.status === "idle") return;
     const attempt = starts;
     const resume = command.kind === "seek" && previous.media.status === "playing";
     if (resume) await control({ kind: "pause" });
@@ -248,6 +294,16 @@ export function createDvdPlayback(options: {
   return {
     selection,
     opening,
+    reading,
+    refreshing,
+    ejecting: () => busy() && maintenance() === "eject",
+    refresh: () => maintain("refresh"),
+    cancelRefresh: () => {
+      if (!refreshing()) return;
+      starts++;
+      setMaintenance(undefined);
+    },
+    eject: () => maintain("eject"),
     busy,
     error,
     open,

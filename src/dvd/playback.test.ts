@@ -163,3 +163,140 @@ it("a failed native Stop remains visible after the local selection is retired", 
     f.dispose();
   }
 });
+
+it("refresh discovers an idle DVD without taking audio, and Play admits that same token", async () => {
+  const calls: DvdAction[] = [];
+  const f = fixture(async (action) => {
+    calls.push(action);
+    if (action.kind === "refresh") return { token, media: { ...media, status: "idle" } };
+    if (action.kind === "start") return { token, media };
+    return null;
+  });
+  try {
+    await f.dvd.refresh();
+    expect(f.dvd.selection()?.media.status).toBe("idle");
+    expect(f.dvd.active()).toBe(false);
+    expect(f.prepare).not.toHaveBeenCalled();
+    await f.dvd.resume();
+    expect(f.dvd.playing()).toBe(true);
+    expect(calls).toContainEqual(expect.objectContaining({ kind: "start", token }));
+  } finally {
+    f.dispose();
+  }
+});
+it("DVD refresh and ejection cannot interrupt playing media; a paused DVD can eject", async () => {
+  const calls: DvdAction[] = [];
+  const f = fixture(async (action) => {
+    calls.push(action);
+    if (action.kind === "select") return { token };
+    if (action.kind === "start") return { token, media };
+    if (action.kind === "control") return { token, media: { ...media, status: "paused" } };
+    return null;
+  });
+  try {
+    await f.dvd.open("disc");
+    await f.dvd.refresh();
+    await f.dvd.eject();
+    expect(calls.some((a) => a.kind === "refresh" || a.kind === "eject")).toBe(false);
+    await f.dvd.pause();
+    await f.dvd.eject();
+    expect(calls).toContainEqual({ kind: "eject", token });
+    expect(f.dvd.selection()).toBeUndefined();
+  } finally {
+    f.dispose();
+  }
+});
+it("a late DVD discovery is retired after logout", async () => {
+  let finish!: (value: unknown) => void;
+  const calls: DvdAction[] = [];
+  const f = fixture(async (action) => {
+    calls.push(action);
+    return action.kind === "refresh"
+      ? new Promise((done) => {
+          finish = done;
+        })
+      : null;
+  });
+  try {
+    const refreshing = f.dvd.refresh();
+    f.setOwner({ nativeSession: "2", account: { id: "other" } } as AccountSession);
+    finish({ token, media: { ...media, status: "idle" } });
+    await refreshing;
+    expect(f.dvd.selection()).toBeUndefined();
+    expect(calls).toContainEqual({ kind: "stop", token });
+  } finally {
+    f.dispose();
+  }
+});
+it("an ejection failure preserves the selected DVD and exposes the error", async () => {
+  const f = fixture(async (action) => {
+    if (action.kind === "refresh") return { token, media: { ...media, status: "idle" } };
+    if (action.kind === "eject") throw Error("Éjection impossible");
+    return null;
+  });
+  try {
+    await f.dvd.refresh();
+    await f.dvd.eject();
+    expect(f.dvd.selection()?.token).toBe(token);
+    expect(f.dvd.error()).toBe("Éjection impossible");
+  } finally {
+    f.dispose();
+  }
+});
+
+it("cancelled DVD discovery retains its transport slot and retires the late native grant", async () => {
+  let finish!: (value: unknown) => void;
+  const calls: DvdAction[] = [];
+  const f = fixture(async (action) => {
+    calls.push(action);
+    return action.kind === "refresh"
+      ? new Promise((done) => {
+          finish = done;
+        })
+      : null;
+  });
+  try {
+    const work = f.dvd.refresh();
+    expect(f.dvd.refreshing()).toBe(true);
+    f.dvd.cancelRefresh();
+    expect(f.dvd.refreshing()).toBe(false);
+    expect(f.dvd.busy()).toBe(true);
+    await f.dvd.refresh();
+    expect(calls.filter((action) => action.kind === "refresh")).toHaveLength(1);
+    finish({ token, media: { ...media, status: "idle" } });
+    await work;
+    expect(f.dvd.busy()).toBe(false);
+    expect(f.dvd.selection()).toBeUndefined();
+    expect(calls).toContainEqual({ kind: "stop", token });
+  } finally {
+    f.dispose();
+  }
+});
+
+it("cancelling a refresh retires the old selected token after native discovery replaces it", async () => {
+  let finish!: (value: unknown) => void;
+  let reads = 0;
+  const successor = "00000000000000000000000000000002";
+  const calls: DvdAction[] = [];
+  const f = fixture(async (action) => {
+    calls.push(action);
+    if (action.kind !== "refresh") return null;
+    if (++reads === 1) return { token, media: { ...media, status: "idle" } };
+    return new Promise((done) => {
+      finish = done;
+    });
+  });
+  try {
+    await f.dvd.refresh();
+    const work = f.dvd.refresh();
+    f.dvd.cancelRefresh();
+    finish({ token: successor, media: { ...media, status: "idle" } });
+    await work;
+    expect(f.dvd.selection()).toBeUndefined();
+    expect(calls).toContainEqual({ kind: "stop", token: successor });
+    await f.dvd.resume();
+    expect(calls.some((action) => action.kind === "start")).toBe(false);
+  } finally {
+    f.dispose();
+  }
+});

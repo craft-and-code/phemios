@@ -46,10 +46,106 @@ fn stale_account_selection_cannot_replace_a_newer_native_grant() {
         .open(&path)
         .unwrap();
     let source = || Source::open(&path, SourceKind::Iso).unwrap();
-    publish_selection(&dvd, &stamps, "new".into(), "owner".into(), source()).unwrap();
+    publish_selection(&dvd, &stamps, "new".into(), "owner".into(), source(), None).unwrap();
     generation.store(2, Ordering::SeqCst);
-    assert!(publish_selection(&dvd, &stamps, "old".into(), "owner".into(), source()).is_err());
+    assert!(
+        publish_selection(&dvd, &stamps, "old".into(), "owner".into(), source(), None).is_err()
+    );
     assert_eq!(dvd.0.lock().unwrap().pending.as_ref().unwrap().0, "new");
     drop(_file);
     std::fs::remove_file(path).unwrap();
+}
+
+fn selected_iso() -> (Dvd, PathBuf) {
+    let path = std::env::temp_dir().join(format!(
+        "phemios-dvd-eject-{}.iso",
+        selection_token().unwrap()
+    ));
+    std::fs::write(&path, b"original-source").unwrap();
+    let dvd = Dvd::default();
+    dvd.0.lock().unwrap().pending = Some((
+        "selected".into(),
+        "owner".into(),
+        Source::open(&path, SourceKind::Iso).unwrap(),
+        None,
+    ));
+    (dvd, path)
+}
+#[test]
+fn discovered_selection_is_idle_and_exposes_no_source_path() {
+    let (dvd, path) = selected_iso();
+    let library = dvd.0.lock().unwrap();
+    let source = &library.pending.as_ref().unwrap().2;
+    let value = idle_selection("selected", source);
+    assert_eq!(value["media"]["status"], "idle");
+    assert_eq!(value["media"]["subtitle"], -1);
+    assert_eq!(value["media"]["audios"], json!([]));
+    assert!(
+        !value
+            .to_string()
+            .contains(path.parent().unwrap().to_str().unwrap())
+    );
+    assert!(!dvd.reading());
+    std::fs::remove_file(path).unwrap();
+}
+#[test]
+fn eject_requires_the_exact_grant_and_owner_and_preserves_refused_selection() {
+    let (dvd, path) = selected_iso();
+    let player = Player::default();
+    for (token, owner) in [("retired", "owner"), ("selected", "other")] {
+        assert!(
+            dvd.eject(token, owner, &player, |_| panic!(
+                "retired grant reached OS"
+            ))
+            .is_err()
+        );
+    }
+    assert!(
+        dvd.eject("selected", "owner", &player, |_| Err("OS refused".into()))
+            .is_err()
+    );
+    assert!(dvd.0.lock().unwrap().pending.is_some());
+    dvd.eject("selected", "owner", &player, |volume| {
+        assert!(volume.is_none());
+        Ok(())
+    })
+    .unwrap();
+    assert!(dvd.0.lock().unwrap().pending.is_none());
+    assert_eq!(std::fs::read(&path).unwrap(), b"original-source");
+    std::fs::remove_file(path).unwrap();
+}
+#[test]
+fn dvd_discovery_does_not_probe_a_playing_or_paused_cd() {
+    for status in ["playing", "paused", "connecting"] {
+        assert!(cd_reading(&json!({"source":"cd","status":status})));
+    }
+    assert!(!cd_reading(&json!({"source":"cd","status":"ended"})));
+    assert!(!cd_reading(
+        &json!({"source":"catalogue","status":"playing"})
+    ));
+}
+
+#[test]
+fn a_manually_selected_physical_disc_never_falls_back_to_file_closing() {
+    let root = std::env::temp_dir().join(format!(
+        "phemios-dvd-physical-{}",
+        selection_token().unwrap()
+    ));
+    std::fs::create_dir(&root).unwrap();
+    std::fs::write(root.join("VIDEO_TS.IFO"), b"test-structure").unwrap();
+    let dvd = Dvd::default();
+    dvd.0.lock().unwrap().pending = Some((
+        "disc".into(),
+        "owner".into(),
+        Source::open(&root, SourceKind::Disc).unwrap(),
+        None,
+    ));
+    assert!(
+        dvd.eject("disc", "owner", &Player::default(), |_| panic!(
+            "unknown drive was treated as a file"
+        ))
+        .is_err()
+    );
+    assert!(dvd.0.lock().unwrap().pending.is_some());
+    std::fs::remove_dir_all(root).unwrap();
 }

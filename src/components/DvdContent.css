@@ -8,8 +8,7 @@
   margin: 0;
 }
 .dvd-actions,
-.dvd-navigation,
-.dvd-source-actions {
+.dvd-navigation {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -33,10 +32,4 @@
 .dvd-footer-timeline input {
   flex: 1;
   min-width: 0;
-}
-
-.dvd-heading {
-  font: inherit;
-  letter-spacing: inherit;
-  margin: 0;
 }

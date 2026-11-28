@@ -128,3 +128,16 @@
 .cd-tracks > li:last-child {
   border-bottom: none;
 }
+
+.cd-header-heading > .edition-switch {
+  width: 100px;
+  margin-inline-start: 0;
+  flex-shrink: 0;
+}
+
+.cd-header-maintenance {
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+  flex-shrink: 0;
+}

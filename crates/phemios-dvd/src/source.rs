@@ -10,8 +10,10 @@ pub enum SourceKind {
     Folder,
 }
 /// Canonical local source; opening does not import or modify the DVD.
+#[derive(Clone)]
 pub struct Source {
     path: PathBuf,
+    kind: SourceKind,
     /// A filename/volume label, without its enclosing filesystem path.
     pub name: String,
 }
@@ -59,9 +61,13 @@ impl Source {
             .file_name()
             .map(|s| s.to_string_lossy().chars().take(256).collect())
             .unwrap_or_else(|| "DVD vidéo".into());
-        let source = Self { path, name };
+        let source = Self { path, name, kind };
         source.location()?; // Refuse unsupported network URI forms before any audio handoff.
         Ok(source)
+    }
+    /// Retain the admission kind so a physical disc cannot be treated as a closable file.
+    pub fn kind(&self) -> SourceKind {
+        self.kind
     }
     /// Native-only selected path, for the private decoder process (never renderer IPC).
     pub fn path(&self) -> &Path {

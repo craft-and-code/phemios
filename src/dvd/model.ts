@@ -39,7 +39,8 @@ export type DvdAction =
   | { kind: "configure"; token: string; policy: string; profile: string }
   | { kind: "volume"; token: string; value: number }
   | { kind: "control"; token: string; command: DvdCommand }
-  | { kind: "status" | "stop"; token: string };
+  | { kind: "status" | "stop" | "eject"; token: string }
+  | { kind: "refresh"; token?: string };
 export interface DvdSelection {
   token: string;
   media: DvdMedia;
