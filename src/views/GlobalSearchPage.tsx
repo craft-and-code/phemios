@@ -7,7 +7,6 @@ import { SelectionCollection } from "../components/SelectionCollection";
 import { collectionSearchInput } from "../library/search-input";
 import { SearchPlaylistRow } from "../components/SearchPlaylistRow";
 import { EmptyState } from "../components/EmptyState";
-import { webEnabled } from "../web/runtime";
 import { RadioStationGallery } from "../components/RadioStationGallery";
 import { loadRadioLogo } from "../radio/logo-provider";
 import { readLibrarySelection } from "../library/selection-read";
@@ -65,8 +64,7 @@ export function GlobalSearchPage(props: {
   onNavigate: (hash: string) => void;
 }) {
   const [runtime] = createResource(getRuntimeInfo);
-  const supported = () =>
-    webEnabled() || runtime()?.capabilities?.includes("global_search_v1") === true;
+  const supported = () => runtime()?.capabilities?.includes("global_search_v1") === true;
   const library = useLibrary(),
     session = useViewSession();
   const [readKind, setKind] = session.control("searchKind"),

@@ -2,13 +2,8 @@ import { Buffer } from "node:buffer";
 
 // A fixed destination, bounded anonymous submissions, no ticket storage or logging.
 const ceiling = 256 * 1024;
-const json = (status, body, origin) =>
-  Response.json(body, {
-    status,
-    headers: origin
-      ? { "Access-Control-Allow-Origin": origin, Vary: "Origin", "Cache-Control": "no-store" }
-      : { "Cache-Control": "no-store" },
-  });
+const json = (status, body) =>
+  Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 async function readTicket(request) {
   let size = 0;
@@ -31,22 +26,11 @@ async function readTicket(request) {
 export default {
   async fetch(request, env) {
     if (new URL(request.url).pathname !== "/ticket") return json(404, { error: "not_found" });
-    const requestOrigin = request.headers.get("Origin");
-    const origin = requestOrigin && requestOrigin === env.SUPPORT_WEB_ORIGIN ? requestOrigin : "";
-    if (requestOrigin && !origin) return json(403, { error: "origin" });
-    if (request.method === "OPTIONS" && origin)
-      return new Response(null, {
-        status: 204,
-        headers: {
-          "Access-Control-Allow-Origin": origin,
-          "Access-Control-Allow-Methods": "POST",
-          "Access-Control-Allow-Headers": "Content-Type",
-          Vary: "Origin",
-        },
-      });
-    if (request.method !== "POST") return json(405, { error: "method" }, origin);
+    // Submissions come from the native HTTP adapter, never a browser application.
+    if (request.headers.has("Origin")) return json(403, { error: "origin" });
+    if (request.method !== "POST") return json(405, { error: "method" });
     if (!/^application\/json(?:;|$)/i.test(request.headers.get("Content-Type") ?? ""))
-      return json(415, { error: "type" }, origin);
+      return json(415, { error: "type" });
     if (
       !env.SUPPORT_TO ||
       !env.SUPPORT_FROM ||
@@ -54,10 +38,10 @@ export default {
       !env.SUPPORT_LIMIT ||
       !env.SUPPORT_BUDGET
     )
-      return json(503, { error: "unavailable" }, origin);
+      return json(503, { error: "unavailable" });
     const ip = request.headers.get("CF-Connecting-IP");
     if (!ip || !(await env.SUPPORT_LIMIT.limit({ key: ip })).success)
-      return json(429, { error: "rate_limit" }, origin);
+      return json(429, { error: "rate_limit" });
     let ticket;
     try {
       ticket = await readTicket(request);
@@ -84,12 +68,12 @@ export default {
         (ticket.diagnostic !== undefined &&
           (ticket.diagnostic?.schema !== 1 || Array.isArray(ticket.diagnostic)))
       )
-        return json(400, { error: "ticket" }, origin);
+        return json(400, { error: "ticket" });
     } catch (error) {
-      return json(error.message === "size" ? 413 : 400, { error: "body" }, origin);
+      return json(error.message === "size" ? 413 : 400, { error: "body" });
     }
     if (!(await env.SUPPORT_BUDGET.limit({ key: "tickets" })).success)
-      return json(429, { error: "rate_limit" }, origin);
+      return json(429, { error: "rate_limit" });
     const attachment =
       ticket.diagnostic === undefined
         ? undefined
@@ -118,10 +102,10 @@ export default {
           ...(ticket.replyTo ? { reply_to: ticket.replyTo } : {}),
         }),
       });
-      if (!delivery.ok) return json(502, { error: "delivery" }, origin);
-      return json(200, { id: ticket.id }, origin);
+      if (!delivery.ok) return json(502, { error: "delivery" });
+      return json(200, { id: ticket.id });
     } catch {
-      return json(502, { error: "delivery" }, origin);
+      return json(502, { error: "delivery" });
     }
   },
 };

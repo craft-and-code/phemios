@@ -15,11 +15,10 @@ const env = {
   SUPPORT_TO: "private@example.invalid",
   SUPPORT_FROM: "support@example.invalid",
   RESEND_API_KEY: "fixture",
-  SUPPORT_WEB_ORIGIN: "https://app.example.invalid",
   SUPPORT_LIMIT: { limit: async () => ({ success: true }) },
   SUPPORT_BUDGET: { limit: async () => ({ success: true }) },
 };
-function send(body, origin = env.SUPPORT_WEB_ORIGIN, options = {}) {
+function send(body, origin = "", options = {}) {
   return worker.fetch(
     new Request("https://relay.example.invalid/ticket", {
       method: "POST",
@@ -52,7 +51,7 @@ test("only a fixed mailbox receives the explicit ticket, with the exact diagnost
   assert.equal(mocked.mock.callCount(), 0);
   const receipt = await send({ ...ticket, to: "intruder@example.invalid" });
   assert.deepEqual(await receipt.json(), { id: ticket.id });
-  assert.equal(receipt.headers.get("Access-Control-Allow-Origin"), env.SUPPORT_WEB_ORIGIN);
+  assert.equal(receipt.headers.get("Access-Control-Allow-Origin"), null);
   const [url, options] = sent;
   assert.equal(url, "https://api.resend.com/emails");
   assert.equal(options.headers["Idempotency-Key"], `phemios-support/${ticket.id}`);
@@ -120,14 +119,14 @@ test("the older Node runtime can encode a UTF-8 diagnostic and handles preflight
   const url = `http://127.0.0.1:${relay.address().port}/ticket`;
   const preflight = await request(url, {
     method: "OPTIONS",
-    headers: { Origin: env.SUPPORT_WEB_ORIGIN, "Access-Control-Request-Method": "POST" },
+    headers: { Origin: "https://app.example.invalid", "Access-Control-Request-Method": "POST" },
   });
-  assert.equal(preflight.status, 204);
-  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), env.SUPPORT_WEB_ORIGIN);
+  assert.equal(preflight.status, 403);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), null);
   const post = async (body) => {
     const response = await request(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Origin: env.SUPPORT_WEB_ORIGIN },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
     return { status: response.status, payload: await response.json() };

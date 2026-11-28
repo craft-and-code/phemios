@@ -20,15 +20,6 @@ vendor/gtk3-macros/
 vendor/keepawake/
 vendor/cd-da-reader/
 
-# Generated Web output and mirrored desktop static assets.
-dist-web/
-web-public/web-audio/wasm/
-web-public/demo/
-web-public/geography/
-web-public/icons/
-web-public/licenses/
-web-public/favicon.svg
-
 # Generated libVLC runtime and native DVD helper.
 src-tauri/dvd/
 tools/dvd-reader/gen/

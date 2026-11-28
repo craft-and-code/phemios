@@ -8,7 +8,6 @@ import type {
 } from "../components/TidalAlbums";
 import type { RecognitionReply } from "../library/track-recognition";
 import type { RadioTrack } from "../radio/now-playing";
-import { webEnabled } from "../web/runtime";
 import { aedeAvailability } from "../library/aede-availability";
 import { aedeDiagnostics } from "../library/aede-diagnostics";
 import { concertConfig } from "../concerts/config";
@@ -43,7 +42,6 @@ export async function getRuntimeInfo(): Promise<RuntimeInfo> {
       name: "Phémios",
       version: appVersion,
       native: false,
-      ...(webEnabled() ? { capabilities: ["web_session_read", "artist_pdf_download_v1"] } : {}),
     };
   }
   const info = await invoke<RuntimeInfo>("runtime_info");
@@ -105,11 +103,10 @@ export async function openAlbumVideo(
     }
   }
 }
-/** Browser-adapted public services and explicit file exchange; never implies native device access. */
-export const hasWebServices = () => isNative() || webEnabled();
+/** Public provider services require the native bridge; component previews stay offline. */
+export const hasWebServices = isNative;
 async function nativeCall<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
   if (!isTauri()) {
-    if (webEnabled()) return (await import("../web/bridge")).webCall<T>(command, args);
     throw new Error(t("La connexion Aède nécessite l’application desktop."));
   }
   const started = performance.now();
@@ -330,10 +327,7 @@ export async function restoreAedeSession(
   const runtime = await getRuntimeInfo();
   if (
     operation !== sessionOperations[source] ||
-    !(
-      runtime.capabilities?.includes("native_session_read") ||
-      runtime.capabilities?.includes("web_session_read")
-    )
+    !runtime.capabilities?.includes("native_session_read")
   )
     return;
   const value = await nativeCall<import("../library/server").AccountSession | null>(

@@ -21,7 +21,6 @@ import { AlphabetRail } from "../components/AlphabetRail";
 import { albumInitial, alphabetVisible, albumAlphabetTitle } from "../library/alphabet";
 import { createToolPreferences } from "../library/tool-preferences";
 import { catalogAlbumsForView } from "../library/filtering";
-import { webEnabled } from "../web/runtime";
 import { composerAlbumOrder, composerAlbumNames, composerAlbumCredits } from "../library/composers";
 import {
   continuousAlbumCatalogue,
@@ -228,7 +227,7 @@ export function LibraryPage(props: LibraryPageProps) {
   const localListening = listeningCheckpoint("local"),
     serverListening = listeningCheckpoint("server");
   const listening = createAlbumListening({
-    enabled: () => !webEnabled() && !library.demo && albumListeningCatalog(props.section),
+    enabled: () => !library.demo && albumListeningCatalog(props.section),
     session: (source) => (source === "local" ? library.localSession() : library.serverSession()),
     checkpoint: () => {
       const catalog = (["local", "server"] as const)

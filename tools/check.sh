@@ -5,21 +5,12 @@ if [[ $# -eq 1 && "$1" == "--sources-only" ]]; then
     exec bash tools/check-sources.sh
 fi
 no_native_build=0
-web=0
 for option in "$@"; do
     case "$option" in
         --no-native-build) no_native_build=1 ;;
-        --web) web=1 ;;
-        *) echo "Usage: tools/check.sh [--sources-only | --no-native-build [--web] | --web]" >&2; exit 2 ;;
+        *) echo "Usage: tools/check.sh [--sources-only | --no-native-build]" >&2; exit 2 ;;
     esac
 done
-if [[ "$web" == 1 ]]; then
-    npm run web:build:demo
-    npm run web:test
-    if [[ -z "${AEDE_AUDIO_RELEASE:-}" ]]; then
-        export AEDE_AUDIO_RELEASE="$(node -e 'process.stdout.write(require("node:fs").readFileSync(".audio-source/selection.json","utf8").trim())')"
-    fi
-fi
 npm run format:check
 npm run lint
 npm run check:vendor
@@ -62,11 +53,7 @@ if [[ "$(uname -s)" == Linux ]]; then
 fi
 cargo clippy --workspace --all-targets --locked -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
-if [[ "$web" == 1 ]]; then
-    node scripts/build-site.mjs --reuse-technical --reuse-web
-else
-    node scripts/build-site.mjs --reuse-technical
-fi
+node scripts/build-site.mjs --reuse-technical
 if [[ "$no_native_build" == 0 ]]; then
     cargo build --workspace --locked
 fi

@@ -12,7 +12,6 @@ import { collectionSearchInput } from "./library/search-input";
 import { MusicEntityPage } from "./views/MusicEntityPage";
 import { listenDiagnosticFaults, listenForMediaKeys, publishMediaKeys } from "./platform/desktop";
 import { catalogAlbumsForView } from "./library/filtering";
-import { webEnabled, webUnavailable } from "./web/runtime";
 import { TelevisionHost } from "./presentation/TelevisionHost";
 import { ViewSessionProvider, useViewSession } from "./navigation/ViewSession";
 import { createLoginViews } from "./navigation/view-session";
@@ -44,7 +43,6 @@ import { searchContext } from "./navigation/search-context";
 import { HomeHeaderAvatar } from "./components/HomeHeaderAvatar";
 import { BrandWordmark } from "./components/BrandWordmark";
 import { parentalRouteAllowed } from "./library/parental-route";
-import { EmptyState } from "./components/EmptyState";
 import { ParentalNotice } from "./components/ParentalNotice";
 import { RecentAlbumsFilter } from "./components/RecentAlbumsFilter";
 import { ArtistViewActions } from "./components/ArtistViewActions";
@@ -117,7 +115,7 @@ import { VideoPlayerBar } from "./components/VideoPlayerBar";
 import { WorkspacePage } from "./views/WorkspacePage";
 import { createPlaybackArtwork, playbackDisplay } from "./library/playback-display";
 
-/** Shared shell; the explicit Web demo has a separate synthetic authority and no real server session. */
+/** Native application shell, also rendered with offline fixtures by development tools. */
 export function App(props: { onStartupReady?: (() => void) | undefined } = {}) {
   onCleanup(listenDiagnosticFaults());
   const lifetime = createLoginViews(useLibrary().session);
@@ -165,7 +163,6 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
     visibleMenu(
       menu.value(),
       new Set([
-        ...(webEnabled() ? menu.value().order.filter((id) => webUnavailable.has(id)) : []),
         ...(!library.session() ? menu.value().order.filter(isCollectionMenuId) : []),
         ...menu
           .value()
@@ -201,7 +198,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
   const filterOwner = createMemo(() => ({ session: library.session(), source: library.source() }));
   const [labelTitle, setLabelTitle] = createSignal("");
   const [runtime] = createResource(getRuntimeInfo);
-  const airplay = () => airPlayRoute(runtime()?.capabilities, navigator);
+  const airplay = () => airPlayRoute(runtime()?.capabilities);
   const navigationHost = browserNavigationHost();
   const navigation = createNavigation(
     navigationHost,
@@ -1070,40 +1067,24 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
               )}
             >
               <Show
-                when={
-                  (!webEnabled() || route.kind !== "section" || !webUnavailable.has(section())) &&
-                  admittedRoute(route)
-                }
+                when={admittedRoute(route)}
                 fallback={
                   <div class="page">
-                    <Show
-                      when={webEnabled() && webUnavailable.has(section())}
-                      fallback={
-                        <AccountRecovery
-                          source={
-                            "reference" in route
-                              ? referenceSource(route.reference)
-                              : library.source()
-                          }
-                          error={library.parental.error(
-                            "reference" in route
-                              ? referenceSource(route.reference)
-                              : library.source(),
-                          )}
-                          pending={
-                            !library.parental.available(
-                              "reference" in route
-                                ? referenceSource(route.reference)
-                                : library.source(),
-                            )
-                          }
-                        />
+                    <AccountRecovery
+                      source={
+                        "reference" in route ? referenceSource(route.reference) : library.source()
                       }
-                    >
-                      <EmptyState icon="lock">
-                        {t("Cette vue nécessite l’application desktop.")}
-                      </EmptyState>
-                    </Show>
+                      error={library.parental.error(
+                        "reference" in route ? referenceSource(route.reference) : library.source(),
+                      )}
+                      pending={
+                        !library.parental.available(
+                          "reference" in route
+                            ? referenceSource(route.reference)
+                            : library.source(),
+                        )
+                      }
+                    />
                   </div>
                 }
               >

@@ -79,7 +79,7 @@ if os.environ.get("SOURCE_GATE_FAIL") and name == "cargo" and sys.argv[1] == "te
         self.assertFalse(any(row[:2] == ["cargo", "doc"] for row in self.calls()))
 
     def test_source_mode_rejects_combined_or_unknown_options_before_commands(self):
-        for args in [("--sources-only", "--web"), ("--unknown",)]:
+        for args in [("--sources-only", "--no-native-build"), ("--unknown",)]:
             result = self.run_gate(*args)
             self.assertEqual(result.returncode, 2)
         self.assertEqual(self.calls(), [])

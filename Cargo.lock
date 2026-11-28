@@ -3873,14 +3873,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "phemios-web-audio"
-version = "0.3.1"
-dependencies = [
- "aede-audio",
- "wasm-bindgen",
-]
-
-[[package]]
 name = "phf"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

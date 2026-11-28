@@ -1,5 +1,4 @@
-import { boundedBody } from "./http";
-import { publicMediaAddress } from "../platform/public-media-address";
+import { publicMediaAddress } from "./platform/public-media-address";
 /** Public HTTPS only, no account token/cookies/referrer, no redirect to another authority.
  * CORS remains enforced by the browser. Never use an anonymous third-party proxy.
  */
@@ -54,4 +53,39 @@ export async function publicJson(
   signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
   return JSON.parse(await publicText(address, signal, 2 * 1024 * 1024)) as Record<string, unknown>;
+}
+
+/** Bound response bytes and cancel oversized streams before decoding. */
+export async function boundedBody(
+  response: Response,
+  limit: number,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const declared = response.headers.get("content-length");
+  if (declared && (!/^\d+$/.test(declared) || Number(declared) > limit)) {
+    await response.body?.cancel();
+    throw new Error("Réponse Web trop volumineuse.");
+  }
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("Réponse Web vide.");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const row = await reader.read();
+      if (row.done) break;
+      size += row.value.length;
+      if (size > limit) throw new Error("Réponse Web trop volumineuse.");
+      chunks.push(row.value);
+    }
+  } catch (error) {
+    await reader.cancel();
+    throw error;
+  }
+  const result = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return result;
 }

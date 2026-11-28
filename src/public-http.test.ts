@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { publicText } from "./public-http";
+import { publicText, boundedBody } from "./public-http";
 afterEach(() => vi.unstubAllGlobals());
 it("does not dispatch an already canceled public request even if the transport ignores its signal", async () => {
   const fetcher = vi.fn().mockResolvedValue(new Response("retired"));
@@ -35,4 +35,12 @@ it("cancels an HTTP refusal body without consuming arbitrary error data", async 
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
   await expect(publicText("https://feeds.example/rss")).rejects.toThrow("503");
   expect(cancel).toHaveBeenCalledOnce();
+});
+
+it("bounds response bytes even without content-length and cancels oversized streams", async () => {
+  expect(await boundedBody(new Response("abcd"), 4)).toEqual(new TextEncoder().encode("abcd"));
+  await expect(boundedBody(new Response("abcde"), 4)).rejects.toThrow("volumineuse");
+  await expect(
+    boundedBody(new Response("a", { headers: { "content-length": "999" } }), 4),
+  ).rejects.toThrow("volumineuse");
 });

@@ -30,4 +30,4 @@ Page hide, unload and freeze suspend and sample the clock; page show/resume rest
 
 The shared library exposes externalListening.error(), pending(), retry() and flush(). Its reported() accessor changes only after a current-owner cumulative report is accepted, carrying that exact scope and a revision; Home can refresh the matching source without a second tracker. Current-owner errors also use the existing library reporter. Home can present this feedback independently of its catalogue-statistics reads.
 
-Behavioral coverage is in src/home/external-listening.test.ts, with media seek integration in src/podcasts/playback.test.ts and Web dismissal behavior in src/web/session.test.ts.
+Behavioral coverage is in src/home/external-listening.test.ts, with media seek integration in src/podcasts/playback.test.ts.

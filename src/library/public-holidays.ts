@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import { readCountryBorders } from "../geography/borders";
 import { countryAt } from "../geography/projection";
 import { requestWeatherPosition } from "../home/weather-geolocation";
-import { publicText } from "../web/public-http";
+import { publicText } from "../public-http";
 
 // Keep the original key so manual selections survive the rename.
 const countryKey = "phemios.alarm-holiday-country";

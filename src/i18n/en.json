@@ -5488,5 +5488,6 @@
   "Choisissez de 1 à 64 pistes de la même bibliothèque. Le volume se règle sur le lecteur réseau.": "Choose 1 to 64 tracks from the same library. Adjust the volume on the network player.",
   "Profils expérimentaux · compatibilité matérielle à vérifier.": "Experimental profiles · hardware compatibility must be checked.",
   "Traitement réseau invalide.": "Invalid network processing.",
+  "Dans Chrome sur cet ordinateur, ouvrez Caster… puis Sources → Caster l’écran et choisissez l’écran de Phémios.": "In Chrome on this computer choose Cast…, then Sources → Cast screen and select the display showing Phémios.",
   "Mettez à jour Aède pour appliquer le DSP aux sorties réseau.": "Update Aède to apply DSP to network outputs."
 }

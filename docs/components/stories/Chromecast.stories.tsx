@@ -19,7 +19,7 @@ function Example(props: { empty: boolean }) {
       <output data-processing={processing()}>{presented() ? "playback" : ""}</output>
       <Show when={open()}>
         <ChromecastDialog
-          presentation="tab"
+          presentation="screen"
           onClose={() => setOpen(false)}
           onPresent={() => present(true)}
         >

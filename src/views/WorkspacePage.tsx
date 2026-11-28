@@ -2,8 +2,6 @@ import { PhysicalCollectionPage } from "./PhysicalCollectionPage";
 import { GlobalSearchPage } from "./GlobalSearchPage";
 import { HomePage } from "./HomePage";
 import { FavouritesPage } from "./FavouritesPage";
-import { webEnabled } from "../web/runtime";
-import { WebPlayersPage } from "../web/WebPlayersPage";
 import { CollectionMenuPage } from "./CollectionMenuPage";
 import type { AlbumCatalogControls } from "./AlbumCatalog";
 import type { createCollectionAlbums } from "../library/collection-albums";
@@ -233,9 +231,7 @@ export function WorkspacePage(props: {
           <FoldersPage />
         </Match>
         <Match when={props.section === "players"}>
-          <Show when={webEnabled()} fallback={<PlayersPage />}>
-            <WebPlayersPage />
-          </Show>
+          <PlayersPage />
         </Match>
         <Match when={props.section === "favourites"}>
           <FavouritesPage query={props.query} onNavigate={(hash) => props.onNavigate?.(hash)} />

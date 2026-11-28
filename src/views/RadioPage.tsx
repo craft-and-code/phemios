@@ -19,7 +19,6 @@ import { radioGenres, radiosInGenre } from "../radio/genres";
 import { loadRadioLogo } from "../radio/logo-provider";
 import { RadioStationDisplay } from "../components/RadioStationDisplay";
 import { RadioStationGallery } from "../components/RadioStationGallery";
-import { webEnabled } from "../web/runtime";
 import { activeRadioStation, createRadioDialTransport } from "../radio/dial-transport";
 import { RadioWave } from "../components/RadioWave";
 import { radioBrowseSession } from "../radio/browse-session";
@@ -362,7 +361,6 @@ export function RadioPage(props: { query: string }) {
           <div class="radio-results">
             <p class="intro">{t("Explorez les radios Internet du monde entier.")}</p>
             <RadioSearch
-              httpsOnly={webEnabled()}
               value={{ name: name(), country: country(), tag: tag(), secureOnly: secureOnly() }}
               change={(value) => {
                 if (value.name !== undefined) setName(value.name);

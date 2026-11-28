@@ -1,6 +1,5 @@
 import { createResource } from "solid-js";
 import { SupportForm } from "../components/SupportForm";
-import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import {
@@ -21,29 +20,11 @@ import {
   saveSupportReport,
   supportHost,
 } from "../platform/desktop";
-import { webDownload } from "../web/files";
-
-function relayUrl(value: string | undefined) {
-  try {
-    const url = new URL(value ?? "");
-    return url.protocol === "https:" &&
-      !url.username &&
-      !url.password &&
-      !url.search &&
-      !url.hash &&
-      !url.port &&
-      url.pathname === "/ticket"
-      ? url.href
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
+import { downloadDocument } from "../platform/document-download";
 
 export function SupportPage() {
   const library = useLibrary();
   const [runtime] = createResource(getRuntimeInfo);
-  const webRelay = relayUrl(import.meta.env.VITE_PHEMIOS_SUPPORT_URL);
   const report = createDiagnosticRead(
     () =>
       !runtime.loading && {
@@ -109,7 +90,7 @@ export function SupportPage() {
         {
           schema: 1,
           capturedAt: new Date().toISOString(),
-          mode: runtime?.native ? "desktop" : "web",
+          mode: runtime?.native ? "desktop" : "preview",
           versions: runtime && supportVersions(runtime),
           host: host ?? { logicalCpus: navigator.hardwareConcurrency },
           libraries,
@@ -131,37 +112,16 @@ export function SupportPage() {
         if (!runtime.error && runtime.latest?.capabilities?.includes("support_host_v1")) {
           return saveSupportReport(body);
         }
-        webDownload(body, "phemios-support.json", "application/json");
+        downloadDocument(body, "phemios-support.json", "application/json");
         return true;
       }}
       canSend={
         !runtime.loading &&
         !runtime.error &&
-        (runtime.latest?.native ? !!runtime.latest.supportAvailable : !!webRelay)
+        !!runtime.latest?.native &&
+        !!runtime.latest.supportAvailable
       }
-      send={async (body) => {
-        if (runtime.latest?.native) return sendSupportTicket(body);
-        if (!webRelay) throw new Error(t("L’envoi au support n’est pas configuré."));
-        const response = await fetch(webRelay, {
-          method: "POST",
-          credentials: "omit",
-          redirect: "error",
-          referrerPolicy: "no-referrer",
-          signal: AbortSignal.timeout(25_000),
-          headers: { "Content-Type": "application/json" },
-          body,
-        }).catch(() => undefined);
-        if (response?.status === 429)
-          throw new Error(t("Trop de demandes. Réessayez dans une minute."));
-        if (!response?.ok)
-          throw new Error(t("Envoi du ticket indisponible. Réessayez ou téléchargez le rapport."));
-        const receipt: unknown = await response.json().catch(() => undefined);
-        if (
-          !receipt ||
-          (receipt as { id?: unknown }).id !== (JSON.parse(body) as { id: string }).id
-        )
-          throw new Error(t("Accusé de réception du support invalide."));
-      }}
+      send={sendSupportTicket}
     />
   );
 }

@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { castPresentation } from "./cast";
 it.each([
-  [false, "Win32", "Chrome/130", 0, "tab"],
-  [false, "Linux x86_64", "Chrome/130", 0, "tab"],
+  [false, "Win32", "Chrome/130", 0, undefined],
+  [false, "Linux x86_64", "Chrome/130", 0, undefined],
   [true, "MacIntel", "Macintosh Safari", 0, "screen"],
   [false, "MacIntel", "Macintosh Safari", 0, undefined],
   [false, "Win32", "Chrome/130 Edg/130", 0, undefined],

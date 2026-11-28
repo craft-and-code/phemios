@@ -10,15 +10,15 @@ Run the relay wherever you already host an HTTPS service. It reuses the same tic
 
 1. Use Node.js 22 or newer. Copy [the template](../../support/.env.example) to a private file on that host, preferably outside the checkout. Set permissions to `600`, then enter your destination in `SUPPORT_TO`, your verified Resend sender in `SUPPORT_FROM`, and your sending key in `RESEND_API_KEY`.
 2. Start it from the Phémios checkout: `node --env-file=/path/to/private/support.env support/server.mjs`. Use a service manager to keep it running and expose only `/ticket` through an existing HTTPS reverse proxy. When enabling `SUPPORT_TRUST_LOCAL_PROXY`, make the proxy overwrite `X-Support-Client-IP` with its peer address and avoid logging request bodies. Otherwise the per-client limit applies to the proxy’s address.
-3. Pass only the public HTTPS URL ending in `/ticket` to the desktop build as `PHEMIOS_SUPPORT_URL`, or to the Web build as `VITE_PHEMIOS_SUPPORT_URL`. For Web, specify the exact app origin in `SUPPORT_WEB_ORIGIN`. Never include email credentials in desktop or Web builds. A user may opt out of the diagnostic before sending.
+3. Pass only the public HTTPS URL ending in `/ticket` to the desktop build as `PHEMIOS_SUPPORT_URL`. Never include email credentials in desktop builds. A user may opt out of the diagnostic before sending.
 
 ### Optional Cloudflare Worker
 
 Cloudflare hosts the relay; the current implementation still uses Resend to send email.
 
 1. Provision a Cloudflare Worker with the reviewed files in `support/` and a Resend account with a verified sender/domain. Add **encrypted secrets** in the Cloudflare dashboard or via the interactive `wrangler secret put` commands: `SUPPORT_TO` (your private inbox), `SUPPORT_FROM` (the approved sender) and `RESEND_API_KEY`. Do not put their values in source or pass them as shell arguments. No credentials are needed in Phémios.
-2. For Web, set the Worker's optional `SUPPORT_WEB_ORIGIN` variable to the exact public Web origin. The desktop HTTP adapter does not need CORS. Configure an email quota as appropriate for public release. Worker limits are best effort per Cloudflare location; they are not a hard global cap.
-3. The only build variable is the public HTTPS Worker URL ending in `/ticket`: use `PHEMIOS_SUPPORT_URL` for the desktop Rust build, and `VITE_PHEMIOS_SUPPORT_URL` for Web. Never use a Vite variable for the email address or API key. If no relay is configured, the form does not offer to send but still allows diagnostic download. Native support commands require a fresh desktop build.
+2. The desktop HTTP adapter does not require browser CORS. Configure an email quota as appropriate for public release. Worker limits are best effort per Cloudflare location; they are not a hard global cap.
+3. The only build variable is the public HTTPS Worker URL ending in `/ticket`: use `PHEMIOS_SUPPORT_URL` for the desktop Rust build. Never use a Vite variable for the email address or API key. If no relay is configured, the form does not offer to send but still allows diagnostic download. Native support commands require a fresh desktop build.
 4. After deployment, check a controlled submission to the operator's inbox. The App shows a receipt only after the relay confirms provider acceptance. An unchanged retry retains its ticket identifier; Resend deduplicates it for 24 hours. The Worker stores no tickets and returns no provider internals to the caller. The email itself is retained by the provider and inbox like ordinary email.
 
 Both relay options confirm email-provider acceptance, not final inbox delivery.

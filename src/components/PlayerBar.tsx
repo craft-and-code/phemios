@@ -10,7 +10,6 @@ import { PlaybackNormalizationSelect } from "./PlaybackNormalizationSelect";
 import { isNative } from "../platform/desktop";
 import { PlaybackModeSelect } from "./PlaybackModeSelect";
 import { PlayButton } from "../../packages/ui";
-import { webEnabled, webMode } from "../web/runtime";
 import { RefreshButton } from "./RefreshButton";
 import { NetworkAudio } from "./NetworkAudio";
 import { cdReference } from "../cd/model";
@@ -355,7 +354,6 @@ export function PlayerBar(
           <PlaybackModeSelect
             policy={player.policy()}
             busy={player.busy() || player.outputProfiles.busy()}
-            web={webEnabled()}
             cd={player.isCd()}
             hq={player.device() === "@hqplayer"}
             hqAvailable={player.outputs().some((output) => output.id === "@hqplayer")}
@@ -410,7 +408,6 @@ export function PlayerBar(
               step="500"
               value={player.crossfade()}
               disabled={
-                webEnabled() ||
                 !player.ready() ||
                 player.busy() ||
                 player.device() === "@hqplayer" ||
@@ -421,12 +418,8 @@ export function PlayerBar(
               onInput={(event) => void player.chooseCrossfade(Number(event.currentTarget.value))}
             />
           </label>
-          <Show when={!webEnabled()}>
-            <small>{t("Activez le mode DSP pour utiliser le fondu.")}</small>
-          </Show>
-          <Show when={!webEnabled() || webMode() === "personal"}>
-            <NetworkAudio />
-          </Show>
+          <small>{t("Activez le mode DSP pour utiliser le fondu.")}</small>
+          <NetworkAudio />
         </PlayerAudioSettings>
         <button
           class="speaker-button"

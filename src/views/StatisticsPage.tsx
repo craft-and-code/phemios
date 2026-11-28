@@ -1,4 +1,3 @@
-import { webEnabled, webMode } from "../web/runtime";
 import { RefreshButton } from "../components/RefreshButton";
 import { StickyHeader } from "../components/StickyHeader";
 import { DownloadButton } from "../components/DownloadButton";
@@ -72,7 +71,7 @@ export function StatisticsPage(props: {
   );
   const diagnosisScope = createMemo(() => {
     const scope = exportScope();
-    return scope.session && diagnosisAllowed() && !(webEnabled() && webMode() === "demo")
+    return scope.session && diagnosisAllowed()
       ? { session: scope.session, source: scope.source, owner: scope, refresh: refresh() }
       : false;
   });
@@ -306,10 +305,8 @@ export function StatisticsPage(props: {
           {(value) => (
             <>
               <p class="muted">
-                <Show when={!(webEnabled() && webMode() === "demo")}>
-                  {t("Catalogue scanné le")}{" "}
-                  {new Date(value().scanned_at * 1000).toLocaleString(locale())}
-                </Show>
+                {t("Catalogue scanné le")}{" "}
+                {new Date(value().scanned_at * 1000).toLocaleString(locale())}
                 {t(". Les artistes crédités comprennent aussi les interprètes et auteurs.")}{" "}
               </p>
               <section class="stat-completeness">

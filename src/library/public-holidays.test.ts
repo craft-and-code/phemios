@@ -9,9 +9,9 @@ import {
 } from "./public-holidays";
 import { requestWeatherPosition } from "../home/weather-geolocation";
 import { readCountryBorders } from "../geography/borders";
-import { publicText } from "../web/public-http";
+import { publicText } from "../public-http";
 
-vi.mock("../web/public-http", () => ({ publicText: vi.fn() }));
+vi.mock("../public-http", () => ({ publicText: vi.fn() }));
 vi.mock("../geography/borders", () => ({ readCountryBorders: vi.fn() }));
 vi.mock("../home/weather-geolocation", () => ({ requestWeatherPosition: vi.fn() }));
 

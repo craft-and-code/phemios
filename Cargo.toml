@@ -1,5 +1,5 @@
 [workspace]
-members = ["tools/tv-check", "tools/dvd-reader", "core", "src-tauri", "crates/phemios-cd", "crates/phemios-dvd", "crates/phemios-transfer", "crates/phemios-glib-regression", "crates/phemios-web-audio"]
+members = ["tools/tv-check", "tools/dvd-reader", "core", "src-tauri", "crates/phemios-cd", "crates/phemios-dvd", "crates/phemios-transfer", "crates/phemios-glib-regression"]
 resolver = "2"
 exclude = ["vendor/glib", "vendor/glib-macros", "vendor/gtk3-macros", "vendor/keepawake", "vendor/cd-da-reader"]
 [workspace.package]

@@ -1,5 +1,5 @@
 import { locale, t } from "../i18n";
-import { publicBytes } from "../web/public-http";
+import { publicBytes } from "../public-http";
 import { parseHomeWeatherLocation, type HomeWeatherLocation } from "./weather-location";
 import {
   parseWeatherMeasurement,

@@ -8,7 +8,7 @@ import { t } from "../../../src/i18n";
 const meta = {
   title: "Controls/PlaybackModeSelect",
   component: PlaybackModeSelect,
-  args: { policy: "dsp", busy: false, web: false, cd: false, hq: false, onChange: () => {} },
+  args: { policy: "dsp", busy: false, cd: false, hq: false, onChange: () => {} },
   render: (args) => {
     const [policy, setPolicy] = createSignal(args.policy);
     return <PlaybackModeSelect {...args} policy={policy()} onChange={setPolicy} />;
@@ -25,7 +25,6 @@ const selectPlain: NonNullable<Story["play"]> = async ({ canvasElement }) => {
   canvasElement.dataset.plainModeChecked = "passed";
 };
 export const Offline: Story = { play: selectPlain };
-export const Web: Story = { args: { web: true }, play: selectPlain };
 export const ConnectedHq: Story = {
   args: { hq: true, hqAvailable: true },
   render: (args) => {

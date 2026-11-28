@@ -1,5 +1,3 @@
-import { webEnabled, webMode } from "../web/runtime";
-import { WebSettings } from "../web/WebSettings";
 import { useLibrary } from "../library/context";
 import type { createCollectionMenuChoices } from "../library/collection-menu-choices";
 import { SettingsParental } from "./SettingsParental";
@@ -46,21 +44,7 @@ export function SettingsPage(props: {
     { icon: "download", id: "imports", label: "Imports" },
     { icon: "share", id: "sharing", label: "Réseaux sociaux" },
     { icon: "help", id: "about", label: "À propos" },
-  ].filter(
-    (item) =>
-      !webEnabled() ||
-      [
-        "libraries",
-        "language",
-        "appearance",
-        "navigation",
-        "shortcuts",
-        "backup",
-        "about",
-      ].includes(item.id) ||
-      (webMode() === "personal" &&
-        ["accounts", "parental", "aede", "tags", "excluded-tracks"].includes(item.id)),
-  );
+  ];
   const availableTab = (id: string | undefined) =>
     tabs.find((item) => item.id === id)?.id ?? "libraries";
   const [tab, setTab] = createSignal(availableTab(props.tab));
@@ -77,9 +61,7 @@ export function SettingsPage(props: {
       <SettingsTabs items={tabs} active={tab()} onActivate={setTab} panelId="settings-panel" />
       <div id="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${tab()}`}>
         <Show when={tab() === "libraries"}>
-          <Show when={webEnabled()} fallback={<SettingsLibraries menu={props.menu.value()} />}>
-            <WebSettings />
-          </Show>
+          <SettingsLibraries menu={props.menu.value()} />
         </Show>
         <Show when={tab() === "accounts"}>
           <SettingsAccounts />

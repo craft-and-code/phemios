@@ -1,11 +1,10 @@
 import { Show } from "solid-js";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { t } from "../i18n";
-/** Offline and Web presentations can always choose plain PCM; unsupported transports stay explicit. */
+/** Native playback modes retain explicit device and optical-source admission. */
 export function PlaybackModeSelect(props: {
   policy: string;
   busy: boolean;
-  web: boolean;
   cd: boolean;
   hq: boolean;
   hqAvailable?: boolean;
@@ -26,24 +25,24 @@ export function PlaybackModeSelect(props: {
             {
               value: "hqplayer",
               label: hqAvailable() ? t("Traitement HQPlayer") : t("HQPlayer · non connecté"),
-              disabled: props.web || props.cd || !hqAvailable(),
+              disabled: props.cd || !hqAvailable(),
             },
             { value: "without-effects", label: t("Sans DSP") },
             {
               value: "dop",
               label: t("DSD via DoP · DAC compatible requis"),
-              disabled: props.web || props.cd,
+              disabled: props.cd,
             },
-            { value: "dsp", label: t("DSP"), disabled: props.web },
+            { value: "dsp", label: t("DSP") },
             {
               value: "bit-perfect",
               label: t("PCM entier · DAC USB exclusif"),
-              disabled: props.web || props.cd,
+              disabled: props.cd,
             },
           ]}
         />
       </label>
-      <Show when={!props.web && !hqAvailable() && props.onSetupHq}>
+      <Show when={!hqAvailable() && props.onSetupHq}>
         <button
           type="button"
           class="metadata-link"
@@ -52,9 +51,6 @@ export function PlaybackModeSelect(props: {
         >
           {t("Configurer HQPlayer")}
         </button>
-      </Show>
-      <Show when={props.web}>
-        <small>{t("Le DSP et HQPlayer nécessitent l’application native.")}</small>
       </Show>
     </>
   );

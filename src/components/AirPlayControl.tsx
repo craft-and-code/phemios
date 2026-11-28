@@ -42,7 +42,6 @@ export function AirPlayControl(props: {
       <Show when={opened()}>
         <AirPlayDialog
           presentationOnly={props.presentationOnly ?? false}
-          systemPicker={props.route === "control-center"}
           outputs={player.outputs()}
           device={player.device()}
           pcm={

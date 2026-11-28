@@ -1,5 +1,5 @@
 import type { MtvBookmark } from "./bookmark";
-import { publicJson } from "../web/public-http";
+import { publicJson } from "../public-http";
 import { t } from "../i18n";
 const origin = "https://wantmymtv.org";
 const channelNames: Record<string, string> = {
