@@ -135,3 +135,11 @@ Le bouton Partager prépare une carte PNG et le texte titre/artiste/album. Tél�
 Dans Réglages DSP, Réinitialiser les réglages globaux rétablit le profil par défaut et l’enchaînement ; les corrections enregistrées pour les albums restent conservées. Le point DSP indique une correction d’album enregistrée.
 
 Lecteurs externes peut copier aussi les fichiers associés (pochettes, livrets, rapports) via l’option dédiée ; l’aperçu les liste avant copie. L’iPod conserve sa synchronisation musicale dédiée. L’action dossier ouvre la destination dans le gestionnaire de fichiers du système. Préférences → Aède demande Album, Artiste ou les deux avant une génération M3U ; les fichiers sont créés dans la CDthèque de l’Aède sélectionné, y compris sur le serveur distant. Les anciens M3U d’autres dossiers sont conservés.
+
+## DVD vidéo
+
+Dans **CD et DVD**, choisissez **DVD vidéo**, puis **Lire un DVD**, **Ouvrir une ISO** ou **Ouvrir VIDEO_TS**. Un DVD monté unique est détecté directement ; sinon, sélectionnez son volume dans la fenêtre système. Les menus interactifs apparaissent dans une fenêtre vidéo de Phémios. Les commandes de la vue et du bandeau permettent de choisir le titre, le chapitre, la piste audio ou les sous-titres. Cliquez dans le menu vidéo ou utilisez les flèches et Valider.
+
+Java n’est pas nécessaire. Le runtime DVD est préparé avec les builds macOS ; la préparation des builds Windows/Linux nécessite les bibliothèques/plugins VLC 3.0.24 correspondants et un compilateur C, et Linux une fenêtre X11/XWayland. Les protections de certains disques peuvent empêcher leur lecture.
+
+L’audio DVD conserve la fréquence, la précision décodée et les canaux de la source dans un transport PCM64 et le DSP partagé 64 bits. La vue indique la fréquence et le nombre de canaux réels. Une sortie incompatible est refusée. Les CD utilisent aussi ce DSP à leur format natif stéréo 16 bits/44,1 kHz ; la normalisation par piste/album reste indisponible sans mesure. La conversion finale suit le format de la sortie sélectionnée. Elle ne prend pas en charge le mode bit-perfect ou DoP ; ces modes restent disponibles pour les sources originales compatibles. Lancer une autre source met le DVD en pause. Fermer la fenêtre vidéo arrête sa lecture.

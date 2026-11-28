@@ -1,0 +1,283 @@
+import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
+import { dvdRequest, isNative } from "../platform/desktop";
+import type { AccountSession } from "../library/server";
+import type { SourceId } from "../library/sources";
+import { dvdSelection, type DvdCommand, type DvdSelection } from "./model";
+/** One account-owned DVD transport, retained across ordinary view navigation. */
+export function createDvdPlayback(options: {
+  owner: () => AccountSession | undefined;
+  source: () => SourceId;
+  identity: () => unknown;
+  allowed: () => boolean;
+  prepare: (current: () => boolean) => Promise<void>;
+  device: () => string;
+  policy: () => string;
+  profile: () => Promise<string>;
+  volume: () => Promise<number>;
+  revision: () => unknown;
+  rememberVolume: (value: number) => void;
+  unmutedVolume?: () => number;
+  call?: typeof dvdRequest;
+}) {
+  const call = options.call ?? dvdRequest;
+  const [selection, setSelection] = createSignal<DvdSelection>();
+  const [busy, setBusy] = createSignal(false),
+    [error, setError] = createSignal("");
+  const [foreground, setForeground] = createSignal(false);
+  const [opening, setOpening] = createSignal<"disc" | "iso" | "folder">();
+  let openingTicket = 0,
+    starts = 0;
+  let epoch = 0,
+    operation = 0,
+    disposed = false,
+    polling = false;
+  const capture = () => {
+    const owner = options.owner(),
+      source = options.source(),
+      generation = epoch;
+    if (!owner || !options.allowed())
+      throw Error("La lecture DVD est indisponible pour ce compte.");
+    return {
+      owner,
+      source,
+      current: () =>
+        !disposed &&
+        epoch === generation &&
+        owner === options.owner() &&
+        source === options.source(),
+    };
+  };
+  let held: ReturnType<typeof capture> | undefined;
+  const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+  let wantedVolume: number | undefined,
+    writingVolume = false;
+  async function stop() {
+    const previous = selection(),
+      owner = held;
+    starts++;
+    openingTicket++;
+    setOpening(undefined);
+    wantedVolume = undefined;
+    epoch++;
+    operation++;
+    setBusy(false);
+    setSelection(undefined);
+    setForeground(false);
+    held = undefined;
+    if (previous && owner)
+      await call(owner.source, owner.owner, { kind: "stop", token: previous.token });
+  }
+  async function run(work: () => Promise<void>) {
+    if (busy()) return;
+    const run = ++operation;
+    setBusy(true);
+    setError("");
+    try {
+      await work();
+    } catch (e) {
+      if (!disposed && run === operation) setError(message(e));
+    } finally {
+      if (!disposed && run === operation) setBusy(false);
+    }
+  }
+  async function resumeSelected(
+    token: string,
+    ticket: ReturnType<typeof capture>,
+    attempt: number,
+  ) {
+    const current = () => ticket.current() && starts === attempt;
+    await options.prepare(current);
+    if (!current()) return;
+    const profile = await options.profile(),
+      volume = await options.volume();
+    if (!current()) return;
+    const raw = await call(ticket.source, ticket.owner, {
+      kind: "start",
+      token,
+      device: options.device(),
+      policy: options.policy(),
+      profile,
+      volume,
+    });
+    if (!current()) {
+      await call(ticket.source, ticket.owner, { kind: "stop", token });
+      return;
+    }
+    const next = dvdSelection(raw);
+    if (!next) throw Error("Le lecteur DVD n’a pas confirmé la lecture.");
+    held = ticket;
+    setSelection(next);
+    setForeground(true);
+  }
+  const open = (kind: "disc" | "iso" | "folder") => {
+    if (busy()) return Promise.resolve();
+    const request = ++openingTicket;
+    setOpening(kind);
+    return run(async () => {
+      if (!isNative() && !options.call)
+        throw Error("La lecture DVD nécessite l’application desktop.");
+      const ticket = capture(),
+        attempt = ++starts;
+      const raw = (await call(ticket.source, ticket.owner, {
+        kind: "select",
+        source_kind: kind,
+      })) as { token?: unknown } | null;
+      if (!raw || typeof raw.token !== "string") return;
+      if (!ticket.current() || starts !== attempt) {
+        await call(ticket.source, ticket.owner, { kind: "stop", token: raw.token });
+        return;
+      }
+      await resumeSelected(raw.token, ticket, attempt);
+    }).finally(() => {
+      if (openingTicket === request) setOpening(undefined);
+    });
+  };
+  async function control(command: DvdCommand) {
+    const previous = selection(),
+      ticket = held;
+    if (!previous || !ticket?.current()) return;
+    const attempt = starts;
+    const resume = command.kind === "seek" && previous.media.status === "playing";
+    if (resume) await control({ kind: "pause" });
+    const raw = await call(ticket.source, ticket.owner, {
+      kind: "control",
+      token: previous.token,
+      command,
+    });
+    if (ticket.current() && selection()?.token === previous.token) setSelection(dvdSelection(raw));
+    if (resume && ticket.current() && starts === attempt)
+      await resumeSelected(previous.token, ticket, ++starts);
+  }
+  async function pauseForHandoff() {
+    starts++;
+    if (selection() && held?.current()) await control({ kind: "pause" });
+    setForeground(false);
+  }
+  const timer = setInterval(() => {
+    const previous = selection(),
+      ticket = held;
+    if (!previous || !ticket?.current() || polling || busy()) return;
+    polling = true;
+    void call(ticket.source, ticket.owner, { kind: "status", token: previous.token })
+      .then((raw) => {
+        if (ticket.current() && selection()?.token === previous.token) {
+          const next = dvdSelection(raw);
+          setSelection(next);
+          if (next?.media.error) setError(next.media.error);
+        }
+      })
+      .catch((e) => {
+        if (ticket.current()) setError(message(e));
+      })
+      .finally(() => {
+        polling = false;
+      });
+  }, 250);
+  createEffect(() => {
+    options.identity();
+    void untrack(stop).catch((e) => {
+      if (!disposed) setError(message(e));
+    });
+  });
+  createEffect(() => {
+    if (!options.allowed())
+      void untrack(stop).catch((e) => {
+        if (!disposed) setError(message(e));
+      });
+  });
+  let updating = 0;
+  const configuring = createMemo(() => selection()?.token + ":" + selection()?.media.status);
+  createEffect(() => {
+    options.revision();
+    configuring();
+    const current = untrack(selection),
+      ticket = held;
+    if (!current || !ticket?.current() || current.media.status !== "playing") return;
+    const revision = ++updating;
+    void options
+      .profile()
+      .then(async (profile) => {
+        if (revision !== updating || !ticket.current() || selection()?.token !== current.token)
+          return;
+        await call(ticket.source, ticket.owner, {
+          kind: "configure",
+          token: current.token,
+          policy: options.policy(),
+          profile,
+        });
+      })
+      .catch(async (e) => {
+        if (ticket.current()) {
+          try {
+            await control({ kind: "pause" });
+          } catch {
+            /* The exact native source remains suppressed on failure. */
+          }
+          if (ticket.current()) setError(message(e));
+        }
+      });
+  });
+  onCleanup(() => {
+    clearInterval(timer);
+    void stop().catch(() => {});
+    disposed = true;
+  });
+  async function volume(value: number) {
+    if (!Number.isFinite(value) || value < 0 || value > 1) return;
+    wantedVolume = value;
+    if (writingVolume) return;
+    writingVolume = true;
+    let admission: ReturnType<typeof capture> | undefined;
+    try {
+      while (wantedVolume !== undefined) {
+        const value = wantedVolume;
+        wantedVolume = undefined;
+        const previous = selection(),
+          ticket = held;
+        admission = ticket;
+        if (!previous || !ticket?.current()) continue;
+        await call(ticket.source, ticket.owner, { kind: "volume", token: previous.token, value });
+        if (ticket.current()) options.rememberVolume(value);
+      }
+    } catch (e) {
+      if (admission?.current()) setError(message(e));
+    } finally {
+      writingVolume = false;
+    }
+  }
+  return {
+    selection,
+    opening,
+    busy,
+    error,
+    open,
+    active: () => !!selection() && foreground(),
+    playing: () => selection()?.media.status === "playing",
+    pauseForHandoff,
+    pause: () =>
+      run(async () => {
+        starts++;
+        await control({ kind: "pause" });
+      }),
+    resume: () =>
+      run(async () => {
+        const previous = selection();
+        if (previous) await resumeSelected(previous.token, capture(), ++starts);
+      }),
+    stop: async () => {
+      const request = operation + 1;
+      setError("");
+      try {
+        await stop();
+      } catch (e) {
+        if (!disposed && operation === request) setError(message(e));
+      }
+    },
+    control: (command: DvdCommand) => run(() => control(command)),
+    volume,
+    mute: async () => {
+      const value = await options.volume();
+      await volume(value === 0 ? (options.unmutedVolume?.() ?? 0.5) : 0);
+    },
+  };
+}

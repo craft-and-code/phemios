@@ -240,3 +240,26 @@ fn retiring_the_share_stops_a_client_still_sending_the_request_headers() {
     );
     worker.join().unwrap();
 }
+
+#[test]
+fn separate_lossless_audio_resources_stay_in_the_exact_capability_and_filename_grammar() {
+    for name in [
+        "audio.m3u8",
+        "audio-init.mp4",
+        "audio-segment-0.m4s",
+        "audio-segment-18446744073709551615.m4s",
+    ] {
+        let request = format!("GET /cap/{name} HTTP/1.1\r\n\r\n");
+        assert_eq!(admitted(&request, "cap"), Some((name, "GET")));
+        assert!(admitted(&request, "other").is_none());
+    }
+    for name in [
+        "audio-segment-.m4s",
+        "audio-segment-../0.m4s",
+        "audio-segment-%30.m4s",
+        "audio-init.mp4?x",
+        "audio-audio-segment-0.m4s",
+    ] {
+        assert!(admitted(&format!("GET /cap/{name} HTTP/1.1\r\n\r\n"), "cap").is_none());
+    }
+}

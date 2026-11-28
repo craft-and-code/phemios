@@ -896,15 +896,12 @@ fn processed_integer_callback_uses_the_shared_final_policy_after_one_volume_appl
         &mut spectrum,
         &mut transport,
     );
-    let mut reference = aede_audio::dsp::TpdfQuantizer::new();
+    let mut reference = aede_audio::dsp::OutputQuantizer::new(QuantizationMode::PreserveExact);
     let expected: Vec<_> = (0..frames)
         .flat_map(|_| [reference.i16(0.125), reference.i16(-0.125)])
         .collect();
     assert_eq!(actual, expected);
-    assert_eq!(
-        transport.quantizer.stats().quantized_samples,
-        (frames * 2) as u64
-    );
+    assert_eq!(transport.quantizer.stats().quantized_samples, 0);
     assert_eq!(count.load(Ordering::Acquire), frames as u64);
 }
 
@@ -1066,4 +1063,123 @@ fn live_dsp_waits_for_decoded_reserve_and_a_complete_callback_then_recovers() {
         512,
         "a fully decoded short visit can drain before EOF"
     );
+}
+
+fn native_integer_callback<T: DeviceSample>(
+    frames: &[[f64; 8]],
+    channels: usize,
+) -> (Vec<T>, aede_audio::dsp::QuantizationStats) {
+    let (mut producer, mut consumer) = RingBuffer::new(frames.len() + 1);
+    for frame in frames {
+        producer.push(*frame).unwrap();
+    }
+    let signals = completed_signals();
+    signals.processed_pcm();
+    signals.paused.store(false, Ordering::Release);
+    signals.volume.store(0.25_f64.to_bits(), Ordering::Relaxed);
+    let count = AtomicU64::new(0);
+    let mut transport =
+        super::super::transport::Transport::with_ramp_ms(48000, Arc::default(), 0).unwrap();
+    let mut spectrum = super::super::spectrum::Spectrum::new(48000);
+    let mut output = vec![T::EQUILIBRIUM; frames.len() * channels];
+    for block in output.chunks_mut(channels * 61) {
+        render(
+            block,
+            channels,
+            &mut consumer,
+            &signals,
+            &count,
+            &mut spectrum,
+            &mut transport,
+        );
+    }
+    assert_eq!(count.load(Ordering::Acquire), frames.len() as u64);
+    (output, transport.quantizer.stats())
+}
+#[test]
+fn neutral_native_integer_output_retains_exact_cd_and_multichannel_dvd_words() {
+    let words: Vec<i16> = (0..2048).map(|i| (i * 31 - 32768) as i16).collect();
+    let cd: Vec<_> = words
+        .iter()
+        .map(|v| {
+            let mut bus = [0.; 8];
+            bus[0] = f64::from(*v) / 32768.;
+            bus[1] = f64::from(v.wrapping_add(1)) / 32768.;
+            bus
+        })
+        .collect();
+    let (actual, stats) = native_integer_callback::<i16>(&cd, 2);
+    let expected: Vec<_> = words.iter().flat_map(|v| [*v, v.wrapping_add(1)]).collect();
+    assert_eq!(
+        actual.iter().zip(&expected).position(|(a, b)| a != b),
+        None,
+        "CD words changed at the final callback"
+    );
+    assert_eq!(stats.quantized_samples, 0);
+    let dvd: Vec<_> = (0..2048)
+        .map(|i| {
+            let mut frame = [0.; 8];
+            for (channel, sample) in frame[..6].iter_mut().enumerate() {
+                *sample = f64::from(i * 31 + channel as i32 * 3 - 8_388_608) / 8_388_608.;
+            }
+            frame
+        })
+        .collect();
+    let (actual, stats) = native_integer_callback::<cpal::I24>(&dvd, 8);
+    let actual: Vec<_> = actual.iter().map(|sample| sample.inner()).collect();
+    let expected: Vec<_> = dvd
+        .iter()
+        .flat_map(|f| f.iter().map(|v| (v * 8_388_608.) as i32))
+        .collect();
+    assert_eq!(
+        actual.iter().zip(&expected).position(|(a, b)| a != b),
+        None,
+        "DVD words or silent channels changed at the final callback"
+    );
+    assert_eq!(stats.quantized_samples, 0);
+}
+#[test]
+fn fractional_native_rounding_keeps_continuous_dither_when_required() {
+    let value = 0.25 / 32768.;
+    let frame = [value, -value, 0., 0., 0., 0., 0., 0.];
+    let frames = vec![frame; 1000];
+    let (actual, stats) = native_integer_callback::<i16>(&frames, 8);
+    let mut reference = aede_audio::dsp::TpdfQuantizer::new();
+    let expected: Vec<_> = (0..frames.len())
+        .flat_map(|_| {
+            [
+                reference.i16(value),
+                reference.i16(-value),
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+            ]
+        })
+        .collect();
+    assert_eq!(actual, expected);
+    assert_eq!(stats.quantized_samples, (frames.len() * 2) as u64);
+}
+
+#[test]
+fn neutral_dsp_does_not_dither_exact_signed_32_bit_words() {
+    let source: Vec<_> = (0..2048)
+        .map(|n| {
+            let mut frame = [0.; 8];
+            for (c, sample) in frame.iter_mut().enumerate() {
+                *sample = f64::from((c as i32 + 1) * 0x1000001 + n * 19) / 2147483648.;
+            }
+            frame
+        })
+        .collect();
+    let (actual, stats) = native_integer_callback::<i32>(&source, 8);
+    let expected: Vec<_> = source
+        .iter()
+        .flatten()
+        .map(|v| (v * 2147483648.) as i32)
+        .collect();
+    assert_eq!(actual, expected);
+    assert_eq!(stats.quantized_samples, 0);
 }

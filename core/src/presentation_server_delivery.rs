@@ -53,8 +53,8 @@ impl DeliveryReport {
     pub(super) fn resource_mut(&mut self, name: &str) -> &mut ResourceGets {
         match name {
             "index.m3u8" => &mut self.index,
-            "stream.m3u8" => &mut self.variant,
-            "init.mp4" => &mut self.init,
+            "stream.m3u8" | "audio.m3u8" => &mut self.variant,
+            "init.mp4" | "audio-init.mp4" => &mut self.init,
             _ => &mut self.fragments,
         }
     }

@@ -75,9 +75,13 @@ static NSInteger presentation_audio_read(struct PresentationAudioRing *ring, dou
 @property AVAudioConverter *converter;
 @property AVAudioPCMBuffer *input;
 @property AVAudioPCMBuffer *output;
+@property CMTime inputEnd;
+@property CMTime convertedEnd;
 - (NSString *)start;
 - (NSInteger)readFrames:(double *)samples capacity:(NSUInteger)capacity error:(NSString **)error;
 - (BOOL)prepareRate:(double)rate;
+- (OSStatus)captureFormat:(AudioStreamBasicDescription *)format;
+- (BOOL)captureFormatValid;
 - (NSString *)drain:(void (^)(CMSampleBufferRef))receive;
 - (NSString *)mute;
 - (void)stop;
@@ -148,6 +152,7 @@ static NSInteger presentation_audio_read(struct PresentationAudioRing *ring, dou
     self.observedProcesses = snapshot; self.observedMediaActive = mediaActive; return nil;
 } }
 - (BOOL)prepareRate:(double)rate {
+    self.captureRate = rate; self.inputEnd = kCMTimeInvalid; self.convertedEnd = kCMTimeInvalid;
     AVAudioFormat *input = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatFloat64 sampleRate:rate channels:2 interleaved:YES];
     AVAudioFormat *output = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatFloat32 sampleRate:48000 channels:2 interleaved:YES];
     self.converter = [[AVAudioConverter alloc] initFromFormat:input toFormat:output]; self.converter.primeMethod = AVAudioConverterPrimeMethod_None;
@@ -155,15 +160,39 @@ static NSInteger presentation_audio_read(struct PresentationAudioRing *ring, dou
     self.output = [[AVAudioPCMBuffer alloc] initWithPCMFormat:output frameCapacity:49152];
     return self.converter && self.input && self.output;
 }
+- (OSStatus)captureFormat:(AudioStreamBasicDescription *)format {
+    AudioObjectPropertyAddress address = {kAudioTapPropertyFormat, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+    UInt32 bytes = sizeof(*format);
+    return AudioObjectGetPropertyData(_tap, &address, 0, NULL, &bytes, format);
+}
+- (BOOL)captureFormatValid {
+    AudioStreamBasicDescription format = {0};
+    if (!_ring || [self captureFormat:&format] != noErr) return NO;
+    UInt32 word = format.mBitsPerChannel / 8;
+    UInt32 frame = word * ((format.mFormatFlags & kAudioFormatFlagIsNonInterleaved) ? 1 : 2);
+    return format.mFormatID == kAudioFormatLinearPCM && (format.mFormatFlags & kAudioFormatFlagIsFloat)
+        && !(format.mFormatFlags & kAudioFormatFlagIsBigEndian) && format.mChannelsPerFrame == 2
+        && (format.mBitsPerChannel == 32 || format.mBitsPerChannel == 64) && format.mBitsPerChannel == _ring->bits
+        && format.mSampleRate == self.captureRate && format.mFramesPerPacket == 1
+        && format.mBytesPerFrame == frame && format.mBytesPerPacket == frame;
+}
 - (NSString *)drain:(void (^)(CMSampleBufferRef))receive {
     if (!_ring) return nil;
     if (self.refreshError) return self.refreshError;
+    if (![self captureFormatValid]) return @"Le format de capture a changé. Relancez le partage sur la nouvelle sortie.";
     double now = NSProcessInfo.processInfo.systemUptime;
     if (_tap && now >= self.nextProcessCheck) { self.nextProcessCheck = now + 1; NSString *error = [self refreshProcesses]; if (error) return error; }
     if (atomic_load(&_ring->invalid)) return @"La capture audio TV a perdu des données. Relancez le partage.";
     unsigned read = atomic_load_explicit(&_ring->read, memory_order_relaxed), write = atomic_load_explicit(&_ring->write, memory_order_acquire);
     while (read != write) {
         struct PresentationAudioBlock *block = &_ring->blocks[read % PRESENTATION_AUDIO_SLOTS];
+        CMTime start = CMClockMakeHostTimeFromSystemUnits(block->host);
+        // Capture timestamps use the source clock; converted frames need one
+        // continuous 48-kHz clock, not a fresh fractional boundary each callback.
+        if (!CMTIME_IS_VALID(self.inputEnd) || fabs(CMTimeGetSeconds(CMTimeSubtract(start, self.inputEnd))) > 2. / self.captureRate) {
+            [self.converter reset]; self.convertedEnd = start;
+        }
+        self.inputEnd = CMTimeAdd(start, CMTimeMake(block->frames, (int32_t)self.captureRate));
         self.input.frameLength = block->frames;
         double peak = 0; for (UInt32 index = 0; index < block->frames * 2; index++) peak = fmax(peak, fabs(block->samples[index])); self.peak = peak;
         memcpy(self.input.mutableAudioBufferList->mBuffers[0].mData, block->samples, block->frames * 2 * sizeof(double));
@@ -174,10 +203,11 @@ static NSInteger presentation_audio_read(struct PresentationAudioRing *ring, dou
         if (status == AVAudioConverterOutputStatus_Error || error) return @"La conversion du son TV a échoué.";
         for (UInt32 offset = 0; offset < self.output.frameLength; offset += PRESENTATION_AUDIO_FRAMES) {
             UInt32 frames = MIN(PRESENTATION_AUDIO_FRAMES, self.output.frameLength - offset);
-            CMTime time = CMTimeAdd(CMClockMakeHostTimeFromSystemUnits(block->host), CMTimeMake(offset, 48000));
+            CMTime time = self.convertedEnd;
             CMSampleBufferRef pcm = presentation_pcm(time, frames, (const float *)self.output.audioBufferList->mBuffers[0].mData + offset * 2);
             if (!pcm) return @"Préparation du son TV impossible.";
             receive(pcm); CFRelease(pcm);
+            self.convertedEnd = CMTimeAdd(time, CMTimeMake(frames, 48000));
         }
         atomic_store_explicit(&_ring->read, ++read, memory_order_release);
     }
@@ -188,9 +218,7 @@ static NSInteger presentation_audio_read(struct PresentationAudioRing *ring, dou
     NSString *failure = [self refreshProcesses];
     if (failure) { *error = failure; return -1; }
     if (atomic_load(&_ring->invalid)) { *error = @"La capture DSP a perdu des données. Relancez la lecture."; return -1; }
-    AudioObjectPropertyAddress address = {kAudioTapPropertyFormat, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
-    AudioStreamBasicDescription format = {0}; UInt32 bytes = sizeof(format);
-    if (AudioObjectGetPropertyData(_tap, &address, 0, NULL, &bytes, &format) != noErr || format.mSampleRate != self.captureRate || format.mBitsPerChannel != _ring->bits) {
+    if (![self captureFormatValid]) {
         *error = @"Le format de capture a changé. Relancez le média sur la nouvelle sortie."; return -1;
     }
     NSInteger count = presentation_audio_read(_ring, samples, capacity);

@@ -101,7 +101,7 @@ export const sections: readonly { id: Section; label: string; symbol: string }[]
   { id: "radio", label: t("Radio"), symbol: "radio" },
   { id: "podcasts", label: t("Podcasts"), symbol: "podcast" },
   { id: "streaming", label: t("Streaming"), symbol: "streaming" },
-  { id: "cd", label: t("CD audio"), symbol: "cd" },
+  { id: "cd", label: t("CD et DVD"), symbol: "cd" },
   { id: "relations", label: t("Relations"), symbol: "graph" },
   { id: "encyclopedia", label: t("Encyclopédie"), symbol: "book" },
   { id: "doctor", label: "Diagnostic", symbol: "doctor" },

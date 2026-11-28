@@ -125,17 +125,16 @@ fn admitted<'a>(request: &'a str, capability: &str) -> Option<(&'a str, &'a str)
         .strip_prefix('/')?
         .strip_prefix(capability)?
         .strip_prefix('/')?;
-    if name != "index.m3u8"
-        && name != "stream.m3u8"
-        && name != "init.mp4"
-        && !(name
-            .strip_prefix("segment-")?
-            .strip_suffix(".m4s")?
-            .bytes()
-            .all(|b| b.is_ascii_digit())
-            && name.len() <= 32
-            && name.len() > 12)
-    {
+    let fragment = name.strip_prefix("audio-").unwrap_or(name);
+    let sequence = fragment
+        .strip_prefix("segment-")
+        .and_then(|v| v.strip_suffix(".m4s"));
+    if !matches!(
+        name,
+        "index.m3u8" | "stream.m3u8" | "audio.m3u8" | "init.mp4" | "audio-init.mp4"
+    ) && !sequence.is_some_and(|n| {
+        !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) && fragment.len() <= 32
+    }) {
         return None;
     }
     Some((name, method))
@@ -220,8 +219,10 @@ fn respond(
     if method == "GET" && fragment {
         delivery.record(|r| r.max_fragment_bytes = r.max_fragment_bytes.max(bytes.len() as u64));
     }
-    let mime = if matches!(name, "index.m3u8" | "stream.m3u8") {
+    let mime = if matches!(name, "index.m3u8" | "stream.m3u8" | "audio.m3u8") {
         "application/vnd.apple.mpegurl"
+    } else if name.starts_with("audio-") {
+        "audio/mp4"
     } else {
         "video/mp4"
     };

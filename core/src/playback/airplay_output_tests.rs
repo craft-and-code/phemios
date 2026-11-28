@@ -1,0 +1,332 @@
+use super::*;
+#[test]
+fn native_pcm_ignores_the_mac_device_and_preserves_source_words_clock_and_speakers() {
+    for (rate, channels, mask) in [
+        (44100, 1, 1),
+        (44100, 2, 3),
+        (96000, 6, 0x3f),
+        (192000, 8, 0x63f),
+    ] {
+        let signals = Arc::new(Signals::default());
+        let lease = crate::airplay_pcm::Lease::begin(&signals.airplay).unwrap();
+        signals.volume.store(1_f64.to_bits(), Ordering::Release);
+        signals.ramp_ms.store(0, Ordering::Release);
+        let mut output = Output::open_speakers(
+            "no-such-local-device",
+            signals.clone(),
+            Some(rate),
+            Default::default(),
+            channels,
+            false,
+            24,
+        )
+        .unwrap();
+        assert_eq!(output.rate, rate);
+        assert_eq!(output.channels, usize::from(channels.max(2)));
+        assert_eq!(output.sample_bits, 32);
+        assert!(
+            lease.format().unwrap().is_none(),
+            "a provisional stereo voice must not lock the HLS format"
+        );
+        let expected: Vec<[i32; 8]> = (0..rate / 100)
+            .map(|f| {
+                let mut frame = [0; 8];
+                for (c, word) in frame[..usize::from(channels)].iter_mut().enumerate() {
+                    let edges = [i32::MIN, i32::MAX, 1, -1, 0, 0x7fff_ff00, -0x7fff_ff00, 257];
+                    *word = if f < edges.len() as u32 {
+                        edges[(f as usize + c) % edges.len()]
+                    } else {
+                        (c as i32 + 1) * 0x1000001 + f as i32 * 19
+                    };
+                }
+                frame
+            })
+            .collect();
+        for frame in &expected {
+            output
+                .producer
+                .push(frame.map(|v| f64::from(v) / 2147483648.))
+                .unwrap();
+        }
+        output.finish();
+        output.processed_pcm();
+        output
+            .admit_presentation(aede_audio::dsp::ChannelLayout::Mask(mask))
+            .unwrap();
+        signals.paused.store(false, Ordering::Release);
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let mut actual = Vec::new();
+        let mut block = [[0; 8]; 8192];
+        while output.consumed.load(Ordering::Acquire) < expected.len() as u64
+            || actual.len() < expected.len()
+        {
+            let read = lease.read(&mut block).unwrap();
+            actual.extend_from_slice(&block[..read.frames]);
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        output.freeze().unwrap();
+        assert_eq!(
+            lease.format().unwrap(),
+            Some(crate::airplay_pcm::Format {
+                rate,
+                channels,
+                mask,
+                bits: 32,
+            })
+        );
+        assert_eq!(&actual[..expected.len()], expected);
+    }
+}
+#[test]
+fn closed_or_unknown_clock_destinations_cannot_fall_back_to_the_local_device() {
+    let signals = Arc::new(Signals::default());
+    let lease = crate::airplay_pcm::Lease::begin(&signals.airplay).unwrap();
+    assert!(Output::open_preferred("no-such-local-device", signals.clone(), None).is_err());
+    lease.close();
+    assert!(Output::open_preferred("no-such-local-device", signals, Some(48000)).is_err());
+}
+
+#[test]
+fn an_owned_output_quiesces_normally_after_remote_retirement() {
+    let signals = Arc::new(Signals::default());
+    let lease = crate::airplay_pcm::Lease::begin(&signals.airplay).unwrap();
+    let output =
+        Output::open_preferred("not-a-local-device", signals.clone(), Some(44100)).unwrap();
+    output
+        .admit_presentation(aede_audio::dsp::ChannelLayout::STEREO)
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(20));
+    lease.close();
+    std::thread::sleep(Duration::from_millis(20));
+    output.freeze().unwrap();
+    assert!(!output.failed.load(Ordering::Acquire));
+}
+#[test]
+fn next_tracks_cannot_change_clock_layout_or_precision_inside_an_owned_rendition() {
+    let signals = Arc::new(Signals::default());
+    let _lease = crate::airplay_pcm::Lease::begin(&signals.airplay).unwrap();
+    let output = Output::open_preferred("not-a-local-device", signals, Some(96000)).unwrap();
+    let stereo = aede_audio::dsp::ChannelLayout::STEREO;
+    output.admit_presentation(stereo).unwrap();
+    output
+        .validate_presentation_source(
+            96000,
+            stereo,
+            None,
+            Some(&json!({"bit_depth":32,"floating":false})),
+        )
+        .unwrap();
+    assert!(
+        output
+            .validate_presentation_source(44100, stereo, None, None)
+            .is_err()
+    );
+    output
+        .validate_presentation_source(44100, stereo, Some(96000), None)
+        .unwrap();
+    for source_rate in [44100, 96000] {
+        assert!(
+            output
+                .validate_presentation_source(source_rate, stereo, Some(88200), None)
+                .is_err(),
+            "an explicit rate must match the active rendition, not merely be present"
+        );
+    }
+    assert!(
+        output
+            .validate_presentation_source(
+                96000,
+                aede_audio::dsp::ChannelLayout::Mask(0x3f),
+                None,
+                None
+            )
+            .is_err()
+    );
+    for precision in [
+        json!({"bit_depth":32,"floating":true}),
+        json!({"bit_depth":64,"floating":true}),
+        json!({"bit_depth":64,"floating":false}),
+        json!({"bit_depth":null,"floating":false,"lossless":true}),
+    ] {
+        assert!(
+            output
+                .validate_presentation_source(96000, stereo, None, Some(&precision))
+                .is_err()
+        );
+    }
+}
+
+#[test]
+fn cast_quantizes_once_to_the_source_compatible_grid_and_keeps_32_bit_originals() {
+    for source_bits in [16_u16, 24, 32] {
+        let signals = Arc::new(Signals::default());
+        let client = crate::network::test_support::client("http://127.0.0.1:12340".into());
+        let lease = crate::airplay_pcm::Lease::begin_owned(
+            &signals.airplay,
+            client,
+            "local:7".into(),
+            crate::airplay_pcm::Target::Chromecast,
+        )
+        .unwrap();
+        signals.volume.store(1_f64.to_bits(), Ordering::Release);
+        signals.ramp_ms.store(0, Ordering::Release);
+        let mut output =
+            Output::open_preferred("no-local-device", signals.clone(), Some(96000)).unwrap();
+        let expected: Vec<_> = (0..960_i32)
+            .map(|n| {
+                let edges = [i32::MIN, i32::MAX, 1, -1, 0, 0x7fff_ff00, -0x7fff_ff00, 257];
+                if n < edges.len() as i32 {
+                    let mask = -1_i32 << (32 - source_bits);
+                    let left = edges[n as usize] & mask;
+                    let right = edges[(n as usize + 1) % edges.len()] & mask;
+                    [left, right, 0, 0, 0, 0, 0, 0]
+                } else {
+                    let word = (n * 19 + 123) << (32 - source_bits);
+                    [word, -word, 0, 0, 0, 0, 0, 0]
+                }
+            })
+            .collect();
+        for frame in &expected {
+            output
+                .producer
+                .push(frame.map(|v| f64::from(v) / 2147483648.))
+                .unwrap();
+        }
+        output.finish();
+        output.processed_pcm();
+        output
+            .admit_presentation_precision(aede_audio::dsp::ChannelLayout::STEREO, Some(source_bits))
+            .unwrap();
+        signals.paused.store(false, Ordering::Release);
+        let mut actual = Vec::new();
+        let mut target = [[0; 8]; 8192];
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while actual.len() < expected.len() {
+            let read = lease.read(&mut target).unwrap();
+            actual.extend_from_slice(&target[..read.frames]);
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        output.freeze().unwrap();
+        assert_eq!(&actual[..expected.len()], expected);
+        assert_eq!(
+            lease.format().unwrap().unwrap().bits,
+            if source_bits <= 24 { 24 } else { 32 }
+        );
+        if source_bits <= 24 {
+            assert!(
+                output
+                    .validate_presentation_source(
+                        96000,
+                        aede_audio::dsp::ChannelLayout::STEREO,
+                        None,
+                        Some(&json!({"bit_depth":32,"floating":false}))
+                    )
+                    .is_err()
+            );
+        }
+    }
+}
+
+#[test]
+fn a_repeated_format_cannot_mutate_the_precision_or_layout_of_an_active_encoder() {
+    let signals = Arc::new(Signals::default());
+    let client = crate::network::test_support::client("http://127.0.0.1:12340".into());
+    let _lease = crate::airplay_pcm::Lease::begin_owned(
+        &signals.airplay,
+        client,
+        "local:7".into(),
+        crate::airplay_pcm::Target::Chromecast,
+    )
+    .unwrap();
+    let output = Output::open_preferred("no-local-device", signals, Some(96000)).unwrap();
+    output
+        .admit_presentation_precision(aede_audio::dsp::ChannelLayout::STEREO, Some(24))
+        .unwrap();
+    assert!(
+        output
+            .admit_presentation_precision(aede_audio::dsp::ChannelLayout::STEREO, Some(32))
+            .is_err()
+    );
+    assert!(
+        output
+            .admit_presentation_precision(aede_audio::dsp::ChannelLayout::MONO, Some(24))
+            .is_err()
+    );
+    output
+        .admit_presentation_precision(aede_audio::dsp::ChannelLayout::STEREO, Some(16))
+        .unwrap();
+}
+
+#[test]
+fn a_cast_24_bit_rendition_refuses_an_unknown_next_source_precision() {
+    let signals = Arc::new(Signals::default());
+    let client = crate::network::test_support::client("http://127.0.0.1:12340".into());
+    let _lease = crate::airplay_pcm::Lease::begin_owned(
+        &signals.airplay,
+        client,
+        "local:7".into(),
+        crate::airplay_pcm::Target::Chromecast,
+    )
+    .unwrap();
+    let output = Output::open_preferred("no-local-device", signals, Some(96000)).unwrap();
+    let layout = aede_audio::dsp::ChannelLayout::STEREO;
+    output
+        .admit_presentation_precision(layout, Some(24))
+        .unwrap();
+    for precision in [None, Some(json!({"bit_depth":null,"floating":false}))] {
+        assert!(
+            output
+                .validate_presentation_source(96000, layout, None, precision.as_ref())
+                .is_err(),
+            "unknown precision cannot be presumed to fit a sealed PCM24 rendition"
+        );
+    }
+}
+
+#[test]
+fn reopening_a_cast_voice_retains_the_active_wider_carrier_and_processed_low_bits() {
+    let signals = Arc::new(Signals::default());
+    let client = crate::network::test_support::client("http://127.0.0.1:12340".into());
+    let lease = crate::airplay_pcm::Lease::begin_owned(
+        &signals.airplay,
+        client,
+        "local:7".into(),
+        crate::airplay_pcm::Target::Chromecast,
+    )
+    .unwrap();
+    signals.volume.store(1_f64.to_bits(), Ordering::Release);
+    signals.ramp_ms.store(0, Ordering::Release);
+    let layout = aede_audio::dsp::ChannelLayout::STEREO;
+    let original = Output::open_preferred("no-local-device", signals.clone(), Some(96000)).unwrap();
+    original
+        .admit_presentation_precision(layout, Some(32))
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while lease.format().unwrap().is_none() {
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    drop(original);
+    let mut next = Output::open_preferred("no-local-device", signals.clone(), Some(96000)).unwrap();
+    next.admit_presentation_precision(layout, Some(24)).unwrap();
+    let expected = [123, -123, 0, 0, 0, 0, 0, 0];
+    next.producer
+        .push(expected.map(|v| f64::from(v) / 2147483648.))
+        .unwrap();
+    next.finish();
+    next.processed_pcm();
+    signals.paused.store(false, Ordering::Release);
+    let mut target = [[0; 8]; 8192];
+    loop {
+        let read = lease.read(&mut target).unwrap();
+        if read.frames != 0 && read.epoch > 1 {
+            break;
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(lease.format().unwrap().unwrap().bits, 32);
+    assert_eq!(target[0], expected);
+}

@@ -40,23 +40,41 @@ static CMSampleBufferRef presentation_pcm(CMTime time, size_t frames, const floa
     if (data) CFRelease(data); if (description) CFRelease(description);
     return status == noErr ? buffer : NULL;
 }
+#include "presentation_pcm.h"
+#include "presentation_flac.h"
 #include "presentation_audio.h"
 #include "media_audio.h"
 typedef void (*PresentationReply)(void *, const char *);
+@interface PhemiosHlsTrack : NSObject
+@property NSMutableArray<NSDictionary *> *segments, *retained;
+@property NSUInteger sequence;
+@property double mediaTime, longest;
+@end
+@implementation PhemiosHlsTrack
+- (instancetype)init { self = [super init]; if (self) { _segments = [NSMutableArray array]; _retained = [NSMutableArray array]; } return self; }
+@end
 @interface PhemiosPresentation : NSObject <SCStreamOutput, SCStreamDelegate, AVAssetWriterDelegate, AVRoutePickerViewDelegate>
 @property SCStream *stream;
 @property PhemiosPresentationAudio *sound;
+@property void *pcmContext;
+@property PhemiosPcmRead pcmRead;
+@property PhemiosPcmRelease pcmRelease;
+@property PhemiosPcmInfo pcmFormat;
+@property PhemiosFlacAudio *flac;
+- (BOOL)appendNativeFrames:(const int32_t *)frames count:(size_t)count at:(CMTime)time;
+@property uint64_t pcmEpoch;
+@property CMTime pcmOrigin;
+- (BOOL)prepareNativeAudio;
+- (void)drainNativeAudio;
 @property AVAssetWriter *writer;
+@property AVAssetWriter *audioWriter;
 @property AVAssetWriterInput *video;
 @property AVAssetWriterInput *audio;
 @property AVAssetWriterInputPixelBufferAdaptor *pixels;
 @property dispatch_queue_t queue;
 @property dispatch_source_t clock;
 @property NSMutableDictionary<NSString *, NSData *> *resources;
-@property NSMutableArray<NSDictionary *> *segments;
-@property NSMutableArray<NSDictionary *> *retainedSegments;
-@property double mediaTime;
-@property double longestPlaylist;
+@property PhemiosHlsTrack *videoTrack, *audioTrack;
 @property AVPlayer *player;
 @property(weak) NSWindow *window;
 @property(weak) NSWindow *captureWindow;
@@ -64,7 +82,6 @@ typedef void (*PresentationReply)(void *, const char *);
 @property NSURL *url;
 @property NSString *failure;
 @property uint64_t identifier;
-@property NSUInteger sequence;
 @property CMTime epoch;
 @property CMTime audioEnd;
 @property CMTime lastAudio;
@@ -99,7 +116,7 @@ static PhemiosPresentation *held_presentation(void) {
     self = [super init];
     if (self) {
         _queue = dispatch_queue_create("fr.craftandcode.phemios.presentation", DISPATCH_QUEUE_SERIAL);
-        _resources = [NSMutableDictionary dictionary]; _segments = [NSMutableArray array]; _retainedSegments = [NSMutableArray array];
+        _resources = [NSMutableDictionary dictionary]; _videoTrack = [PhemiosHlsTrack new]; _audioTrack = [PhemiosHlsTrack new];
         _epoch = kCMTimeInvalid; _audioEnd = kCMTimeZero; _lastAudio = kCMTimeInvalid;
     }
     return self;
@@ -136,12 +153,37 @@ static PhemiosPresentation *held_presentation(void) {
     if (![self.writer canAddInput:self.video]) return NO;
     [self.writer addInput:self.video];
     }
-    self.audio = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio outputSettings:@{
-        AVFormatIDKey: @(kAudioFormatMPEG4AAC), AVSampleRateKey: @48000,
-        AVNumberOfChannelsKey: @2, AVEncoderBitRateKey: @192000 }];
+    if (self.pcmRead && !self.airplay) {
+        self.flac = [[PhemiosFlacAudio alloc] initWithFormat:self.pcmFormat];
+        if (!self.flac) return NO;
+        self.audio = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio outputSettings:nil sourceFormatHint:self.flac.format];
+    } else {
+    NSDictionary *settings;
+    if (self.pcmRead) {
+        AudioChannelLayout layout = {0}; layout.mChannelLayoutTag = presentation_alac_layout(self.pcmFormat.mask);
+        if (!layout.mChannelLayoutTag) return NO;
+        settings = @{AVFormatIDKey: @(kAudioFormatAppleLossless), AVSampleRateKey: @(self.pcmFormat.rate),
+            AVNumberOfChannelsKey: @(self.pcmFormat.channels), AVEncoderBitDepthHintKey: @32,
+            AVChannelLayoutKey: [NSData dataWithBytes:&layout length:sizeof(layout)]};
+    } else settings = @{AVFormatIDKey: @(kAudioFormatMPEG4AAC), AVSampleRateKey: @48000, AVNumberOfChannelsKey: @2, AVEncoderBitRateKey: @192000};
+    self.audio = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio outputSettings:settings];
+    }
     self.audio.expectsMediaDataInRealTime = YES;
-    if (![self.writer canAddInput:self.audio]) return NO;
-    [self.writer addInput:self.audio];
+    if (self.flac) {
+        // HLS forbids mixed encode/passthrough in one AVAssetWriter. Use standard alternate audio.
+        if (self.audioOnly) return NO;
+        self.audioWriter = [[AVAssetWriter alloc] initWithContentType:UTTypeMPEG4Movie];
+        self.audioWriter.outputFileTypeProfile = AVFileTypeProfileMPEG4AppleHLS;
+        self.audioWriter.preferredOutputSegmentInterval = CMTimeMake(1, 2);
+        self.audioWriter.initialSegmentStartTime = kCMTimeZero; self.audioWriter.delegate = self;
+        if (![self.audioWriter canAddInput:self.audio]) return NO;
+        [self.audioWriter addInput:self.audio];
+        if (![self.audioWriter startWriting]) return NO;
+        [self.audioWriter startSessionAtSourceTime:kCMTimeZero];
+    } else {
+        if (![self.writer canAddInput:self.audio]) return NO;
+        [self.writer addInput:self.audio];
+    }
     if (![self.writer startWriting]) return NO;
     [self.writer startSessionAtSourceTime:kCMTimeZero];
     return YES;
@@ -151,10 +193,14 @@ static PhemiosPresentation *held_presentation(void) {
         void (^prepare)(SCWindow *) = ^(SCWindow *selected) {
             dispatch_async(self.queue, ^{
                 if (self.retired) return;
-                self.sound = [PhemiosPresentationAudio new];
-                NSString *audioError = [self.sound start];
-                if (audioError) { [self finish:audioError]; return; }
-                if (![self encoder]) { [self finish:@"Impossible de préparer le flux vidéo du Mac."]; return; }
+                if (self.pcmRead) {
+                    if (self.playbackOnly) self.imageContext = [CIContext contextWithOptions:@{kCIContextWorkingColorSpace: NSNull.null}];
+                } else {
+                    self.sound = [PhemiosPresentationAudio new];
+                    NSString *audioError = [self.sound start];
+                    if (audioError) { [self finish:audioError]; return; }
+                    if (![self encoder]) { [self finish:@"Impossible de préparer le flux vidéo du Mac."]; return; }
+                }
                 SCContentFilter *filter = selected ? [[SCContentFilter alloc] initWithDesktopIndependentWindow:selected] : nil;
                 SCStreamConfiguration *config = [SCStreamConfiguration new];
                 config.width = presentation_width; config.height = presentation_height; config.pixelFormat = kCVPixelFormatType_32BGRA;
@@ -178,6 +224,11 @@ static PhemiosPresentation *held_presentation(void) {
                 dispatch_source_set_event_handler(self.clock, ^{
                     PhemiosPresentation *strong = weak;
                     if (!strong || strong.retired) return;
+                    if (strong.pcmRead) {
+                        if (![strong prepareNativeAudio]) return;
+                        [strong drainNativeAudio];
+                        if (strong.retired) return;
+                    }
                     NSString *audioError = [strong.sound drain:^(CMSampleBufferRef pcm) { [strong stream:strong.stream didOutputSampleBuffer:pcm ofType:SCStreamOutputTypeAudio]; }];
                     if (audioError) { [strong finish:audioError]; return; }
                     if (!strong.audioOnly && !strong.frame) return;
@@ -205,7 +256,7 @@ static PhemiosPresentation *held_presentation(void) {
         else [SCShareableContent getShareableContentExcludingDesktopWindows:YES onScreenWindowsOnly:NO completionHandler:selectedContent];
         }
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC), dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-            if (!self.retired && self.reply) [self finish:@"Le flux de présentation n’a pas pu démarrer. Vérifiez les autorisations de capture du Mac."];
+            if (!self.retired && self.reply) [self finish:self.pcmRead ? @"Aucun format PCM actif. Lancez une lecture puis relancez le partage TV." : @"Le flux de présentation n’a pas pu démarrer. Vérifiez les autorisations de capture du Mac."];
         });
     } else [self finish:@"Le partage de la présentation nécessite macOS 13 ou ultérieur."];
 }
@@ -297,15 +348,77 @@ static PhemiosPresentation *held_presentation(void) {
     [self.imageContext render:image toCVPixelBuffer:output bounds:CGRectMake(0, 0, presentation_width, presentation_height) colorSpace:nil];
     return output;
 }
+- (BOOL)prepareNativeAudio {
+    if (self.writer) return YES;
+    PhemiosPcmInfo info = {0}; char error[512] = {0};
+    if (!self.pcmRead(self.pcmContext, NULL, 0, &info, error, sizeof(error))) {
+        [self finish:[NSString stringWithUTF8String:error] ?: @"La sortie PCM TV a été interrompue."]; return NO;
+    }
+    if (!info.rate) return NO;
+    if (!(self.airplay ? presentation_native_format(info) : presentation_flac_format(info))) {
+        [self finish:@"Ce format n’est pas conservé par l’encodeur du partage TV. Le partage est arrêté, sans rééchantillonnage ni mixage stéréo."]; return NO;
+    }
+    self.pcmFormat = info;
+    self.epoch = CMTimeAdd(CMClockGetTime(CMClockGetHostTimeClock()), CMTimeMake(info.offset_ns, 1000000000));
+    @try { if (![self encoder]) { [self finish:@"L’encodeur sans perte refuse la fréquence ou la précision de cette source."]; return NO; } }
+    @catch (NSException *exception) { (void)exception; [self finish:@"L’encodeur sans perte refuse ce format natif. Aucun rééchantillonnage n’a été appliqué."]; return NO; }
+    return YES;
+}
+- (void)drainNativeAudio {
+    int32_t frames[8192 * 8];
+    if (self.flac && ![self.flac drain:self.audio]) { [self finish:@"Le multiplexage FLAC a échoué."]; return; }
+    for (unsigned block = 0; block < 8 && !self.retired && self.audio.readyForMoreMediaData && !self.flac.packets.count; block++) {
+        PhemiosPcmInfo info = {0}; char error[512] = {0};
+        if (!self.pcmRead(self.pcmContext, frames, 8192, &info, error, sizeof(error))) { [self finish:[NSString stringWithUTF8String:error] ?: @"La sortie PCM TV a été interrompue."]; return; }
+        if (!info.frames) return;
+        if (info.rate != self.pcmFormat.rate || info.channels != self.pcmFormat.channels || info.mask != self.pcmFormat.mask || info.bits != self.pcmFormat.bits || info.frames > 8192) {
+            [self finish:@"Le format PCM a changé. Relancez le partage TV pour conserver sa fréquence et ses canaux."]; return;
+        }
+        CMTime source = CMTimeAdd(CMClockGetTime(CMClockGetHostTimeClock()), CMTimeMake(info.offset_ns, 1000000000));
+        if (self.pcmEpoch != info.epoch) {
+            self.pcmEpoch = info.epoch;
+            self.pcmOrigin = CMTimeSubtract(CMTimeMaximum(self.audioEnd, CMTimeSubtract(source, self.epoch)), CMTimeMake((int64_t)info.position, info.rate));
+        }
+        CMTime time = CMTimeAdd(self.pcmOrigin, CMTimeMake((int64_t)info.position, info.rate));
+        if (![self appendNativeFrames:frames count:info.frames at:time]) { [self finish:@"L’encodage sans perte du son TV a échoué."]; return; }
+        self.lastAudio = time;
+    }
+}
+
+- (BOOL)appendNativeFrames:(const int32_t *)frames count:(size_t)count at:(CMTime)time {
+    if (self.flac) {
+        // Keep one integer frame clock. Pad actual source gaps with silence, never drop programme words.
+        int64_t gap = CMTimeConvertScale(CMTimeSubtract(time, CMTimeMake((int64_t)self.flac.submitted, self.pcmFormat.rate)), self.pcmFormat.rate, kCMTimeRoundingMethod_RoundHalfAwayFromZero).value;
+        if (gap > (int64_t)self.pcmFormat.rate * 2) return NO;
+        while (gap > 0) {
+            size_t block = MIN((uint64_t)gap, 8192u);
+            if (![self.flac push:NULL count:block] || ![self.flac drain:self.audio]) return NO;
+            gap -= block;
+        }
+        if (![self.flac push:frames count:count] || ![self.flac drain:self.audio]) return NO;
+        self.audioEnd = CMTimeMake((int64_t)self.flac.submitted, self.pcmFormat.rate); return YES;
+    }
+    CMSampleBufferRef pcm = presentation_native_pcm(time, self.pcmFormat.rate, self.pcmFormat.channels, self.pcmFormat.mask, count, frames);
+    if (!pcm) return NO;
+    BOOL accepted = [self.audio appendSampleBuffer:pcm]; CFRelease(pcm);
+    if (accepted) self.audioEnd = CMTimeAdd(time, CMTimeMake((int64_t)count, self.pcmFormat.rate)); return accepted;
+}
+
 - (void)silenceUntil:(CMTime)time {
     // The caller reserves 500 ms for asynchronous captured PCM before filling idle gaps.
     // At most three 33 ms blocks per tick; static/paused views remain a valid live A/V stream.
     for (int index = 0; index < 3 && !self.retired && self.audio.readyForMoreMediaData && CMTimeCompare(self.audioEnd, time) <= 0; index++) {
-        CMSampleBufferRef silent = presentation_pcm(self.audioEnd, 1600, NULL);
+        uint32_t rate = self.pcmRead ? self.pcmFormat.rate : 48000;
+        size_t frames = MIN(8192u, rate / 30);
+        if (self.flac) {
+            if (![self appendNativeFrames:NULL count:frames at:self.audioEnd]) [self finish:@"Préparation du silence FLAC impossible."];
+            continue;
+        }
+        CMSampleBufferRef silent = self.pcmRead ? presentation_native_pcm(self.audioEnd, rate, self.pcmFormat.channels, self.pcmFormat.mask, frames, NULL) : presentation_pcm(self.audioEnd, frames, NULL);
         if (!silent) { [self finish:@"Préparation du son de la présentation impossible."]; return; }
         BOOL accepted = [self.audio appendSampleBuffer:silent]; CFRelease(silent);
         if (!accepted) { [self finish:@"L’encodage du son de la présentation a échoué."]; return; }
-        self.audioEnd = CMTimeAdd(self.audioEnd, CMTimeMake(1600, 48000));
+        self.audioEnd = CMTimeAdd(self.audioEnd, CMTimeMake((int64_t)frames, rate));
     }
 }
 
@@ -314,46 +427,46 @@ static PhemiosPresentation *held_presentation(void) {
     if (!self.retired) [self finish:@"Le Mac a interrompu le partage de la fenêtre Phémios."];
 }
 - (void)assetWriter:(AVAssetWriter *)writer didOutputSegmentData:(NSData *)data segmentType:(AVAssetSegmentType)type segmentReport:(AVAssetSegmentReport *)report {
-    (void)writer;
     if (self.retired) return;
     if (data.length > 8 * 1024 * 1024) { [self finish:@"Le flux de présentation dépasse la taille autorisée."]; return; }
+    BOOL separateAudio = writer == self.audioWriter;
+    PhemiosHlsTrack *track = separateAudio ? self.audioTrack : self.videoTrack;
+    NSString *initialization = separateAudio ? @"audio-init.mp4" : @"init.mp4";
+    NSString *playlistName = separateAudio ? @"audio.m3u8" : (self.airplay ? @"index.m3u8" : @"stream.m3u8");
     BOOL ready = NO;
     @synchronized(self) {
         if (type == AVAssetSegmentTypeInitialization) {
-            self.resources[@"init.mp4"] = data;
-            if (!self.airplay) {
+            self.resources[initialization] = data;
+            if (!self.airplay && !separateAudio) {
                 NSString *codec = presentation_avc_codec(data);
                 if (!codec) { [self finish:@"Impossible de décrire le format vidéo produit par le Mac pour Chromecast."]; return; }
-                NSString *master = [NSString stringWithFormat:@"#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-STREAM-INF:BANDWIDTH=10000000,RESOLUTION=%zux%zu,FRAME-RATE=30.000,CODECS=\"%@,mp4a.40.2\"\nstream.m3u8\n", presentation_width, presentation_height, codec];
+                uint64_t bandwidth = self.flac ? 10000000ull + (uint64_t)self.pcmFormat.rate * self.pcmFormat.channels * self.pcmFormat.bits * 11 / 10 : 10000000ull;
+                NSString *audio = self.flac ? [NSString stringWithFormat:@"#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"source\",NAME=\"Audio\",DEFAULT=YES,AUTOSELECT=YES,CHANNELS=\"%u\",URI=\"audio.m3u8\"\n",self.pcmFormat.channels] : @"";
+                NSString *master = [NSString stringWithFormat:@"#EXTM3U\n#EXT-X-VERSION:7\n%@#EXT-X-STREAM-INF:BANDWIDTH=%llu,RESOLUTION=%zux%zu,FRAME-RATE=30.000,CODECS=\"%@\"%@\nstream.m3u8\n", audio, (unsigned long long)bandwidth, presentation_width, presentation_height, [codec stringByAppendingString:self.flac ? @",fLaC" : @",mp4a.40.2"], self.flac ? @",AUDIO=\"source\"" : @""];
                 self.resources[@"index.m3u8"] = [master dataUsingEncoding:NSUTF8StringEncoding];
             }
-        }
-        else {
-            NSString *name = [NSString stringWithFormat:@"segment-%lu.m4s", (unsigned long)self.sequence++];
+        } else {
+            NSString *name = [NSString stringWithFormat:@"%@segment-%lu.m4s", separateAudio ? @"audio-" : @"", (unsigned long)track.sequence++];
             double duration = 0;
-            for (AVAssetSegmentTrackReport *track in report.trackReports) duration = fmax(duration, CMTimeGetSeconds(track.duration));
-            // The fixed target never changes during a live playlist (RFC 8216, 6.2.2).
-            if (!isfinite(duration) || duration <= 0 || round(duration) > 1) { [self finish:@"Le flux vidéo a été interrompu trop longtemps."]; return; }
-            self.mediaTime += duration;
-            self.resources[name] = data;
-            [self.segments addObject:@{@"name": name, @"duration": @(duration), @"sequence": @(self.sequence - 1)}];
+            for (AVAssetSegmentTrackReport *row in report.trackReports) duration = fmax(duration, CMTimeGetSeconds(row.duration));
+            if (!isfinite(duration) || duration <= 0 || round(duration) > 1) { [self finish:@"Le flux TV a été interrompu trop longtemps."]; return; }
+            track.mediaTime += duration; self.resources[name] = data;
+            [track.segments addObject:@{@"name":name,@"duration":@(duration),@"sequence":@(track.sequence - 1)}];
             NSDictionary *removed = nil;
-            if (self.segments.count > 8) { removed = self.segments.firstObject; [self.segments removeObjectAtIndex:0]; }
-            double window = 0; for (NSDictionary *row in self.segments) window += [row[@"duration"] doubleValue];
-            self.longestPlaylist = fmax(self.longestPlaylist, window);
-            if (removed) {
-                // A receiver may still fetch an URI after it leaves the visible playlist.
-                [self.retainedSegments addObject:@{@"name": removed[@"name"], @"expires": @(self.mediaTime + [removed[@"duration"] doubleValue] + self.longestPlaylist)}];
-            }
-            while (self.retainedSegments.count && [self.retainedSegments.firstObject[@"expires"] doubleValue] <= self.mediaTime) {
-                [self.resources removeObjectForKey:self.retainedSegments.firstObject[@"name"]]; [self.retainedSegments removeObjectAtIndex:0];
+            if (track.segments.count > 8) { removed = track.segments.firstObject; [track.segments removeObjectAtIndex:0]; }
+            double window = 0; for (NSDictionary *row in track.segments) window += [row[@"duration"] doubleValue];
+            track.longest = fmax(track.longest, window);
+            if (removed) [track.retained addObject:@{@"name":removed[@"name"],@"expires":@(track.mediaTime + [removed[@"duration"] doubleValue] + track.longest)}];
+            while (track.retained.count && [track.retained.firstObject[@"expires"] doubleValue] <= track.mediaTime) {
+                [self.resources removeObjectForKey:track.retained.firstObject[@"name"]]; [track.retained removeObjectAtIndex:0];
             }
             NSUInteger bytes = 0; for (NSData *resource in self.resources.allValues) bytes += resource.length;
-            if (self.resources.count > 34 || bytes > 64 * 1024 * 1024) { [self finish:@"Le flux de présentation dépasse la mémoire autorisée."]; return; }
-            NSMutableString *playlist = [NSMutableString stringWithFormat:@"#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:%@\n#EXT-X-INDEPENDENT-SEGMENTS\n#EXT-X-MAP:URI=\"init.mp4\"\n", self.segments.firstObject[@"sequence"]];
-            for (NSDictionary *row in self.segments) [playlist appendFormat:@"#EXTINF:%.6f,\n%@\n", [row[@"duration"] doubleValue], row[@"name"]];
-            self.resources[self.airplay ? @"index.m3u8" : @"stream.m3u8"] = [playlist dataUsingEncoding:NSUTF8StringEncoding];
-            ready = window >= 3 && self.resources[@"init.mp4"] != nil && self.resources[@"index.m3u8"] != nil;
+            if (self.resources.count > (self.flac ? 68u : 34u) || bytes > (self.pcmRead ? 256u : 64u) * 1024 * 1024) { [self finish:@"Le flux de présentation dépasse la mémoire autorisée."]; return; }
+            NSMutableString *playlist = [NSMutableString stringWithFormat:@"#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:%@\n#EXT-X-INDEPENDENT-SEGMENTS\n#EXT-X-MAP:URI=\"%@\"\n",track.segments.firstObject[@"sequence"],initialization];
+            for (NSDictionary *row in track.segments) [playlist appendFormat:@"#EXTINF:%.6f,\n%@\n",[row[@"duration"] doubleValue],row[@"name"]];
+            self.resources[playlistName] = [playlist dataUsingEncoding:NSUTF8StringEncoding];
+            ready = self.videoTrack.mediaTime >= 3 && self.resources[@"init.mp4"] && self.resources[@"index.m3u8"]
+                && (!self.flac || (self.audioTrack.mediaTime >= 3 && self.resources[@"audio-init.mp4"] && self.resources[@"audio.m3u8"]));
         }
     }
     if (ready) [self finish:nil];
@@ -431,10 +544,11 @@ static PhemiosPresentation *held_presentation(void) {
     dispatch_async(self.queue, ^{
         if (self.clock) { dispatch_source_cancel(self.clock); self.clock = nil; }
         [self.sound stop]; self.sound = nil;
+        if (self.pcmRelease) { self.pcmRelease(self.pcmContext); self.pcmContext = NULL; self.pcmRead = NULL; self.pcmRelease = NULL; }
         [self.stream stopCaptureWithCompletionHandler:^(NSError *error) { (void)error; }]; self.stream = nil; self.imageContext = nil;
-        [self.writer cancelWriting]; self.writer = nil;
+        [self.writer cancelWriting]; self.writer = nil; [self.audioWriter cancelWriting]; self.audioWriter = nil; self.flac = nil;
         if (self.frame) { CVPixelBufferRelease(self.frame); self.frame = NULL; }
-        @synchronized(self) { [self.resources removeAllObjects]; [self.segments removeAllObjects]; [self.retainedSegments removeAllObjects]; }
+        @synchronized(self) { [self.resources removeAllObjects]; [self.videoTrack.segments removeAllObjects]; [self.videoTrack.retained removeAllObjects]; [self.audioTrack.segments removeAllObjects]; [self.audioTrack.retained removeAllObjects]; }
     });
 }
 @end
@@ -458,9 +572,10 @@ static WKWebView *presentation_webview(NSView *view) {
     for (NSView *child in view.subviews) { WKWebView *found = presentation_webview(child); if (found) return found; }
     return nil;
 }
-bool phemios_presentation_start(uint64_t identifier, void *window, void *sourceWindow, const char *url, bool airplay, bool audioOnly, bool playbackOnly, void *context, PresentationReply reply) {
+static bool presentation_start(uint64_t identifier, void *window, void *sourceWindow, const char *url, bool airplay, bool audioOnly, bool playbackOnly, void *context, PresentationReply reply, void *pcmContext, PhemiosPcmRead pcmRead, PhemiosPcmRelease pcmRelease) {
     if (!NSThread.isMainThread || !window || !sourceWindow || !url || held_presentation()) return false;
     PhemiosPresentation *session = [PhemiosPresentation new]; session.identifier = identifier;
+    session.pcmContext = pcmContext; session.pcmRead = pcmRead; session.pcmRelease = pcmRelease;
     session.window = (__bridge NSWindow *)window;
     session.captureWindow = (__bridge NSWindow *)sourceWindow;
     if (@available(macOS 14, *)) {
@@ -509,6 +624,19 @@ unsigned char *phemios_presentation_read(uint64_t identifier, const char *name, 
 }
 void phemios_presentation_free(void *bytes) { free(bytes); }
 
+bool phemios_presentation_start(uint64_t identifier, void *window, void *sourceWindow, const char *url, bool airplay, bool audioOnly, bool playbackOnly, void *context, PresentationReply reply) {
+    return presentation_start(identifier, window, sourceWindow, url, airplay, audioOnly, playbackOnly, context, reply, NULL, NULL, NULL);
+}
+bool phemios_presentation_start_pcm(uint64_t identifier, void *window, void *sourceWindow, const char *url, bool audioOnly, bool playbackOnly, void *context, PresentationReply reply, void *pcmContext, PhemiosPcmRead read, PhemiosPcmRelease release) {
+    if (!read || !release || !pcmContext) return false;
+    return presentation_start(identifier, window, sourceWindow, url, true, audioOnly, playbackOnly, context, reply, pcmContext, read, release);
+}
+
+bool phemios_presentation_start_cast_pcm(uint64_t identifier, void *window, void *sourceWindow, const char *url, bool audioOnly, bool playbackOnly, void *context, PresentationReply reply, void *pcmContext, PhemiosPcmRead read, PhemiosPcmRelease release) {
+    if (!read || !release || !pcmContext) return false;
+    return presentation_start(identifier, window, sourceWindow, url, false, audioOnly, playbackOnly, context, reply, pcmContext, read, release);
+}
+
 bool phemios_presentation_airplay(uint64_t identifier, double x, double y) {
     PhemiosPresentation *session = held_presentation();
     if (!session || session.identifier != identifier || !NSThread.isMainThread || session.retired || !session.window.contentView) return false;
@@ -523,7 +651,8 @@ char *phemios_presentation_state(uint64_t identifier) {
             session.airplayStarted = YES;
             dispatch_async(session.queue, ^{ if (!session.retired) { NSString *error = [session.sound mute]; if (error) [session finish:error]; } });
         }
-        state = @{@"stopped": @(session.retired), @"cancelled": @(session.cancelled), @"error": session.failure ?: session.player.currentItem.error.localizedDescription ?: session.player.error.localizedDescription ?: @"", @"external": @([session airplayActive] && session.airplayStarted)};
+        NSDictionary *audio = session.pcmFormat.rate ? @{@"codec":session.airplay ? @"ALAC" : @"FLAC", @"sample_rate":@(session.pcmFormat.rate), @"bits":@(session.pcmFormat.bits), @"channels":@(session.pcmFormat.channels), @"mask":@(session.pcmFormat.mask)} : @{};
+        state = @{@"audio":audio, @"stopped": @(session.retired), @"cancelled": @(session.cancelled), @"error": session.failure ?: session.player.currentItem.error.localizedDescription ?: session.player.error.localizedDescription ?: @"", @"external": @([session airplayActive] && session.airplayStarted)};
     }
     NSData *json = [NSJSONSerialization dataWithJSONObject:state options:0 error:nil];
     NSString *text = [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding]; return strdup(text.UTF8String);

@@ -11,11 +11,12 @@ function Example(props: { empty: boolean }) {
     [searched, search] = createSignal(false),
     [fingerprint, inspect] = createSignal<{ key: string; sha256: string }>(),
     [playing, play] = createSignal(false),
-    [presented, present] = createSignal(false);
+    [presented, present] = createSignal(false),
+    [processing, setProcessing] = createSignal<"original" | "dsp">("original");
   return (
     <>
       <button onClick={() => setOpen(true)}>Chromecast</button>
-      <output>{presented() ? "playback" : ""}</output>
+      <output data-processing={processing()}>{presented() ? "playback" : ""}</output>
       <Show when={open()}>
         <ChromecastDialog
           presentation="tab"
@@ -53,6 +54,10 @@ function Example(props: { empty: boolean }) {
                   ? { name: "Salon", endpoint: "192.168.1.22:8009", protocol: "googlecast" }
                   : undefined,
               profiles: () => true,
+              processing,
+              setProcessing: (value) => {
+                if (value === "original" || value === "dsp") setProcessing(value);
+              },
               observed: fingerprint,
               enabled: () => true,
               active: playing,
@@ -93,6 +98,13 @@ export const Playback: Story = {
       modal = page.getByRole("dialog", { name: "Chromecast" }),
       dialog = within(modal);
     expect(dialog.queryByText(t("Ajouter un lecteur SlimProto"))).toBeNull();
+    const processing = dialog.getByRole("combobox", { name: t("Traitement audio") });
+    expect(processing).toHaveTextContent(t("Original · sans traitement"));
+    await userEvent.click(processing);
+    await userEvent.click(dialog.getByRole("option", { name: t("DSP 64 bits") }));
+    expect(processing).toHaveTextContent(t("DSP 64 bits"));
+    expect(page.getByRole("status")).not.toHaveTextContent("playback");
+
     await userEvent.click(dialog.getByRole("button", { name: t("Rechercher des Chromecast") }));
     await userEvent.click(dialog.getByRole("combobox", { name: t("Lecteur réseau") }));
     expect(dialog.queryByRole("option", { name: /OpenHome/ })).toBeNull();
@@ -107,10 +119,13 @@ export const Playback: Story = {
     );
     expect(modal.scrollWidth).toBeLessThanOrEqual(modal.clientWidth + 1);
     await userEvent.click(start);
+    expect(processing).toBeDisabled();
     await userEvent.click(dialog.getByRole("button", { name: t("Fermer") }));
     await userEvent.click(page.getByRole("button", { name: "Chromecast" }));
     const resumed = within(page.getByRole("dialog", { name: "Chromecast" }));
-    expect(resumed.getByRole("combobox")).toHaveTextContent("Salon · Chromecast");
+    expect(resumed.getByRole("combobox", { name: t("Lecteur réseau") })).toHaveTextContent(
+      "Salon · Chromecast",
+    );
     await userEvent.click(resumed.getByRole("button", { name: t("Arrêter le lecteur réseau") }));
     await userEvent.click(resumed.getByRole("button", { name: t("Présenter la vue Lecture") }));
     expect(page.queryByRole("dialog")).toBeNull();
@@ -128,6 +143,6 @@ export const NoReceiver: Story = {
     expect(
       await dialog.findByText(t("Aucun Chromecast trouvé sur le réseau d’Aède.")),
     ).toBeVisible();
-    expect(dialog.getByRole("combobox")).toBeDisabled();
+    expect(dialog.getByRole("combobox", { name: t("Lecteur réseau") })).toBeDisabled();
   },
 };

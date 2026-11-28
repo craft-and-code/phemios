@@ -12,7 +12,7 @@ import { ChoiceSelect } from "./ChoiceSelect";
 import { ActionButton } from "./ActionButton";
 import { RefreshButton } from "./RefreshButton";
 import { Feedback } from "./Feedback";
-/** A bounded original-file queue is sent directly by the selected Aède engine. */
+/** The selected Aède engine serves originals or an explicitly selected float64 DSP rendition. */
 export function NetworkAudioSettings(props: {
   castOnly?: boolean | undefined;
   audio: ReturnType<typeof createNetworkAudio>;
@@ -141,6 +141,23 @@ export function NetworkAudioSettings(props: {
           })),
         ]}
       />
+      <ChoiceSelect
+        label={t("Traitement audio")}
+        value={audio.processing()}
+        disabled={audio.busy() || audio.active() || !audio.enabled()}
+        onChange={audio.setProcessing}
+        options={[
+          { value: "original", label: t("Original · sans traitement") },
+          { value: "dsp", label: t("DSP 64 bits") },
+        ]}
+      />
+      <small>
+        {audio.processing() === "original"
+          ? t(
+              "Fichier d’origine transmis directement, sans préparation WAV. Le lecteur peut appliquer ses propres traitements.",
+            )
+          : t("Profil DSP appliqué avant l’envoi. La préparation peut retarder le démarrage.")}
+      </small>
       <Show when={!props.castOnly}>
         <details class="network-audio-manual">
           <summary>{t("Ajouter un lecteur SlimProto")}</summary>
@@ -207,9 +224,9 @@ export function NetworkAudioSettings(props: {
       <small>
         {props.castOnly
           ? t(
-              "Choisissez de 1 à 64 pistes de la même bibliothèque. Aède envoie les fichiers originaux au Chromecast, qui règle le volume.",
+              "Choisissez de 1 à 64 pistes de la même bibliothèque. Le volume se règle sur le lecteur réseau.",
             )
-          : t("Profils expérimentaux · fichiers originaux · compatibilité matérielle à vérifier.")}
+          : t("Profils expérimentaux · compatibilité matérielle à vérifier.")}
       </small>
       <div class="settings-actions">
         <ActionButton

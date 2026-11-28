@@ -133,7 +133,11 @@ async function nativeCall<T>(command: string, args: Record<string, unknown> = {}
     recordDiagnostic(event, "started");
   try {
     const result = await invoke<T>(command, { version: 1, ...args });
-    if (command !== "playback_state") recordDiagnostic(event, "ok", performance.now() - started);
+    if (
+      command !== "playback_state" &&
+      !(command === "dvd" && (args.action as { kind?: string } | undefined)?.kind === "status")
+    )
+      recordDiagnostic(event, "ok", performance.now() - started);
     return result;
   } catch (error) {
     recordDiagnostic(event, "error", performance.now() - started);
@@ -543,10 +547,15 @@ export const identifyCd = (token: string) => nativeCall<unknown>("cd_identify", 
 /** Only the native file dialog can choose a CUE path and admit its bounded relative BIN files. */
 export const openCdImage = () => nativeCall<string | null>("cd_open_image");
 export const ejectCd = (id: string) => nativeCall<unknown>("cd_eject", { id });
-export const startCd = (token: string, tracks: readonly string[], device: string, index: number) =>
-  nativeCall<void>("cd_start", { token, tracks, device, index });
+export const startCd = (
+  token: string,
+  tracks: readonly string[],
+  device: string,
+  index: number,
+  policy: string,
+  profile: string,
+) => nativeCall<void>("cd_start", { token, tracks, device, index, policy, profile });
 
-/** PCM credentials and device callbacks stay native; only bounded transport controls cross IPC. */
 export const playbackState = () => nativeCall<unknown>("playback_state");
 export const playbackOutputs = (policy = "without-effects") =>
   nativeCall<unknown>("playback_devices", { policy });
@@ -1388,3 +1397,10 @@ export const openMediaProxy = (
   address: string,
 ) => nativeCall<string>("media_proxy_open", { source, session: owner.nativeSession, address });
 export const closeMediaProxy = (url: string) => nativeCall<void>("media_proxy_close", { url });
+
+/** Native DVD controls accept only selected opaque identities and finite menu commands. */
+export const dvdRequest = (
+  source: SourceId,
+  owner: import("../library/server").AccountSession,
+  action: import("../dvd/model").DvdAction,
+) => nativeCall<unknown>("dvd", { source, session: owner.nativeSession, action });

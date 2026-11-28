@@ -15,20 +15,23 @@ pub(crate) async fn cd_scan(
     version: u32,
     id: Option<String>,
     cd: State<'_, Cd>,
+    dvd: State<'_, crate::dvd::Dvd>,
     player: State<'_, Arc<Player>>,
 ) -> Result<Value, String> {
     bridge(version)?;
+    let dvd = dvd.inner().clone();
     let cd = cd.0.clone();
     let player = player.inner().clone();
     blocking(move || {
         let mut library = cd.lock().map_err(|_| "Lecteurs CD indisponibles.")?;
         let state = player.snapshot()?;
         // Do not probe the same physical device while its dedicated reader owns it.
-        let reading = state["source"] == "cd"
-            && matches!(
-                state["status"].as_str(),
-                Some("playing" | "paused" | "connecting")
-            );
+        let reading = dvd.reading()
+            || state["source"] == "cd"
+                && matches!(
+                    state["status"].as_str(),
+                    Some("playing" | "paused" | "connecting")
+                );
         if !reading
             && !id
                 .as_deref()
@@ -53,6 +56,8 @@ pub(crate) async fn cd_start(
     tracks: Vec<String>,
     device: String,
     index: usize,
+    policy: String,
+    profile: String,
     cd: State<'_, Cd>,
     player: State<'_, Arc<Player>>,
     state: State<'_, Aede>,
@@ -111,7 +116,15 @@ pub(crate) async fn cd_start(
             },
             || {
                 admit(&stamps, || {
-                    player.start_cd(disc, tracks, device, index, Some(permission))
+                    player.start_cd(
+                        disc,
+                        tracks,
+                        device,
+                        index,
+                        Some(permission),
+                        &policy,
+                        &profile,
+                    )
                 })
             },
         )
@@ -133,10 +146,14 @@ pub(crate) async fn cd_eject(
     version: u32,
     id: String,
     cd: State<'_, Cd>,
+    dvd: State<'_, crate::dvd::Dvd>,
     player: State<'_, Arc<Player>>,
     hq: State<'_, crate::hqplayer::HqPlayer>,
 ) -> Result<Value, String> {
     bridge(version)?;
+    if dvd.reading() {
+        return Err("Arrêtez le DVD avant d’éjecter un disque.".into());
+    }
     let cd = cd.0.clone();
     let player = player.inner().clone();
     let routing = hq.routing.clone();

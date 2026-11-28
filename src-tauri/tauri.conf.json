@@ -5,7 +5,7 @@
   "identifier": "fr.craftandcode.phemios",
   "build": {
     "frontendDist": "../dist",
-    "beforeBuildCommand": "node scripts/prepare-engine.mjs && npm run build"
+    "beforeBuildCommand": "node scripts/prepare-engine.mjs && node scripts/prepare-dvd.mjs && node scripts/prepare-dvd-reader.mjs && npm run build"
   },
   "app": {
     "windows": [
@@ -33,7 +33,7 @@
         "type": "downloadBootstrapper"
       }
     },
-    "resources": ["../crates/phemios-cd/THIRD_PARTY_NOTICES.txt"],
+    "resources": ["../crates/phemios-cd/THIRD_PARTY_NOTICES.txt", "dvd/"],
     "externalBin": ["binaries/phemios-aede"],
     "macOS": {
       "signingIdentity": "-",

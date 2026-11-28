@@ -1,0 +1,11 @@
+--- a/modules/audio_filter/converter/format.c
++++ b/modules/audio_filter/converter/format.c
+@@ -219,7 +219,7 @@
+ 
+     block_CopyProperties(bdst, bsrc);
+     int16_t *src = (int16_t *)bsrc->p_buffer;
+-    float   *dst = (float *)bdst->p_buffer;
++    double  *dst = (double *)bdst->p_buffer;
+     for (size_t i = bsrc->i_buffer / 2; i--;)
+         *dst++ = (double)*src++ / 32768.;
+ out:

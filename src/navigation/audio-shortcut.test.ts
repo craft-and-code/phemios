@@ -244,3 +244,51 @@ it.each(["next", "previous"] as const)(
     expect(audio.player.action).toHaveBeenCalledExactlyOnceWith(action);
   },
 );
+
+it("routes stop and pause to a foreground DVD instead of the retained music queue", async () => {
+  const dvd = {
+    active: () => true,
+    playing: () => true,
+    busy: () => false,
+    selection: () => ({ media: { chapter: 0, chapters: 3 } }),
+    pause: vi.fn(async () => {}),
+    resume: vi.fn(async () => {}),
+    stop: vi.fn(async () => {}),
+    mute: vi.fn(async () => {}),
+    control: vi.fn(async () => {}),
+  };
+  const audio = {
+    ...controls("paused"),
+    dvd,
+    player: {
+      ...controls("paused").player,
+      queue: () => [],
+      togglePlayback: vi.fn(async () => {}),
+      startReference: vi.fn(async () => {}),
+    },
+    radio: {
+      station: () => undefined,
+      status: () => "idle" as const,
+      pause: vi.fn(),
+      resume: vi.fn(async () => {}),
+      mute: vi.fn(),
+      stop: vi.fn(),
+    },
+    podcast: {
+      episode: () => undefined,
+      status: () => "idle" as const,
+      pause: vi.fn(),
+      resume: vi.fn(async () => {}),
+      mute: vi.fn(),
+      stop: vi.fn(),
+    },
+  };
+  await toggleAudioShortcut(audio, "release:old");
+  await controlAudioShortcut("next", audio);
+  await controlAudioShortcut("stop", audio);
+  expect(dvd.pause).toHaveBeenCalledOnce();
+  expect(dvd.control).toHaveBeenCalledWith({ kind: "chapter", index: 1 });
+  expect(dvd.stop).toHaveBeenCalledOnce();
+  expect(audio.player.action).not.toHaveBeenCalled();
+  expect(audio.player.startReference).not.toHaveBeenCalled();
+});

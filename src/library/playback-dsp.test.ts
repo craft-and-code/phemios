@@ -1178,7 +1178,11 @@ it("applies local DSP only to a compatible output, including a system AirPlay de
   library.player.device = () => "@hqplayer";
   expect(playbackDspOutput(library, true)).toBe("hqplayer");
   library.player.isCd = () => true;
-  expect(playbackDspOutput(library, true)).toBe("cd");
+  library.player.device = () => "";
+  library.player.policy = () => "dsp";
+  expect(playbackDspOutput(library, true)).toBe("local");
+  library.player.policy = () => "without-effects";
+  expect(playbackDspOutput(library, true)).toBe("off");
 });
 
 it("uses the actual active DSP route during an output switch and the selected route at rest", () => {

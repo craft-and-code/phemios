@@ -19,22 +19,26 @@ export function PlaybackModeSelect(props: {
         {t("Mode de lecture")}{" "}
         <ChoiceSelect
           label={t("Mode de lecture")}
-          disabled={props.busy || props.cd}
-          value={props.cd ? "without-effects" : props.hq ? "hqplayer" : props.policy}
+          disabled={props.busy}
+          value={props.hq ? "hqplayer" : props.policy}
           onChange={props.onChange}
           options={[
             {
               value: "hqplayer",
               label: hqAvailable() ? t("Traitement HQPlayer") : t("HQPlayer · non connecté"),
-              disabled: props.web || !hqAvailable(),
+              disabled: props.web || props.cd || !hqAvailable(),
             },
             { value: "without-effects", label: t("Sans DSP") },
-            { value: "dop", label: t("DSD via DoP · DAC compatible requis"), disabled: props.web },
+            {
+              value: "dop",
+              label: t("DSD via DoP · DAC compatible requis"),
+              disabled: props.web || props.cd,
+            },
             { value: "dsp", label: t("DSP"), disabled: props.web },
             {
               value: "bit-perfect",
               label: t("PCM entier · DAC USB exclusif"),
-              disabled: props.web,
+              disabled: props.web || props.cd,
             },
           ]}
         />

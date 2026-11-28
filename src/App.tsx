@@ -94,6 +94,7 @@ import type { TrackHistogram } from "./library/track-page";
 import { PodcastPlayerBar } from "./components/PodcastPlayerBar";
 import { SelectionCollection } from "./components/SelectionCollection";
 import { RadioPlayerBar } from "./components/RadioPlayerBar";
+import { DvdPlayerBar } from "./components/DvdPlayerBar";
 import { PlayerBar } from "./components/PlayerBar";
 import { FilterBar } from "./components/FilterBar";
 import { Icon } from "./components/Icon";
@@ -577,6 +578,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
   const nativeMediaTitle = createMemo(() => {
     const player = library.player;
     return (
+      (library.dvd.active() ? library.dvd.selection()?.media.name : undefined) ??
       (video.current() ? video.title() : undefined) ??
       library.podcast.episode()?.title ??
       library.radio.station()?.name ??
@@ -585,16 +587,19 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
     );
   });
   const nativeMediaPlaying = createMemo(() =>
-    video.current()
-      ? video.status() === "playing"
-      : library.podcast.episode()
-        ? library.podcast.status() === "playing"
-        : library.radio.station()
-          ? library.radio.status() === "playing"
-          : library.player.state().status === "playing",
+    library.dvd.active()
+      ? library.dvd.playing()
+      : video.current()
+        ? video.status() === "playing"
+        : library.podcast.episode()
+          ? library.podcast.status() === "playing"
+          : library.radio.station()
+            ? library.radio.status() === "playing"
+            : library.player.state().status === "playing",
   );
   const nativeMediaCanResume = createMemo(() => {
     const { player, radio, podcast } = library;
+    if (library.dvd.active()) return !library.dvd.playing();
     if (video.current()) return ["paused", "ended"].includes(video.status());
     return (
       player.queue().length > 0 &&
@@ -1454,44 +1459,46 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
           <MtvPage visible={activePage("mtv")} />
         </Show>
       </main>
-      <Show
-        when={video.current()}
-        fallback={
-          <Show
-            when={footer() === "podcast"}
-            fallback={
-              <Show
-                when={footer() === "radio"}
-                fallback={<PlayerBar airplay={airplay()} playbackView={activePage("playback")} />}
-              >
-                <RadioPlayerBar playbackView={activePage("playback")} />
-              </Show>
-            }
-          >
-            <PodcastPlayerBar playbackView={activePage("playback")} />
-          </Show>
-        }
-      >
-        {(selection) => (
-          <VideoPlayerBar
-            player={video}
-            receivers={
-              airplay() === "presentation" ? (
-                <ReceiverActions
-                  airplay={<AirPlayControl route="presentation" presentationOnly />}
-                  chromecast={<ChromecastControl video nativePresentation />}
-                />
-              ) : undefined
-            }
-            artwork={
-              <CatalogueArtwork reference={selection().album.reference} fallbackIcon="video" />
-            }
-            queue={library.player}
-            selection={selection()}
-            artist={videoArtist()}
-            playbackView={playbackAllowed()}
-          />
-        )}
+      <Show when={!library.dvd.active()} fallback={<DvdPlayerBar />}>
+        <Show
+          when={video.current()}
+          fallback={
+            <Show
+              when={footer() === "podcast"}
+              fallback={
+                <Show
+                  when={footer() === "radio"}
+                  fallback={<PlayerBar airplay={airplay()} playbackView={activePage("playback")} />}
+                >
+                  <RadioPlayerBar playbackView={activePage("playback")} />
+                </Show>
+              }
+            >
+              <PodcastPlayerBar playbackView={activePage("playback")} />
+            </Show>
+          }
+        >
+          {(selection) => (
+            <VideoPlayerBar
+              player={video}
+              receivers={
+                airplay() === "presentation" ? (
+                  <ReceiverActions
+                    airplay={<AirPlayControl route="presentation" presentationOnly />}
+                    chromecast={<ChromecastControl video nativePresentation />}
+                  />
+                ) : undefined
+              }
+              artwork={
+                <CatalogueArtwork reference={selection().album.reference} fallbackIcon="video" />
+              }
+              queue={library.player}
+              selection={selection()}
+              artist={videoArtist()}
+              playbackView={playbackAllowed()}
+            />
+          )}
+        </Show>
       </Show>
     </div>
   );

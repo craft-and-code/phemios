@@ -256,7 +256,7 @@ fn unlisted_mutations_are_not_replayed() {
 }
 
 #[test]
-fn large_analysis_and_resumable_check_payloads_keep_endpoint_specific_limits() {
+fn large_analysis_check_and_network_dsp_payloads_keep_endpoint_specific_limits() {
     use std::io::{Read, Write};
     let report = json!({"files": [{"path": "album/track.flac", "events": "x".repeat(64 * 1024)}]})
         .to_string();
@@ -265,6 +265,10 @@ fn large_analysis_and_resumable_check_payloads_keep_endpoint_specific_limits() {
         .collect();
     for (path, body) in [
         ("/api/admin/v1/analysis/import", json!({"report": report})),
+        (
+            "/api/admin/v1/network-audio/play",
+            json!({"processing":"dsp", "dsp":{"fir": "x".repeat(64 * 1024)}}),
+        ),
         (
             "/api/admin/v1/check",
             json!({"release":"release:example", "skip_files":skips}),
@@ -438,4 +442,16 @@ fn delete_requests_transmit_confirmations_and_keep_bodyless_operations_empty() {
         let received = worker.join().unwrap();
         assert!(result.is_ok(), "{path}: {result:?}; received {received:?}");
     }
+}
+
+#[test]
+fn network_dsp_requests_keep_the_shared_profile_and_selection_budget() {
+    let client = crate::network::test_support::client("http://127.0.0.1:1".into());
+    let body = json!({"dsp": "x".repeat(aede_audio::playback::MAX_PROFILE_BYTES + 1024 * 1024)});
+    assert_eq!(
+        client
+            .request("POST", "/api/admin/v1/network-audio/play", &[], Some(&body))
+            .unwrap_err(),
+        "Requête trop grande."
+    );
 }

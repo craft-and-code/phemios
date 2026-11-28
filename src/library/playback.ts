@@ -320,12 +320,12 @@ export function createPlayback(
         let document: string | null = null;
         const canApply =
           (ready() ||
+            isCd() ||
             typeof choice === "string" ||
             "draft" in choice ||
             appliedProfile() !== null) &&
           nativeReady() &&
           device() !== "@hqplayer" &&
-          !isCd() &&
           !originalPolicy(policy());
         if (typeof choice === "string" || "draft" in choice) {
           if (!canApply)
@@ -512,8 +512,7 @@ export function createPlayback(
     await writeAlacLayout(enabled);
   }
   async function chooseDsp(next: DspSettings) {
-    if (busy() || !nativeReady() || isCd() || originalPolicy(policy()) || device() === "@hqplayer")
-      return;
+    if (busy() || !nativeReady() || originalPolicy(policy()) || device() === "@hqplayer") return;
     try {
       setError("");
       const valid = parseDspSettings(next);
@@ -573,7 +572,7 @@ export function createPlayback(
     writePlaybackProfile(document);
   }
   async function chooseProfile(document: string) {
-    if (busy() || !nativeReady() || isCd() || policy() !== "dsp" || device() === "@hqplayer")
+    if (busy() || !nativeReady() || policy() !== "dsp" || device() === "@hqplayer")
       throw Error(t("Le profil DSP ne peut pas être appliqué dans cette sortie."));
     const intent = ++dspIntent;
     retireEqualizer();
@@ -588,7 +587,7 @@ export function createPlayback(
   }
   /** Aède rebases only edited fields; live EQ acknowledgements keep their own editor mounted. */
   async function chooseProfileEdit(draft: string, baseline: string, rate = 48000) {
-    if (busy() || !nativeReady() || isCd() || policy() !== "dsp" || device() === "@hqplayer")
+    if (busy() || !nativeReady() || policy() !== "dsp" || device() === "@hqplayer")
       throw Error(t("Le profil DSP ne peut pas être appliqué dans cette sortie."));
     const intent = ++dspIntent,
       captured = generation,
@@ -606,8 +605,7 @@ export function createPlayback(
     await writeDsp({ draft, baseline, rate });
   }
   async function importImpulse() {
-    if (busy() || !nativeReady() || isCd() || policy() !== "dsp" || device() === "@hqplayer")
-      return;
+    if (busy() || !nativeReady() || policy() !== "dsp" || device() === "@hqplayer") return;
     const captured = generation,
       scope = interfaceProfileIdentity(),
       intent = ++dspIntent;
@@ -636,8 +634,7 @@ export function createPlayback(
     }
   }
   async function clearImpulse() {
-    if (busy() || !nativeReady() || isCd() || policy() !== "dsp" || device() === "@hqplayer")
-      return;
+    if (busy() || !nativeReady() || policy() !== "dsp" || device() === "@hqplayer") return;
     const captured = generation,
       scope = interfaceProfileIdentity(),
       intent = ++dspIntent;
@@ -803,7 +800,7 @@ export function createPlayback(
   async function chooseMode(value: string) {
     if (
       busy() ||
-      isCd() ||
+      (isCd() && !["dsp", "without-effects"].includes(value)) ||
       !["hqplayer", "without-effects", "dsp", "dop", "bit-perfect"].includes(value)
     )
       return;
@@ -921,11 +918,15 @@ export function createPlayback(
     if (disc) {
       if (rows.some((row) => cdReference(row.reference)?.token !== disc.token))
         throw new Error(t("Une file CD ne peut pas recevoir de pistes du catalogue."));
+      const profile = await readProfile();
+      if (epoch !== generation) return;
       await startCd(
         disc.token,
         rows.map((row) => row.reference),
         device(),
         index,
+        policy(),
+        profile,
       );
     } else {
       if (resume)
@@ -1916,7 +1917,7 @@ export function createPlayback(
     destination: string,
     current: () => boolean,
   ) {
-    if (busy() || !nativeReady() || isCd() || destination === "@hqplayer")
+    if (busy() || !nativeReady() || destination === "@hqplayer")
       throw Error(t("Le profil DSP ne peut pas être appliqué dans cette sortie."));
     const held = lifetime,
       owner = interfaceProfileIdentity();
@@ -2362,7 +2363,7 @@ export function createPlayback(
       appliedProfile();
       return dspIntent;
     },
-    enabled: () => nativeReady() && !isCd(),
+    enabled: () => nativeReady(),
     call: (request) => playbackPresets(request),
     read: readProfile,
     apply: applyListeningProfile,

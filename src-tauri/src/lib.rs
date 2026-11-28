@@ -20,6 +20,7 @@ mod commands;
 mod concerts;
 mod diagnostics;
 mod display_awake;
+mod dvd;
 mod encyclopedia;
 mod exports;
 mod hqplayer;
@@ -74,6 +75,7 @@ pub fn run() -> Result<(), tauri::Error> {
     let app = tauri::Builder::default()
         .manage(std::sync::Arc::new(local_control::Control::default()))
         .manage(mtv::Player::default())
+        .manage(dvd::Dvd::default())
         .manage(phemios_core::playback::MediaInput::default())
         .manage(media_proxy::Proxies::default())
         .manage(album_video::VideoGrant::default())
@@ -82,6 +84,17 @@ pub fn run() -> Result<(), tauri::Error> {
         .manage(library_documents::Documents::default())
         .manage(tidal::ConnectionTest::default())
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == "main"
+                && let Some(token) = window.state::<dvd::Dvd>().token()
+            {
+                api.prevent_close();
+                let dvd=window.state::<dvd::Dvd>().inner().clone();
+                let player=window.state::<std::sync::Arc<phemios_core::playback::Player>>().inner().clone();
+                let window=window.clone();
+                tauri::async_runtime::spawn_blocking(move || { let _=dvd.close(&token,&player); let _=window.close(); });
+                return;
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
                 && window.label() == "main"
                 && window
@@ -262,6 +275,7 @@ pub fn run() -> Result<(), tauri::Error> {
             #[cfg(target_os = "macos")]
             recognition::recognition_cancel,
             commands::runtime_info,
+            dvd::dvd,
             #[cfg(target_os = "macos")]
             qobuz::qobuz_status,
             #[cfg(target_os = "macos")]
@@ -435,7 +449,23 @@ pub fn run() -> Result<(), tauri::Error> {
         if matches!(event, tauri::RunEvent::Exit) {
             diagnostics::shutdown(handle);
         }
-        if let tauri::RunEvent::ExitRequested { api, .. } = event
+        if let tauri::RunEvent::ExitRequested { ref api, .. } = event
+            && let Some(token) = handle.state::<dvd::Dvd>().token()
+        {
+            api.prevent_exit();
+            let dvd = handle.state::<dvd::Dvd>().inner().clone();
+            let player = handle
+                .state::<std::sync::Arc<phemios_core::playback::Player>>()
+                .inner()
+                .clone();
+            let app = handle.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let _ = dvd.close(&token, &player);
+                app.exit(0);
+            });
+            return;
+        }
+        if let tauri::RunEvent::ExitRequested { ref api, .. } = event
             && handle.state::<playback_close::Close>().request(handle)
         {
             api.prevent_exit();

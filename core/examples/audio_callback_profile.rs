@@ -1,6 +1,12 @@
 //! Synthetic release timing of the exact callback and unchanged filter bank.
 //! Run `cargo run --release -p phemios-core --example audio_callback_profile`.
 //! No device is opened. This harness is excluded from behavioral test builds.
+#[cfg(all(not(test), target_os = "macos"))]
+use phemios_core::network;
+#[cfg(all(not(test), target_os = "macos"))]
+#[allow(dead_code)]
+#[path = "../src/airplay_pcm.rs"]
+mod airplay_pcm;
 #[cfg(not(test))]
 #[allow(dead_code)] // Playback control is outside this timing harness.
 #[path = "../src/playback/sleep.rs"]

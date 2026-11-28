@@ -10,7 +10,7 @@ export function observedPlaybackMode(
   state: Pick<PlaybackState, "device" | "policy" | "source" | "transport">,
 ): PlaybackState["policy"] {
   if (state.device === "@hqplayer") return "hqplayer";
-  if (state.source === "cd") return "without-effects";
+  if (state.source === "cd") return state.policy ?? "without-effects";
   if (state.transport === "dop") return "dop";
   if (state.transport === "integer") return "bit-perfect";
   return state.policy;

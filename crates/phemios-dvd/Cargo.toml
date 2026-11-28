@@ -1,0 +1,14 @@
+[package]
+name = "phemios-dvd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+[dependencies]
+serde_json = {version="1",features=["float_roundtrip"]}
+libloading = "=0.7.4"
+serde = { version = "1", features = ["derive"] }
+url = "=2.5.9"
+
+[dev-dependencies]
+aede-audio = {workspace=true, features=["profiles-json"]}

@@ -12,6 +12,10 @@ try {
   if (args[0] === "dev") {
     const { prepareEngine } = await import("./prepare-engine.mjs");
     await prepareEngine({ development: true });
+    const { prepareDvd } = await import("./prepare-dvd.mjs");
+    await prepareDvd();
+    const { prepareDvdReader } = await import("./prepare-dvd-reader.mjs");
+    await prepareDvdReader({ development: true });
     const { startFrontend, developmentArguments } = await import("./development.mjs");
     frontend = await startFrontend({ root });
     console.log(`[Phémios] Development frontend: http://127.0.0.1:${frontend.port}`);

@@ -18,8 +18,17 @@ impl Player {
         device: String,
         index: usize,
         permission: Option<Box<dyn Fn() -> Result<(), String> + Send>>,
+        policy: &str,
+        profile: &str,
     ) -> Result<(), String> {
         aede_audio::room_capture::admit_playback()?;
+        let policy = Policy::parse(policy)?;
+        if policy.original() {
+            return Err("Les transports PCM entier exclusif et DoP ne sont pas disponibles pour cette source CD.".into());
+        }
+        let settings = aede_audio::playback::PlaybackProfile::from_json(profile)?;
+        super::cd_stream::profile(policy, &settings)?;
+
         if tracks.is_empty()
             || tracks.len() > 4096
             || index >= tracks.len()
@@ -32,11 +41,11 @@ impl Player {
             return Err("Sélection CD ou sortie audio invalide.".into());
         }
         self.launch(
-            actor::Source::Disc(disc, Arc::default()),
+            actor::Source::Disc(disc, Arc::default(), Box::new(settings)),
             tracks,
             device,
             index,
-            Policy::WithoutEffects,
+            policy,
             permission,
             None,
             false,

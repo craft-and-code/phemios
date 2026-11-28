@@ -1,0 +1,15 @@
+[package]
+name = "phemios-dvd-reader"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+[build-dependencies]
+tauri-build = {version="2",features=[]}
+[dependencies]
+tauri = {version="~2.12.1",features=["unstable"]}
+phemios-dvd = {path="../../crates/phemios-dvd"}
+
+[target.'cfg(target_os="linux")'.dependencies]
+raw-window-handle = "=0.6.2"

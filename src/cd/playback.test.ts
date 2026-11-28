@@ -5,6 +5,7 @@ import { activateCdPlayback } from "./transport";
 import { idlePlayback } from "../library/playback-state";
 import {
   startCd,
+  playbackProfile,
   playbackState,
   playbackStart,
   playbackControl,
@@ -13,6 +14,7 @@ import {
 } from "../platform/desktop";
 vi.mock("../platform/desktop", () => ({
   startCd: vi.fn(),
+  playbackProfile: vi.fn(),
   playbackAppend: vi.fn(),
   playbackState: vi.fn(),
   playbackStart: vi.fn(),
@@ -36,6 +38,10 @@ beforeEach(() => {
     setItem: (k: string, v: string) => values.set(k, v),
   });
   vi.mocked(playbackControl).mockResolvedValue(null);
+  vi.mocked(playbackProfile).mockImplementation(async (settings) => {
+    if (typeof settings !== "string") throw Error("Missing test DSP settings");
+    return settings;
+  });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -71,6 +77,8 @@ it("plays a CD through the shared player with no Aède session or request", asyn
       disc.tracks.map((t) => t.reference),
       "",
       1,
+      "without-effects",
+      JSON.stringify({ normalize: "album", bass: 0, treble: 0, preamp: 0 }),
     );
     expect(player.current()).toMatchObject({ title: "Piste 7", number: 2, durationMs: 4000 });
     expect(player.queue()).toHaveLength(2);
@@ -191,6 +199,8 @@ it("starts the visible CD from idle footer Play and contextual Space without que
       disc.tracks.map((t) => t.reference),
       "",
       1,
+      "without-effects",
+      JSON.stringify({ normalize: "album", bass: 0, treble: 0, preamp: 0 }),
     );
     expect(requestAede).not.toHaveBeenCalled();
     dispose();
@@ -227,6 +237,8 @@ it("toggles the selected CD and current row without restarting the queue or its 
       disc.tracks.map((track) => track.reference),
       "",
       0,
+      "without-effects",
+      JSON.stringify({ normalize: "album", bass: 0, treble: 0, preamp: 0 }),
     );
     const other = {
       ...disc,
@@ -247,6 +259,34 @@ it("toggles the selected CD and current row without restarting the queue or its 
     await activateCdPlayback(player, disc, 99);
     expect(startCd).toHaveBeenCalledTimes(3);
     expect(requestAede).not.toHaveBeenCalled();
+    dispose();
+  });
+});
+
+it("a CD cannot start after its owner is reset while reading the DSP profile", async () => {
+  await createRoot(async (dispose) => {
+    let resolve!: (value: string) => void;
+    vi.mocked(playbackProfile).mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    const player = createPlayback(
+      () => false,
+      undefined,
+      () => {},
+      undefined,
+      undefined,
+      { native: () => true, allowed: () => true },
+    );
+    const starting = player.startDisc(disc);
+    for (let i = 0; i < 30 && !resolve; i++) await Promise.resolve();
+    expect(resolve).toBeTypeOf("function");
+    player.reset();
+    resolve(JSON.stringify({ normalize: "off", bass: 0, treble: 0, preamp: 0 }));
+    await starting;
+    expect(startCd).not.toHaveBeenCalled();
     dispose();
   });
 });

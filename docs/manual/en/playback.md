@@ -135,3 +135,11 @@ Share prepares a PNG card and title/artist/album text. Download image saves it u
 In DSP settings, Reset global settings restores the default profile and crossfade, preserving saved album corrections. The DSP dot marks a saved album correction.
 
 External players can copy companion covers, booklets and reports with the dedicated option; the preview lists these before copying. iPod retains its separate music synchronization. The folder action reveals a destination in the system file manager. Preferences → Aède asks for Album, Artist or both before M3U generation; files are written inside the selected Aède library, including remote-server folders. Existing M3Us in other folders are retained.
+
+## DVD video
+
+In **CD and DVD**, choose **DVD video**, then **Play a DVD**, **Open an ISO** or **Open VIDEO_TS**. A single mounted DVD is selected directly; otherwise choose its volume in the system picker. Interactive menus appear in a Phémios video window. View/footer controls choose title, chapter, audio and subtitles. Click the video menu or use the direction/Activate buttons.
+
+Java is not required. The DVD runtime is prepared with macOS builds; Windows/Linux build preparation requires matching VLC 3.0.24 libraries/plugins and a C compiler, and Linux an X11/XWayland window. Some disc protections can prevent playback.
+
+DVD audio retains the decoded source rate, precision and speaker layout through PCM64 and the shared 64-bit DSP. The view displays the actual rate/channel count. An endpoint that cannot retain them is refused. CD audio also shares this DSP at its native stereo 16-bit/44.1 kHz format; unmeasured track/album normalization is unavailable. Final device conversion follows the selected endpoint format. It does not support bit-perfect or DoP mode; these remain available for compatible original sources. Starting another source pauses the DVD. Closing the video window stops playback.

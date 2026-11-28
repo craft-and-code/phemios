@@ -21,6 +21,8 @@ fn main() {
         println!("cargo:rerun-if-changed=src/airplay.m");
         println!("cargo:rerun-if-changed=src/presentation.m");
         println!("cargo:rerun-if-changed=src/presentation_audio.h");
+        println!("cargo:rerun-if-changed=src/presentation_pcm.h");
+        println!("cargo:rerun-if-changed=src/presentation_flac.h");
         println!("cargo:rerun-if-changed=src/media_audio.h");
         println!("cargo:rerun-if-changed=src/presentation_processes.h");
         println!("cargo:rerun-if-changed=src/recognition.m");

@@ -4,7 +4,19 @@ import type { createRadioPlayback } from "../radio/playback";
 import type { createPodcastPlayback } from "../podcasts/playback";
 import type { createAlbumVideoPlayback } from "../library/album-video-playback";
 type Video = ReturnType<typeof createAlbumVideoPlayback>;
+type Dvd = {
+  active: () => boolean;
+  playing: () => boolean;
+  busy: () => boolean;
+  selection: () => { media: { chapter: number; chapters: number } } | undefined;
+  pause: () => Promise<void>;
+  resume: () => Promise<void>;
+  stop: () => Promise<void>;
+  control: (command: { kind: "chapter"; index: number }) => Promise<void>;
+  mute: () => Promise<void>;
+};
 type Audio = {
+  dvd?: Dvd;
   albumVideo?: Pick<Video, "current" | "mute" | "stop" | "step">;
   player: Pick<ReturnType<typeof createPlayback>, "busy" | "state" | "toggleMute" | "action"> & {
     radioQueueActive: () => boolean;
@@ -17,7 +29,18 @@ export async function controlAudioShortcut(
   action: "mute" | "stop" | "next" | "previous",
   audio: Audio,
 ) {
-  const { player, podcast, radio, albumVideo } = audio;
+  const { player, podcast, radio, albumVideo, dvd } = audio;
+  if (dvd?.active()) {
+    if (action === "mute") await dvd.mute();
+    else if (action === "stop") await dvd.stop();
+    else if (!dvd.busy()) {
+      const media = dvd.selection()?.media,
+        index = (media?.chapter ?? 0) + (action === "next" ? 1 : -1);
+      if (media && index >= 0 && index < media.chapters)
+        await dvd.control({ kind: "chapter", index });
+    }
+    return;
+  }
   if (albumVideo?.current()) {
     if (action === "mute") albumVideo.mute();
     else if (albumVideo.current()?.queued) await player.action(action);
@@ -40,6 +63,7 @@ export async function controlAudioShortcut(
 }
 
 type ToggleAudio = {
+  dvd?: Dvd;
   albumVideo?: Pick<Video, "current" | "status" | "pause" | "resume" | "toggle">;
   player: Pick<
     ReturnType<typeof createPlayback>,
@@ -57,6 +81,17 @@ export async function toggleAudioShortcut(
   reference: string,
   system?: { intent: "toggle" | "play" | "pause" },
 ) {
+  const dvd = audio.dvd;
+  if (dvd?.active()) {
+    if (dvd.busy()) return;
+    if (system?.intent === "pause") {
+      if (dvd.playing()) await dvd.pause();
+    } else if (system?.intent === "play") {
+      if (!dvd.playing()) await dvd.resume();
+    } else if (dvd.playing()) await dvd.pause();
+    else await dvd.resume();
+    return;
+  }
   const albumVideo = audio.albumVideo;
   if (albumVideo?.current()) {
     if (system?.intent === "pause") albumVideo.pause();

@@ -172,6 +172,13 @@ pub(super) fn stream(
                 match value["type"].as_str() {
                     Some("format") => {
                         let format = protocol::format(&value, reference, output.rate)?;
+                        output.admit_presentation_precision(format.layout, format.source_bits())?;
+                        output.validate_presentation_source(
+                            format.rate,
+                            format.layout,
+                            None,
+                            format.source_precision.as_ref(),
+                        )?;
                         channels = Some(format.channels);
                         epoch = format.epoch;
                         update(state, |s| s.duration = format.duration)?;

@@ -4,7 +4,8 @@ use super::{
     Player, Policy,
     output::{Output, Signals},
 };
-use aede_audio::playback::{MediaProcessor, PlaybackProfile};
+use aede_audio::dsp::{ChannelLayout, PcmFormat};
+use aede_audio::playback::{MediaProcessor, NativeMediaProcessor, PlaybackProfile};
 use serde::Serialize;
 use std::sync::{
     Arc, Mutex,
@@ -14,8 +15,16 @@ use std::time::{Duration, Instant};
 #[path = "media_worker.rs"]
 mod worker;
 
-/// Decoder/capture boundary, owned and polled only by the producer thread.
-/// A source must remain locally suppressed while suspended or failed; Drop releases that lease.
+/// Known PCM clock/speakers and the decoder discontinuity that owns its frames.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MediaFormat {
+    /// Validated original decoded clock and speaker roles.
+    pub pcm: PcmFormat,
+    /// Source decoder discontinuity, independent of native output leases.
+    pub epoch: u64,
+}
+/// Decoder/capture boundary, polled only by the producer thread. Native metadata prevents a
+/// guessed stereo/48 kHz format. Suspended/failed sources remain suppressed until their Drop.
 pub trait MediaSource {
     /// Actual stereo PCM input clock. No source precision is inferred from this value.
     fn sample_rate(&self) -> u32;
@@ -23,6 +32,49 @@ pub trait MediaSource {
     fn read(&mut self, frames: &mut [[f64; 2]]) -> Result<usize, String>;
     /// Re-admit a changed physical clock before resuming. Keep the old mute until replacement succeeds.
     fn restart(&mut self) -> Result<(), String>;
+    /// Optical PCM preserves its original clock/speakers and may have audio-free menus.
+    fn native_format(&self) -> bool {
+        false
+    }
+    /// None means that the source has not produced an audio format yet.
+    fn format(&self) -> Result<Option<MediaFormat>, String> {
+        Ok(Some(MediaFormat {
+            pcm: PcmFormat::new(self.sample_rate(), 2).map_err(|e| e.to_string())?,
+            epoch: 0,
+        }))
+    }
+    /// Minimum endpoint precision; zero retains the existing capture output policy.
+    fn minimum_output_bits(&self) -> u16 {
+        0
+    }
+    /// True only at actual source EOF after every pending source frame has been read.
+    fn ending(&self, _expected: MediaFormat) -> Result<bool, String> {
+        Ok(false)
+    }
+    /// Called once the device consumed the complete source and causal DSP tail.
+    fn drained(&mut self, _expected: MediaFormat) -> Result<(), String> {
+        Ok(())
+    }
+    /// Read only the explicitly admitted decoder epoch.
+    fn read_bus(
+        &mut self,
+        _expected: MediaFormat,
+        output: &mut [[f64; 8]],
+        scratch: &mut [[f64; 2]],
+    ) -> Result<usize, String> {
+        let scratch = scratch
+            .get_mut(..output.len())
+            .ok_or("Tampon audio des médias trop court.")?;
+        let n = self.read(scratch)?;
+        if n > output.len() {
+            return Err("Bloc audio trop volumineux.".into());
+        }
+        for (to, from) in output.iter_mut().zip(&scratch[..n]) {
+            *to = [0.; 8];
+            to[..2].copy_from_slice(from);
+        }
+        Ok(n)
+    }
 }
 
 /// Processing evidence only: the external media element still owns its clock and listening history.
@@ -46,6 +98,8 @@ pub struct MediaStatus {
 }
 #[derive(Clone)]
 struct MediaConfiguration {
+    #[cfg(target_os = "macos")]
+    airplay: crate::airplay_pcm::Route,
     device: String,
     policy: String,
     profile: PlaybackProfile,
@@ -54,6 +108,8 @@ struct MediaConfiguration {
 impl Default for MediaConfiguration {
     fn default() -> Self {
         Self {
+            #[cfg(target_os = "macos")]
+            airplay: Default::default(),
             device: String::new(),
             policy: "without-effects".into(),
             profile: PlaybackProfile::default(),
@@ -82,6 +138,13 @@ fn admit(policy: &str, device: &str) -> Result<(), String> {
     Ok(())
 }
 impl MediaWorker {
+    #[cfg(target_os = "macos")]
+    pub(super) fn refresh_presentation(&self) {
+        if !self.handle.is_finished() && !self.suspend.load(Ordering::Acquire) {
+            self.attempt.fetch_add(1, Ordering::AcqRel);
+        }
+    }
+
     pub(super) fn retire(self) -> Result<(), String> {
         self.stop.store(true, Ordering::Release);
         self.handle
@@ -124,6 +187,40 @@ impl Player {
         open: impl FnMut() -> Result<Box<dyn MediaSource>, String> + Send + 'static,
         current: impl Fn() -> Result<(), String> + Send + 'static,
     ) -> Result<MediaStatus, String> {
+        self.start_media_source_mode(true, scope, device, policy, profile, prepare, open, current)
+    }
+    /// Publish an owned optical decoder before audio exists, allowing silent DVD menus.
+    /// Ready/error still comes from the same worker and exact output lease.
+    pub fn start_native_media_source(
+        &self,
+        scope: String,
+        device: String,
+        policy: String,
+        profile: String,
+        prepare: impl FnOnce() -> Result<(), String>,
+        open: impl FnMut() -> Result<Box<dyn MediaSource>, String> + Send + 'static,
+        current: impl Fn() -> Result<(), String> + Send + 'static,
+    ) -> Result<MediaStatus, String> {
+        self.start_media_source_mode(
+            false, scope, device, policy, profile, prepare, open, current,
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn start_media_source_mode(
+        &self,
+        await_audio: bool,
+        scope: String,
+        device: String,
+        policy: String,
+        profile: String,
+        prepare: impl FnOnce() -> Result<(), String>,
+        open: impl FnMut() -> Result<Box<dyn MediaSource>, String> + Send + 'static,
+        current: impl Fn() -> Result<(), String> + Send + 'static,
+    ) -> Result<MediaStatus, String> {
+        #[cfg(target_os = "macos")]
+        if let Some(destination) = crate::airplay_pcm::current(&self.signals.airplay) {
+            destination.admit_scope(&scope)?;
+        }
         admit(&policy, &device)?;
         let profile = PlaybackProfile::from_json(&profile)?;
         aede_audio::room_capture::admit_playback()?;
@@ -161,6 +258,8 @@ impl Player {
             let gate = Arc::new(Mutex::new(()));
             let level = Arc::new(AtomicU64::new(self.signals.volume.load(Ordering::Acquire)));
             let selection = Arc::new(Mutex::new(MediaConfiguration {
+                #[cfg(target_os = "macos")]
+                airplay: self.signals.airplay.clone(),
                 device: device.clone(),
                 policy: policy.clone(),
                 profile: profile.clone(),
@@ -216,6 +315,8 @@ impl Player {
                     return Ok(previous);
                 }
                 *selection = MediaConfiguration {
+                    #[cfg(target_os = "macos")]
+                    airplay: self.signals.airplay.clone(),
                     device,
                     policy,
                     profile,
@@ -229,9 +330,25 @@ impl Player {
             worker.attempt.fetch_add(1, Ordering::AcqRel);
             worker.suspend.store(false, Ordering::Release);
         }
-        let admitted = worker.wait(true)?;
+        let admitted = if await_audio {
+            worker.wait(true)?
+        } else {
+            worker.snapshot()?
+        };
         worker.reopen.store(false, Ordering::Release);
         Ok(admitted)
+    }
+    /// Process-local owner ticket of the currently audible external-media source, without a credential.
+    #[cfg(target_os = "macos")]
+    pub fn active_media_scope(&self) -> Result<Option<String>, String> {
+        let slot = self
+            .media
+            .lock()
+            .map_err(|_| "DSP des médias indisponible.")?;
+        Ok(slot
+            .as_ref()
+            .filter(|w| !w.handle.is_finished() && !w.suspend.load(Ordering::Acquire))
+            .map(|w| w.scope.clone()))
     }
     /// Read only the exact lease; late readers never observe another account's media.
     pub fn media_status(&self, revision: u64, scope: &str) -> Result<MediaStatus, String> {

@@ -16,6 +16,8 @@ export function createNetworkAudio(options: {
   session: (source: SourceId) => AccountSession | undefined;
   queue: () => readonly { reference: string }[];
   beforeStart: () => Promise<void>;
+  profile?: () => Promise<unknown>;
+  policy?: () => string;
   report?: (command: string, outcome: string) => void;
 }) {
   const scope = createMemo(() => ({
@@ -26,6 +28,9 @@ export function createNetworkAudio(options: {
   const [devices, setDevices] = createSignal<Device[]>([]),
     [runDevice, setRunDevice] = createSignal<Device>(),
     [profiles, setProfiles] = createSignal(false),
+    [dspReady, setDspReady] = createSignal(false),
+    [requestedProcessing, setRequestedProcessing] = createSignal<"original" | "dsp">(),
+    [runProcessing, setRunProcessing] = createSignal<"original" | "dsp">(),
     [observed, setObserved] = createSignal<{ key: string; sha256: string }>(),
     [discoveredBind, setDiscoveredBind] = createSignal(""),
     [run, setRun] = createSignal<Run>(),
@@ -37,12 +42,22 @@ export function createNetworkAudio(options: {
     timer: ReturnType<typeof setTimeout> | undefined;
   const current = (held: Scope, ticket: number) => alive && held === scope() && ticket === serial;
   const active = () => ["running", "stopping"].includes(run()?.status ?? "");
+  const desiredProcessing = () =>
+    requestedProcessing() ??
+    ((options.policy?.() ?? (options.profile ? "dsp" : "without-effects")) === "dsp"
+      ? "dsp"
+      : "original");
+  const processing = () =>
+    active() ? (runProcessing() ?? desiredProcessing()) : desiredProcessing();
   createEffect(() => {
     scope();
     serial++;
     clearTimeout(timer);
     setDevices([]);
     setProfiles(false);
+    setDspReady(false);
+    setRequestedProcessing(undefined);
+    setRunProcessing(undefined);
     setRunDevice(undefined);
     setObserved(undefined);
     setDiscoveredBind("");
@@ -143,6 +158,12 @@ export function createNetworkAudio(options: {
     discoveredBind,
     runDevice,
     profiles,
+    processing,
+    setProcessing: (value: string) => {
+      if (busy() || active()) return;
+      if (value !== "original" && value !== "dsp") throw Error(t("Traitement réseau invalide."));
+      setRequestedProcessing(value);
+    },
     observed,
     run,
     active,
@@ -171,6 +192,7 @@ export function createNetworkAudio(options: {
         );
         if (!current(held, ticket)) return;
         const modern = info.capabilities?.includes("network_audio_profiles") === true;
+        setDspReady(info.capabilities?.includes("network_audio_dsp_f64_v1") === true);
         if (castOnly && !modern)
           throw new Error(t("Mettez à jour Aède pour rechercher des Chromecast."));
         if (!info.capabilities?.includes("network_audio_upnp"))
@@ -219,6 +241,7 @@ export function createNetworkAudio(options: {
             items: [...retained.filter((row) => deviceKey(row) !== deviceKey(device)), device],
           }),
         );
+        setDspReady(info.capabilities?.includes("network_audio_dsp_f64_v1") === true);
         setProfiles(true);
         setDiscoveredBind(bind);
         setObserved(undefined);
@@ -267,6 +290,11 @@ export function createNetworkAudio(options: {
             observed()?.sha256 !== settings.pin)
         )
           throw new Error(t("Inspectez puis vérifiez l’empreinte du récepteur Cast."));
+        const mode = desiredProcessing();
+        if (mode === "dsp" && !dspReady())
+          throw new Error(t("Mettez à jour Aède pour appliquer le DSP aux sorties réseau."));
+        const dsp = mode === "dsp" && options.profile ? await options.profile() : undefined;
+        if (!current(held, ticket)) return;
         await options.beforeStart();
         if (!current(held, ticket)) return;
         const value = checkedRun(
@@ -281,6 +309,8 @@ export function createNetworkAudio(options: {
                   tracks,
                   protocol: device.protocol,
                   replace: settings.replace === true,
+                  ...(dspReady() ? { processing: mode } : {}),
+                  ...(dsp === undefined ? {} : { dsp }),
                   ...(device.protocol === "googlecast" ? { certificate_sha256: settings.pin } : {}),
                 }
               : { bind, device: device.endpoint, tracks },
@@ -302,6 +332,7 @@ export function createNetworkAudio(options: {
         }
         setReadError("");
         setRunDevice(device);
+        setRunProcessing(mode);
         publishRun(value);
       }),
     stop: () =>

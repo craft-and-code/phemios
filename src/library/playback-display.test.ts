@@ -57,6 +57,7 @@ it("reports the actual playback transport and leaves missing evidence unknown", 
   expect(playbackModeLabel(observedPlaybackMode({ device: "@hqplayer" }))).toBe("HQPlayer");
   expect(observedPlaybackMode({ transport: "integer", device: "" })).toBe("bit-perfect");
   expect(observedPlaybackMode({ source: "cd", device: "" })).toBe("without-effects");
+  expect(observedPlaybackMode({ source: "cd", policy: "dsp", device: "" })).toBe("dsp");
   expect(playbackModeLabel(observedPlaybackMode({ device: "" }))).toBe("Non renseigné");
 });
 

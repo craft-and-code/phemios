@@ -43,6 +43,9 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             "mtv_detached_window_v1",
             "native_session_read",
+            "native_dvd_v1",
+            "native_cd_dsp_v1",
+            "native_dvd_pcm64_v1",
             "local_account_init_v1",
             "diagnostic_export",
             "support_host_v1",

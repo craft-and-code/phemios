@@ -3781,6 +3781,7 @@ dependencies = [
  "keepawake",
  "phemios-cd",
  "phemios-core",
+ "phemios-dvd",
  "phemios-transfer",
  "pkg-config",
  "security-framework",
@@ -3824,6 +3825,27 @@ dependencies = [
  "tungstenite",
  "ureq",
  "url",
+]
+
+[[package]]
+name = "phemios-dvd"
+version = "0.3.1"
+dependencies = [
+ "aede-audio",
+ "libloading",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "phemios-dvd-reader"
+version = "0.3.1"
+dependencies = [
+ "phemios-dvd",
+ "raw-window-handle",
+ "tauri",
+ "tauri-build",
 ]
 
 [[package]]

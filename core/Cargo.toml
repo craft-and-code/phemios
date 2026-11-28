@@ -30,4 +30,6 @@ url = "=2.5.9"
 aede-audio = { workspace = true, features = ["dop-alsa"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# Existing approved libFLAC, additionally used for lossless live TV packets.
+aede-audio = { workspace = true, features = ["flac-encode"] }
 aede-devices = { workspace = true }

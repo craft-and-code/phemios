@@ -61,5 +61,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src/host.m");
     println!("cargo:rerun-if-changed=../../src-tauri/src/presentation.m");
     println!("cargo:rerun-if-changed=../../src-tauri/src/presentation_audio.h");
+    println!("cargo:rerun-if-changed=../../src-tauri/src/presentation_pcm.h");
+    println!("cargo:rerun-if-changed=../../src-tauri/src/presentation_flac.h");
     println!("cargo:rerun-if-changed=../../src-tauri/src/presentation_processes.h");
 }

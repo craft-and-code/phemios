@@ -23,7 +23,7 @@ fn rate_hint(detail: &Value, reference: &str) -> Result<Option<u32>, String> {
     // existing listening conversion; this hint never admits DoP hardware.
     Ok(u32::try_from(rate)
         .ok()
-        .filter(|rate| (8000..=192000).contains(rate)))
+        .filter(|rate| (8000..=384000).contains(rate)))
 }
 pub(super) fn prepare(
     client: &Client,
@@ -49,7 +49,7 @@ pub(super) fn prepare(
     };
     let result = (|| {
         current()?;
-        if policy != Policy::WithoutEffects {
+        if policy.original() {
             return Ok(None);
         }
         let detail = client.playback_track_admitted(reference, current)?;

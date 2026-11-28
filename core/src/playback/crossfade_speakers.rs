@@ -9,6 +9,8 @@ impl Mixer<'_> {
             return Ok(());
         };
         if format.channels <= 2 {
+            self.output
+                .admit_presentation_precision(format.layout, format.source_bits())?;
             self.speakers_admitted = true;
             return Ok(());
         }
@@ -27,6 +29,7 @@ impl Mixer<'_> {
             settings.render,
             format.channels as u16,
             self.current.policy == super::super::Policy::Dsp,
+            0,
         )?;
         let layout = if output.channels > 2 {
             if output.channels == format.channels {
@@ -57,6 +60,7 @@ impl Mixer<'_> {
         self.signals
             .processed
             .store(self.post.is_some(), Ordering::Release);
+        output.admit_presentation_precision(layout, format.source_bits())?;
         self.output = output;
         self.speakers_admitted = true;
         Ok(())

@@ -28,3 +28,7 @@ web-public/geography/
 web-public/icons/
 web-public/licenses/
 web-public/favicon.svg
+
+# Generated libVLC runtime and native DVD helper.
+src-tauri/dvd/
+tools/dvd-reader/gen/

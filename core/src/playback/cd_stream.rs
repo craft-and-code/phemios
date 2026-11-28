@@ -13,11 +13,45 @@ use std::{
     },
     time::{Duration, Instant},
 };
+pub(super) fn profile(
+    policy: super::Policy,
+    settings: &aede_audio::playback::PlaybackProfile,
+) -> Result<aede_audio::playback::PlaybackProfile, String> {
+    let mut profile = if policy == super::Policy::Dsp {
+        settings.clone()
+    } else {
+        aede_audio::playback::PlaybackProfile::default()
+    };
+    if profile
+        .render
+        .output_rate
+        .is_some_and(|r| r != phemios_cd::SAMPLE_RATE)
+    {
+        return Err("La lecture CD conserve sa fréquence native de 44,1 kHz.".into());
+    }
+    profile.normalize = aede_audio::playback::Normalization::Off;
+    profile.legacy = false;
+    profile.validate()?;
+    Ok(profile)
+}
+fn processor(
+    profile: aede_audio::playback::PlaybackProfile,
+    volume: f64,
+) -> Result<aede_audio::playback::NativeMediaProcessor, String> {
+    aede_audio::playback::NativeMediaProcessor::new(
+        aede_audio::dsp::PcmFormat::new(phemios_cd::SAMPLE_RATE, 2).map_err(|e| e.to_string())?,
+        aede_audio::dsp::ChannelLayout::STEREO,
+        profile,
+        volume,
+    )
+}
+#[allow(clippy::too_many_arguments)]
 pub(super) fn stream(
     disc: &phemios_cd::Disc,
     reference: &str,
     initial: u64,
     device: &str,
+    policy: super::Policy,
     commands: &Receiver<Command>,
     state: &Mutex<State>,
     signals: &Arc<Signals>,
@@ -27,13 +61,26 @@ pub(super) fn stream(
     let total = track.frames;
     let mut offset = (initial.saturating_mul(44100) / 1000).min(total);
     signals.paused.store(true, Ordering::Relaxed);
-    let mut output = Output::open_cd(device, signals.clone())?;
+    let mut applied = profile(
+        policy,
+        &state.lock().map_err(|_| "État audio indisponible.")?.dsp,
+    )?;
+    let mut output = Output::open_cd(device, signals.clone(), applied.render)?;
+    let mut dsp = processor(
+        applied.clone(),
+        f64::from_bits(signals.volume.load(Ordering::Relaxed)),
+    )?;
+    output.admit_presentation_precision(aede_audio::dsp::ChannelLayout::STEREO, Some(16))?;
+    output.processed_pcm();
+    signals.short_prefill.store(true, Ordering::Release);
+
     let reader = Reader::new(disc.clone(), track.number, offset);
     let mut epoch = 0;
     let mut read_position = offset;
     let mut ended = false;
     let mut paused = false;
     let mut pending: Option<(u64, std::vec::IntoIter<[f64; 8]>)> = None;
+    let mut rendered = Vec::<[f64; 8]>::new().into_iter();
     let mut sent = 0u64;
     let mut seek_id = None;
     let mut progress = Instant::now();
@@ -57,10 +104,7 @@ pub(super) fn stream(
         })?;
         match super::next_command(commands, signals) {
             Ok(Command::Crossfade(ms)) => update(state, |s| s.crossfade_ms = ms)?,
-            Ok(Command::Policy(super::Policy::WithoutEffects)) => {}
-            Ok(Command::Policy(super::Policy::Dsp)) => {
-                return Err("Le traitement DSP n’est pas disponible pour les CD.".into());
-            }
+            Ok(Command::Policy(next)) if next == policy => {}
             Ok(Command::Pause) => {
                 paused = true;
                 signals.paused.store(true, Ordering::Relaxed);
@@ -76,10 +120,20 @@ pub(super) fn stream(
                 signals.paused.store(true, Ordering::Relaxed);
                 signals.finished.store(false, Ordering::Release);
                 output.reset()?;
+                applied = profile(
+                    policy,
+                    &state.lock().map_err(|_| "État audio indisponible.")?.dsp,
+                )?;
+                dsp = processor(
+                    applied.clone(),
+                    f64::from_bits(signals.volume.load(Ordering::Relaxed)),
+                )?;
+
                 offset = (ms.saturating_mul(44100) / 1000).min(total);
                 epoch = reader.seek(offset)?;
                 read_position = offset;
                 pending = None;
+                rendered = Vec::new().into_iter();
                 ended = false;
                 sent = 0;
                 last_consumed = 0;
@@ -105,7 +159,7 @@ pub(super) fn stream(
         if output.failed.load(Ordering::Relaxed) {
             return Err("La sortie audio a signalé une erreur ou une déconnexion.".into());
         }
-        if pending.is_none() {
+        if pending.is_none() && rendered.len() == 0 && !ended {
             match reader.received.try_recv() {
                 Ok(Event::Pcm(e, chunk)) if e == epoch => {
                     update(state, |s| {
@@ -118,7 +172,7 @@ pub(super) fn stream(
                         e,
                         chunk
                             .frames()
-                            .map(|frame| [frame[0], frame[1], 0., 0., 0., 0., 0., 0.])
+                            .map(|f| [f[0], f[1], 0., 0., 0., 0., 0., 0.])
                             .collect::<Vec<_>>()
                             .into_iter(),
                     ));
@@ -134,6 +188,9 @@ pub(super) fn stream(
                     })?;
                 }
                 Ok(Event::End(e)) if e == epoch => {
+                    rendered = dsp
+                        .finish(f64::from_bits(signals.volume.load(Ordering::Relaxed)))?
+                        .into_iter();
                     ended = true;
                     signals.finished.store(true, Ordering::Release);
                     progress = Instant::now();
@@ -150,20 +207,49 @@ pub(super) fn stream(
                 _ => {}
             }
         }
-        if let Some((_, frames)) = &mut pending {
-            let slots = output.producer.slots().min(frames.len());
-            for frame in frames.by_ref().take(slots) {
-                output
-                    .producer
-                    .push(frame)
-                    .map_err(|_| "Tampon audio CD indisponible.")?;
-                sent += 1;
+        if rendered.len() == 0
+            && let Some((_, frames)) = &mut pending
+        {
+            let source = frames.by_ref().take(512).collect::<Vec<_>>();
+            let next = profile(
+                policy,
+                &state.lock().map_err(|_| "État audio indisponible.")?.dsp,
+            )?;
+            if next.render != applied.render || next.pre_downmix != applied.pre_downmix {
+                signals.paused.store(true, Ordering::Relaxed);
+                output.freeze()?;
+                return Ok(Some(Command::Policy(policy)));
             }
+            if next != applied {
+                dsp.update(next.clone())?;
+                applied = next;
+            }
+            rendered = dsp
+                .push(
+                    &source,
+                    f64::from_bits(signals.volume.load(Ordering::Relaxed)),
+                )?
+                .into_iter();
+            update(state, |s| s.diagnostics = Some(dsp.diagnostics()))?;
             if frames.len() == 0 {
                 pending = None;
             }
         }
-        if ended && output.consumed.load(Ordering::Relaxed) == sent && !paused {
+        output.update_live_lead(false, false);
+        let slots = output.render_slots().min(rendered.len());
+        for frame in rendered.by_ref().take(slots) {
+            output
+                .producer
+                .push(frame)
+                .map_err(|_| "Tampon audio CD indisponible.")?;
+            sent += 1;
+        }
+        if ended
+            && rendered.len() == 0
+            && pending.is_none()
+            && output.consumed.load(Ordering::Relaxed) == sent
+            && !paused
+        {
             update(state, |s| s.position = track.duration_ms())?;
             return Ok(None);
         }
@@ -178,3 +264,6 @@ pub(super) fn stream(
         std::thread::sleep(Duration::from_millis(2));
     }
 }
+#[cfg(test)]
+#[path = "cd_stream_tests.rs"]
+mod tests;

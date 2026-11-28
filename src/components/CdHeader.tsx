@@ -8,6 +8,7 @@ import { StickyHeader } from "./StickyHeader";
 
 /** Optical actions remain visible without a drive; active native reading blocks probing/ejection. */
 export function CdHeader(props: {
+  onDvd?: () => void;
   drive: CdDrive | undefined;
   native: boolean;
   opening: boolean;
@@ -81,6 +82,11 @@ export function CdHeader(props: {
             onCancel={props.onCancel}
             onRefresh={props.onRefresh}
           />
+          <Show when={props.onDvd}>
+            <ActionButton icon="video" onClick={props.onDvd}>
+              {t("DVD vidéo")}
+            </ActionButton>
+          </Show>
         </div>
       </div>
     </StickyHeader>

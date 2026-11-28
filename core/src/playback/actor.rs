@@ -5,12 +5,16 @@ use crate::network::Client;
 /// Native source substitution retains the existing transport and queue state machine.
 pub(super) enum Source {
     Remote(Client),
-    Disc(phemios_cd::Disc, Arc<Mutex<Option<String>>>),
+    Disc(
+        phemios_cd::Disc,
+        Arc<Mutex<Option<String>>>,
+        Box<aede_audio::playback::PlaybackProfile>,
+    ),
 }
 impl Source {
     pub(super) fn failure(&self) -> Option<Arc<Mutex<Option<String>>>> {
         match self {
-            Self::Disc(_, error) => Some(error.clone()),
+            Self::Disc(_, error, _) => Some(error.clone()),
             Self::Remote(_) => None,
         }
     }
@@ -55,9 +59,9 @@ pub(super) fn run(
                 .crossfade_ms;
             let reference =
                 state.lock().map_err(|_| "État audio indisponible.")?.tracks[index].clone();
-            let result = if let Source::Disc(disc, denied) = &source {
+            let result = if let Source::Disc(disc, denied, _) = &source {
                 super::cd_stream::stream(
-                    disc, &reference, position, &device, &commands, state, signals, denied,
+                    disc, &reference, position, &device, policy, &commands, state, signals, denied,
                 )
             } else if let Source::Remote(client) = &source {
                 if policy == super::Policy::Integer {

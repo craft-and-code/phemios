@@ -14,17 +14,52 @@ static void webkit_audio_selection_stays_in_the_exact_owner_domain(void) {
 @implementation PhemiosPresentationAudio (TestInput)
 - (void)testRing:(struct PresentationAudioRing *)ring { _ring = ring; }
 @end
+@interface SyntheticPresentationAudio : PhemiosPresentationAudio
+@property unsigned formatChange;
+@end
+@implementation SyntheticPresentationAudio
+- (OSStatus)captureFormat:(AudioStreamBasicDescription *)format {
+    *format = (AudioStreamBasicDescription){self.captureRate, kAudioFormatLinearPCM,
+        kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked, 16, 1, 16, 2, 64, 0};
+    switch (self.formatChange) {
+        case 1: format->mSampleRate = 96000; break;
+        case 2: format->mBitsPerChannel = 32; format->mBytesPerFrame = format->mBytesPerPacket = 8; break;
+        case 3: format->mChannelsPerFrame = 1; break;
+        case 4: format->mFormatFlags |= kAudioFormatFlagIsBigEndian; break;
+        case 5: format->mFormatFlags &= ~kAudioFormatFlagIsFloat; break;
+        default: break;
+    }
+    return noErr;
+}
+@end
+static void changed_capture_formats_are_refused_before_consuming_audio(void) {
+    for (unsigned change = 1; change <= 5; change++) {
+        SyntheticPresentationAudio *tap = [SyntheticPresentationAudio new];
+        struct PresentationAudioRing *ring = calloc(1, sizeof(*ring)); assert(ring);
+        ring->bits = 64; [tap testRing:ring]; assert([tap prepareRate:44100]);
+        ring->blocks[0].frames = 1; ring->blocks[0].host = 1000000;
+        ring->blocks[0].samples[0] = ring->blocks[0].samples[1] = 0.125;
+        atomic_store(&ring->write, 1); tap.formatChange = change;
+        __block unsigned received = 0;
+        NSString *error = [tap drain:^(CMSampleBufferRef pcm) { (void)pcm; received++; }];
+        assert(error != nil && received == 0 && atomic_load(&ring->read) == 0);
+        tap.mediaOnly = YES; double samples[2] = {0}; error = nil;
+        assert([tap readFrames:samples capacity:1 error:&error] == -1 && error != nil);
+        assert(atomic_load(&ring->read) == 0);
+        [tap stop];
+    }
+}
 static void audio_tap_resamples_the_signal_off_the_device_callback(void) {
     for (int mode = 0; mode < 2; mode++) {
         double rate = mode ? 44100 : 48000;
         UInt32 frames = mode ? 441 : 480;
-        PhemiosPresentationAudio *tap = [PhemiosPresentationAudio new];
+        PhemiosPresentationAudio *tap = [SyntheticPresentationAudio new];
         struct PresentationAudioRing *ring = calloc(1, sizeof(*ring)); assert(ring);
-        [tap testRing:ring]; assert([tap prepareRate:rate]);
+        ring->bits = 64; [tap testRing:ring]; assert([tap prepareRate:rate]);
         __block size_t received = 0; __block double energy = 0;
         for (unsigned tick = 0; tick < 100; tick++) {
             struct PresentationAudioBlock *block = &ring->blocks[tick % PRESENTATION_AUDIO_SLOTS];
-            block->frames = frames; block->host = 1000000 + tick * 240000;
+            block->frames = frames; block->host = CMClockConvertHostTimeToSystemUnits(CMTimeAdd(CMTimeMake(10, 1), CMTimeMake((int64_t)tick * frames, (int32_t)rate)));
             for (unsigned frame = 0; frame < frames; frame++) {
                 float value = 0.25f * sin(2 * M_PI * 440 * (tick * frames + frame) / rate);
                 block->samples[frame * 2] = value; block->samples[frame * 2 + 1] = -value;
@@ -41,6 +76,40 @@ static void audio_tap_resamples_the_signal_off_the_device_callback(void) {
         }
         assert(received > 47744 && received <= 48000 && sqrt(energy / received) > 0.15);
         [tap stop]; [tap stop];
+    }
+}
+static void resampled_audio_keeps_one_continuous_output_clock(void) {
+    const double rates[] = {44100, 48000, 96000, 192000};
+    for (unsigned mode = 0; mode < sizeof(rates) / sizeof(*rates); mode++) {
+        double rate = rates[mode];
+        PhemiosPresentationAudio *tap = [SyntheticPresentationAudio new];
+        struct PresentationAudioRing *ring = calloc(1, sizeof(*ring)); assert(ring);
+        ring->bits = 64; [tap testRing:ring]; assert([tap prepareRate:rate]);
+        __block CMTime end = kCMTimeInvalid;
+        __block size_t received = 0;
+        for (unsigned tick = 0; tick < 64; tick++) {
+            struct PresentationAudioBlock *block = &ring->blocks[tick % PRESENTATION_AUDIO_SLOTS];
+            block->frames = 512;
+            CMTime time = CMTimeAdd(CMTimeMake(10, 1), CMTimeMake((int64_t)tick * 512, (int32_t)rate));
+            if (tick >= 32) time = CMTimeAdd(time, CMTimeMake(1, 20));
+            block->host = CMClockConvertHostTimeToSystemUnits(time);
+            for (unsigned sample = 0; sample < block->frames * 2; sample++) block->samples[sample] = 0.125;
+            atomic_store(&ring->write, tick + 1);
+            assert([tap drain:^(CMSampleBufferRef pcm) {
+                CMTime start = CMSampleBufferGetPresentationTimeStamp(pcm);
+                if (tick == 32) {
+                    assert(fabs(CMTimeGetSeconds(CMTimeSubtract(start, time))) < 1e-7);
+                } else if (CMTIME_IS_VALID(end)) {
+                    double gap = CMTimeGetSeconds(CMTimeSubtract(start, end));
+                    if (fabs(gap) > 1e-7) fprintf(stderr, "Audio clock at %.0f Hz: gap %.9f s after %zu output frames\n", rate, gap, received);
+                    assert(fabs(gap) < 1e-7);
+                }
+                size_t count = CMSampleBufferGetNumSamples(pcm);
+                received += count; end = CMTimeAdd(start, CMTimeMake((int64_t)count, 48000));
+            }] == nil);
+        }
+        assert(received > 64 * 512 * 48000 / rate - 512);
+        [tap stop];
     }
 }
 @interface ExternalAirplayPlayer : AVPlayer
@@ -231,6 +300,8 @@ int main(int argc, const char **argv) {
         media_capture_preserves_float64_and_excludes_its_own_processed_output();
         media_capture_drains_small_callbacks_in_order_without_backlog();
         audio_tap_resamples_the_signal_off_the_device_callback();
+        resampled_audio_keeps_one_continuous_output_clock();
+        changed_capture_formats_are_refused_before_consuming_audio();
         webkit_audio_selection_stays_in_the_exact_owner_domain();
         playback_pixels_exclude_chrome_and_capture_letterboxing();
         external_playback_does_not_wait_for_the_local_player_clock();
@@ -271,8 +342,8 @@ int main(int argc, const char **argv) {
                     [session stream:(SCStream *)(id)session didOutputSampleBuffer:audio ofType:SCStreamOutputTypeAudio]; CFRelease(audio);
                 }
                 @synchronized(session) {
-                    if (session.mediaTime >= 4) assert(ready);
-                    if (!checkedRetention && session.sequence >= 8) {
+                    if (session.videoTrack.mediaTime >= 4) assert(ready);
+                    if (!checkedRetention && session.videoTrack.sequence >= 8) {
                         assert(session.resources[@"segment-0.m4s"].length > 0);
                         checkedRetention = YES;
                     }
@@ -291,7 +362,7 @@ int main(int argc, const char **argv) {
             if (session.audioOnly) assert(presentation_avc_codec(session.resources[@"init.mp4"]) == nil);
             assert(session.resources[@"segment-0.m4s"] == nil);
             assert(session.resources.count <= 34);
-            assert(session.segments.count >= 3 && session.segments.count <= 8);
+            assert(session.videoTrack.segments.count >= 3 && session.videoTrack.segments.count <= 8);
             NSString *playlist = [[NSString alloc] initWithData:session.resources[@"index.m3u8"] encoding:NSUTF8StringEncoding];
             if (session.airplay) {
                 assert([playlist containsString:@"#EXT-X-MAP:URI=\"init.mp4\""]);
@@ -318,7 +389,7 @@ int main(int argc, const char **argv) {
             session.retired = YES;
             assert(phemios_presentation_read(17, "index.m3u8", &length) == NULL);
             @synchronized(PhemiosPresentation.class) {current = nil;}
-            printf("Encoded %lu HLS segments with %s; %s playlist valid.\n", (unsigned long)session.segments.count, session.audioOnly ? "AAC only" : "H.264/AAC", session.airplay ? "unchanged AirPlay media" : "Cast master and media");
+            printf("Encoded %lu HLS segments with %s; %s playlist valid.\n", (unsigned long)session.videoTrack.segments.count, session.audioOnly ? "AAC only" : "H.264/AAC", session.airplay ? "unchanged AirPlay media" : "Cast master and media");
         }
     }
     return 0;

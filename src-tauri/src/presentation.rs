@@ -1,4 +1,6 @@
 //! Main-window-only sharing; capture/route APIs stay outside the native audio actor.
+#[path = "presentation_pcm.rs"]
+mod pcm;
 use phemios_core::presentation_server::{
     DeliveryReport, PresentationDelivery, PresentationServer, ResourceGets,
 };
@@ -17,16 +19,45 @@ use tauri::{Manager, State, ipc::Channel};
 unsafe extern "C" {
     fn phemios_presentation_available() -> bool;
     fn phemios_presentation_independent_available() -> bool;
-    fn phemios_presentation_start(
+    fn phemios_presentation_start_pcm(
         id: u64,
         window: *mut c_void,
         source_window: *mut c_void,
         url: *const c_char,
-        airplay: bool,
         audio_only: bool,
         playback_only: bool,
         context: *mut c_void,
         reply: extern "C" fn(*mut c_void, *const c_char),
+        pcm_context: *mut c_void,
+        read: extern "C" fn(
+            *mut c_void,
+            *mut i32,
+            usize,
+            *mut pcm::Info,
+            *mut c_char,
+            usize,
+        ) -> bool,
+        release: extern "C" fn(*mut c_void),
+    ) -> bool;
+    fn phemios_presentation_start_cast_pcm(
+        id: u64,
+        window: *mut c_void,
+        source_window: *mut c_void,
+        url: *const c_char,
+        audio_only: bool,
+        playback_only: bool,
+        context: *mut c_void,
+        reply: extern "C" fn(*mut c_void, *const c_char),
+        pcm_context: *mut c_void,
+        read: extern "C" fn(
+            *mut c_void,
+            *mut i32,
+            usize,
+            *mut pcm::Info,
+            *mut c_char,
+            usize,
+        ) -> bool,
+        release: extern "C" fn(*mut c_void),
     ) -> bool;
     fn phemios_presentation_stop(id: u64);
     fn phemios_presentation_remote_audio(id: u64);
@@ -97,6 +128,7 @@ pub(crate) struct Sharing {
     session: Mutex<Option<Session>>,
 }
 struct Session {
+    pcm: Option<Arc<pcm::Input>>,
     id: u64,
     airplay: bool,
     bind: Ipv4Addr,
@@ -111,6 +143,9 @@ struct Session {
 impl Drop for Session {
     fn drop(&mut self) {
         self.cancelled.store(true, Ordering::Release);
+        if let Some(pcm) = &self.pcm {
+            pcm.close();
+        }
         // SAFETY: retirement is ID-bound; the native bridge dispatches Cocoa work to its main queue.
         unsafe { phemios_presentation_stop(self.id) };
     }
@@ -229,6 +264,7 @@ fn resource(id: u64, name: &str) -> Option<Vec<u8>> {
     result
 }
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn presentation_start(
     version: u32,
     airplay: bool,
@@ -236,6 +272,8 @@ pub(crate) fn presentation_start(
     capture: Option<CaptureSelection>,
     result: Channel<Value>,
     state: State<'_, Sharing>,
+    aede: State<'_, crate::aede::Aede>,
+    player: State<'_, Arc<phemios_core::playback::Player>>,
     window: tauri::Window,
 ) -> Result<u64, String> {
     admit(version, &window)?;
@@ -276,27 +314,63 @@ pub(crate) fn presentation_start(
     } else {
         native_window
     };
+    let pcm = Some(pcm::Input::begin(
+        &aede,
+        player.inner().clone(),
+        if airplay {
+            phemios_core::airplay_pcm::Target::AirPlay
+        } else {
+            phemios_core::airplay_pcm::Target::Chromecast
+        },
+    )?);
+    let pcm_context = pcm
+        .as_ref()
+        .map(|p| Box::into_raw(Box::new(p.clone())).cast())
+        .unwrap_or(std::ptr::null_mut());
     let context = Box::into_raw(Box::new(result));
     // SAFETY: the main-thread bridge reads the window/URL synchronously. It takes the callback box only on true and returns it once.
-    if !unsafe {
-        phemios_presentation_start(
-            id,
-            native_window,
-            source_window,
-            url.as_ptr(),
-            airplay,
-            audio_only,
-            playback_only,
-            context.cast(),
-            prepared,
-        )
-    } {
+    let accepted = unsafe {
+        if airplay {
+            phemios_presentation_start_pcm(
+                id,
+                native_window,
+                source_window,
+                url.as_ptr(),
+                audio_only,
+                playback_only,
+                context.cast(),
+                prepared,
+                pcm_context,
+                pcm::read,
+                pcm::release,
+            )
+        } else {
+            phemios_presentation_start_cast_pcm(
+                id,
+                native_window,
+                source_window,
+                url.as_ptr(),
+                audio_only,
+                playback_only,
+                context.cast(),
+                prepared,
+                pcm_context,
+                pcm::read,
+                pcm::release,
+            )
+        }
+    };
+    if !accepted {
+        if !pcm_context.is_null() {
+            pcm::release(pcm_context);
+        }
         unsafe {
             drop(Box::from_raw(context));
         }
         return Err("Impossible de démarrer le partage de la fenêtre.".into());
     }
     *active = Some(Session {
+        pcm,
         id,
         airplay,
         bind,
@@ -445,12 +519,20 @@ fn failure_status(native: &Value, result: Option<&Result<(), String>>) -> Option
     let capture = native["error"]
         .as_str()
         .filter(|error| !error.is_empty() && *error != "Partage arrêté.");
-    match (cast, capture) {
+    let failure = match (cast, capture) {
         // Keep the exact receiver diagnostic as the prefix so retirement cannot repeat it.
         (Some(cast), Some(capture)) => Some(format!("{cast} · {capture}")),
         (Some(cast), None) => Some(cast.clone()),
         (None, capture) => capture.map(str::to_owned),
-    }
+    };
+    failure.map(|error| {
+        let audio = &native["audio"];
+        let codec = audio["codec"].as_str().filter(|c| matches!(*c, "FLAC" | "ALAC"));
+        match (codec, audio["sample_rate"].as_u64(), audio["bits"].as_u64(), audio["channels"].as_u64()) {
+            (Some(codec), Some(rate @ 8000..=384000), Some(bits @ (24 | 32)), Some(channels @ 1..=8)) => format!("{error}\nFormat préparé : {codec}, {rate} Hz, {bits} bits, {channels} canaux. Aucun repli automatique en AAC ou en stéréo."),
+            _ => error,
+        }
+    })
 }
 #[tauri::command]
 pub(crate) fn presentation_status(

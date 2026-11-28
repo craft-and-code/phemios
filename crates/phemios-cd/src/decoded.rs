@@ -5,7 +5,7 @@ use std::{
     panic::{AssertUnwindSafe, catch_unwind},
 };
 use symphonia::core::{
-    audio::SampleBuffer,
+    audio::{Channels, SampleBuffer},
     codecs::{CODEC_TYPE_FLAC, CODEC_TYPE_PCM_S16LE, Decoder, DecoderOptions},
     formats::{FormatOptions, FormatReader, SeekMode, SeekTo},
     io::MediaSourceStream,
@@ -50,7 +50,7 @@ impl Decoded {
             let p = &track.codec_params;
             if probed.format.tracks().len() != 1
                 || p.sample_rate != Some(44100)
-                || p.channels.is_none_or(|c| c.count() != 2)
+                || p.channels != Some(Channels::FRONT_LEFT | Channels::FRONT_RIGHT)
                 || p.bits_per_sample != Some(16)
                 || ![CODEC_TYPE_FLAC, CODEC_TYPE_PCM_S16LE].contains(&p.codec)
                 || p.max_frames_per_packet.is_some_and(|n| n > 65536)
@@ -116,7 +116,7 @@ impl Decoded {
                 }
                 let decoded = self.decoder.decode(&packet).map_err(|_| FAILED)?;
                 if decoded.spec().rate != 44100
-                    || decoded.spec().channels.count() != 2
+                    || decoded.spec().channels != (Channels::FRONT_LEFT | Channels::FRONT_RIGHT)
                     || decoded.capacity() > 65536
                     || decoded.frames() == 0
                 {

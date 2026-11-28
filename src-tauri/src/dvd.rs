@@ -1,0 +1,390 @@
+//! Exact-account DVD admission. Native dialogs/discovery retain all local paths.
+use crate::aede::{Aede, blocking, bridge};
+use phemios_core::playback::{MediaFormat, MediaSource, Player};
+use phemios_dvd::{Command, Pcm, Session, Source, SourceKind};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{
+    path::PathBuf,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
+};
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
+#[derive(Default, Clone)]
+pub(crate) struct Dvd(Arc<Mutex<Library>>, Arc<Mutex<Option<String>>>);
+#[derive(Default)]
+struct Library {
+    pending: Option<(String, String, Source)>,
+    active: Option<Active>,
+}
+struct Active {
+    token: String,
+    owner: String,
+    session: Session,
+    revision: Arc<AtomicU64>,
+    scope: String,
+}
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub(crate) enum Action {
+    Select {
+        source_kind: Kind,
+    },
+    Start {
+        token: String,
+        device: String,
+        policy: String,
+        profile: String,
+        volume: f64,
+    },
+    Configure {
+        token: String,
+        policy: String,
+        profile: String,
+    },
+    Volume {
+        token: String,
+        value: f64,
+    },
+    Control {
+        token: String,
+        command: Command,
+    },
+    Status {
+        token: String,
+    },
+    Stop {
+        token: String,
+    },
+}
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Kind {
+    Disc,
+    Iso,
+    Folder,
+}
+struct Audio(Pcm);
+impl MediaSource for Audio {
+    fn sample_rate(&self) -> u32 {
+        self.0.format().ok().flatten().map_or(0, |f| f.sample_rate)
+    }
+    fn read(&mut self, _: &mut [[f64; 2]]) -> Result<usize, String> {
+        Err("Utilisez le bus natif DVD.".into())
+    }
+    fn restart(&mut self) -> Result<(), String> {
+        Ok(())
+    }
+    fn native_format(&self) -> bool {
+        true
+    }
+    fn format(&self) -> Result<Option<MediaFormat>, String> {
+        self.0
+            .format()?
+            .map(|f| {
+                let layout = phemios_core::playback::ChannelLayout::from_mask(f.channel_mask)
+                    .map_err(|e| e.to_string())?;
+                Ok(MediaFormat {
+                    pcm: phemios_core::playback::PcmFormat::with_layout(f.sample_rate, layout)
+                        .map_err(|e| e.to_string())?,
+                    epoch: f.epoch,
+                })
+            })
+            .transpose()
+    }
+    fn minimum_output_bits(&self) -> u16 {
+        self.0
+            .format()
+            .ok()
+            .flatten()
+            .map_or(24, |f| if f.decoded_bits == 16 { 16 } else { 24 })
+    }
+    fn ending(&self, expected: MediaFormat) -> Result<bool, String> {
+        self.0.ending(expected.epoch)
+    }
+    fn drained(&mut self, expected: MediaFormat) -> Result<(), String> {
+        self.0.drained(expected.epoch)
+    }
+    fn read_bus(
+        &mut self,
+        expected: MediaFormat,
+        output: &mut [[f64; 8]],
+        _: &mut [[f64; 2]],
+    ) -> Result<usize, String> {
+        self.0.read_epoch(expected.epoch, output)
+    }
+}
+fn runtime(app: &AppHandle) -> Result<PathBuf, String> {
+    let resource = app
+        .path()
+        .resource_dir()
+        .map_err(|_| "Ressources DVD indisponibles.")?;
+    #[cfg(target_os = "macos")]
+    let mut candidates = vec![
+        resource.join("dvd/lib/libvlc.dylib"),
+        PathBuf::from("/Applications/VLC.app/Contents/MacOS/lib/libvlc.dylib"),
+    ];
+    #[cfg(all(target_os = "macos", debug_assertions))]
+    candidates.insert(
+        0,
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("dvd/lib/libvlc.dylib"),
+    );
+    #[cfg(target_os = "windows")]
+    let candidates = vec![
+        resource.join("dvd/lib/libvlc.dll"),
+        PathBuf::from("C:/Program Files/VideoLAN/VLC/libvlc.dll"),
+    ];
+    #[cfg(target_os = "linux")]
+    let candidates = vec![
+        resource.join("dvd/lib/libvlc.so.5"),
+        PathBuf::from("/usr/lib/x86_64-linux-gnu/libvlc.so.5"),
+        PathBuf::from("/usr/lib/aarch64-linux-gnu/libvlc.so.5"),
+        PathBuf::from("/usr/lib64/libvlc.so.5"),
+        PathBuf::from("/usr/lib/libvlc.so.5"),
+    ];
+    candidates
+        .into_iter()
+        .find(|p| p.is_absolute() && p.is_file())
+        .ok_or("Runtime DVD absent. Préparez libVLC ou installez VLC 3 (sans Java).".into())
+}
+fn reader(app: &AppHandle) -> Result<PathBuf, String> {
+    let resources = app
+        .path()
+        .resource_dir()
+        .map_err(|_| "Ressources DVD indisponibles.")?;
+    let suffix = if cfg!(target_os = "macos") {
+        "dvd/Phémios DVD.app/Contents/MacOS/phemios-dvd-reader"
+    } else if cfg!(windows) {
+        "dvd/phemios-dvd-reader.exe"
+    } else {
+        "dvd/phemios-dvd-reader"
+    };
+    let mut paths = vec![resources.join(suffix)];
+    #[cfg(debug_assertions)]
+    paths.insert(0, PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(suffix));
+    paths
+        .into_iter()
+        .find(|p| p.is_file())
+        .ok_or("Lecteur DVD auxiliaire absent. Reconstruisez Phémios.".into())
+}
+// The marker never shares the library mutex: the UI loop must remain free while
+// a decoder worker asks it to create/destroy a native drawable.
+struct Opening<'a> {
+    dvd: &'a Dvd,
+    token: &'a str,
+    published: bool,
+}
+fn clear_token(dvd: &Dvd, token: &str) -> Result<(), String> {
+    let mut slot = dvd.1.lock().map_err(|_| "État DVD indisponible.")?;
+    if slot.as_deref() == Some(token) {
+        *slot = None;
+    }
+    Ok(())
+}
+impl Drop for Opening<'_> {
+    fn drop(&mut self) {
+        if !self.published {
+            let _ = clear_token(self.dvd, self.token);
+        }
+    }
+}
+fn publish_selection(
+    dvd: &Dvd,
+    stamps: &[crate::cd_accounts::Stamp],
+    token: String,
+    owner: String,
+    source: Source,
+) -> Result<(), String> {
+    let mut library = dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
+    crate::cd_accounts::admit(stamps, || {
+        library.pending = Some((token, owner, source));
+        Ok(())
+    })
+}
+impl Dvd {
+    pub(crate) fn token(&self) -> Option<String> {
+        self.1.lock().ok()?.clone()
+    }
+    pub(crate) fn reading(&self) -> bool {
+        self.1.lock().map_or(true, |s| s.is_some())
+    }
+    pub(crate) fn close(&self, token: &str, player: &Player) -> Result<(), String> {
+        let mut library = self.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
+        if library.pending.as_ref().is_some_and(|(t, _, _)| t == token) {
+            library.pending = None;
+        }
+        if library.active.as_ref().is_some_and(|a| a.token == token)
+            && let Some(mut active) = library.active.take()
+        {
+            let closed = active.session.close();
+            let audio = player.stop_media(active.revision.load(Ordering::Acquire), &active.scope);
+            closed?;
+            audio?;
+        }
+        clear_token(self, token)?;
+        Ok(())
+    }
+}
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn dvd(
+    version: u32,
+    source: String,
+    session: String,
+    action: Action,
+    app: AppHandle,
+    state: State<'_, Aede>,
+    dvd: State<'_, Dvd>,
+    player: State<'_, Arc<Player>>,
+    hq: State<'_, crate::hqplayer::HqPlayer>,
+) -> Result<Value, String> {
+    bridge(version)?;
+    let dvd = dvd.inner().clone();
+    let player = player.inner().clone();
+    // Exact retired tokens can clean up, but cannot control or observe a successor.
+    if let Action::Stop { token } = action {
+        return blocking(move || dvd.close(&token, &player).map(|_| Value::Null)).await;
+    }
+    let owner = format!("{source}:{session}");
+    let origin = crate::aede::source(Some(&source))?;
+    let client = crate::aede::client(state.owner(origin))?;
+    let held = state.owner(origin).session.clone();
+    let generation = state.owner(origin).generation.clone();
+    let stamps = crate::cd_accounts::capture([
+        (state.local.session.clone(), state.local.generation.clone()),
+        (
+            state.server.session.clone(),
+            state.server.generation.clone(),
+        ),
+    ])?;
+    let publication = stamps.clone();
+    let permission = crate::cd_accounts::permission(stamps.clone());
+    let routing = hq.routing.clone();
+    let controller = hq.controller.clone();
+    blocking(move || {
+        let current = move || { crate::sessions::with_current(&held, &generation, &session, &client, || Ok(()))?; crate::cd_accounts::admit(&stamps, || Ok(())) };
+        current()?;
+        match action {
+            Action::Select { source_kind } => {
+                permission()?; runtime(&app)?; reader(&app)?;
+                let mounted = if matches!(source_kind,Kind::Disc) {
+                    phemios_core::volumes::discover()?.into_iter().filter_map(|volume| {
+                        let path=PathBuf::from(volume.path);
+                        Source::open(&path,SourceKind::Disc).is_ok().then_some(path)
+                    }).collect::<Vec<_>>()
+                } else { Vec::new() };
+                let path = if mounted.len()==1 { mounted[0].clone() } else {
+                    let file = match source_kind {
+                        Kind::Iso => app.dialog().file().set_title("Ouvrir une image ISO de DVD").add_filter("DVD ISO", &["iso"]).blocking_pick_file(),
+                        Kind::Disc => app.dialog().file().set_title("Sélectionner le DVD monté").blocking_pick_folder(),
+                        Kind::Folder => app.dialog().file().set_title("Ouvrir un dossier VIDEO_TS").blocking_pick_folder(),
+                    };
+                    let Some(file) = file else { return Ok(Value::Null); };
+                    file.into_path().map_err(|_| "Source DVD invalide.")?
+                };
+                let kind = match source_kind { Kind::Disc => SourceKind::Disc, Kind::Iso => SourceKind::Iso, Kind::Folder => SourceKind::Folder };
+                let selected = Source::open(&path, kind)?; current()?;
+                let mut random=[0;16];phemios_core::transfer_random(&mut random)?;
+                let token=random.iter().map(|byte|format!("{byte:02x}")).collect::<String>();
+                let result = json!({"token":token,"name":selected.name});
+                publish_selection(&dvd,&publication,token,owner,selected)?;
+                Ok(result)
+            }
+            Action::Start { token, device, policy, profile, volume } => {
+                permission()?;
+                if !matches!(policy.as_str(), "dsp" | "without-effects") || device.starts_with('@') || !volume.is_finite() || !(0. ..=1.).contains(&volume) {
+                    return Err("Le DVD nécessite une sortie PCM ; les modes bit-perfect et DoP restent réservés aux sources originales compatibles.".into());
+                }
+                let _route = routing.lock().map_err(|_| "État audio indisponible.")?;
+                current()?;
+                let mut library = dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
+                if library.active.as_ref().is_some_and(|a| a.token == token && a.owner == owner) {
+                    let active = library.active.as_ref().ok_or("Lecteur DVD indisponible.")?;
+                    let pcm = active.session.pcm.clone(); let owner = active.scope.clone();
+                    player.halt()?; controller.halt()?;
+                    active.session.command(Command::Play)?;
+                    let media = player.start_native_media_source(owner, device, policy, profile, || Ok(()), move || Ok(Box::new(Audio(pcm.clone()))), current)?;
+                    active.revision.store(media.revision, Ordering::Release);
+                    player.media_volume(media.revision, &active.scope, volume)?;
+                    return Ok(json!({"token":token,"media":active.session.snapshot()?}));
+                }
+                if !library.pending.as_ref().is_some_and(|(t,o,_)| t == &token && o == &owner) { return Err("La sélection DVD a changé.".into()); }
+                let runtime = runtime(&app)?;
+                let (_, _, selected) = library.pending.take().ok_or("Sélection DVD absente.")?;
+                if let Some(mut previous) = library.active.take() {
+                    previous.session.close()?; player.stop_media(previous.revision.load(Ordering::Acquire), &previous.scope)?;
+
+                }
+                *dvd.1.lock().map_err(|_| "État DVD indisponible.")?=Some(token.clone());
+                let mut opening=Opening {dvd:&dvd,token:&token,published:false};
+                let program=reader(&app)?;
+                let revision = Arc::new(AtomicU64::new(0)); let watched = revision.clone();
+                let scope = format!("dvd:{token}"); let watched_scope = scope.clone(); let native = player.clone();
+                let current = Arc::new(current); let watch = current.clone();
+                let opened = Session::spawn(program,runtime, selected, move || {
+                    watch()?;
+                    let revision = watched.load(Ordering::Acquire);
+                    if revision == 0 { return Ok(true); }
+                    let output = native.media_status(revision, &watched_scope)?;
+                    if !output.error.is_empty() { return Err(output.error); }
+                    let snapshot=native.snapshot()?;
+                    Ok(output.revision==revision && !(output.suspended && matches!(snapshot["status"].as_str(),Some("playing"|"connecting"))))
+                });
+                let mut session = match opened { Ok(session) => session, Err(error) => { return Err(error); } };
+                let pcm = session.pcm.clone();
+                let output = (|| {
+                    player.halt()?; controller.halt()?;
+                    session.command(Command::Play)?;
+                    let output = player.start_native_media_source(scope.clone(), device, policy, profile, || Ok(()), move || Ok(Box::new(Audio(pcm.clone()))), move || current())?;
+                    revision.store(output.revision, Ordering::Release); player.media_volume(output.revision, &scope, volume)?;
+                    Ok::<_, String>(())
+                })();
+                if let Err(error) = output { let _ = session.close(); let _ = player.stop_media(revision.load(Ordering::Acquire), &scope);  return Err(error); }
+                let media = session.snapshot()?;
+                library.active = Some(Active { token: token.clone(), owner, session, revision, scope });
+                opening.published=true;
+                Ok(json!({"token":token,"media":media}))
+            }
+            Action::Configure { token, policy, profile } => {
+                current()?;
+                let library = dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
+                let active = library.active.as_ref().filter(|a| a.token == token && a.owner == owner).ok_or("La lecture DVD a changé.")?;
+                let revision = active.revision.load(Ordering::Acquire);
+                player.media_profile(revision, &active.scope, &profile, &policy)?;
+                Ok(Value::Null)
+            }
+            Action::Volume { token, value } => {
+                current()?;
+                let library=dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
+                let active=library.active.as_ref().filter(|a|a.token==token && a.owner==owner).ok_or("La lecture DVD a changé.")?;
+                player.media_volume(active.revision.load(Ordering::Acquire),&active.scope,value)?;
+                Ok(Value::Null)
+            }
+            Action::Control { token, command } => {
+                let _route = routing.lock().map_err(|_| "État audio indisponible.")?; current()?;
+                let library = dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
+                let active=library.active.as_ref().filter(|a|a.token==token && a.owner==owner);
+                if matches!(command,Command::Pause) && active.is_none_or(|a| a.session.closed()) { return Ok(Value::Null); }
+                let active=active.ok_or("La lecture DVD a changé.")?;
+                if matches!(command, Command::Play) { return Err("Utilisez la reprise DVD avec sa sortie audio.".into()); }
+                active.session.command(command.clone())?;
+                if matches!(command, Command::Pause) { player.stop_media(active.revision.load(Ordering::Acquire), &active.scope)?; }
+                Ok(json!({"token":token,"media":active.session.snapshot()?}))
+            }
+            Action::Status { token } => {
+                let library = dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
+                let active = library.active.as_ref().filter(|a| a.token == token && a.owner == owner);
+                if let Some(active) = active.filter(|a| a.session.closed()) { let error=active.session.snapshot()?.error;drop(library);dvd.close(&token,&player)?;return if error.is_empty() { Ok(Value::Null) } else { Err(error) }; }
+                Ok(active.map(|a| a.session.snapshot().map(|s| json!({"token":token,"media":s}))).transpose()?.unwrap_or(Value::Null))
+            }
+            Action::Stop { .. } => Err("Commande DVD invalide.".into()),
+        }
+    }).await
+}
+
+#[cfg(test)]
+#[path = "dvd_tests.rs"]
+mod tests;

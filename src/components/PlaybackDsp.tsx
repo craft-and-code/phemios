@@ -37,8 +37,6 @@ export function PlaybackDsp(props: { albumReference?: string | undefined }) {
         return t(
           "La radio et les podcasts utilisent la sortie multimédia de l’application. Les réglages DSP s’appliquent aux pistes de la bibliothèque.",
         );
-      case "cd":
-        return t("Ces réglages ne s’appliquent pas à la lecture directe d’un CD audio.");
       case "hqplayer":
         return t(
           "HQPlayer assure le traitement de cette sortie. Choisissez une sortie DSP locale pour utiliser ces réglages.",

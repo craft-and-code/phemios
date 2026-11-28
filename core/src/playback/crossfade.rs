@@ -451,6 +451,14 @@ impl Mixer<'_> {
                     &mut self.current,
                 );
                 self.admit_speakers()?;
+                if let Some(format) = &self.current.format {
+                    self.output.validate_presentation_source(
+                        format.rate,
+                        format.layout,
+                        self.current.settings.render.output_rate,
+                        format.source_precision.as_ref(),
+                    )?;
+                }
                 if self.current.format.is_some()
                     && let Some((position, ticket)) = self.pending_seek.take()
                 {
@@ -461,6 +469,17 @@ impl Mixer<'_> {
                 if let Some(next) = &mut self.next {
                     next.output_layout = self.current.output_layout;
                     next.poll_preload()?;
+                    if let Some(format) = &next.format
+                        && next.failure.is_none()
+                        && let Err(error) = self.output.validate_presentation_source(
+                            format.rate,
+                            format.layout,
+                            next.settings.render.output_rate,
+                            format.source_precision.as_ref(),
+                        )
+                    {
+                        next.failure = Some(error);
+                    }
                     admit_prepared(
                         &mut self.progress,
                         self.output.consumed.load(Ordering::Relaxed),

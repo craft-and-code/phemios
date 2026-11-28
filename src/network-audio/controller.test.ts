@@ -26,7 +26,7 @@ afterEach(() => {
   vi.useRealTimers();
   request.mockReset();
 });
-function setup(tracks = ["track:one"]) {
+function setup(tracks = ["track:one"], profile?: () => Promise<unknown>, policy?: () => string) {
   return createRoot((end) => {
     dispose = end;
     const [session, setSession] = createSignal<AccountSession | undefined>(owner);
@@ -37,6 +37,8 @@ function setup(tracks = ["track:one"]) {
       session: () => session(),
       queue: () => tracks.map((reference) => ({ reference })),
       beforeStart,
+      ...(profile ? { profile } : {}),
+      ...(policy ? { policy } : {}),
       report,
     });
     return { audio, setSession, beforeStart, report };
@@ -617,4 +619,159 @@ it("identifies partial discovery failures without journaling receiver text", asy
     ["googlecast_discovery", "error"],
     ["upnp_discovery", "error"],
   ]);
+});
+
+it("sends the captured DSP profile and refuses an engine without DSP support", async () => {
+  const profile = vi.fn(async () => ({
+    version: 1,
+    normalize: "off",
+    bass: 0,
+    treble: 0,
+    preamp: -6,
+  }));
+  const { audio, beforeStart } = setup(["track:one"], profile);
+  await audio.discover("192.168.1.10");
+  await audio.start("192.168.1.10", "http://192.168.1.20/device.xml");
+  expect(beforeStart).not.toHaveBeenCalled();
+  expect(audio.error()).toContain("DSP");
+  request.mockImplementation(async (path) =>
+    path === "/api/v1/status"
+      ? {
+          capabilities: [
+            "network_audio_upnp",
+            "network_audio_profiles",
+            "network_audio_dsp_f64_v1",
+          ],
+        }
+      : path.endsWith("/discover")
+        ? {
+            items: [
+              { name: "Fixture", endpoint: "http://192.168.1.20/device.xml", protocols: ["upnp"] },
+            ],
+          }
+        : { id: 7, status: "running" },
+  );
+  await audio.discover("192.168.1.10");
+  await audio.start("192.168.1.10", "http://192.168.1.20/device.xml");
+  expect(profile).toHaveBeenCalledOnce();
+  expect(request).toHaveBeenCalledWith(
+    "/api/admin/v1/network-audio/play",
+    {},
+    "POST",
+    expect.objectContaining({
+      processing: "dsp",
+      dsp: { version: 1, normalize: "off", bass: 0, treble: 0, preamp: -6 },
+    }),
+    "server",
+    owner,
+  );
+});
+it("does not start the former account's receiver after a pending DSP profile resolves", async () => {
+  let finish!: (value: unknown) => void;
+  const pending = new Promise<unknown>((resolve) => {
+    finish = resolve;
+  });
+  const profile = vi.fn(() => pending);
+  const { audio, setSession, beforeStart } = setup(["track:one"], profile);
+  request.mockImplementation(async (path) =>
+    path === "/api/v1/status"
+      ? {
+          capabilities: [
+            "network_audio_upnp",
+            "network_audio_profiles",
+            "network_audio_dsp_f64_v1",
+          ],
+        }
+      : {
+          items: [
+            { name: "Fixture", endpoint: "http://192.168.1.20/device.xml", protocols: ["upnp"] },
+          ],
+        },
+  );
+  await audio.discover("192.168.1.10");
+  const starting = audio.start("192.168.1.10", "http://192.168.1.20/device.xml");
+  await Promise.resolve();
+  setSession({ ...owner, account: { ...owner.account, id: "other", username: "other" } });
+  finish({ normalize: "off", bass: 0, treble: 0, preamp: 0 });
+  await starting;
+  expect(beforeStart).not.toHaveBeenCalled();
+  expect(request.mock.calls.some(([path]) => path.endsWith("/play"))).toBe(false);
+});
+
+function dspEngine() {
+  request.mockImplementation(async (path) =>
+    path === "/api/v1/status"
+      ? {
+          capabilities: [
+            "network_audio_upnp",
+            "network_audio_profiles",
+            "network_audio_dsp_f64_v1",
+          ],
+        }
+      : path.endsWith("/discover")
+        ? {
+            items: [
+              { name: "Fixture", endpoint: "http://192.168.1.20/device.xml", protocols: ["upnp"] },
+            ],
+          }
+        : { id: 7, status: "running" },
+  );
+}
+it("chooses direct originals for Without DSP without preparing a profile", async () => {
+  dspEngine();
+  const profile = vi.fn(async () => ({
+    version: 1,
+    normalize: "off",
+    bass: 0,
+    treble: 0,
+    preamp: -6,
+  }));
+  const [policy, setPolicy] = createSignal("without-effects");
+  const { audio, setSession } = setup(["track:one"], profile, policy);
+  await audio.discover("192.168.1.10");
+  expect(audio.processing()).toBe("original");
+  await audio.start("192.168.1.10", "http://192.168.1.20/device.xml");
+  expect(profile).not.toHaveBeenCalled();
+  expect(request).toHaveBeenCalledWith(
+    "/api/admin/v1/network-audio/play",
+    {},
+    "POST",
+    expect.objectContaining({ processing: "original" }),
+    "server",
+    owner,
+  );
+  const body = request.mock.calls.find(([path]) => path.endsWith("/play"))?.[3] as Record<
+    string,
+    unknown
+  >;
+  expect(body).not.toHaveProperty("dsp");
+  setPolicy("dsp");
+  expect(audio.processing()).toBe("original");
+  audio.setProcessing("dsp");
+  expect(audio.processing()).toBe("original");
+  setSession(undefined);
+  setSession(owner);
+  expect(audio.processing()).toBe("dsp");
+});
+it("admits DSP on a manually added SlimProto receiver before any discovery", async () => {
+  dspEngine();
+  const profile = vi.fn(async () => ({
+    version: 1,
+    normalize: "off",
+    bass: 0,
+    treble: 0,
+    preamp: -6,
+  }));
+  const { audio } = setup(["track:one"], profile);
+  await audio.addSlimproto("192.168.1.10", "192.168.1.20");
+  await audio.start("192.168.1.10", "192.168.1.20");
+  expect(audio.error()).toBe("");
+  expect(request).toHaveBeenCalledWith(
+    "/api/admin/v1/network-audio/play",
+    {},
+    "POST",
+    expect.objectContaining({ processing: "dsp", protocol: "slimproto" }),
+    "server",
+    owner,
+  );
 });

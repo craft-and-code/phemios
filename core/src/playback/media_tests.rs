@@ -315,3 +315,76 @@ fn successor_pcm_preparation_waits_for_the_previous_source_constructor() {
         "the prior constructor replaced the successor's input"
     );
 }
+#[test]
+fn a_silent_native_menu_is_admitted_without_a_guessed_format_or_audio_device() {
+    struct Silent;
+    impl MediaSource for Silent {
+        fn sample_rate(&self) -> u32 {
+            0
+        }
+        fn read(&mut self, _: &mut [[f64; 2]]) -> Result<usize, String> {
+            panic!("A silent menu must not read stereo PCM")
+        }
+        fn restart(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+        fn native_format(&self) -> bool {
+            true
+        }
+        fn format(&self) -> Result<Option<MediaFormat>, String> {
+            Ok(None)
+        }
+    }
+    let player = super::super::Player::default();
+    let opened = Arc::new(AtomicBool::new(false));
+    let opening = opened.clone();
+    let state = player
+        .start_native_media_source(
+            "silent-dvd".into(),
+            "".into(),
+            "dsp".into(),
+            PlaybackProfile::default().value().to_string(),
+            || Ok(()),
+            move || {
+                opening.store(true, Ordering::Release);
+                Ok(Box::new(Silent))
+            },
+            || Ok(()),
+        )
+        .unwrap();
+    let until = Instant::now() + Duration::from_secs(2);
+    while !opened.load(Ordering::Acquire) {
+        assert!(Instant::now() < until);
+        std::thread::yield_now();
+    }
+    assert!(state.revision > 0);
+    assert!(
+        !player
+            .media_status(state.revision, "silent-dvd")
+            .unwrap()
+            .ready
+    );
+    player.stop_media(state.revision, "silent-dvd").unwrap();
+}
+#[test]
+fn the_stereo_bus_adapter_refuses_short_scratch_before_calling_the_source() {
+    struct Source;
+    impl MediaSource for Source {
+        fn sample_rate(&self) -> u32 {
+            48000
+        }
+        fn read(&mut self, _: &mut [[f64; 2]]) -> Result<usize, String> {
+            panic!("invalid scratch must not reach the source")
+        }
+        fn restart(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    let mut source = Source;
+    let format = source.format().unwrap().unwrap();
+    assert!(
+        source
+            .read_bus(format, &mut [[0.; 8]; 2], &mut [[0.; 2]; 1])
+            .is_err()
+    );
+}

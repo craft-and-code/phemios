@@ -1,3 +1,4 @@
+import { createDvdPlayback } from "../dvd/playback";
 import { createMediaDsp, dspMedia } from "./media-dsp";
 import { installMediaApplicationControls } from "./application-media-controls";
 import { createApplicationControls } from "./application-controls";
@@ -109,6 +110,7 @@ import {
 import { parseSnapshot, type AccountSession, type Snapshot, type Annotation } from "./server";
 import type { Artist, Album } from "./types";
 interface Library {
+  dvd: ReturnType<typeof createDvdPlayback>;
   mtv: ReturnType<typeof createMtvSession>;
   mediaDsp: ReturnType<typeof createMediaDsp>;
   listenBrainz: ReturnType<typeof createListenBrainz>;
@@ -490,10 +492,12 @@ export function LibraryProvider(props: ParentProps) {
     {
       native: isNative,
       beforeOutput: async (current) => {
+        await dvd.pauseForHandoff();
         await mtv.pauseForHandoff(current);
         if (current()) await mediaDsp.park();
       },
       beforeClose: async () => {
+        await dvd.stop();
         mtv.pause();
         albumVideo.pause();
         const listening = externalListening.suspend();
@@ -528,6 +532,41 @@ export function LibraryProvider(props: ParentProps) {
       parental.available(origin) ? parentalPolicyStamp(parental.status(origin)?.policy) : undefined,
   });
   mixed = player;
+  const dvdIdentity = createMemo(() => ({
+    local: localSession(),
+    server: serverSession(),
+    source: source(),
+  }));
+  const dvd = createDvdPlayback({
+    owner: session,
+    source,
+    identity: dvdIdentity,
+    allowed: cdAllowed,
+    prepare: async (current) => {
+      await mtv.pauseForHandoff(current);
+      if (!current()) return;
+      radio.stop();
+      podcast.pause();
+      albumVideo.pause();
+      if (networkAudio.active()) {
+        await networkAudio.stop();
+        if (networkAudio.active()) throw Error(t("Arrêtez la diffusion réseau avant le DVD."));
+      }
+      await nativePlayer.pauseForHandoff(current);
+      if (current()) await mediaDsp.park();
+    },
+    device: nativePlayer.device,
+    policy: nativePlayer.policy,
+    profile: nativePlayer.readProfile,
+    volume: nativePlayer.settledVolume,
+    rememberVolume: nativePlayer.rememberVolume,
+    unmutedVolume: nativePlayer.unmutedVolume,
+    revision: () => ({
+      dsp: nativePlayer.dsp(),
+      revision: nativePlayer.profileRevision(),
+      policy: nativePlayer.policy(),
+    }),
+  });
   createEffect(() => {
     if (!cdAllowed() && player.isCd()) void player.revoke();
   });
@@ -573,6 +612,7 @@ export function LibraryProvider(props: ParentProps) {
   const radio = createRadioPlayback(
     resolveRadio,
     async (current) => {
+      await dvd.pauseForHandoff();
       await mtv.pauseForHandoff(current);
       if (!current()) return;
       nativePlayer.dismissAlbumVideos();
@@ -615,6 +655,7 @@ export function LibraryProvider(props: ParentProps) {
   const podcastDirectory = createPodcastDirectory(podcastDirectoryOwner, browsePodcastDirectory);
   const podcast = createPodcastPlayback(
     async (current) => {
+      await dvd.pauseForHandoff();
       await mtv.pauseForHandoff(current);
       if (!current()) return;
       nativePlayer.dismissAlbumVideos();
@@ -640,6 +681,7 @@ export function LibraryProvider(props: ParentProps) {
   );
   const albumVideo = createAlbumVideoPlayback({
     beforeResume: async (current) => {
+      await dvd.pauseForHandoff();
       await mtv.pauseForHandoff(current);
       await mediaDsp.prepare(current);
     },
@@ -771,7 +813,12 @@ export function LibraryProvider(props: ParentProps) {
   const displayAwake = createDisplayAwake({
     native: isNative(),
     playing: () =>
-      anyAudioPlaying(player.state().status, radio.status(), podcast.status(), albumVideo.status()),
+      anyAudioPlaying(
+        player.state().status,
+        radio.status(),
+        podcast.status(),
+        albumVideo.status(),
+      ) || dvd.playing(),
   });
   const television = createTelevisionWindow();
   const presentation = createPresentation(presentationApi, () => session(), television);
@@ -780,7 +827,10 @@ export function LibraryProvider(props: ParentProps) {
     source,
     session: sessionAt,
     queue: player.queue,
+    policy: nativePlayer.policy,
+    profile: async () => JSON.parse(await nativePlayer.readProfile()),
     beforeStart: async () => {
+      await dvd.pauseForHandoff();
       await mtv.pauseForHandoff();
       albumVideo.stop();
       radio.stop();
@@ -804,6 +854,7 @@ export function LibraryProvider(props: ParentProps) {
       !session()?.account.parental_enabled &&
       !parental.status()?.policy.enabled,
     prepare: async (current) => {
+      await dvd.pauseForHandoff();
       radio.stop();
       podcast.pause();
       albumVideo.pause();
@@ -1720,7 +1771,8 @@ export function LibraryProvider(props: ParentProps) {
         podcast.status(),
         albumVideo.status(),
       ) ||
-      (mtv.active() && !mtv.paused()),
+      (mtv.active() && !mtv.paused()) ||
+      dvd.playing(),
     disconnect: async (source, owner) => {
       if (sessionAt(source) !== owner) return;
       if (source === "local") await disableLocal();
@@ -1732,6 +1784,7 @@ export function LibraryProvider(props: ParentProps) {
   });
   const applicationControls = createApplicationControls();
   const value: Library = {
+    dvd,
     applicationControls,
     accountChanging: () => startingLocal || connectingServer || disconnectingServer,
     mtv,

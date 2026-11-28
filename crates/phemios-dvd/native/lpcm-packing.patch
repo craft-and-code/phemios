@@ -1,0 +1,251 @@
+--- a/modules/codec/lpcm.c
++++ b/modules/codec/lpcm.c
+@@ -84,6 +84,9 @@
+ {
+     /* Module mode */
+     bool b_packetizer;
++    uint8_t partial[96];
++    size_t partial_size;
++    unsigned partial_format;
+ 
+     /*
+      * Output properties
+@@ -187,7 +190,7 @@
+                       unsigned *pi_channels, unsigned *pi_original_channels,
+                       unsigned *pi_bits,
+                       const uint8_t *p_header );
+-static void VobExtract( block_t *, block_t *, unsigned i_bits );
++static void VobExtract( block_t *, block_t *, unsigned i_bits, unsigned channels );
+ /* */
+ static int AobHeader( unsigned *pi_rate,
+                       unsigned *pi_channels, unsigned *pi_layout,
+@@ -255,6 +258,8 @@
+ 
+     /* Misc init */
+     p_sys->b_packetizer = b_packetizer;
++    p_sys->partial_size = 0;
++    p_sys->partial_format = 0;
+     date_Set( &p_sys->end_date, 0 );
+     p_sys->i_type = i_type;
+     p_sys->i_header_size = i_header_size;
+@@ -321,6 +326,8 @@
+     decoder_sys_t *p_sys = p_dec->p_sys;
+ 
+     date_Set( &p_sys->end_date, 0 );
++    p_sys->partial_size = 0;
++    p_sys->partial_format = 0;
+ }
+ 
+ /*****************************************************************************
+@@ -342,7 +349,15 @@
+ 
+     if( p_block->i_flags & (BLOCK_FLAG_CORRUPTED|BLOCK_FLAG_DISCONTINUITY) )
+     {
++        /* dvdnav's cell marker is a timestamp boundary, not a packed-sample
++         * boundary. Keep VOB carry; explicit decoder Flush and format changes
++         * still clear it, as does any corrupted packet. */
++        size_t partial = p_sys->partial_size;
++        unsigned partial_format = p_sys->partial_format;
+         Flush( p_dec );
++        if( p_sys->b_packetizer && p_sys->i_type == LPCM_VOB &&
++            !(p_block->i_flags & BLOCK_FLAG_CORRUPTED) )
++        { p_sys->partial_size = partial; p_sys->partial_format = partial_format; }
+         if( p_block->i_flags & BLOCK_FLAG_CORRUPTED )
+         {
+             block_Release( p_block );
+@@ -382,6 +397,18 @@
+     case LPCM_VOB:
+         i_ret = VobHeader( &i_rate, &i_channels, &i_original_channels, &i_bits,
+                            p_block->p_buffer );
++        if( !i_ret && !p_sys->b_packetizer )
++        {
++            /* DVD LPCM interleaves the conventional source speakers. VLC's
++             * mixer order moves centre/LFE after surrounds; reorder once. */
++            static const uint32_t order[] = {
++                AOUT_CHAN_LEFT, AOUT_CHAN_RIGHT, AOUT_CHAN_CENTER, AOUT_CHAN_LFE,
++                AOUT_CHAN_REARLEFT, AOUT_CHAN_REARRIGHT, AOUT_CHAN_REARCENTER,
++                AOUT_CHAN_MIDDLELEFT, AOUT_CHAN_MIDDLERIGHT, 0
++            };
++            p_sys->i_chans_to_reorder = aout_CheckChannelReorder(
++                order, NULL, i_original_channels, p_sys->pi_chan_table );
++        }
+         break;
+     case LPCM_AOB:
+         i_ret = AobHeader( &i_rate, &i_channels, &i_original_channels, &i_bits, &i_padding,
+@@ -405,6 +432,64 @@
+         msg_Warn( p_dec, "no frame sync or too small frame" );
+         block_Release( p_block );
+         return NULL;
++    }
++
++    /* A DVD PES need not end on a complete packed 20/24-bit sample group.
++     * Preserve that tail in the packetizer instead of decoding uninitialised words. */
++    if( p_sys->b_packetizer && p_sys->i_type == LPCM_VOB )
++    {
++        unsigned signature = (i_rate << 10) | (i_bits << 4) | i_channels;
++        size_t prefix = 0;
++        if( p_sys->partial_format != signature )
++        {
++            p_sys->partial_size = 0;
++            /* After seek/reopen, the PES can begin in the previous access unit.
++             * Its PTS refers to the first complete unit at this byte pointer. */
++            unsigned first = GetWBE(p_block->p_buffer + 1);
++            if( !p_block->p_buffer[0] || first < 4 ||
++                first - 4 >= p_block->i_buffer - LPCM_VOB_HEADER_LEN )
++            {
++                block_Release( p_block );
++                return NULL;
++            }
++            prefix = first - 4;
++        }
++        p_sys->partial_format = signature;
++        unsigned samples = i_channels;
++        if( i_bits > 16 )
++            while( samples % (i_channels == 1 ? 2 : 4) )
++                samples += i_channels;
++        size_t alignment = samples * i_bits / 8;
++        size_t payload = p_block->i_buffer - LPCM_VOB_HEADER_LEN - prefix;
++        if( payload > SIZE_MAX - sizeof(p_sys->partial) - LPCM_VOB_HEADER_LEN )
++        {
++            block_Release( p_block );
++            return NULL;
++        }
++        size_t total = p_sys->partial_size + payload;
++        size_t complete = total / alignment * alignment;
++        block_t *joined = block_Alloc( LPCM_VOB_HEADER_LEN + total );
++        if( joined == NULL )
++        {
++            block_Release( p_block );
++            return NULL;
++        }
++        block_CopyProperties( joined, p_block );
++        memcpy( joined->p_buffer, p_block->p_buffer, LPCM_VOB_HEADER_LEN );
++        memcpy( joined->p_buffer + LPCM_VOB_HEADER_LEN, p_sys->partial, p_sys->partial_size );
++        memcpy( joined->p_buffer + LPCM_VOB_HEADER_LEN + p_sys->partial_size,
++                p_block->p_buffer + LPCM_VOB_HEADER_LEN + prefix, payload );
++        p_sys->partial_size = total - complete;
++        memcpy( p_sys->partial, joined->p_buffer + LPCM_VOB_HEADER_LEN + complete,
++                p_sys->partial_size );
++        block_Release( p_block );
++        if( complete == 0 )
++        {
++            block_Release( joined );
++            return NULL;
++        }
++        joined->i_buffer = LPCM_VOB_HEADER_LEN + complete;
++        p_block = joined;
+     }
+ 
+     /* Set output properties */
+@@ -479,7 +564,7 @@
+         {
+         case LPCM_WIDI:
+         case LPCM_VOB:
+-            VobExtract( p_aout_buffer, p_block, i_bits );
++            VobExtract( p_aout_buffer, p_block, i_bits, i_channels );
+             break;
+         case LPCM_AOB:
+             AobExtract( p_aout_buffer, p_block, i_bits, p_aob_group );
+@@ -729,10 +814,9 @@
+                                | AOUT_CHAN_REARLEFT | AOUT_CHAN_REARRIGHT;
+         break;
+     case 4:
+-        /* This is unsure. */
+         *pi_original_channels = AOUT_CHAN_LEFT | AOUT_CHAN_RIGHT
+                                | AOUT_CHAN_REARLEFT | AOUT_CHAN_REARRIGHT
+-                               | AOUT_CHAN_LFE;
++                               | AOUT_CHAN_CENTER;
+         break;
+     case 5:
+         *pi_original_channels = AOUT_CHAN_LEFT | AOUT_CHAN_RIGHT
+@@ -741,7 +825,7 @@
+         break;
+     case 6:
+         *pi_original_channels = AOUT_CHAN_LEFT | AOUT_CHAN_RIGHT
+-                               | AOUT_CHAN_REARLEFT | AOUT_CHAN_REARRIGHT
++                               | AOUT_CHAN_REARCENTER | AOUT_CHAN_LFE
+                                | AOUT_CHAN_CENTER | AOUT_CHAN_MIDDLELEFT
+                                | AOUT_CHAN_MIDDLERIGHT;
+         break;
+@@ -1102,29 +1186,39 @@
+ }
+ 
+ static void VobExtract( block_t *p_aout_buffer, block_t *p_block,
+-                        unsigned i_bits )
++                        unsigned i_bits, unsigned channels )
+ {
+     /* 20/24 bits LPCM use special packing */
+     if( i_bits == 24 )
+     {
+         uint32_t *p_out = (uint32_t *)p_aout_buffer->p_buffer;
+ 
++        if( channels == 1 )
++        {
++            while( p_block->i_buffer >= 6 )
++            {
++                *(p_out++) = ((uint32_t)p_block->p_buffer[0] << 24) | (p_block->p_buffer[1] << 16) | (p_block->p_buffer[4] << 8);
++                *(p_out++) = ((uint32_t)p_block->p_buffer[2] << 24) | (p_block->p_buffer[3] << 16) | (p_block->p_buffer[5] << 8);
++                p_block->p_buffer += 6; p_block->i_buffer -= 6;
++            }
++            return;
++        }
+         while( p_block->i_buffer / 12 )
+         {
+             /* Sample 1 */
+-            *(p_out++) = (p_block->p_buffer[ 0] << 24)
++            *(p_out++) = ((uint32_t)p_block->p_buffer[ 0] << 24)
+                        | (p_block->p_buffer[ 1] << 16)
+                        | (p_block->p_buffer[ 8] <<  8);
+             /* Sample 2 */
+-            *(p_out++) = (p_block->p_buffer[ 2] << 24)
++            *(p_out++) = ((uint32_t)p_block->p_buffer[ 2] << 24)
+                        | (p_block->p_buffer[ 3] << 16)
+                        | (p_block->p_buffer[ 9] <<  8);
+             /* Sample 3 */
+-            *(p_out++) = (p_block->p_buffer[ 4] << 24)
++            *(p_out++) = ((uint32_t)p_block->p_buffer[ 4] << 24)
+                        | (p_block->p_buffer[ 5] << 16)
+                        | (p_block->p_buffer[10] <<  8);
+             /* Sample 4 */
+-            *(p_out++) = (p_block->p_buffer[ 6] << 24)
++            *(p_out++) = ((uint32_t)p_block->p_buffer[ 6] << 24)
+                        | (p_block->p_buffer[ 7] << 16)
+                        | (p_block->p_buffer[11] <<  8);
+ 
+@@ -1136,22 +1230,32 @@
+     {
+         uint32_t *p_out = (uint32_t *)p_aout_buffer->p_buffer;
+ 
++        if( channels == 1 )
++        {
++            while( p_block->i_buffer >= 5 )
++            {
++                *(p_out++) = ((uint32_t)p_block->p_buffer[0] << 24) | (p_block->p_buffer[1] << 16) | ((p_block->p_buffer[4] & 0xf0) << 8);
++                *(p_out++) = ((uint32_t)p_block->p_buffer[2] << 24) | (p_block->p_buffer[3] << 16) | ((p_block->p_buffer[4] & 0x0f) << 12);
++                p_block->p_buffer += 5; p_block->i_buffer -= 5;
++            }
++            return;
++        }
+         while( p_block->i_buffer / 10 )
+         {
+             /* Sample 1 */
+-            *(p_out++) = ( p_block->p_buffer[0]         << 24)
++            *(p_out++) = ((uint32_t)p_block->p_buffer[0] << 24)
+                        | ( p_block->p_buffer[1]         << 16)
+                        | ((p_block->p_buffer[8] & 0xF0) <<  8);
+             /* Sample 2 */
+-            *(p_out++) = ( p_block->p_buffer[2]         << 24)
++            *(p_out++) = ((uint32_t)p_block->p_buffer[2] << 24)
+                        | ( p_block->p_buffer[3]         << 16)
+                        | ((p_block->p_buffer[8] & 0x0F) << 12);
+             /* Sample 3 */
+-            *(p_out++) = ( p_block->p_buffer[4]         << 24)
++            *(p_out++) = ((uint32_t)p_block->p_buffer[4] << 24)
+                        | ( p_block->p_buffer[5]         << 16)
+                        | ((p_block->p_buffer[9] & 0xF0) <<  8);
+             /* Sample 4 */
+-            *(p_out++) = ( p_block->p_buffer[6]         << 24)
++            *(p_out++) = ((uint32_t)p_block->p_buffer[6] << 24)
+                        | ( p_block->p_buffer[7]         << 16)
+                        | ((p_block->p_buffer[9] & 0x0F) << 12);
+ 

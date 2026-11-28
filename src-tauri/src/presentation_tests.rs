@@ -163,3 +163,13 @@ fn tv_window_identity_is_exact_and_cannot_address_the_main_window() {
         assert!(television_label(key).is_err());
     }
 }
+
+#[test]
+fn receiver_failures_retain_the_exact_lossless_format_without_private_source_details() {
+    let native = json!({"error":"", "audio":{"codec":"FLAC","sample_rate":192000,"bits":32,"channels":8,"mask":0x63f}});
+    let result = Err("LOAD_FAILED".to_owned());
+    let error = failure_status(&native, Some(&result)).unwrap();
+    assert!(error.starts_with("LOAD_FAILED"));
+    assert!(error.contains("FLAC, 192000 Hz, 32 bits, 8 canaux"));
+    assert!(error.contains("Aucun repli"));
+}

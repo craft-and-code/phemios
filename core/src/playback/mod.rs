@@ -16,7 +16,8 @@ mod dop_stream;
 mod dsp_settings;
 mod media;
 mod media_input;
-pub use media::{MediaSource, MediaStatus};
+pub use aede_audio::dsp::{ChannelLayout, PcmFormat};
+pub use media::{MediaFormat, MediaSource, MediaStatus};
 pub use media_input::{MediaCapture, MediaInput, MediaPacket, MediaRoute};
 mod impulse;
 mod integer_stream;
@@ -205,6 +206,64 @@ impl Player {
                 .policy
                 .original())
     }
+    /// Own a direct post-DSP PCM destination, excluding original-word protocols.
+    #[cfg(target_os = "macos")]
+    pub fn begin_airplay_pcm(
+        &self,
+        client: Client,
+        scope: String,
+    ) -> Result<crate::airplay_pcm::Lease, String> {
+        self.begin_presentation_pcm(client, scope, crate::airplay_pcm::Target::AirPlay)
+    }
+    /// Own one account-bound post-DSP output for AirPlay or Chromecast TV.
+    #[cfg(target_os = "macos")]
+    pub fn begin_presentation_pcm(
+        &self,
+        client: Client,
+        scope: String,
+        target: crate::airplay_pcm::Target,
+    ) -> Result<crate::airplay_pcm::Lease, String> {
+        if self
+            .state
+            .lock()
+            .map_err(|_| "État audio indisponible.")?
+            .policy
+            .original()
+        {
+            return Err("AirPlay PCM n’est pas une sortie bit-perfect ou DoP.".into());
+        }
+        let lease =
+            crate::airplay_pcm::Lease::begin_owned(&self.signals.airplay, client, scope, target)?;
+        self.refresh_presentation_output()?;
+        Ok(lease)
+    }
+    /// Reopen existing actors without changing persisted device preferences or queue positions.
+    #[cfg(target_os = "macos")]
+    pub fn refresh_presentation_output(&self) -> Result<(), String> {
+        {
+            let slot = self
+                .media
+                .lock()
+                .map_err(|_| "DSP des médias indisponible.")?;
+            if let Some(worker) = slot.as_ref() {
+                worker.refresh_presentation();
+            }
+        }
+        let slot = self.worker.lock().map_err(|_| "Lecteur indisponible.")?;
+        if let Some(worker) = slot.as_ref().filter(|w| !w.handle.is_finished()) {
+            let device = self
+                .state
+                .lock()
+                .map_err(|_| "État audio indisponible.")?
+                .device
+                .clone();
+            worker
+                .commands
+                .try_send(Command::Output(device))
+                .map_err(|_| "Lecteur occupé, réessayez.")?;
+        }
+        Ok(())
+    }
     /// Discover current native outputs only on an explicit client request.
     pub fn devices(&self) -> Result<Value, String> {
         self.devices_for("without-effects")
@@ -371,10 +430,22 @@ impl Player {
         resume: Option<ResumeStart>,
         fade_in: bool,
     ) -> Result<(), String> {
+        #[cfg(target_os = "macos")]
+        if policy.original() && crate::airplay_pcm::current(&self.signals.airplay).is_some() {
+            return Err(
+                "Arrêtez le partage TV avant de sélectionner le bit-perfect ou le DoP.".into(),
+            );
+        }
+        #[cfg(target_os = "macos")]
+        if let (Some(destination), actor::Source::Remote(client)) =
+            (crate::airplay_pcm::current(&self.signals.airplay), &source)
+        {
+            destination.admit_client(client)?;
+        }
         self.suspend_media()?;
         let local_cd = matches!(source, actor::Source::Disc(..));
         let cd_disc = match &source {
-            actor::Source::Disc(disc, _) => Some(disc.token.clone()),
+            actor::Source::Disc(disc, ..) => Some(disc.token.clone()),
             actor::Source::Remote(_) => None,
         };
         let mut slot =
@@ -391,12 +462,15 @@ impl Player {
         let (tx, rx) = mpsc::sync_channel(32);
         let state = self.state.clone();
         let signals = self.signals.clone();
-        let dsp = self
-            .state
-            .lock()
-            .map_err(|_| "État audio indisponible.")?
-            .dsp
-            .clone();
+        let dsp = match &source {
+            actor::Source::Disc(_, _, settings) => (**settings).clone(),
+            actor::Source::Remote(_) => self
+                .state
+                .lock()
+                .map_err(|_| "État audio indisponible.")?
+                .dsp
+                .clone(),
+        };
         let assume_alac_layout = self
             .state
             .lock()
@@ -457,6 +531,10 @@ impl Player {
                 began.elapsed().as_millis().min(u128::from(u64::MAX)) as u64,
             );
             if let Err(error) = result {
+                #[cfg(target_os = "macos")]
+                if let Some(destination) = crate::airplay_pcm::current(&signals.airplay) {
+                    destination.fail(&error);
+                }
                 signals.paused.store(true, Ordering::Relaxed);
                 if let Ok(mut s) = state.lock() {
                     s.status = "error";
@@ -708,6 +786,9 @@ impl Player {
             } else {
                 dsp_settings::DspSettings::parse(&value)?
             };
+            if state.local_cd {
+                cd_stream::profile(Policy::Dsp, &profile)?;
+            }
             if let Some(observation) = state.diagnostics
                 && profile
                     .render
@@ -870,10 +951,15 @@ impl Player {
             return Ok(());
         }
         if action == "policy" && self.is_cd()? {
-            if value == "without-effects" {
+            let requested = Policy::parse(value.as_str().ok_or("Mode invalide.")?)?;
+            if requested.original() {
+                return Err("Le CD-DA nécessite une sortie PCM compatible, sans DoP.".into());
+            }
+            let state = self.state.lock().map_err(|_| "État audio indisponible.")?;
+            cd_stream::profile(requested, &state.dsp)?;
+            if requested == state.policy {
                 return Ok(());
             }
-            return Err("Le traitement DSP n’est pas disponible pour les CD.".into());
         }
         if action == "policy" {
             let requested = Policy::parse(value.as_str().ok_or("Mode invalide.")?)?;
@@ -885,6 +971,15 @@ impl Player {
             if requested != retained && (requested.original() || retained.original()) {
                 return Err("Arrêtez la lecture avant de changer le transport DSD/PCM.".into());
             }
+        }
+        #[cfg(target_os = "macos")]
+        if action == "policy"
+            && matches!(value.as_str(), Some("bit-perfect" | "dop"))
+            && crate::airplay_pcm::current(&self.signals.airplay).is_some()
+        {
+            return Err(
+                "Arrêtez le partage TV avant de sélectionner le bit-perfect ou le DoP.".into(),
+            );
         }
         let command = match action {
             "policy" => Command::Policy(Policy::parse(value.as_str().ok_or("Mode invalide.")?)?),

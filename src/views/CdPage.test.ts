@@ -25,6 +25,7 @@ vi.mock("../platform/desktop", () => ({
 }));
 vi.mock("../library/context", () => ({
   useLibrary: () => ({
+    dvd: { selection: () => undefined },
     player: {
       setDiscTarget: fixture.target,
       state: () => ({ status: "idle", queue_id: 1, reference: "" }),
@@ -35,6 +36,7 @@ vi.mock("../library/context", () => ({
     },
   }),
 }));
+vi.mock("../components/ActionButton", () => ({ ActionButton: () => null }));
 vi.mock("../components/CdHeader", () => ({ CdHeader: fixture.header }));
 vi.mock("../components/CdContent", () => ({ CdContent: fixture.content }));
 

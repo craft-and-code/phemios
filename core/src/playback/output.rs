@@ -5,11 +5,15 @@ use aede_audio::{device_samples::DeviceSample, dsp::QuantizationMode};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, SampleFormat, StreamConfig, SupportedStreamConfig};
 use serde_json::{Value, json};
+#[cfg(target_os = "macos")]
+use std::sync::atomic::AtomicU16;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering},
 };
 pub(super) struct Signals {
+    #[cfg(target_os = "macos")]
+    pub airplay: crate::airplay_pcm::Route,
     pub sleep: super::sleep::SleepSignals,
     pub volume: AtomicU64,
     pub ramp_ms: AtomicU32,
@@ -35,6 +39,8 @@ pub(super) struct Signals {
 impl Default for Signals {
     fn default() -> Self {
         Self {
+            #[cfg(target_os = "macos")]
+            airplay: Default::default(),
             sleep: Default::default(),
             processed: AtomicBool::new(false),
             short_prefill: AtomicBool::new(false),
@@ -57,8 +63,15 @@ impl Default for Signals {
         }
     }
 }
+impl Signals {
+    /// Upstream PCM already includes gain; exact-grid preservation is independent of DSP intent.
+    fn processed_pcm(&self) {
+        self.processed.store(true, Ordering::Release);
+    }
+}
 pub(super) struct Output {
     pub channels: usize,
+    pub sample_bits: u16,
     capacity_frames: usize,
     render_ahead: usize,
     preparation_frames: usize,
@@ -70,7 +83,11 @@ pub(super) struct Output {
     signals: Arc<Signals>,
     quiescence: Arc<transition::Quiescence>,
     frozen: std::cell::Cell<bool>,
-    _stream: cpal::Stream,
+    _stream: Backend,
+    #[cfg(target_os = "macos")]
+    airplay_mask: Option<Arc<AtomicU32>>,
+    #[cfg(target_os = "macos")]
+    airplay_bits: Option<Arc<AtomicU16>>,
 }
 fn record_error(failed: &AtomicBool, kind: cpal::ErrorKind) {
     // CPAL has already rerouted this live stream; continue supplying its PCM.
@@ -84,6 +101,7 @@ fn select(
     requested_rate: Option<u32>,
     required_rate: bool,
     source_channels: u16,
+    minimum_bits: u16,
 ) -> Result<(Device, SupportedStreamConfig), String> {
     let host = cpal::default_host();
     let device = if id.is_empty() {
@@ -94,12 +112,22 @@ fn select(
             .find(|device| device.id().is_ok_and(|value| value.to_string() == id))
     }
     .ok_or("Sortie audio indisponible ou déconnectée.")?;
-    let config = aede_audio::device_events::pcm_configuration_for_source(
-        &device,
-        source_channels,
-        requested_rate,
-        required_rate,
-    )?;
+    let config = if minimum_bits == 0 {
+        aede_audio::device_events::pcm_configuration_for_source(
+            &device,
+            source_channels,
+            requested_rate,
+            required_rate,
+        )
+    } else {
+        aede_audio::device_events::pcm_configuration_preserving_source(
+            &device,
+            source_channels,
+            requested_rate,
+            required_rate,
+            minimum_bits,
+        )
+    }?;
     Ok((device, config))
 }
 #[cfg(test)]
@@ -146,11 +174,11 @@ fn render<T: DeviceSample>(
         silent_tail: false,
     };
     let processed = signals.processed.load(Ordering::Acquire);
-    transport.quantizer.set_mode(if processed {
-        QuantizationMode::Tpdf
-    } else {
-        QuantizationMode::PreserveExact
-    });
+    // Exact device-grid words need no rounding, even when the DSP is enabled.
+    // PreserveExact still dithers samples that actually require quantization.
+    transport
+        .quantizer
+        .set_mode(QuantizationMode::PreserveExact);
     let gain = if processed {
         1.
     } else {
@@ -300,7 +328,113 @@ fn segment_transport(
     transport.fade_in();
     Ok(transport)
 }
+enum Backend {
+    Device(cpal::Stream),
+    #[cfg(target_os = "macos")]
+    AirPlay(airplay_backend::Stream),
+}
+impl Backend {
+    fn pause(&self) -> Result<(), String> {
+        match self {
+            Self::Device(stream) => stream
+                .pause()
+                .map_err(|_| "Impossible de suspendre la sortie audio.".into()),
+            #[cfg(target_os = "macos")]
+            Self::AirPlay(stream) => stream.pause(),
+        }
+    }
+}
 impl Output {
+    /// Admit actual source speaker positions before publishing a provisional stereo output.
+    #[cfg(test)]
+    pub fn admit_presentation(&self, layout: aede_audio::dsp::ChannelLayout) -> Result<(), String> {
+        self.admit_presentation_precision(layout, None)
+    }
+    pub fn admit_presentation_precision(
+        &self,
+        layout: aede_audio::dsp::ChannelLayout,
+        source_bits: Option<u16>,
+    ) -> Result<(), String> {
+        #[cfg(target_os = "macos")]
+        if let Some(mask) = &self.airplay_mask {
+            if usize::from(layout.channels()) != self.channels
+                && !(layout == aede_audio::dsp::ChannelLayout::MONO && self.channels == 2)
+            {
+                return Err("Le partage TV refuse une modification implicite des canaux.".into());
+            }
+            let destination = crate::airplay_pcm::current(&self.signals.airplay)
+                .ok_or("Destination TV retirée.")?;
+            let positions = layout.mask().ok_or("Positions des canaux TV inconnues.")?;
+            let prior = mask.load(Ordering::Acquire);
+            if prior != 0 && prior != positions {
+                return Err("La disposition des canaux a changé. Relancez le partage TV.".into());
+            }
+            if let Some(bits) = &self.airplay_bits {
+                let requested = destination.target.bits(source_bits);
+                if prior != 0 && requested > bits.load(Ordering::Acquire) {
+                    return Err(
+                        "La précision de la source a changé. Relancez le partage TV.".into(),
+                    );
+                }
+                if prior == 0 {
+                    let held = destination.format()?;
+                    if held.is_some_and(|held| {
+                        held.rate != self.rate || held.mask != positions || held.bits < requested
+                    }) {
+                        return Err("Le format PCM a changé. Relancez le partage TV pour conserver sa fréquence, sa précision et ses canaux.".into());
+                    }
+                    // Reopening a narrower source retains the already running lossless carrier.
+                    bits.store(held.map_or(requested, |held| held.bits), Ordering::Release);
+                }
+            }
+            mask.store(
+                layout.mask().ok_or("Positions des canaux TV inconnues.")?,
+                Ordering::Release,
+            );
+        }
+        let _ = (layout, source_bits);
+        Ok(())
+    }
+
+    /// A next voice cannot silently change the source format inside a live native HLS rendition.
+    pub fn validate_presentation_source(
+        &self,
+        rate: u32,
+        layout: aede_audio::dsp::ChannelLayout,
+        explicit_rate: Option<u32>,
+        precision: Option<&Value>,
+    ) -> Result<(), String> {
+        #[cfg(target_os = "macos")]
+        if let Some(mask) = &self.airplay_mask {
+            let carrier_bits = self
+                .airplay_bits
+                .as_ref()
+                .map_or(32, |b| b.load(Ordering::Acquire));
+            let source_bits = precision
+                .and_then(|p| p["bit_depth"].as_u64())
+                .unwrap_or(32);
+            if precision.is_some_and(|p| {
+                p["floating"] == true || (p["lossless"] == true && p["bit_depth"].is_null())
+            }) || source_bits > u64::from(carrier_bits)
+            {
+                return Err("Ce flux TV entier ne conserve pas la précision flottante ou supérieure à son format de sortie. Aucun arrondi implicite n’a été appliqué.".into());
+            }
+            if explicit_rate.unwrap_or(rate) != self.rate
+                || layout.mask() != Some(mask.load(Ordering::Acquire))
+            {
+                return Err("Le format de la piste a changé. Relancez le partage TV pour conserver sa fréquence et ses canaux d’origine.".into());
+            }
+        }
+        let _ = (rate, layout, explicit_rate, precision);
+        Ok(())
+    }
+    pub fn processed_pcm(&self) {
+        self.signals.processed_pcm();
+    }
+    pub(super) fn finish(&self) {
+        self.signals.finished.store(true, Ordering::Release);
+    }
+
     /// Request a callback-owned flush after the captured PCM stop ramp; return only previously consumed PCM.
     pub fn reset(&self) -> Result<u64, String> {
         let ticket = self.reset.requested.fetch_add(1, Ordering::Release) + 1;
@@ -334,11 +468,7 @@ impl Output {
                 Ok(false)
             },
             || std::thread::sleep(std::time::Duration::from_millis(1)),
-            || {
-                self._stream
-                    .pause()
-                    .map_err(|_| "Impossible de suspendre la sortie audio.".into())
-            },
+            || self._stream.pause(),
         )?;
         self.frozen.set(true);
         Ok(())
@@ -348,18 +478,27 @@ impl Output {
         signals: Arc<Signals>,
         rate: Option<u32>,
     ) -> Result<Self, String> {
-        Self::open_rate(id, signals, rate, false, &Default::default(), 2, false)
+        Self::open_rate(id, signals, rate, false, &Default::default(), 2, false, 0)
     }
-    pub fn open_cd(id: &str, signals: Arc<Signals>) -> Result<Self, String> {
-        Self::open_rate(
+    pub fn open_cd(
+        id: &str,
+        signals: Arc<Signals>,
+        render: aede_audio::playback::RenderSettings,
+    ) -> Result<Self, String> {
+        let output = Self::open_rate(
             id,
             signals,
             Some(phemios_cd::SAMPLE_RATE),
             true,
-            &Default::default(),
+            &render,
             2,
-            false,
-        )
+            true,
+            16,
+        )?;
+        if output.channels < 2 || output.sample_bits < 16 {
+            return Err("La sortie ne conserve pas le PCM stéréo 16 bits du CD.".into());
+        }
+        Ok(output)
     }
     pub fn open_profile(
         id: &str,
@@ -377,6 +516,7 @@ impl Output {
             &render,
             2,
             live_dsp,
+            0,
         )
     }
     pub fn open_speakers(
@@ -386,6 +526,7 @@ impl Output {
         render: aede_audio::playback::RenderSettings,
         channels: u16,
         live_dsp: bool,
+        minimum_bits: u16,
     ) -> Result<Self, String> {
         render.validate()?;
         Self::open_rate(
@@ -396,6 +537,7 @@ impl Output {
             &render,
             channels,
             live_dsp,
+            minimum_bits,
         )
     }
     fn open_rate(
@@ -406,6 +548,7 @@ impl Output {
         settings: &aede_audio::playback::RenderSettings,
         source_channels: u16,
         live_dsp: bool,
+        minimum_bits: u16,
     ) -> Result<Self, String> {
         signals.processed.store(false, Ordering::Release);
         signals.short_prefill.store(false, Ordering::Release);
@@ -423,7 +566,19 @@ impl Output {
         for level in &signals.spectrum {
             level.store(0_f64.to_bits(), Ordering::Relaxed);
         }
-        let (device, supported) = select(id, rate, required_rate, source_channels)?;
+        #[cfg(target_os = "macos")]
+        if let Some(destination) = crate::airplay_pcm::current(&signals.airplay) {
+            return airplay_backend::open(
+                destination,
+                signals,
+                rate,
+                settings,
+                source_channels,
+                live_dsp,
+                minimum_bits,
+            );
+        }
+        let (device, supported) = select(id, rate, required_rate, source_channels, minimum_bits)?;
         let rate = supported.sample_rate();
         let format = supported.sample_format();
         aede_audio::device_events::prepare_pcm_clock(&device, rate).map_err(|error| {
@@ -512,6 +667,7 @@ impl Output {
             SampleFormat::I64 => build!(i64),
             SampleFormat::U8 => build!(u8),
             SampleFormat::U16 => build!(u16),
+            SampleFormat::U24 => build!(cpal::U24),
             SampleFormat::U32 => build!(u32),
             SampleFormat::U64 => build!(u64),
             _ => return Err("Format de sortie audio non pris en charge.".into()),
@@ -521,6 +677,7 @@ impl Output {
             .play()
             .map_err(|_| "Impossible de démarrer la sortie audio.")?;
         Ok(Self {
+            sample_bits: aede_audio::device_events::pcm_precision_bits(format),
             channels: usize::from(config.channels),
             capacity_frames,
             render_ahead: capacity_frames,
@@ -533,7 +690,11 @@ impl Output {
             signals: control_signals,
             quiescence,
             frozen: std::cell::Cell::new(false),
-            _stream: stream,
+            _stream: Backend::Device(stream),
+            #[cfg(target_os = "macos")]
+            airplay_mask: None,
+            #[cfg(target_os = "macos")]
+            airplay_bits: None,
         })
     }
 }
@@ -602,3 +763,7 @@ impl Output {
         }
     }
 }
+
+#[cfg(target_os = "macos")]
+#[path = "airplay_output.rs"]
+mod airplay_backend;

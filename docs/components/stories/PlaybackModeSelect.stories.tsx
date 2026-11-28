@@ -151,3 +151,27 @@ export const DisconnectedHqSelection: Story = {
     canvasElement.dataset.hqReconnectChecked = "passed";
   },
 };
+
+export const AudioCd: Story = {
+  args: { cd: true },
+  play: async ({ canvasElement }) => {
+    const context = { canvasElement };
+    await selectPlain(context as Parameters<typeof selectPlain>[0]);
+    const trigger = within(canvasElement).getByRole("combobox", { name: t("Mode de lecture") });
+    await userEvent.click(trigger);
+    await userEvent.click(within(document.body).getByRole("option", { name: t("DSP") }));
+    expect(trigger).toHaveTextContent(t("DSP"));
+    await userEvent.click(trigger);
+    for (const name of [
+      t("PCM entier · DAC USB exclusif"),
+      t("DSD via DoP · DAC compatible requis"),
+    ]) {
+      expect(within(document.body).getByRole("option", { name })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    }
+    await userEvent.keyboard("{Escape}");
+    canvasElement.dataset.cdModeChecked = "passed";
+  },
+};

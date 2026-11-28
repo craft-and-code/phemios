@@ -86,7 +86,7 @@ static void check_ready(void *context, const char *json) {
         NSMutableDictionary *diagnostic=[state mutableCopy]; diagnostic[@"peak"]=@(session.sound.peak); diagnostic[@"itemStatus"]=@(session.player.currentItem.status); diagnostic[@"playerStatus"]=@(session.player.status); diagnostic[@"localSuppressed"]=@(session.sound.tapDescription.muteBehavior==CATapMutedWhenTapped);
         [[NSJSONSerialization dataWithJSONObject:diagnostic options:NSJSONWritingPrettyPrinted error:nil] writeToFile:[NSTemporaryDirectory() stringByAppendingPathComponent:@"phemios-tv-check-status.json"] atomically:YES];
         if ([state[@"error"] length]) self.status.stringValue=state[@"error"];
-        else self.status.stringValue=[NSString stringWithFormat:@"Sortie TV · son local %@ · signal %.3f · flux %.1f s",session.sound.tapDescription.muteBehavior==CATapMutedWhenTapped ? @"coupé" : @"actif",session.sound.peak,session.mediaTime];
+        else self.status.stringValue=[NSString stringWithFormat:@"Sortie TV · son local %@ · signal %.3f · flux %.1f s",session.sound.tapDescription.muteBehavior==CATapMutedWhenTapped ? @"coupé" : @"actif",session.sound.peak,session.videoTrack.mediaTime];
     }
 }
 - (void)stop:(id)sender {

@@ -156,6 +156,7 @@ pub(super) fn milliseconds(value: &Value, key: &str, rate: u32) -> Result<u64, S
 #[path = "protocol_tests.rs"]
 mod tests;
 pub(super) struct Format {
+    pub source_precision: Option<Value>,
     pub album_dsp: Option<std::sync::Arc<aede_audio::playback::AlbumProfile>>,
     pub normalization_reference_lufs: Option<f64>,
     pub sha256: bool,
@@ -168,7 +169,27 @@ pub(super) struct Format {
     pub position: u64,
     pub duration: Option<u64>,
 }
+impl Format {
+    pub(super) fn source_bits(&self) -> Option<u16> {
+        self.source_precision
+            .as_ref()
+            .and_then(|p| p["bit_depth"].as_u64())
+            .and_then(|n| u16::try_from(n).ok())
+    }
+}
 pub(super) fn format(value: &Value, reference: &str, rate: u32) -> Result<Format, String> {
+    let source_precision = value.get("source_precision").cloned();
+    if source_precision.as_ref().is_some_and(|p| {
+        !p.is_object()
+            || p["floating"].as_bool().is_none()
+            || p.get("lossless").is_some_and(|value| !value.is_boolean())
+            || (!p["bit_depth"].is_null()
+                && !p["bit_depth"]
+                    .as_u64()
+                    .is_some_and(|n| (1..=64).contains(&n)))
+    }) {
+        return Err("Précision de la source PCM invalide.".into());
+    }
     let channels = unsigned(value, "channels")?;
     if value["encoding"] != "f64le"
         || value.get("integer_pcm").is_some()
@@ -241,6 +262,7 @@ pub(super) fn format(value: &Value, reference: &str, rate: u32) -> Result<Format
         _ => return Err("Unsupported PCM integrity algorithm.".into()),
     };
     Ok(Format {
+        source_precision,
         album_dsp,
         layout,
         normalization_reference_lufs,

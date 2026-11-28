@@ -449,3 +449,29 @@ fn incompatible_source_transports_have_actionable_french_errors_without_server_t
         assert!(!result.contains("private detail"));
     }
 }
+
+#[test]
+fn source_precision_facts_are_retained_and_malformed_claims_are_refused() {
+    let mut value = json!({"type":"format","track":"track:one","encoding":"f64le","sample_rate":48000,"channels":2,"epoch":1,"position_ms":0,"duration_ms":null});
+    for precision in [
+        json!({"bit_depth":24,"floating":false}),
+        json!({"bit_depth":64,"floating":true}),
+        json!({"bit_depth":null,"floating":false}),
+    ] {
+        value["source_precision"] = precision.clone();
+        assert_eq!(
+            format(&value, "track:one", 48000).unwrap().source_precision,
+            Some(precision)
+        );
+    }
+    for precision in [
+        json!(null),
+        json!({"bit_depth":0,"floating":false}),
+        json!({"bit_depth":"24","floating":false}),
+        json!({"bit_depth":24,"floating":"false"}),
+        json!({"bit_depth":null,"floating":false,"lossless":"true"}),
+    ] {
+        value["source_precision"] = precision;
+        assert!(format(&value, "track:one", 48000).is_err());
+    }
+}

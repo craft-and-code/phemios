@@ -188,3 +188,47 @@ fn mixed_ape_and_flac_files_keep_independent_decoder_origins() {
         .unwrap();
     }
 }
+
+#[test]
+fn cd_wave_images_require_the_front_stereo_pair_instead_of_relabelling_speakers() {
+    for mask in [0x3_u32, 0xc, 0x30, 0x600] {
+        let fixture = Fixture::new("wav");
+        let path = fixture.0.join("disc.wav");
+        let original = std::fs::read(&path).unwrap();
+        assert_eq!(&original[12..16], b"fmt ");
+        assert_eq!(u32::from_le_bytes(original[16..20].try_into().unwrap()), 16);
+        let mut extended = original[..12].to_vec();
+        extended.extend_from_slice(b"fmt ");
+        extended.extend_from_slice(&40_u32.to_le_bytes());
+        extended.extend_from_slice(&0xfffe_u16.to_le_bytes());
+        extended.extend_from_slice(&original[22..36]);
+        extended.extend_from_slice(&22_u16.to_le_bytes());
+        extended.extend_from_slice(&16_u16.to_le_bytes());
+        extended.extend_from_slice(&mask.to_le_bytes());
+        extended.extend_from_slice(&[
+            1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71,
+        ]);
+        extended.extend_from_slice(&original[36..]);
+        let size = (extended.len() - 8) as u32;
+        extended[4..8].copy_from_slice(&size.to_le_bytes());
+        std::fs::write(&path, extended).unwrap();
+        let opened = Image::open(&fixture.0.join("disc.cue"), "stereo-image".into());
+        assert_eq!(
+            opened.is_ok(),
+            mask == 0x3,
+            "unexpected admission for WAVE speaker mask {mask:#x}"
+        );
+        if let Ok(disc) = opened {
+            disc.with_stream(
+                1,
+                || true,
+                |reader| {
+                    let first = reader.next_chunk()?.unwrap().frames().next().unwrap();
+                    assert_eq!(first, [-15000. / 32768., 15000. / 32768.]);
+                    Ok(())
+                },
+            )
+            .unwrap();
+        }
+    }
+}

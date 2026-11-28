@@ -44,7 +44,6 @@ export function playbackDspOutput(
   const streamOwnsOutput = (status: string) => ["playing", "connecting", "paused"].includes(status);
   if (streamOwnsOutput(library.radio.status()) || streamOwnsOutput(library.podcast.status()))
     return "stream";
-  if (library.player.isCd()) return "cd";
   const device = (localTransport ? state.device : undefined) ?? library.player.device();
   const policy = (localTransport ? state.policy : undefined) ?? library.player.policy();
   if (device === "@hqplayer" || policy === "hqplayer") return "hqplayer";
