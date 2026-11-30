@@ -9,9 +9,9 @@ import { PresentationDialog } from "./PresentationDialog";
 /** Receiver presentation uses the same controller independently of its library host. */
 export function PresentationControlView(props: {
   mode: PresentationKind;
+  directAirplay?: boolean | undefined;
   share: ReturnType<typeof createPresentation>;
   onPresent: () => void | Promise<void>;
-  onCopy?: (text: string) => Promise<void>;
   withLabel?: boolean | undefined;
 }) {
   let trigger!: HTMLSpanElement;
@@ -55,17 +55,23 @@ export function PresentationControlView(props: {
         withLabel={props.withLabel}
         onOpen={() => {
           setOpened(true);
-          if (props.mode === "chromecast" && !share.active() && !failure()) void share.discover();
+          if (
+            (props.mode === "chromecast" || props.directAirplay) &&
+            !share.active() &&
+            !failure() &&
+            (share.kind() !== props.mode || (!share.canForgetAirplay() && !share.pairingRequired()))
+          )
+            void share.discover(props.mode);
         }}
       />
       <Show when={opened()}>
         <PresentationDialog
           mode={props.mode}
+          directAirplay={props.directAirplay}
           share={share}
           onPresent={props.onPresent}
           onClose={() => setOpened(false)}
           onBegin={begin}
-          onCopy={props.onCopy}
         />
       </Show>
     </span>

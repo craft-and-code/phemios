@@ -3,6 +3,7 @@ import { t } from "../i18n";
 export interface Television {
   name: string;
   endpoint: string;
+  identity?: string;
 }
 export interface PresentationAnchor {
   x: number;
@@ -14,13 +15,25 @@ export type PresentationStatus =
   | "idle"
   | "discovering"
   | "inspecting"
+  | "pairing"
   | "preparing"
   | "connecting"
   | "playing"
   | "stopping"
   | "error";
+export interface AirPlayAssociation {
+  ticket: string;
+  paired: boolean;
+  repair?: string | null;
+}
 export interface PresentationApi {
-  devices: () => Promise<unknown>;
+  devices: (mode?: PresentationKind) => Promise<unknown>;
+  airplay?: {
+    prepare: (identity: string, endpoint: string) => Promise<AirPlayAssociation>;
+    pair: (ticket: string, pin: string) => Promise<AirPlayAssociation>;
+    cancel: (ticket: string) => Promise<void>;
+    forget: (ticket: string) => Promise<void>;
+  };
   inspect: (device: string) => Promise<string>;
   start: (
     airplay: boolean,
@@ -56,36 +69,88 @@ export function createPresentation(
     [selected, setSelected] = createSignal<Television>(),
     [pin, setPin] = createSignal(""),
     [trusted, setTrusted] = createSignal(false),
-    [error, setError] = createSignal("");
+    [error, setError] = createSignal(""),
+    [directAirplay, setDirectAirplay] = createSignal(false),
+    [association, setAssociation] = createSignal<AirPlayAssociation>();
   let alive = true,
     revision = 0,
     id: number | undefined,
+    starting: Promise<number> | undefined,
+    retirement: Promise<void> | undefined,
     airplayAnchor: PresentationAnchor | undefined,
     timer: ReturnType<typeof setTimeout> | undefined;
   const active = () => ["preparing", "connecting", "playing", "stopping"].includes(status());
   const busy = () =>
-    ["discovering", "inspecting", "preparing", "connecting", "stopping"].includes(status());
+    ["discovering", "inspecting", "pairing", "preparing", "connecting", "stopping"].includes(
+      status(),
+    );
   const current = (ticket: number) => alive && ticket === revision;
+  const paired = () => association()?.paired === true;
+  const pairingRequired = () => association()?.paired === false && !association()?.repair;
+  const canForgetAirplay = () => paired() || !!association()?.repair;
+  function checkedAssociation(value: AirPlayAssociation) {
+    if (
+      !value ||
+      !/^[a-f0-9]{32}$/.test(value.ticket) ||
+      typeof value.paired !== "boolean" ||
+      (value.repair != null &&
+        (typeof value.repair !== "string" || value.repair.length > 4096 || value.paired))
+    )
+      throw Error(t("Association AirPlay invalide."));
+    return value;
+  }
+  async function retireAssociation() {
+    const held = association();
+    setAssociation(undefined);
+    if (held) await api.airplay?.cancel(held.ticket);
+  }
   async function retire() {
-    const held = id;
+    // Repeated Stop/failure/account retirement shares the same owned cleanup. A late
+    // close must finish before a successor is allowed to create its TV document.
+    if (retirement) return retirement;
+    const held = id,
+      pending = starting;
     id = undefined;
     clearTimeout(timer);
+    const cleanup = (async () => {
+      try {
+        try {
+          // A refused start owns no ID; a late issued ID must retire before retry.
+          const issued = held ?? (pending ? await pending.catch(() => undefined) : undefined);
+          if (issued !== undefined) await api.stop(issued);
+        } finally {
+          await retireAssociation();
+        }
+      } finally {
+        await view?.close();
+      }
+    })();
+    retirement = cleanup;
     try {
-      if (held !== undefined) await api.stop(held);
+      await cleanup;
     } finally {
-      await view?.close();
+      if (retirement === cleanup) retirement = undefined;
     }
   }
   async function fail(failure: unknown, ticket: number) {
     if (!current(ticket)) return;
     setError(failure instanceof Error ? failure.message : String(failure));
-    setStatus("error");
+    setStatus("stopping");
     try {
       await retire();
     } catch (stop) {
       const message = stop instanceof Error ? stop.message : String(stop);
-      if (current(ticket) && message !== error() && !error().startsWith(`${message} · `))
+      if (
+        current(ticket) &&
+        message !== error() &&
+        !(
+          error().startsWith(message) &&
+          [" · ", "\n"].some((separator) => error().slice(message.length).startsWith(separator))
+        )
+      )
         setError(`${error()} · ${message}`);
+    } finally {
+      if (current(ticket)) setStatus("error");
     }
   }
   function poll(ticket: number) {
@@ -144,6 +209,58 @@ export function createPresentation(
     revision++;
     void retire().catch(() => {});
   });
+  async function discover(mode: PresentationKind = "chromecast") {
+    if (active() || busy()) return;
+    const changed = kind() !== mode;
+    const ticket = ++revision;
+    setKind(mode);
+    if (changed) setDevices([]);
+    setDirectAirplay(mode === "airplay");
+    setStatus("discovering");
+    setError("");
+    try {
+      await retireAssociation();
+      if (!current(ticket)) return;
+      if (changed || mode === "airplay") {
+        setSelected(undefined);
+        setPin("");
+        setTrusted(false);
+      }
+      if (mode === "airplay") {
+        if (!api.airplay)
+          throw Error(t("Mettez à jour Phémios pour choisir un récepteur AirPlay."));
+      }
+      const raw = mode === "airplay" ? await api.devices(mode) : await api.devices();
+      if (!current(ticket)) return;
+      const items = (raw as { items?: unknown })?.items;
+      if (
+        !Array.isArray(items) ||
+        items.length > 32 ||
+        items.some(
+          (r) =>
+            !r ||
+            typeof r.name !== "string" ||
+            !r.name.trim() ||
+            r.name.length > 4096 ||
+            typeof r.endpoint !== "string" ||
+            !/^\d{1,3}(?:\.\d{1,3}){3}:\d{1,5}$/.test(r.endpoint) ||
+            (mode === "airplay" &&
+              (typeof r.identity !== "string" || !r.identity || r.identity.length > 255)),
+        ) ||
+        new Set(items.map((r) => r.endpoint)).size !== items.length
+      )
+        throw Error(t("Liste de téléviseurs invalide."));
+      setDevices(items);
+      setStatus("idle");
+      if (selected() && !items.some((r) => r.endpoint === selected()?.endpoint)) {
+        setSelected(undefined);
+        setPin("");
+        setTrusted(false);
+      }
+    } catch (failure) {
+      await fail(failure, ticket);
+    }
+  }
   return {
     /** Opaque revision routes a late failure only to its initiating control. */
     attempt: () => revision,
@@ -159,44 +276,17 @@ export function createPresentation(
     active,
     busy,
     stop,
-    async discover() {
-      if (active() || busy()) return;
-      const ticket = ++revision;
-      setKind("chromecast");
-      setStatus("discovering");
-      setError("");
-      try {
-        const raw = await api.devices();
-        if (!current(ticket)) return;
-        const items = (raw as { items?: unknown })?.items;
-        if (
-          !Array.isArray(items) ||
-          items.length > 32 ||
-          items.some(
-            (r) =>
-              !r ||
-              typeof r.name !== "string" ||
-              !r.name.trim() ||
-              r.name.length > 4096 ||
-              typeof r.endpoint !== "string" ||
-              !/^\d{1,3}(?:\.\d{1,3}){3}:\d{1,5}$/.test(r.endpoint),
-          ) ||
-          new Set(items.map((r) => r.endpoint)).size !== items.length
-        )
-          throw Error(t("Liste de téléviseurs invalide."));
-        setDevices(items);
-        setStatus("idle");
-        if (selected() && !items.some((r) => r.endpoint === selected()?.endpoint)) {
-          setSelected(undefined);
-          setPin("");
-          setTrusted(false);
-        }
-      } catch (failure) {
-        await fail(failure, ticket);
-      }
-    },
+    paired,
+    pairingRequired,
+    canForgetAirplay,
+    discover,
     async select(device: Television) {
-      if (active() || busy() || !devices().some((r) => r.endpoint === device.endpoint)) return;
+      if (
+        active() ||
+        busy() ||
+        !devices().some((r) => r.endpoint === device.endpoint && r.identity === device.identity)
+      )
+        return;
       const ticket = ++revision;
       setSelected(device);
       setPin("");
@@ -204,10 +294,66 @@ export function createPresentation(
       setStatus("inspecting");
       setError("");
       try {
+        if (directAirplay()) {
+          await retireAssociation();
+          if (!current(ticket)) return;
+          if (!api.airplay || !device.identity) throw Error(t("Récepteur AirPlay invalide."));
+          const value = checkedAssociation(
+            await api.airplay.prepare(device.identity, device.endpoint),
+          );
+          if (!current(ticket)) {
+            await api.airplay.cancel(value.ticket);
+            return;
+          }
+          setAssociation(value);
+          if (value.repair) setError(value.repair);
+          setStatus("idle");
+          return;
+        }
         const value = await api.inspect(device.endpoint);
         if (!current(ticket)) return;
         if (!/^[a-fA-F0-9]{64}$/.test(value)) throw Error(t("Empreinte Cast invalide."));
         setPin(value);
+        setStatus("idle");
+      } catch (failure) {
+        await fail(failure, ticket);
+      }
+    },
+    async pair(code: string) {
+      const held = association();
+      if (busy() || active() || !held || !pairingRequired() || !api.airplay) return;
+      if (!/^\d{4,8}$/.test(code)) {
+        setError(t("Saisissez le code affiché sur le téléviseur."));
+        return;
+      }
+      const ticket = ++revision;
+      setError("");
+      setStatus("pairing");
+      try {
+        const value = checkedAssociation(await api.airplay.pair(held.ticket, code));
+        if (!current(ticket)) {
+          await api.airplay.cancel(value.ticket);
+          return;
+        }
+        if (value.ticket !== held.ticket || !value.paired)
+          throw Error(t("Association AirPlay invalide."));
+        setAssociation(value);
+        setStatus("idle");
+      } catch (failure) {
+        await fail(failure, ticket);
+      }
+    },
+    async forgetAirplay() {
+      const held = association();
+      if (busy() || active() || !held || !api.airplay) return;
+      const ticket = ++revision;
+      setStatus("inspecting");
+      setError("");
+      try {
+        await api.airplay.forget(held.ticket);
+        if (!current(ticket)) return;
+        setAssociation(undefined);
+        setSelected(undefined);
         setStatus("idle");
       } catch (failure) {
         await fail(failure, ticket);
@@ -222,12 +368,14 @@ export function createPresentation(
     ) {
       if (busy() || active()) return;
       const device = selected(),
-        fingerprint = pin();
+        fingerprint = pin(),
+        direct = mode === "airplay" && directAirplay();
       if (mode === "chromecast" && (!device || !trusted() || !fingerprint)) return;
+      if (direct && (!device?.identity || !paired())) return;
       const ticket = ++revision;
       setKind(mode);
       setContent(mode === "airplay" ? content : "video");
-      airplayAnchor = mode === "airplay" ? anchor : undefined;
+      airplayAnchor = mode === "airplay" && !direct ? anchor : undefined;
       setError("");
       setStatus("preparing");
       let resolve!: () => void, reject!: (failure: Error) => void;
@@ -243,9 +391,9 @@ export function createPresentation(
           if (prepared) await prepared;
         }
         if (!current(ticket)) return;
-        const held = await api.start(
+        const pendingStart = api.start(
           mode === "airplay",
-          mode === "chromecast" ? device?.endpoint : undefined,
+          mode === "chromecast" || direct ? device?.endpoint : undefined,
           (value) => {
             if (value.ready) resolve();
             else reject(Error(value.error || t("Le partage de la fenêtre a échoué.")));
@@ -253,8 +401,16 @@ export function createPresentation(
           mode === "airplay" ? content : "video",
           view?.id?.(),
         );
+        starting = pendingStart;
+        let held: number;
+        try {
+          held = await pendingStart;
+        } finally {
+          if (starting === pendingStart) starting = undefined;
+        }
         if (!current(ticket)) {
-          await api.stop(held);
+          if (retirement) await retirement;
+          else await api.stop(held);
           return;
         }
         if (!Number.isSafeInteger(held) || held <= 0) throw Error(t("État de partage invalide."));
@@ -263,9 +419,9 @@ export function createPresentation(
         if (!current(ticket)) return;
         await api.connect(
           held,
-          mode === "chromecast" ? device?.endpoint : undefined,
+          mode === "chromecast" || direct ? device?.endpoint : undefined,
           mode === "chromecast" ? fingerprint : undefined,
-          replace,
+          direct ? false : replace,
           airplayAnchor,
         );
         if (!current(ticket)) return;
@@ -277,6 +433,11 @@ export function createPresentation(
     },
     async chooseAirplay() {
       if (kind() !== "airplay" || id === undefined) return;
+      if (directAirplay()) {
+        await stop();
+        if (!error()) await discover("airplay");
+        return;
+      }
       const ticket = revision,
         held = id;
       try {

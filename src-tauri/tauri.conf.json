@@ -33,7 +33,7 @@
         "type": "downloadBootstrapper"
       }
     },
-    "resources": ["../crates/phemios-cd/THIRD_PARTY_NOTICES.txt", "dvd/"],
+    "resources": ["../crates/phemios-cd/THIRD_PARTY_NOTICES.txt", "licenses/", "dvd/"],
     "externalBin": ["binaries/phemios-aede"],
     "macOS": {
       "signingIdentity": "-",

@@ -30,6 +30,10 @@ impl Codec {
         key.fill(0);
         result
     }
+    /// Explicitly unlock/create the OS key before taking a short session-publication lock.
+    pub fn prepare_write(&self) -> Result<(), String> {
+        self.cipher(true).map(drop)
+    }
     /// Encrypt with a fresh OS-random nonce and authenticate the exact owning namespace.
     pub fn seal(&self, purpose: &str, plaintext: &[u8]) -> Result<Vec<u8>, String> {
         let cipher = self.cipher(true)?;

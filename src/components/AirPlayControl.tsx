@@ -22,10 +22,11 @@ export function AirPlayControl(props: {
   onCleanup(() => window.removeEventListener("focus", refresh));
   return (
     <Show
-      when={props.route !== "presentation"}
+      when={props.route === "coreaudio"}
       fallback={
         <PresentationControl
           mode="airplay"
+          directAirplay={props.route === "sender"}
           onPresent={props.onPresent}
           withLabel={!props.onPresent}
         />

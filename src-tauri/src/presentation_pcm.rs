@@ -51,6 +51,7 @@ impl Input {
         aede: &crate::aede::Aede,
         player: Arc<Player>,
         target: phemios_core::airplay_pcm::Target,
+        receiver: Option<&crate::airplay_routes::Owner>,
     ) -> Result<Arc<Self>, String> {
         let media_scope = player.active_media_scope()?;
         let source = if let Some(scope) = &media_scope {
@@ -71,6 +72,9 @@ impl Input {
             ticket: state.generation.load(Ordering::SeqCst).to_string(),
             client: crate::aede::client(state)?,
         };
+        if let Some(receiver) = receiver {
+            receiver.matches_pcm(owner.source, &owner.ticket, &owner.client)?;
+        }
         let scope = format!("{}:{}", source.name(), owner.ticket);
         if media_scope.as_ref().is_some_and(|held| held != &scope) {
             return Err("La source des médias a changé. Relancez le partage TV.".into());

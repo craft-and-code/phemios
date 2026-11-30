@@ -78,9 +78,15 @@ version = "0.7.5"
 dependencies = [
  "aede-core",
  "hyper",
+ "num-bigint",
+ "plist",
+ "ring",
  "rustls",
  "serde",
  "serde_json",
+ "sha2",
+ "srp",
+ "subtle",
  "tokio",
  "tokio-rustls",
 ]
@@ -4872,6 +4878,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0134f9043ed38b087ac4f7d4af44c79e2c9e5094421fe3164f435ce585953b10"
 dependencies = [
  "lock_api",
+]
+
+[[package]]
+name = "srp"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4cdd40049b29ab1315ccba7ffcf1eece8162982eab14edfac3cf2c2ffab18193"
+dependencies = [
+ "digest 0.10.7",
+ "generic-array",
+ "lazy_static",
+ "num-bigint",
+ "subtle",
 ]
 
 [[package]]

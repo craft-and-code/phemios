@@ -2,7 +2,7 @@ import { AudioChainIndicator } from "./AudioChainIndicator";
 import { ReceiverActions } from "./ReceiverDialog";
 import { OutputProfilesView } from "./OutputProfilesView";
 import "./OutputProfiles.css";
-import type { AirPlayRoute } from "../platform/airplay";
+import { airPlayPresentation, type AirPlayRoute } from "../platform/airplay";
 import { ChromecastControl } from "./ChromecastControl";
 import { AirPlayControl } from "./AirPlayControl";
 import { Feedback } from "./Feedback";
@@ -342,7 +342,7 @@ export function PlayerBar(
             chromecast={
               <ChromecastControl
                 video={preparedVideo()}
-                nativePresentation={props.airplay === "presentation"}
+                nativePresentation={airPlayPresentation(props.airplay)}
               />
             }
           />

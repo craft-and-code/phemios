@@ -53,6 +53,7 @@ export function ReceiverActions(props: { airplay?: JSX.Element; chromecast?: JSX
 /** Keep receiver pairing in the native dialog top layer above the Playback stage. */
 export function ReceiverDialog(props: {
   title: string;
+  class?: string;
   onClose: () => void;
   children: JSX.Element;
 }) {
@@ -66,7 +67,7 @@ export function ReceiverDialog(props: {
         ref={(element) => {
           dialog = element;
         }}
-        class="confirmation-dialog receiver-dialog"
+        class={`confirmation-dialog receiver-dialog ${props.class ?? ""}`}
         aria-labelledby={heading}
         onCancel={(event) => {
           event.preventDefault();

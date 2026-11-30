@@ -102,7 +102,7 @@ import { SettingsPage } from "./views/SettingsPage";
 import { sourceLabel, referenceSource } from "./library/sources";
 import { createScopedFilters } from "./navigation/scoped-filters";
 import { parseRoute, artistCatalog, navigationLabel, type Route } from "./navigation/routes";
-import { airPlayRoute } from "./platform/airplay";
+import { airPlayRoute, airPlayPresentation } from "./platform/airplay";
 import { getRuntimeInfo } from "./platform/desktop";
 import { LibraryPage } from "./views/LibraryPage";
 import { ArtistPage } from "./views/ArtistPage";
@@ -1466,9 +1466,14 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
               audioStatus={() => <AudioChainIndicator />}
               player={video}
               receivers={
-                airplay() === "presentation" ? (
+                airPlayPresentation(airplay()) ? (
                   <ReceiverActions
-                    airplay={<AirPlayControl route="presentation" presentationOnly />}
+                    airplay={
+                      <AirPlayControl
+                        route={airplay() === "sender" ? "sender" : "presentation"}
+                        presentationOnly
+                      />
+                    }
                     chromecast={<ChromecastControl video nativePresentation />}
                   />
                 ) : undefined

@@ -30,8 +30,11 @@ export function createTelevisionWindow() {
       prepared = undefined;
     },
     async open() {
-      await close();
-      const generation = revision;
+      // Capture this attempt before awaiting retirement: a newer close/open must win.
+      const closing = close(),
+        generation = revision;
+      await closing;
+      if (generation !== revision) throw Error(t("L’affichage TV a été fermé."));
       const capabilities = (await getRuntimeInfo()).capabilities ?? [];
       if (!capabilities.includes("macos_presentation_independent_v1"))
         throw Error(

@@ -10,8 +10,9 @@ import { PresentationDialog } from "../../../src/components/PresentationDialog";
 const television = {
   name: "Téléviseur du salon — Écran de démonstration",
   endpoint: "192.168.1.20:8009",
+  identity: "salon._airplay._tcp.local",
 };
-function Example(props: { mode: PresentationKind; refused?: boolean }) {
+function Example(props: { mode: PresentationKind; refused?: boolean; directAirplay?: boolean }) {
   const [opened, setOpened] = createSignal(true),
     [starts, setStarts] = createSignal(0),
     [connections, setConnections] = createSignal(0),
@@ -20,6 +21,15 @@ function Example(props: { mode: PresentationKind; refused?: boolean }) {
   const share = createPresentation(
     {
       devices: async () => ({ items: [television] }),
+      airplay: {
+        prepare: async () => ({ ticket: "a".repeat(32), paired: false }),
+        pair: async (_ticket, pin) => {
+          if (pin !== "1234") throw Error("Code de démonstration incorrect.");
+          return { ticket: "a".repeat(32), paired: true };
+        },
+        cancel: async () => {},
+        forget: async () => {},
+      },
       inspect: async () => "a".repeat(64),
       start: async (_airplay, _device, reply) => {
         setStarts(starts() + 1);
@@ -36,7 +46,7 @@ function Example(props: { mode: PresentationKind; refused?: boolean }) {
     },
     () => "fictional-owner",
   );
-  if (props.mode === "chromecast") void share.discover();
+  if (props.mode === "chromecast" || props.directAirplay) void share.discover(props.mode);
   return (
     <>
       <ReceiverButton
@@ -52,6 +62,7 @@ function Example(props: { mode: PresentationKind; refused?: boolean }) {
       <Show when={opened()}>
         <PresentationDialog
           mode={props.mode}
+          directAirplay={props.directAirplay}
           share={share}
           onClose={() => setOpened(false)}
           onPresent={() => {
@@ -162,8 +173,7 @@ export const RefusedCapture: Story = {
 const occupiedError =
   "Google Cast already has an application session; use --replace only to explicitly replace its playback. Une session de démonstration conserve un diagnostic complet, même après fermeture du sélecteur et pendant la lecture de cette explication.";
 function PersistentExample(props: { synchronous?: boolean }) {
-  const [discoveries, setDiscoveries] = createSignal(0),
-    [copied, setCopied] = createSignal("");
+  const [discoveries, setDiscoveries] = createSignal(0);
   const share = createPresentation(
     {
       devices: async () => {
@@ -191,13 +201,9 @@ function PersistentExample(props: { synchronous?: boolean }) {
         onPresent={() => {
           if (props.synchronous) throw Error(occupiedError);
         }}
-        onCopy={async (text) => {
-          setCopied(text);
-        }}
       />
       <PresentationControlView mode="chromecast" share={share} onPresent={() => {}} />
       <output aria-label="Discovery calls">{discoveries()}</output>
-      <output aria-label="Copied diagnostic">{copied()}</output>
     </>
   );
 }
@@ -229,8 +235,7 @@ export const PersistentFailure: Story = {
     selection.addRange(range);
     expect(selection.toString()).toContain(occupiedError);
     selection.removeAllRanges();
-    await userEvent.click(dialog.getByRole("button", { name: "Copier le diagnostic" }));
-    expect(page.getByLabelText("Copied diagnostic")).toHaveTextContent(occupiedError);
+    expect(dialog.queryByRole("button", { name: "Copier le diagnostic" })).toBeNull();
     await userEvent.click(dialog.getByRole("button", { name: "Fermer" }));
     expect(page.queryByRole("dialog")).toBeNull();
     await userEvent.click(page.getAllByRole("button", { name: "Chromecast" })[0]!);
@@ -501,5 +506,229 @@ export const IndependentDocument: Story = {
     await waitFor(() => expect(inset()).toBe(0));
     expect(tv.getByRole("heading", { name: "Lecture TV indépendante" })).toBe(heading);
     canvasElement.dataset.independentTvChecked = "passed";
+  },
+};
+
+export const InAppAirPlay: Story = {
+  args: { mode: "airplay", directAirplay: true },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const modal = page.getByRole("dialog", { name: "AirPlay" });
+    const dialog = within(modal);
+    expect(dialog.queryByText(/sélecteur AirPlay d’Apple/)).toBeNull();
+    const header = modal.querySelector("header")!.getBoundingClientRect();
+    const intro = dialog
+      .getByText("Transmettez le son seul ou la vue Lecture avec son audio sur votre téléviseur.")
+      .getBoundingClientRect();
+    expect(intro.top - header.bottom).toBeGreaterThanOrEqual(6);
+    expect(intro.top - header.bottom).toBeLessThanOrEqual(10);
+    const choices = [...modal.querySelectorAll(".presentation-content label")].map((node) =>
+      node.getBoundingClientRect(),
+    );
+    expect(choices[1]!.top - choices[0]!.bottom).toBeLessThanOrEqual(4);
+    const fieldset = modal.querySelector("fieldset")!.getBoundingClientRect();
+    expect(fieldset.top - intro.bottom).toBeGreaterThanOrEqual(10);
+    const start = dialog.getByRole("button", { name: "Partager la vue Lecture" });
+    expect(start).toBeDisabled();
+    const receiver = await dialog.findByRole("combobox", { name: "Récepteur AirPlay" });
+    await waitFor(() => expect(receiver).toBeEnabled());
+    await userEvent.click(receiver);
+    await userEvent.click(page.getByRole("option", { name: television.name }));
+    const receiverHeading = modal
+      .querySelector(".presentation-airplay .section-heading")!
+      .getBoundingClientRect();
+    expect(receiver.getBoundingClientRect().top - receiverHeading.bottom).toBeLessThanOrEqual(10);
+    const note = modal.querySelector("small")!.getBoundingClientRect();
+    expect(start.getBoundingClientRect().top - note.bottom).toBeGreaterThanOrEqual(10);
+    const code = await dialog.findByLabelText("Code affiché sur le téléviseur");
+    expect(start).toBeDisabled();
+    await userEvent.type(code, "1234");
+    await userEvent.click(dialog.getByRole("button", { name: "Associer" }));
+    await waitFor(() => expect(dialog.getByText("Récepteur associé")).toBeVisible());
+    expect(start).toBeEnabled();
+    expect(modal.scrollWidth).toBeLessThanOrEqual(modal.clientWidth + 1);
+    expect(page.getByLabelText("Native starts")).toHaveTextContent("0");
+    // Explicit mode and pairing remain independent: selecting audio only does not start capture.
+    await userEvent.click(dialog.getByRole("radio", { name: "Son seul" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Transmettre le son" }));
+    await waitFor(() => expect(page.getByLabelText("Share state")).toHaveTextContent("playing"), {
+      timeout: 3000,
+    });
+    expect(page.getByLabelText("Playback presentation")).toHaveTextContent("false");
+    await userEvent.click(page.getByRole("button", { name: "AirPlay" }));
+    expect(within(page.getByRole("dialog")).getByText("Le son seul est partagé.")).toBeVisible();
+    const actions = [
+      ...page.getByRole("dialog").querySelectorAll(".presentation-actions button"),
+    ].map((node) => node.getBoundingClientRect());
+    expect(actions).toHaveLength(2);
+    const gap =
+      Math.abs(actions[0]!.top - actions[1]!.top) < 1
+        ? actions[1]!.left - actions[0]!.right
+        : actions[1]!.top - actions[0]!.bottom;
+    expect(gap).toBeGreaterThanOrEqual(8);
+    canvasElement.dataset.inAppAirplayChecked = "passed";
+  },
+};
+export const InAppAirPlayNarrow: Story = {
+  ...InAppAirPlay,
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+};
+
+function PendingRetirementExample(props: { pendingStart?: boolean }) {
+  const [starts, setStarts] = createSignal(0),
+    [stops, setStops] = createSignal(0),
+    [connections, setConnections] = createSignal(0);
+  let release: ReturnType<typeof setTimeout> | undefined;
+  const share = createPresentation(
+    {
+      devices: async () => ({ items: [] }),
+      inspect: async () => "",
+      start: async (_airplay, _device, reply) => {
+        setStarts(starts() + 1);
+        if (props.pendingStart)
+          await new Promise<void>((resolve) => {
+            release = setTimeout(resolve, 3000);
+          });
+        reply({ ready: true });
+        return starts();
+      },
+      connect: async () => {
+        setConnections(connections() + 1);
+        if (!props.pendingStart && starts() === 1)
+          throw Error("Le récepteur de démonstration a interrompu son démarrage.");
+      },
+      stop: async () => {
+        setStops(stops() + 1);
+        if (!props.pendingStart)
+          await new Promise<void>((resolve) => {
+            release = setTimeout(resolve, 3000);
+          });
+      },
+      status: async () => ({ status: "playing" }),
+    },
+    () => "fictional-owner",
+  );
+  onCleanup(() => clearTimeout(release));
+  return (
+    <>
+      <PresentationControlView mode="airplay" share={share} onPresent={() => {}} />
+      <output aria-label="Retirement starts">{starts()}</output>
+      <output aria-label="Retirement stops">{stops()}</output>
+      <output aria-label="Retirement connections">{connections()}</output>
+    </>
+  );
+}
+export const PendingRetirement: Story = {
+  render: () => <PendingRetirementExample />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(page.getByRole("button", { name: "AirPlay" }));
+    await userEvent.click(
+      within(page.getByRole("dialog")).getByRole("button", { name: "Partager la vue Lecture" }),
+    );
+    const error = await page.findByRole("alert");
+    expect(error).toHaveTextContent("Le récepteur de démonstration");
+    const dialog = within(page.getByRole("dialog"));
+    expect(dialog.getByText("Arrêt du partage…")).toBeVisible();
+    expect(dialog.getByRole("button", { name: "Arrêter le partage" })).toBeDisabled();
+    expect(dialog.queryByRole("button", { name: "Partager la vue Lecture" })).toBeNull();
+    expect(page.getByLabelText("Retirement starts")).toHaveTextContent("1");
+    expect(page.getByLabelText("Retirement stops")).toHaveTextContent("1");
+    await waitFor(
+      () => expect(dialog.getByRole("button", { name: "Partager la vue Lecture" })).toBeEnabled(),
+      { timeout: 5000 },
+    );
+    expect(error).toHaveTextContent("Le récepteur de démonstration");
+    canvasElement.dataset.retirementChecked = "passed";
+  },
+};
+
+function DiscoveryFailureExample() {
+  const [ready, setReady] = createSignal(false);
+  let airplayReads = 0;
+  const share = createPresentation(
+    {
+      devices: async (mode) => {
+        if (mode === "airplay" && ++airplayReads === 1)
+          throw Error("La découverte AirPlay a échoué pour ce scénario.");
+        return {
+          items:
+            mode === "airplay"
+              ? [television]
+              : [{ name: "Chromecast de démonstration", endpoint: "192.168.1.30:8009" }],
+        };
+      },
+      airplay: {
+        prepare: async () => ({ ticket: "a".repeat(32), paired: true }),
+        pair: async () => ({ ticket: "a".repeat(32), paired: true }),
+        cancel: async () => {},
+        forget: async () => {},
+      },
+      inspect: async () => "a".repeat(64),
+      start: async () => {
+        throw Error("Capture unused in this scenario");
+      },
+      connect: async () => {},
+      status: async () => ({ status: "playing" }),
+      stop: async () => {},
+    },
+    () => "fictional-owner",
+  );
+  void share.discover().then(() => setReady(true));
+  return (
+    <Show when={ready()}>
+      <PresentationControlView mode="airplay" directAirplay share={share} onPresent={() => {}} />
+    </Show>
+  );
+}
+export const ProtocolDiscoveryFailure: Story = {
+  render: () => <DiscoveryFailureExample />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole("button", { name: "AirPlay" }));
+    const modal = page.getByRole("dialog", { name: "AirPlay" });
+    const dialog = within(modal);
+    await waitFor(() =>
+      expect(dialog.getByRole("alert")).toHaveTextContent(
+        "La découverte AirPlay a échoué pour ce scénario.",
+      ),
+    );
+    expect(dialog.getByRole("combobox", { name: "Récepteur AirPlay" })).toBeDisabled();
+    expect(dialog.queryByText("Chromecast de démonstration")).toBeNull();
+    expect(modal.scrollWidth).toBeLessThanOrEqual(modal.clientWidth + 1);
+    canvasElement.dataset.protocolDiscoveryChecked = "passed";
+  },
+};
+
+export const PendingStartCancellation: Story = {
+  render: () => <PendingRetirementExample pendingStart />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(page.getByRole("button", { name: "AirPlay" }));
+    await userEvent.click(
+      within(page.getByRole("dialog")).getByRole("button", {
+        name: "Partager la vue Lecture",
+      }),
+    );
+    await waitFor(() => expect(page.getByLabelText("Retirement starts")).toHaveTextContent("1"));
+    await userEvent.click(page.getByRole("button", { name: "AirPlay" }));
+    const dialog = within(page.getByRole("dialog"));
+    await userEvent.click(dialog.getByRole("button", { name: "Arrêter le partage" }));
+    expect(dialog.getByText("Arrêt du partage…")).toBeVisible();
+    expect(dialog.getByRole("button", { name: "Arrêter le partage" })).toBeDisabled();
+    expect(dialog.queryByRole("button", { name: "Partager la vue Lecture" })).toBeNull();
+    expect(page.getByLabelText("Retirement stops")).toHaveTextContent("0");
+    await waitFor(
+      () =>
+        expect(
+          dialog.getByRole("button", {
+            name: "Partager la vue Lecture",
+          }),
+        ).toBeEnabled(),
+      { timeout: 5000 },
+    );
+    expect(page.getByLabelText("Retirement stops")).toHaveTextContent("1");
+    expect(page.getByLabelText("Retirement connections")).toHaveTextContent("0");
+    canvasElement.dataset.startCancellationChecked = "passed";
   },
 };

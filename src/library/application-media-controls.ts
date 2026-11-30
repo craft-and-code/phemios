@@ -177,9 +177,7 @@ export function installMediaApplicationControls(library: Library) {
         error: share.error(),
       };
     if (command.operation === "discover") {
-      if (command.protocol !== "chromecast")
-        throw Error("AirPlay receiver selection uses Apple's native picker");
-      await share.discover();
+      await share.discover(command.protocol);
       if (share.error()) throw Error(share.error());
       return applicationPage(share.devices().map(describeDevice));
     }
@@ -207,8 +205,8 @@ export function installMediaApplicationControls(library: Library) {
         )
           throw Error("Inspect and explicitly recognize the selected Chromecast before sharing");
         share.setTrusted(true);
-      } else if (command.device)
-        throw Error("AirPlay receiver selection uses Apple's native picker");
+      } else if (share.kind() !== "airplay" || !share.paired())
+        throw Error("Select and pair an AirPlay receiver in Phémios before sharing");
       if (!admission.current()) throw Error("Account changed before television sharing");
       await share.begin(
         command.protocol,

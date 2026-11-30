@@ -131,14 +131,30 @@ struct Session {
     pcm: Option<Arc<pcm::Input>>,
     id: u64,
     airplay: bool,
+    direct_airplay: Option<crate::airplay_routes::Ready>,
     bind: Ipv4Addr,
     server: Option<PresentationServer>,
     delivery: Arc<PresentationDelivery>,
     cancelled: Arc<AtomicBool>,
+    retiring: Arc<AtomicBool>,
     started: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
     result: Arc<Mutex<Option<Result<(), String>>>>,
     seen: Arc<Mutex<Instant>>,
+}
+impl Session {
+    fn has_work(&self) -> bool {
+        !self.cancelled.load(Ordering::Acquire)
+            || self.retiring.load(Ordering::Acquire)
+            || self.worker.as_ref().is_some_and(|w| !w.is_finished())
+    }
+}
+/// Retain native start admission until the blocking retirement task has released its resources.
+struct Retirement(Arc<AtomicBool>);
+impl Drop for Retirement {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
 }
 impl Drop for Session {
     fn drop(&mut self) {
@@ -150,7 +166,13 @@ impl Drop for Session {
         unsafe { phemios_presentation_stop(self.id) };
     }
 }
-fn lease(id: u64, seen: Arc<Mutex<Instant>>, cancelled: Arc<AtomicBool>) {
+fn lease(
+    id: u64,
+    seen: Arc<Mutex<Instant>>,
+    cancelled: Arc<AtomicBool>,
+    owner: Option<crate::airplay_routes::Owner>,
+    pcm: Option<Arc<pcm::Input>>,
+) {
     std::thread::spawn(move || {
         while !cancelled.load(Ordering::Acquire) {
             std::thread::sleep(Duration::from_millis(500));
@@ -158,8 +180,11 @@ fn lease(id: u64, seen: Arc<Mutex<Instant>>, cancelled: Arc<AtomicBool>) {
                 .lock()
                 .map(|seen| seen.elapsed() >= Duration::from_secs(30))
                 .unwrap_or(true);
-            if expired {
+            if expired || owner.as_ref().is_some_and(|owner| owner.check().is_err()) {
                 cancelled.store(true, Ordering::Release);
+                if let Some(input) = &pcm {
+                    input.close();
+                }
                 // SAFETY: a renderer that no longer renews this exact ID loses only its own capture.
                 unsafe { phemios_presentation_stop(id) };
                 break;
@@ -185,7 +210,7 @@ fn admit(version: u32, window: &tauri::Window) -> Result<(), String> {
 fn private(ip: Ipv4Addr) -> bool {
     ip.is_private() || ip.is_link_local() || ip.is_loopback()
 }
-fn endpoint(value: &str) -> Result<SocketAddrV4, String> {
+pub(super) fn endpoint(value: &str) -> Result<SocketAddrV4, String> {
     let peer = value
         .parse::<SocketAddrV4>()
         .map_err(|_| "Adresse Chromecast invalide.")?;
@@ -194,7 +219,7 @@ fn endpoint(value: &str) -> Result<SocketAddrV4, String> {
     }
     Ok(peer)
 }
-fn interface(peer: Option<SocketAddrV4>) -> Result<Ipv4Addr, String> {
+pub(super) fn interface(peer: Option<SocketAddrV4>) -> Result<Ipv4Addr, String> {
     let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).map_err(|e| e.to_string())?;
     // UDP connect selects a local route; it sends no probe to this multicast/default peer.
     socket
@@ -273,14 +298,14 @@ pub(crate) fn presentation_start(
     result: Channel<Value>,
     state: State<'_, Sharing>,
     aede: State<'_, crate::aede::Aede>,
+    routing: State<'_, Arc<crate::airplay_routes::Routing>>,
     player: State<'_, Arc<phemios_core::playback::Player>>,
     window: tauri::Window,
 ) -> Result<u64, String> {
     admit(version, &window)?;
     let mut active = state.session.lock().map_err(|_| "Partage indisponible.")?;
     if let Some(old) = active.as_ref()
-        && (!old.cancelled.load(Ordering::Acquire)
-            || old.worker.as_ref().is_some_and(|w| !w.is_finished()))
+        && old.has_work()
     {
         return Err("Arrêtez le partage en cours avant d’en lancer un autre.".into());
     }
@@ -291,6 +316,14 @@ pub(crate) fn presentation_start(
         Some(capture.audio_only),
         Some(capture.playback_only),
     )?;
+    let direct_airplay = if airplay {
+        device
+            .as_deref()
+            .map(|endpoint| routing.ready(endpoint, &aede, &player))
+            .transpose()?
+    } else {
+        None
+    };
     let peer = device.as_deref().map(endpoint).transpose()?;
     let bind = interface(peer)?;
     let id = state.next.fetch_add(1, Ordering::Relaxed) + 1;
@@ -322,6 +355,7 @@ pub(crate) fn presentation_start(
         } else {
             phemios_core::airplay_pcm::Target::Chromecast
         },
+        direct_airplay.as_ref().map(|ready| &ready.owner),
     )?);
     let pcm_context = pcm
         .as_ref()
@@ -373,17 +407,28 @@ pub(crate) fn presentation_start(
         pcm,
         id,
         airplay,
+        direct_airplay,
         bind,
         server: Some(server),
         delivery,
         cancelled: Arc::new(AtomicBool::new(false)),
+        retiring: Arc::new(AtomicBool::new(false)),
         started: Arc::new(AtomicBool::new(false)),
         worker: None,
         result: Arc::new(Mutex::new(None)),
         seen: Arc::new(Mutex::new(Instant::now())),
     });
     if let Some(session) = active.as_ref() {
-        lease(id, session.seen.clone(), session.cancelled.clone());
+        lease(
+            id,
+            session.seen.clone(),
+            session.cancelled.clone(),
+            session
+                .direct_airplay
+                .as_ref()
+                .map(|ready| ready.owner.clone()),
+            session.pcm.clone(),
+        );
     }
     Ok(id)
 }
@@ -404,7 +449,7 @@ pub(crate) fn presentation_connect(
         .as_mut()
         .filter(|s| s.id == id && !s.cancelled.load(Ordering::Acquire))
         .ok_or("Partage expiré.")?;
-    if session.airplay {
+    if session.airplay && session.direct_airplay.is_none() {
         let anchor = route_anchor(anchor)?;
         // SAFETY: only the admitted live owner can present its own AVPlayer route picker on the main thread.
         return if unsafe { phemios_presentation_airplay(id, anchor.x, anchor.y) } {
@@ -415,6 +460,35 @@ pub(crate) fn presentation_connect(
     }
     if session.worker.is_some() {
         return Err("Connexion déjà demandée.".into());
+    }
+    if let Some(ready) = session.direct_airplay.as_ref() {
+        ready.owner.check()?;
+        if device.as_deref() != Some(ready.receiver.endpoint.as_str()) || replace || pin.is_some() {
+            return Err("La sélection AirPlay ne correspond pas au partage préparé.".into());
+        }
+        let device = ready.receiver.endpoint.clone();
+        let credentials = ready.credentials.clone();
+        let url = session
+            .server
+            .as_ref()
+            .ok_or("Partage expiré.")?
+            .url()
+            .to_owned();
+        let bind = session.bind;
+        let cancelled = session.cancelled.clone();
+        let started = session.started.clone();
+        let delivery = session.delivery.clone();
+        let result = session.result.clone();
+        session.worker = Some(std::thread::Builder::new().name("airplay-sender".into()).spawn(move || {
+            let attempted = Instant::now();
+            let mut report = aede_devices::airplay::LiveReport::default();
+            let outcome = aede_devices::airplay::play_hls(bind,&device,&url,&credentials,cancelled,started.clone(),&mut report);
+            phemios_core::diagnostics::ipc("airplay_presentation",if outcome.is_ok(){"ok"}else{"error"},attempted.elapsed().as_millis().min(u128::from(u64::MAX)) as u64);
+            let http = delivery.snapshot();
+            let outcome = outcome.map_err(|error| format!("AirPlay : {error} · Prêt : {}. Arrêt confirmé : {}.\nHTTP GET (demandés/envoyés) : index {}/{}, initialisation {}/{}, fragments {}/{}. Erreurs réseau {}.\nProfil AirPlay : {}. États reçus : {}.", report.started, report.stop_confirmed, http.index.requested,http.index.sent,http.init.requested,http.init.sent,http.fragments.requested,http.fragments.sent,http.io_errors,report.profile.unwrap_or("non établi"),report.status_reads));
+            if let Ok(mut held) = result.lock() { *held = Some(outcome); }
+        }).map_err(|_|"Impossible de démarrer le contrôleur AirPlay.")?);
+        return Ok(());
     }
     let device = device.ok_or("Choisissez un téléviseur.")?;
     endpoint(&device)?;
@@ -569,7 +643,10 @@ pub(crate) fn presentation_status(
         return Ok(json!({"status":"stopped"}));
     }
     let stopped = session.cancelled.load(Ordering::Acquire);
-    let status = if stopped && session.worker.as_ref().is_some_and(|w| !w.is_finished()) {
+    let status = if stopped
+        && (session.retiring.load(Ordering::Acquire)
+            || session.worker.as_ref().is_some_and(|w| !w.is_finished()))
+    {
         "stopping"
     } else if stopped || native["stopped"] == true || result.is_some() {
         "stopped"
@@ -594,37 +671,50 @@ pub(crate) async fn presentation_stop(
     admit(version, &window)?;
     let retired = {
         let mut active = state.session.lock().map_err(|_| "Partage indisponible.")?;
-        active.as_mut().filter(|s| s.id == id).map(|session| {
-            session.cancelled.store(true, Ordering::Release);
-            // SAFETY: retirement is ID-bound and dispatches Cocoa work to the main queue.
-            unsafe { phemios_presentation_stop(id) };
-            (
-                session.worker.take(),
-                session.server.take(),
-                session.result.clone(),
-            )
-        })
+        let Some(session) = active.as_mut().filter(|s| s.id == id) else {
+            return Ok(());
+        };
+        if session.retiring.swap(true, Ordering::AcqRel) {
+            return Err("L’arrêt du partage est déjà en cours.".into());
+        }
+        session.cancelled.store(true, Ordering::Release);
+        (
+            session.worker.take(),
+            session.server.take(),
+            session.result.clone(),
+            session.retiring.clone(),
+            session.pcm.clone(),
+        )
     };
-    if let Some((worker, server, result)) = retired {
-        tauri::async_runtime::spawn_blocking(move || {
+    let (worker, server, result, retiring, pcm) = retired;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _retirement = Retirement(retiring);
+        let outcome = (|| {
             if let Some(worker) = worker {
                 worker
                     .join()
-                    .map_err(|_| "Arrêt Chromecast non confirmé.")?;
+                    .map_err(|_| "Arrêt du partage non confirmé.")?;
             }
-            drop(server);
-            if let Some(Err(failure)) = result
+            if let Some(Err(error)) = result
                 .lock()
                 .map_err(|_| "État de partage indisponible.")?
                 .as_ref()
             {
-                return Err(failure.clone());
+                return Err(error.clone());
             }
             Ok(())
-        })
-        .await
-        .map_err(|e| e.to_string())??;
-    }
+        })();
+        // SAFETY: ID-bound retirement dispatches Cocoa work to its main queue. Keep
+        // the PCM destination (and local suppression) until remote retirement finishes.
+        unsafe { phemios_presentation_stop(id) };
+        if let Some(input) = pcm {
+            input.close();
+        }
+        drop(server);
+        outcome
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     Ok(())
 }
 

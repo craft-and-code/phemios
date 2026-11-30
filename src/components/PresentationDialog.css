@@ -1,3 +1,19 @@
+/* This dialog owns its rhythm; catalogue heading margins must not accumulate here. */
+.presentation-dialog > .section-heading {
+  margin-block-end: var(--control-gap);
+}
+.presentation-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3, 12px);
+}
+.presentation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--control-gap);
+}
 .presentation-devices {
   list-style: none;
   padding: 0;
@@ -49,7 +65,9 @@
 
 .presentation-content {
   display: grid;
-  gap: var(--control-gap);
+  inline-size: 100%;
+  margin: 0;
+  gap: 4px;
   padding: var(--space-3, 12px);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -59,7 +77,8 @@
   display: flex;
   align-items: center;
   gap: var(--control-gap);
-  min-block-size: 44px;
+  min-block-size: 32px;
+  margin: 0;
 }
 .presentation-content input {
   flex: none;
@@ -116,4 +135,36 @@
 /* The covered TV WebView can suspend CSS transitions despite live spectrum samples. */
 .playback-page.is-television .frequency-bar {
   transition: none;
+}
+
+.presentation-airplay {
+  display: grid;
+  justify-items: start;
+  inline-size: 100%;
+  gap: var(--control-gap);
+}
+.presentation-airplay > .section-heading {
+  inline-size: 100%;
+  margin: 0;
+}
+.presentation-pairing {
+  display: grid;
+  gap: var(--control-gap);
+  inline-size: 100%;
+}
+.presentation-pairing-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+}
+.presentation-pairing-controls input {
+  min-inline-size: 0;
+  inline-size: 9rem;
+  flex: 1 1 8rem;
+}
+.presentation-pairing-controls p {
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
 }

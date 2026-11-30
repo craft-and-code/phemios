@@ -6,6 +6,8 @@ Browser previews and component stories use fictional catalogues. They establish 
 
 ## Visual change completion
 
+TV sharing cancellation must include an in-flight native Start before its ID is returned. Keep relaunch unavailable until that exact capture retires; late readiness must not connect it. The independent Playback window must not appear after its opening attempt was cancelled or replaced.
+
 Section/category labels use the shared `.eyebrow` presentation: 12 px, uppercase, accent colour and 2 px letter spacing. Album, Artist, Radio detail and Playback sources retain this same treatment independently of the entity name/title below it.
 
 Use the existing component and production styles, including the actual host layout. Inspect inherited margins, control sizes and contextual overrides before adding offsets. A component with block margins can look misaligned inside a correctly centred flex row; fix the spacing at the appropriate ownership boundary.
@@ -18,7 +20,7 @@ Unavailable controls use a neutral disabled appearance even when their retained 
 
 Annotation Edit and Download actions use the same native icon presenter and 36 px frame. Their resting border uses the gray border token; hover and keyboard focus change both glyph and border to the accent without changing the background.
 
-Receiver-sharing failures remain available in the receiver dialog until explicit dismissal or retry. The complete message wraps, supports text selection and has an explicit Copy action. Reopening the same failed receiver does not start discovery or clear its diagnostic. Only the control that initiated the current attempt may reopen automatically; duplicate footer/page controls must not create duplicate dialogs. Verify asynchronous and synchronous failure, persistence beyond transient-notice timeouts, exact copy, and wide/narrow containment.
+Receiver-sharing failures remain available in the receiver dialog until explicit dismissal or retry. The complete message wraps and supports text selection without an extra clipboard icon. Reopening the same failed receiver does not start discovery or clear its diagnostic. Only the control that initiated the current attempt may reopen automatically; duplicate footer/page controls must not create duplicate dialogs. Verify asynchronous and synchronous failure, persistence beyond transient-notice timeouts, complete diagnostics and wide/narrow containment. Devices retained from another protocol must not remain selectable after a failed discovery; the explicit refresh action must allow recovery.
 
 Specialized dialogs retain their own width, padding, height and scrolling when shared modal styles load later. Exercise the actual host stylesheet after component styles in a regression story, matching the App entry point's cascade; an isolated preview with the opposite import order is insufficient. The artist PDF picker keeps its expanded preview columns and full-width action footer under this order.
 

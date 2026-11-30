@@ -5,6 +5,8 @@ mod account_test_support;
 mod aede;
 #[cfg(target_os = "macos")]
 mod airplay;
+#[cfg(target_os = "macos")]
+mod airplay_routes;
 mod alarms;
 mod album_video;
 mod analysis_import;
@@ -188,6 +190,8 @@ pub fn run() -> Result<(), tauri::Error> {
             #[cfg(target_os = "macos")]
             app.manage(presentation::Sharing::default());
             let secret_storage = std::sync::Arc::new(phemios_core::secret_storage::Codec::new(std::sync::Arc::new(secret_storage::NativeKeys::new(app.path().app_data_dir()?))));
+            #[cfg(target_os = "macos")]
+            app.manage(std::sync::Arc::new(airplay_routes::Routing::new(app.path().app_data_dir()?.join("private"),secret_storage.clone())));
             app.manage(std::sync::Arc::new(listenbrainz::ListenBrainz(std::sync::Mutex::new(
                 phemios_core::listenbrainz::Store::new(app.path().app_data_dir()?.join("private")).with_secret_storage(secret_storage.clone()),
             ))));
@@ -323,6 +327,8 @@ pub fn run() -> Result<(), tauri::Error> {
             concerts::concerts_events,
             #[cfg(target_os = "macos")]
             airplay::airplay_settings,
+            #[cfg(target_os = "macos")]
+            airplay_routes::airplay_receiver,
             #[cfg(target_os = "macos")]
             presentation::presentation_devices,
             #[cfg(target_os = "macos")]

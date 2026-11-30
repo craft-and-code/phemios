@@ -139,3 +139,13 @@ it("acknowledges radio playback with large valid directory metadata without an o
   ).resolves.toMatchObject({ kind: "radio", status: "playing", station: { uuid: station.uuid } });
   expect(test.library.radio.start).toHaveBeenCalledExactlyOnceWith(station);
 });
+
+it("discovers AirPlay receivers but never opens an OS picker from an unpaired MCP start", async () => {
+  const test = setup();
+  await test.run({ type: "television", protocol: "airplay", operation: "discover" });
+  expect(test.presentation.discover).toHaveBeenCalledWith("airplay");
+  await expect(
+    test.run({ type: "television", protocol: "airplay", operation: "start" }),
+  ).rejects.toThrow("pair");
+  expect(test.presentation.begin).not.toHaveBeenCalled();
+});

@@ -67,6 +67,8 @@ pub mod concerts;
 pub mod podcast_store;
 mod private_storage;
 
+/// Account-owned, encrypted device-pairing documents; never exported to the WebView.
+pub mod airplay_store;
 /// Account-private retained Wikipedia articles.
 pub mod article_store;
 mod private_documents;

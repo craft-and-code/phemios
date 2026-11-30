@@ -293,8 +293,35 @@ static void playback_pixels_exclude_chrome_and_capture_letterboxing(void) {
     session.crop=CGRectMake(0,0,2,2);assert([session cropFrame:source info:info]==NULL);
     CVPixelBufferRelease(source);[session stop];
 }
+static void early_playback_frame_waits_for_the_native_pcm_encoder(void) {
+    PhemiosPresentation *session = [PhemiosPresentation new];
+    session.playbackOnly = YES; session.airplay = YES; session.crop = CGRectMake(0,0,1,1);
+    CVPixelBufferRef image = NULL;
+    assert(CVPixelBufferCreate(NULL,200,150,kCVPixelFormatType_32BGRA,(__bridge CFDictionaryRef)@{(NSString *)kCVPixelBufferIOSurfacePropertiesKey:@{}},&image)==kCVReturnSuccess);
+    CMVideoFormatDescriptionRef format = NULL;
+    assert(CMVideoFormatDescriptionCreateForImageBuffer(NULL,image,&format)==noErr);
+    CMSampleTimingInfo timing={CMTimeMake(1,30),CMTimeMake(1,30),kCMTimeInvalid};
+    CMSampleBufferRef sample = NULL;
+    assert(CMSampleBufferCreateReadyWithImageBuffer(NULL,image,format,&timing,&sample)==noErr);
+    NSMutableDictionary *info = ((__bridge NSArray *)CMSampleBufferGetSampleAttachmentsArray(sample,YES)).firstObject;
+    info[SCStreamFrameInfoStatus]=@(SCFrameStatusComplete);
+    info[SCStreamFrameInfoContentRect]=CFBridgingRelease(CGRectCreateDictionaryRepresentation(CGRectMake(0,0,100,75)));
+    info[SCStreamFrameInfoScaleFactor]=@2;
+    [session stream:(SCStream *)(id)[NSObject new] didOutputSampleBuffer:sample ofType:SCStreamOutputTypeScreen];
+    assert(!session.retired && !session.failure && session.frame);
+    assert(CVPixelBufferGetWidth(session.frame)==200);
+    assert(![session prepareVideoFrame]);
+    assert([session encoder]);
+    // A static window need not send another complete capture after encoder initialization.
+    assert([session prepareVideoFrame]);
+    assert(!session.retired && session.frame && CVPixelBufferGetWidth(session.frame)==1920);
+    CVPixelBufferRef prepared=session.frame;
+    assert([session prepareVideoFrame] && session.frame==prepared);
+    CFRelease(sample);CFRelease(format);CVPixelBufferRelease(image);[session stop];
+}
 int main(int argc, const char **argv) {
     @autoreleasepool {
+        early_playback_frame_waits_for_the_native_pcm_encoder();
         playback_crop_excludes_chrome_and_fills_a_sixteen_nine_frame();
         audio_callback_preserves_stereo_and_bounds_its_reserve();
         media_capture_preserves_float64_and_excludes_its_own_processed_output();

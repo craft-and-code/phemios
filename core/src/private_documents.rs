@@ -9,6 +9,7 @@ pub(crate) enum Kind {
     Articles,
     Calendars,
     ListenBrainz,
+    AirPlay,
     Alarms,
 }
 impl Kind {
@@ -18,6 +19,7 @@ impl Kind {
             Self::Articles => "articles",
             Self::Calendars => "calendars",
             Self::ListenBrainz => "listenbrainz",
+            Self::AirPlay => "airplay",
             Self::Alarms => "alarms",
         }
     }
@@ -26,6 +28,7 @@ impl Kind {
             Self::Podcasts => 8 * 1024 * 1024 + 4096,
             Self::Articles => 3 * 1024 * 1024 + 4096,
             Self::Calendars | Self::Alarms => 32768,
+            Self::AirPlay => 256 * 1024,
             Self::ListenBrainz => 8 * 1024 * 1024,
         }
     }
@@ -114,6 +117,11 @@ impl Store {
             return Err("Limite de stockage privé atteinte.".into());
         }
         let sealed = crate::secret_storage::Codec::is_sealed(&bytes);
+        if !sealed && matches!(self.kind, Kind::AirPlay) {
+            return Err(
+                "Les clés AirPlay doivent être chiffrées ; le fichier est conservé.".into(),
+            );
+        }
         let bytes = if sealed {
             self.secret_storage
                 .as_ref()
@@ -154,12 +162,31 @@ impl Store {
         self.encoded(owner, value.clone()).map(|_| ())
     }
     pub(crate) fn write(&self, owner: &Value, value: Value) -> Result<(), String> {
+        self.write_admitted(owner, value, |publish| publish())
+    }
+    pub(crate) fn write_admitted(
+        &self,
+        owner: &Value,
+        value: Value,
+        admit: impl FnOnce(&dyn Fn() -> Result<(), String>) -> Result<(), String>,
+    ) -> Result<(), String> {
         self.read(owner)?;
         let bytes = self.encoded(owner, value)?;
-        self.publish(owner, &bytes)
+        self.publish_admitted(owner, &bytes, admit)
     }
     fn publish(&self, owner: &Value, plaintext: &[u8]) -> Result<(), String> {
-        let bytes = if matches!(self.kind, Kind::ListenBrainz | Kind::Calendars) {
+        self.publish_admitted(owner, plaintext, |publish| publish())
+    }
+    fn publish_admitted(
+        &self,
+        owner: &Value,
+        plaintext: &[u8],
+        admit: impl FnOnce(&dyn Fn() -> Result<(), String>) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let bytes = if matches!(
+            self.kind,
+            Kind::ListenBrainz | Kind::Calendars | Kind::AirPlay
+        ) {
             self.secret_storage
                 .as_ref()
                 .ok_or(
@@ -186,8 +213,11 @@ impl Store {
             file.write_all(&bytes)
                 .map_err(|_| "Écriture privée impossible.")?;
             file.sync_all().map_err(|_| "Écriture privée impossible.")?;
-            private_storage::validate_root(&self.root)?;
-            fs::rename(&pending, &path).map_err(|_| "Publication privée impossible.".to_owned())
+            // Seal/write/fsync first; the short host admission protects only final publication.
+            admit(&|| {
+                private_storage::validate_root(&self.root)?;
+                fs::rename(&pending, &path).map_err(|_| "Publication privée impossible.".to_owned())
+            })
         })();
         if result.is_err() {
             let _ = fs::remove_file(pending);

@@ -92,6 +92,8 @@ typedef void (*PresentationReply)(void *, const char *);
 @property BOOL audioOnly;
 @property BOOL playbackOnly;
 @property CGRect crop;
+@property NSDictionary *frameInfo;
+@property BOOL frameCropped;
 @property CIContext *imageContext;
 @property id resizeObserver;
 @property BOOL airplayStarted;
@@ -231,7 +233,7 @@ static PhemiosPresentation *held_presentation(void) {
                     }
                     NSString *audioError = [strong.sound drain:^(CMSampleBufferRef pcm) { [strong stream:strong.stream didOutputSampleBuffer:pcm ofType:SCStreamOutputTypeAudio]; }];
                     if (audioError) { [strong finish:audioError]; return; }
-                    if (!strong.audioOnly && !strong.frame) return;
+                    if (!strong.audioOnly && (![strong prepareVideoFrame] || !strong.frame)) return;
                     if (!CMTIME_IS_VALID(strong.epoch)) strong.epoch = CMClockGetTime(CMClockGetHostTimeClock());
                     CMTime time = CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), strong.epoch);
                     if (!CMTIME_IS_VALID(strong.lastAudio) || CMTimeGetSeconds(CMTimeSubtract(time, strong.lastAudio)) >= 0.1) [strong silenceUntil:CMTimeSubtract(time, CMTimeMake(1, 2))];
@@ -273,8 +275,10 @@ static PhemiosPresentation *held_presentation(void) {
             NSArray *attachments = (__bridge NSArray *)CMSampleBufferGetSampleAttachmentsArray(buffer, NO);
             NSDictionary *info = attachments.firstObject;
             if ([info[SCStreamFrameInfoStatus] integerValue] != SCFrameStatusComplete) return;
-            next = [self cropFrame:image info:info];
-            if (!next) { [self finish:@"Le cadrage de la vue Lecture n’est pas disponible."]; return; }
+            // Keep one latest source frame until the native PCM format creates its encoder.
+            // Static windows may not send a second complete frame after that happens.
+            self.frameInfo = [info copy]; self.frameCropped = NO;
+            next = CVPixelBufferRetain(image);
         } else next = CVPixelBufferRetain(image);
         if (self.frame) CVPixelBufferRelease(self.frame);
         self.frame = next;
@@ -327,6 +331,15 @@ static PhemiosPresentation *held_presentation(void) {
 }
 // Window streams ignore SCStreamConfiguration.sourceRect. Crop their declared content,
 // excluding titlebar/letterboxing, before handing a 16:9 surface to the encoder.
+- (BOOL)prepareVideoFrame {
+    if (!self.frame || !self.playbackOnly || self.frameCropped) return YES;
+    if (!self.pixels.pixelBufferPool || !self.imageContext) return NO;
+    CVPixelBufferRef next = [self cropFrame:self.frame info:self.frameInfo];
+    if (!next) { [self finish:@"Le cadrage de la vue Lecture n’est pas disponible."]; return NO; }
+    CVPixelBufferRelease(self.frame); self.frame = next;
+    self.frameInfo = nil; self.frameCropped = YES;
+    return YES;
+}
 - (CVPixelBufferRef)cropFrame:(CVPixelBufferRef)frame info:(NSDictionary *)info {
     CGRect content;
     id rect = info[SCStreamFrameInfoContentRect];
@@ -548,6 +561,7 @@ static PhemiosPresentation *held_presentation(void) {
         [self.stream stopCaptureWithCompletionHandler:^(NSError *error) { (void)error; }]; self.stream = nil; self.imageContext = nil;
         [self.writer cancelWriting]; self.writer = nil; [self.audioWriter cancelWriting]; self.audioWriter = nil; self.flac = nil;
         if (self.frame) { CVPixelBufferRelease(self.frame); self.frame = NULL; }
+        self.frameInfo = nil;
         @synchronized(self) { [self.resources removeAllObjects]; [self.videoTrack.segments removeAllObjects]; [self.videoTrack.retained removeAllObjects]; [self.audioTrack.segments removeAllObjects]; [self.audioTrack.retained removeAllObjects]; }
     });
 }

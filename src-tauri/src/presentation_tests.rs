@@ -3,7 +3,7 @@ use super::*;
 fn stale_frontend_lease_cancels_its_exact_capture_without_waiting_for_a_gui_callback() {
     let cancelled = Arc::new(AtomicBool::new(false));
     let seen = Arc::new(Mutex::new(Instant::now() - Duration::from_secs(31)));
-    lease(u64::MAX, seen, cancelled.clone());
+    lease(u64::MAX, seen, cancelled.clone(), None, None);
     let deadline = Instant::now() + Duration::from_secs(2);
     while !cancelled.load(Ordering::Acquire) && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(10));
@@ -172,4 +172,26 @@ fn receiver_failures_retain_the_exact_lossless_format_without_private_source_det
     assert!(error.starts_with("LOAD_FAILED"));
     assert!(error.contains("FLAC, 192000 Hz, 32 bits, 8 canaux"));
     assert!(error.contains("Aucun repli"));
+}
+
+#[test]
+fn an_owned_stop_keeps_the_slot_busy_after_its_worker_moves_to_the_retirement_task() {
+    let session = Session {
+        pcm: None,
+        id: u64::MAX,
+        airplay: true,
+        direct_airplay: None,
+        bind: Ipv4Addr::LOCALHOST,
+        server: None,
+        delivery: Arc::new(PresentationDelivery::default()),
+        cancelled: Arc::new(AtomicBool::new(true)),
+        retiring: Arc::new(AtomicBool::new(true)),
+        started: Arc::new(AtomicBool::new(false)),
+        worker: None,
+        result: Arc::new(Mutex::new(None)),
+        seen: Arc::new(Mutex::new(Instant::now())),
+    };
+    assert!(session.has_work());
+    session.retiring.store(false, Ordering::Release);
+    assert!(!session.has_work());
 }

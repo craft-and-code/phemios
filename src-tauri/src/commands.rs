@@ -117,6 +117,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
         .chain(recognition)
         .chain(presentation)
         .chain(presentation.map(|_| "macos_presentation_modes_v1"))
+        .chain(presentation.map(|_| "macos_airplay_sender_v1"))
         .chain({
             #[cfg(target_os = "macos")]
             {

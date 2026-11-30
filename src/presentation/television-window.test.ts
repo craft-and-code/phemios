@@ -99,3 +99,99 @@ it("cancels a still-loading document without mounting or retaining it", async ()
     dispose();
   });
 });
+
+it.each(["close", "dispose"] as const)(
+  "does not open a popup when %s happens before the initial close settles",
+  async (action) => {
+    const f = fixture();
+    await createRoot(async (dispose) => {
+      const view = createTelevisionWindow();
+      const pending = view.open().then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      try {
+        if (action === "close") await view.close();
+        else dispose();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(f.open).not.toHaveBeenCalled();
+        expect(await pending).toMatchObject({ message: expect.stringContaining("fermé") });
+        expect(view.target()).toBeUndefined();
+        expect(view.id()).toBeUndefined();
+      } finally {
+        await view.close();
+        await vi.advanceTimersByTimeAsync(25);
+        await pending;
+        dispose();
+      }
+    });
+  },
+);
+
+it("only the newest concurrent open may create and mount a TV window", async () => {
+  const f = fixture();
+  await createRoot(async (dispose) => {
+    const view = createTelevisionWindow();
+    const first = view.open().then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    const second = view.open();
+    void second.catch(() => {});
+    try {
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.open).toHaveBeenCalledOnce();
+      expect(await first).toMatchObject({ message: expect.stringContaining("fermé") });
+      f.popup.document = f.finalDocument();
+      await vi.advanceTimersByTimeAsync(25);
+      expect(view.target()).toBe(f.popup);
+      view.ready();
+      await second;
+    } finally {
+      await view.close();
+      await vi.advanceTimersByTimeAsync(25);
+      await Promise.allSettled([first, second]);
+      dispose();
+    }
+  });
+});
+
+it("cannot reopen after cancellation while a previous native window is still closing", async () => {
+  const f = fixture();
+  await createRoot(async (dispose) => {
+    const view = createTelevisionWindow();
+    const initial = view.open();
+    await vi.advanceTimersByTimeAsync(0);
+    f.popup.document = f.finalDocument();
+    await vi.advanceTimersByTimeAsync(25);
+    view.ready();
+    await initial;
+    let release!: () => void;
+    vi.mocked(closeTelevisionView).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const pending = view.open().then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    try {
+      expect(closeTelevisionView).toHaveBeenCalledOnce();
+      await view.close();
+      release();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.open).toHaveBeenCalledOnce();
+      expect(await pending).toMatchObject({ message: expect.stringContaining("fermé") });
+      expect(view.target()).toBeUndefined();
+      expect(view.id()).toBeUndefined();
+    } finally {
+      release();
+      await view.close();
+      await vi.advanceTimersByTimeAsync(25);
+      await pending;
+      dispose();
+    }
+  });
+});

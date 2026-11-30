@@ -1232,7 +1232,35 @@ export const closeTelevisionView = (viewId: string) =>
 
 /** Native Mac window sharing; the caller owns cancellation and never supplies file paths. */
 export const presentationApi: import("../presentation/controller").PresentationApi = {
-  devices: () => nativeCall("presentation_devices"),
+  devices: (mode) =>
+    mode === "airplay"
+      ? nativeCall("airplay_receiver", {
+          action: { kind: "discover" },
+          source: requestSource,
+          expectedSession: nativeSessions[requestSource],
+        })
+      : nativeCall("presentation_devices"),
+  airplay: {
+    prepare: (identity, endpoint) =>
+      nativeCall("airplay_receiver", {
+        action: { kind: "prepare", identity, endpoint },
+        source: requestSource,
+        expectedSession: nativeSessions[requestSource],
+      }),
+    pair: (ticket, pin) =>
+      nativeCall("airplay_receiver", {
+        action: { kind: "pair", ticket, pin },
+        source: requestSource,
+        expectedSession: nativeSessions[requestSource],
+      }),
+    cancel: (ticket) => nativeCall("airplay_receiver", { action: { kind: "cancel", ticket } }),
+    forget: (ticket) =>
+      nativeCall("airplay_receiver", {
+        action: { kind: "forget", ticket },
+        source: requestSource,
+        expectedSession: nativeSessions[requestSource],
+      }),
+  },
   inspect: (device) => nativeCall("presentation_inspect", { device }),
   start: async (airplay, device, reply, content, viewId) => {
     if (content) {
