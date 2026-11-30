@@ -94,7 +94,11 @@ export function SettingsPage(props: {
           <SettingsShortcuts />
         </Show>
         <Show when={tab() === "navigation"}>
-          <SettingsNavigation menu={props.menu} collectionChoices={props.collectionChoices} />
+          <SettingsNavigation
+            canEditFileTags={library.session()?.account.role === "admin"}
+            menu={props.menu}
+            collectionChoices={props.collectionChoices}
+          />
         </Show>
         <Show when={tab() === "language"}>
           <SettingsLanguage />

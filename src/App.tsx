@@ -141,6 +141,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
   let globalSearchField: HTMLInputElement | undefined;
   const [recentNow, setRecentNow] = createSignal(Math.floor(Date.now() / 1000));
   const parentalSectionAllowed = (id: string) => {
+    if (id === "tag-editor") return library.session()?.account.role === "admin";
     if (id === "mtv")
       return (
         library.parental.available() &&

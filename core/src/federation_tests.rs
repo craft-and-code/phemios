@@ -440,3 +440,94 @@ fn physical_observations_remain_literal_while_the_digital_link_is_qualified() {
     assert_eq!(value, original);
     assert!(map(&mut serde_json::json!({"item":{"condition":{},"wear":{},"digital_reference":"release:@phemios/server/abc"}}),Source::Local,false).is_err());
 }
+
+#[test]
+fn file_tag_documents_roundtrip_exact_identities_without_rewriting_original_or_proposed_text() {
+    for source in [Source::Local, Source::Server] {
+        let fields = json!({"artist":["artist:literal"],"album_artist":["artist:@phemios/local/literal"],"track":["track:literal"],"extra:ISRC":["release:literal"]});
+        let original = json!({"items":[{"reference":"track:one", "cover_reference":"release:album", "snapshot":{"revision":"a".repeat(64), "format":"VorbisComments", "fields":fields}}], "errors":[{"reference":"track:two", "message":"track:literal"}]});
+        let mut reply = original.clone();
+        file_tags_map(&mut reply, source, true).unwrap();
+        assert_eq!(reply["items"][0]["reference"], qualify("track:one", source));
+        assert_eq!(
+            reply["items"][0]["cover_reference"],
+            qualify("release:album", source)
+        );
+        assert_eq!(reply["items"][0]["snapshot"]["fields"], fields);
+        assert_eq!(reply["errors"][0]["message"], "track:literal");
+        file_tags_map(&mut reply, source, false).unwrap();
+        assert_eq!(reply, original);
+        let mut write = json!({"confirmed":true,"changes":[{"reference":qualify("track:one", source), "revision":"a".repeat(64),"fields":fields}], "approval_password":"track:literal"});
+        file_tags_map(&mut write, source, false).unwrap();
+        assert_eq!(write["changes"][0]["reference"], "track:one");
+        assert_eq!(write["changes"][0]["fields"], fields);
+        assert_eq!(write["approval_password"], "track:literal");
+        let mut proposals = json!({"items":[{"track":1,"disc":1,"fields":fields}]});
+        let expected = proposals.clone();
+        file_tags_map(&mut proposals, source, true).unwrap();
+        assert_eq!(proposals, expected);
+    }
+}
+#[test]
+fn file_tag_read_and_write_refuse_foreign_source_identities() {
+    for (source, foreign) in [
+        (Source::Local, Source::Server),
+        (Source::Server, Source::Local),
+    ] {
+        for mut body in [
+            json!({"references":[qualify("track:one", source),qualify("track:two", foreign)]}),
+            json!({"changes":[{"reference":qualify("track:two",foreign),"fields":{"album":["Proposed"]}}]}),
+        ] {
+            assert!(file_tags_map(&mut body, source, false).is_err());
+        }
+        let mut body = Some(json!({"references":[qualify("track:one",source)]}));
+        assert_eq!(
+            request_origin(&mut Default::default(), &mut None, source).unwrap(),
+            source
+        );
+        file_tags_map(body.as_mut().unwrap(), source, false).unwrap();
+        assert_eq!(body.unwrap()["references"], json!(["track:one"]));
+    }
+}
+
+#[test]
+fn album_video_tag_references_keep_source_and_their_literal_release_key() {
+    let raw = "video:release:/fixture/edition#0123456789abcdef";
+    for source in [Source::Local, Source::Server] {
+        let qualified = qualify(raw, source);
+        assert_eq!(resolve(&qualified).unwrap(), (source, raw.into()));
+        let mut document = json!({"references":[qualified]});
+        file_tags_map(&mut document, source, false).unwrap();
+        assert_eq!(document["references"][0], raw);
+        let mut reply = json!({"items":[{"reference":raw,"album":{"reference":"release:/fixture/edition","artist":"artist:fixture","title":"track:literal"},"snapshot":{"fields":{"artist":["artist:literal"]}}}]});
+        file_tags_map(&mut reply, source, true).unwrap();
+        assert_eq!(
+            reply["items"][0]["album"]["reference"],
+            qualify("release:/fixture/edition", source)
+        );
+        assert_eq!(reply["items"][0]["album"]["title"], "track:literal");
+        assert_eq!(
+            reply["items"][0]["snapshot"]["fields"]["artist"][0],
+            "artist:literal"
+        );
+    }
+}
+
+#[test]
+fn acoustic_requests_and_results_map_only_their_file_identity() {
+    let mut request = json!({"operation":"analyze","reference":"track:@phemios/local/one"});
+    file_tags_map(&mut request, Source::Local, false).unwrap();
+    assert_eq!(request["reference"], "track:one");
+    let mut reply = json!({"identification":{"reference":"track:one","matches":[{"id":"recording-id","title":"track:literal title"}]}});
+    file_tags_map(&mut reply, Source::Local, true).unwrap();
+    assert_eq!(
+        reply["identification"]["reference"],
+        "track:@phemios/local/one"
+    );
+    assert_eq!(
+        reply["identification"]["matches"][0]["title"],
+        "track:literal title"
+    );
+    let mut foreign = json!({"operation":"analyze","reference":"track:@phemios/server/one"});
+    assert!(file_tags_map(&mut foreign, Source::Local, false).is_err());
+}

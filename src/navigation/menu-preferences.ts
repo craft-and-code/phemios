@@ -46,6 +46,7 @@ export function menuHeading(id: Section): MenuItem {
     [
       "doctor",
       "analysis",
+      "tag-editor",
       "relations",
       "statistics",
       "achievements",
@@ -170,7 +171,7 @@ function validate(raw: unknown): MenuPreferences {
     saved.splice(saved.indexOf("doctor"), 0, "relations");
   }
   const legacyDefault = defaultMenuOrder().filter(
-    (id) => !["encyclopedia", "achievements", "support"].includes(id),
+    (id) => !["encyclopedia", "achievements", "support", "tag-editor"].includes(id),
   );
   legacyDefault.splice(legacyDefault.indexOf("history"), 0, "achievements");
   legacyDefault.splice(legacyDefault.indexOf("podcasts") + 1, 0, "encyclopedia");
@@ -183,7 +184,8 @@ function validate(raw: unknown): MenuPreferences {
     value.version !== 8 &&
     value.version !== 9 &&
     value.version !== 10 &&
-    saved.filter((id) => id !== "support").join(",") === legacyDefault.join(",")
+    saved.filter((id) => id !== "support" && id !== "tag-editor").join(",") ===
+      legacyDefault.join(",")
   ) {
     for (const id of ["achievements", "encyclopedia"] as const) saved.splice(saved.indexOf(id), 1);
     saved.splice(saved.indexOf("players"), 0, "achievements", "encyclopedia");
@@ -191,6 +193,7 @@ function validate(raw: unknown): MenuPreferences {
   const priorTools = saved.filter(
     (id) =>
       id !== "folders" &&
+      id !== "tag-editor" &&
       id !== "support" &&
       (id === "achievements" || ids().includes(id as Section)) &&
       menuHeading(id as Section) === "heading:tools",
@@ -252,6 +255,8 @@ function validate(raw: unknown): MenuPreferences {
     saved.splice(saved.indexOf("genres") + 1, 0, "composers");
   if (!saved.includes("boxsets") && saved.includes("compilations"))
     saved.splice(saved.indexOf("compilations") + 1, 0, "boxsets");
+  if (!saved.includes("tag-editor") && saved.includes("analysis"))
+    saved.splice(saved.indexOf("analysis") + 1, 0, "tag-editor");
   if (!saved.includes("folders") && saved.includes("players"))
     saved.splice(saved.indexOf("players"), 0, "folders");
   const oldLibrary = [

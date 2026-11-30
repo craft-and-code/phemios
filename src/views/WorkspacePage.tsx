@@ -1,3 +1,4 @@
+import { TagEditorPage } from "./TagEditorPage";
 import { PhysicalCollectionPage } from "./PhysicalCollectionPage";
 import { GlobalSearchPage } from "./GlobalSearchPage";
 import { HomePage } from "./HomePage";
@@ -223,6 +224,9 @@ export function WorkspacePage(props: {
             reference={props.relationReference}
             onNavigate={(hash) => props.onNavigate?.(hash)}
           />
+        </Match>
+        <Match when={props.section === "tag-editor"}>
+          <TagEditorPage />
         </Match>
         <Match when={props.section === "analysis"}>
           <AnalysisPage query={props.query} />

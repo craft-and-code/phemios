@@ -80,7 +80,7 @@ export function CoverPlay(props: {
           />
         </Match>
       </Switch>
-      <Show when={!props.detail && !props.append}>
+      <Show when={!props.detail && props.append === undefined}>
         <QueueAppend
           reference={props.reference}
           title={props.title}

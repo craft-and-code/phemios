@@ -38,6 +38,7 @@ export type Section =
   | "radio"
   | "doctor"
   | "analysis"
+  | "tag-editor"
   | "relations"
   | "folders"
   | "players"
@@ -106,6 +107,7 @@ export const sections: readonly { id: Section; label: string; symbol: string }[]
   { id: "encyclopedia", label: t("Encyclopédie"), symbol: "book" },
   { id: "doctor", label: "Diagnostic", symbol: "doctor" },
   { id: "analysis", label: t("Analyses"), symbol: "wave" },
+  { id: "tag-editor", label: t("Éditeur de tags"), symbol: "file-edit" },
   { id: "statistics", label: t("Statistiques"), symbol: "stats" },
   { id: "folders", label: t("Dossiers"), symbol: "folder" },
   { id: "players", label: t("Lecteurs externes"), symbol: "drive" },

@@ -348,7 +348,22 @@ async fn aede_request_inner(
             phemios_core::federation::recovery_map(value, fallback, false)?;
         }
     }
-    let origin = phemios_core::federation::request_origin(&mut query, &mut body, fallback)?;
+    let file_tags = matches!(
+        path.as_str(),
+        "/api/admin/v1/file-tags/read"
+            | "/api/admin/v1/file-tags/write"
+            | "/api/admin/v1/file-tags/musicbrainz"
+            | "/api/admin/v1/file-tags/identify"
+    );
+    let origin = if file_tags {
+        let origin = phemios_core::federation::request_origin(&mut query, &mut None, fallback)?;
+        if let Some(value) = &mut body {
+            phemios_core::federation::file_tags_map(value, origin, false)?;
+        }
+        origin
+    } else {
+        phemios_core::federation::request_origin(&mut query, &mut body, fallback)?
+    };
     // Owner-bearing reads and all mutations must retain the frontend's original
     // process ticket; choosing whichever client is current after IPC queuing is unsafe.
     if expected_session.is_none()
@@ -400,7 +415,21 @@ async fn aede_request_inner(
                     && body
                         .as_ref()
                         .is_some_and(|body| body["bytes"].is_null() && body["candidate"].is_null());
-                if method == "POST" && (path == "/api/admin/v1/fetch" || logo_update) {
+                // The user-authorized AcoustID key reaches only the local embedded engine.
+                if path == "/api/admin/v1/file-tags/identify"
+                    && body
+                        .as_ref()
+                        .is_some_and(|b| b.get("service_keys").is_some())
+                {
+                    return Err(
+                        "Les clés des sources externes restent dans la configuration native."
+                            .into(),
+                    );
+                }
+                let acoustic = origin == phemios_core::federation::Source::Local
+                    && path == "/api/admin/v1/file-tags/identify"
+                    && body.as_ref().is_some_and(|b| b["operation"] == "analyze");
+                if method == "POST" && (path == "/api/admin/v1/fetch" || logo_update || acoustic) {
                     if client.account()["account"]["role"] != "admin" {
                         return Err("Un administrateur Aède est nécessaire.".into());
                     }
@@ -416,8 +445,13 @@ async fn aede_request_inner(
                             .map_err(|_| "Moteur local occupé.")?
                             .fetch_keys()?
                     };
-                    if logo_search && let Some(keys) = keys.as_object_mut() {
-                        keys.remove("acoustid");
+                    if let Some(keys) = keys.as_object_mut() {
+                        if logo_search {
+                            keys.remove("acoustid");
+                        }
+                        if acoustic {
+                            keys.remove("fanart");
+                        }
                     }
                     let discogs_search = logo_search
                         && body.as_ref().is_some_and(|body| {
@@ -475,7 +509,12 @@ async fn aede_request_inner(
                         if path == "/api/me/v1/reattachments" {
                             phemios_core::federation::recovery_map(&mut reply, origin, true)?;
                         }
-                        public(reply, origin)
+                        if file_tags {
+                            phemios_core::federation::file_tags_map(&mut reply, origin, true)?;
+                            Ok(reply)
+                        } else {
+                            public(reply, origin)
+                        }
                     },
                 )
             },

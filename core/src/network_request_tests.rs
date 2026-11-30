@@ -242,6 +242,10 @@ fn unlisted_mutations_are_not_replayed() {
     for (path, body) in [
         ("/api/me/v1/achievements", json!({"advanced_search":true})),
         ("/api/me/v1/listen-later", json!({})),
+        (
+            "/api/admin/v1/file-tags/write",
+            json!({"confirmed":true,"changes":[]}),
+        ),
     ] {
         let fixture = super::test_support::busy(503);
         assert!(
@@ -265,6 +269,14 @@ fn large_analysis_check_and_network_dsp_payloads_keep_endpoint_specific_limits()
         .collect();
     for (path, body) in [
         ("/api/admin/v1/analysis/import", json!({"report": report})),
+        (
+            "/api/admin/v1/file-tags/read",
+            json!({"references":skips.iter().map(|path|format!("track:{path}")).collect::<Vec<_>>()}),
+        ),
+        (
+            "/api/admin/v1/file-tags/write",
+            json!({"confirmed":true,"changes":(0..8).map(|i|json!({"reference":format!("track:/library/{i}.flac"),"revision":"a".repeat(64),"fields":{"comment":["x".repeat(16*1024)]}})).collect::<Vec<_>>()}),
+        ),
         (
             "/api/admin/v1/network-audio/play",
             json!({"processing":"dsp", "dsp":{"fir": "x".repeat(64 * 1024)}}),

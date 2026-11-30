@@ -37,6 +37,7 @@ fn entity_kind(kind: &str) -> bool {
             | "label"
             | "genre"
             | "radio"
+            | "video"
     )
 }
 /// Qualify only an engine identity, preserving its entity kind.
@@ -195,6 +196,41 @@ fn map_identity(text: &mut String, source: Source, incoming: bool) -> Result<(),
     }
     Ok(())
 }
+/// File-tag documents qualify only their explicit file/cover identities; editable text remains literal.
+pub fn file_tags_map(value: &mut Value, source: Source, incoming: bool) -> Result<(), String> {
+    if let Some(Value::String(reference)) = value.get_mut("reference") {
+        map_identity(reference, source, incoming)?;
+    }
+    if let Some(Value::String(reference)) = value
+        .get_mut("identification")
+        .and_then(|v| v.get_mut("reference"))
+    {
+        map_identity(reference, source, incoming)?;
+    }
+    if let Some(references) = value.get_mut("references").and_then(Value::as_array_mut) {
+        for reference in references {
+            if let Value::String(text) = reference {
+                map_identity(text, source, incoming)?;
+            }
+        }
+    }
+    for key in ["items", "changes", "errors"] {
+        if let Some(rows) = value.get_mut(key).and_then(Value::as_array_mut) {
+            for row in rows {
+                if let Some(album) = row.get_mut("album") {
+                    map(album, source, incoming)?;
+                }
+                for key in ["reference", "cover_reference"] {
+                    if let Some(Value::String(text)) = row.get_mut(key) {
+                        map_identity(text, source, incoming)?;
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Recovery endpoints carry exact identities in top-level from/to fields, never in source claims.
 pub fn recovery_map(value: &mut Value, source: Source, incoming: bool) -> Result<(), String> {
     fn row(value: &mut Value, source: Source, incoming: bool) -> Result<(), String> {

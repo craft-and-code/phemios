@@ -3,7 +3,7 @@
 ## Priorities
 
 - Local-first desktop client for Aède. Ordinary offline navigation performs no network requests.
-- Never modify source audio files or their tags.
+- Ordinary browsing/playback never modifies source audio files or tags. The explicitly reviewed administrator file-tag editor is the sole exception and delegates its authority, protected backup and audio-preserving publication to Aède.
 - Aède owns the music graph, identities, query semantics, accounts, playback and copy rules. Phémios presents these contracts; it does not create a second engine.
 - Keep local facts, external attributed claims and derived results distinct. Unknown values are not false values.
 - Unsupported capabilities and invalid input are explicit errors or unavailable controls, never silent fallbacks.

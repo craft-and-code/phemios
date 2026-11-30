@@ -1,3 +1,4 @@
+import { createTagEditor } from "../tag-editor/controller";
 import { createDvdPlayback } from "../dvd/playback";
 import { createMediaDsp, dspMedia } from "./media-dsp";
 import { installMediaApplicationControls } from "./application-media-controls";
@@ -127,6 +128,7 @@ interface Library {
   savedSettings: ReturnType<typeof createSavedSettings>;
   idleSession: ReturnType<typeof createSessionIdle>;
   applicationControls: ReturnType<typeof createApplicationControls>;
+  tagEditor: ReturnType<typeof createTagEditor>;
   /** Snapshot the active account reservation for external-command admission. */
   accountChanging: () => boolean;
   missing: ReturnType<typeof createMissingCatalog>;
@@ -1782,10 +1784,25 @@ export function LibraryProvider(props: ParentProps) {
     keepAlive: (source, owner) =>
       requestAede("/api/auth/v1/session", {}, "GET", null, source, owner),
   });
+  const tagEditor = createTagEditor({
+    identify: async (scope) =>
+      !!scope.owner &&
+      (await sourceCapabilities(scope.source, scope.owner)).includes("file_tags_identify_v1"),
+    cached: async (scope) =>
+      !!scope.owner &&
+      (await sourceCapabilities(scope.source, scope.owner)).includes("file_tags_cache_v1"),
+    scope: () => ({ source: source(), owner: session() }),
+    request: (path, body, scope) => requestAede(path, {}, "POST", body, scope.source, scope.owner),
+    rescan: (scope) =>
+      scans.start(scope.source, (owner) =>
+        requestAede("/api/admin/v1/scan", {}, "POST", {}, scope.source, owner),
+      ),
+  });
   const applicationControls = createApplicationControls();
   const value: Library = {
     dvd,
     applicationControls,
+    tagEditor,
     accountChanging: () => startingLocal || connectingServer || disconnectingServer,
     mtv,
     mediaDsp,

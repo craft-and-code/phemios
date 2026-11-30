@@ -76,6 +76,7 @@ export function applicationFixture() {
     status: () => "idle",
     content: () => "video",
     error: () => "",
+    paired: () => false,
     pin: () => "a".repeat(64),
     trusted: () => false,
     discover: vi.fn(async () => {}),

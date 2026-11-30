@@ -1,5 +1,6 @@
 // Generated from aede-mcp's shared contract. Run npm run mcp:types.
 export type Content = "audio" | "video";
+export type FileTagOperation = "list" | "add" | "stage" | "discard";
 export type Filters = {
   display?: string | null;
   genre?: string | null;
@@ -30,9 +31,18 @@ export type QueueOperation = "list" | "append" | "remove" | "clear" | "play";
 export type RadioOperation = "status" | "search" | "play" | "pause" | "resume" | "stop";
 export type SearchKind =
   "artists" | "albums" | "tracks" | "collections" | "works" | "recordings" | "release_groups";
+export type TagDraft = { field: string; reference: string; values: Array<string> };
 export type TelevisionOperation = "discover" | "inspect" | "start" | "stop" | "status";
 export type ApplicationCommand =
   | { type: "capabilities" }
+  | {
+      edits?: Array<TagDraft> | null;
+      limit?: number | null;
+      offset?: number | null;
+      operation: FileTagOperation;
+      references?: Array<string> | null;
+      type: "file_tags";
+    }
   | {
       kind: SearchKind;
       limit?: number | null;

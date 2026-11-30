@@ -1,3 +1,4 @@
+import FilePenLine from "lucide-solid/icons/file-pen-line";
 import BadgePlus from "lucide-solid/icons/badge-plus";
 import Rss from "lucide-solid/icons/rss";
 import CalendarPlus from "lucide-solid/icons/calendar-plus";
@@ -113,6 +114,8 @@ import SlidersHorizontal from "lucide-solid/icons/sliders-horizontal";
 import Smartphone from "lucide-solid/icons/smartphone";
 import Sparkles from "lucide-solid/icons/sparkles";
 import Snowflake from "lucide-solid/icons/snowflake";
+import SquareCheckBig from "lucide-solid/icons/square-check-big";
+import ArrowLeftRight from "lucide-solid/icons/arrow-left-right";
 import Square from "lucide-solid/icons/square";
 import SquarePlay from "lucide-solid/icons/square-play";
 import SquareTerminal from "lucide-solid/icons/square-terminal";
@@ -191,6 +194,9 @@ const symbols = new Map<string, LucideIcon>(
     "chevron-up": ChevronUp,
     "chevron-down": ChevronDown,
     check: Check,
+    "select-all": SquareCheckBig,
+    "select-none": Square,
+    "select-invert": ArrowLeftRight,
     podcast: MicSignal,
     video: Film,
     recognition: ScanSearch,
@@ -259,6 +265,7 @@ const symbols = new Map<string, LucideIcon>(
     note: Music2,
     genres: Piano,
     tags: Tags,
+    "file-edit": FilePenLine,
     heart: Heart,
     "heart-minus": HeartMinus,
     library: Library,

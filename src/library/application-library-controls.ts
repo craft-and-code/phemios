@@ -15,7 +15,7 @@ type Library = ReturnType<typeof useLibrary>;
 /** Only exact identities owned by the admitted source may enter an existing catalogue operation. */
 export function applicationReference(reference: string, source: SourceId) {
   if (
-    !/^(release|artist|track|collection|label|recording|work|release_group|genre):[^\s]/.test(
+    !/^(release|artist|track|video|collection|label|recording|work|release_group|genre):[^\s]/.test(
       reference,
     ) ||
     reference.length > 8192 ||
@@ -30,6 +30,26 @@ export function applicationReference(reference: string, source: SourceId) {
 export function installLibraryApplicationControls(library: Library) {
   const controls = library.applicationControls,
     player = library.player;
+  controls.register("file_tags", async (command, admission) => {
+    if (
+      admission.owner.account.role !== "admin" ||
+      library.session() !== admission.owner ||
+      library.source() !== admission.source
+    )
+      throw Error("Only the selected administrator can prepare file tags");
+    const editor = library.tagEditor;
+    if (command.operation === "list")
+      return applicationPage(editor.rows(), command.offset ?? 0, command.limit ?? 10);
+    const reference = (value: string) => applicationReference(value, admission.source);
+    if (command.operation === "add")
+      return { added: await editor.add((command.references ?? []).map(reference)) };
+    if (command.operation === "discard") editor.discard((command.references ?? []).map(reference));
+    if (command.operation === "stage")
+      editor.stage(
+        (command.edits ?? []).map((edit) => ({ ...edit, reference: reference(edit.reference) })),
+      );
+    return { draft_files: editor.pending().length, requires_human_review: true };
+  });
   controls.register("search", async (command, admission) => {
     const offset = command.offset ?? 0,
       limit = command.limit ?? 20;

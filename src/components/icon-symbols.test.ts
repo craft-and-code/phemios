@@ -34,3 +34,12 @@ it("shares the requested Radio, Podcasts and Streaming glyphs across every calle
 it("uses a plain minus for removing listen-later items instead of an alarm glyph", () => {
   expect(resolveIcon("listen-later-remove")).toBe(resolveIcon("minus"));
 });
+
+it("uses the same selection symbols as the companion tag editor", async () => {
+  const { default: checked } = await import("lucide-solid/icons/square-check-big");
+  const { default: empty } = await import("lucide-solid/icons/square");
+  const { default: invert } = await import("lucide-solid/icons/arrow-left-right");
+  expect(resolveIcon("select-all")).toBe(checked);
+  expect(resolveIcon("select-none")).toBe(empty);
+  expect(resolveIcon("select-invert")).toBe(invert);
+});

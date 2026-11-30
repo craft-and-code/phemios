@@ -11,6 +11,7 @@ export function ConfirmationDialog(props: {
   confirmLabel: string;
   children?: JSX.Element;
   busy?: boolean | undefined;
+  confirmDisabled?: boolean | undefined;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -46,7 +47,13 @@ export function ConfirmationDialog(props: {
           <Button type="button" autofocus disabled={props.busy} onClick={cancel}>
             {t("Annuler")}
           </Button>
-          <Button type="button" tone="primary" disabled={props.busy} onClick={props.onConfirm}>
+          <Button
+            type="button"
+            tone="primary"
+            busy={props.busy}
+            disabled={props.busy || props.confirmDisabled}
+            onClick={props.onConfirm}
+          >
             {props.confirmLabel}
           </Button>
         </div>

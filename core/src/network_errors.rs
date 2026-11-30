@@ -129,6 +129,23 @@ pub(super) fn request_failure(
             _ => {}
         }
     }
+    if path == "/api/admin/v1/file-tags/identify" {
+        match code {
+            Some("file_tags_acoustid_key_required") => return "Configurez la clé d’application AcoustID dans Préférences → Sources externes (ou sur le serveur Aède utilisé).".into(),
+            Some("file_tags_fpcalc_required") => return "Installez Chromaprint (fpcalc) sur la machine qui exécute Aède pour calculer l’empreinte sonore.".into(),
+            Some("file_tags_fingerprint_failed") => return "Chromaprint n’a pas pu analyser ce fichier : vérifiez le format, sa durée et son accès. Aucun fichier n’a été modifié.".into(),
+            Some("file_tags_acoustid_unavailable") => return "Impossible de joindre AcoustID. Réessayez la recherche plus tard ; les fichiers restent inchangés.".into(),
+            Some("file_tags_musicbrainz_unavailable") => return "Impossible de récupérer les éditions MusicBrainz. Réessayez plus tard.".into(),
+            Some("file_tags_acoustid_refused") => return "AcoustID a refusé la recherche. Vérifiez la clé d’application configurée.".into(),
+            _ => {},
+        }
+    }
+    if path == "/api/admin/v1/file-tags/write" && code == Some("file_tags_approval_required") {
+        return "Le mot de passe de l’administrateur principal est requis ou incorrect. Votre compte reste connecté.".into();
+    }
+    if path.starts_with("/api/admin/v1/file-tags/") && code == Some("file_tags_refused") {
+        return "Modification des tags refusée. Rechargez les fichiers et vérifiez les champs, les formats et leur accès en écriture ; les originaux sont conservés.".into();
+    }
     if path.starts_with("/api/admin/v1/library-tools/") || path == "/api/me/v1/backup" {
         match code {
             Some("integrity_unavailable") => return "Les références d’intégrité sont illisibles ou indisponibles. Actualisez le rapport et consultez le diagnostic ; aucune référence ne doit être remplacée.".into(),

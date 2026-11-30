@@ -25,6 +25,7 @@ import { Icon } from "../components/Icon";
 /** Visibility and order apply immediately, with native drag and equivalent keyboard buttons. */
 export function SettingsNavigation(props: {
   menu: ReturnType<typeof createMenuPreferences>;
+  canEditFileTags?: boolean;
   collectionChoices?: ReturnType<typeof createCollectionMenuChoices> | undefined;
 }) {
   const [dragged, setDragged] = createSignal<MenuItem>(),
@@ -200,7 +201,11 @@ export function SettingsNavigation(props: {
               }
             }}
           >
-            <For each={props.menu.value().order}>
+            <For
+              each={props.menu
+                .value()
+                .order.filter((id) => id !== "tag-editor" || props.canEditFileTags)}
+            >
               {(id, index) => {
                 const item = () => menuItem(id, props.menu.value());
                 return (

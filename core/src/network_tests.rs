@@ -1499,3 +1499,54 @@ fn personal_backup_errors_use_known_messages_without_echoing_private_details() {
         assert!(!message.contains("private account document"));
     }
 }
+
+#[test]
+fn file_tag_bridge_allows_only_explicit_post_routes() {
+    for path in [
+        "/api/admin/v1/file-tags/read",
+        "/api/admin/v1/file-tags/write",
+        "/api/admin/v1/file-tags/musicbrainz",
+        "/api/admin/v1/file-tags/identify",
+    ] {
+        assert!(allowed("POST", path));
+        for method in ["GET", "PUT", "DELETE", "PATCH"] {
+            assert!(!allowed(method, path));
+        }
+    }
+    assert!(!allowed(
+        "POST",
+        "/api/admin/v1/file-tags/write/../accounts"
+    ));
+    let body = json!({"error":{"code":"file_tags_approval_required","message":"untrusted text"}});
+    let message = errors::request_failure(
+        403,
+        "POST",
+        "/api/admin/v1/file-tags/write",
+        false,
+        Some(&body),
+    );
+    assert!(message.contains("administrateur principal"));
+    assert!(!message.contains("untrusted text"));
+}
+
+#[test]
+fn identification_failures_explain_missing_tools_and_credentials_without_echoing_provider_text() {
+    for (code, expected) in [
+        ("file_tags_fpcalc_required", "Chromaprint"),
+        ("file_tags_acoustid_key_required", "application"),
+        ("file_tags_acoustid_refused", "refusé"),
+        ("file_tags_fingerprint_failed", "analyser"),
+        ("file_tags_acoustid_unavailable", "joindre"),
+    ] {
+        let detail = json!({"error":{"code":code,"message":"fictional-sensitive-provider-detail"}});
+        let message = errors::request_failure(
+            400,
+            "POST",
+            "/api/admin/v1/file-tags/identify",
+            false,
+            Some(&detail),
+        );
+        assert!(message.contains(expected), "{message}");
+        assert!(!message.contains("fictional-sensitive-provider-detail"));
+    }
+}

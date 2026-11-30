@@ -125,6 +125,12 @@ impl Client {
                 ("POST", "/api/admin/v1/label-logo") => 4 * 1024 * 1024 + 16 * 1024,
                 ("POST", "/api/admin/v1/analysis/import") => 2 * 16 * 1024 * 1024 + 1024,
                 ("POST", "/api/admin/v1/check") => 64 * 1024,
+                (
+                    "POST",
+                    "/api/admin/v1/file-tags/read"
+                    | "/api/admin/v1/file-tags/write"
+                    | "/api/admin/v1/file-tags/identify",
+                ) => 1024 * 1024,
                 ("POST", "/api/admin/v1/network-audio/play") => {
                     aede_audio::playback::MAX_PROFILE_BYTES + 1024 * 1024
                 }
@@ -143,6 +149,20 @@ impl Client {
                 } else {
                     self.agent.post(&url)
                 };
+                if method == "POST"
+                    && matches!(
+                        path,
+                        "/api/admin/v1/file-tags/read"
+                            | "/api/admin/v1/file-tags/write"
+                            | "/api/admin/v1/file-tags/identify"
+                    )
+                {
+                    // Packet/revision verification can read large originals; never retry a write.
+                    request = request
+                        .config()
+                        .timeout_global(Some(Duration::from_secs(900)))
+                        .build();
+                }
                 request = request
                     .header("Authorization", format!("Bearer {}", self.token))
                     .header("Content-Type", "application/json");
