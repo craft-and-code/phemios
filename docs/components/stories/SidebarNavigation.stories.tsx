@@ -79,6 +79,7 @@ export const FullHeight: Story = {
     const nav = within(canvasElement).getByRole("navigation", { name: "Navigation principale" });
     const frame = sidebar.getBoundingClientRect(),
       bounds = nav.getBoundingClientRect();
+    expect(Math.abs(bounds.right - (frame.right - 1))).toBeLessThan(1);
     expect(Math.abs(bounds.top - frame.top)).toBeLessThan(1);
     expect(Math.abs(bounds.bottom - frame.bottom)).toBeLessThan(1);
     expect(nav.scrollHeight).toBeGreaterThan(nav.clientHeight);
