@@ -160,3 +160,48 @@ it("preserves another account's default preset when creating a second account's 
   for (const [id, text] of first) expect(JSON.stringify(h.profiles.get(id!))).toBe(text);
   expect(h.profiles.size).toBe(4);
 });
+
+it("distinguishes a slow profile inventory read from a playback-changing operation", async () => {
+  const h = fixture();
+  let release!: (value: string) => void;
+  h.call.mockImplementationOnce(
+    () =>
+      new Promise<string>((yes) => {
+        release = yes;
+      }),
+  );
+  const pending = h.model.refresh();
+  try {
+    expect(h.model.busy()).toBe(true);
+    expect(h.model.mutating()).toBe(false);
+  } finally {
+    release(JSON.stringify({ version: 1, revision: 0, presets: [] }));
+    await pending;
+  }
+});
+it("keeps the mode guard while a profile is actually being applied and releases it afterward", async () => {
+  const h = fixture();
+  let release!: () => void;
+  h.apply.mockImplementationOnce(
+    () =>
+      new Promise<void>((yes) => {
+        release = yes;
+      }),
+  );
+  const applying = h.model.apply("headphone");
+  expect(h.model.busy()).toBe(true);
+  expect(h.model.mutating()).toBe(true);
+  for (let i = 0; i < 30 && !release; i++) await Promise.resolve();
+  expect(release).toBeTypeOf("function");
+  release();
+  await applying;
+  expect(h.model.busy()).toBe(false);
+  expect(h.model.mutating()).toBe(false);
+});
+it("clears the mode guard after a refused profile operation", async () => {
+  const h = fixture();
+  h.call.mockRejectedValueOnce(Error("profile refused"));
+  await h.model.apply("headphone");
+  expect(h.model.busy()).toBe(false);
+  expect(h.model.mutating()).toBe(false);
+});

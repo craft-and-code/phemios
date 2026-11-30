@@ -613,3 +613,69 @@ it("cannot replace the new transport inventory with a late refresh of the old ro
     }
   });
 });
+
+it.each(
+  (["bit-perfect", "dop"] as const).flatMap((exclusive) =>
+    (["dsp", "without-effects"] as const).map((pcm) => ({ exclusive, pcm })),
+  ),
+)(
+  "resumes the stopped occurrence and shuffle position after $exclusive → $pcm",
+  async ({ exclusive, pcm }) => {
+    await createRoot(async (dispose) => {
+      const rows = [...tracks, { ...tracks[0]!, reference: "track:two", title: "Second" }];
+      const playing = {
+        ...idlePlayback,
+        status: "playing" as const,
+        reference: "track:two",
+        index: 1,
+        total: 2,
+        queue: [1, 0],
+        queue_id: 31,
+        position_ms: 2300,
+        duration_ms: 5000,
+        shuffled: true,
+        repeat: "all" as const,
+      };
+      vi.mocked(getRuntimeInfo).mockResolvedValue({
+        ...runtime,
+        capabilities: ["native_dsd_dop", "native_integer_pcm", "native_playback_resume"],
+      });
+      vi.mocked(playbackState).mockResolvedValue(playing);
+      const p = player();
+      try {
+        await p.chooseMode("dsp");
+        await p.start(rows, album, "Artist", 1);
+        const stopped = { ...playing, status: "idle" as const, position_ms: 2500 };
+        vi.mocked(playbackControl).mockImplementation(async (command) =>
+          command === "stop" ? stopped : idlePlayback,
+        );
+        vi.mocked(playbackState).mockResolvedValue(stopped);
+        await p.chooseMode(exclusive);
+        expect(p.state().status).toBe("idle");
+        expect(p.state().position_ms).toBe(2500);
+        expect(p.canTogglePlayback()).toBe(false);
+        await p.chooseMode(pcm);
+        expect(p.state().position_ms).toBe(2500);
+        // Repeated choices without replaying must retain the same prepared cursor.
+        await p.chooseMode(exclusive);
+        await p.chooseMode(pcm);
+        expect(p.state().position_ms).toBe(2500);
+        expect(p.queue().map((row) => row.reference)).toEqual(["track:two", "track:one"]);
+        vi.mocked(playbackStart).mockClear();
+        vi.mocked(playbackStart).mockResolvedValue({ ...playing, position_ms: 2500 });
+        await p.togglePlayback();
+        expect(playbackStart).toHaveBeenCalledExactlyOnceWith(
+          ["track:one", "track:two"],
+          "",
+          1,
+          pcm,
+          { positionMs: 2500, order: [1, 0], shuffled: true },
+        );
+        expect(playbackControl).toHaveBeenCalledWith("repeat", "all");
+        expect(p.state().position_ms).toBe(2500);
+      } finally {
+        dispose();
+      }
+    });
+  },
+);

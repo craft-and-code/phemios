@@ -353,7 +353,7 @@ export function PlayerBar(
           </Show>
           <PlaybackModeSelect
             policy={player.policy()}
-            busy={player.busy() || player.outputProfiles.busy()}
+            busy={player.busy() || player.outputProfiles.mutating()}
             cd={player.isCd()}
             hq={player.device() === "@hqplayer"}
             hqAvailable={player.outputs().some((output) => output.id === "@hqplayer")}

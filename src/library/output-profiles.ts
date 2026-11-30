@@ -36,6 +36,7 @@ export function createOutputProfiles(host: {
   const [library, setLibrary] = createSignal<Snapshot>({ version: 1, revision: 0, presets: [] });
   const [selected, setSelected] = createSignal("");
   const [busy, setBusy] = createSignal(false),
+    [mutating, setMutating] = createSignal(false),
     [error, setError] = createSignal("");
   const [savedRevision, setSavedRevision] = createSignal(host.revision());
   let scope: ReturnType<typeof interfaceProfileIdentity> | undefined;
@@ -50,6 +51,7 @@ export function createOutputProfiles(host: {
     epoch++;
     blocked = false;
     setBusy(false);
+    setMutating(false);
     setSelected("");
     setLibrary({ version: 1, revision: 0, presets: [] });
     setData({ version: 1, bindings: [] });
@@ -92,12 +94,13 @@ export function createOutputProfiles(host: {
     setLibrary({ version: reply.version, revision: reply.revision, presets: reply.presets });
     return reply;
   }
-  async function run(work: (current: () => boolean) => Promise<void>) {
+  async function run(work: (current: () => boolean) => Promise<void>, changesPlayback = true) {
     if (busy() || blocked || !host.enabled()) return false;
     const held = ++epoch,
       owner = scope;
     const current = () => !disposed && held === epoch && owner === interfaceProfileIdentity();
     setBusy(true);
+    setMutating(changesPlayback);
     setError("");
     try {
       await work(current);
@@ -106,7 +109,10 @@ export function createOutputProfiles(host: {
       if (current()) setError(failure instanceof Error ? failure.message : String(failure));
       return false;
     } finally {
-      if (held === epoch) setBusy(false);
+      if (held === epoch) {
+        setBusy(false);
+        setMutating(false);
+      }
     }
   }
   const refresh = () =>
@@ -120,7 +126,7 @@ export function createOutputProfiles(host: {
             JSON.stringify(saved.profile) === JSON.stringify(actual) ? host.revision() : -1,
           );
       }
-    });
+    }, false);
   function fallbackName() {
     const base = t("Profil par défaut de Phémios");
     const used = new Set(library().presets.map((p) => p.name.toLowerCase()));
@@ -271,6 +277,7 @@ export function createOutputProfiles(host: {
     selected,
     entries: () => library().presets,
     busy,
+    mutating,
     error,
     remembered: () => !!binding(),
     modified,

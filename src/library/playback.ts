@@ -46,7 +46,13 @@ import {
   playbackState,
   requestAede,
 } from "../platform/desktop";
-import { idlePlayback, parseOutputs, parsePlayback, type AudioOutput } from "./playback-state";
+import {
+  idlePlayback,
+  parseOutputs,
+  parsePlayback,
+  type AudioOutput,
+  type PlaybackState,
+} from "./playback-state";
 import type { AccountSession, Track } from "./server";
 import { albumFromDetail, readAlbumDetail } from "./album-metadata";
 import { createSeekProgress } from "./seek-progress";
@@ -733,16 +739,32 @@ export function createPlayback(
         await writeVolume.settled();
         await writeDsp.settled();
         if (epoch !== generation) return;
+        let cursorRetained = !!restoredBookmark && state().status === "idle";
         if (
           originalPolicy(policy()) ||
           ["playing", "paused", "connecting"].includes(state().status) ||
           state().device === "@hqplayer"
-        )
-          await playbackControl("stop", null);
+        ) {
+          const stopped = {
+              ...state(),
+              position_ms: progress.committedPosition(),
+              seek_id: progress.committedSeekId(),
+            },
+            volumeTicket = volumeRevision;
+          const reply = await playbackControl("stop", null);
+          if (epoch !== generation) return;
+          const confirmation = parsePlayback(reply ?? (await playbackState()));
+          if (epoch !== generation) return;
+          if (confirmation.status === "error")
+            throw Error(confirmation.error || t("Lecture indisponible."));
+          cursorRetained =
+            ["playing", "paused", "connecting", "idle"].includes(stopped.status) &&
+            retainStoppedCursor(stopped, confirmation, volumeTicket);
+        }
         if (epoch !== generation) return;
         if (value === "dop")
           await playbackControl("mute", (pendingOutputGain ?? state().volume) === 0);
-        await refresh(epoch);
+        if (!cursorRetained) await refresh(epoch);
         if (epoch !== generation) return;
         const destinationOutputs = parseOutputs(await playbackOutputs(value));
         if (epoch !== generation) return;
@@ -1531,6 +1553,37 @@ export function createPlayback(
     });
     return true;
   }
+  /** Stop acknowledgement is authoritative, while an already-retired actor keeps the saved cursor. */
+  function retainStoppedCursor(
+    stopped: PlaybackState,
+    confirmation: PlaybackState,
+    volumeTicket: number,
+  ) {
+    const retained =
+      confirmation.status === "idle" &&
+      confirmation.queue_id === stopped.queue_id &&
+      selection()[confirmation.index]?.reference === confirmation.reference;
+    const cursor = retained
+      ? {
+          reference: confirmation.reference,
+          index: confirmation.index,
+          duration_ms: confirmation.duration_ms,
+          position_ms:
+            confirmation.index !== stopped.index || confirmation.seek_id >= stopped.seek_id
+              ? confirmation.position_ms
+              : stopped.position_ms,
+        }
+      : stopped;
+    return prepareCursor(cursor.position_ms, {
+      ...stopped,
+      ...cursor,
+      history_confirmed: confirmation.history_confirmed,
+      ...(confirmation.history_revision !== undefined
+        ? { history_revision: confirmation.history_revision }
+        : {}),
+      volume: snapshotVolume(confirmation, volumeTicket),
+    });
+  }
   async function seek(position: number) {
     const value = state();
     if (
@@ -1660,33 +1713,7 @@ export function createPlayback(
         if (epoch !== generation) return;
         if (confirmation.status === "error")
           throw Error(confirmation.error || t("Lecture indisponible."));
-        const retained =
-          confirmation.status === "idle" &&
-          confirmation.queue_id === stopped.queue_id &&
-          selection()[confirmation.index]?.reference === confirmation.reference;
-        const cursor = retained
-          ? {
-              reference: confirmation.reference,
-              index: confirmation.index,
-              duration_ms: confirmation.duration_ms,
-              position_ms:
-                confirmation.index !== stopped.index || confirmation.seek_id >= stopped.seek_id
-                  ? confirmation.position_ms
-                  : stopped.position_ms,
-            }
-          : stopped;
-        if (
-          prepareCursor(cursor.position_ms, {
-            ...stopped,
-            ...cursor,
-            history_confirmed: confirmation.history_confirmed,
-            ...(confirmation.history_revision !== undefined
-              ? { history_revision: confirmation.history_revision }
-              : {}),
-            volume: snapshotVolume(confirmation, volumeTicket),
-          })
-        )
-          return true;
+        if (retainStoppedCursor(stopped, confirmation, volumeTicket)) return true;
       }
       await refresh(epoch);
       if (currentProfile()) return true;

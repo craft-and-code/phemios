@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { Show, createMemo } from "solid-js";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { t } from "../i18n";
 /** Native playback modes retain explicit device and optical-source admission. */
@@ -11,7 +11,9 @@ export function PlaybackModeSelect(props: {
   onSetupHq?: () => void;
   onChange: (value: string) => void;
 }) {
-  const hqAvailable = () => props.hqAvailable ?? props.hq;
+  // Playback snapshots change on every poll; unchanged admission must retain option nodes.
+  const cd = createMemo(() => props.cd);
+  const hqAvailable = createMemo(() => props.hqAvailable ?? props.hq);
   return (
     <>
       <label>
@@ -25,19 +27,19 @@ export function PlaybackModeSelect(props: {
             {
               value: "hqplayer",
               label: hqAvailable() ? t("Traitement HQPlayer") : t("HQPlayer · non connecté"),
-              disabled: props.cd || !hqAvailable(),
+              disabled: cd() || !hqAvailable(),
             },
             { value: "without-effects", label: t("Sans DSP") },
             {
               value: "dop",
               label: t("DSD via DoP · DAC compatible requis"),
-              disabled: props.cd,
+              disabled: cd(),
             },
             { value: "dsp", label: t("DSP") },
             {
               value: "bit-perfect",
               label: t("PCM entier · DAC USB exclusif"),
-              disabled: props.cd,
+              disabled: cd(),
             },
           ]}
         />

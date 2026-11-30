@@ -1,6 +1,7 @@
-import { createSignal, Show } from "solid-js";
+import { createSignal, Show, onCleanup } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, within, waitFor } from "storybook/test";
+import { PlayerAudioSettings } from "../../../src/components/PlayerAudioSettings";
 import { PlaybackNormalizationSelect } from "../../../src/components/PlaybackNormalizationSelect";
 import type { DspSettings } from "../../../src/library/audio-preferences";
 import { PlaybackModeSelect } from "../../../src/components/PlaybackModeSelect";
@@ -172,5 +173,102 @@ export const AudioCd: Story = {
     }
     await userEvent.keyboard("{Escape}");
     canvasElement.dataset.cdModeChecked = "passed";
+  },
+};
+
+/** Real footer disclosure: mouse selection survives pending changes and conditional normalization. */
+export const FooterModes: Story = {
+  render: (args) => {
+    const [policy, setPolicy] = createSignal("dsp"),
+      [applying, setApplying] = createSignal(false);
+    return (
+      <div style={{ height: "700px", position: "relative" }}>
+        <div
+          class="player-bar"
+          style={{
+            position: "absolute",
+            inset: "auto 0 0",
+            display: "flex",
+            "justify-content": "flex-end",
+          }}
+        >
+          <PlayerAudioSettings>
+            <p>Lecture de la bibliothèque</p>
+            <PlaybackModeSelect
+              {...args}
+              policy={policy()}
+              busy={applying()}
+              onChange={(value) => {
+                setApplying(true);
+                queueMicrotask(() => {
+                  setPolicy(value);
+                  setApplying(false);
+                });
+              }}
+            />
+            <Show when={policy() === "dsp"}>
+              <PlaybackNormalizationSelect
+                value="album"
+                disabled={applying()}
+                onChange={() => {}}
+              />
+            </Show>
+          </PlayerAudioSettings>
+        </div>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    if (window.innerWidth <= 780) return;
+    await userEvent.click(c.getByLabelText(t("Réglages audio")));
+    const mode = c.getByRole("combobox", { name: t("Mode de lecture") });
+    await waitFor(() => expect(mode).toBeVisible());
+    for (const label of [t("Sans DSP"), t("DSP"), t("Sans DSP")]) {
+      await userEvent.click(mode);
+      const option = within(document.body).getByRole("option", { name: label });
+      expect(option).toBeVisible();
+      await userEvent.click(option);
+      await waitFor(() => expect(mode).toHaveTextContent(label));
+      expect(mode).toBeEnabled();
+    }
+    expect(c.queryByRole("combobox", { name: t("Normalisation") })).toBeNull();
+    canvasElement.dataset.footerModesChecked = "passed";
+  },
+};
+
+/** Native playback snapshots change while the source admission stays constant. */
+export const PlayingSnapshotUpdates: Story = {
+  render: (args) => {
+    const [snapshot, setSnapshot] = createSignal({ source: "aede", position: 0 }),
+      [policy, setPolicy] = createSignal("dsp");
+    const timer = setInterval(() => setSnapshot((s) => ({ ...s, position: s.position + 1 })), 30);
+    onCleanup(() => clearInterval(timer));
+    return (
+      <>
+        <output aria-label="Playback snapshot">{snapshot().position}</output>
+        <PlaybackModeSelect
+          {...args}
+          cd={snapshot().source === "cd"}
+          policy={policy()}
+          onChange={setPolicy}
+        />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const mouse = userEvent.setup();
+    const c = within(canvasElement),
+      mode = c.getByRole("combobox", { name: t("Mode de lecture") });
+    await mouse.click(mode);
+    const option = within(document.body).getByRole("option", { name: t("Sans DSP") });
+    await mouse.pointer({ keys: "[MouseLeft>]", target: option });
+    const snapshot = c.getByLabelText("Playback snapshot"),
+      before = snapshot.textContent;
+    await waitFor(() => expect(snapshot.textContent).not.toBe(before));
+    expect(option.isConnected).toBe(true);
+    await mouse.pointer({ keys: "[/MouseLeft]", target: option });
+    expect(mode).toHaveTextContent(t("Sans DSP"));
+    canvasElement.dataset.playingSnapshotChecked = "passed";
   },
 };

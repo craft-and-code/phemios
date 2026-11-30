@@ -13,6 +13,7 @@ export function outputProfilesFixture(): ReturnType<typeof createOutputProfiles>
     selected,
     entries,
     busy: () => false,
+    mutating: () => false,
     error: () => "",
     modified,
     remembered,
