@@ -1,3 +1,4 @@
+import { createPickerAdditions } from "./picker-additions";
 import { CatalogueArtwork, queueSearchArtwork } from "./CatalogueArtwork";
 import { RadioQueuePicker } from "./RadioQueuePicker";
 import { loadRadioLogo } from "../radio/logo-provider";
@@ -34,6 +35,7 @@ export function ManualCollectionDialog(props: {
   onClose: () => void;
 }) {
   const library = useLibrary();
+  const completed = createPickerAdditions(undefined, library.artists);
   let dialog: HTMLDialogElement | undefined,
     alive = true;
   const [radios, setRadios] = createSignal(false);
@@ -98,23 +100,20 @@ export function ManualCollectionDialog(props: {
               false,
             );
       if (!current() || (typeof input !== "string" && !station && value === undefined)) return;
+      const selections = value
+        ? queueAdditionSelection(
+            value,
+            library.albums(),
+            library.artists(),
+            (input as QueueSearchItem).reference,
+          )
+        : [];
       const references =
         typeof input === "string"
           ? [input]
           : station
             ? []
-            : [
-                ...new Set(
-                  queueAdditionSelection(
-                    value,
-                    library.albums(),
-                    library.artists(),
-                    (input as QueueSearchItem).reference,
-                  )
-                    .filter((row) => !row.radio)
-                    .map((row) => row.reference),
-                ),
-              ];
+            : [...new Set(selections.filter((row) => !row.radio).map((row) => row.reference))];
       const updated = await editCollectionContent(
         { ...definition(), revision: page.revision },
         action,
@@ -122,16 +121,7 @@ export function ManualCollectionDialog(props: {
         props.source,
         props.owner,
         current,
-        station
-          ? [station]
-          : typeof input !== "string" && value
-            ? queueAdditionSelection(
-                value,
-                library.albums(),
-                library.artists(),
-                (input as QueueSearchItem).reference,
-              ).flatMap((row) => (row.radio ? [row.radio] : []))
-            : [],
+        station ? [station] : selections.flatMap((row) => (row.radio ? [row.radio] : [])),
       );
       if (!current() || !updated) return;
       batch(() => {
@@ -140,7 +130,10 @@ export function ManualCollectionDialog(props: {
           Math.max(0, Math.min(offset(), Math.floor(((updated.member_count ?? 0) - 1) / 50) * 50)),
         );
       });
-      if (action === "add") setAdded(key);
+      if (action === "add") {
+        completed.record(key, station ? [`radio:${station.uuid}`] : references, selections);
+        setAdded(key);
+      } else completed.remove(station ? [`radio:${station.uuid}`] : references);
       props.onChanged(updated);
     } catch (failure) {
       if (current()) setError(failure instanceof Error ? failure.message : String(failure));
@@ -182,6 +175,7 @@ export function ManualCollectionDialog(props: {
         radioContent={
           <RadioQueuePicker
             embedded
+            isAdded={(station) => completed.includes(`radio:${station.uuid}`)}
             owner={current() ? { source: props.source, session: props.owner } : undefined}
             disabled={!!props.disabled || !!pending() || members.loading()}
             onAppend={async (station) => {
@@ -198,6 +192,7 @@ export function ManualCollectionDialog(props: {
         readPending={search.read.pending()}
         pending={pending()}
         added={added()}
+        isAdded={(row) => completed.includes(row.key, row.reference, row.principalReleaseCount)}
         error={search.read.error() || search.read.current()?.errors.join("\n") || ""}
         more={search.read.current()?.more ?? false}
         offset={search.offset()}

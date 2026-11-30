@@ -10,6 +10,7 @@ export function RadioQueuePicker(props: {
   embedded?: boolean;
   owner: RadioFavouriteOwner | undefined;
   disabled: boolean;
+  isAdded?: ((station: Station) => boolean) | undefined;
   onAppend: (station: Station) => Promise<number>;
   onClose?: (() => void) | undefined;
 }) {

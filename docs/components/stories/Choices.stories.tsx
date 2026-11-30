@@ -128,6 +128,8 @@ export const ScrollDismissal: Story = {
     await userEvent.click(c.getByRole("combobox"));
     await expect(page.getByRole("listbox")).toBeVisible();
     const popup = page.getByRole("listbox");
+    window.dispatchEvent(new Event("scroll"));
+    expect(popup).toBeVisible();
     popup.scrollTop = 50;
     popup.dispatchEvent(new Event("scroll"));
     await expect(popup).toBeVisible();

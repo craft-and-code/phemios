@@ -65,8 +65,26 @@ select {
   font: inherit;
 }
 button,
-select {
+select,
+label {
   cursor: pointer;
+}
+label:has(:disabled):not(:has(:enabled)),
+fieldset:disabled label {
+  cursor: default;
+}
+:is(
+  input:not([type]),
+  input[type="text"],
+  input[type="search"],
+  input[type="email"],
+  input[type="url"],
+  input[type="password"],
+  input[type="tel"],
+  input[type="number"],
+  textarea
+):enabled {
+  cursor: text;
 }
 button,
 select,

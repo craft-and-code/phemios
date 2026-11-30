@@ -1,4 +1,5 @@
-import { For, Show, onMount } from "solid-js";
+import { createPickerAdditions } from "./picker-additions";
+import { For, Show, onMount, createEffect, on } from "solid-js";
 import { StationLogo } from "./StationLogo";
 import { SearchField } from "./SearchField";
 import { Icon } from "./Icon";
@@ -13,6 +14,7 @@ export function RadioQueuePickerView(props: {
   embedded?: boolean;
   scope: object | undefined;
   disabled: boolean;
+  isAdded?: ((station: Station) => boolean) | undefined;
   onAppend: (station: Station) => Promise<number>;
   onClose?: (() => void) | undefined;
   query: string;
@@ -27,6 +29,15 @@ export function RadioQueuePickerView(props: {
   onOffset: (value: number) => void;
   loadLogo?: ((uuid: string) => Promise<ArrayBuffer>) | undefined;
 }) {
+  const completed = createPickerAdditions();
+  createEffect(
+    on(
+      () => props.scope,
+      () => completed.clear(),
+    ),
+  );
+  const isAdded = (station: Station) =>
+    props.isAdded?.(station) ?? completed.includes(station.uuid);
   let input: HTMLInputElement | undefined;
   onMount(() => input?.focus({ preventScroll: true }));
   return (
@@ -83,7 +94,7 @@ export function RadioQueuePickerView(props: {
         </Show>
         <For each={props.result?.stations ?? []}>
           {(station) => (
-            <div class="radio-queue-picker-row">
+            <div class="radio-queue-picker-row" aria-disabled={isAdded(station) || undefined}>
               <StationLogo uuid={station.uuid} image={station.image} load={props.loadLogo} />
               <span>
                 <strong>{station.name}</strong>
@@ -95,7 +106,9 @@ export function RadioQueuePickerView(props: {
                 reference={station.uuid}
                 title={station.name}
                 scope={props.scope}
-                disabled={props.disabled}
+                keepPlus
+                disabled={props.disabled || isAdded(station)}
+                onAdded={() => completed.record(station.uuid)}
                 onAppend={() => props.onAppend(station)}
               />
             </div>

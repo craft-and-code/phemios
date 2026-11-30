@@ -26,6 +26,8 @@ export interface QueueSearchItem {
   source: SourceId;
   reference?: string;
   album?: string;
+  /** Authoritative full-discography size, independent of the loaded catalogue window. */
+  principalReleaseCount?: number | undefined;
   covers?: readonly string[];
   collection?: string;
   collectionId?: string;
@@ -155,7 +157,11 @@ export async function searchQueue(
                   album: row.reference,
                   detail: [artistNames.get(row.artist ?? ""), row.year].filter(Boolean).join(" · "),
                 }
-              : { title: row.name, detail: t("Discographie") }),
+              : {
+                  title: row.name,
+                  detail: t("Discographie"),
+                  principalReleaseCount: row.principalReleaseCount,
+                }),
           })),
         );
       } else if (scope.category === "albums" || scope.category === "artists") {
@@ -190,6 +196,7 @@ export async function searchQueue(
                   reference: a.reference,
                   title: a.name,
                   detail: t("Discographie"),
+                  principalReleaseCount: a.principalReleaseCount,
                   source,
                 }));
         rows.sort((a, b) =>

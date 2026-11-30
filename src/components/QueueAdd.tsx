@@ -1,3 +1,4 @@
+import { createPickerAdditions } from "./picker-additions";
 import { queueSearchArtwork, queueTrackArtwork } from "./CatalogueArtwork";
 import { RadioQueuePicker } from "./RadioQueuePicker";
 import { radioFavouriteOwner } from "../radio/account-favourites";
@@ -17,8 +18,19 @@ import { QueueAddView } from "./QueueAddView";
 /** Search lifetime is independent of the queue and audio-clock polls. */
 export function QueueAdd(props: {
   onClose?: () => void;
-  onSelect?: (rows: readonly PlayableSelection[]) => void;
+  onPendingChange?: (pending: boolean) => void;
+  onSelect?: (rows: readonly PlayableSelection[]) => void | Promise<void>;
+  selection?: (
+    row: QueueSearchItem,
+    owner: import("../library/server").AccountSession,
+    current: () => boolean,
+  ) => Promise<readonly PlayableSelection[] | undefined>;
+  references?: () => readonly string[];
+  includeVideos?: boolean;
   disabled?: boolean;
+  title?: string;
+  footer?: string;
+  source?: SourceId;
 }) {
   const library = useLibrary(),
     [category, setCategory] = createSignal<"catalogue" | "radio" | "queue">("catalogue"),
@@ -35,12 +47,25 @@ export function QueueAdd(props: {
   const owners = createMemo(() =>
     (["local", "server"] as const).flatMap((source) => {
       const session = source === "local" ? library.localSession() : library.serverSession();
-      return session ? [{ source, session, snapshot: library.publicSnapshot(source) }] : [];
+      return session && (!props.source || props.source === source)
+        ? [{ source, session, snapshot: library.publicSnapshot(source) }]
+        : [];
     }),
   );
+  const completed = createPickerAdditions(
+    () =>
+      props.references?.() ??
+      (props.onSelect ? undefined : library.player.queue().map((row) => row.reference)),
+    library.artists,
+  );
+  const isAdded = (row: QueueSearchItem) =>
+    completed.includes(row.key, row.reference, row.principalReleaseCount);
+  createEffect(() => props.onPendingChange?.(!!pending()));
+  onCleanup(() => props.onPendingChange?.(false));
   createEffect(() => {
     owners();
     operation++;
+    completed.clear();
     clearTimeout(clear);
     batch(() => {
       setPending("");
@@ -81,6 +106,7 @@ export function QueueAdd(props: {
       !owner ||
       pending() ||
       disabled(row) ||
+      isAdded(row) ||
       (!props.onSelect && library.player.busy()) ||
       search.waiting() ||
       !read.current()?.items.includes(row)
@@ -93,8 +119,9 @@ export function QueueAdd(props: {
     setError("");
     setAdded("");
     try {
-      const resolve = (admitted: () => boolean) =>
-        readLibrarySelection(
+      let selections: readonly PlayableSelection[] = [];
+      const resolve = async (admitted: () => boolean) => {
+        const value = await readLibrarySelection(
           row,
           owner,
           library.albums(),
@@ -102,20 +129,34 @@ export function QueueAdd(props: {
           () => ownerCurrent() && admitted(),
           !!props.onSelect,
         );
+        if (value !== undefined && ownerCurrent() && admitted())
+          selections = queueAdditionSelection(
+            value,
+            library.albums(),
+            library.artists(),
+            row.reference,
+          );
+        return value;
+      };
       let count = 0;
       if (props.onSelect) {
-        const value = await resolve(current);
-        if (!current() || value === undefined || props.disabled) return;
-        const rows = queueAdditionSelection(
-          value,
-          library.albums(),
-          library.artists(),
-          row.reference,
-        );
-        props.onSelect(rows);
+        const rows = props.selection
+          ? await props.selection(row, owner, current)
+          : await (async () => {
+              const value = await resolve(current);
+              return value === undefined ? undefined : selections;
+            })();
+        if (!current() || !rows || props.disabled) return;
+        await props.onSelect(rows);
         count = rows.length;
+        selections = rows;
       } else count = await library.player.appendSelection(resolve, row.source, row.reference);
       if (current() && count) {
+        completed.record(
+          row.key,
+          selections.map((item) => item.reference),
+          selections,
+        );
         setAdded(row.key);
         clearTimeout(clear);
         clear = setTimeout(() => setAdded(""), 2000);
@@ -141,17 +182,19 @@ export function QueueAdd(props: {
               content: (
                 <TrackQueuePicker
                   queue={transferQueue()}
+                  videos={props.includeVideos}
                   artwork={queueTrackArtwork}
                   canSelect={(reference) => !exportReason(referenceSource(reference))}
                   disabled={!!props.disabled || !!pending()}
                   error={error()}
                   onAdd={(rows) => {
                     setError("");
-                    try {
-                      props.onSelect?.(rows);
-                    } catch (failure) {
-                      setError(failure instanceof Error ? failure.message : String(failure));
-                    }
+                    void Promise.resolve()
+                      .then(() => props.onSelect?.(rows))
+                      .catch((failure: unknown) => {
+                        if (!disposed)
+                          setError(failure instanceof Error ? failure.message : String(failure));
+                      });
                   }}
                 />
               ),
@@ -164,6 +207,9 @@ export function QueueAdd(props: {
         <Show when={category() === "radio" && !props.onSelect}>
           <RadioQueuePicker
             embedded
+            isAdded={(station) =>
+              library.player.queue().some((row) => row.radio?.uuid === station.uuid)
+            }
             owner={radioFavouriteOwner(library.source(), library.session())}
             disabled={library.player.busy() || library.session()?.account.role === "auditor"}
             onAppend={(station) => library.player.appendRadio(station)}
@@ -171,8 +217,8 @@ export function QueueAdd(props: {
         </Show>
       }
       identity={owners()}
-      title={props.onSelect ? t("Choisir la musique à copier") : undefined}
-      footer={props.onSelect ? t("Ajout à la sélection de transfert") : undefined}
+      title={props.title ?? (props.onSelect ? t("Choisir la musique à copier") : undefined)}
+      footer={props.footer ?? (props.onSelect ? t("Ajout à la sélection de transfert") : undefined)}
       actionLabel={props.onSelect ? (row) => t("Sélectionner {0}", row.title) : undefined}
       category={search.category()}
       query={search.query()}
@@ -181,6 +227,7 @@ export function QueueAdd(props: {
       readPending={read.pending()}
       pending={pending()}
       added={added()}
+      isAdded={isAdded}
       error={error() || read.error() || read.current()?.errors.join("\n") || ""}
       more={read.current()?.more ?? false}
       offset={search.offset()}

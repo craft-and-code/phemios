@@ -48,6 +48,10 @@ export const Lifecycle: Story = {
       remove = c.getByRole("button", { name: "Supprimer la clé" });
     expect(save).toBeDisabled();
     expect(remove).toBeDisabled();
+    const label = c.getByText("Example provider · absente", { selector: "label" });
+    expect(getComputedStyle(label).cursor).toBe("pointer");
+    await userEvent.click(label);
+    expect(c.getByLabelText("Example provider · absente")).toHaveFocus();
     await userEvent.type(c.getByLabelText("Example provider · absente"), "example-only");
     expect(save).toBeEnabled();
     expect(remove).toBeDisabled();

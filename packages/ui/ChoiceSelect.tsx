@@ -51,6 +51,7 @@ export function ChoiceSelect(props: ChoiceSelectProps) {
   let trigger!: HTMLButtonElement;
   let popup: HTMLDivElement | undefined, list: HTMLDivElement | undefined;
   let filterInput: HTMLInputElement | undefined;
+  let anchor: DOMRect | undefined;
   function show() {
     if (props.disabled) return;
     // WebKit does not focus clicked buttons; combobox keyboard input must follow the popup.
@@ -59,6 +60,7 @@ export function ChoiceSelect(props: ChoiceSelectProps) {
     typeahead.reset();
     setFilterText("");
     const rect = trigger.getBoundingClientRect();
+    anchor = rect;
     const width = Math.max(140, rect.width);
     const height = Math.min(280, props.options.length * 38 + (props.filter ? 52 : 12));
     const view = trigger.ownerDocument.defaultView ?? window;
@@ -185,8 +187,20 @@ export function ChoiceSelect(props: ChoiceSelectProps) {
     const resize = () => setOpen(false);
     const scroll = (event: Event) => {
       if (
-        !(event.target !== null && "nodeType" in event.target) ||
-        !popup?.contains(event.target as Node)
+        !open() ||
+        (event.target !== null &&
+          "nodeType" in event.target &&
+          popup?.contains(event.target as Node))
+      )
+        return;
+      // Focus may queue a scroll before opening. Dismiss only if the anchored control moved.
+      const rect = trigger.getBoundingClientRect();
+      if (
+        !anchor ||
+        rect.top !== anchor.top ||
+        rect.left !== anchor.left ||
+        rect.width !== anchor.width ||
+        rect.height !== anchor.height
       )
         setOpen(false);
     };

@@ -82,6 +82,11 @@ main > .playback-page.queue-open {
   align-items: center;
   padding-block: 6px;
 }
+.library-picker-row-disabled,
+.radio-queue-picker-row[aria-disabled="true"] {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
 .queue-add-art {
   width: 42px;
   height: 42px;

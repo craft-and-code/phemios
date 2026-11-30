@@ -11,13 +11,14 @@ export function createListDrag(options: {
   drop: (key: string, hit: Element | null, y: number, x: number) => void;
   /** Extend the shared inert preview with the current presentation context. */
   previewClass?: string;
+  rowSelector?: string;
 }) {
   const [dragged, setDragged] = createSignal<string>();
   let held:
     | {
         key: string;
         identity: unknown;
-        row: HTMLLIElement;
+        row: HTMLElement;
         grip?: HTMLElement;
         pointer?: number;
         x: number;
@@ -44,11 +45,11 @@ export function createListDrag(options: {
     setDragged(undefined);
     options.end();
   }
-  function image(row: HTMLLIElement) {
+  function image(row: HTMLElement) {
     const box = row.getBoundingClientRect(),
       wrapper = document.createElement("div"),
       list = row.parentElement!.cloneNode(false) as HTMLElement,
-      copy = row.cloneNode(true) as HTMLLIElement;
+      copy = row.cloneNode(true) as HTMLElement;
     wrapper.className = `settings-card navigation-menu-editor list-drag-preview ${options.previewClass ?? ""}`;
     wrapper.style.width = `${box.width}px`;
     wrapper.setAttribute("aria-hidden", "true");
@@ -65,7 +66,9 @@ export function createListDrag(options: {
       element.setAttribute("tabindex", "-1");
     }
     list.append(copy);
-    wrapper.append(list);
+    const table = row.closest("table")?.cloneNode(false) as HTMLTableElement | undefined;
+    if (table) table.append(list);
+    wrapper.append(table ?? list);
     document.body.append(wrapper);
     preview = wrapper;
     return { box, wrapper };
@@ -104,7 +107,7 @@ export function createListDrag(options: {
     cancel,
     pointerDown(event: Pointer, key: string) {
       if (event.button !== 0 || !options.enabled() || !options.contains(key)) return;
-      const row = event.currentTarget.closest<HTMLLIElement>("li");
+      const row = event.currentTarget.closest<HTMLElement>(options.rowSelector ?? "li");
       if (!row) return;
       cancel();
       event.preventDefault();
@@ -155,7 +158,7 @@ export function createListDrag(options: {
         cancel();
       }
     },
-    nativeStart(event: DragEvent, key: string, row: HTMLLIElement) {
+    nativeStart(event: DragEvent, key: string, row: HTMLElement) {
       if (held?.pointer !== undefined || !options.enabled() || !options.contains(key)) {
         event.preventDefault();
         return;

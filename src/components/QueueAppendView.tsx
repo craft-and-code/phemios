@@ -9,6 +9,7 @@ export function QueueAppendView(props: {
   class?: string | undefined;
   scope?: object | undefined;
   disabled?: boolean | undefined;
+  keepPlus?: boolean;
   reason?: string | undefined;
   onAppend: () => Promise<number>;
   onAdded?: ((count: number) => void) | undefined;
@@ -55,7 +56,7 @@ export function QueueAppendView(props: {
   }
   return (
     <IconButton
-      icon={<Icon name={added() ? "check" : "plus"} />}
+      icon={<Icon name={added() && !props.keepPlus ? "check" : "plus"} />}
       class={`icon-button quiet queue-append ${props.class ?? ""}`}
       classList={{ "download-complete": added() }}
       disabled={props.disabled || !!props.reason || pending()}

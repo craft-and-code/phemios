@@ -1,3 +1,4 @@
+import { createPickerAdditions } from "../../../src/components/picker-additions";
 import { createDiagnosticRead } from "../../../src/library/diagnostic-read";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal } from "solid-js";
@@ -96,6 +97,15 @@ export const SearchAndAdd: Story = {
     const add = canvas.getByRole("button", { name: "Ajouter Northern Lights à la suite" });
     await userEvent.click(add);
     await waitFor(() => expect(add).toHaveClass("download-complete"));
+    expect(add).toBeDisabled();
+    const firstRow = add.closest(".library-picker-row")!;
+    expect(Number(getComputedStyle(firstRow).opacity)).toBeLessThan(1);
+    expect(getComputedStyle(firstRow).filter).toContain("grayscale");
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Ajouter Another Morning à la suite" }),
+    );
+    expect(add).toBeDisabled();
+    expect(Number(getComputedStyle(firstRow).opacity)).toBeLessThan(1);
     const results = canvasElement.querySelector(".queue-add-results")!;
     if (results.clientHeight < 50) throw Error("Search results collapsed");
     canvasElement.dataset.queueAddChecked = "passed";
@@ -220,5 +230,111 @@ export const CancelledRefresh: Story = {
     expect(refresh.querySelector(".spinner")).toBeNull();
     await userEvent.click(canvas.getByRole("button", { name: "Finish transport" }));
     await waitFor(() => expect(refresh).toBeEnabled());
+  },
+};
+
+/** One full release covers its sole artist and exact tracks without resolving other tabs. */
+export const CrossCategoryMembership: Story = {
+  render: (args) => {
+    const artist = {
+      reference: "artist:solo",
+      name: "Solo Artist",
+      genre: "",
+      country: null,
+      biography: "",
+      artwork: false,
+      principalReleaseCount: 1,
+    };
+    const album = {
+      reference: "release:only",
+      artist: artist.reference,
+      title: "Only Album",
+      year: 2001,
+      compilation: false,
+      tags: [],
+      trackCount: 2,
+    };
+    const selections = rows.map((row, index) => ({
+      reference: row.reference!,
+      title: row.title,
+      artist: artist.name,
+      album,
+      number: index + 1,
+      albumTotal: 2,
+    }));
+    const [category, setCategory] = createSignal(args.category);
+    const [references, setReferences] = createSignal<readonly string[]>([]);
+    const [added, setAdded] = createSignal("");
+    const completed = createPickerAdditions(references, () => [artist]);
+    const artistRow = {
+      key: artist.reference,
+      reference: artist.reference,
+      title: artist.name,
+      detail: "Discographie",
+      source: "server" as const,
+      principalReleaseCount: 1,
+    };
+    const albumRow = {
+      key: album.reference,
+      reference: album.reference,
+      title: album.title,
+      detail: artist.name,
+      source: "server" as const,
+    };
+    const visible = () =>
+      category() === "artists" ? [artistRow] : category() === "albums" ? [albumRow] : rows;
+    return (
+      <>
+        <QueueAddView
+          {...args}
+          category={category()}
+          onCategory={setCategory}
+          rows={visible()}
+          added={added()}
+          isAdded={(row) => completed.includes(row.key, row.reference, row.principalReleaseCount)}
+          onAdd={(row) => {
+            setReferences(selections.map((item) => item.reference));
+            completed.record(row.key, references(), selections);
+            setAdded(row.key);
+          }}
+        />
+        <button
+          type="button"
+          onClick={() =>
+            setReferences((value) => value.filter((ref) => ref !== selections[0]!.reference))
+          }
+        >
+          Retirer la première piste
+        </button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Albums" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Ajouter Only Album à la suite" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Artistes" }));
+    const artist = canvas.getByRole("button", { name: "Ajouter Solo Artist à la suite" });
+    expect(artist).toBeDisabled();
+    expect(Number(getComputedStyle(artist.closest(".library-picker-row")!).opacity)).toBeLessThan(
+      1,
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Pistes" }));
+    expect(
+      canvas.getByRole("button", { name: "Ajouter Northern Lights à la suite" }),
+    ).toBeDisabled();
+    expect(
+      canvas.getByRole("button", { name: "Ajouter Another Morning à la suite" }),
+    ).toBeDisabled();
+    await userEvent.click(canvas.getByRole("button", { name: "Retirer la première piste" }));
+    expect(
+      canvas.getByRole("button", { name: "Ajouter Northern Lights à la suite" }),
+    ).toBeEnabled();
+    expect(
+      canvas.getByRole("button", { name: "Ajouter Another Morning à la suite" }),
+    ).toBeDisabled();
+    await userEvent.click(canvas.getByRole("button", { name: "Artistes" }));
+    expect(canvas.getByRole("button", { name: "Ajouter Solo Artist à la suite" })).toBeEnabled();
+    canvasElement.dataset.queueAddChecked = "passed";
   },
 };

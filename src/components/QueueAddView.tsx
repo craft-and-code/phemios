@@ -1,3 +1,4 @@
+import { createPickerAdditions } from "./picker-additions";
 import { SearchInput } from "./SearchField";
 import { Pagination } from "./Pagination";
 import { LibraryPickerRow } from "./LibraryPickerRow";
@@ -5,6 +6,7 @@ import {
   For,
   Show,
   onMount,
+  on,
   onCleanup,
   createEffect,
   createSignal,
@@ -35,6 +37,7 @@ export function QueueAddView(props: {
   readPending?: boolean;
   pending: string;
   added: string;
+  isAdded?: (row: QueueSearchItem) => boolean;
   error: string;
   more: boolean;
   offset: number;
@@ -61,6 +64,22 @@ export function QueueAddView(props: {
   onRefresh: () => void;
   onCancel: () => void;
 }) {
+  const completed = createPickerAdditions();
+  createEffect(
+    on(
+      () => props.identity,
+      () => completed.clear(),
+    ),
+  );
+  createEffect(
+    on(
+      () => props.added,
+      (key) => {
+        if (key) completed.record(key);
+      },
+    ),
+  );
+  const isAdded = (row: QueueSearchItem) => props.isAdded?.(row) ?? completed.includes(row.key);
   const alternate = () => props.radiosSelected || props.extraCategory?.selected;
   let input: HTMLInputElement | undefined;
   let tabs: HTMLDivElement | undefined;
@@ -192,6 +211,7 @@ export function QueueAddView(props: {
                     const reason = createMemo(() => props.disabled(row));
                     return (
                       <LibraryPickerRow
+                        disabled={isAdded(row) || !!reason()}
                         title={row.title}
                         image={props.image?.(row)}
                         artwork={props.artwork?.(row)}
@@ -224,7 +244,7 @@ export function QueueAddView(props: {
                             type="button"
                             class="icon-button quiet"
                             classList={{ "download-complete": props.added === row.key }}
-                            disabled={!!props.pending || !!reason()}
+                            disabled={!!props.pending || !!reason() || isAdded(row)}
                             title={
                               reason() ||
                               (props.actionLabel?.(row) ?? t("Ajouter {0} à la suite", row.title))
@@ -233,12 +253,11 @@ export function QueueAddView(props: {
                               props.actionLabel?.(row) ?? t("Ajouter {0} à la suite", row.title)
                             }
                             aria-busy={props.pending === row.key}
-                            onClick={() => props.onAdd(row)}
+                            onClick={() => {
+                              if (!props.pending && !reason() && !isAdded(row)) props.onAdd(row);
+                            }}
                           >
-                            <Show
-                              when={props.pending === row.key}
-                              fallback={<Icon name={props.added === row.key ? "check" : "plus"} />}
-                            >
+                            <Show when={props.pending === row.key} fallback={<Icon name="plus" />}>
                               <span class="spinner" />
                             </Show>
                           </button>

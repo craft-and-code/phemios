@@ -207,6 +207,7 @@ export function PlayersPage() {
       </PlayersHeading>
       <div class="transfer-workspace">
         <QueueAdd
+          references={() => rows().map((row) => row.reference)}
           disabled={status().running || preparing() || destinationBusy()}
           onSelect={(added) => {
             setRows((existing) => addTransferSelection(existing, added));

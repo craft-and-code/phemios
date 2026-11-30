@@ -9,10 +9,15 @@ export function LibraryPickerRow(props: {
   image?: string | undefined;
   artwork?: JSX.Element;
   icon?: string | undefined;
+  disabled?: boolean;
   action: JSX.Element;
 }) {
   return (
-    <div class="queue-add-row library-picker-row">
+    <div
+      class="queue-add-row library-picker-row"
+      classList={{ "library-picker-row-disabled": !!props.disabled }}
+      aria-disabled={props.disabled || undefined}
+    >
       <div class="queue-add-art">
         <Show
           when={props.artwork}

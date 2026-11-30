@@ -324,6 +324,17 @@ export const RadioGutter: Story = {
       results.getBoundingClientRect().right - 14,
     );
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    const first = c.getByRole("button", {
+      name: "Ajouter Example radio with a long name 1 à la suite",
+    });
+    await userEvent.click(first);
+    await waitFor(() => expect(first).toBeDisabled());
+    expect(row).toHaveAttribute("aria-disabled", "true");
+    expect(Number(getComputedStyle(row).opacity)).toBeLessThan(1);
+    await userEvent.click(
+      c.getByRole("button", { name: "Ajouter Example radio with a long name 2 à la suite" }),
+    );
+    expect(first).toBeDisabled();
     canvasElement.dataset.radioGutterChecked = "passed";
   },
 };

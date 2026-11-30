@@ -18,6 +18,7 @@ export function dragFixture(): {
     removeAttribute: vi.fn(),
     setAttribute: vi.fn(),
     querySelectorAll: () => [],
+    closest: () => null,
     append: vi.fn(),
     remove: vi.fn(),
     cloneNode: () => node(),

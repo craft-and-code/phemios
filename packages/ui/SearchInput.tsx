@@ -1,10 +1,17 @@
 import type { JSX } from "solid-js";
+import "./SearchInput.css";
+
+/** Identical mark for native search cancellation and explicit empty/mixed-value clears. */
+export function SearchClearIcon() {
+  return <span class="phemios-search-clear" aria-hidden="true" />;
+}
 
 /** Search edits keep native selection, with a double-click selecting the full query. */
 export function SearchInput(props: JSX.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
+      class={`phemios-search-input ${props.class ?? ""}`}
       type="search"
       autocomplete="off"
       autocorrect="off"

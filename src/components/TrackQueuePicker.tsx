@@ -13,6 +13,7 @@ export function TrackQueuePicker(props: {
   disabled: boolean;
   error: string;
   search?: boolean;
+  videos?: boolean | undefined;
   artwork?: (row: PlayableSelection) => JSX.Element;
   onAdd: (rows: readonly PlayableSelection[]) => void;
 }) {
@@ -21,7 +22,7 @@ export function TrackQueuePicker(props: {
       const radio = !!row.radio || row.reference.startsWith("radio:");
       if (
         !radio &&
-        (!row.reference.startsWith("track:") ||
+        ((!row.reference.startsWith("track:") && !(props.videos && row.video)) ||
           cdReference(row.reference) ||
           !props.canSelect(row.reference))
       ) {
