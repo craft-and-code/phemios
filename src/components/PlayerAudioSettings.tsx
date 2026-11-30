@@ -1,19 +1,21 @@
-import { Show, type JSX } from "solid-js";
+import { createSignal, Show, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
 
 /** Footer disclosure shared by music and radio, with settings for the current transport. */
 export function PlayerAudioSettings(props: {
   disabled?: boolean;
+  status?: (() => JSX.Element) | undefined;
   onOpen?: () => void;
   onOpenChange?: (open: boolean) => void;
   children?: JSX.Element;
 }) {
+  const [open, setOpen] = createSignal(false);
   let panel!: HTMLDetailsElement, summary!: HTMLElement;
   const label = () => t("Réglages audio");
   return (
     <Show
-      when={!props.disabled}
+      when={!props.disabled || !!props.status}
       fallback={
         <button
           type="button"
@@ -31,6 +33,7 @@ export function PlayerAudioSettings(props: {
           panel = element;
         }}
         onToggle={(event) => {
+          setOpen(event.currentTarget.open);
           props.onOpenChange?.(event.currentTarget.open);
           if (event.currentTarget.open) props.onOpen?.();
         }}
@@ -58,7 +61,8 @@ export function PlayerAudioSettings(props: {
           >
             <Icon name="close" />
           </button>
-          {props.children}
+          <Show when={open()}>{props.status?.()}</Show>
+          <Show when={!props.disabled}>{props.children}</Show>
         </div>
       </details>
     </Show>

@@ -255,6 +255,8 @@ pub(super) fn ipc(command: &str, outcome: &str, elapsed_ms: u64) -> Value {
             "playback_impulse",
             "dsp_apply_profile",
             "dsp_apply_settings",
+            "airplay_receiver",
+            "airplay_presentation",
             "airplay_sound_settings",
             "airplay_display_settings",
             "hqplayer_connect",

@@ -26,7 +26,7 @@ type Story = StoryObj<typeof meta>;
 export const Cards: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getAllByRole("link")).toHaveLength(8);
+    expect(canvas.getAllByRole("link")).toHaveLength(9);
     expect(
       canvas.getByRole("region", { name: "Visuels de la bibliothèque" }).querySelector("a"),
     ).toHaveAttribute("href", "#/doctor/artwork");
@@ -120,7 +120,7 @@ export const Listener: Story = {
   args: { admin: false },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getAllByRole("link")).toHaveLength(6);
+    expect(canvas.getAllByRole("link")).toHaveLength(7);
     expect(canvas.queryByRole("region", { name: "Intégrité des fichiers" })).toBeNull();
     expect(canvas.queryByRole("region", { name: "Doublons de la bibliothèque" })).toBeNull();
     canvasElement.dataset.doctorChecked = "passed";
@@ -130,7 +130,7 @@ export const Pending: Story = {
   args: { health: undefined, credits: undefined },
   play: async ({ canvasElement }) => {
     expect(canvasElement.querySelectorAll("dd")).toHaveLength(0);
-    expect(within(canvasElement).getAllByRole("link")).toHaveLength(8);
+    expect(within(canvasElement).getAllByRole("link")).toHaveLength(9);
     canvasElement.dataset.doctorChecked = "passed";
   },
 };
@@ -164,14 +164,14 @@ export const RoleChange: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getAllByRole("link")).toHaveLength(6);
+    expect(canvas.getAllByRole("link")).toHaveLength(7);
     await userEvent.click(canvas.getByRole("button", { name: "Changer le rôle de test" }));
-    expect(canvas.getAllByRole("link")).toHaveLength(8);
+    expect(canvas.getAllByRole("link")).toHaveLength(9);
     const card = canvas.getByRole("region", { name: "Intégrité des fichiers" });
     card.scrollIntoView({ block: "start", behavior: "instant" });
     await waitFor(() => expect(card.dataset.visible).toBe("true"));
     await userEvent.click(canvas.getByRole("button", { name: "Changer le rôle de test" }));
-    expect(canvas.getAllByRole("link")).toHaveLength(6);
+    expect(canvas.getAllByRole("link")).toHaveLength(7);
     canvasElement.dataset.doctorChecked = "passed";
   },
 };

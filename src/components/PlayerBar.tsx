@@ -1,3 +1,4 @@
+import { AudioChainIndicator } from "./AudioChainIndicator";
 import { ReceiverActions } from "./ReceiverDialog";
 import { OutputProfilesView } from "./OutputProfilesView";
 import "./OutputProfiles.css";
@@ -268,6 +269,7 @@ export function PlayerBar(
           current={!!props.playbackView}
         />
         <PlayerAudioSettings
+          status={() => <AudioChainIndicator />}
           onOpenChange={setAudioOpen}
           disabled={externalActive()}
           onOpen={() => {

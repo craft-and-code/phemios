@@ -1,3 +1,4 @@
+import { AudioChainIndicator } from "./AudioChainIndicator";
 import { useLibrary } from "../library/context";
 import { DvdPlayerBarView } from "./DvdPlayerBarView";
 /** Bind the DVD footer to its owned transport without changing the retained music queue. */
@@ -6,6 +7,7 @@ export function DvdPlayerBar() {
     dvd = library.dvd;
   return (
     <DvdPlayerBarView
+      audioStatus={() => <AudioChainIndicator />}
       media={dvd.selection()?.media}
       busy={dvd.busy()}
       error={dvd.error()}

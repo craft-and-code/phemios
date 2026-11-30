@@ -158,8 +158,10 @@ pub(super) fn open(
         }
     });
     Ok(Output {
+        diagnostic_revision: signals.next_output.fetch_add(1, Ordering::Relaxed),
         channels,
         sample_bits: 32,
+        sample_format: None,
         capacity_frames,
         render_ahead: capacity_frames,
         preparation_frames,

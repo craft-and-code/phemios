@@ -50,6 +50,7 @@ const doctorReports = [
   "health",
   "credits",
   "playback",
+  "dsp",
   "integrity",
   "duplicates",
   "reattachments",

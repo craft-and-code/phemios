@@ -1,3 +1,4 @@
+import { DspDiagnostic } from "./DspDiagnostic";
 import { PersonalReattachments } from "./PersonalReattachments";
 import { FileIntegrity } from "./FileIntegrity";
 import { PlaybackDiagnostic } from "./PlaybackDiagnostic";
@@ -29,6 +30,7 @@ const reportTitles: Record<DoctorReport, string> = {
   duplicates: "Doublons de la bibliothèque",
   reattachments: "Données à réassocier",
   playback: "Lecture et connexions",
+  dsp: "DSP et chaîne audio",
   artwork: "Visuels de la bibliothèque",
   application: "État de l’application",
 };
@@ -106,6 +108,9 @@ export function DoctorPage(props: { report: DoctorReport | undefined }) {
       </Show>
       <Show when={props.report === "application"}>
         <ApplicationDiagnostic />
+      </Show>
+      <Show when={props.report === "dsp"}>
+        <DspDiagnostic />
       </Show>
       <Show when={props.report === "playback"}>
         <PlaybackDiagnostic />

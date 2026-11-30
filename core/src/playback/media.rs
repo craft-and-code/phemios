@@ -81,6 +81,8 @@ pub trait MediaSource {
 #[derive(Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaStatus {
+    #[serde(skip)]
+    pub(super) chain: Option<super::chain::Observed>,
     /// Monotonic native capture lease, never a catalogue identity.
     pub revision: u64,
     /// A DSP producer and final PCM output have both been admitted.
@@ -138,6 +140,12 @@ fn admit(policy: &str, device: &str) -> Result<(), String> {
     Ok(())
 }
 impl MediaWorker {
+    pub(super) fn observed_attempt(&self) -> u64 {
+        self.attempt.load(Ordering::Acquire)
+    }
+    pub(super) fn active(&self) -> bool {
+        !self.handle.is_finished() && !self.suspend.load(Ordering::Acquire)
+    }
     #[cfg(target_os = "macos")]
     pub(super) fn refresh_presentation(&self) {
         if !self.handle.is_finished() && !self.suspend.load(Ordering::Acquire) {
@@ -151,7 +159,7 @@ impl MediaWorker {
             .join()
             .map_err(|_| "Arrêt du DSP des médias interrompu.".into())
     }
-    fn snapshot(&self) -> Result<MediaStatus, String> {
+    pub(super) fn snapshot(&self) -> Result<MediaStatus, String> {
         self.status
             .lock()
             .map(|s| s.clone())
@@ -266,6 +274,7 @@ impl Player {
                 token: Arc::new(()),
             }));
             let worker = worker::Worker {
+                revision,
                 stop: stop.clone(),
                 suspend: suspend.clone(),
                 attempt: attempt.clone(),

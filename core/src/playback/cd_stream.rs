@@ -99,7 +99,28 @@ pub(super) fn stream(
             return Err(error);
         }
         let consumed = output.consumed.load(Ordering::Relaxed);
+        let chain = if super::chain::due(state, &format!("cd/{epoch}"), output.diagnostic_revision)?
+        {
+            Some(super::chain::Observed::pcm(
+                format!("cd/{epoch}"),
+                "cd",
+                output.chain_endpoint(),
+                aede_audio::dsp::PcmFormat::new(44100, 2).map_err(|e| e.to_string())?,
+                Some(16),
+                policy.name(),
+                dsp.active_profile(),
+                f64::from_bits(signals.volume.load(Ordering::Relaxed)),
+                Some(dsp.diagnostics()),
+            ))
+        } else {
+            None
+        };
         update(state, |s| {
+            if let Some(chain) = chain {
+                super::chain::Observed::replace(&mut s.chain, chain);
+                s.chain_open = true;
+                s.original_chain = None;
+            }
             s.position = (offset + consumed).min(total) * 1000 / 44100
         })?;
         match super::next_command(commands, signals) {

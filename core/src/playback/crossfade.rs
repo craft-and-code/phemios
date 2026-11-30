@@ -174,7 +174,67 @@ impl Mixer<'_> {
                 Some(self.output.health()),
             )
         });
+        let chain = audible
+            .format
+            .as_ref()
+            .filter(|f| {
+                super::chain::due(
+                    self.state,
+                    &format!("music/{}/{}", audible.token, f.epoch),
+                    self.output.diagnostic_revision,
+                )
+                .is_ok_and(|due| due)
+            })
+            .map(|format| {
+                let mut profile = if audible.policy == Policy::Dsp {
+                    audible.settings.clone()
+                } else {
+                    aede_audio::playback::PlaybackProfile::neutral()
+                };
+                if let Some(post) = &self.post {
+                    profile.effects = post.active_profile().clone();
+                }
+                let mut observed = super::chain::Observed::pcm(
+                    format!("music/{}/{}", audible.token, format.epoch),
+                    "catalogue",
+                    self.output.chain_endpoint(),
+                    aede_audio::dsp::PcmFormat::with_layout(format.rate, format.layout)
+                        .map_err(|e| e.to_string())?,
+                    super::chain::useful_bits(
+                        format.source_bits(),
+                        format
+                            .source_precision
+                            .as_ref()
+                            .is_some_and(|p| p["floating"] == true),
+                    ),
+                    audible.policy.name(),
+                    profile,
+                    f64::from_bits(self.signals.volume.load(Ordering::Relaxed)),
+                    diagnostics,
+                );
+                if audible.policy == Policy::Dsp
+                    && format.album_dsp.as_ref().is_some_and(|p| p.active())
+                {
+                    observed.value["effects"]
+                        .as_array_mut()
+                        .ok_or("Observations DSP invalides.")?
+                        .push(serde_json::json!("album_correction"));
+                }
+                if self.mixing.is_some() {
+                    observed.value["effects"]
+                        .as_array_mut()
+                        .ok_or("Observations DSP invalides.")?
+                        .push(serde_json::json!("crossfade"));
+                }
+                Ok::<_, String>(observed)
+            })
+            .transpose()?;
         update(self.state, |s| {
+            if let Some(chain) = chain {
+                super::chain::Observed::replace(&mut s.chain, chain);
+                s.chain_open = true;
+                s.original_chain = None;
+            }
             s.preparation = preparation;
             s.diagnostics = diagnostics;
             s.playback_evidence = evidence;

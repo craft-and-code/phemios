@@ -388,3 +388,68 @@ fn the_stereo_bus_adapter_refuses_short_scratch_before_calling_the_source() {
             .is_err()
     );
 }
+
+#[test]
+fn media_reopen_cannot_publish_the_previous_attempts_chain_while_waiting_for_ack() {
+    let player = super::super::Player::default();
+    let (worker, _) = fake_worker(11, "diagnostic");
+    worker.suspend.store(false, Ordering::Release);
+    worker.attempt.store(3, Ordering::Release);
+    let mut previous = super::super::chain::tests::observed();
+    previous.value["id"] = serde_json::json!("media/11/2/4/1");
+    previous.value["route"] = serde_json::json!("media");
+    *worker.status.lock().unwrap() = MediaStatus {
+        revision: 11,
+        ready: true,
+        input_rate: 48000,
+        output_rate: 48000,
+        chain: Some(previous),
+        ..Default::default()
+    };
+    *player.media.lock().unwrap() = Some(worker);
+    let result = player.audio_chain().unwrap();
+    player.stop_media(11, "diagnostic").unwrap();
+    assert!(result.is_none());
+}
+
+#[test]
+fn current_media_attempt_reports_its_own_live_state_despite_a_paused_catalogue() {
+    let player = super::super::Player::default();
+    let (worker, _) = fake_worker(11, "diagnostic");
+    worker.suspend.store(false, Ordering::Release);
+    worker.attempt.store(3, Ordering::Release);
+    let observed = super::super::chain::Observed::pcm(
+        "media/11/3/4".into(),
+        "media",
+        super::super::chain::Endpoint {
+            revision: 1,
+            rate: 48000,
+            channels: 2,
+            bits: 24,
+            sample_format: Some(cpal::SampleFormat::I24),
+            kind: "device",
+            health: serde_json::Value::Null,
+            consumed: 48000,
+        },
+        PcmFormat::new(48000, 2).unwrap(),
+        None,
+        "dsp",
+        PlaybackProfile::neutral(),
+        1.,
+        None,
+    );
+    *worker.status.lock().unwrap() = MediaStatus {
+        revision: 11,
+        ready: true,
+        input_rate: 48000,
+        output_rate: 48000,
+        chain: Some(observed),
+        ..Default::default()
+    };
+    *player.media.lock().unwrap() = Some(worker);
+    player.state.lock().unwrap().status = "paused";
+    let result = player.audio_chain().unwrap().unwrap();
+    player.stop_media(11, "diagnostic").unwrap();
+    assert_eq!(result["state"], "playing");
+    assert_eq!(result["live"], true);
+}

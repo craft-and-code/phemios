@@ -1,0 +1,117 @@
+.dsp-diagnostic {
+  min-inline-size: 0;
+}
+.dsp-diagnostic :is(h2, h3, p, dl) {
+  margin: 0;
+}
+.dsp-diagnostic .doctor-report-card {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+.dsp-chain-summary header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.dsp-chain-summary header > div {
+  display: grid;
+  gap: 12px;
+}
+.audio-chain-status {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.audio-chain-status strong {
+  font-weight: 600;
+}
+.audio-chain-status[data-observed="true"] > strong {
+  color: var(--accent);
+}
+.audio-chain-status small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.audio-chain-compact {
+  padding-block: 4px 12px;
+  border-block-end: 1px solid var(--border);
+  margin-block-end: 12px;
+}
+.audio-chain-compact a {
+  justify-self: start;
+  font-size: 0.85rem;
+}
+.dsp-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 16px 24px;
+}
+.dsp-metrics > div {
+  min-inline-size: 0;
+}
+.dsp-metrics dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-block-end: 4px;
+}
+.dsp-metrics dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.dsp-effects {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.dsp-effects > strong {
+  margin-inline-end: 4px;
+  font-size: 0.9rem;
+}
+.dsp-effect {
+  border: 1px solid var(--border);
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 0.85rem;
+}
+.dsp-advanced {
+  display: grid;
+  gap: 16px;
+}
+.dsp-advanced-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.dsp-advanced-actions .choice-select {
+  inline-size: 10rem;
+}
+.dsp-advanced progress {
+  inline-size: 100%;
+  accent-color: var(--accent);
+}
+.dsp-benchmark {
+  display: grid;
+  gap: 12px;
+}
+.dsp-table-scroll {
+  overflow-x: auto;
+  min-inline-size: 0;
+}
+.dsp-table-scroll table {
+  border-collapse: collapse;
+  inline-size: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.dsp-table-scroll :is(th, td) {
+  text-align: start;
+  padding: 10px;
+  border-block-end: 1px solid var(--border);
+  white-space: nowrap;
+}

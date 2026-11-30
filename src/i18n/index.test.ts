@@ -66,7 +66,7 @@ it("preserves all translation parameters and covers each literal UI message", ()
     { query: "?raw", import: "default", eager: true },
   );
   for (const [file, source] of Object.entries(sources))
-    for (const match of source.matchAll(/\bt\(\s*("(?:[^"\\]|\\.)*")/g)) {
+    for (const match of source.matchAll(/\b(?:t|metric)\(\s*("(?:[^"\\]|\\.)*")/g)) {
       const message: string = JSON.parse(match[1]!);
       expect(Object.hasOwn(dictionary, message), `${file}: ${message}`).toBe(true);
     }

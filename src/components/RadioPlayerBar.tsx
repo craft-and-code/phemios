@@ -1,3 +1,4 @@
+import { AudioChainIndicator } from "./AudioChainIndicator";
 import { createMediaLevel } from "../library/media-level";
 import { loadRadioLogo } from "../radio/logo-provider";
 import { useLibrary } from "../library/context";
@@ -12,6 +13,7 @@ export function RadioPlayerBar(props: { playbackView: boolean }) {
   );
   return (
     <RadioPlayerBarView
+      audioStatus={() => <AudioChainIndicator />}
       station={radio.station()}
       level={level()}
       playbackView={props.playbackView}

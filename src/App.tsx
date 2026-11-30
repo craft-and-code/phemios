@@ -1,3 +1,4 @@
+import { AudioChainIndicator } from "./components/AudioChainIndicator";
 import { installNavigationApplicationControls } from "./navigation/application-controls";
 import { MtvPage } from "./views/MtvPage";
 import { ReceiverActions } from "./components/ReceiverDialog";
@@ -1462,6 +1463,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
         >
           {(selection) => (
             <VideoPlayerBar
+              audioStatus={() => <AudioChainIndicator />}
               player={video}
               receivers={
                 airplay() === "presentation" ? (

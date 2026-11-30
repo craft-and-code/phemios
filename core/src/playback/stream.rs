@@ -68,6 +68,10 @@ pub(super) fn stream(
         super::music_clock::Prepared::Control(command) => return Ok(Some(command)),
     };
     let mut output = Output::open_preferred(device, signals.clone(), preferred)?;
+    update(state, |s| {
+        s.chain = None;
+        s.original_chain = None;
+    })?;
     let mut socket = socket::connect(client)?;
     socket
         .send(Message::Text(

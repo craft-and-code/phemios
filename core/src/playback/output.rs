@@ -15,6 +15,7 @@ pub(super) struct Signals {
     #[cfg(target_os = "macos")]
     pub airplay: crate::airplay_pcm::Route,
     pub sleep: super::sleep::SleepSignals,
+    next_output: AtomicU64,
     pub volume: AtomicU64,
     pub ramp_ms: AtomicU32,
     pub processed: AtomicBool,
@@ -42,6 +43,7 @@ impl Default for Signals {
             #[cfg(target_os = "macos")]
             airplay: Default::default(),
             sleep: Default::default(),
+            next_output: AtomicU64::new(1),
             processed: AtomicBool::new(false),
             short_prefill: AtomicBool::new(false),
             decoded_reserve: AtomicUsize::new(0),
@@ -70,8 +72,10 @@ impl Signals {
     }
 }
 pub(super) struct Output {
+    pub diagnostic_revision: u64,
     pub channels: usize,
     pub sample_bits: u16,
+    sample_format: Option<SampleFormat>,
     capacity_frames: usize,
     render_ahead: usize,
     preparation_frames: usize,
@@ -345,6 +349,40 @@ impl Backend {
     }
 }
 impl Output {
+    pub fn chain_endpoint(&self) -> super::chain::Endpoint {
+        let health = self.health();
+        #[cfg(target_os = "macos")]
+        let bits = self
+            .airplay_bits
+            .as_ref()
+            .map_or(self.sample_bits, |b| b.load(Ordering::Acquire));
+        #[cfg(not(target_os = "macos"))]
+        let bits = self.sample_bits;
+        #[cfg(target_os = "macos")]
+        let channels = self
+            .airplay_mask
+            .as_ref()
+            .map(|m| m.load(Ordering::Acquire))
+            .filter(|m| *m != 0)
+            .map_or(self.channels, |m| m.count_ones() as usize);
+        #[cfg(not(target_os = "macos"))]
+        let channels = self.channels;
+        super::chain::Endpoint {
+            revision: self.diagnostic_revision,
+            rate: self.rate,
+            channels,
+            bits,
+            sample_format: self.sample_format,
+            kind: match &self._stream {
+                Backend::Device(_) => "device",
+                #[cfg(target_os = "macos")]
+                Backend::AirPlay(_) => "tv",
+            },
+            consumed: self.consumed.load(Ordering::Acquire),
+            health: aede_audio::integrity::evidence_json(None, None, Some(health))["output"]
+                .clone(),
+        }
+    }
     /// Admit actual source speaker positions before publishing a provisional stereo output.
     #[cfg(test)]
     pub fn admit_presentation(&self, layout: aede_audio::dsp::ChannelLayout) -> Result<(), String> {
@@ -677,7 +715,9 @@ impl Output {
             .play()
             .map_err(|_| "Impossible de démarrer la sortie audio.")?;
         Ok(Self {
+            diagnostic_revision: control_signals.next_output.fetch_add(1, Ordering::Relaxed),
             sample_bits: aede_audio::device_events::pcm_precision_bits(format),
+            sample_format: Some(format),
             channels: usize::from(config.channels),
             capacity_frames,
             render_ahead: capacity_frames,

@@ -98,7 +98,10 @@ pub(super) fn run(
                 }
             } else {
                 return Err("Source audio invalide.".into());
-            }?;
+            };
+            // Returning from a source drops its actual output, even when Pause retains metadata.
+            update(state, |s| s.chain_open = false)?;
+            let result = result?;
             // A hot mode selection is retained while the current visit drains.
             policy = state.lock().map_err(|_| "État audio indisponible.")?.policy;
             queue.jump(state.lock().map_err(|_| "État audio indisponible.")?.index);

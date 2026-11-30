@@ -381,6 +381,11 @@ fn run_with(
                                 header = Some(next);
                                 update(state, |s| {
                                     s.status = "connecting";
+                                    s.chain = None;
+                                    s.chain_open = true;
+                                    s.original_chain = Some(
+                                        json!({"version":1,"id":format!("dop/{}/{}/{epoch}",s.queue_id,s.index),"route":"dop","destination":"device","policy":"dop","precision":null,"effects":[],"input":null,"output":{"rate":next.wire.carrier_rate(),"channels":next.wire.channels(),"bits":24},"health":null,"consumedFrames":null,"diagnostics":null}),
+                                    );
                                     s.rate = next.wire.carrier_rate();
                                     s.duration = Some(next.duration_ms());
                                     s.confirmed = false;

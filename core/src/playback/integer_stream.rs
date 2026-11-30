@@ -331,6 +331,11 @@ pub(super) fn stream(
                                 update(state, |s| s.retirement_confirmed = false)?;
                                 output = Some(native);
                                 update(state, |s| {
+                                    s.chain = None;
+                                    s.chain_open = true;
+                                    s.original_chain = Some(
+                                        json!({"version":1,"id":format!("integer/{}/{}/{epoch}",s.queue_id,s.index),"route":"integer","destination":"device","policy":"bit-perfect","precision":null,"effects":[],"input":{"rate":fmt.sample_rate(),"channels":fmt.channels(),"bits":fmt.bits_per_sample()},"output":{"rate":fmt.sample_rate(),"channels":fmt.channels(),"bits":fmt.bits_per_sample()},"health":null,"consumedFrames":null,"diagnostics":null}),
+                                    );
                                     s.rate = fmt.sample_rate();
                                     s.duration = value["duration_ms"].as_u64();
                                     s.confirmed = false;

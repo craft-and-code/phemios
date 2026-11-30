@@ -12,6 +12,7 @@ const symbols: Record<Exclude<DoctorTopic, "artwork" | "application" | "integrit
   duplicates: "copy",
   reattachments: "graph",
   playback: "volume",
+  dsp: "settings",
 };
 
 /** Decorative diagrams illustrate a report, never a live measurement or a repair. */
@@ -110,7 +111,7 @@ export function DoctorCardArt(props: { topic: DoctorTopic }) {
               {([x, y]) => <circle class="doctor-art-pulse" cx={x} cy={y} r="8" />}
             </For>
           </Match>
-          <Match when={props.topic === "playback"}>
+          <Match when={props.topic === "playback" || props.topic === "dsp"}>
             <For each={[0, 1, 2, 3, 4, 5, 6]}>
               {(i) => (
                 <path

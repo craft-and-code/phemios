@@ -1398,3 +1398,19 @@ export const dvdRequest = (
   owner: import("../library/server").AccountSession,
   action: import("../dvd/model").DvdAction,
 ) => nativeCall<unknown>("dvd", { source, session: owner.nativeSession, action });
+
+/** Explicit bounded profiling of the exact observed paused PCM session. */
+export const audioChainBenchmark = (
+  source: SourceId,
+  owner: import("../library/server").AccountSession,
+  id: string,
+  request: string,
+  cancel = false,
+) =>
+  nativeCall<unknown>("audio_chain_benchmark", {
+    source,
+    session: owner.nativeSession,
+    id,
+    request,
+    cancel,
+  });

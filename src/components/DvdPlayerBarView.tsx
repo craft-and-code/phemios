@@ -1,3 +1,5 @@
+import { PlayerAudioSettings } from "./PlayerAudioSettings";
+import type { JSX } from "solid-js";
 import type { DvdMedia } from "../dvd/model";
 import "./DvdContent.css";
 import { PlayerTransport } from "./PlayerTransport";
@@ -7,6 +9,7 @@ import { Feedback } from "./Feedback";
 import { t } from "../i18n";
 /** DVD footer presentation, independent from accounts and native IPC. */
 export function DvdPlayerBarView(props: {
+  audioStatus?: (() => JSX.Element) | undefined;
   media: DvdMedia | undefined;
   busy: boolean;
   error: string;
@@ -75,6 +78,7 @@ export function DvdPlayerBarView(props: {
         }
       />
       <div class="player-options">
+        <PlayerAudioSettings disabled status={props.audioStatus} />
         <button
           type="button"
           class="speaker-button"

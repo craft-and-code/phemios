@@ -99,17 +99,25 @@ export const Playback: Story = {
       modal = page.getByRole("dialog", { name: "Chromecast" }),
       dialog = within(modal);
     expect(dialog.queryByText(t("Ajouter un lecteur SlimProto"))).toBeNull();
+    expect(dialog.queryByRole("combobox", { name: t("Traitement audio") })).toBeNull();
+    await userEvent.click(dialog.getByRole("button", { name: t("Rechercher des Chromecast") }));
+    await userEvent.click(dialog.getByRole("combobox", { name: t("Lecteur réseau") }));
+    expect(dialog.queryByRole("option", { name: /OpenHome/ })).toBeNull();
+    await userEvent.click(dialog.getByRole("option", { name: "Salon · Chromecast" }));
     const processing = dialog.getByRole("combobox", { name: t("Traitement audio") });
-    expect(processing).toHaveTextContent(t("Original · sans traitement"));
+    expect(processing).toHaveTextContent(t("Fichier original"));
     await userEvent.click(processing);
     await userEvent.click(dialog.getByRole("option", { name: t("DSP 64 bits") }));
     expect(processing).toHaveTextContent(t("DSP 64 bits"));
     expect(page.getByRole("status")).not.toHaveTextContent("playback");
 
-    await userEvent.click(dialog.getByRole("button", { name: t("Rechercher des Chromecast") }));
-    await userEvent.click(dialog.getByRole("combobox", { name: t("Lecteur réseau") }));
-    expect(dialog.queryByRole("option", { name: /OpenHome/ })).toBeNull();
-    await userEvent.click(dialog.getByRole("option", { name: "Salon · Chromecast" }));
+    const group = dialog.getByRole("group", { name: t("Diffusion audio vers ce lecteur réseau") });
+    expect(group).toContainElement(processing);
+    expect(
+      dialog
+        .getByRole("button", { name: t("Écouter sur le lecteur réseau") })
+        .getBoundingClientRect().top,
+    ).toBeGreaterThan(group.getBoundingClientRect().bottom);
     const start = dialog.getByRole("button", { name: t("Écouter sur le lecteur réseau") });
     expect(start).toBeDisabled();
     await userEvent.click(dialog.getByRole("button", { name: t("Inspecter le certificat Cast") }));
@@ -132,6 +140,7 @@ export const Playback: Story = {
     expect(page.queryByRole("dialog")).toBeNull();
     expect(page.getByRole("status")).toHaveTextContent("playback");
     await userEvent.click(page.getByRole("button", { name: "Chromecast" }));
+    canvasElement.dataset.networkProcessingChecked = "passed";
   },
 };
 export const NoReceiver: Story = {

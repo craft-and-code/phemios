@@ -82,6 +82,12 @@ export function DoctorOverviewView(props: {
         "Vérifiez la connexion à Aède, le parcours audio, les tampons et les derniers refus techniques.",
     },
     {
+      topic: "dsp",
+      title: "DSP et chaîne audio",
+      description:
+        "Observez le flux ouvert, les traitements 64 bits, les tampons et les mesures avancées du DSP.",
+    },
+    {
       topic: "application",
       title: "État de l’application",
       description:

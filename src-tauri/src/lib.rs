@@ -412,6 +412,7 @@ pub fn run() -> Result<(), tauri::Error> {
             playback::playback_devices,
             playback::playback_device_volume,
             playback::playback_state,
+            playback::audio_chain_benchmark,
             local_control::local_control_listen,
             local_control::local_control_unlisten,
             local_control::local_control_reply,

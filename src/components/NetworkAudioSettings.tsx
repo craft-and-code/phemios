@@ -141,23 +141,6 @@ export function NetworkAudioSettings(props: {
           })),
         ]}
       />
-      <ChoiceSelect
-        label={t("Traitement audio")}
-        value={audio.processing()}
-        disabled={audio.busy() || audio.active() || !audio.enabled()}
-        onChange={audio.setProcessing}
-        options={[
-          { value: "original", label: t("Original · sans traitement") },
-          { value: "dsp", label: t("DSP 64 bits") },
-        ]}
-      />
-      <small>
-        {audio.processing() === "original"
-          ? t(
-              "Fichier d’origine transmis directement, sans préparation WAV. Le lecteur peut appliquer ses propres traitements.",
-            )
-          : t("Profil DSP appliqué avant l’envoi. La préparation peut retarder le démarrage.")}
-      </small>
       <Show when={!props.castOnly}>
         <details class="network-audio-manual">
           <summary>{t("Ajouter un lecteur SlimProto")}</summary>
@@ -228,6 +211,28 @@ export function NetworkAudioSettings(props: {
             )
           : t("Profils expérimentaux · compatibilité matérielle à vérifier.")}
       </small>
+      <Show when={selected() || (audio.active() && relevantRun())}>
+        <fieldset class="network-audio-processing">
+          <legend>{t("Diffusion audio vers ce lecteur réseau")}</legend>
+          <ChoiceSelect
+            label={t("Traitement audio")}
+            value={audio.processing()}
+            disabled={audio.busy() || audio.active() || !audio.enabled()}
+            onChange={audio.setProcessing}
+            options={[
+              { value: "original", label: t("Fichier original") },
+              { value: "dsp", label: t("DSP 64 bits") },
+            ]}
+          />
+          <small>
+            {audio.processing() === "original"
+              ? t(
+                  "Fichier d’origine transmis directement, sans préparation WAV. Le lecteur peut appliquer ses propres traitements.",
+                )
+              : t("Profil DSP appliqué avant l’envoi. La préparation peut retarder le démarrage.")}
+          </small>
+        </fieldset>
+      </Show>
       <div class="settings-actions">
         <ActionButton
           icon="play"

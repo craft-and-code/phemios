@@ -33,6 +33,7 @@ export function VideoPlayerBar(props: {
   artist: string | undefined;
   playbackView: boolean;
   receivers?: JSX.Element;
+  audioStatus?: () => JSX.Element;
   artwork: JSX.Element;
   queue?: Pick<ReturnType<typeof createMixedQueue>, "action" | "canStep">;
 }) {
@@ -139,7 +140,9 @@ export function VideoPlayerBar(props: {
       />
       <div class="player-options">
         <PlaybackViewLink available current={props.playbackView} playing={playing()} />
-        <PlayerAudioSettings disabled={!props.receivers}>{props.receivers}</PlayerAudioSettings>
+        <PlayerAudioSettings disabled={!props.receivers} status={props.audioStatus}>
+          {props.receivers}
+        </PlayerAudioSettings>
         <button
           type="button"
           class="speaker-button"

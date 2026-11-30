@@ -120,3 +120,8 @@ pub mod local_control;
 pub mod secret_storage;
 #[cfg(test)]
 mod secret_storage_test_support;
+
+#[cfg(test)]
+#[global_allocator]
+static AUDIO_AUDIT_ALLOCATOR: aede_audio::realtime_audit::Allocator =
+    aede_audio::realtime_audit::Allocator;

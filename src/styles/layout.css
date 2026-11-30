@@ -841,6 +841,13 @@ legend {
   font-size: 0.75rem;
   user-select: text;
 }
+.network-audio-processing {
+  display: grid;
+  gap: var(--control-gap);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-3, 12px);
+}
 .network-audio-manual {
   margin-block: 0.5rem;
 }
@@ -937,4 +944,19 @@ legend {
 }
 .account-switch-actions > .account-manage-link {
   margin-inline-end: auto;
+}
+
+/* All footer disclosures stay inside the window, including read-only DSP evidence. */
+@media (max-width: 780px) {
+  .player-bar {
+    position: relative;
+  }
+  .player-bar .audio-settings {
+    position: static;
+  }
+  .player-bar .audio-settings-panel {
+    right: 12px;
+    bottom: calc(100% + 12px);
+    width: calc(100% - 24px);
+  }
 }

@@ -1,3 +1,5 @@
+import { createAudioChainObserver } from "./audio-chain-observer";
+import { playbackState } from "../platform/desktop";
 import { createTagEditor } from "../tag-editor/controller";
 import { createDvdPlayback } from "../dvd/playback";
 import { createMediaDsp, dspMedia } from "./media-dsp";
@@ -108,6 +110,7 @@ import {
 import { parseSnapshot, type AccountSession, type Snapshot, type Annotation } from "./server";
 import type { Artist, Album } from "./types";
 interface Library {
+  audioChain: ReturnType<typeof createAudioChainObserver>;
   dvd: ReturnType<typeof createDvdPlayback>;
   mtv: ReturnType<typeof createMtvSession>;
   mediaDsp: ReturnType<typeof createMediaDsp>;
@@ -478,6 +481,9 @@ export function LibraryProvider(props: ParentProps) {
   let mixed: ReturnType<typeof createMixedQueue> | undefined;
   const [streamingSuspended, setStreamingSuspended] = createSignal(false);
   let streamingIntent = 0;
+  const [diagnosticRoute, setDiagnosticRoute] = createSignal<"local" | "media" | "network">(
+    "local",
+  );
   /** Every audible entry point retires competing decoders before opening its output. */
   async function preparePlaybackSource(
     target: "native" | "dvd" | "radio" | "podcast" | "video" | "mtv" | "streaming" | "network",
@@ -525,7 +531,12 @@ export function LibraryProvider(props: ParentProps) {
     if (target !== "native") await nativePlayer.pauseForHandoff(current);
     if (!current()) return;
     await mediaDsp.park();
-    if (current() && target !== "streaming") setStreamingSuspended(true);
+    if (current()) {
+      setDiagnosticRoute(
+        target === "native" ? "local" : target === "network" ? "network" : "media",
+      );
+      if (target !== "streaming") setStreamingSuspended(true);
+    }
   }
   const nativePlayer = createPlayback(
     () =>
@@ -1799,7 +1810,13 @@ export function LibraryProvider(props: ParentProps) {
       ),
   });
   const applicationControls = createApplicationControls();
+  const audioChain = createAudioChainObserver({
+    owner: session,
+    route: diagnosticRoute,
+    read: playbackState,
+  });
   const value: Library = {
+    audioChain,
     dvd,
     applicationControls,
     tagEditor,

@@ -1,3 +1,4 @@
+import type { JSX } from "solid-js";
 import { PlayingBarsView } from "./PlayingBarsView";
 import { createMediaLevel } from "../library/media-level";
 import { MediaSeekTimeline } from "./MediaSeekTimeline";
@@ -12,6 +13,7 @@ import { PodcastArtwork } from "./PodcastGallery";
 /** Finite podcast transport shares the footer axis, volume and attached Stop shape. */
 export function PodcastPlayerBarView(props: {
   player: ReturnType<typeof createPodcastPlayback>;
+  audioStatus?: () => JSX.Element;
   playbackView: boolean;
 }) {
   const player = props.player;
@@ -98,7 +100,7 @@ export function PodcastPlayerBarView(props: {
           current={props.playbackView}
           playing={player.status() === "playing"}
         />
-        <PlayerAudioSettings disabled />
+        <PlayerAudioSettings disabled status={props.audioStatus} />
         <button
           class="speaker-button"
           aria-label={player.volume() === 0 ? t("Rétablir le son") : t("Couper le son")}

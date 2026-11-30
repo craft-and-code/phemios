@@ -5,6 +5,8 @@ mod cd_authority;
 mod cd_reader;
 mod cd_stream;
 mod cd_waveform;
+mod chain;
+mod chain_benchmark;
 mod crossfade;
 mod crossfade_feedback;
 mod crossfade_integrity;
@@ -96,6 +98,9 @@ struct Worker {
 }
 #[derive(Default)]
 struct State {
+    chain_open: bool,
+    chain: Option<chain::Observed>,
+    original_chain: Option<Value>,
     dsd: Option<dop_stream::Position>,
     local_cd: bool,
     cd_disc: Option<String>,
@@ -169,6 +174,7 @@ fn next_command(
 }
 /// One bounded actor owns the socket and device; no credential enters the UI or audio callback.
 pub struct Player {
+    chain_job: Mutex<Option<(String, Arc<std::sync::atomic::AtomicBool>)>>,
     media: Mutex<Option<media::MediaWorker>>,
     media_revision: AtomicU64,
     worker: Mutex<Option<Worker>>,
@@ -181,6 +187,7 @@ impl Default for Player {
     fn default() -> Self {
         Self {
             worker: Mutex::new(None),
+            chain_job: Mutex::new(None),
             media: Mutex::new(None),
             media_revision: AtomicU64::new(1),
             next_seek: AtomicU64::new(1),

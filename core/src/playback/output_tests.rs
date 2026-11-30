@@ -1183,3 +1183,45 @@ fn neutral_dsp_does_not_dither_exact_signed_32_bit_words() {
     assert_eq!(actual, expected);
     assert_eq!(stats.quantized_samples, 0);
 }
+
+#[test]
+fn actual_phemios_pcm_callback_has_no_heap_operations_in_stereo_and_surround() {
+    fn check<T: DeviceSample>() {
+        for channels in [2, 6, 8] {
+            let (mut producer, mut consumer) = RingBuffer::new(1024);
+            for _ in 0..512 {
+                producer.push([0.125; 8]).unwrap();
+            }
+            let signals = completed_signals();
+            signals.paused.store(false, Ordering::Release);
+            let consumed = AtomicU64::new(0);
+            let mut spectrum = super::super::spectrum::Spectrum::new(96000);
+            let mut transport = super::super::transport::Transport::new(96000, Arc::default());
+            let mut samples = vec![T::EQUILIBRIUM; 256 * channels];
+            for paused in [false, true, false] {
+                signals.paused.store(paused, Ordering::Release);
+                let audit = aede_audio::realtime_audit::Scope::enter().unwrap();
+                render(
+                    &mut samples,
+                    channels,
+                    &mut consumer,
+                    &signals,
+                    &consumed,
+                    &mut spectrum,
+                    &mut transport,
+                );
+                let stats = audit.finish();
+                assert_eq!(
+                    (stats.allocations, stats.deallocations),
+                    (0, 0),
+                    "{channels} channels: {stats:?}"
+                );
+            }
+        }
+    }
+    check::<f64>();
+    check::<f32>();
+    check::<i16>();
+    check::<cpal::I24>();
+    check::<i32>();
+}

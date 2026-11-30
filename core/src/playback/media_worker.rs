@@ -1,6 +1,7 @@
 //! Capture/optical decoding and float64 DSP stay off the real-time output callback.
 use super::*;
 pub(super) struct Worker {
+    pub revision: u64,
     pub stop: Arc<AtomicBool>,
     pub suspend: Arc<AtomicBool>,
     pub attempt: Arc<AtomicU64>,
@@ -14,6 +15,18 @@ enum Processor {
     Native(Box<NativeMediaProcessor>),
 }
 impl Processor {
+    fn active_profile(&self) -> PlaybackProfile {
+        match self {
+            Self::Native(p) => p.active_profile(),
+            Self::Stereo(p) => p.active_profile(),
+        }
+    }
+    fn diagnostics(&self) -> aede_audio::dsp::effects::DspDiagnostics {
+        match self {
+            Self::Native(p) => p.diagnostics(),
+            Self::Stereo(p) => p.diagnostics(),
+        }
+    }
     fn push(
         &mut self,
         bus: &[[f64; 8]],
@@ -47,6 +60,8 @@ struct Active {
     processor: Processor,
     input: MediaFormat,
     profile_token: Arc<()>,
+    input_bits: Option<u16>,
+    policy: String,
     frames: Vec<[f64; 8]>,
     cursor: usize,
     sent: u64,
@@ -152,6 +167,7 @@ impl Worker {
                     self.publish(|s| {
                         s.ready = false;
                         s.suspended = true;
+                        s.chain = None;
                     });
                 }
                 if self.suspend.load(Ordering::Acquire) || (failed && requested == attempt) {
@@ -212,13 +228,16 @@ impl Worker {
                             return Err("Disposition multicanale de sortie inconnue.".into());
                         };
                         Processor::Native(Box::new(NativeMediaProcessor::new(
-                            format.pcm, layout, profile, volume,
+                            format.pcm,
+                            layout,
+                            profile.clone(),
+                            volume,
                         )?))
                     } else {
                         Processor::Stereo(Box::new(MediaProcessor::new(
                             format.pcm.sample_rate(),
                             output.rate,
-                            profile,
+                            profile.clone(),
                             volume,
                         )?))
                     };
@@ -265,6 +284,9 @@ impl Worker {
                         processor,
                         input: format,
                         profile_token: selected.token,
+                        input_bits: (source.minimum_output_bits() > 0)
+                            .then_some(source.minimum_output_bits()),
+                        policy: selected.policy,
                         frames,
                         cursor: 0,
                         sent: 0,
@@ -277,6 +299,28 @@ impl Worker {
                 if renderer.output.failed.load(Ordering::Acquire) {
                     return Err("La sortie audio des médias a été interrompue.".into());
                 }
+                if !renderer.acknowledged
+                    && self
+                        .status
+                        .lock()
+                        .map_err(|_| "État des médias indisponible.")?
+                        .chain
+                        .as_ref()
+                        .is_none_or(|c| c.at.elapsed() >= Duration::from_millis(250))
+                {
+                    let chain = super::super::chain::Observed::pcm(
+                        format!("media/{}/{attempt}/{}", self.revision, renderer.input.epoch),
+                        "media",
+                        renderer.output.chain_endpoint(),
+                        renderer.input.pcm,
+                        renderer.input_bits,
+                        &renderer.policy,
+                        renderer.processor.active_profile(),
+                        f64::from_bits(self.level.load(Ordering::Relaxed)),
+                        Some(renderer.processor.diagnostics()),
+                    );
+                    self.publish(|s| super::super::chain::Observed::replace(&mut s.chain, chain));
+                }
                 if renderer.cursor == renderer.frames.len() {
                     if renderer.ending {
                         if !renderer.acknowledged
@@ -287,6 +331,7 @@ impl Worker {
                                 .ok_or("Source audio indisponible.")?
                                 .drained(renderer.input)?;
                             renderer.acknowledged = true;
+                            self.publish(|s| s.chain = None);
                         }
                         return Ok(());
                     }
@@ -337,7 +382,7 @@ impl Worker {
                                 .update(if next.policy == "without-effects" {
                                     PlaybackProfile::default()
                                 } else {
-                                    next.profile
+                                    next.profile.clone()
                                 })?;
                             renderer.output.processed_pcm();
                             renderer.profile_token = next.token;
@@ -387,6 +432,7 @@ impl Worker {
                     s.ready = false;
                     s.suspended = true;
                     s.error = error;
+                    s.chain = None;
                 });
                 failed = true;
             }

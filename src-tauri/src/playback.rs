@@ -89,11 +89,17 @@ pub(crate) async fn playback_state(
     let (snapshot, origin) = blocking(move || {
         let _guard = routing.lock().map_err(|_| "État audio indisponible.")?;
         let origin = *source.lock().map_err(|_| "État audio indisponible.")?;
-        let snapshot = if controller.active() {
+        let external = controller.active();
+        let mut snapshot = if external {
             controller.snapshot()
         } else {
             player.snapshot()
         }?;
+        snapshot["audio_chain"] = if external {
+            Value::Null
+        } else {
+            player.audio_chain()?.unwrap_or(Value::Null)
+        };
         Ok((snapshot, origin))
     })
     .await?;
@@ -455,4 +461,41 @@ pub(crate) async fn playback_profile(
 pub(crate) async fn playback_presets(version: u32, request: String) -> Result<String, String> {
     bridge(version)?;
     blocking(move || phemios_core::playback::PresetStore::shared()?.execute(&request)).await
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn audio_chain_benchmark(
+    version: u32,
+    source: String,
+    session: String,
+    id: String,
+    request: String,
+    cancel: bool,
+    window: tauri::WebviewWindow,
+    state: State<'_, Aede>,
+    player: State<'_, Arc<Player>>,
+) -> Result<Value, String> {
+    bridge(version)?;
+    if window.label() != "main" {
+        return Err("La mesure DSP appartient à la fenêtre principale.".into());
+    }
+    if id.len() > 160 || request.len() != 32 || !request.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("Identifiant de mesure invalide.".into());
+    }
+    let player = player.inner().clone();
+    if cancel {
+        player.cancel_chain_benchmark(&request)?;
+        return Ok(Value::Null);
+    }
+    let source = crate::aede::source(Some(&source))?;
+    let client = client(state.owner(source))?;
+    let held = state.owner(source).session.clone();
+    let generation = state.owner(source).generation.clone();
+    blocking(move || {
+        player.benchmark_chain(&id, &request, || {
+            crate::sessions::with_current(&held, &generation, &session, &client, || Ok(()))
+        })
+    })
+    .await
 }

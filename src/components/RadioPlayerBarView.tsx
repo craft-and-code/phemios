@@ -1,3 +1,4 @@
+import type { JSX } from "solid-js";
 import { PlayingBarsView } from "./PlayingBarsView";
 import { Show } from "solid-js";
 import { StationLogo } from "./StationLogo";
@@ -16,6 +17,7 @@ export function RadioPlayerBarView(props: {
   level?: number;
   error: string;
   volume: number;
+  audioStatus?: () => JSX.Element;
   playbackView?: boolean;
   onNext?: (() => void) | undefined;
   onPrevious?: (() => void) | undefined;
@@ -111,7 +113,7 @@ export function RadioPlayerBarView(props: {
           current={!!props.playbackView}
           playing={props.status === "playing"}
         />
-        <PlayerAudioSettings disabled />
+        <PlayerAudioSettings disabled status={props.audioStatus} />
         <button
           class="speaker-button"
           aria-label={
