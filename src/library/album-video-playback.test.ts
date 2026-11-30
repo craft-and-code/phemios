@@ -508,3 +508,102 @@ it("waits for the competing player before video resume and cancels it on Pause",
     f.dispose();
   }
 });
+
+it.each(["preparation", "opening", "first-frame", "compatible-retry"] as const)(
+  "Pause prevents late automatic video playback during %s and retains explicit Resume",
+  async (phase) => {
+    let finish!: (value: number) => void;
+    const prepare = vi.fn(() =>
+      phase === "preparation"
+        ? new Promise<number>((done) => {
+            finish = done;
+          })
+        : Promise.resolve(0.5),
+    );
+    const f = fixture(prepare);
+    let open!: (value: { url: string; release: () => void }) => void;
+    if (phase === "opening")
+      f.open.mockImplementationOnce(
+        () =>
+          new Promise((done) => {
+            open = done;
+          }),
+      );
+    const node = {
+      paused: true,
+      currentTime: 0,
+      volume: 1,
+      readyState: 4,
+      HAVE_CURRENT_DATA: 2,
+      play: vi.fn(async () => {
+        node.paused = false;
+      }),
+      pause: vi.fn(() => {
+        node.paused = true;
+      }),
+    };
+    try {
+      f.start(false);
+      if (phase === "opening") await vi.waitFor(() => expect(open).toBeTypeOf("function"));
+      if (phase === "first-frame" || phase === "compatible-retry")
+        await vi.waitFor(() => expect(f.controller.source()).toBeDefined());
+      f.controller.pause();
+      if (phase === "compatible-retry") f.controller.fail(f.controller.current()!, 3);
+      if (phase === "preparation") finish(0.5);
+      if (phase === "opening") open({ url: "video:ready", release: f.release });
+      await vi.waitFor(() => expect(f.controller.source()).toBeDefined());
+      const selected = f.controller.current()!;
+      expect(f.controller.status()).toBe("paused");
+      f.controller.attach(selected, node as unknown as HTMLVideoElement);
+      await Promise.resolve();
+      await Promise.resolve();
+      f.controller.loadedFrame(selected, node as unknown as HTMLVideoElement);
+      await Promise.resolve();
+      expect(node.play).not.toHaveBeenCalled();
+      f.controller.resume();
+      await vi.waitFor(() => expect(node.play).toHaveBeenCalledOnce());
+      expect(f.controller.current()).toBe(selected);
+    } finally {
+      f.dispose();
+    }
+  },
+);
+
+it("late video Playing/Ended callbacks cannot undo a source handoff or advance its queue", async () => {
+  const f = fixture();
+  const node = {
+    paused: true,
+    currentTime: 2,
+    volume: 1,
+    readyState: 4,
+    HAVE_CURRENT_DATA: 2,
+    play: vi.fn(async () => {
+      node.paused = false;
+    }),
+    pause: vi.fn(() => {
+      node.paused = true;
+    }),
+  };
+  try {
+    f.start(true);
+    await vi.waitFor(() => expect(f.controller.source()).toBeDefined());
+    const selected = f.controller.current()!;
+    f.controller.attach(selected, node as unknown as HTMLVideoElement);
+    await vi.waitFor(() => expect(node.play).toHaveBeenCalledOnce());
+    f.controller.pause();
+    node.paused = false;
+    f.controller.syncTransport(selected, node as unknown as HTMLVideoElement);
+    expect(node.paused).toBe(true);
+    expect(f.controller.transportPlaying()).toBe(false);
+    node.paused = false;
+    f.controller.observe(selected, "playing");
+    expect(node.paused).toBe(true);
+    f.controller.observe(selected, "ended");
+    expect(f.controller.current()).toBe(selected);
+    expect(f.controller.status()).toBe("paused");
+    f.controller.resume();
+    await vi.waitFor(() => expect(node.play).toHaveBeenCalledTimes(2));
+  } finally {
+    f.dispose();
+  }
+});

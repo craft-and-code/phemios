@@ -505,7 +505,11 @@ export function LibraryProvider(props: ParentProps) {
         if (networkAudio.error() && !networkAudio.run()) throw Error(networkAudio.error());
       }
       if (networkAudio.busy() && !networkAudio.active()) networkAudio.cancelRead();
-      if (networkAudio.active() || networkAudio.run()?.status === "stop_unconfirmed") {
+      // A failed control session does not prove that its receiver stopped playing.
+      if (
+        networkAudio.active() ||
+        ["stop_unconfirmed", "failed"].includes(networkAudio.run()?.status ?? "")
+      ) {
         await networkAudio.stop();
         if (!current()) return;
         const remaining = networkAudio.run();

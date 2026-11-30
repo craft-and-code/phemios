@@ -146,6 +146,28 @@ it.each(["stop_unconfirmed", "failed"])(
     expect(f.park).not.toHaveBeenCalled();
   },
 );
+it.each(["stop_unconfirmed", "failed"])(
+  "refuses output when an inactive network run has no confirmed Stop (%s)",
+  async (status) => {
+    const f = await fixture();
+    f.audible.delete("network");
+    vi.spyOn(f.library.networkAudio, "run").mockReturnValue({ id: 7, status });
+    await expect(f.gates.native(() => true)).rejects.toThrow(/diffusion réseau/);
+    expect(f.network).toHaveBeenCalledOnce();
+    expect(f.park).not.toHaveBeenCalled();
+  },
+);
+it.each(["stopped", "completed"])(
+  "admits local output after a confirmed inactive network run (%s)",
+  async (status) => {
+    const f = await fixture();
+    f.audible.delete("network");
+    vi.spyOn(f.library.networkAudio, "run").mockReturnValue({ id: 7, status });
+    await f.gates.native(() => true);
+    expect(f.network).not.toHaveBeenCalled();
+    expect(f.park).toHaveBeenCalledOnce();
+  },
+);
 it("cancels an unaccepted network Play before admitting another source", async () => {
   const f = await fixture();
   f.audible.delete("network");
@@ -182,3 +204,79 @@ it("waits for a submitted network Play before Stop and local output parking", as
   expect(f.network).toHaveBeenCalledOnce();
   expect(f.park).toHaveBeenCalledOnce();
 });
+
+it.each(["native", "cd", "radio", "podcast", "mtv"] as const)(
+  "%s output waits for a late DVD Start and its exact Stop acknowledgement",
+  async (target) => {
+    const actual = await vi.importActual<typeof import("../dvd/playback")>("../dvd/playback");
+    const entered = deferred<void>(),
+      reply = deferred<void>(),
+      stopping = deferred<void>(),
+      stopped = deferred<void>();
+    const token = "00000000000000000000000000000001";
+    const media = {
+      name: "Concert",
+      status: "playing",
+      positionMs: 0,
+      durationMs: 60000,
+      title: 0,
+      titles: 1,
+      chapter: 0,
+      chapters: 1,
+      audio: 0,
+      subtitle: -1,
+      audios: [],
+      subtitles: [],
+      error: "",
+    };
+    let audible: Set<string>,
+      output = false;
+    vi.mocked(createDvdPlayback).mockImplementationOnce((options) =>
+      actual.createDvdPlayback({
+        ...options,
+        profile: async () => "{}",
+        volume: async () => 0.5,
+        call: async (_source, _owner, action) => {
+          if (action.kind === "select") return { token };
+          if (action.kind === "start") {
+            entered.resolve();
+            await reply.promise;
+            audible.add("dvd");
+            return { token, media };
+          }
+          if (action.kind === "stop") {
+            stopping.resolve();
+            await stopped.promise;
+            audible.delete("dvd");
+          }
+          return null;
+        },
+      }),
+    );
+    const f = await fixture();
+    audible = f.audible;
+    audible.delete("dvd");
+    f.dvd.mockRestore();
+    const paused = vi.spyOn(f.library.dvd, "pauseForHandoff");
+    const opening = f.library.dvd.open("folder");
+    await entered.promise;
+    const admission = f.gates[target](() => true).then(() => {
+      expect(audible.has("dvd")).toBe(false);
+      output = true;
+    });
+    try {
+      await vi.waitFor(() => expect(paused).toHaveBeenCalledOnce());
+      expect(output).toBe(false);
+      reply.resolve();
+      await stopping.promise;
+      expect(audible.has("dvd")).toBe(true);
+      expect(output).toBe(false);
+    } finally {
+      reply.resolve();
+      stopped.resolve();
+      await Promise.all([opening, admission]);
+    }
+    expect(output).toBe(true);
+    expect(f.library.dvd.selection()).toBeUndefined();
+  },
+);

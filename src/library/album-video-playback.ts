@@ -72,7 +72,8 @@ export function createAlbumVideoPlayback(options: {
   let lastSampleTime = -Infinity;
   let firstFrame: ReturnType<typeof setTimeout> | undefined;
   let pauseCheckpoint: number | undefined;
-  let resumeIntent = 0;
+  let resumeIntent = 0,
+    requestedPaused = false;
   const valid = (held: VideoSelection) =>
     current() === held &&
     options.session(held.album.reference) === held.owner &&
@@ -83,6 +84,7 @@ export function createAlbumVideoPlayback(options: {
     if (fromLaunch) policy = options.policy();
     resumeAt = plan.positionMs ? plan.positionMs / 1000 : undefined;
     started = false;
+    requestedPaused = false;
     batch(() => {
       setStatus("loading");
       setCompatible(false);
@@ -157,6 +159,7 @@ export function createAlbumVideoPlayback(options: {
             return;
           }
           release = media.release;
+          if (requestedPaused) setStatus("paused");
           setSource({
             held,
             url: media.url,
@@ -174,6 +177,7 @@ export function createAlbumVideoPlayback(options: {
     }),
   );
   function resume() {
+    requestedPaused = false;
     const node = element,
       held = current(),
       ticket = ++resumeIntent;
@@ -242,9 +246,10 @@ export function createAlbumVideoPlayback(options: {
       node.volume = options.audio?.processing() ? 1 : volume();
       options.audio?.volume(volume());
       // Play on a decoded frame when available. Until then WebKit can expose an estimated clock.
+      if (requestedPaused) return;
       if (node.readyState < node.HAVE_CURRENT_DATA) {
         firstFrame = setTimeout(() => {
-          if (valid(held) && element === node) resume();
+          if (!requestedPaused && valid(held) && element === node) resume();
         }, 350);
       } else resume();
     });
@@ -269,6 +274,10 @@ export function createAlbumVideoPlayback(options: {
   }
   function observe(held: VideoSelection, next: VideoPlaybackStatus) {
     if (!valid(held)) return;
+    if (requestedPaused && ["playing", "connecting", "ended"].includes(next)) {
+      if (next === "playing") element?.pause();
+      return;
+    }
     batch(() => {
       if (next === "ended" || next === "error") setTransportPlaying(false);
       if (next === "playing") started = true;
@@ -341,7 +350,12 @@ export function createAlbumVideoPlayback(options: {
     });
   }
   function pause() {
+    requestedPaused = true;
     resumeIntent++;
+    clearTimeout(firstFrame);
+    firstFrame = undefined;
+    setTransportPlaying(false);
+    if (current()) setStatus("paused");
     if (seeking) {
       seeking.resume = false;
       setTransportPlaying(false);
@@ -354,8 +368,8 @@ export function createAlbumVideoPlayback(options: {
         setPosition(element.currentTime);
       }
       freeze(held, element);
-      element.pause();
     }
+    element?.pause();
   }
   function remember(value: number) {
     if (value > 0) audibleVolume = value;
@@ -414,7 +428,7 @@ export function createAlbumVideoPlayback(options: {
     updateTime,
     loadedFrame(held: VideoSelection, node: HTMLVideoElement) {
       updateTime(held, node);
-      if (valid(held) && element === node && firstFrame !== undefined) resume();
+      if (!requestedPaused && valid(held) && element === node && firstFrame !== undefined) resume();
     },
     settlePause(held: VideoSelection, node: HTMLVideoElement) {
       if (!valid(held) || seeking?.node === node || element !== node) return;
@@ -452,6 +466,11 @@ export function createAlbumVideoPlayback(options: {
     pause,
     syncTransport(held: VideoSelection, node: HTMLVideoElement) {
       if (!valid(held) || element !== node) return;
+      if (requestedPaused) {
+        node.pause();
+        setTransportPlaying(false);
+        return;
+      }
       setTransportPlaying(!node.paused);
       if (!node.paused) releaseOnPresentation(node);
     },

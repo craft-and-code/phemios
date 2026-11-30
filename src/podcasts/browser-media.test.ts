@@ -135,3 +135,34 @@ it("does not preload an unrelayed cross-origin podcast before its portable input
   expect(f.audios[0]?.removeAttribute).toHaveBeenCalledWith("src");
   media.release();
 });
+
+it.each(["pause", "replacement"] as const)(
+  "does not retry a late codec refusal after %s",
+  async (transition) => {
+    const f = mediaFixture();
+    const media = browserPodcastMedia({
+      audio: f.createAudio,
+      context: () => f.context as unknown as AudioContext,
+    });
+    let reject!: (reason: Error) => void;
+    const first = f.audios[0]!;
+    vi.mocked(first.play).mockImplementationOnce(
+      () =>
+        new Promise((_done, fail) => {
+          reject = fail;
+        }),
+    );
+    media.source("https://example.test/old.mp3");
+    const pending = media.play();
+    const rejected = expect(pending).rejects.toThrow("Old codec refusal");
+    if (transition === "pause") media.pause();
+    else media.source("https://example.test/new.mp3");
+    reject(new DOMException("Old codec refusal", "NotSupportedError"));
+    await rejected;
+    expect(f.audios).toHaveLength(1);
+    expect(first.play).toHaveBeenCalledOnce();
+    await media.play();
+    expect(first.play).toHaveBeenCalledTimes(2);
+    media.release();
+  },
+);

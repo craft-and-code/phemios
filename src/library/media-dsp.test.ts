@@ -1,5 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createRoot, createSignal } from "solid-js";
+import { createRadioPlayback } from "../radio/playback";
+import { createPodcastPlayback } from "../podcasts/playback";
+import { feed } from "../podcasts/test-fixtures";
 import { createMediaDsp, dspMedia } from "./media-dsp";
 import type { AccountSession } from "./server";
 vi.mock("../platform/desktop", () => ({
@@ -199,4 +202,106 @@ it("keeps sleep fades in the native gain instead of attenuating the decoded inpu
     revision: 1,
     value: 0.2,
   });
+});
+
+it.each(
+  (["start", "resume"] as const).flatMap((phase) =>
+    (["pause", "stop"] as const).map((action) => ({ phase, action })),
+  ),
+)("a podcast $phase waiting for DSP cannot play after $action", async ({ phase, action }) => {
+  const f = setup();
+  await f.controller.prepare();
+  let finish!: () => void;
+  const voices: { play: ReturnType<typeof vi.fn> }[] = [];
+  const createMedia = dspMedia(() => {
+    const raw = {
+      volume: vi.fn(),
+      play: vi.fn(async () => {}),
+      pause: vi.fn(),
+      release: vi.fn(),
+      source: vi.fn(),
+      seek: vi.fn(),
+      callbacks: vi.fn(),
+    };
+    voices.push(raw);
+    return raw;
+  }, f.controller);
+  let player!: ReturnType<typeof createPodcastPlayback>;
+  const cleanup = createRoot((end) => {
+    player = createPodcastPlayback(async () => {}, createMedia);
+    return end;
+  });
+  try {
+    if (phase === "resume") {
+      await player.start(feed, feed.episodes[0]!);
+      player.pause();
+      voices[0]!.play.mockClear();
+    }
+    const settled = vi.spyOn(f.controller, "settled").mockImplementationOnce(
+      () =>
+        new Promise<void>((done) => {
+          finish = done;
+        }),
+    );
+    const pending = phase === "start" ? player.start(feed, feed.episodes[0]!) : player.resume();
+    await vi.waitFor(() => expect(settled).toHaveBeenCalledOnce());
+    player[action]();
+    finish();
+    await pending;
+    expect(voices[0]!.play).not.toHaveBeenCalled();
+    expect(player.status()).toBe(action === "pause" ? "paused" : "idle");
+    if (action === "stop") await player.start(feed, feed.episodes[0]!);
+    else await player.resume();
+    expect(voices.at(-1)!.play).toHaveBeenCalledOnce();
+  } finally {
+    cleanup();
+  }
+});
+
+it("a radio waiting for DSP cannot start after the controller is stopped", async () => {
+  const f = setup();
+  await f.controller.prepare();
+  let finish!: () => void;
+  const settled = vi.spyOn(f.controller, "settled").mockImplementationOnce(
+    () =>
+      new Promise<void>((done) => {
+        finish = done;
+      }),
+  );
+  const raw = {
+    volume: vi.fn(),
+    play: vi.fn(async () => {}),
+    release: vi.fn(),
+    source: vi.fn(),
+    playedMs: () => 0,
+    callbacks: vi.fn(),
+  };
+  let player!: ReturnType<typeof createRadioPlayback>;
+  const cleanup = createRoot((end) => {
+    player = createRadioPlayback(
+      async (id) => ({ stationuuid: id, url: "https://radio.example/live.mp3" }),
+      async () => {},
+      dspMedia(() => raw, f.controller),
+    );
+    return end;
+  });
+  try {
+    const starting = player.start({
+      uuid: "12345678-1234-1234-1234-123456789012",
+      name: "Fixture radio",
+      country: "France",
+      codec: "MP3",
+      bitrate: 128,
+      tags: "rock",
+    });
+    await vi.waitFor(() => expect(settled).toHaveBeenCalledOnce());
+    player.stop();
+    finish();
+    await starting;
+    expect(raw.play).not.toHaveBeenCalled();
+    expect(raw.release).toHaveBeenCalledOnce();
+    expect(player.status()).toBe("idle");
+  } finally {
+    cleanup();
+  }
 });

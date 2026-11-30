@@ -48,6 +48,18 @@ export function createDvdPlayback(options: {
     };
   };
   let held: ReturnType<typeof capture> | undefined;
+  let submittedStart: Promise<void> | undefined;
+  const pendingStops = new Map<string, ReturnType<typeof capture>>();
+  async function retire(token: string, ticket: ReturnType<typeof capture>) {
+    pendingStops.set(token, ticket);
+    await call(ticket.source, ticket.owner, { kind: "stop", token });
+    if (pendingStops.get(token) === ticket) pendingStops.delete(token);
+  }
+  async function drainStops() {
+    // An unconfirmed retirement cannot become permission to open another source on retry.
+    for (const [token, ticket] of pendingStops) await retire(token, ticket);
+  }
+
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
   let wantedVolume: number | undefined,
     writingVolume = false;
@@ -59,13 +71,19 @@ export function createDvdPlayback(options: {
     setOpening(undefined);
     wantedVolume = undefined;
     epoch++;
-    operation++;
-    setBusy(false);
+    const stopping = ++operation;
+    const pending = submittedStart;
+    setBusy(!!pending);
     setSelection(undefined);
     setForeground(false);
     held = undefined;
-    if (previous && owner)
-      await call(owner.source, owner.owner, { kind: "stop", token: previous.token });
+    try {
+      if (pending) await pending;
+      if (previous && owner) await retire(previous.token, owner);
+      await drainStops();
+    } finally {
+      if (!disposed && operation === stopping) setBusy(false);
+    }
   }
   async function run(work: () => Promise<void>) {
     if (busy()) return;
@@ -86,28 +104,38 @@ export function createDvdPlayback(options: {
     attempt: number,
   ) {
     const current = () => ticket.current() && starts === attempt;
+    await drainStops();
+    if (!current()) return;
     await options.prepare(current);
     if (!current()) return;
     const profile = await options.profile(),
       volume = await options.volume();
     if (!current()) return;
-    const raw = await call(ticket.source, ticket.owner, {
-      kind: "start",
-      token,
-      device: options.device(),
-      policy: options.policy(),
-      profile,
-      volume,
-    });
-    if (!current()) {
-      await call(ticket.source, ticket.owner, { kind: "stop", token });
-      return;
+    const pending = (async () => {
+      const raw = await call(ticket.source, ticket.owner, {
+        kind: "start",
+        token,
+        device: options.device(),
+        policy: options.policy(),
+        profile,
+        volume,
+      });
+      if (!current()) {
+        await retire(token, ticket);
+        return;
+      }
+      const next = dvdSelection(raw);
+      if (!next) throw Error("Le lecteur DVD n’a pas confirmé la lecture.");
+      held = ticket;
+      setSelection(next);
+      setForeground(true);
+    })();
+    submittedStart = pending;
+    try {
+      await pending;
+    } finally {
+      if (submittedStart === pending) submittedStart = undefined;
     }
-    const next = dvdSelection(raw);
-    if (!next) throw Error("Le lecteur DVD n’a pas confirmé la lecture.");
-    held = ticket;
-    setSelection(next);
-    setForeground(true);
   }
   const open = (kind: "disc" | "iso" | "folder") => {
     if (busy()) return Promise.resolve();
@@ -124,7 +152,7 @@ export function createDvdPlayback(options: {
       })) as { token?: unknown } | null;
       if (!raw || typeof raw.token !== "string") return;
       if (!ticket.current() || starts !== attempt) {
-        await call(ticket.source, ticket.owner, { kind: "stop", token: raw.token });
+        await retire(raw.token, ticket);
         return;
       }
       await resumeSelected(raw.token, ticket, attempt);
@@ -161,8 +189,7 @@ export function createDvdPlayback(options: {
         );
         if (!ticket.current() || starts !== attempt) {
           const retired = kind === "refresh" ? dvdSelection(raw) : undefined;
-          if (retired)
-            await call(ticket.source, ticket.owner, { kind: "stop", token: retired.token });
+          if (retired) await retire(retired.token, ticket);
           if (ticket.current() && selection()?.token === previous?.token) {
             setSelection(undefined);
             setForeground(false);
@@ -196,6 +223,9 @@ export function createDvdPlayback(options: {
   }
   async function pauseForHandoff() {
     starts++;
+    // An in-flight native Start can still own output until its exact Stop is acknowledged.
+    if (submittedStart) await submittedStart;
+    await drainStops();
     if (selection() && held?.current()) await control({ kind: "pause" });
     setForeground(false);
   }

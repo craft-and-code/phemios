@@ -17,7 +17,8 @@ export interface RadioMedia {
   volume: (value: number) => void;
   /** Schedule the remaining sleep ramp on the audible output when supported. */
   fadeVolume?: (value: number, remainingMs: number) => void;
-  play: () => Promise<void>;
+  /** Revalidate the play attempt after asynchronous output admission. */
+  play: (current?: () => boolean) => Promise<void>;
   release: () => void;
   callbacks: (
     playing: () => void,
@@ -194,7 +195,7 @@ export function createRadioPlayback(
       if (admit) await admit({ kind: "radio" });
       if (held !== epoch || !alive) return;
       if (visit && !visit.current()) return stop();
-      await audio.play();
+      await audio.play(() => alive && held === epoch && (!visit || visit.current()));
     } catch (failure) {
       if (held !== epoch) return;
       release();

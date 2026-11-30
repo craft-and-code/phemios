@@ -134,14 +134,14 @@ export function browserPodcastMedia(
         audio.load();
       } else audio.src = value;
     },
-    async play() {
-      if (released) return;
+    async play(current = () => true) {
+      if (released || !current()) return;
       const ticket = ++playback;
       prepare();
       if (options.dsp?.portable()) {
         if (!relay) {
           const opened = await options.dsp.proxy(url);
-          if (released || ticket !== playback) {
+          if (released || ticket !== playback || !current()) {
             opened.release();
             return;
           }
@@ -149,9 +149,9 @@ export function browserPodcastMedia(
           audio.crossOrigin = "anonymous";
           audio.src = opened.url;
         }
-        if (ticket !== playback) return;
+        if (ticket !== playback || !current()) return;
         const detach = await options.dsp.captureElement(audio);
-        if (released || ticket !== playback) {
+        if (released || ticket !== playback || !current()) {
           detach();
           return;
         }
@@ -163,6 +163,8 @@ export function browserPodcastMedia(
       } catch (failure) {
         if (
           released ||
+          ticket !== playback ||
+          !current() ||
           options.dsp?.portable() ||
           plain ||
           played ||

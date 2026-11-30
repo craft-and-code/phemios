@@ -237,3 +237,29 @@ it.each(["progressive", "HLS", "redirect", "CORS retry"])(
     expect(audio.ontimeupdate).toBeNull();
   },
 );
+
+it("does not replace a newer radio source when an older Play rejects late", async () => {
+  const f = fixture();
+  const media = browserRadioMedia({
+    audio: f.factory,
+    context: () => f.context as unknown as AudioContext,
+  });
+  let reject!: (reason: Error) => void;
+  vi.mocked(f.audios[0]!.play).mockImplementationOnce(
+    () =>
+      new Promise((_done, fail) => {
+        reject = fail;
+      }),
+  );
+  media.source("https://example.test/old.mp3");
+  const pending = media.play();
+  const rejected = expect(pending).rejects.toThrow("Old codec refusal");
+  media.source("https://example.test/new.mp3");
+  reject(new DOMException("Old codec refusal", "NotSupportedError"));
+  await rejected;
+  expect(f.audios).toHaveLength(1);
+  expect(f.audios[0]!.src).toBe("https://example.test/new.mp3");
+  await media.play();
+  expect(f.audios[0]!.play).toHaveBeenCalledTimes(2);
+  media.release();
+});

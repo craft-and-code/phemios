@@ -136,10 +136,19 @@ it("a DVD start overtaken by another source cannot publish or resume its late au
   try {
     const opening = f.dvd.open("folder");
     await starting;
-    await f.dvd.pauseForHandoff();
+    let handedOff = false;
+    const handoff = f.dvd.pauseForHandoff().then(() => {
+      handedOff = true;
+    });
+    await Promise.resolve();
     expect(f.dvd.active()).toBe(false);
-    finish({ token, media });
-    await opening;
+    try {
+      expect(handedOff).toBe(false);
+    } finally {
+      finish({ token, media });
+      await opening;
+      await handoff;
+    }
     expect(f.dvd.active()).toBe(false);
     expect(f.dvd.selection()).toBeUndefined();
     expect(calls).toContainEqual({ kind: "stop", token });
@@ -296,6 +305,51 @@ it("cancelling a refresh retires the old selected token after native discovery r
     expect(calls).toContainEqual({ kind: "stop", token: successor });
     await f.dvd.resume();
     expect(calls.some((action) => action.kind === "start")).toBe(false);
+  } finally {
+    f.dispose();
+  }
+});
+
+it("refuses handoff when retiring an unconfirmed native Start fails", async () => {
+  let finish!: (value: unknown) => void;
+  const f = fixture(async (action) => {
+    if (action.kind === "select") return { token };
+    if (action.kind === "start")
+      return new Promise((done) => {
+        finish = done;
+      });
+    if (action.kind === "stop") throw Error("Stop DVD refusé");
+    return null;
+  });
+  try {
+    const opening = f.dvd.open("folder");
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    const retiring = expect(f.dvd.pauseForHandoff()).rejects.toThrow("Stop DVD refusé");
+    finish({ token, media });
+    await retiring;
+    await opening;
+    expect(f.dvd.active()).toBe(false);
+  } finally {
+    f.dispose();
+  }
+});
+
+it("retries a refused DVD Stop before allowing any later handoff", async () => {
+  let stops = 0;
+  const f = fixture(async (action) => {
+    if (action.kind === "select") return { token };
+    if (action.kind === "start") return { token, media };
+    if (action.kind === "stop" && ++stops < 3) throw Error("Stop non confirmé");
+    return null;
+  });
+  try {
+    await f.dvd.open("folder");
+    await f.dvd.stop();
+    expect(f.dvd.error()).toBe("Stop non confirmé");
+    await expect(f.dvd.pauseForHandoff()).rejects.toThrow("Stop non confirmé");
+    expect(stops).toBe(2);
+    await f.dvd.pauseForHandoff();
+    expect(stops).toBe(3);
   } finally {
     f.dispose();
   }

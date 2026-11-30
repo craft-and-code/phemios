@@ -427,10 +427,9 @@ export function createMediaDsp(options: {
   };
 }
 /** Neutralize the WebKit gain only after its app-owned native suppression/processing lease exists. */
-export function dspMedia<T extends { volume: (value: number) => void; play: () => Promise<void> }>(
-  create: () => T,
-  dsp: ReturnType<typeof createMediaDsp>,
-) {
+export function dspMedia<
+  T extends { volume: (value: number) => void; play: (current?: () => boolean) => Promise<void> },
+>(create: () => T, dsp: ReturnType<typeof createMediaDsp>) {
   return () => {
     const media = create();
     return {
@@ -454,10 +453,12 @@ export function dspMedia<T extends { volume: (value: number) => void; play: () =
           media.fadeVolume(value, remainingMs);
         else media.volume(value);
       },
-      async play() {
+      async play(current = () => true) {
+        if (!current()) return;
         await dsp.settled();
+        if (!current()) return;
         if (dsp.processing()) media.volume(1);
-        await media.play();
+        await media.play(current);
       },
     };
   };

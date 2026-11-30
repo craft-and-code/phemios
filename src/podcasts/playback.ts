@@ -12,7 +12,8 @@ export interface PodcastMedia {
   clock?: () => readonly [number, number];
   played?: () => readonly (readonly [number, number])[];
   source: (url: string) => void;
-  play: () => Promise<void>;
+  /** Revalidate the play attempt after asynchronous output admission. */
+  play: (current?: () => boolean) => Promise<void>;
   pause: () => void;
   release: () => void;
   volume: (n: number) => void;
@@ -214,7 +215,7 @@ export function createPodcastPlayback(
       audio.volume(volume());
       audio.source(url);
       if (resumePosition > 0) audio.seek(resumePosition);
-      await audio.play();
+      await audio.play(() => epoch === held && attempt === playAttempt && ownerCurrent());
     } catch (e) {
       if (epoch !== held || attempt !== playAttempt || !ownerCurrent()) return;
       fail();
@@ -262,7 +263,7 @@ export function createPodcastPlayback(
       if (epoch !== held || attempt !== playAttempt || !ownerCurrent() || !media) return;
       await beforePlay(() => epoch === held && attempt === playAttempt && ownerCurrent());
       if (epoch !== held || attempt !== playAttempt || !ownerCurrent() || !media) return;
-      await media.play();
+      await media.play(() => epoch === held && attempt === playAttempt && ownerCurrent());
     } catch (failure) {
       if (held === epoch && attempt === playAttempt) {
         fail();

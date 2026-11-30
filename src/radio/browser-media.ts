@@ -188,14 +188,14 @@ export function browserRadioMedia(
       level = value;
       applyGain();
     },
-    async play() {
-      if (released) return;
+    async play(current = () => true) {
+      if (released || !current()) return;
       const ticket = ++playback;
       prepare();
       if (options.dsp?.portable()) {
         if (!relay) {
           const opened = await options.dsp.proxy(url);
-          if (released || ticket !== playback) {
+          if (released || ticket !== playback || !current()) {
             opened.release();
             return;
           }
@@ -203,9 +203,9 @@ export function browserRadioMedia(
           audio.crossOrigin = "anonymous";
           audio.src = opened.url;
         }
-        if (ticket !== playback) return;
+        if (ticket !== playback || !current()) return;
         const detach = await options.dsp.captureElement(audio);
-        if (released || ticket !== playback) {
+        if (released || ticket !== playback || !current()) {
           detach();
           return;
         }
@@ -217,6 +217,8 @@ export function browserRadioMedia(
       } catch (error) {
         if (
           released ||
+          ticket !== playback ||
+          !current() ||
           options.dsp?.portable() ||
           plain ||
           played ||
