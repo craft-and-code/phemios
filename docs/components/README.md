@@ -12,6 +12,8 @@ The **Library/Identification** scenario exercises the recognition button at the 
 
 `Settings/ListeningProfiles` uses the real output-profile, endpoint-volume and convolution presenters with memory-only native fixtures. Manage covers save-as, recall association, range input and FLAC metadata; OriginalOutput and UnsupportedVolume cover unavailable controls. The Footer scenario retains profile selection without device volume; `Media/PlaybackDsp` places that control in Quick settings, compares its label/range gap and accent with the treble control, preserves it on DSP reset, and keeps it available with DSP bypassed.
 
+`Sources/DvdContent/LabeledControls` checks visible associated captions, localized subtitle-off state, caption activation and narrow containment without a folder-name heading. `Sources/DvdPlayerBar/PollingSeek` holds a range gesture across an incoming position snapshot, commits exactly once and refuses a draft after DVD replacement. These production-style fixtures do not open a decoder or audio device.
+
 ## Run and build
 
 From the repository root, run `npm run components:dev`, then open `http://127.0.0.1:6006`. The listener is loopback-only, opens no browser automatically and refuses an occupied port. Storybook telemetry and version checks are disabled. Stop it with Ctrl+C.
@@ -258,3 +260,15 @@ Browser-sharing follow-up: `Media/ShareNowPlaying/BrowserSharing` verifies PNG c
 `Media/Presentation/ProtocolDiscoveryFailure` first caches a fictional Chromecast, then refuses AirPlay discovery. The real dialog must retain its diagnostic and offer no stale Cast selection; explicit refresh recovers to an AirPlay-only list. The browser check also selects the recovered receiver and verifies Start becomes available, at normal and narrow widths, without a native connection.
 
 `Media/Presentation/PendingStartCancellation` holds a fictional native Start reply for three seconds, cancels it through the real receiver dialog and verifies Stop stays pending until the exact returned capture is retired once. No receiver connection occurs, then Start becomes available again. The existing PendingRetirement scenario retains receiver-failure cleanup coverage; window-controller tests separately exercise immediate cancellation, disposal, concurrent opens and delayed native window closure.
+
+`Library/BrowsingFacts/ArtistSortName` exercises real filter rails with catalogue sort-name bins, selection and Reset. `GroupedEditionCount` exercises the shared edition projection, actual album cards and the displayed count while toggling separate editions. `ArtistPreviewEditions` verifies the same grouped/separate transition in an actual artist card, including the preferred preview, album count and cover containment. These fictional fixtures access no account, provider or audio output.
+
+`Data/StatisticsTable/ReducedCatalogue` reproduces ranking refresh on the second page: 65 → 55 entries retains that page, then 55 → 1 returns to the available first row. The real table and production styles are checked at wide/narrow widths; the scenario accesses no library service.
+
+`Home/Dashboard/RecentAlbumsUnavailable` presents the missing-catalogue notice without a spinner at wide/narrow widths. Actual Home-host tests separately cover radio-only readiness and distinguish a settled missing catalogue from active synchronization.
+
+`Home/Dashboard/AvatarValidationRecovery` reproduces native custom-validity surviving a closed profile editor. It rejects an HTTP draft, closes or replaces the fictional owner, then validates and submits the restored passive image without another input event. The production component is checked at 1280/390 px; it neither reads a real image file nor writes an account.
+
+`Sources/DvdContent/InteractiveMenu` checks the reduced view's menu command and title/chapter/audio/subtitle selectors, without transport duplicates or a directional pad. `Multichannel` retains the source-rate/speaker facts; `Sources/DvdPlayerBar/Playback` exercises the retained footer transport. These production-style scenarios pass at 1280/390 px; native DVD seek/output lease behavior is checked independently, without a real account or physical audio device.
+
+`Media/PlaybackLyrics/TelevisionInk` and `TelevisionMotion` render the production lyrics in the actual related TV document. They check theme-text ink, advancing drift with a covered opener and the real bass echo. `Media/PlaybackCoverDetails/TelevisionScroll` shares normalized scroll progress between actual Mac/TV components. `Media/Presentation/TrackClock` verifies current-track timing and reset on replacement independently of the continuous native HLS timeline. These scenarios pass at 1280/390 px without a receiver or real playback; physical TV buffering and rendering remain separate acceptance.
