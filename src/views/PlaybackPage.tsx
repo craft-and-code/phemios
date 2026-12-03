@@ -1,3 +1,4 @@
+import { PlaybackClock } from "../components/PlaybackClock";
 import { PlaybackVideoMirror } from "../components/PlaybackVideoMirror";
 import { copyText } from "../platform/clipboard";
 import { PlaybackVideo } from "../components/PlaybackVideo";
@@ -60,7 +61,9 @@ export function PlaybackPage(props: {
     [error, setError] = createSignal("");
   const television = () => props.presentationOnly === true;
   onMount(() => {
-    const toggleQueue = () => setQueue((value) => !value);
+    const toggleQueue = () => {
+      if (!television() && props.visible) setQueue((value) => !value);
+    };
     const escape = (event: KeyboardEvent) => {
       if (
         event.key === "Escape" &&
@@ -225,6 +228,12 @@ export function PlaybackPage(props: {
       }}
     >
       <div class="playback-main">
+        <Show when={television() && active() && !video.current() && !station() && !episode()}>
+          <PlaybackClock
+            position={player.seekPosition()}
+            duration={player.visualState().duration_ms}
+          />
+        </Show>
         <Show when={!props.presentationOnly}>
           <PlaybackViewActions
             expanded={expanded()}
@@ -338,6 +347,7 @@ export function PlaybackPage(props: {
                                 />
                               </Show>
                               <PlaybackLyrics
+                                background={television()}
                                 audio={{
                                   levels: player.visualState().spectrum ?? [],
                                   frequencies: player.visualState().spectrum_hz ?? [],
@@ -373,7 +383,7 @@ export function PlaybackPage(props: {
                           </>
                         }
                       >
-                        <PlaybackDetails onYear={props.onYear} />
+                        <PlaybackDetails onYear={props.onYear} presentationOnly={television()} />
                       </Show>
                     </Show>
                   }
@@ -419,7 +429,7 @@ export function PlaybackPage(props: {
           </Switch>
         </div>
       </div>
-      <Show when={props.visible && queue()}>
+      <Show when={!television() && props.visible && queue()}>
         <PlaybackQueue onClose={() => setQueue(false)} />
       </Show>
     </section>

@@ -27,6 +27,9 @@ export function AudioChainStatusView(props: { observation: AudioObservation; com
       <Show when={!props.observation.chain}>
         <small>{t(props.observation.reason)}</small>
       </Show>
+      <Show when={props.observation.chain?.route === "network"}>
+        <small>{t("Flux confirmé par le récepteur · sortie physique non mesurée")}</small>
+      </Show>
       <Show when={props.observation.chain?.live === false}>
         <small>{t("Lecture en pause · format et traitements du dernier flux utilisé.")}</small>
       </Show>

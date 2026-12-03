@@ -91,9 +91,80 @@ static void bounded_encoder_rejects_rounding_and_partial_consumption(void) {
     assert(count == 17); assert(!aede_flac_encoder_push(encoder, frames, 1, collected, &count));
     aede_flac_encoder_free(encoder);
 }
+
+static bool next_format_read(void *context, int32_t *frames, size_t count, PhemiosPcmInfo *info, char *error, size_t size) {
+    (void)context; (void)error; (void)size;
+    *info=(PhemiosPcmInfo){96000,6,0x3f,0,2,0,0,32};
+    if(count){memset(frames,0,8*sizeof(int32_t));info->frames=1;}
+    return true;
+}
+static void transition_release(void *context) { (*(unsigned *)context)++; }
+static void a_changed_native_format_retains_the_same_live_presentation(NSString *directory, BOOL video) {
+    PhemiosPresentation *session=[PhemiosPresentation new];
+    unsigned released=0;
+    session.airplay=YES; session.audioOnly=!video; session.pcmRead=next_format_read;
+    session.pcmContext=&released; session.pcmRelease=transition_release;
+    session.pcmFormat=(PhemiosPcmInfo){44100,2,3,0,1,0,0,32};
+    assert([session encoder]);
+    int32_t frames[8192*8]={0};
+    AVAssetWriter *previous=session.writer;
+    for(NSUInteger generation=0;generation<2;generation++) {
+        uint32_t rate=generation ? 96000 : 44100, channels=generation ? 6 : 2;
+        for(size_t tick=0;tick<120;tick++) { @autoreleasepool {
+            size_t start=tick*rate/60, count=(tick+1)*rate/60-start;
+            NSDate *deadline=[NSDate dateWithTimeIntervalSinceNow:5];
+            while((!session.audio.readyForMoreMediaData || (video && !session.video.readyForMoreMediaData)) && deadline.timeIntervalSinceNow>0) usleep(1000);
+            assert(session.audio.readyForMoreMediaData && (!video || session.video.readyForMoreMediaData));
+            for(size_t f=0;f<count;f++) for(uint32_t c=0;c<channels;c++) frames[f*8+c]=word(start+f,c,32);
+            assert([session appendNativeFrames:frames count:count at:CMTimeMake((int64_t)start,rate)]);
+            if(video && tick%2==0) {
+                CVPixelBufferRef image=NULL;
+                assert(CVPixelBufferPoolCreatePixelBuffer(NULL,session.pixels.pixelBufferPool,&image)==kCVReturnSuccess);
+                CVPixelBufferLockBaseAddress(image,0); memset(CVPixelBufferGetBaseAddress(image),42,CVPixelBufferGetBytesPerRow(image)*CVPixelBufferGetHeight(image)); CVPixelBufferUnlockBaseAddress(image,0);
+                assert([session.pixels appendPixelBuffer:image withPresentationTime:CMTimeMake((int64_t)tick,60)]); CVPixelBufferRelease(image);
+            }
+        } }
+        if(!generation) {
+            [session drainNativeAudio];
+            NSDate *deadline=[NSDate dateWithTimeIntervalSinceNow:5];
+            while(!session.retired && session.pcmFormat.rate!=96000 && deadline.timeIntervalSinceNow>0) usleep(1000);
+            assert(!session.retired && !session.failure && released==0);
+            assert(session.pcmFormat.rate==96000 && session.pcmFormat.channels==6 && session.pcmFormat.mask==0x3f);
+            NSUInteger resources=session.resources.count;
+            [session assetWriter:previous didOutputSegmentData:[NSData dataWithBytes:"stale" length:5] segmentType:AVAssetSegmentTypeInitialization segmentReport:nil];
+            assert(session.resources.count==resources && !session.failure);
+        }
+    }
+    [session.audio markAsFinished]; if(video) [session.video markAsFinished];
+    dispatch_semaphore_t done=dispatch_semaphore_create(0);
+    [session.writer finishWritingWithCompletionHandler:^{dispatch_semaphore_signal(done);}];
+    assert(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,5*NSEC_PER_SEC))==0);
+    NSString *playlist=[[NSString alloc] initWithData:session.resources[@"index.m3u8"] encoding:NSUTF8StringEncoding];
+    assert([playlist containsString:@"#EXT-X-DISCONTINUITY\n"]);
+    assert([playlist containsString:@"init-1.mp4"] && session.resources[@"init.mp4"] && session.resources[@"init-1.mp4"]);
+    NSString *hls=[directory stringByAppendingPathComponent:video ? @"transition-video" : @"transition"];
+    assert([[NSFileManager defaultManager] createDirectoryAtPath:hls withIntermediateDirectories:NO attributes:nil error:nil]);
+    for(NSUInteger generation=0;generation<2;generation++) {
+        NSString *initialization=generation ? @"init-1.mp4" : @"init.mp4";
+        NSMutableData *movie=[NSMutableData dataWithData:session.resources[initialization]];
+        for(NSDictionary *row in [session.videoTrack.retained arrayByAddingObjectsFromArray:session.videoTrack.segments]) {
+            if([row[@"initialization"] isEqualToString:initialization]) [movie appendData:session.resources[row[@"name"]]];
+        }
+        NSString *name=[NSString stringWithFormat:@"transition-%u-%u%@.mp4",generation ? 96000u : 44100u,generation ? 6u : 2u,video ? @"-video" : @""];
+        assert([movie writeToFile:[directory stringByAppendingPathComponent:name] atomically:NO]);
+    }
+    for(NSString *key in session.resources) assert([session.resources[key] writeToFile:[hls stringByAppendingPathComponent:key] atomically:NO]);
+    assert(released==0); [session stop];
+    NSDate *deadline=[NSDate dateWithTimeIntervalSinceNow:5];
+    while(!released && deadline.timeIntervalSinceNow>0) usleep(1000);
+    assert(released==1);
+}
+
 int main(int argc, const char **argv) { @autoreleasepool {
     bounded_encoder_rejects_rounding_and_partial_consumption();
     assert(argc == 2); NSString *directory = [NSString stringWithUTF8String:argv[1]];
+    a_changed_native_format_retains_the_same_live_presentation(directory, NO);
+    a_changed_native_format_retains_the_same_live_presentation(directory, YES);
     assert(!presentation_alac_layout(0x63f)); assert(!presentation_alac_layout(0x60f));
     roundtrip(22050, 2, 3, directory, NO, NO, 32);
     roundtrip(44100, 1, 1, directory, NO, NO, 32);

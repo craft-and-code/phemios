@@ -5729,5 +5729,16 @@
   "Temps de traitement / durée audio": "Processing time / audio duration",
   "Format de conversion finale": "Final conversion format",
   "Trames décodées / produites": "Decoded / produced frames",
-  "Bloc maximal hors décodage": "Maximum block time excluding decoding"
+  "Bloc maximal hors décodage": "Maximum block time excluding decoding",
+  "Flux confirmé par le récepteur · sortie physique non mesurée": "Receiver-confirmed stream · physical output not measured",
+  "Sortie réseau": "Network output",
+  "Fichier d’origine": "Original file",
+  "Fichier d’origine · DSP contourné": "Original file · DSP bypassed",
+  "Mesures de préparation du flux transmis ; traitements du récepteur non mesurés.": "Measurements from preparation of the transmitted stream; receiver processing is not measured.",
+  "Fichier d’origine transmis ; le bit-perfect du récepteur n’est pas mesuré.": "Original file transmitted; receiver bit-perfectness is not measured.",
+  "Octets envoyés (plages répétées incluses)": "Bytes sent (including repeated ranges)",
+  "Trames préparées": "Prepared frames",
+  "En attente du flux réseau confirmé par le récepteur.": "Waiting for the receiver-confirmed network stream.",
+  "Aucun sous-titre": "No subtitles",
+  "Son désactivé": "Audio disabled"
 }

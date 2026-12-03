@@ -1,10 +1,11 @@
-import { createSignal } from "solid-js";
+import { createSignal, onCleanup, Show } from "solid-js";
 import { createUntimedLyrics } from "../../../src/visualizer/untimed-lyrics";
 import { UntimedLyricsControls } from "../../../src/components/UntimedLyricsControls";
 import { userEvent, within } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, waitFor } from "storybook/test";
 import { PlaybackLyrics } from "../../../src/components/PlaybackLyrics";
+import { TelevisionDocument } from "../../../src/presentation/TelevisionDocument";
 const meta = {
   title: "Media/PlaybackLyrics",
   component: PlaybackLyrics,
@@ -159,5 +160,97 @@ export const BassEcho: Story = {
     expect(echo.getAnimations()).toHaveLength(1);
     await userEvent.click(c.getByRole("button", { name: "Hide words" }));
     expect(echo.getAnimations()).toHaveLength(0);
+  },
+};
+
+/** A related TV document remains animated while its opener is covered. */
+function TelevisionExample(args: Parameters<typeof PlaybackLyrics>[0]) {
+  const [target, setTarget] = createSignal<Window>();
+  const [audio, setAudio] = createSignal({
+    levels: [0, 0],
+    frequencies: [50, 120],
+    position: 0,
+    reference: "fixture:bass",
+  });
+  const descriptor = Object.getOwnPropertyDescriptor(document, "hidden");
+  onCleanup(() => {
+    if (descriptor) Object.defineProperty(document, "hidden", descriptor);
+    else Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  return (
+    <>
+      <button
+        onClick={() => {
+          Object.defineProperty(document, "hidden", { configurable: true, value: true });
+          document.dispatchEvent(new Event("visibilitychange"));
+        }}
+      >
+        Cover Mac
+      </button>
+      <button
+        onClick={() => setAudio((v) => ({ ...v, levels: [0, 0], position: v.position + 400 }))}
+      >
+        TV quiet
+      </button>
+      <button
+        onClick={() => setAudio((v) => ({ ...v, levels: [0.6, 0.6], position: v.position + 100 }))}
+      >
+        TV bass
+      </button>
+      <iframe
+        title="TV lyrics"
+        srcdoc="<!doctype html><html><head></head><body></body></html>"
+        style={{ width: "100%", height: "460px", border: "0" }}
+        onLoad={(e) => setTarget(e.currentTarget.contentWindow!)}
+      />
+      <Show when={target()}>
+        {(view) => (
+          <TelevisionDocument target={view()} onReady={() => {}}>
+            <div class="component-scene playback-lyric-stage">
+              <PlaybackLyrics {...args} floating background playing audio={audio()} />
+            </div>
+          </TelevisionDocument>
+        )}
+      </Show>
+    </>
+  );
+}
+export const TelevisionInk: Story = {
+  render: (args) => <TelevisionExample {...args} />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector("iframe")!.contentDocument!.querySelector(".lyrics-ready"),
+      ).not.toBeNull(),
+    );
+    const doc = canvasElement.querySelector("iframe")!.contentDocument!;
+    const ink = doc.querySelector(".lyric-foreground")!;
+    expect(doc.defaultView!.getComputedStyle(ink).color).toBe(
+      doc.defaultView!.getComputedStyle(doc.documentElement).color,
+    );
+    canvasElement.dataset.tvInkChecked = "passed";
+  },
+};
+export const TelevisionMotion: Story = {
+  render: (args) => <TelevisionExample {...args} />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector("iframe")!.contentDocument!.querySelector(".lyrics-ready"),
+      ).not.toBeNull(),
+    );
+    const doc = canvasElement.querySelector("iframe")!.contentDocument!;
+    await userEvent.click(c.getByRole("button", { name: "Cover Mac" }));
+    const drift = doc.querySelector(".lyric-drift")!;
+    const animation = drift.getAnimations()[0]!;
+    const before = Number(animation.currentTime);
+    await waitFor(() => expect(Number(animation.currentTime)).toBeGreaterThan(before + 60));
+    await userEvent.click(c.getByRole("button", { name: "TV quiet" }));
+    await userEvent.click(c.getByRole("button", { name: "TV bass" }));
+    const echo = doc.querySelector(".lyric-bass-echo")!;
+    await waitFor(() => expect(echo.getAnimations()).toHaveLength(1));
+    canvasElement.dataset.tvMotionChecked = "passed";
   },
 };

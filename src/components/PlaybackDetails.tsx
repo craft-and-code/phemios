@@ -1,5 +1,6 @@
 import { createMemo, For, Show } from "solid-js";
 import { copyText } from "../platform/clipboard";
+import { useViewSession } from "../navigation/ViewSession";
 import { PlaybackCoverDetails } from "./PlaybackCoverDetails";
 import { ShareNowPlaying } from "./ShareNowPlaying";
 import { Artwork } from "./Artwork";
@@ -14,9 +15,13 @@ import { cdReference } from "../cd/model";
 import { t } from "../i18n";
 import { observedPlaybackMode, playbackModeLabel } from "../library/playback-display";
 /** Optional metadata acquisition begins only after choosing this presentation; no playback is changed. */
-export function PlaybackDetails(props: { onYear: (year: number) => void }) {
+export function PlaybackDetails(props: {
+  onYear: (year: number) => void;
+  presentationOnly?: boolean | undefined;
+}) {
   const library = useLibrary(),
     player = library.player;
+  const [scroll, setScroll] = useViewSession().playbackScroll;
   const reference = createMemo(() => player.current()?.reference ?? "");
   const detail = createCatalogDetail(
     () => (reference().startsWith("track:") && !cdReference(reference()) ? reference() : undefined),
@@ -89,6 +94,7 @@ export function PlaybackDetails(props: { onYear: (year: number) => void }) {
   ];
   return (
     <PlaybackCoverDetails
+      scroll={{ value: scroll(), publish: props.presentationOnly ? undefined : setScroll }}
       renderShare={(card) => (
         <ShareNowPlaying {...card} onCopy={(text) => copyText(Promise.resolve(text))} />
       )}

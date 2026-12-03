@@ -95,7 +95,9 @@ export function DspDiagnostic() {
               class="phemios-button phemios-button-secondary"
               disabled={
                 !running() &&
-                (!observer.observation().chain || observer.observation().state !== "playing")
+                (!observer.observation().chain ||
+                  observer.observation().chain?.route === "network" ||
+                  observer.observation().state !== "playing")
               }
               onClick={() => {
                 if (running()) {

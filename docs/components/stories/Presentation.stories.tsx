@@ -1,3 +1,4 @@
+import { PlaybackClock } from "../../../src/components/PlaybackClock";
 import { TelevisionDocument } from "../../../src/presentation/TelevisionDocument";
 import { createSignal, onCleanup, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -730,5 +731,28 @@ export const PendingStartCancellation: Story = {
     expect(page.getByLabelText("Retirement stops")).toHaveTextContent("1");
     expect(page.getByLabelText("Retirement connections")).toHaveTextContent("0");
     canvasElement.dataset.startCancellationChecked = "passed";
+  },
+};
+
+export const TrackClock: Story = {
+  render: () => {
+    const [clock, setClock] = createSignal({ position: 90000, duration: 180000 });
+    return (
+      <>
+        <button onClick={() => setClock({ position: 0, duration: 600000 })}>
+          Next clock track
+        </button>
+        <div style={{ position: "relative", height: "100px" }}>
+          <PlaybackClock {...clock()} />
+        </div>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    expect(c.getByLabelText("Position de lecture")).toHaveTextContent("1:30 / 3:00");
+    await userEvent.click(c.getByRole("button", { name: "Next clock track" }));
+    expect(c.getByLabelText("Position de lecture")).toHaveTextContent("0:00 / 10:00");
+    canvasElement.dataset.trackClockChecked = "passed";
   },
 };

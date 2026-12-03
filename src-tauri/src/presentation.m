@@ -63,6 +63,9 @@ typedef void (*PresentationReply)(void *, const char *);
 @property PhemiosFlacAudio *flac;
 - (BOOL)appendNativeFrames:(const int32_t *)frames count:(size_t)count at:(CMTime)time;
 @property uint64_t pcmEpoch;
+@property NSUInteger formatGeneration;
+@property BOOL rotating;
+- (void)rotateNativeAudio:(PhemiosPcmInfo)info;
 @property CMTime pcmOrigin;
 - (BOOL)prepareNativeAudio;
 - (void)drainNativeAudio;
@@ -229,7 +232,7 @@ static PhemiosPresentation *held_presentation(void) {
                     if (strong.pcmRead) {
                         if (![strong prepareNativeAudio]) return;
                         [strong drainNativeAudio];
-                        if (strong.retired) return;
+                        if (strong.retired || strong.rotating) return;
                     }
                     NSString *audioError = [strong.sound drain:^(CMSampleBufferRef pcm) { [strong stream:strong.stream didOutputSampleBuffer:pcm ofType:SCStreamOutputTypeAudio]; }];
                     if (audioError) { [strong finish:audioError]; return; }
@@ -362,6 +365,7 @@ static PhemiosPresentation *held_presentation(void) {
     return output;
 }
 - (BOOL)prepareNativeAudio {
+    if (self.rotating) return NO;
     if (self.writer) return YES;
     PhemiosPcmInfo info = {0}; char error[512] = {0};
     if (!self.pcmRead(self.pcmContext, NULL, 0, &info, error, sizeof(error))) {
@@ -377,7 +381,42 @@ static PhemiosPresentation *held_presentation(void) {
     @catch (NSException *exception) { (void)exception; [self finish:@"L’encodeur sans perte refuse ce format natif. Aucun rééchantillonnage n’a été appliqué."]; return NO; }
     return YES;
 }
+- (void)rotateNativeAudio:(PhemiosPcmInfo)info {
+    if (self.rotating || self.retired) return;
+    if (!self.airplay || !presentation_native_format(info)) {
+        [self finish:@"Ce nouveau format n’est pas conservé par l’encodeur du partage TV. Aucun rééchantillonnage ni mixage n’a été appliqué."]; return;
+    }
+    self.rotating = YES;
+    AVAssetWriter *previous = self.writer;
+    [self.audio markAsFinished];
+    if (self.video) [self.video markAsFinished];
+    [previous finishWritingWithCompletionHandler:^{
+        dispatch_async(self.queue, ^{
+            if (self.retired) return;
+            if (previous.status != AVAssetWriterStatusCompleted) {
+                [self finish:@"L’encodeur TV n’a pas terminé le format précédent."]; return;
+            }
+            // Every old fragment is published before its initialization is replaced.
+            self.formatGeneration++;
+            self.writer = nil; self.audio = nil; self.video = nil; self.pixels = nil;
+            self.pcmFormat = info; self.pcmEpoch = 0;
+            self.epoch = CMTimeAdd(CMClockGetTime(CMClockGetHostTimeClock()), CMTimeMake(info.offset_ns, 1000000000));
+            self.audioEnd = kCMTimeZero; self.lastAudio = kCMTimeInvalid;
+            @try { if (![self encoder]) { [self finish:@"L’encodeur TV refuse le nouveau format natif."]; return; } }
+            @catch (NSException *exception) { (void)exception; [self finish:@"L’encodeur TV refuse le nouveau format natif."]; return; }
+            self.rotating = NO;
+        });
+    }];
+}
 - (void)drainNativeAudio {
+    if (self.rotating) return;
+    PhemiosPcmInfo upcoming = {0}; char error[512] = {0};
+    if (!self.pcmRead(self.pcmContext, NULL, 0, &upcoming, error, sizeof(error))) {
+        [self finish:[NSString stringWithUTF8String:error] ?: @"La sortie PCM TV a été interrompue."]; return;
+    }
+    if (upcoming.rate && (upcoming.rate != self.pcmFormat.rate || upcoming.channels != self.pcmFormat.channels || upcoming.mask != self.pcmFormat.mask || upcoming.bits != self.pcmFormat.bits)) {
+        [self rotateNativeAudio:upcoming]; return;
+    }
     int32_t frames[8192 * 8];
     if (self.flac && ![self.flac drain:self.audio]) { [self finish:@"Le multiplexage FLAC a échoué."]; return; }
     for (unsigned block = 0; block < 8 && !self.retired && self.audio.readyForMoreMediaData && !self.flac.packets.count; block++) {
@@ -440,11 +479,11 @@ static PhemiosPresentation *held_presentation(void) {
     if (!self.retired) [self finish:@"Le Mac a interrompu le partage de la fenêtre Phémios."];
 }
 - (void)assetWriter:(AVAssetWriter *)writer didOutputSegmentData:(NSData *)data segmentType:(AVAssetSegmentType)type segmentReport:(AVAssetSegmentReport *)report {
-    if (self.retired) return;
+    if (self.retired || (writer != self.writer && writer != self.audioWriter)) return;
     if (data.length > 8 * 1024 * 1024) { [self finish:@"Le flux de présentation dépasse la taille autorisée."]; return; }
     BOOL separateAudio = writer == self.audioWriter;
     PhemiosHlsTrack *track = separateAudio ? self.audioTrack : self.videoTrack;
-    NSString *initialization = separateAudio ? @"audio-init.mp4" : @"init.mp4";
+    NSString *initialization = separateAudio ? @"audio-init.mp4" : (self.formatGeneration ? [NSString stringWithFormat:@"init-%lu.mp4", (unsigned long)self.formatGeneration] : @"init.mp4");
     NSString *playlistName = separateAudio ? @"audio.m3u8" : (self.airplay ? @"index.m3u8" : @"stream.m3u8");
     BOOL ready = NO;
     @synchronized(self) {
@@ -464,19 +503,35 @@ static PhemiosPresentation *held_presentation(void) {
             for (AVAssetSegmentTrackReport *row in report.trackReports) duration = fmax(duration, CMTimeGetSeconds(row.duration));
             if (!isfinite(duration) || duration <= 0 || round(duration) > 1) { [self finish:@"Le flux TV a été interrompu trop longtemps."]; return; }
             track.mediaTime += duration; self.resources[name] = data;
-            [track.segments addObject:@{@"name":name,@"duration":@(duration),@"sequence":@(track.sequence - 1)}];
+            [track.segments addObject:@{@"name":name,@"duration":@(duration),@"sequence":@(track.sequence - 1),@"initialization":initialization,@"generation":@(self.formatGeneration)}];
             NSDictionary *removed = nil;
             if (track.segments.count > 8) { removed = track.segments.firstObject; [track.segments removeObjectAtIndex:0]; }
             double window = 0; for (NSDictionary *row in track.segments) window += [row[@"duration"] doubleValue];
             track.longest = fmax(track.longest, window);
-            if (removed) [track.retained addObject:@{@"name":removed[@"name"],@"expires":@(track.mediaTime + [removed[@"duration"] doubleValue] + track.longest)}];
+            if (removed) [track.retained addObject:@{@"name":removed[@"name"],@"expires":@(track.mediaTime + [removed[@"duration"] doubleValue] + track.longest),@"initialization":removed[@"initialization"]}];
             while (track.retained.count && [track.retained.firstObject[@"expires"] doubleValue] <= track.mediaTime) {
                 [self.resources removeObjectForKey:track.retained.firstObject[@"name"]]; [track.retained removeObjectAtIndex:0];
             }
+            if (self.airplay && self.pcmRead) {
+                NSMutableSet *needed = [NSMutableSet setWithObject:initialization];
+                for (NSDictionary *row in track.segments) [needed addObject:row[@"initialization"]];
+                for (NSDictionary *row in track.retained) [needed addObject:row[@"initialization"]];
+                for (NSString *key in self.resources.allKeys) {
+                    if (([key isEqualToString:@"init.mp4"] || ([key hasPrefix:@"init-"] && [key hasSuffix:@".mp4"])) && ![needed containsObject:key]) [self.resources removeObjectForKey:key];
+                }
+            }
             NSUInteger bytes = 0; for (NSData *resource in self.resources.allValues) bytes += resource.length;
-            if (self.resources.count > (self.flac ? 68u : 34u) || bytes > (self.pcmRead ? 256u : 64u) * 1024 * 1024) { [self finish:@"Le flux de présentation dépasse la mémoire autorisée."]; return; }
-            NSMutableString *playlist = [NSMutableString stringWithFormat:@"#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:%@\n#EXT-X-INDEPENDENT-SEGMENTS\n#EXT-X-MAP:URI=\"%@\"\n",track.segments.firstObject[@"sequence"],initialization];
-            for (NSDictionary *row in track.segments) [playlist appendFormat:@"#EXTINF:%.6f,\n%@\n",[row[@"duration"] doubleValue],row[@"name"]];
+            if (self.resources.count > ((self.flac || (self.airplay && self.pcmRead)) ? 68u : 34u) || bytes > (self.pcmRead ? 256u : 64u) * 1024 * 1024) { [self finish:@"Le flux de présentation dépasse la mémoire autorisée."]; return; }
+            NSMutableString *playlist = [NSMutableString stringWithFormat:@"#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:%@\n#EXT-X-DISCONTINUITY-SEQUENCE:%@\n#EXT-X-INDEPENDENT-SEGMENTS\n",track.segments.firstObject[@"sequence"],track.segments.firstObject[@"generation"]];
+            NSString *previousMap = nil;
+            for (NSDictionary *row in track.segments) {
+                NSString *map = row[@"initialization"];
+                if (![previousMap isEqualToString:map]) {
+                    if (previousMap) [playlist appendString:@"#EXT-X-DISCONTINUITY\n"];
+                    [playlist appendFormat:@"#EXT-X-MAP:URI=\"%@\"\n",map]; previousMap = map;
+                }
+                [playlist appendFormat:@"#EXTINF:%.6f,\n%@\n",[row[@"duration"] doubleValue],row[@"name"]];
+            }
             self.resources[playlistName] = [playlist dataUsingEncoding:NSUTF8StringEncoding];
             ready = self.videoTrack.mediaTime >= 3 && self.resources[@"init.mp4"] && self.resources[@"index.m3u8"]
                 && (!self.flac || (self.audioTrack.mediaTime >= 3 && self.resources[@"audio-init.mp4"] && self.resources[@"audio.m3u8"]));

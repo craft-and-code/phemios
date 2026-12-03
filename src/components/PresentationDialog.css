@@ -168,3 +168,17 @@
   align-items: center;
   gap: var(--control-gap);
 }
+
+/* This follows the current track; native receiver controls still describe the live HLS stream. */
+.playback-tv-clock {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 24px;
+  z-index: 4;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  padding: 4px 8px;
+  background: var(--background);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}

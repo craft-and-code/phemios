@@ -20,9 +20,15 @@ import { Feedback } from "./Feedback";
 import { pointerCoverTilt, audioCoverScale } from "../visualizer/cover-tilt";
 import { t } from "../i18n";
 import "./PlaybackCoverDetails.css";
+export interface PlaybackScroll {
+  reference: string;
+  progress: number;
+}
 /** Props-only immersive cover, sourced facts and real callback meters; motion is optional. */
 export function PlaybackCoverDetails(props: {
   reference: string;
+  scroll?:
+    { value: PlaybackScroll; publish?: ((value: PlaybackScroll) => void) | undefined } | undefined;
   title: string;
   artist: string;
   artistReference?: string | undefined;
@@ -61,6 +67,24 @@ export function PlaybackCoverDetails(props: {
   };
   const [tilt, setTilt] = createSignal({ x: 0, y: 0 });
   const track = createMemo(() => props.reference);
+  let viewport: HTMLDivElement | undefined;
+  const restoreScroll = () => {
+    const shared = props.scroll;
+    if (!viewport || !shared || shared.publish) return;
+    const progress = shared.value.reference === props.reference ? shared.value.progress : 0;
+    viewport.scrollTop =
+      Math.max(0, Math.min(1, progress)) * (viewport.scrollHeight - viewport.clientHeight);
+  };
+  createEffect(() => {
+    void props.reference;
+    void props.scroll?.value;
+    queueMicrotask(restoreScroll);
+  });
+  onMount(() => {
+    const observer = new ResizeObserver(restoreScroll);
+    if (viewport?.firstElementChild) observer.observe(viewport.firstElementChild);
+    onCleanup(() => observer.disconnect());
+  });
   const titleHref = () => {
     const reference = track();
     if (reference.startsWith("radio:")) return "#/radio";
@@ -157,7 +181,21 @@ export function PlaybackCoverDetails(props: {
     reduced.removeEventListener("change", accessibility);
   });
   return (
-    <div class="playback-cover-host">
+    <div
+      class="playback-cover-host"
+      ref={(node) => {
+        viewport = node;
+      }}
+      onScroll={(event) => {
+        const node = event.currentTarget,
+          extent = node.scrollHeight - node.clientHeight;
+        if (extent > 0)
+          props.scroll?.publish?.({
+            reference: props.reference,
+            progress: node.scrollTop / extent,
+          });
+      }}
+    >
       <div class="playback-cover-details">
         <div class="playback-cover-left">
           <div class="playback-cover-artwork-area">

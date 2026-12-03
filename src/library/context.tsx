@@ -1813,7 +1813,10 @@ export function LibraryProvider(props: ParentProps) {
   const audioChain = createAudioChainObserver({
     owner: session,
     route: diagnosticRoute,
-    read: playbackState,
+    read: () =>
+      diagnosticRoute() === "network"
+        ? Promise.resolve(networkAudio.observation())
+        : playbackState(),
   });
   const value: Library = {
     audioChain,

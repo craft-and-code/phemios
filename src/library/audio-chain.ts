@@ -7,9 +7,13 @@ export interface AudioChain {
   live: boolean;
   state: "playing" | "paused";
   id: string;
-  route: "catalogue" | "cd" | "media" | "integer" | "dop";
-  destination: "device" | "tv";
-  policy: "dsp" | "without-effects" | "bit-perfect" | "dop";
+  route: "catalogue" | "cd" | "media" | "integer" | "dop" | "network";
+  destination: "device" | "tv" | "network";
+  policy: "dsp" | "without-effects" | "bit-perfect" | "dop" | "original";
+  scope?: "prepared_pcm" | "original_file";
+  occurrence?: number;
+  bytesSent?: number;
+  renderedFrames?: number;
   precision: 64 | null;
   effects: string[];
   input: ChainFormat | null;
@@ -61,9 +65,9 @@ export function parseAudioChain(value: unknown): AudioChain | null {
     typeof c.id !== "string" ||
     c.id.length > 160 ||
     !c.id ||
-    !["catalogue", "cd", "media", "integer", "dop"].includes(c.route) ||
-    !["device", "tv"].includes(c.destination) ||
-    !["dsp", "without-effects", "bit-perfect", "dop"].includes(c.policy) ||
+    !["catalogue", "cd", "media", "integer", "dop", "network"].includes(c.route) ||
+    !["device", "tv", "network"].includes(c.destination) ||
+    !["dsp", "without-effects", "bit-perfect", "dop", "original"].includes(c.policy) ||
     ![64, null].includes(c.precision) ||
     !Array.isArray(c.effects) ||
     c.effects.length > 16 ||
@@ -71,13 +75,31 @@ export function parseAudioChain(value: unknown): AudioChain | null {
     !(c.consumedFrames === null || count(c.consumedFrames))
   )
     throw Error("Chaîne audio observée invalide.");
-  const pcm = ["catalogue", "cd", "media"].includes(c.route);
+  const network = c.route === "network";
+  if (
+    network
+      ? c.destination !== "network" ||
+        !["prepared_pcm", "original_file"].includes(c.scope ?? "") ||
+        !count(c.occurrence) ||
+        c.occurrence >= 64 ||
+        !count(c.bytesSent) ||
+        c.bytesSent === 0 ||
+        c.health !== null ||
+        c.consumedFrames !== null ||
+        (c.scope === "prepared_pcm"
+          ? c.policy !== "dsp" || !count(c.renderedFrames)
+          : c.policy !== "original")
+      : c.destination === "network" || c.scope !== undefined
+  )
+    throw Error("Parcours réseau incohérent.");
+  const pcm =
+    ["catalogue", "cd", "media"].includes(c.route) || (network && c.scope === "prepared_pcm");
   if (
     pcm
       ? c.precision !== 64 || !["dsp", "without-effects"].includes(c.policy)
       : c.precision !== null ||
         c.effects.length !== 0 ||
-        c.policy !== (c.route === "dop" ? "dop" : "bit-perfect")
+        c.policy !== (network ? "original" : c.route === "dop" ? "dop" : "bit-perfect")
   )
     throw Error("Parcours audio incohérent.");
   const input = format(c.input, true),
@@ -109,12 +131,6 @@ export function observeAudio(
   raw: unknown,
   expected: "media" | "network" | "local",
 ): AudioObservation {
-  if (expected === "network")
-    return {
-      chain: null,
-      state: "unknown",
-      reason: "Le récepteur réseau ne fournit pas de télémétrie DSP pour cette session.",
-    };
   const r = raw as { audio_chain?: unknown; status?: string; device?: string };
   if (
     expected === "local" &&
@@ -127,6 +143,13 @@ export function observeAudio(
       reason: "Traitement confié à HQPlayer ; le DSP local n’est pas utilisé.",
     };
   const chain = parseAudioChain(r?.audio_chain);
+  if (expected === "network" ? chain?.route !== "network" : chain?.route === "network")
+    return {
+      chain: null,
+      state: "unknown",
+      reason: "En attente du flux réseau confirmé par le récepteur.",
+    };
+
   if (expected === "media" && chain?.route !== "media")
     return {
       chain: null,
@@ -153,6 +176,7 @@ export function chainLabel(o: AudioObservation): string {
         ? "HQPlayer · DSP externe"
         : "DSP · non observé";
   if (!o.chain.live) return "Dernier flux observé · sortie fermée";
+  if (o.chain.policy === "original") return "Fichier d’origine · DSP contourné";
   if (o.chain.route === "dop") return "DoP · DSP contourné";
   if (o.chain.route === "integer") return "Bit-perfect · DSP contourné";
   return o.chain.effects.length ? "DSP 64 bits · actif" : "DSP 64 bits · neutre";
@@ -175,6 +199,8 @@ export function measurement(
   elapsedMs: number,
 ): ChainMeasurement {
   if (first.id !== current.id) throw Error("Le flux audio a changé. La mesure a été arrêtée.");
+  if (first.route === "network" || current.route === "network")
+    throw Error("Mesures de préparation du flux transmis ; traitements du récepteur non mesurés.");
   const h = current.health,
     d = current.diagnostics;
   const queued = h ? (h.queued_frames * 1000) / h.sample_rate : null;

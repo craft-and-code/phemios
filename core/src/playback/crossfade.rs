@@ -531,6 +531,11 @@ impl Mixer<'_> {
                     next.poll_preload()?;
                     if let Some(format) = &next.format
                         && next.failure.is_none()
+                        && !self.output.presentation_boundary(
+                            format.rate,
+                            format.layout,
+                            next.settings.render.output_rate,
+                        )
                         && let Err(error) = self.output.validate_presentation_source(
                             format.rate,
                             format.layout,
@@ -586,11 +591,16 @@ impl Mixer<'_> {
                     std::thread::sleep(Duration::from_millis(2));
                     continue;
                 }
-                if self
-                    .next
-                    .as_ref()
-                    .is_some_and(|next| self.current.changes_speakers(next))
-                {
+                if self.next.as_ref().is_some_and(|next| {
+                    self.current.changes_speakers(next)
+                        || next.format.as_ref().is_some_and(|format| {
+                            self.output.presentation_boundary(
+                                format.rate,
+                                format.layout,
+                                next.settings.render.output_rate,
+                            )
+                        })
+                }) {
                     self.finish_processed()?;
                     self.deliver_processed()?;
                     post::signal_end(self.signals, self.sent, self.delivered, self.post.as_ref());
@@ -659,10 +669,16 @@ impl Mixer<'_> {
                 continue;
             }
             if self.mixing.is_none()
-                && !self
-                    .next
-                    .as_ref()
-                    .is_some_and(|next| self.current.changes_speakers(next))
+                && !self.next.as_ref().is_some_and(|next| {
+                    self.current.changes_speakers(next)
+                        || next.format.as_ref().is_some_and(|format| {
+                            self.output.presentation_boundary(
+                                format.rate,
+                                format.layout,
+                                next.settings.render.output_rate,
+                            )
+                        })
+                })
                 && let Some(next) = &mut self.next
                 && self.current.independent
                 && next.independent

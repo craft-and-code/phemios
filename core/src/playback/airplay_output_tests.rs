@@ -330,3 +330,91 @@ fn reopening_a_cast_voice_retains_the_active_wider_carrier_and_processed_low_bit
     assert_eq!(lease.format().unwrap().unwrap().bits, 32);
     assert_eq!(target[0], expected);
 }
+
+#[test]
+fn a_new_airplay_output_admits_the_next_native_clock_and_speakers() {
+    let signals = Arc::new(Signals::default());
+    let lease = crate::airplay_pcm::Lease::begin(&signals.airplay).unwrap();
+    let old = Output::open_preferred("not-a-local-device", signals.clone(), Some(44100)).unwrap();
+    old.admit_presentation(aede_audio::dsp::ChannelLayout::STEREO)
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while lease.format().unwrap().is_none() {
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    drop(old);
+    while lease.read(&mut [[0; 8]; 8192]).unwrap().frames != 0 {}
+    let next = Output::open_speakers(
+        "not-a-local-device",
+        signals,
+        Some(96000),
+        Default::default(),
+        6,
+        false,
+        24,
+    )
+    .unwrap();
+    next.admit_presentation(aede_audio::dsp::ChannelLayout::Mask(0x3f))
+        .expect("the next source must reopen its native format under the same TV lease");
+    while lease.format().unwrap().unwrap().rate != 96000 {
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let format = lease.format().unwrap().unwrap();
+    assert_eq!(
+        (format.rate, format.channels, format.mask),
+        (96000, 6, 0x3f)
+    );
+}
+
+#[test]
+fn airplay_software_volume_is_applied_once_and_mute_keeps_all_output_words_silent() {
+    for (processed, input, volume, expected) in [
+        (false, 0.5_f64, 0.25_f64, 0x10000000_i32),
+        (true, 0.125, 0.25, 0x10000000),
+        (false, 0.5, 0.0, 0),
+    ] {
+        let signals = Arc::new(Signals::default());
+        let lease = crate::airplay_pcm::Lease::begin(&signals.airplay).unwrap();
+        signals.volume.store(volume.to_bits(), Ordering::Release);
+        signals.ramp_ms.store(0, Ordering::Release);
+        let mut output =
+            Output::open_preferred("not-a-local-device", signals.clone(), Some(44100)).unwrap();
+        if processed {
+            output.processed_pcm();
+        }
+        let count = 441;
+        for _ in 0..count {
+            output.producer.push([input; 8]).unwrap();
+        }
+        output.finish();
+        output
+            .admit_presentation(aede_audio::dsp::ChannelLayout::STEREO)
+            .unwrap();
+        signals.paused.store(false, Ordering::Release);
+        let mut actual = Vec::new();
+        let mut block = [[0; 8]; 8192];
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while output.consumed.load(Ordering::Acquire) < count as u64 || actual.len() < count {
+            let read = lease.read(&mut block).unwrap();
+            actual.extend_from_slice(&block[..read.frames]);
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        output.freeze().unwrap();
+        let start = if expected == 0 {
+            0
+        } else {
+            actual.iter().position(|frame| frame[0] != 0).unwrap()
+        };
+        assert_eq!(
+            actual[start..start + count]
+                .iter()
+                .map(|frame| [frame[0], frame[1]])
+                .collect::<Vec<_>>(),
+            vec![[expected; 2]; count]
+        );
+        assert_eq!(signals.volume.load(Ordering::Relaxed), volume.to_bits());
+    }
+}

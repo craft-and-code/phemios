@@ -263,3 +263,26 @@ fn separate_lossless_audio_resources_stay_in_the_exact_capability_and_filename_g
         assert!(admitted(&format!("GET /cap/{name} HTTP/1.1\r\n\r\n"), "cap").is_none());
     }
 }
+
+#[test]
+fn airplay_initialization_epochs_remain_capability_scoped_and_count_as_initializations() {
+    for name in ["init-1.mp4", "init-123.mp4"] {
+        assert_eq!(
+            admitted(&format!("GET /secret/{name} HTTP/1.1\r\n\r\n"), "secret"),
+            Some((name, "GET"))
+        );
+        let mut report = DeliveryReport::default();
+        report.resource_mut(name).requested += 1;
+        assert_eq!(report.init.requested, 1);
+        assert_eq!(report.fragments.requested, 0);
+    }
+    for name in [
+        "init-.mp4",
+        "init-../2.mp4",
+        "init-2.mp4?x=1",
+        "audio-init-1.mp4",
+        "init-9999999999999999999999999999999999.mp4",
+    ] {
+        assert!(admitted(&format!("GET /secret/{name} HTTP/1.1\r\n\r\n"), "secret").is_none());
+    }
+}

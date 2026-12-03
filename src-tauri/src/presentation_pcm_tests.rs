@@ -15,6 +15,7 @@ fn native_reads_stop_at_logout_replacement_source_switch_and_retirement() {
             lease,
             player,
             closed: AtomicBool::new(false),
+            format: Mutex::new(None),
             owner: Mutex::new(Some(Owner {
                 source: Source::Local,
                 media: false,

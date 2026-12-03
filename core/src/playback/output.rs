@@ -416,9 +416,13 @@ impl Output {
                 }
                 if prior == 0 {
                     let held = destination.format()?;
-                    if held.is_some_and(|held| {
-                        held.rate != self.rate || held.mask != positions || held.bits < requested
-                    }) {
+                    if destination.target != crate::airplay_pcm::Target::AirPlay
+                        && held.is_some_and(|held| {
+                            held.rate != self.rate
+                                || held.mask != positions
+                                || held.bits < requested
+                        })
+                    {
                         return Err("Le format PCM a changé. Relancez le partage TV pour conserver sa fréquence, sa précision et ses canaux.".into());
                     }
                     // Reopening a narrower source retains the already running lossless carrier.
@@ -432,6 +436,24 @@ impl Output {
         }
         let _ = (layout, source_bits);
         Ok(())
+    }
+
+    /// A source-format boundary opens another native AirPlay rendition, never an implicit conversion.
+    pub(super) fn presentation_boundary(
+        &self,
+        rate: u32,
+        layout: aede_audio::dsp::ChannelLayout,
+        explicit_rate: Option<u32>,
+    ) -> bool {
+        #[cfg(target_os = "macos")]
+        if let Some(mask) = &self.airplay_mask {
+            return crate::airplay_pcm::current(&self.signals.airplay).is_some_and(|destination| {
+                destination.target == crate::airplay_pcm::Target::AirPlay
+            }) && (explicit_rate.unwrap_or(rate) != self.rate
+                || layout.mask() != Some(mask.load(Ordering::Acquire)));
+        }
+        let _ = (rate, layout, explicit_rate);
+        false
     }
 
     /// A next voice cannot silently change the source format inside a live native HLS rendition.

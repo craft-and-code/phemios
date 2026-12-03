@@ -156,3 +156,36 @@ it("admits the complete software chain only with bounded native format and timin
     }),
   ).toThrow();
 });
+
+it("requires network preparation and owned delivery evidence rather than local intent", () => {
+  const c = {
+    ...chainFixture(),
+    route: "network",
+    destination: "network",
+    scope: "prepared_pcm",
+    occurrence: 2,
+    bytesSent: 500,
+    renderedFrames: 1000,
+    health: null,
+    consumedFrames: null,
+  };
+  expect(observeAudio({ audio_chain: c }, "network").chain?.output.channels).toBe(6);
+  expect(observeAudio({ audio_chain: c }, "local").chain).toBeNull();
+  const prepared = parseAudioChain(c)!;
+  expect(() => measurement(null, prepared, prepared, 1000)).toThrow();
+  expect(() => parseAudioChain({ ...c, bytesSent: 0 })).toThrow();
+  expect(() => parseAudioChain({ ...c, health: chainFixture().health })).toThrow();
+  expect(() => parseAudioChain({ ...c, scope: "original_file" })).toThrow();
+  const original = {
+    ...c,
+    scope: "original_file",
+    policy: "original",
+    precision: null,
+    diagnostics: null,
+    effects: [],
+    input: null,
+  };
+  expect(chainLabel(observeAudio({ audio_chain: original }, "network"))).toBe(
+    "Fichier d’origine · DSP contourné",
+  );
+});

@@ -11,6 +11,7 @@ import { PlaybackCoverDetails } from "../../../src/components/PlaybackCoverDetai
 import { PlaybackMeterSettings } from "../../../src/components/PlaybackMeterSettings";
 import { createPlaybackMeterPreference } from "../../../src/library/playback-meter-preference";
 import "../../../src/styles/settings.css";
+import { TelevisionDocument } from "../../../src/presentation/TelevisionDocument";
 const meta = {
   title: "Media/PlaybackCoverDetails",
   component: PlaybackCoverDetails,
@@ -635,5 +636,81 @@ export const TelevisionInset: Story = {
     expect(Math.abs(cover.left - frame.left - (cover.top - frame.top))).toBeLessThan(1);
     expect(cover.bottom).toBeLessThan(frame.bottom);
     canvasElement.dataset.televisionInsetChecked = "passed";
+  },
+};
+
+export const TelevisionScroll: Story = {
+  render: (args) => {
+    const [target, setTarget] = createSignal<Window>();
+    const [scroll, setScroll] = createSignal({ reference: args.reference, progress: 0 });
+    const facts = Array.from({ length: 36 }, (_, n) => ({
+      label: `Fact ${n}`,
+      value: `Detail ${n}`,
+    }));
+    let mac!: HTMLDivElement;
+    return (
+      <>
+        <button
+          onClick={() => {
+            const host = mac.querySelector<HTMLElement>(".playback-cover-host")!;
+            host.scrollTop = (host.scrollHeight - host.clientHeight) * 0.6;
+            host.dispatchEvent(new Event("scroll"));
+          }}
+        >
+          Scroll Mac details
+        </button>
+        <div
+          ref={(node) => {
+            mac = node;
+          }}
+          class="playback-stage"
+          style={{ height: "320px", display: "flex", overflow: "hidden" }}
+        >
+          <PlaybackCoverDetails
+            {...args}
+            facts={facts}
+            scroll={{ value: scroll(), publish: setScroll }}
+          />
+        </div>
+        <iframe
+          title="TV cover details"
+          srcdoc="<!doctype html><html><head></head><body></body></html>"
+          style={{ width: "100%", height: "300px", border: "0" }}
+          onLoad={(e) => setTarget(e.currentTarget.contentWindow!)}
+        />
+        <Show when={target()}>
+          {(view) => (
+            <TelevisionDocument target={view()} onReady={() => {}}>
+              <div
+                class="playback-stage"
+                style={{ height: "280px", display: "flex", overflow: "hidden" }}
+              >
+                <PlaybackCoverDetails {...args} facts={facts} scroll={{ value: scroll() }} />
+              </div>
+            </TelevisionDocument>
+          )}
+        </Show>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await waitFor(() =>
+      expect(
+        canvasElement
+          .querySelector("iframe")!
+          .contentDocument!.querySelector(".playback-cover-host"),
+      ).not.toBeNull(),
+    );
+    const mac = canvasElement.querySelector<HTMLElement>(".playback-cover-host")!;
+    const tv = canvasElement
+      .querySelector("iframe")!
+      .contentDocument!.querySelector<HTMLElement>(".playback-cover-host")!;
+    await userEvent.click(c.getByRole("button", { name: "Scroll Mac details" }));
+    expect(mac.scrollTop).toBeGreaterThan(0);
+    await waitFor(() =>
+      expect(Math.abs(tv.scrollTop / (tv.scrollHeight - tv.clientHeight) - 0.6)).toBeLessThan(0.02),
+    );
+    canvasElement.dataset.tvScrollChecked = "passed";
   },
 };

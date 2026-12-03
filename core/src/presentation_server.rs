@@ -128,7 +128,11 @@ fn admitted<'a>(request: &'a str, capability: &str) -> Option<(&'a str, &'a str)
     let fragment = name.strip_prefix("audio-").unwrap_or(name);
     let sequence = fragment
         .strip_prefix("segment-")
-        .and_then(|v| v.strip_suffix(".m4s"));
+        .and_then(|v| v.strip_suffix(".m4s"))
+        .or_else(|| {
+            name.strip_prefix("init-")
+                .and_then(|v| v.strip_suffix(".mp4"))
+        });
     if !matches!(
         name,
         "index.m3u8" | "stream.m3u8" | "audio.m3u8" | "init.mp4" | "audio-init.mp4"

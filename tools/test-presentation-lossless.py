@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory(prefix="phemios-native-alac-") as folder:
         assert audio["codec_name"] == ("flac" if cast else "alac") and int(audio["bits_per_raw_sample"]) == bits, audio
         assert audio["channel_layout"] == ({4:"quad", 5:"5.0(side)", 6:"5.1(side)"}.get(channels, layouts[channels]) if cast else layouts[channels]), audio
         raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(movie), "-map", "0:a", "-f", "s32le", "-acodec", "pcm_s32le", "-"])
-        frames = rate * 4
+        frames = rate * (2 if movie.stem.startswith("transition-") else 4)
         expected = bytearray(frames * channels * 4)
         for frame in range(frames):
             for channel in range(channels):
@@ -51,7 +51,11 @@ with tempfile.TemporaryDirectory(prefix="phemios-native-alac-") as folder:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        for name, mode in [("44100-2", "audio"), ("96000-6", "audio"), ("192000-2-video", "video"), ("cast-44100-2-24", "video")]:
+        for name, mode in [("44100-2", "audio"), ("96000-6", "audio"), ("192000-2-video", "video"), ("cast-44100-2-24", "video"), ("transition", "audio-transition"), ("transition-video", "video-transition")]:
+            if name.startswith("transition"):
+                # This finite fixture must play through the two-second format boundary.
+                playlist = root / name / "index.m3u8"
+                playlist.write_text(playlist.read_text() + "#EXT-X-ENDLIST\n")
             url = f"http://127.0.0.1:{server.server_port}/{name}/index.m3u8"
             subprocess.run([sys.argv[2], url, mode], check=True, timeout=30)
     finally:

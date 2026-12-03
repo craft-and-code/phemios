@@ -250,7 +250,8 @@ static void avc_codec_uses_the_bounded_decoder_record(void) {
     invalid[3] = 12; invalid[8] = 2;
     assert(presentation_avc_codec([NSData dataWithBytes:invalid length:sizeof(invalid)]) == nil);
     PhemiosPresentation *unexpected = [PhemiosPresentation new];
-    [unexpected assetWriter:[[AVAssetWriter alloc] initWithContentType:UTTypeMPEG4Movie] didOutputSegmentData:[NSData data] segmentType:AVAssetSegmentTypeInitialization segmentReport:nil];
+    unexpected.writer = [[AVAssetWriter alloc] initWithContentType:UTTypeMPEG4Movie];
+    [unexpected assetWriter:unexpected.writer didOutputSegmentData:[NSData data] segmentType:AVAssetSegmentTypeInitialization segmentReport:nil];
     assert(unexpected.retired && unexpected.failure.length > 0);
 }
 static void playback_crop_excludes_chrome_and_fills_a_sixteen_nine_frame(void) {

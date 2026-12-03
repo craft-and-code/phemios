@@ -18,6 +18,7 @@ pub(super) struct Input {
     player: Arc<Player>,
     owner: Mutex<Option<Owner>>,
     closed: AtomicBool,
+    format: Mutex<Option<phemios_core::airplay_pcm::Format>>,
 }
 struct Owner {
     source: phemios_core::federation::Source,
@@ -86,6 +87,7 @@ impl Input {
             player,
             owner: Mutex::new(Some(owner)),
             closed: AtomicBool::new(false),
+            format: Mutex::new(None),
         }))
     }
     pub(super) fn close(&self) {
@@ -142,16 +144,22 @@ pub(super) extern "C" fn read(
             if input.closed.load(Ordering::Acquire) {
                 return Err("Destination TV retirée.".into());
             }
-            let Some(format) = input.lease.format()? else {
-                return Ok(Info::default());
-            };
             let frames = if capacity == 0 {
                 &mut []
             } else {
                 // SAFETY: C supplies capacity * eight writable i32 words for this synchronous call.
                 unsafe { std::slice::from_raw_parts_mut(target.cast::<[i32; 8]>(), capacity) }
             };
-            let read = input.lease.read(frames)?;
+            let mut observed = input.format.lock().map_err(|_| "Format TV indisponible.")?;
+            let read = input
+                .lease
+                .read_format(frames, if capacity == 0 { None } else { *observed })?;
+            if capacity == 0 {
+                *observed = read.format;
+            }
+            let Some(format) = read.format else {
+                return Ok(Info::default());
+            };
             Ok(Info {
                 rate: format.rate,
                 channels: u32::from(format.channels),

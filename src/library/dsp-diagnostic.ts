@@ -115,7 +115,13 @@ export function createDspDiagnostic(options: {
   // Do not subscribe this effect to its own aggregate updates.
   function start() {
     const o = options.observation();
-    if (!o.chain?.live || o.chain.state !== "playing" || o.state !== "playing") return;
+    if (
+      !o.chain?.live ||
+      o.chain.route === "network" ||
+      o.chain.state !== "playing" ||
+      o.state !== "playing"
+    )
+      return;
     first = o.chain;
     started = performance.now();
     limit = Number(duration()) * 1000;

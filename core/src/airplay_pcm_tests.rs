@@ -38,7 +38,7 @@ fn format_changes_never_become_silent_rate_conversion_or_downmix() {
             ..format()
         },
     ] {
-        let receiver = Lease::isolated();
+        let receiver = Lease::for_target(Target::Chromecast);
         let mut old = Sender::new(receiver.0.clone(), 8);
         old.admit(format()).unwrap();
         let mut new = Sender::new(receiver.0.clone(), 8);
@@ -110,4 +110,48 @@ fn only_the_exact_account_and_native_media_ticket_can_publish_to_a_route() {
     assert!(destination.admit_scope("server:7").is_err());
     lease.close();
     assert!(lease.read(&mut [[0; 8]; 1]).is_err());
+}
+
+#[test]
+fn airplay_format_epochs_can_change_without_replacing_the_owned_destination() {
+    let receiver = Lease::isolated();
+    let first = Format {
+        rate: 44100,
+        channels: 2,
+        mask: 3,
+        bits: 32,
+    };
+    let next = Format {
+        rate: 96000,
+        channels: 6,
+        mask: 0x3f,
+        bits: 32,
+    };
+    let mut old = Sender::new(receiver.0.clone(), 8);
+    old.admit(first).unwrap();
+    old.write(&[[17; 8]]).unwrap();
+    assert_eq!(receiver.read(&mut [[0; 8]; 8]).unwrap().frames, 1);
+    let mut successor = Sender::new(receiver.0.clone(), 8);
+    successor
+        .admit(next)
+        .expect("an owned AirPlay encoder must be able to start a new format epoch");
+    successor.write(&[[29; 8]]).unwrap();
+    assert!(old.write(&[[31; 8]]).is_err());
+    let mut frames = [[7; 8]; 8];
+    let changed = receiver.read_format(&mut frames, Some(first)).unwrap();
+    assert_eq!(
+        changed.frames, 0,
+        "an old encoder cannot consume the new format's words"
+    );
+    assert_eq!(changed.format, Some(next));
+    assert_eq!(frames, [[7; 8]; 8]);
+    assert_eq!(
+        receiver
+            .read_format(&mut frames, Some(next))
+            .unwrap()
+            .frames,
+        1
+    );
+    assert_eq!(frames[0], [29; 8]);
+    assert_eq!(receiver.format().unwrap(), Some(next));
 }

@@ -15,11 +15,24 @@ import { createAudioChainObserver } from "../../../src/library/audio-chain-obser
 import { softwareChainFixture } from "../../../src/library/dsp-diagnostic-test-fixtures";
 import { Icon } from "../../../src/components/Icon";
 function Example(props: {
-  scenario: "active" | "neutral" | "dop" | "integer" | "unknown" | "hq" | "paused";
+  scenario: "active" | "neutral" | "dop" | "integer" | "unknown" | "hq" | "paused" | "network";
   popup?: boolean;
   fullChain?: boolean;
 }) {
   const o = observationFixture();
+  if (props.scenario === "network") {
+    o.chain = {
+      ...o.chain!,
+      route: "network",
+      destination: "network",
+      scope: "prepared_pcm",
+      occurrence: 1,
+      bytesSent: 12582912,
+      renderedFrames: 96000,
+      health: null,
+      consumedFrames: null,
+    };
+  }
   if (props.scenario === "neutral") o.chain!.effects = [];
   if (props.scenario === "paused") {
     o.state = "paused";
@@ -144,7 +157,7 @@ function Example(props: {
               <button
                 class="phemios-button phemios-button-secondary"
                 type="button"
-                disabled={!o.chain?.live || o.state !== "playing"}
+                disabled={!o.chain?.live || o.chain.route === "network" || o.state !== "playing"}
                 onClick={() => setRunning(!running())}
               >
                 {running() ? "Arrêter l’observation" : "Observer le flux"}
@@ -306,5 +319,30 @@ export const FullSoftwareChain: Story = {
     const bounds = canvasElement.getBoundingClientRect();
     expect(table.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right + 1);
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+  },
+};
+
+export const ObservedNetwork: Story = {
+  args: { scenario: "network" },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    expect(
+      c.getByText("Flux confirmé par le récepteur · sortie physique non mesurée"),
+    ).toBeVisible();
+    expect(
+      c.getByText(
+        "Mesures de préparation du flux transmis ; traitements du récepteur non mesurés.",
+      ),
+    ).toBeVisible();
+    expect(c.getByText("Octets envoyés (plages répétées incluses)")).toBeVisible();
+    expect(c.getByRole("button", { name: "Observer le flux" })).toBeDisabled();
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    const card = canvasElement.querySelector(".dsp-chain-summary")!.getBoundingClientRect();
+    for (const cell of canvasElement.querySelectorAll(".dsp-chain-summary dd")) {
+      const b = cell.getBoundingClientRect();
+      expect(b.left).toBeGreaterThanOrEqual(card.left);
+      expect(b.right).toBeLessThanOrEqual(card.right + 1);
+    }
+    canvasElement.dataset.dspChecked = "passed";
   },
 };

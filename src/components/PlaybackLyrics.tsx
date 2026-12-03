@@ -11,6 +11,7 @@ export function PlaybackLyrics(props: {
   text: string;
   cue?: string | number;
   floating?: boolean;
+  background?: boolean;
   hidden?: boolean;
   typography?: LyricTypography;
   audio?: BassSample;
@@ -19,7 +20,7 @@ export function PlaybackLyrics(props: {
   const [position, setPosition] = createSignal({ x: 50, y: 50 }),
     [dragging, setDragging] = createSignal(false),
     [scale, setScale] = createSignal(1),
-    [hidden, setHidden] = createSignal(document.hidden);
+    [hidden, setHidden] = createSignal(!props.background && document.hidden);
   const phrase = createLyricPhrase(
     () => props.text,
     () => props.cue ?? props.text,
@@ -74,9 +75,31 @@ export function PlaybackLyrics(props: {
     schedule();
   });
   onMount(() => {
-    const visibility = () => setHidden(document.hidden);
+    const visibility = () => setHidden(!props.background && document.hidden);
     document.addEventListener("visibilitychange", visibility);
     onCleanup(() => document.removeEventListener("visibilitychange", visibility));
+    if (props.background) {
+      let previous = performance.now();
+      // A covered TV WebView can suspend its compositor even while the opener keeps polling audio.
+      const timer = window.setInterval(() => {
+        const now = performance.now(),
+          elapsed = Math.max(0, now - previous);
+        previous = now;
+        if (props.hidden || hidden() || dragging() || !element) return;
+        for (const animation of element.getAnimations({ subtree: true })) {
+          if (animation.playState === "finished") continue;
+          const time = typeof animation.currentTime === "number" ? animation.currentTime : 0;
+          const end = animation.effect?.getComputedTiming().endTime;
+          if (typeof end === "number" && Number.isFinite(end) && time + elapsed >= end) {
+            animation.finish();
+          } else {
+            animation.pause();
+            animation.currentTime = time + elapsed;
+          }
+        }
+      }, 1000 / 30);
+      onCleanup(() => window.clearInterval(timer));
+    }
     const observer = new ResizeObserver(schedule);
     if (element) observer.observe(element);
     if (element?.parentElement) observer.observe(element.parentElement);

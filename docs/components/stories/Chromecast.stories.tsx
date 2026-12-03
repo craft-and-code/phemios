@@ -50,6 +50,7 @@ function Example(props: { empty: boolean }) {
               discoveredBind: () => (searched() ? address : ""),
               busy: () => false,
               pendingStart: () => undefined,
+              observation: () => undefined,
               runDevice: () =>
                 playing()
                   ? { name: "Salon", endpoint: "192.168.1.22:8009", protocol: "googlecast" }

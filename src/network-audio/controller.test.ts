@@ -846,3 +846,16 @@ it("cancels preparation before Play submission without waiting for metadata", as
   await starting;
   expect(request.mock.calls.some(([path]) => path.endsWith("/play"))).toBe(false);
 });
+
+it("retires cached network telemetry on an unreadable lease and account change", async () => {
+  const { audio, setSession } = setup();
+  await audio.discover("192.168.1.10");
+  request.mockResolvedValueOnce({ id: 7, status: "running", audio_chain: { id: "network/7/0" } });
+  await audio.start("192.168.1.10", "http://192.168.1.20/device.xml");
+  expect(audio.observation()?.audio_chain).toEqual({ id: "network/7/0" });
+  request.mockRejectedValueOnce(Error("offline"));
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(audio.observation()).toBeUndefined();
+  setSession(undefined);
+  expect(audio.observation()).toBeUndefined();
+});

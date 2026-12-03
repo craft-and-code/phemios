@@ -13,7 +13,9 @@ int main(int argc, const char **argv) {
             fprintf(stderr, "Expected one loopback HTTP presentation URL.\n");
             return 2;
         }
-        BOOL audioOnly = argc == 3 && strcmp(argv[2], "audio") == 0;
+        BOOL audioOnly = argc == 3 && strncmp(argv[2], "audio", 5) == 0;
+        BOOL transition = argc == 3 && strstr(argv[2], "transition") != NULL;
+        double requiredProgress = transition ? 3 : 1;
         AVPlayerItem *item = [AVPlayerItem playerItemWithURL:address.URL];
         AVPlayerItemVideoOutput *output = [[AVPlayerItemVideoOutput alloc] initWithPixelBufferAttributes:@{(NSString *)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA)}];
         output.suppressesPlayerRendering = YES;
@@ -43,10 +45,10 @@ int main(int argc, const char **argv) {
                     width = CVPixelBufferGetWidth(image); height = CVPixelBufferGetHeight(image);
                     CVPixelBufferRelease(image);
                 }
-                if (progress >= 1 && (audioOnly || (width > 0 && height > 0))) break;
+                if (progress >= requiredProgress && (audioOnly || (width > 0 && height > 0))) break;
             }
         }
-        BOOL passed = ready && item.status == AVPlayerItemStatusReadyToPlay && progress >= 1 && (audioOnly || (width > 0 && height > 0));
+        BOOL passed = ready && item.status == AVPlayerItemStatusReadyToPlay && progress >= requiredProgress && (audioOnly || (width > 0 && height > 0));
         if (passed && audioOnly) printf("AVPlayer read audio-only HTTP HLS and advanced %.3f s (muted).\n", progress);
         else if (passed) printf("AVPlayer read HTTP HLS, advanced %.3f s and decoded a %zux%zu frame (muted).\n", progress, width, height);
         else fprintf(stderr, "AVPlayer HLS failed: player=%ld item=%ld control=%ld wait=%s time=%.6f progress=%.6f frame=%zux%zu playerError=%s itemError=%s\n", (long)player.status, (long)item.status, (long)player.timeControlStatus, player.reasonForWaitingToPlay.UTF8String ?: "", CMTimeGetSeconds(player.currentTime), progress, width, height, player.error.description.UTF8String ?: "", item.error.description.UTF8String ?: "");

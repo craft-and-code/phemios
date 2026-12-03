@@ -59,14 +59,30 @@ export function DspDiagnosticView(props: {
                       media: t("Média intégré"),
                       integer: t("PCM entier"),
                       dop: "DSD / DoP",
+                      network: t("Sortie réseau"),
                     })[c().route],
                 )}
-                {metric("Format PCM décodé", () => chainFormat(c().input))}
+                {metric(c().scope === "original_file" ? "Source" : "Format PCM décodé", () =>
+                  c().scope === "original_file" ? t("Fichier d’origine") : chainFormat(c().input),
+                )}
                 {metric("Format envoyé", () => chainFormat(c().output))}
                 {metric("Calcul interne", () =>
                   c().precision === 64 ? t("Virgule flottante 64 bits") : t("DSP contourné"),
                 )}
               </dl>
+              <Show when={c().route === "network"}>
+                <p class="muted">
+                  {t(
+                    c().scope === "prepared_pcm"
+                      ? "Mesures de préparation du flux transmis ; traitements du récepteur non mesurés."
+                      : "Fichier d’origine transmis ; le bit-perfect du récepteur n’est pas mesuré.",
+                  )}
+                </p>
+                <dl class="dsp-metrics">
+                  {metric("Octets envoyés (plages répétées incluses)", () => number(c().bytesSent))}
+                  {metric("Trames préparées", () => number(c().renderedFrames))}
+                </dl>
+              </Show>
               <div class="dsp-effects">
                 <strong>{t("Traitements observés")}</strong>
                 <Show

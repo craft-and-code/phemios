@@ -55,6 +55,7 @@ impl DeliveryReport {
             "index.m3u8" => &mut self.index,
             "stream.m3u8" | "audio.m3u8" => &mut self.variant,
             "init.mp4" | "audio-init.mp4" => &mut self.init,
+            name if name.starts_with("init-") && name.ends_with(".mp4") => &mut self.init,
             _ => &mut self.fragments,
         }
     }

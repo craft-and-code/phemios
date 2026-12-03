@@ -5,6 +5,7 @@ import { referenceSource, type SourceId } from "../library/sources";
 import type { AccountSession } from "../library/server";
 import { t } from "../i18n";
 interface Run {
+  audio_chain?: unknown;
   id: number;
   status: string;
   failure?: string | undefined;
@@ -37,6 +38,7 @@ export function createNetworkAudio(options: {
     [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal(""),
     [readError, setReadError] = createSignal("");
+  let observedAt = 0;
   let submittedPlay: Promise<void> | undefined;
   let alive = true,
     serial = 0,
@@ -83,7 +85,12 @@ export function createNetworkAudio(options: {
       )
     )
       throw new Error(t("Réponse audio réseau invalide."));
-    return { id: row.id, status: row.status, failure: receiverFailure(row.failure) };
+    return {
+      id: row.id,
+      status: row.status,
+      failure: receiverFailure(row.failure),
+      audio_chain: row.audio_chain,
+    };
   }
   function publishRun(value: Run) {
     const device = runDevice();
@@ -94,6 +101,7 @@ export function createNetworkAudio(options: {
       options.report?.(device.protocol + "_receiver", value.status);
       if (value.failure) options.report?.(device.protocol + "_receiver", value.failure);
     }
+    observedAt = performance.now();
     setRun(value);
   }
   function releaseRun(replaced: boolean) {
@@ -248,6 +256,11 @@ export function createNetworkAudio(options: {
     },
     observed,
     run,
+    /** Cached lease response only: no extra request extends an unrelated receiver session. */
+    observation: () =>
+      run()?.status === "running" && !readError() && performance.now() - observedAt < 2500
+        ? { audio_chain: run()?.audio_chain }
+        : undefined,
     active,
     busy,
     /** A submitted Play must settle before another source can stop its exact run. */

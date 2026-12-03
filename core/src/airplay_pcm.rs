@@ -119,6 +119,8 @@ pub(crate) type Route = Arc<Mutex<Option<Arc<Destination>>>>;
 #[derive(Clone, Copy)]
 /// One bounded read with an integer frame clock and publisher ownership.
 pub struct Read {
+    /// Format captured under the same queue lock as these complete frames.
+    pub format: Option<Format>,
     /// Complete frames copied into the caller's buffer.
     pub frames: usize,
     /// Changes when an output actor reopens, including seek and source changes.
@@ -199,6 +201,14 @@ impl Lease {
     }
     /// Reads only complete output words; the native encoder owns codec conversion.
     pub fn read(&self, target: &mut [[i32; 8]]) -> Result<Read, String> {
+        self.read_format(target, None)
+    }
+    /// A format change returns its new header without consuming words for the previous encoder.
+    pub fn read_format(
+        &self,
+        target: &mut [[i32; 8]],
+        expected: Option<Format>,
+    ) -> Result<Read, String> {
         if !self.0.active() {
             return Err("Destination TV retirée.".into());
         }
@@ -213,14 +223,17 @@ impl Lease {
         if let Some(error) = &state.error {
             return Err(error.clone());
         }
+        let format = state.format;
         let position = state.read_frames;
         let elapsed = state.origin.elapsed().as_nanos().min(i64::MAX as u128) as i64;
         let offset_ns = state.format.map_or(0, |f| {
             (u128::from(position) * 1_000_000_000 / u128::from(f.rate)).min(i64::MAX as u128) as i64
         }) - elapsed;
         let epoch = self.0.epoch.load(Ordering::Acquire);
-        let Some(consumer) = &mut state.consumer else {
+        let mismatch = expected.is_some_and(|expected| format != Some(expected));
+        let Some(consumer) = state.consumer.as_mut().filter(|_| !mismatch) else {
             return Ok(Read {
+                format,
                 frames: 0,
                 epoch,
                 position,
@@ -237,6 +250,7 @@ impl Lease {
         }
         state.read_frames += frames as u64;
         Ok(Read {
+            format,
             frames,
             epoch,
             position,
@@ -276,15 +290,39 @@ impl Sender {
     /// Publish the final speaker format, after source admission rather than provisional stereo.
     pub(crate) fn admit(&mut self, format: Format) -> Result<(), String> {
         format.validate()?;
-        let mut state = self
-            .destination
-            .state
-            .lock()
-            .map_err(|_| "Destination TV indisponible.")?;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        let mut state = loop {
+            let state = self
+                .destination
+                .state
+                .lock()
+                .map_err(|_| "Destination TV indisponible.")?;
+            if self.destination.target == Target::AirPlay
+                && state.error.is_none()
+                && state.format.is_some_and(|old| old != format)
+                && state
+                    .consumer
+                    .as_ref()
+                    .is_some_and(|queue| queue.slots() > 0)
+                && self.destination.active()
+            {
+                drop(state);
+                if std::time::Instant::now() >= deadline {
+                    self.destination
+                        .fail("Le partage TV ne termine pas le format précédent.");
+                    return Err("Le partage TV ne termine pas le format précédent.".into());
+                }
+                std::thread::sleep(std::time::Duration::from_millis(1));
+                continue;
+            }
+            break state;
+        };
         if !self.destination.active.load(Ordering::Acquire) {
             return Err("Destination TV retirée.".into());
         }
-        if state.format.is_some_and(|old| old != format) {
+        if (self.destination.target != Target::AirPlay || self.pending.is_none())
+            && state.format.is_some_and(|old| old != format)
+        {
             let error = "Le format PCM a changé. Relancez le partage TV pour conserver la fréquence et les canaux d’origine.".to_string();
             state.error = Some(error.clone());
             return Err(error);
