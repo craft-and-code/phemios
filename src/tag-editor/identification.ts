@@ -11,7 +11,8 @@ import {
 } from "./identification-model";
 import type { Fields, TagRow } from "./model";
 import type { TagEditorScope } from "./controller";
-interface Analysis {
+/** Acoustic candidates retained for one admitted file revision. */
+export interface Analysis {
   reference: string;
   revision: string;
   matches: RecordingMatch[];

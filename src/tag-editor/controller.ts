@@ -18,7 +18,8 @@ export interface TagEditorScope {
   source: SourceId;
   owner: AccountSession | undefined;
 }
-interface Change {
+/** A reviewed file-revision-bound draft, never an implicit file write. */
+export interface Change {
   reference: string;
   revision: string;
   fields: Fields;

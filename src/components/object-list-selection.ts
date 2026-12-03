@@ -1,6 +1,7 @@
 import { batch, createEffect, createMemo, createSignal, on } from "solid-js";
 import { objectListStep } from "../library/object-list";
-interface Modifiers {
+/** Pointer and keyboard modifiers used by the shared selection contract. */
+export interface Modifiers {
   shiftKey?: boolean;
   ctrlKey?: boolean;
   metaKey?: boolean;
