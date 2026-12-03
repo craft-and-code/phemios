@@ -1,4 +1,5 @@
-import { createSignal } from "solid-js";
+import { createMemo, createSignal } from "solid-js";
+import { Button } from "../../../packages/ui/Button";
 import { statisticsSelection } from "../../../src/library/statistics-navigation";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
@@ -98,5 +99,56 @@ export const CatalogLinks: Story = {
     expect(country).toHaveAttribute("href", "#/countries");
     await userEvent.click(country);
     expect(canvas.getByTestId("selection")).toHaveTextContent('"countries":["United Kingdom"]');
+  },
+};
+
+export const ReducedCatalogue: Story = {
+  render: (args) => {
+    const [total, setTotal] = createSignal(65);
+    const page = (offset: number) => {
+      const report = statisticsFixture(offset);
+      const count = total();
+      return {
+        ...report,
+        top: {
+          ...report.top,
+          artists: {
+            ...report.top.artists,
+            total: count,
+            items: report.top.artists.items.slice(0, Math.max(0, count - offset)),
+          },
+        },
+      };
+    };
+    const first = createMemo(() => page(0));
+    const read = async (offset: number) => page(offset);
+    return (
+      <>
+        <Button onClick={() => setTotal((held) => (held === 65 ? 55 : 1))}>
+          Réduire le catalogue de démonstration
+        </Button>
+        <StatisticsTable {...args} first={first()} read={read} />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: t("Suivant") }));
+    await waitFor(() =>
+      expect(canvas.getByText("Example artist 51", { exact: true })).toBeVisible(),
+    );
+    const refresh = canvas.getByRole("button", { name: "Réduire le catalogue de démonstration" });
+    await userEvent.click(refresh);
+    await waitFor(() => expect(canvas.getByText("51–55 / 55")).toBeVisible());
+    expect(canvas.getByText("Example artist 51", { exact: true })).toBeVisible();
+    expect(canvas.queryByText("Example artist 1", { exact: true })).toBeNull();
+    await userEvent.click(refresh);
+    await waitFor(() =>
+      expect(canvas.getByText("Example artist 1", { exact: true })).toBeVisible(),
+    );
+    expect(canvas.queryByText("Example artist 51", { exact: true })).toBeNull();
+    expect(canvas.queryByRole("button", { name: t("Précédent") })).toBeNull();
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    canvasElement.dataset.statisticsPageRecoveryChecked = "passed";
   },
 };

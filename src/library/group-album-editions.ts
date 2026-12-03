@@ -1,6 +1,8 @@
 import type { Album } from "./types";
 import type { Annotation } from "./server";
 import { referenceSource } from "./sources";
+import { catalogAlbumsForView } from "./filtering";
+import { albumListeningCatalog, type Section } from "../navigation/routes";
 /** Complete local lists only: paged catalogues are grouped in Aède before pagination. */
 export function groupAlbumEditions(
   rows: readonly Album[],
@@ -19,4 +21,17 @@ export function groupAlbumEditions(
     const preferred = rows.filter((row) => annotations[row.reference]?.preferred_edition);
     return preferred.length === 1 ? preferred[0]! : rows[0]!;
   });
+}
+
+/** The shell's counts and histograms use the same edition projection as its cards. */
+export function catalogAlbumEditions(
+  rows: readonly Album[],
+  view: Section,
+  annotations: Readonly<Record<string, Annotation | undefined>>,
+  separate = false,
+) {
+  return catalogAlbumsForView(
+    separate || !albumListeningCatalog(view) ? rows : groupAlbumEditions(rows, annotations),
+    view,
+  );
 }

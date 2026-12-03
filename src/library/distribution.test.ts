@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { distributions, toggleRail } from "./distribution";
 import type { Artist, Album, Filters } from "./types";
+import { filterArtists } from "./filtering";
 
 const artists: Artist[] = [
   { reference: "a", name: "Écho", genre: "Jazz", country: "France", biography: "", artwork: false },
@@ -70,5 +71,22 @@ it("counts editions without known artists consistently with album filtering", ()
   expect(distributions([], [orphan], { ...filters, countries: ["France"] }, false)).toEqual({
     years: [],
     alphabet: [],
+  });
+});
+
+it("uses the catalogue sort name for artist letters and year-bin admission", () => {
+  const artist = { ...artists[0]!, name: "Camille Martin", sortName: "Martin, Camille" };
+  const selected: Filters = { ...filters, alphabet: [13, 13], includeUnknownYear: true };
+  expect(filterArtists([artist], albums, selected)).toEqual([artist]);
+  expect(distributions([artist], albums, selected, true)).toEqual({
+    years: [
+      { value: 2000, count: 1 },
+      { value: 2010, count: 1 },
+    ],
+    alphabet: [{ value: 13, count: 1 }],
+  });
+  expect(distributions([artist], [], selected, true)).toEqual({
+    years: [],
+    alphabet: [{ value: 13, count: 1 }],
   });
 });

@@ -62,7 +62,7 @@ export function distributions(
     }
     for (const artist of related) {
       if (!matchesFacets(artist, filters) || !searchAlbum(album, artist, filters.query)) continue;
-      const name = artistView ? artist.name : album.title;
+      const name = artistView ? artist.sortName || artist.name : album.title;
       const identity = artistView ? artist.reference : album.reference;
       if (album.year !== null && matchesAlphabet(name, filters)) {
         const bin = years.get(album.year) ?? new Set<string>();
@@ -86,7 +86,7 @@ export function distributions(
         (["years", "both"].includes(filters.mode) && !filters.includeUnknownYear)
       )
         continue;
-      const initial = initialIndex(artist.name),
+      const initial = initialIndex(artist.sortName || artist.name),
         bin = letters.get(initial) ?? new Set<string>();
       bin.add(artist.reference);
       letters.set(initial, bin);

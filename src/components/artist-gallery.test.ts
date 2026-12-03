@@ -1,4 +1,4 @@
-import { createEffect, createRoot, untrack } from "solid-js";
+import { createEffect, createRoot, createSignal, getOwner, runWithOwner, untrack } from "solid-js";
 import { expect, it, vi } from "vitest";
 import type { Artist } from "../library/types";
 import { ArtistGallery } from "./ArtistGallery";
@@ -17,6 +17,7 @@ const fixture = vi.hoisted(() => ({
   request: vi.fn(),
   library: vi.fn(),
   coverPlay: vi.fn(),
+  card: vi.fn(),
 }));
 vi.mock("solid-js/web", async (original) => ({
   ...(await original<typeof import("solid-js/web")>()),
@@ -33,6 +34,7 @@ vi.mock("../library/context", () => ({ useLibrary: fixture.library }));
 vi.mock("../platform/desktop", () => ({ requestAede: fixture.request }));
 vi.mock("./ArtistCard", () => ({
   ArtistCard: (props: { children?: unknown }) => {
+    fixture.card(props);
     void props.children;
     return undefined;
   },
@@ -40,6 +42,7 @@ vi.mock("./ArtistCard", () => ({
 vi.mock("./CoverPlay", () => ({ CoverPlay: fixture.coverPlay }));
 vi.mock("./Artwork", () => ({ Artwork: () => undefined }));
 vi.mock("./ListenLaterButton", () => ({ ListenLaterButton: () => undefined }));
+vi.mock("./PersonalCoverAnnotation", () => ({ PersonalCoverAnnotation: () => undefined }));
 vi.mock("./SourceBadge", () => ({ SourceBadge: () => undefined }));
 vi.mock("./Feedback", () => ({ Feedback: () => undefined }));
 
@@ -147,3 +150,103 @@ it("promotes visible preview covers without re-registering albums of an already 
     vi.unstubAllGlobals();
   }
 });
+
+it.each(
+  (["discography", "editorial"] as const).flatMap((view) =>
+    [false, true].map((indexed) => ({ view, indexed })),
+  ),
+)(
+  "keeps preferred editions unique in artist previews ($view, indexed=$indexed)",
+  async ({ view, indexed }) => {
+    const artist: Artist = {
+      reference: "artist:band",
+      name: "Band",
+      biography: "",
+      country: null,
+      genre: "",
+      artwork: false,
+      media: { portrait: false, background: false, banner: false, logo: false },
+    };
+    const albums = ["original", "preferred"].map((name, index) => ({
+      reference: `release:${name}`,
+      title: name,
+      artist: artist.reference,
+      year: 1990 + index,
+      compilation: false,
+      tags: [],
+      editionGroup: "same-album",
+    }));
+    const [separate, setSeparate] = createSignal(false);
+    fixture.card.mockClear();
+    fixture.coverPlay.mockClear();
+    fixture.request.mockClear();
+    fixture.request.mockImplementation(async (_path, query: Record<string, string>) => ({
+      scanned_at: 1,
+      catalog_revision: "1",
+      offset: Number(query.offset),
+      limit: Number(query.limit),
+      total: albums.length,
+      items: albums.map((album) => ({ ...album, edition_group: album.editionGroup })),
+    }));
+    const session = { server: "https://fixture.invalid", account: { id: "listener" } };
+    const snapshot = { scannedAt: 1, catalogueOnDemand: { revision: "1" } };
+    fixture.library.mockReturnValue({
+      demo: !indexed,
+      artists: () => [artist],
+      albums: () => albums,
+      publicSnapshot: () => (indexed ? snapshot : undefined),
+      localSession: () => undefined,
+      serverSession: () => (indexed ? session : undefined),
+      sessionFor: () => (indexed ? session : undefined),
+      rememberCatalogue: () => {},
+      prioritizeVisibleArtwork: () => () => {},
+      parental: { viewScope: () => "" },
+      image: () => undefined,
+      annotations: {
+        "release:preferred": {
+          reference: "release:preferred",
+          preferred_edition: true,
+          loved: false,
+          rating: null,
+          note: null,
+          tags: [],
+        },
+      },
+    });
+    const dispose = createRoot((dispose) => {
+      ArtistGallery({
+        artists: [artist],
+        view,
+        get separateEditions() {
+          return separate();
+        },
+      });
+      return { dispose, owner: getOwner() };
+    });
+    try {
+      await vi.waitFor(() =>
+        runWithOwner(dispose.owner, () =>
+          expect(fixture.card.mock.lastCall?.[0].albumCount).toBe(1),
+        ),
+      );
+      runWithOwner(dispose.owner, () => {
+        expect([
+          ...new Set(
+            fixture.coverPlay.mock.calls
+              .filter(([props]) => props.reference.startsWith("release:"))
+              .map(([props]) => props.reference),
+          ),
+        ]).toEqual(["release:preferred"]);
+        fixture.coverPlay.mockClear();
+        setSeparate(true);
+        expect(fixture.card.mock.lastCall?.[0].albumCount).toBe(2);
+        expect(
+          fixture.coverPlay.mock.calls.some(([props]) => props.reference === "release:original"),
+        ).toBe(true);
+        expect(fixture.request).toHaveBeenCalledTimes(indexed ? 1 : 0);
+      });
+    } finally {
+      dispose.dispose();
+    }
+  },
+);

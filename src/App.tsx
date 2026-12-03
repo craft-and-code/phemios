@@ -12,7 +12,7 @@ import { suppressContentSelection } from "./navigation/content-selection";
 import { collectionSearchInput } from "./library/search-input";
 import { MusicEntityPage } from "./views/MusicEntityPage";
 import { listenDiagnosticFaults, listenForMediaKeys, publishMediaKeys } from "./platform/desktop";
-import { catalogAlbumsForView } from "./library/filtering";
+import { catalogAlbumEditions } from "./library/group-album-editions";
 import { TelevisionHost } from "./presentation/TelevisionHost";
 import { ViewSessionProvider, useViewSession } from "./navigation/ViewSession";
 import { createLoginViews } from "./navigation/view-session";
@@ -435,7 +435,14 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
   });
   const catalogAlbums = () =>
     collectionTarget() ? (collectionRead.current() ?? []) : library.albums();
-  const browseAlbums = createMemo(() => catalogAlbumsForView(catalogAlbums(), catalogSection()));
+  const browseAlbums = createMemo(() =>
+    catalogAlbumEditions(
+      catalogAlbums(),
+      catalogSection(),
+      library.annotations,
+      browsing.value().artistEditionView === "separate",
+    ),
+  );
   const catalogueHistogram = createMemo(() => {
     const value = filters();
     if (value.mode === "none") return { years: [], alphabet: [] };

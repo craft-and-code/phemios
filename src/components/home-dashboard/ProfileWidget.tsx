@@ -33,8 +33,10 @@ export function ProfileWidget(props: { host: HomeDashboardProps }) {
     setUrl("");
   });
   createEffect(() => {
-    if (editing()) dialog?.showModal();
-    else dialog?.close();
+    if (editing()) {
+      urlField?.setCustomValidity("");
+      dialog?.showModal();
+    } else dialog?.close();
   });
   onCleanup(() => dialog?.close());
   function close() {

@@ -184,3 +184,84 @@ it.each([true, false])(
     }
   },
 );
+
+it("offers compilation contributors' genres from the offline catalogue without unrelated artists", () => {
+  const [selection, setSelection] = createSignal<Filters>({
+    mode: "none",
+    years: [1900, 2026],
+    alphabet: [0, 26],
+    query: "",
+    includeUnknownYear: true,
+  });
+  const artists = [
+    {
+      reference: "artist:band",
+      name: "Band",
+      genre: "Rock",
+      country: null,
+      biography: "",
+      artwork: false,
+    },
+    {
+      reference: "artist:guest",
+      name: "Guest",
+      genre: "Jazz",
+      country: null,
+      biography: "",
+      artwork: false,
+    },
+    {
+      reference: "artist:unrelated",
+      name: "Unrelated",
+      genre: "Ambient",
+      country: null,
+      biography: "",
+      artwork: false,
+    },
+  ];
+  const album = {
+    reference: "release:compilation",
+    artist: "artist:band",
+    contributors: ["artist:guest"],
+    title: "Compilation",
+    compilation: true,
+    year: 2000,
+    tags: ["Rock", "Jazz"],
+  };
+  Object.assign(fixture, { chips: undefined, grid: undefined });
+  fixture.request.mockClear();
+  fixture.library.mockReturnValue({
+    albums: () => [album],
+    artists: () => artists,
+    publicSnapshot: () => undefined,
+    serverSession: () => undefined,
+    localSession: () => undefined,
+    parental: { viewScope: () => "" },
+    rememberCatalogue: vi.fn(),
+    listeningCheckpoint: () => undefined,
+    annotations: {},
+  });
+  const dispose = createRoot((dispose) => {
+    LibraryPage({
+      section: "genres",
+      compact: true,
+      artistView: "discography",
+      now: 0,
+      get filters() {
+        return selection();
+      },
+      setFilters: setSelection,
+      reverse: false,
+      coverPosition: {} as never,
+    });
+    return dispose;
+  });
+  try {
+    expect(fixture.chips?.choices.map((choice) => choice.id)).toEqual(["Rock", "Jazz"]);
+    fixture.chips!.onSelect("Jazz", false);
+    expect(fixture.grid?.albums).toEqual([album]);
+    expect(fixture.request).not.toHaveBeenCalled();
+  } finally {
+    dispose();
+  }
+});

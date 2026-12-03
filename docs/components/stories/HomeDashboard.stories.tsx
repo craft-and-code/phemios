@@ -316,6 +316,43 @@ export const AvatarIntent: Story = {
     canvasElement.dataset.homeDashboardChecked = "passed";
   },
 };
+export const AvatarValidationRecovery: Story = {
+  args: {
+    profile: {
+      name: "Camille",
+      avatarUrl:
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+XvkQAAAAASUVORK5CYII=",
+    },
+    layout: [{ id: "profile", visible: true }],
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement),
+      body = within(document.body),
+      trigger = canvas.getByRole("button", { name: "Modifier ma photo de profil" });
+    for (const replacement of [false, true]) {
+      await userEvent.click(trigger);
+      const address = body.getByRole("textbox", { name: "Adresse de l’image" });
+      await userEvent.clear(address);
+      await userEvent.type(address, "http://images.example/rejected.png");
+      await userEvent.click(body.getByRole("button", { name: "Utiliser cette image" }));
+      expect(address).toBeInvalid();
+      if (replacement)
+        fireEvent.click(canvas.getByRole("button", { name: "Changer de compte de démonstration" }));
+      else await userEvent.click(body.getByRole("button", { name: "Fermer" }));
+      expect(body.queryByRole("dialog", { name: "Photo de profil" })).toBeNull();
+      await userEvent.click(trigger);
+      const restored = body.getByRole("textbox", { name: "Adresse de l’image" });
+      expect(restored).toHaveValue(args.profile.avatarUrl);
+      expect(restored).toBeValid();
+      await userEvent.click(body.getByRole("button", { name: "Utiliser cette image" }));
+      expect(body.queryByRole("dialog", { name: "Photo de profil" })).toBeNull();
+      expect(canvas.getByLabelText("Action demandée")).toHaveTextContent(
+        `url:${args.profile.avatarUrl}`,
+      );
+    }
+    canvasElement.dataset.avatarValidationRecoveryChecked = "passed";
+  },
+};
 export const InstrumentMedallions: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -1897,5 +1934,24 @@ export const SharedScrollEdges: Story = {
       });
     expect(Math.max(...edges) - Math.min(...edges)).toBeLessThan(1);
     canvasElement.dataset.sharedScrollChecked = "passed";
+  },
+};
+
+export const RecentAlbumsUnavailable: Story = {
+  args: {
+    layout: [{ id: "recentAlbums", visible: true }],
+    data: {
+      ...homeData,
+      recentAlbums: { status: "unavailable", message: "Synchroniser la bibliothèque" },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const card = canvasElement.querySelector(".home-widget-recentAlbums")!;
+    expect(within(card as HTMLElement).getByText("Synchroniser la bibliothèque")).toBeVisible();
+    expect(card.querySelector(".spinner")).toBeNull();
+    const bounds = card.getBoundingClientRect();
+    expect(bounds.left).toBeGreaterThanOrEqual(0);
+    expect(bounds.right).toBeLessThanOrEqual(window.innerWidth);
+    canvasElement.dataset.homeRecentUnavailableChecked = "passed";
   },
 };

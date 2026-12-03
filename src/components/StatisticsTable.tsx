@@ -1,7 +1,7 @@
 import { Feedback } from "./Feedback";
 import { PageLoader } from "./PageLoader";
 import { t } from "../i18n";
-import { createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { numberLabel, type Page, type Statistics } from "../library/statistics";
 export interface StatRow {
@@ -28,6 +28,10 @@ export function StatisticsTable(props: {
   );
   const visible = () => !offset() || !!report.current();
   const page = () => props.rows(report.current() ?? props.first);
+  createEffect(() => {
+    const total = page().total;
+    if (offset() && offset() >= total) setOffset(Math.floor(Math.max(0, total - 1) / 50) * 50);
+  });
   const max = () => Math.max(1, ...page().items.map((row) => row.count));
   return (
     <section class="stat-table">

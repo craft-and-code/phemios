@@ -1,4 +1,4 @@
-import { createRoot } from "solid-js";
+import { createRoot, createSignal } from "solid-js";
 import { expect, it, vi } from "vitest";
 import { createHomeMedia } from "./media";
 import { radioBrowseSession } from "../radio/browse-session";
@@ -92,3 +92,45 @@ it("plays the newest subscribed episode and opens the exact feed while retiring 
     }
   });
 });
+
+it.each(["source", "account", "dispose", "unchanged"] as const)(
+  "keeps a combined listen-later clear bound to its Home context (%s)",
+  async (change) => {
+    const [source, setSource] = createSignal<"local" | "server">("server");
+    const [owner, setOwner] = createSignal({ id: "first" });
+    let finish!: (value: boolean) => void;
+    const clearAlbums = vi.fn(() => new Promise<boolean>((resolve) => (finish = resolve)));
+    const clearRadios = vi.fn(async () => true);
+    const library = {
+      albums: () => [],
+      artists: () => [],
+      publicSnapshot: () => undefined,
+      source,
+      session: owner,
+      podcastSubscriptions: { feeds: () => [] },
+      listenLater: { items: () => [{ reference: "release:album" }], clear: clearAlbums },
+      radioListenLater: { stations: () => [{ uuid: "station" }], clear: clearRadios },
+    } as unknown as ReturnType<typeof useLibrary>;
+    const mounted = createRoot((dispose) => ({
+      dispose,
+      media: createHomeMedia(
+        library,
+        () => true,
+        undefined,
+        () => {},
+      ),
+    }));
+    try {
+      const cleared = mounted.media.clearListenLater();
+      expect(clearAlbums).toHaveBeenCalledExactlyOnceWith("server");
+      if (change === "source") setSource("local");
+      if (change === "account") setOwner({ id: "second" });
+      if (change === "dispose") mounted.dispose();
+      finish(true);
+      expect(await cleared).toBe(change === "unchanged");
+      expect(clearRadios).toHaveBeenCalledTimes(change === "unchanged" ? 1 : 0);
+    } finally {
+      mounted.dispose();
+    }
+  },
+);

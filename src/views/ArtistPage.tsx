@@ -1,3 +1,4 @@
+import { catalogAlbumEditions } from "../library/group-album-editions";
 import { Pagination } from "../components/Pagination";
 import { CATALOGUE_PAGE_SIZE, createDemandCatalogue } from "../library/demand-catalogue";
 import { ArtistRelationDisclosures } from "../components/CatalogueRelations";
@@ -191,7 +192,12 @@ export function ArtistPage(
           ? (deferred.current()?.items ?? [])
           : discography.indexed()
             ? []
-            : library.albums(),
+            : catalogAlbumEditions(
+                library.albums(),
+                "albums",
+                library.annotations,
+                preferences.value().artistEditionView === "separate",
+              ),
       library.missing.rows(),
       preferences.value().showMissingAlbums,
       selectedCategory(),

@@ -5,6 +5,7 @@ import { referenceSource, type SourceId } from "../library/sources";
 import { CATALOGUE_PAGE_SIZE } from "../library/catalogue-window";
 import { browseCataloguePage } from "../library/catalogue-request";
 import { annotateAlbum } from "../library/album-annotation";
+import { catalogAlbumEditions } from "../library/group-album-editions";
 import { Feedback } from "./Feedback";
 import {
   For,
@@ -35,7 +36,11 @@ import { Artwork } from "./Artwork";
 import { SourceBadge } from "./SourceBadge";
 import { Icon } from "./Icon";
 /** Resident art and owner-scoped annotated albums feed the two presentation surfaces. */
-export function ArtistGallery(props: { artists: readonly Artist[]; view: ArtistView }) {
+export function ArtistGallery(props: {
+  artists: readonly Artist[];
+  view: ArtistView;
+  separateEditions?: boolean;
+}) {
   const library = useLibrary();
   const rows = createKeyedRows(
     () => props.artists,
@@ -167,11 +172,17 @@ export function ArtistGallery(props: { artists: readonly Artist[]; view: ArtistV
             const loadedPreview = createMemo(() => preview(reference));
             const albums = createMemo(() => {
               const loaded = loadedPreview();
-              return loaded
+              const rows = loaded
                 ? loaded.albums.map((album) =>
                     annotateAlbum(album, library.annotations[album.reference]),
                   )
                 : artistDiscography(artist(), index().albumsByArtist.get(reference) ?? []);
+              return catalogAlbumEditions(
+                rows,
+                "albums",
+                library.annotations,
+                props.separateEditions,
+              );
             });
             const selected = createMemo(() =>
               props.view === "discography" ? featuredArtistAlbums(albums()) : albums().slice(0, 3),
@@ -234,9 +245,10 @@ export function ArtistGallery(props: { artists: readonly Artist[]; view: ArtistV
                     .filter(Boolean)
                     .join(" · ")}
                   albumCount={
-                    library.publicSnapshot(referenceSource(reference))?.catalogueOnDemand
-                      ? (artist().releaseRefs?.length ?? 0)
-                      : albums().length
+                    loadedPreview() ||
+                    !library.publicSnapshot(referenceSource(reference))?.catalogueOnDemand
+                      ? albums().length
+                      : (artist().releaseRefs?.length ?? 0)
                   }
                   image={image()}
                   logo={library.image(reference, "logo")}

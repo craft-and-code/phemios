@@ -85,3 +85,26 @@ it("reports errors for unavailable feeds and cancels parse admission when the wi
   expect(signal.aborted).toBe(true);
   expect(calendar.events()).toEqual([]);
 });
+
+it.each(["owner", "source", "visibility"] as const)(
+  "retires partial coverage on a calendar %s change",
+  async (change) => {
+    const [session, setSession] = createSignal(owner()),
+      [source, setSource] = createSignal<"local" | "server">("server"),
+      [visible, setVisible] = createSignal(true);
+    vi.mocked(parseCalendarInWorker).mockResolvedValue({ events: [], partial: true });
+    const calendar = createRoot((cleanup) => {
+      dispose = cleanup;
+      return createHomeCalendar({ owner: session, source, visible });
+    });
+    await settle();
+    expect(calendar.partial()).toBe(true);
+    // Hold the successor read so its unobserved coverage cannot clear the old flag for us.
+    vi.mocked(getRuntimeInfo).mockImplementationOnce(() => new Promise(() => {}));
+    if (change === "owner") setSession(owner());
+    else if (change === "source") setSource("local");
+    else setVisible(false);
+    expect(calendar.events()).toEqual([]);
+    expect(calendar.partial()).toBe(false);
+  },
+);

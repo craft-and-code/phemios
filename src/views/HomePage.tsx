@@ -426,8 +426,14 @@ function ConnectedHomePage(
       recentAlbums: latestAlbums.current()
         ? { status: "ready" as const, value: latestAlbums.current()! }
         : {
-            status: latestAlbums.error() ? ("error" as const) : ("loading" as const),
-            message: latestAlbums.error(),
+            status:
+              latestAlbums.pending() ||
+              (!library.publicSnapshot(library.source()) && library.busy())
+                ? ("loading" as const)
+                : latestAlbums.error()
+                  ? ("error" as const)
+                  : ("unavailable" as const),
+            message: latestAlbums.error() || t("Synchroniser la bibliothèque"),
           },
       get personalSummary() {
         return personalSummary();
@@ -466,6 +472,7 @@ function ConnectedHomePage(
       !!library.session() &&
       (!!statistics.current() ||
         !!library.listenLater?.supported(library.source()) ||
+        library.radioListenLater.available() ||
         library.podcastSubscriptions.ready() ||
         !!latestAlbums.current()),
     props.onGenre,
@@ -679,16 +686,7 @@ function ConnectedHomePage(
         }}
         onListenLaterClear={
           listenLater?.canClear(library.source()) || library.radioListenLater.stations().length
-            ? async () => {
-                const cleared =
-                  !listenLater?.items(library.source()).length ||
-                  (await listenLater.clear(library.source()));
-                if (!cleared) return false;
-                return (
-                  !library.radioListenLater.stations().length ||
-                  (await library.radioListenLater.clear())
-                );
-              }
+            ? media.clearListenLater
             : undefined
         }
         data={data()}

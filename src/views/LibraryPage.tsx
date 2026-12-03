@@ -1,5 +1,5 @@
 import { artistThumbnailImage } from "../library/artist-presentation";
-import { groupAlbumEditions } from "../library/group-album-editions";
+import { catalogAlbumEditions } from "../library/group-album-editions";
 import { CATALOGUE_PREFETCH_LIMIT, CATALOGUE_RENDER_SIZE } from "../library/catalogue-window";
 import { CatalogueTail } from "../components/CatalogueTail";
 import { createKeyedRows } from "../library/keyed-rows";
@@ -20,7 +20,6 @@ import type { CatalogueViewportNavigation } from "../navigation/history";
 import { AlphabetRail } from "../components/AlphabetRail";
 import { albumInitial, alphabetVisible, albumAlphabetTitle } from "../library/alphabet";
 import { createToolPreferences } from "../library/tool-preferences";
-import { catalogAlbumsForView } from "../library/filtering";
 import { composerAlbumOrder, composerAlbumNames, composerAlbumCredits } from "../library/composers";
 import {
   continuousAlbumCatalogue,
@@ -242,6 +241,9 @@ export function LibraryPage(props: LibraryPageProps) {
   const unplayed = (album: Album) =>
     albumListeningCatalog(props.section) && listening.completed(album.reference) === false;
   const index = createMemo(() => catalogIndex(library.artists(), library.albums()));
+  const genreArtists = createMemo(() =>
+    library.artists().filter((artist) => index().albumsByArtist.has(artist.reference)),
+  );
   const countries = () => (props.filters.countries ?? []).map(countryKey);
   const setCountry = (value: string | null | undefined, additive = false) =>
     props.setFilters({
@@ -319,11 +321,11 @@ export function LibraryPage(props: LibraryPageProps) {
     !!deferred().error() && !(artistView() ? artists() : albums()).length;
   const artistRows = createKeyedRows(artists, (artist) => artist.reference);
   const catalogueAlbums = createMemo(() =>
-    catalogAlbumsForView(
-      tools.value().artistEditionView === "separate"
-        ? baseAlbums()
-        : groupAlbumEditions(baseAlbums(), library.annotations),
+    catalogAlbumEditions(
+      baseAlbums(),
       props.section,
+      library.annotations,
+      tools.value().artistEditionView === "separate",
     ),
   );
   const albums = createMemo(() => {
@@ -649,12 +651,12 @@ export function LibraryPage(props: LibraryPageProps) {
               label={t("Genres")}
               selected={genres()}
               onSelect={(value) => setGenre(value ?? undefined)}
-              showSingleChoice={principals().some(
+              showSingleChoice={genreArtists().some(
                 (artist) => !artist.genre && !artist.genres?.some(Boolean),
               )}
               choices={[
                 ...new Set([
-                  ...principals()
+                  ...genreArtists()
                     .filter((row) => !deferredAlbums.active() || cachedOnly(row.reference))
                     .flatMap((item) => item.genres ?? [item.genre]),
                   ...(facets.current()?.keys ?? []),
@@ -832,7 +834,11 @@ export function LibraryPage(props: LibraryPageProps) {
                   </div>
                 }
               >
-                <ArtistGallery artists={artists()} view={props.artistView} />
+                <ArtistGallery
+                  artists={artists()}
+                  view={props.artistView}
+                  separateEditions={tools.value().artistEditionView === "separate"}
+                />
               </Show>
               <Show when={!artists().length}>
                 <EmptyState icon={sectionIcon(props.section)}>

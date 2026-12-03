@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import type { Album, Artist } from "../library/types";
 import { ArtistPage } from "./ArtistPage";
 
-const fixture = vi.hoisted(() => ({ library: vi.fn(), grids: vi.fn() }));
+const fixture = vi.hoisted(() => ({ library: vi.fn(), grids: vi.fn(), separate: false }));
 function element(): object {
   return {
     get firstChild() {
@@ -29,6 +29,14 @@ vi.mock("solid-js/web", async (original) => ({
   },
   classList: () => {},
   use: (callback: (node: unknown) => void, node: unknown) => untrack(() => callback(node)),
+}));
+vi.mock("../library/tool-preferences", () => ({
+  createToolPreferences: () => ({
+    value: () => ({
+      artistEditionView: fixture.separate ? "separate" : "grouped",
+      showMissingAlbums: true,
+    }),
+  }),
 }));
 vi.mock("../library/context", () => ({ useLibrary: fixture.library }));
 vi.mock("../library/artist-report-export", () => ({
@@ -132,6 +140,65 @@ it.each([false, true])(
           expect(grid?.[1], album.title).toBe(true);
         }
       } finally {
+        dispose();
+      }
+    });
+  },
+);
+
+it.each([false, true])(
+  "uses the edition preference in the cached artist discography (separate=%s)",
+  (separate) => {
+    const artist: Artist = {
+      reference: "artist:band",
+      name: "Band",
+      biography: "",
+      country: null,
+      genre: "",
+      artwork: false,
+    };
+    const albums: Album[] = ["original", "preferred"].map((name) => ({
+      reference: `release:${name}`,
+      title: name,
+      artist: artist.reference,
+      year: 2000,
+      compilation: false,
+      tags: [],
+      editionGroup: "same-album",
+      releaseCategory: "album",
+    }));
+    fixture.separate = separate;
+    fixture.grids.mockClear();
+    fixture.library.mockReturnValue({
+      demo: true,
+      albums: () => albums,
+      artists: () => [artist],
+      image: () => undefined,
+      sessionFor: () => undefined,
+      localSession: () => undefined,
+      serverSession: () => undefined,
+      publicSnapshot: () => undefined,
+      missing: { rows: () => [] },
+      annotations: { "release:preferred": { preferred_edition: true } },
+      parental: { viewScope: () => "", available: () => true },
+      player: { current: () => undefined },
+    });
+    createRoot((dispose) => {
+      try {
+        ArtistPage({
+          artist,
+          compact: true,
+          onGenres: () => {},
+          onCountry: () => {},
+          onRetainBiography: () => {},
+          onBiographyNavigation: () => {},
+          onBiographyGenre: () => {},
+          onBiographyYear: () => {},
+        });
+        const rows = fixture.grids.mock.calls.flatMap(([rows]) => rows);
+        expect(rows).toEqual(separate ? albums.map((row) => row.reference) : ["release:preferred"]);
+      } finally {
+        fixture.separate = false;
         dispose();
       }
     });

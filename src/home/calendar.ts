@@ -123,6 +123,7 @@ export function createHomeCalendar(options: {
     control?.abort();
     setList([]);
     setEvents([]);
+    setPartial(false);
     setError("");
     setBusy(false);
     setSupported(false);

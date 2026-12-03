@@ -29,6 +29,10 @@ export function createHomeMedia(
   onNavigate: (hash: string) => void,
 ) {
   const [pendingArtwork, setPendingArtwork] = createSignal(0);
+  let alive = true;
+  onCleanup(() => {
+    alive = false;
+  });
   const albumIndex = createMemo(
     () => new Map(library.albums().map((album) => [album.reference, album])),
   );
@@ -232,5 +236,18 @@ export function createHomeMedia(
     )
       void library.player.startReference(item.id, undefined, !item.exactEdition);
   }
-  return { artwork, pendingArtwork, open, play };
+  async function clearListenLater() {
+    const owner = library.session(),
+      source = library.source(),
+      queue = library.listenLater;
+    const admitted = () =>
+      alive && current() && !!owner && library.session() === owner && library.source() === source;
+    if (!admitted()) return false;
+    const cleared = !queue?.items(source).length || (await queue.clear(source));
+    if (!cleared || !admitted()) return false;
+    const radios =
+      !library.radioListenLater.stations().length || (await library.radioListenLater.clear());
+    return admitted() && radios;
+  }
+  return { artwork, pendingArtwork, open, play, clearListenLater };
 }
