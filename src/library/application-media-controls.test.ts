@@ -58,6 +58,19 @@ it("reuses the podcast player for an exact episode and refuses a late account lo
     test.run({ type: "podcast", operation: "play", feed: test.podcast.url, episode: "unknown" }),
   ).rejects.toThrow("exact episode");
 });
+it("refuses a blocked podcast before reading its episodes or preparing playback", async () => {
+  const test = setup();
+  test.library.parental.podcastAllowed.mockReturnValue(false);
+  vi.mocked(readPodcastFeed).mockResolvedValue(test.podcast as unknown as string);
+  for (const operation of ["episodes", "play"] as const)
+    await expect(test.run({ type: "podcast", operation, feed: test.podcast.url })).rejects.toThrow(
+      "unavailable",
+    );
+  expect(test.library.parental.podcastAllowed).toHaveBeenCalledWith(test.podcast.url);
+  expect(readPodcastFeed).not.toHaveBeenCalled();
+  expect(test.library.podcast.start).not.toHaveBeenCalled();
+});
+
 it("status calls never pause, stop or launch another media", async () => {
   const test = setup();
   for (const type of ["radio", "podcast", "mtv"] as const)

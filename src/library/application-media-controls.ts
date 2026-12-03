@@ -87,8 +87,10 @@ export function installMediaApplicationControls(library: Library) {
       );
     if (command.operation === "episodes" || command.operation === "play") {
       if (!command.feed) throw Error("Supply the exact podcast feed URL");
-      const url = podcastUrl(command.feed),
-        feed = parsePodcastFeed(await readPodcastFeed(url), url);
+      const url = podcastUrl(command.feed);
+      if (!library.parental.podcastAllowed(url))
+        throw Error("This podcast is unavailable for this account");
+      const feed = parsePodcastFeed(await readPodcastFeed(url), url);
       if (!admission.current()) throw Error("Account changed during podcast lookup");
       if (command.operation === "episodes")
         return applicationPage(

@@ -106,6 +106,7 @@ export function applicationFixture() {
       status: () => ({ policy: { enabled: false } }),
       radioAllowed: vi.fn(() => true),
       podcastsAllowed: vi.fn(() => true),
+      podcastAllowed: vi.fn(() => true),
     },
     radio: {
       station: () => radio,
