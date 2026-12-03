@@ -12,9 +12,21 @@ Run the relay wherever you already host an HTTPS service. It reuses the same tic
 2. Start it from the Phémios checkout: `node --env-file=/path/to/private/support.env support/server.mjs`. Use a service manager to keep it running and expose only `/ticket` through an existing HTTPS reverse proxy. When enabling `SUPPORT_TRUST_LOCAL_PROXY`, make the proxy overwrite `X-Support-Client-IP` with its peer address and avoid logging request bodies. Otherwise the per-client limit applies to the proxy’s address.
 3. Pass only the public HTTPS URL ending in `/ticket` to the desktop build as `PHEMIOS_SUPPORT_URL`. Never include email credentials in desktop builds. A user may opt out of the diagnostic before sending.
 
+### Without an owned domain
+
+A Cloudflare Worker is hosted infrastructure; it does not require renting or administering a separate server. Resend's [testing sender](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain) can be used without an owned domain for controlled tests: `SUPPORT_FROM` is `onboarding@resend.dev`, and `SUPPORT_TO` must be the email associated with the Resend account. The API key remains a Worker secret. This is a testing capability, not a production sender configuration for distribution.
+
+For normal operation without an owned sending domain, a hosted form provider can deliver notifications using its own sender domain. [Formspree](https://help.formspree.io/articles/building-your-form/building-an-html-form/) supports verified destination emails and form-specific endpoints. That alternative is not wired into the current Resend relay: its request/receipt, attachment and anti-spam behavior needs an explicit adapter before use. Do not substitute a form-provider URL directly for `PHEMIOS_SUPPORT_URL`; the native contract requires the reviewed `/ticket` endpoint and matching ticket receipt.
+
+### Outlook through our own Cloudflare relay
+
+The [operator tutorial](../coding/support-outlook.md) configures the existing integrated Support form with `SUPPORT_PROVIDER=outlook` and the separate `support/wrangler.outlook.toml` template. A private ignored local TOML copy holds the operator's client/tenant and KV binding. The Node setup helper requests delegated `Mail.Send` and `offline_access`; it never asks for a mailbox password or prints a bearer/refresh token. No product dependency or App Microsoft login is added.
+
+Refresh credentials are AES-256-GCM encrypted in Worker KV with application/authority-bound additional data; the independent encryption key and fixed mailbox addresses remain Worker secrets. In-memory access tokens are bounded by their reported expiry. Rotated refresh credentials are persisted before attempting mail delivery; failed persistence or authorization cannot falsely confirm a sent message. KV is eventually consistent, and per-isolate refresh sharing is not a global lock. A received `202` confirms provider acceptance only. There is no automatic mail retry or claim of exactly-once delivery after an uncertain response; the Resend retry-key guarantee below is specific to Resend. The self-hosted Node entry point remains the Resend setup; Outlook's documented deployment uses the KV-enabled Worker.
+
 ### Optional Cloudflare Worker
 
-Cloudflare hosts the relay; the current implementation still uses Resend to send email.
+The default Worker configuration uses Resend. The Outlook configuration above uses Microsoft Graph instead.
 
 1. Provision a Cloudflare Worker with the reviewed files in `support/` and a Resend account with a verified sender/domain. Add **encrypted secrets** in the Cloudflare dashboard or via the interactive `wrangler secret put` commands: `SUPPORT_TO` (your private inbox), `SUPPORT_FROM` (the approved sender) and `RESEND_API_KEY`. Do not put their values in source or pass them as shell arguments. No credentials are needed in Phémios.
 2. The desktop HTTP adapter does not require browser CORS. Configure an email quota as appropriate for public release. Worker limits are best effort per Cloudflare location; they are not a hard global cap.

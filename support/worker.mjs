@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { outlookConfiguration, sendOutlook } from "./outlook.mjs";
 
 // A fixed destination, bounded anonymous submissions, no ticket storage or logging.
 const ceiling = 256 * 1024;
@@ -31,14 +32,29 @@ export default {
     if (request.method !== "POST") return json(405, { error: "method" });
     if (!/^application\/json(?:;|$)/i.test(request.headers.get("Content-Type") ?? ""))
       return json(415, { error: "type" });
+    const provider = env.SUPPORT_PROVIDER ?? "resend";
     if (
       !env.SUPPORT_TO ||
       !env.SUPPORT_FROM ||
-      !env.RESEND_API_KEY ||
       !env.SUPPORT_LIMIT ||
-      !env.SUPPORT_BUDGET
+      !env.SUPPORT_BUDGET ||
+      !["resend", "outlook"].includes(provider) ||
+      (provider === "resend" && !env.RESEND_API_KEY)
     )
       return json(503, { error: "unavailable" });
+    if (provider === "outlook") {
+      try {
+        outlookConfiguration(env);
+        if (
+          !/^[0-9a-f]{64}$/i.test(env.OUTLOOK_TOKEN_KEY ?? "") ||
+          !env.OUTLOOK_AUTH?.get ||
+          !env.OUTLOOK_AUTH?.put
+        )
+          return json(503, { error: "unavailable" });
+      } catch {
+        return json(503, { error: "unavailable" });
+      }
+    }
     const ip = request.headers.get("CF-Connecting-IP");
     if (!ip || !(await env.SUPPORT_LIMIT.limit({ key: ip })).success)
       return json(429, { error: "rate_limit" });
@@ -84,6 +100,10 @@ export default {
             ),
           };
     try {
+      if (provider === "outlook") {
+        if (!(await sendOutlook(env, ticket, attachment))) return json(502, { error: "delivery" });
+        return json(200, { id: ticket.id });
+      }
       const delivery = await fetch("https://api.resend.com/emails", {
         method: "POST",
         redirect: "error",

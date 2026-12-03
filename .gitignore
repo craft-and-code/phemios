@@ -36,3 +36,6 @@ src-tauri/dvd/*
 
 # Native DVD reader codegen.
 tools/dvd-reader/gen/
+
+# Private operator deployment coordinates (mail credentials stay in Worker secrets).
+support/wrangler.*.local.toml

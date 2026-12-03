@@ -1,0 +1,26 @@
+name = "phemios-support-outlook"
+main = "worker.mjs"
+compatibility_date = "2026-11-14"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+SUPPORT_PROVIDER = "outlook"
+OUTLOOK_CLIENT_ID = "REPLACE_WITH_APPLICATION_CLIENT_ID"
+OUTLOOK_TENANT = "consumers"
+
+[[kv_namespaces]]
+binding = "OUTLOOK_AUTH"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[[ratelimits]]
+name = "SUPPORT_LIMIT"
+namespace_id = "1503"
+simple = { limit = 3, period = 60 }
+
+[[ratelimits]]
+name = "SUPPORT_BUDGET"
+namespace_id = "1504"
+simple = { limit = 15, period = 60 }
+
+[observability]
+enabled = false
