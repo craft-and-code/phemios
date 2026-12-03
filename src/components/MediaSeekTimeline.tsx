@@ -5,7 +5,8 @@ const clock = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60))
 
 /** Keep a native seek gesture independent of timeupdate until the user commits it. */
 export function MediaSeekTimeline(props: {
-  media: object | undefined;
+  media: object | string | undefined;
+  label?: string;
   position: number;
   duration: number;
   step: number | "any";
@@ -29,7 +30,7 @@ export function MediaSeekTimeline(props: {
         step={props.step}
         value={position()}
         disabled={props.disabled || !props.duration}
-        aria-label={t("Position de lecture")}
+        aria-label={props.label ?? t("Position de lecture")}
         aria-valuetext={clock(position())}
         onPointerDown={(event) => preview(event.currentTarget)}
         onInput={(event) => {

@@ -317,15 +317,7 @@ export const OpticalModes: Story = {
             onOpen={() => {}}
             onCd={() => setDvd(false)}
           />
-          <DvdContent
-            media={undefined}
-            busy={false}
-            error=""
-            onResume={() => {}}
-            onPause={() => {}}
-            onStop={() => {}}
-            onCommand={() => {}}
-          />
+          <DvdContent media={undefined} busy={false} error="" onCommand={() => {}} />
         </Show>
       </section>
     );

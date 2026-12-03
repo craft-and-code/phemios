@@ -354,3 +354,228 @@ it("retries a refused DVD Stop before allowing any later handoff", async () => {
     f.dispose();
   }
 });
+
+it.each([true, false])(
+  "DVD timeline retains its position and previous play state (playing: %s)",
+  async (playing) => {
+    const calls: DvdAction[] = [];
+    let status = "playing",
+      positionMs = 1000;
+    const f = fixture(async (action) => {
+      calls.push(action);
+      if (action.kind === "select") return { token };
+      if (action.kind === "start") status = "playing";
+      if (action.kind === "control" && action.command.kind === "pause") status = "paused";
+      if (action.kind === "control" && action.command.kind === "seek")
+        positionMs = action.command.position_ms;
+      return { token, media: { ...media, status, positionMs } };
+    });
+    try {
+      await f.dvd.open("folder");
+      if (!playing) await f.dvd.pause();
+      calls.length = 0;
+      await f.dvd.control({ kind: "seek", position_ms: 45000 });
+      expect(f.dvd.selection()).toMatchObject({
+        token,
+        media: { positionMs: 45000, status: playing ? "playing" : "paused" },
+      });
+      expect(calls.filter((action) => action.kind === "start")).toHaveLength(playing ? 1 : 0);
+      expect(f.dvd.error()).toBe("");
+    } finally {
+      f.dispose();
+    }
+  },
+);
+
+it.each(["replacement", "resume", "pause"] as const)(
+  "a retired DVD profile failure cannot interrupt a later %s",
+  async (change) => {
+    const nextToken = "00000000000000000000000000000002";
+    const calls: DvdAction[] = [];
+    let selected = token,
+      selections = 0,
+      reject!: (error: Error) => void;
+    let firstProfile = true;
+    const f = fixture(async (action) => {
+      calls.push(action);
+      if (action.kind === "select") {
+        selected = selections++ ? nextToken : token;
+        return { token: selected };
+      }
+      if (action.kind === "configure" && firstProfile) {
+        firstProfile = false;
+        return new Promise((_resolve, fail) => {
+          reject = fail;
+        });
+      }
+      if (action.kind === "start" || action.kind === "control")
+        return {
+          token: action.token,
+          media: { ...media, status: action.kind === "start" ? "playing" : "paused" },
+        };
+      return null;
+    });
+    const settle = async () => {
+      for (let i = 0; i < 16; i++) await Promise.resolve();
+    };
+    try {
+      await f.dvd.open("folder");
+      await settle();
+      expect(reject).toBeTypeOf("function");
+      if (change === "replacement") await f.dvd.open("iso");
+      else {
+        await f.dvd.pause();
+        if (change === "resume") await f.dvd.resume();
+      }
+      await settle();
+      const before = calls.length;
+      reject(Error("retired profile refused"));
+      await settle();
+      expect(calls.slice(before).filter((action) => action.kind === "control")).toEqual([]);
+      expect(f.dvd.selection()).toMatchObject({
+        token: selected,
+        media: { status: change === "pause" ? "paused" : "playing" },
+      });
+      expect(f.dvd.error()).toBe("");
+    } finally {
+      f.dispose();
+    }
+  },
+);
+
+it.each([false, true])(
+  "a DVD status read cannot overwrite a completed pause/resume (failure: %s)",
+  async (failure) => {
+    vi.useFakeTimers();
+    let finish!: (value: unknown) => void, reject!: (error: Error) => void;
+    const f = fixture(async (action) => {
+      if (action.kind === "select") return { token };
+      if (action.kind === "status")
+        return new Promise((resolve, fail) => {
+          finish = resolve;
+          reject = fail;
+        });
+      if (action.kind === "start" || action.kind === "control")
+        return {
+          token,
+          media: { ...media, status: action.kind === "start" ? "playing" : "paused" },
+        };
+      return null;
+    });
+    try {
+      await f.dvd.open("folder");
+      vi.advanceTimersByTime(250);
+      expect(finish).toBeTypeOf("function");
+      await f.dvd.pause();
+      await f.dvd.resume();
+      if (failure) reject(Error("retired status failure"));
+      else finish({ token, media: { ...media, status: "paused" } });
+      for (let i = 0; i < 16; i++) await Promise.resolve();
+      expect(f.dvd.selection()?.media.status).toBe("playing");
+      expect(f.dvd.error()).toBe("");
+    } finally {
+      f.dispose();
+      vi.useRealTimers();
+    }
+  },
+);
+
+it("a current DVD profile refusal still pauses its own decoder and reports the error", async () => {
+  const f = fixture(async (action) => {
+    if (action.kind === "select") return { token };
+    if (action.kind === "configure") throw Error("current profile refused");
+    if (action.kind === "start" || action.kind === "control")
+      return { token, media: { ...media, status: action.kind === "start" ? "playing" : "paused" } };
+    return null;
+  });
+  try {
+    await f.dvd.open("folder");
+    for (let i = 0; i < 16; i++) await Promise.resolve();
+    expect(f.dvd.selection()?.media.status).toBe("paused");
+    expect(f.dvd.error()).toBe("current profile refused");
+  } finally {
+    f.dispose();
+  }
+});
+
+it("an old DVD status cannot undo a profile-error pause", async () => {
+  vi.useFakeTimers();
+  let rejectProfile!: (error: Error) => void, finishStatus!: (value: unknown) => void;
+  let first = true;
+  const f = fixture(async (action) => {
+    if (action.kind === "select") return { token };
+    if (action.kind === "configure" && first) {
+      first = false;
+      return new Promise((_resolve, reject) => {
+        rejectProfile = reject;
+      });
+    }
+    if (action.kind === "status")
+      return new Promise((resolve) => {
+        finishStatus = resolve;
+      });
+    if (action.kind === "start" || action.kind === "control")
+      return { token, media: { ...media, status: action.kind === "start" ? "playing" : "paused" } };
+    return null;
+  });
+  const settle = async () => {
+    for (let i = 0; i < 16; i++) await Promise.resolve();
+  };
+  try {
+    await f.dvd.open("folder");
+    await settle();
+    vi.advanceTimersByTime(250);
+    rejectProfile(Error("current profile refused"));
+    await settle();
+    expect(f.dvd.selection()?.media.status).toBe("paused");
+    finishStatus({ token, media });
+    await settle();
+    expect(f.dvd.selection()?.media.status).toBe("paused");
+    expect(f.dvd.error()).toBe("current profile refused");
+  } finally {
+    f.dispose();
+    vi.useRealTimers();
+  }
+});
+
+it("a late protective DVD pause cannot overwrite a later same-disc resume", async () => {
+  let rejectProfile!: (error: Error) => void, finishPause!: (value: unknown) => void;
+  let firstProfile = true,
+    firstPause = true;
+  const f = fixture(async (action) => {
+    if (action.kind === "select") return { token };
+    if (action.kind === "configure" && firstProfile) {
+      firstProfile = false;
+      return new Promise((_resolve, reject) => {
+        rejectProfile = reject;
+      });
+    }
+    if (action.kind === "control" && firstPause) {
+      firstPause = false;
+      return new Promise((resolve) => {
+        finishPause = resolve;
+      });
+    }
+    if (action.kind === "start" || action.kind === "control")
+      return { token, media: { ...media, status: action.kind === "start" ? "playing" : "paused" } };
+    return null;
+  });
+  const settle = async () => {
+    for (let i = 0; i < 16; i++) await Promise.resolve();
+  };
+  try {
+    await f.dvd.open("folder");
+    await settle();
+    rejectProfile(Error("retired profile refused"));
+    await settle();
+    expect(finishPause).toBeTypeOf("function");
+    await f.dvd.pause();
+    await f.dvd.resume();
+    finishPause({ token, media: { ...media, status: "paused" } });
+    await settle();
+    expect(f.dvd.selection()?.media.status).toBe("playing");
+    expect(f.dvd.error()).toBe("");
+  } finally {
+    f.dispose();
+  }
+});

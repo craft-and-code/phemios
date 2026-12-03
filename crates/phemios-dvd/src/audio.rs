@@ -318,6 +318,13 @@ pub(crate) unsafe extern "C" fn play(
     }
 }
 // SAFETY: userdata has the same retained lifetime as the audio callbacks above.
+pub(crate) unsafe extern "C" fn pause(data: *mut std::ffi::c_void, _pts: i64) {
+    if !data.is_null() {
+        // Pause must cancel pending audio, even if a decoder block followed the host's clear.
+        unsafe { &*data.cast::<Pcm>() }.discontinuity();
+    }
+}
+// SAFETY: userdata has the same retained lifetime as the audio callbacks above.
 pub(crate) unsafe extern "C" fn flush(data: *mut std::ffi::c_void, _pts: i64) {
     if !data.is_null() {
         let pcm = unsafe { &*data.cast::<Pcm>() };

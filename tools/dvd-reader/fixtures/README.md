@@ -40,3 +40,13 @@ cargo run -p phemios-dvd --example reader_check -- /tmp/dvd-dual-pcm/dual-disc /
 ```
 
 The `switch` scenario selects the second audio track and returns to the first. It requires both actual decoder formats, two acknowledged selections and at least 9,600 returned original-track frames. Each checked source word, speaker association and native DSP clock is verified; the silent compressed menu is distinct from the original LPCM programmes. The final log includes `audio_switches=2` and a nonzero `back_frames` count. Explicit switches intentionally select partial programmes, so the single-stream ten-second frame-count assertion remains exclusive to `linear` mode. Existing interactive mode still checks chapters and output retirement/resume. No scenario opens an audio device or uses an account.
+
+## Timeline seeking
+
+Use `reader_check` with the expected clock/mask and `seek` after authoring one of the ten-second native PCM fixtures. It follows the footer's pause → seek → play sequence at 5, 1 and 7 seconds. Each jump must reach the requested neighbourhood while playing and supply new PCM; the result requires `confirmed_seeks=3`. After the third confirmed jump it pauses for 250 ms, requires an acknowledged paused state, retained position and no emitted PCM, then resumes. Acceptance additionally requires at least 9,600 frames after that resumption (`resumed_frames`), with no decoder error. The existing checker still compares every received original word/speaker and the neutral shared DSP output. Explicit jumps select partial programmes, so the complete-frame-count requirement remains exclusive to linear playback.
+
+```sh
+cargo run -p phemios-dvd --example reader_check -- /tmp/dvd-pcm96/disc /absolute/runtime/lib/libvlc.dylib "/absolute/Phémios DVD.app/Contents/MacOS/phemios-dvd-reader" 96000 3 seek
+```
+
+This decoder/pipe scenario opens no audio device. The native host's separate lease regression covers the watchdog transition while the audio output is recreated; decoder-only seeking cannot establish that host transition or physical receiver acceptance.

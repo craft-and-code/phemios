@@ -3,12 +3,10 @@
   gap: 16px;
   padding-block: 16px;
 }
-.dvd-content > h2,
 .dvd-content > p {
   margin: 0;
 }
-.dvd-actions,
-.dvd-navigation {
+.dvd-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -24,12 +22,7 @@
   min-width: 140px;
   max-width: min(100%, 300px);
 }
-.dvd-footer-timeline {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.dvd-footer-timeline input {
-  flex: 1;
-  min-width: 0;
+.dvd-selectors > label {
+  display: grid;
+  gap: 6px;
 }

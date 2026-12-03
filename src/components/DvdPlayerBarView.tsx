@@ -2,6 +2,7 @@ import { PlayerAudioSettings } from "./PlayerAudioSettings";
 import type { JSX } from "solid-js";
 import type { DvdMedia } from "../dvd/model";
 import "./DvdContent.css";
+import { MediaSeekTimeline } from "./MediaSeekTimeline";
 import { PlayerTransport } from "./PlayerTransport";
 import { PlayButton } from "../../packages/ui";
 import { Icon } from "./Icon";
@@ -11,6 +12,7 @@ import { t } from "../i18n";
 export function DvdPlayerBarView(props: {
   audioStatus?: (() => JSX.Element) | undefined;
   media: DvdMedia | undefined;
+  source: string | undefined;
   busy: boolean;
   error: string;
   volume: number;
@@ -23,8 +25,6 @@ export function DvdPlayerBarView(props: {
 }) {
   const media = () => props.media;
   const playing = () => props.media?.status === "playing";
-  const time = (ms: number) =>
-    `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
   return (
     <footer class="player-bar" aria-label={t("Lecture DVD")}>
       <div class="now-playing">
@@ -61,20 +61,15 @@ export function DvdPlayerBarView(props: {
           </div>
         }
         timeline={
-          <div class="dvd-footer-timeline">
-            <span>{time(media()?.positionMs ?? 0)}</span>
-            <input
-              type="range"
-              min="0"
-              max={Math.max(1, media()?.durationMs ?? 0)}
-              step="1000"
-              value={media()?.positionMs ?? 0}
-              disabled={props.busy || !media()?.durationMs}
-              aria-label={t("Position dans le DVD")}
-              onChange={(e) => void props.onSeek(Number(e.currentTarget.value))}
-            />
-            <span>{time(media()?.durationMs ?? 0)}</span>
-          </div>
+          <MediaSeekTimeline
+            media={props.source}
+            label={t("Position dans le DVD")}
+            position={(media()?.positionMs ?? 0) / 1000}
+            duration={(media()?.durationMs ?? 0) / 1000}
+            step={1}
+            disabled={props.busy}
+            onSeek={(seconds) => void props.onSeek(Math.round(seconds * 1000))}
+          />
         }
       />
       <div class="player-options">

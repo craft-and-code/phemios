@@ -169,9 +169,6 @@ export function CdPage() {
           media={dvd.selection()?.media}
           busy={dvd.busy()}
           error={dvd.error()}
-          onPause={dvd.pause}
-          onResume={dvd.resume}
-          onStop={dvd.stop}
           onCommand={dvd.control}
         />
       </Show>

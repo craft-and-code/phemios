@@ -149,3 +149,34 @@ fn a_manually_selected_physical_disc_never_falls_back_to_file_closing() {
     assert!(dvd.0.lock().unwrap().pending.is_some());
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn dvd_resume_keeps_reader_running_while_the_audio_lease_is_recreated() {
+    let player = Player::default();
+    let revision = AtomicU64::new(7);
+    let mut paused_by_watchdog = false;
+    resume_audio(&revision, || {
+        let observed = revision.load(Ordering::Acquire);
+        // Pause/seek has retired lease 7; the new output is not published yet.
+        if observed != 0 && player.media_status(observed, "dvd:fixture")?.revision != observed {
+            paused_by_watchdog = true;
+        }
+        Ok(8)
+    })
+    .unwrap();
+    assert!(
+        !paused_by_watchdog,
+        "opening audio must not park the resumed decoder"
+    );
+    assert_eq!(revision.load(Ordering::Acquire), 8);
+}
+
+#[test]
+fn failed_dvd_resume_cannot_leave_the_reader_in_startup_admission() {
+    let revision = AtomicU64::new(7);
+    assert_eq!(
+        resume_audio(&revision, || Err("output refused".into())),
+        Err("output refused".into())
+    );
+    assert_eq!(revision.load(Ordering::Acquire), 7);
+}

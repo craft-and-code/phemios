@@ -9,6 +9,7 @@ export function DvdPlayerBar() {
     <DvdPlayerBarView
       audioStatus={() => <AudioChainIndicator />}
       media={dvd.selection()?.media}
+      source={dvd.selection()?.token}
       busy={dvd.busy()}
       error={dvd.error()}
       volume={library.player.state().volume}

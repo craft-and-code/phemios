@@ -76,6 +76,24 @@ pub(crate) enum Kind {
     Iso,
     Folder,
 }
+// Zero is the reader's existing startup admission. Keep it through output reopening so
+// the watchdog cannot pause a resumed decoder against the retired audio lease.
+fn resume_audio(
+    revision: &AtomicU64,
+    start: impl FnOnce() -> Result<u64, String>,
+) -> Result<(), String> {
+    let previous = revision.swap(0, Ordering::AcqRel);
+    match start() {
+        Ok(next) => {
+            revision.store(next, Ordering::Release);
+            Ok(())
+        }
+        Err(error) => {
+            revision.store(previous, Ordering::Release);
+            Err(error)
+        }
+    }
+}
 struct Audio(Pcm);
 impl MediaSource for Audio {
     fn sample_rate(&self) -> u32 {
@@ -439,11 +457,13 @@ pub(crate) async fn dvd(
                 if library.active.as_ref().is_some_and(|a| a.token == token && a.owner == owner) {
                     let active = library.active.as_ref().ok_or("Lecteur DVD indisponible.")?;
                     let pcm = active.session.pcm.clone(); let owner = active.scope.clone();
-                    player.halt()?; controller.halt()?;
-                    active.session.command(Command::Play)?;
-                    let media = player.start_native_media_source(owner, device, policy, profile, || Ok(()), move || Ok(Box::new(Audio(pcm.clone()))), current)?;
-                    active.revision.store(media.revision, Ordering::Release);
-                    player.media_volume(media.revision, &active.scope, volume)?;
+                    resume_audio(&active.revision, || {
+                        player.halt()?; controller.halt()?;
+                        active.session.command(Command::Play)?;
+                        let media = player.start_native_media_source(owner, device, policy, profile, || Ok(()), move || Ok(Box::new(Audio(pcm.clone()))), current)?;
+                        player.media_volume(media.revision, &active.scope, volume)?;
+                        Ok(media.revision)
+                    })?;
                     return Ok(json!({"token":token,"media":active.session.snapshot()?}));
                 }
                 if !library.pending.as_ref().is_some_and(|(t,o,_,_)| t == &token && o == &owner) { return Err("La sélection DVD a changé.".into()); }

@@ -209,17 +209,24 @@ export function createDvdPlayback(options: {
     const previous = selection(),
       ticket = held;
     if (!previous || !ticket?.current() || previous.media.status === "idle") return;
-    const attempt = starts;
+    const attempt = starts,
+      observed = operation;
+    const current = () =>
+      ticket.current() &&
+      starts === attempt &&
+      operation === observed &&
+      selection()?.token === previous.token;
     const resume = command.kind === "seek" && previous.media.status === "playing";
     if (resume) await control({ kind: "pause" });
+    if (!current()) return;
     const raw = await call(ticket.source, ticket.owner, {
       kind: "control",
       token: previous.token,
       command,
     });
-    if (ticket.current() && selection()?.token === previous.token) setSelection(dvdSelection(raw));
-    if (resume && ticket.current() && starts === attempt)
-      await resumeSelected(previous.token, ticket, ++starts);
+    if (!current()) return;
+    setSelection(dvdSelection(raw));
+    if (resume) await resumeSelected(previous.token, ticket, ++starts);
   }
   async function pauseForHandoff() {
     starts++;
@@ -233,17 +240,19 @@ export function createDvdPlayback(options: {
     const previous = selection(),
       ticket = held;
     if (!previous || !ticket?.current() || polling || busy()) return;
+    const observed = operation;
+    const current = () => observed === operation && ticket.current() && selection() === previous;
     polling = true;
     void call(ticket.source, ticket.owner, { kind: "status", token: previous.token })
       .then((raw) => {
-        if (ticket.current() && selection()?.token === previous.token) {
+        if (current()) {
           const next = dvdSelection(raw);
           setSelection(next);
           if (next?.media.error) setError(next.media.error);
         }
       })
       .catch((e) => {
-        if (ticket.current()) setError(message(e));
+        if (current()) setError(message(e));
       })
       .finally(() => {
         polling = false;
@@ -267,14 +276,17 @@ export function createDvdPlayback(options: {
     options.revision();
     configuring();
     const current = untrack(selection),
-      ticket = held;
+      ticket = held,
+      attempt = starts,
+      revision = ++updating;
     if (!current || !ticket?.current() || current.media.status !== "playing") return;
-    const revision = ++updating;
+    const samePlayback = () =>
+      ticket.current() && starts === attempt && selection()?.token === current.token;
+    const admitted = () => revision === updating && samePlayback();
     void options
       .profile()
       .then(async (profile) => {
-        if (revision !== updating || !ticket.current() || selection()?.token !== current.token)
-          return;
+        if (!admitted()) return;
         await call(ticket.source, ticket.owner, {
           kind: "configure",
           token: current.token,
@@ -283,13 +295,13 @@ export function createDvdPlayback(options: {
         });
       })
       .catch(async (e) => {
-        if (ticket.current()) {
+        if (admitted()) {
           try {
             await control({ kind: "pause" });
           } catch {
             /* The exact native source remains suppressed on failure. */
           }
-          if (ticket.current()) setError(message(e));
+          if (samePlayback()) setError(message(e));
         }
       });
   });

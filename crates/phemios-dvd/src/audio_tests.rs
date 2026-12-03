@@ -228,3 +228,118 @@ fn repeated_format_changes_keep_late_end_and_output_acknowledgements_on_their_ep
         old_epoch = format.epoch;
     }
 }
+
+#[test]
+fn a_pause_callback_discards_pending_pcm_without_waiting_for_a_retired_output() {
+    for (rate, mask, bits, samples, expected) in [
+        (
+            96000,
+            0x6,
+            32,
+            vec![0.25 + 2_f64.powi(-40), -0.5],
+            [0.25 + 2_f64.powi(-40), -0.5, 0., 0., 0., 0., 0., 0.],
+        ),
+        (
+            48000,
+            0x1067,
+            32,
+            vec![0.1, 0.2, 0.5, 0.6, 0.3, 0.4],
+            [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0., 0.],
+        ),
+    ] {
+        let pcm = Pcm::default();
+        pcm.configure(rate, mask, bits).unwrap();
+        let old = pcm.format().unwrap().unwrap();
+        // A decoder block can arrive after the host's preliminary clear but before its pause callback.
+        pcm.clear();
+        pcm.native(&samples, 0).unwrap();
+        let callback = pcm.clone();
+        let (done, finished) = std::sync::mpsc::channel();
+        let task = std::thread::spawn(move || {
+            unsafe { pause((&callback as *const Pcm).cast_mut().cast(), 0) };
+            done.send(()).unwrap();
+        });
+        let immediate = finished.recv_timeout(Duration::from_secs(1));
+        // Release the old implementation's wait as well, so a failed assertion leaves no thread behind.
+        if immediate.is_err() {
+            pcm.clear();
+        }
+        task.join().unwrap();
+        assert!(
+            immediate.is_ok(),
+            "pause waited for an unavailable output acknowledgement"
+        );
+        let next = pcm.format().unwrap().unwrap();
+        assert_eq!(next.epoch, old.epoch + 1);
+        assert_eq!(next.sample_rate, old.sample_rate);
+        assert_eq!(next.channel_mask, old.channel_mask);
+        assert_eq!(next.decoded_bits, old.decoded_bits);
+        assert!(!pcm.ending(next.epoch).unwrap());
+        assert!(pcm.take_drained().unwrap().is_none());
+        let mut output = [[0.; 8]; 1];
+        assert_eq!(pcm.read(&mut output).unwrap(), 0);
+        pcm.native(&samples, 0).unwrap();
+        assert_eq!(pcm.read_epoch(old.epoch, &mut output).unwrap(), 0);
+        assert_eq!(pcm.read_epoch(next.epoch, &mut output).unwrap(), 1);
+        assert_eq!(output[0], expected);
+    }
+}
+
+#[test]
+fn a_pause_callback_cancels_an_existing_decoder_drain() {
+    let pcm = stereo();
+    pcm.native(&[0.25, -0.5], 0).unwrap();
+    let draining = pcm.clone();
+    let task = std::thread::spawn(move || draining.drain());
+    let until = Instant::now() + Duration::from_secs(1);
+    while pcm.0.0.lock().unwrap().ending.is_none() {
+        assert!(Instant::now() < until);
+        std::thread::yield_now();
+    }
+    let callback = pcm.clone();
+    let (done, finished) = std::sync::mpsc::channel();
+    let flushing = std::thread::spawn(move || {
+        unsafe { pause((&callback as *const Pcm).cast_mut().cast(), 0) };
+        done.send(()).unwrap();
+    });
+    let immediate = finished.recv_timeout(Duration::from_secs(1));
+    if immediate.is_err() {
+        pcm.clear();
+    }
+    flushing.join().unwrap();
+    task.join().unwrap().unwrap();
+    assert!(
+        immediate.is_ok(),
+        "pause joined the EOF wait instead of cancelling it"
+    );
+    assert!(pcm.format().is_ok());
+    assert!(pcm.take_drained().unwrap().is_none());
+}
+
+#[test]
+fn a_decoder_transition_flush_still_preserves_pcm_until_output_acknowledgement() {
+    let pcm = stereo();
+    let epoch = pcm.format().unwrap().unwrap().epoch;
+    pcm.native(&[0.25, -0.5], 0).unwrap();
+    let callback = pcm.clone();
+    let (done, finished) = std::sync::mpsc::channel();
+    let task = std::thread::spawn(move || {
+        unsafe { flush((&callback as *const Pcm).cast_mut().cast(), 0) };
+        done.send(()).unwrap();
+    });
+    let until = Instant::now() + Duration::from_secs(1);
+    while pcm.0.0.lock().unwrap().ending.is_none() {
+        assert!(Instant::now() < until);
+        std::thread::yield_now();
+    }
+    assert!(finished.try_recv().is_err());
+    let mut output = [[0.; 8]; 1];
+    assert_eq!(pcm.read_epoch(epoch, &mut output).unwrap(), 1);
+    assert_eq!(output[0], [0.25, -0.5, 0., 0., 0., 0., 0., 0.]);
+    assert!(finished.try_recv().is_err());
+    pcm.drained(epoch).unwrap();
+    finished.recv_timeout(Duration::from_secs(1)).unwrap();
+    task.join().unwrap();
+    assert!(pcm.format().is_ok());
+    assert_eq!(pcm.format().unwrap().unwrap().epoch, epoch + 1);
+}

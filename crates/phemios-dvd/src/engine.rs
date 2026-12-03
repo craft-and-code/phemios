@@ -137,7 +137,7 @@ impl Engine {
             (engine.api.audio_set_callbacks)(
                 engine.player,
                 Some(audio::play),
-                Some(audio::flush),
+                Some(audio::pause),
                 None,
                 Some(audio::flush),
                 Some(audio::drain),

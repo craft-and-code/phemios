@@ -156,10 +156,11 @@ fn main() -> Result<(), String> {
                 .map_err(|_| "Invalid mask")
         })
         .transpose()?;
-    let (linear, switching) = match args.next() {
-        None => (false, false),
-        Some(mode) if mode == "linear" => (true, false),
-        Some(mode) if mode == "switch" => (true, true),
+    let (linear, switching, seeking) = match args.next() {
+        None => (false, false, false),
+        Some(mode) if mode == "linear" => (true, false, false),
+        Some(mode) if mode == "switch" => (true, true, false),
+        Some(mode) if mode == "seek" => (true, false, true),
         Some(_) => return Err("Unknown reader verification mode".into()),
     };
     if args.next().is_some() {
@@ -199,6 +200,10 @@ fn main() -> Result<(), String> {
     let mut switch_at = 0;
     let mut seen_formats = [false; 2];
     let mut back_frames = 0;
+    let mut seeks = 0;
+    let mut seek_frames = 0;
+    let mut confirmed_seeks = 0;
+    let mut pending_seek: Option<(i64, Instant)> = None;
     while Instant::now() < deadline {
         let format = session.pcm.format()?;
         let n = if let Some(f) = format {
@@ -251,6 +256,50 @@ fn main() -> Result<(), String> {
                 switch_at = verify.checked;
             }
         }
+        if let Some((target, at)) = pending_seek {
+            if state.status == "playing" && (state.position_ms - target).abs() < 1200 && n > 0 {
+                confirmed_seeks += 1;
+                pending_seek = None;
+            } else if at.elapsed() > Duration::from_secs(3) {
+                return Err(format!(
+                    "DVD seek did not reach {target} ms with playing PCM: {} at {} ms",
+                    state.status, state.position_ms
+                ));
+            }
+        }
+        if seeking && title && seeks < 3 && pending_seek.is_none() && frames - seek_frames >= 9600 {
+            let position_ms = [5000, 1000, 7000][seeks];
+            eprintln!("DVD_SEEK attempt={} position_ms={position_ms}", seeks + 1);
+            session.command(Command::Pause)?;
+            session.command(Command::Seek { position_ms })?;
+            session.command(Command::Play)?;
+            verify.control();
+            seek_frames = frames;
+            pending_seek = Some((position_ms, Instant::now()));
+            seeks += 1;
+        }
+        if seeking && confirmed_seeks == 3 && frames - seek_frames >= 9600 && !resumed {
+            let position = state.position_ms;
+            session.command(Command::Pause)?;
+            let until = Instant::now() + Duration::from_secs(2);
+            while session.snapshot()?.status != "paused" {
+                if Instant::now() >= until {
+                    return Err("DVD did not confirm Pause after seeking".into());
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            std::thread::sleep(Duration::from_millis(250));
+            let paused = session.snapshot()?;
+            if !paused.error.is_empty()
+                || (paused.position_ms - position).abs() > 1200
+                || session.pcm.read(&mut pcm)? != 0
+            {
+                return Err("Paused DVD changed position, leaked PCM or reported an error".into());
+            }
+            session.command(Command::Play)?;
+            verify.control();
+            resumed = true;
+        }
         if !linear && title && !chapter && state.chapters >= 3 {
             session.command(Command::Chapter { index: 1 })?;
             verify.control();
@@ -290,7 +339,7 @@ fn main() -> Result<(), String> {
     }
     let state = session.snapshot()?;
     println!(
-        "DVD_READER_CHECK frames={frames} energy={energy} displayed={} menu={title} chapter={chapter} resumed_frames={resumed_frames} checked_source_pcm={} low_bits={} controlled_gaps={} audio_switches={audio_switches} back_frames={back_frames}",
+        "DVD_READER_CHECK frames={frames} energy={energy} displayed={} menu={title} chapter={chapter} resumed_frames={resumed_frames} checked_source_pcm={} low_bits={} controlled_gaps={} audio_switches={audio_switches} back_frames={back_frames} seeks={seeks} confirmed_seeks={confirmed_seeks}",
         state.displayed_pictures, verify.checked, verify.low_bits, verify.controlled_gaps
     );
     session.command(Command::Pause)?;
@@ -313,7 +362,11 @@ fn main() -> Result<(), String> {
             "Both native audio formats and return to the original stream were not confirmed".into(),
         );
     }
-    if linear && !switching && rate.is_some_and(|r| verify.checked != u64::from(r) * 10) {
+    if seeking && (confirmed_seeks != 3 || !resumed || resumed_frames < 9600) {
+        return Err("DVD seeking and subsequent pause/resume did not restore decoded PCM".into());
+    }
+    if linear && !switching && !seeking && rate.is_some_and(|r| verify.checked != u64::from(r) * 10)
+    {
         return Err("Native DVD source frame count changed".into());
     }
     Ok(())

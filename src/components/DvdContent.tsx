@@ -1,9 +1,8 @@
-import { For, Show } from "solid-js";
+import { Show } from "solid-js";
 import type { DvdCommand, DvdMedia } from "../dvd/model";
 import { ActionButton } from "./ActionButton";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { Feedback } from "./Feedback";
-import { Icon } from "./Icon";
 import { EmptyState } from "./EmptyState";
 import { t } from "../i18n";
 import "./DvdContent.css";
@@ -12,9 +11,6 @@ export function DvdContent(props: {
   media: DvdMedia | undefined;
   busy: boolean;
   error: string;
-  onResume: () => unknown;
-  onPause: () => unknown;
-  onStop: () => unknown;
   onCommand: (command: DvdCommand) => unknown;
 }) {
   const rows = (count: number, label: string) =>
@@ -36,7 +32,6 @@ export function DvdContent(props: {
       >
         {(media) => (
           <section class="dvd-content">
-            <h2>{media().name}</h2>
             <p class="muted">
               <Show
                 when={media().audioFormat}
@@ -53,19 +48,6 @@ export function DvdContent(props: {
             </p>
             <div class="dvd-actions" role="group" aria-label={t("Lecture DVD")}>
               <ActionButton
-                icon={media().status === "playing" ? "pause" : "play"}
-                busy={props.busy}
-                disabled={media().status === "connecting"}
-                onClick={() =>
-                  void (media().status === "playing" ? props.onPause() : props.onResume())
-                }
-              >
-                {media().status === "playing" ? t("Mettre en pause") : t("Lecture")}
-              </ActionButton>
-              <ActionButton icon="stop" disabled={props.busy} onClick={() => void props.onStop()}>
-                {t("Arrêter")}
-              </ActionButton>
-              <ActionButton
                 icon="list"
                 disabled={props.busy || media().status === "idle"}
                 onClick={() => command({ kind: "menu" })}
@@ -75,79 +57,63 @@ export function DvdContent(props: {
             </div>
             <div class="dvd-selectors">
               <Show when={media().titles > 1}>
-                <ChoiceSelect
-                  label={t("Titre DVD")}
-                  value={String(media().title)}
-                  options={rows(media().titles, t("Titre")).map((row, index) => ({
-                    ...row,
-                    label: index === 0 ? t("Menu du DVD") : `${t("Titre")} ${index}`,
-                  }))}
-                  disabled={props.busy}
-                  onChange={(value) => command({ kind: "title", index: Number(value) })}
-                />
+                <label>
+                  <span>{t("Titre DVD")}</span>
+                  <ChoiceSelect
+                    label={t("Titre DVD")}
+                    value={String(media().title)}
+                    options={rows(media().titles, t("Titre")).map((row, index) => ({
+                      ...row,
+                      label: index === 0 ? t("Menu du DVD") : `${t("Titre")} ${index}`,
+                    }))}
+                    disabled={props.busy}
+                    onChange={(value) => command({ kind: "title", index: Number(value) })}
+                  />
+                </label>
               </Show>
               <Show when={media().chapters > 0}>
-                <ChoiceSelect
-                  label={t("Chapitre")}
-                  value={String(media().chapter)}
-                  options={rows(media().chapters, t("Chapitre"))}
-                  disabled={props.busy}
-                  onChange={(value) => command({ kind: "chapter", index: Number(value) })}
-                />
+                <label>
+                  <span>{t("Chapitre")}</span>
+                  <ChoiceSelect
+                    label={t("Chapitre")}
+                    value={String(media().chapter)}
+                    options={rows(media().chapters, t("Chapitre"))}
+                    disabled={props.busy}
+                    onChange={(value) => command({ kind: "chapter", index: Number(value) })}
+                  />
+                </label>
               </Show>
               <Show when={media().audios.length > 0}>
-                <ChoiceSelect
-                  label={t("Piste audio")}
-                  value={String(media().audio)}
-                  options={media().audios.map((c) => ({ value: String(c.id), label: c.label }))}
-                  disabled={props.busy}
-                  onChange={(value) => command({ kind: "audio", id: Number(value) })}
-                />
+                <label>
+                  <span>{t("Piste audio")}</span>
+                  <ChoiceSelect
+                    label={t("Piste audio")}
+                    value={String(media().audio)}
+                    options={media().audios.map((c) => ({
+                      value: String(c.id),
+                      label: c.id === -1 ? t("Son désactivé") : c.label,
+                    }))}
+                    disabled={props.busy}
+                    onChange={(value) => command({ kind: "audio", id: Number(value) })}
+                  />
+                </label>
               </Show>
               <Show when={media().subtitles.length > 0}>
-                <ChoiceSelect
-                  label={t("Sous-titres")}
-                  value={String(media().subtitle)}
-                  options={media().subtitles.map((c) => ({ value: String(c.id), label: c.label }))}
-                  disabled={props.busy}
-                  onChange={(value) => command({ kind: "subtitle", id: Number(value) })}
-                />
+                <label>
+                  <span>{t("Sous-titres")}</span>
+                  <ChoiceSelect
+                    label={t("Sous-titres")}
+                    value={String(media().subtitle)}
+                    options={media().subtitles.map((c) => ({
+                      value: String(c.id),
+                      label: c.id === -1 ? t("Aucun sous-titre") : c.label,
+                    }))}
+                    disabled={props.busy}
+                    onChange={(value) => command({ kind: "subtitle", id: Number(value) })}
+                  />
+                </label>
               </Show>
             </div>
-            <div
-              class="dvd-navigation"
-              role="group"
-              aria-label={t("Navigation dans les menus DVD")}
-            >
-              <For
-                each={[
-                  { direction: 1, icon: "up", label: t("Haut") },
-                  { direction: 3, icon: "back", label: t("Gauche") },
-                  { direction: 0, icon: "check", label: t("Valider") },
-                  { direction: 4, icon: "forward", label: t("Droite") },
-                  { direction: 2, icon: "chevron-down", label: t("Bas") },
-                  { direction: 5, icon: "list", label: t("Menu contextuel") },
-                ]}
-              >
-                {(item) => (
-                  <button
-                    type="button"
-                    class="icon-button"
-                    aria-label={item.label}
-                    title={item.label}
-                    disabled={props.busy || media().status === "idle"}
-                    onClick={() => command({ kind: "navigate", direction: item.direction })}
-                  >
-                    <Icon name={item.icon} />
-                  </button>
-                )}
-              </For>
-            </div>
-            <p class="muted">
-              {t(
-                "Utilisez les boutons de navigation ou cliquez directement dans les menus de la fenêtre vidéo.",
-              )}
-            </p>
           </section>
         )}
       </Show>

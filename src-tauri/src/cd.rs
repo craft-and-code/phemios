@@ -132,7 +132,14 @@ pub(crate) async fn cd_start(
     .await
 }
 // A queued Play may win the UI race; enforce the ejection boundary under native routing too.
-fn require_eject_idle(current: &Value, token: Option<&str>) -> Result<(), String> {
+fn require_eject_idle(
+    current: &Value,
+    token: Option<&str>,
+    dvd_reading: bool,
+) -> Result<(), String> {
+    if dvd_reading {
+        return Err("Arrêtez le DVD avant d’éjecter un disque.".into());
+    }
     if current["source"] == "cd"
         && token.is_some_and(|token| current["cd_disc"] == token)
         && matches!(current["status"].as_str(), Some("playing" | "connecting"))
@@ -154,6 +161,7 @@ pub(crate) async fn cd_eject(
     if dvd.reading() {
         return Err("Arrêtez le DVD avant d’éjecter un disque.".into());
     }
+    let dvd = dvd.inner().clone();
     let cd = cd.0.clone();
     let player = player.inner().clone();
     let routing = hq.routing.clone();
@@ -171,7 +179,7 @@ pub(crate) async fn cd_eject(
             .and_then(|drive| drive.disc.as_ref())
             .map(|disc| disc.token.as_str());
         let current = player.snapshot()?;
-        require_eject_idle(&current, disc_token)?;
+        require_eject_idle(&current, disc_token, dvd.reading())?;
         output.reserve_transport();
         let owns_disc = current["source"] == "cd"
             && disc_token.is_some_and(|token| current["cd_disc"] == token);
