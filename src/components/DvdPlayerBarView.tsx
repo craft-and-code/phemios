@@ -68,7 +68,7 @@ export function DvdPlayerBarView(props: {
             duration={(media()?.durationMs ?? 0) / 1000}
             step={1}
             disabled={props.busy}
-            onSeek={(seconds) => void props.onSeek(Math.round(seconds * 1000))}
+            onSeek={(seconds) => props.onSeek(Math.round(seconds * 1000))}
           />
         }
       />

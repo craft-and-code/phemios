@@ -12,7 +12,7 @@ The **Library/Identification** scenario exercises the recognition button at the 
 
 `Settings/ListeningProfiles` uses the real output-profile, endpoint-volume and convolution presenters with memory-only native fixtures. Manage covers save-as, recall association, range input and FLAC metadata; OriginalOutput and UnsupportedVolume cover unavailable controls. The Footer scenario retains profile selection without device volume; `Media/PlaybackDsp` places that control in Quick settings, compares its label/range gap and accent with the treble control, preserves it on DSP reset, and keeps it available with DSP bypassed.
 
-`Sources/DvdContent/LabeledControls` checks visible associated captions, localized subtitle-off state, caption activation and narrow containment without a folder-name heading. `Sources/DvdPlayerBar/PollingSeek` holds a range gesture across an incoming position snapshot, commits exactly once and refuses a draft after DVD replacement. These production-style fixtures do not open a decoder or audio device.
+`Sources/DvdContent/LabeledControls` checks visible associated captions, localized subtitle-off state, caption activation and narrow containment without a folder-name heading. `Sources/DvdPlayerBar/PollingSeek` holds a range gesture across an incoming position snapshot, commits exactly once and refuses a draft after DVD replacement. `DelayedSeek` retains a committed cursor through delayed command replies, stale clocks, pointer release and blur, then follows the acknowledged clock or restores it on refusal; changing the DVD retires the old target. These production-style fixtures do not open a decoder or audio device.
 
 ## Run and build
 

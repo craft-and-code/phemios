@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { DvdPlayerBarView } from "../../../src/components/DvdPlayerBarView";
 const meta = {
   title: "Sources/DvdPlayerBar",
@@ -123,5 +123,105 @@ export const PollingSeek: Story = {
     expect(range.valueAsNumber).toBe(10);
     expect(canvasElement.querySelector("[data-dvd-seek-calls]")).toHaveTextContent("1");
     canvasElement.dataset.dvdPollingSeekChecked = "passed";
+  },
+};
+
+/** Deferred native replies must not expose the pre-seek clock between commit and acknowledgement. */
+export const DelayedSeek: Story = {
+  render: (args) => {
+    const [media, setMedia] = createSignal(args.media!);
+    const [source, setSource] = createSignal(args.source);
+    const [busy, setBusy] = createSignal(false);
+    const [error, setError] = createSignal("");
+    let finish: ((accepted: boolean) => void) | undefined;
+    return (
+      <>
+        <DvdPlayerBarView
+          {...args}
+          media={media()}
+          source={source()}
+          busy={busy()}
+          error={error()}
+          onSeek={(value) => {
+            const captured = source();
+            setBusy(true);
+            setError("");
+            return new Promise<void>((resolve) => {
+              finish = (accepted) => {
+                if (source() === captured) {
+                  if (accepted) setMedia((previous) => ({ ...previous, positionMs: value }));
+                  else setError("Déplacement refusé par le lecteur DVD.");
+                  setBusy(false);
+                }
+                resolve();
+              };
+            });
+          }}
+        />
+        <button
+          type="button"
+          onClick={() =>
+            setMedia((previous) => ({ ...previous, positionMs: previous.positionMs + 1000 }))
+          }
+        >
+          Avancer l’horloge DVD
+        </button>
+        <button type="button" onClick={() => finish?.(true)}>
+          Confirmer le déplacement
+        </button>
+        <button type="button" onClick={() => finish?.(false)}>
+          Refuser le déplacement
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setSource("replacement-dvd");
+            setMedia((previous) => ({ ...previous, positionMs: 10000 }));
+            setBusy(false);
+          }}
+        >
+          Changer le DVD
+        </button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const range = c.getByRole("slider", { name: "Position dans le DVD" }) as HTMLInputElement;
+    const commit = (seconds: number) => {
+      range.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      range.value = String(seconds);
+      range.dispatchEvent(new Event("input", { bubbles: true }));
+      range.dispatchEvent(new Event("change", { bubbles: true }));
+      range.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    };
+    commit(90);
+    expect(range.valueAsNumber).toBe(90);
+    expect(range).toBeDisabled();
+    await userEvent.click(c.getByRole("button", { name: "Avancer l’horloge DVD" }));
+    range.dispatchEvent(new FocusEvent("blur"));
+    expect(range.valueAsNumber).toBe(90);
+    expect(range).toHaveAttribute("aria-valuetext", "1:30");
+    await userEvent.click(c.getByRole("button", { name: "Confirmer le déplacement" }));
+    await waitFor(() => expect(range).toBeEnabled());
+    await userEvent.click(c.getByRole("button", { name: "Avancer l’horloge DVD" }));
+    expect(range.valueAsNumber).toBe(91);
+    commit(100);
+    expect(range.valueAsNumber).toBe(100);
+    await userEvent.click(c.getByRole("button", { name: "Refuser le déplacement" }));
+    await waitFor(() => expect(range.valueAsNumber).toBe(91));
+    expect(c.getByText("Déplacement refusé par le lecteur DVD.")).toBeVisible();
+    commit(80);
+    await userEvent.click(c.getByRole("button", { name: "Changer le DVD" }));
+    expect(range.valueAsNumber).toBe(10);
+    // Keyboard input starts the successor gesture without a pointerdown.
+    range.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    range.value = "20";
+    range.dispatchEvent(new Event("input", { bubbles: true }));
+    await userEvent.click(c.getByRole("button", { name: "Confirmer le déplacement" }));
+    expect(range.valueAsNumber).toBe(20);
+    range.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true }));
+    expect(range.valueAsNumber).toBe(10);
+    canvasElement.dataset.dvdDelayedSeekChecked = "passed";
   },
 };
