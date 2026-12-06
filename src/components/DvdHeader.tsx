@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { Show } from "solid-js";
 import { Icon } from "./Icon";
 import { RefreshButton } from "./RefreshButton";
@@ -48,19 +49,18 @@ export function DvdHeader(props: {
         {t("Ouvrir VIDEO_TS")}
       </ActionButton>
       <div class="cd-header-maintenance">
-        <button
-          type="button"
+        <IconButton
           class="icon-button"
-          title={t("Éjecter le DVD")}
-          aria-label={t("Éjecter le DVD")}
+          label={t("Éjecter le DVD")}
           aria-busy={props.ejecting}
           disabled={!props.native || !props.selected || props.busy || props.playing}
           onClick={() => void props.onEject()}
-        >
-          <Show when={!props.ejecting} fallback={<span class="spinner" />}>
-            <Icon name="eject" />
-          </Show>
-        </button>
+          icon={
+            <Show when={!props.ejecting} fallback={<span class="spinner" />}>
+              <Icon name="eject" />
+            </Show>
+          }
+        />
         <RefreshButton
           busy={!!props.refreshing}
           disabled={!props.native || !!props.reading || (props.busy && !props.refreshing)}

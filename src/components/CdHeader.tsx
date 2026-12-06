@@ -1,3 +1,4 @@
+import { IconButton } from "../../packages/ui/IconButton";
 import { Show } from "solid-js";
 import type { CdDrive } from "../cd/model";
 import { t } from "../i18n";
@@ -41,11 +42,9 @@ export function CdHeader(props: {
         {t("Ouvrir une image CUE")}
       </ActionButton>
       <div class="cd-header-maintenance">
-        <button
-          type="button"
+        <IconButton
           class="icon-button"
-          title={ejectLabel()}
-          aria-label={ejectLabel()}
+          label={ejectLabel()}
           aria-busy={props.ejecting}
           disabled={
             !props.native ||
@@ -57,11 +56,12 @@ export function CdHeader(props: {
             props.transportBusy
           }
           onClick={props.onEject}
-        >
-          <Show when={!props.ejecting} fallback={<span class="spinner" />}>
-            <Icon name={props.drive?.image ? "close" : "eject"} />
-          </Show>
-        </button>
+          icon={
+            <Show when={!props.ejecting} fallback={<span class="spinner" />}>
+              <Icon name={props.drive?.image ? "close" : "eject"} />
+            </Show>
+          }
+        />
         <RefreshButton
           label={
             props.reading
