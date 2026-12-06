@@ -77,6 +77,7 @@ export function createPresentation(
     id: number | undefined,
     starting: Promise<number> | undefined,
     retirement: Promise<void> | undefined,
+    cancelReadiness: (() => void) | undefined,
     airplayAnchor: PresentationAnchor | undefined,
     timer: ReturnType<typeof setTimeout> | undefined;
   const active = () => ["preparing", "connecting", "playing", "stopping"].includes(status());
@@ -105,6 +106,8 @@ export function createPresentation(
     if (held) await api.airplay?.cancel(held.ticket);
   }
   async function retire() {
+    cancelReadiness?.();
+    cancelReadiness = undefined;
     // Repeated Stop/failure/account retirement shares the same owned cleanup. A late
     // close must finish before a successor is allowed to create its TV document.
     if (retirement) return retirement;
@@ -191,6 +194,65 @@ export function createPresentation(
       }
     }
   }
+  async function select(device: Television) {
+    if (
+      active() ||
+      busy() ||
+      !devices().some((r) => r.endpoint === device.endpoint && r.identity === device.identity)
+    )
+      return;
+    const ticket = ++revision;
+    setSelected(device);
+    setPin("");
+    setTrusted(false);
+    setStatus("inspecting");
+    setError("");
+    try {
+      if (directAirplay()) {
+        await retireAssociation();
+        if (!current(ticket)) return;
+        if (!api.airplay || !device.identity) throw Error(t("Récepteur AirPlay invalide."));
+        const value = checkedAssociation(
+          await api.airplay.prepare(device.identity, device.endpoint),
+        );
+        if (!current(ticket)) {
+          await api.airplay.cancel(value.ticket);
+          return;
+        }
+        setAssociation(value);
+        if (value.repair) setError(value.repair);
+        setStatus("idle");
+        return;
+      }
+      const value = await api.inspect(device.endpoint);
+      if (!current(ticket)) return;
+      if (!/^[a-fA-F0-9]{64}$/.test(value)) throw Error(t("Empreinte Cast invalide."));
+      setPin(value);
+      setStatus("idle");
+    } catch (failure) {
+      await fail(failure, ticket);
+    }
+  }
+  /** A user Stop retires the old grant, then verifies only that same receiver for an explicit retry. */
+  async function stopAndRetainReceiver() {
+    const receiver =
+      active() && kind() === "airplay" && directAirplay() && paired() ? selected() : undefined;
+    const stopped = stop(),
+      stopTicket = revision;
+    await stopped;
+    if (!receiver || !current(stopTicket) || error()) return;
+    // Reverify the known paired endpoint first; rediscover only when that connection fails.
+    const verified = select(receiver),
+      verificationTicket = revision;
+    await verified;
+    if (!current(verificationTicket) || paired()) return;
+    const refreshed = discover("airplay"),
+      discoveryTicket = revision;
+    await refreshed;
+    if (!current(discoveryTicket) || error()) return;
+    const found = devices().find((device) => device.identity === receiver.identity);
+    if (found) await select(found);
+  }
   createEffect(
     on(
       identity,
@@ -276,49 +338,12 @@ export function createPresentation(
     active,
     busy,
     stop,
+    stopAndRetainReceiver,
     paired,
     pairingRequired,
     canForgetAirplay,
     discover,
-    async select(device: Television) {
-      if (
-        active() ||
-        busy() ||
-        !devices().some((r) => r.endpoint === device.endpoint && r.identity === device.identity)
-      )
-        return;
-      const ticket = ++revision;
-      setSelected(device);
-      setPin("");
-      setTrusted(false);
-      setStatus("inspecting");
-      setError("");
-      try {
-        if (directAirplay()) {
-          await retireAssociation();
-          if (!current(ticket)) return;
-          if (!api.airplay || !device.identity) throw Error(t("Récepteur AirPlay invalide."));
-          const value = checkedAssociation(
-            await api.airplay.prepare(device.identity, device.endpoint),
-          );
-          if (!current(ticket)) {
-            await api.airplay.cancel(value.ticket);
-            return;
-          }
-          setAssociation(value);
-          if (value.repair) setError(value.repair);
-          setStatus("idle");
-          return;
-        }
-        const value = await api.inspect(device.endpoint);
-        if (!current(ticket)) return;
-        if (!/^[a-fA-F0-9]{64}$/.test(value)) throw Error(t("Empreinte Cast invalide."));
-        setPin(value);
-        setStatus("idle");
-      } catch (failure) {
-        await fail(failure, ticket);
-      }
-    },
+    select,
     async pair(code: string) {
       const held = association();
       if (busy() || active() || !held || !pairingRequired() || !api.airplay) return;
@@ -383,7 +408,10 @@ export function createPresentation(
         resolve = yes;
         reject = no;
       });
-      // Attach rejection handling before a fast native permission refusal can publish its reply.
+      const cancel = () =>
+        reject(new DOMException("Presentation readiness cancelled", "AbortError"));
+      cancelReadiness = cancel;
+      // Attach rejection handling before a fast native permission refusal or cancellation.
       void ready.catch(() => {});
       try {
         if (mode !== "airplay" || content === "video") {
@@ -429,6 +457,8 @@ export function createPresentation(
         poll(ticket);
       } catch (failure) {
         await fail(failure, ticket);
+      } finally {
+        if (cancelReadiness === cancel) cancelReadiness = undefined;
       }
     },
     async chooseAirplay() {

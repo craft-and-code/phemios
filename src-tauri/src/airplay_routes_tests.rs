@@ -91,3 +91,56 @@ fn a_verified_receiver_cannot_admit_pcm_captured_for_a_different_source_or_login
             .is_err()
     );
 }
+
+#[test]
+fn a_saved_pairing_reuses_only_its_account_scoped_native_offered_endpoint() {
+    let owner = owner();
+    let receiver = pending(owner.clone()).receiver.clone();
+    let mut selection = Selection {
+        discovery: Some(Discovery {
+            owner: owner.clone(),
+            at: Instant::now() - Duration::from_secs(121),
+            receivers: vec![receiver.clone()],
+        }),
+        ..Selection::default()
+    };
+    assert!(
+        selection
+            .admit_receiver(&owner, &receiver.identity, &receiver.endpoint, false)
+            .is_err()
+    );
+    assert!(
+        selection
+            .admit_receiver(&owner, &receiver.identity, &receiver.endpoint, true)
+            .is_ok()
+    );
+    assert!(
+        selection
+            .admit_receiver(&owner, "unknown", &receiver.endpoint, true)
+            .is_err()
+    );
+    assert!(
+        selection
+            .admit_receiver(&owner, &receiver.identity, "192.168.1.21:7000", true)
+            .is_err()
+    );
+    let mut other = owner.clone();
+    other.source = Source::Server;
+    assert!(
+        selection
+            .admit_receiver(&other, &receiver.identity, &receiver.endpoint, true)
+            .is_err()
+    );
+    selection.discovery.as_mut().unwrap().at = Instant::now();
+    assert!(
+        selection
+            .admit_receiver(&owner, &receiver.identity, &receiver.endpoint, false)
+            .is_ok()
+    );
+    crate::sessions::invalidate(&owner.session, &owner.generation).unwrap();
+    assert!(
+        selection
+            .admit_receiver(&owner, &receiver.identity, &receiver.endpoint, true)
+            .is_err()
+    );
+}

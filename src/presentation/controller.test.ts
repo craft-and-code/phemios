@@ -347,6 +347,187 @@ function pairedFixture(paired = false) {
   };
   return { api, receiver };
 }
+it.each(["audio", "video"] as const)(
+  "reverifies a known %s AirPlay endpoint after Stop without scanning the network",
+  async (content) => {
+    await createRoot(async (dispose) => {
+      try {
+        const { api, receiver } = pairedFixture(true);
+        const share = createPresentation(api, () => "owner");
+        await share.discover("airplay");
+        await share.select(receiver);
+        await share.begin("airplay", () => {}, false, undefined, content);
+        await share.stopAndRetainReceiver();
+        expect(api.devices).toHaveBeenCalledOnce();
+        expect(api.airplay!.prepare).toHaveBeenCalledTimes(2);
+        expect(api.airplay!.pair).not.toHaveBeenCalled();
+        expect(share.selected()).toEqual(receiver);
+        expect(share.paired()).toBe(true);
+        expect(api.start).toHaveBeenCalledOnce();
+        await share.begin("airplay", () => {}, false, undefined, content);
+        expect(api.start).toHaveBeenCalledTimes(2);
+      } finally {
+        dispose();
+      }
+    });
+  },
+);
+it.each(["audio", "video"] as const)(
+  "can restart %s AirPlay after Stop with a freshly verified grant and no manual discovery",
+  async (content) => {
+    await createRoot(async (dispose) => {
+      try {
+        const { api, receiver } = pairedFixture(true);
+        const share = createPresentation(api, () => "owner");
+        const renewed = { ...receiver, endpoint: "192.168.1.21:7000" };
+        vi.mocked(api.devices)
+          .mockResolvedValueOnce({ items: [receiver] })
+          .mockResolvedValueOnce({ items: [renewed] });
+        vi.mocked(api.airplay!.prepare)
+          .mockResolvedValueOnce({ ticket: "a".repeat(32), paired: true })
+          .mockRejectedValueOnce(Error("Receiver moved from its previous endpoint"))
+          .mockResolvedValueOnce({ ticket: "b".repeat(32), paired: true });
+        await share.discover("airplay");
+        await share.select(receiver);
+        await share.begin("airplay", () => {}, false, undefined, content);
+        await share.stopAndRetainReceiver();
+        expect(api.stop).toHaveBeenCalledOnce();
+        expect(api.airplay!.cancel).toHaveBeenCalledWith("a".repeat(32));
+        expect(share.selected()).toEqual(renewed);
+        expect(share.paired()).toBe(true);
+        expect(share.busy()).toBe(false);
+        expect(api.devices).toHaveBeenCalledTimes(2);
+        expect(api.airplay!.prepare).toHaveBeenNthCalledWith(3, renewed.identity, renewed.endpoint);
+        expect(api.airplay!.pair).not.toHaveBeenCalled();
+        expect(api.start).toHaveBeenCalledOnce();
+        await share.begin("airplay", () => {}, false, undefined, content);
+        expect(api.start).toHaveBeenCalledTimes(2);
+        expect(api.connect).toHaveBeenCalledTimes(2);
+        expect(api.connect).toHaveBeenLastCalledWith(
+          1,
+          renewed.endpoint,
+          undefined,
+          false,
+          undefined,
+        );
+        expect(share.error()).toBe("");
+      } finally {
+        dispose();
+      }
+    });
+  },
+);
+it.each(["owner", "stop", "dispose"])(
+  "does not restore an AirPlay receiver from a delayed rediscovery after %s",
+  async (action) => {
+    await createRoot(async (dispose) => {
+      let finish!: (value: { items: (typeof receiver)[] }) => void;
+      const { api, receiver } = pairedFixture(true);
+      const [owner, setOwner] = createSignal("first");
+      const share = createPresentation(api, owner);
+      try {
+        await share.discover("airplay");
+        await share.select(receiver);
+        await share.begin("airplay", () => {}, false, undefined, "audio");
+        vi.mocked(api.airplay!.prepare).mockRejectedValueOnce(
+          Error("Previous endpoint unavailable"),
+        );
+        vi.mocked(api.devices).mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finish = resolve;
+            }),
+        );
+        const stopping = share.stopAndRetainReceiver();
+        await vi.waitFor(() => expect(api.devices).toHaveBeenCalledTimes(2));
+        if (action === "owner") {
+          setOwner("second");
+          await Promise.resolve();
+        } else if (action === "stop") await share.stop();
+        else dispose();
+        finish({ items: [receiver] });
+        await stopping;
+        expect(api.airplay!.prepare).toHaveBeenCalledTimes(2);
+        expect(api.start).toHaveBeenCalledOnce();
+        expect(share.paired()).toBe(false);
+        expect(share.selected()).toBeUndefined();
+      } finally {
+        dispose();
+      }
+    });
+  },
+);
+it("does not select a different television when the stopped AirPlay receiver disappears", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      const { api, receiver } = pairedFixture(true);
+      const share = createPresentation(api, () => "owner");
+      await share.discover("airplay");
+      await share.select(receiver);
+      await share.begin("airplay", () => {}, false, undefined, "audio");
+      vi.mocked(api.airplay!.prepare).mockRejectedValueOnce(Error("Previous endpoint unavailable"));
+      vi.mocked(api.devices).mockResolvedValueOnce({
+        items: [{ ...receiver, identity: "other._airplay._tcp.local" }],
+      });
+      await share.stopAndRetainReceiver();
+      expect(share.selected()).toBeUndefined();
+      expect(share.paired()).toBe(false);
+      expect(api.airplay!.prepare).toHaveBeenCalledTimes(2);
+      expect(api.start).toHaveBeenCalledOnce();
+    } finally {
+      dispose();
+    }
+  });
+});
+it("an account cleanup Stop does not rediscover or verify the previous AirPlay receiver", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      const { api, receiver } = pairedFixture(true);
+      const share = createPresentation(api, () => "owner");
+      await share.discover("airplay");
+      await share.select(receiver);
+      await share.begin("airplay", () => {}, false, undefined, "audio");
+      await share.stop();
+      expect(share.paired()).toBe(false);
+      expect(api.devices).toHaveBeenCalledOnce();
+      expect(api.airplay!.prepare).toHaveBeenCalledOnce();
+    } finally {
+      dispose();
+    }
+  });
+});
+it.each(["stop", "discovery", "verification"])(
+  "keeps an explicit error and no ready grant when AirPlay retry renewal fails during %s",
+  async (step) => {
+    await createRoot(async (dispose) => {
+      try {
+        const { api, receiver } = pairedFixture(true);
+        const share = createPresentation(api, () => "owner");
+        await share.discover("airplay");
+        await share.select(receiver);
+        await share.begin("airplay", () => {}, false, undefined, "audio");
+        const failure = Error(`Refused ${step}`);
+        if (step === "stop") vi.mocked(api.stop).mockRejectedValueOnce(failure);
+        if (step === "discovery") {
+          vi.mocked(api.airplay!.prepare).mockRejectedValueOnce(failure);
+          vi.mocked(api.devices).mockRejectedValueOnce(failure);
+        }
+        if (step === "verification")
+          vi.mocked(api.airplay!.prepare)
+            .mockRejectedValueOnce(failure)
+            .mockRejectedValueOnce(failure);
+        await share.stopAndRetainReceiver();
+        expect(share.status()).toBe("error");
+        expect(share.error()).toContain(failure.message);
+        expect(share.paired()).toBe(false);
+        expect(api.start).toHaveBeenCalledOnce();
+        if (step === "stop") expect(api.devices).toHaveBeenCalledOnce();
+      } finally {
+        dispose();
+      }
+    });
+  },
+);
 it("pairs the selected AirPlay receiver inside the app before sending the unchanged prepared stream", async () => {
   await createRoot(async (dispose) => {
     const { api, receiver } = pairedFixture();
@@ -675,6 +856,54 @@ it("waits for a cancelled native start to be retired before accepting another sh
   });
 });
 
+it.each(["stop", "owner", "dispose"])(
+  "settles a native AirPlay start waiting for readiness after %s",
+  async (action) => {
+    await createRoot(async (dispose) => {
+      const { api, receiver } = pairedFixture(true);
+      let reply!: Parameters<PresentationApi["start"]>[2];
+      vi.mocked(api.start).mockImplementationOnce(async (_airplay, _device, callback) => {
+        reply = callback;
+        return 7;
+      });
+      const [owner, setOwner] = createSignal("first");
+      const share = createPresentation(api, owner);
+      await share.discover("airplay");
+      await share.select(receiver);
+      let settled = false;
+      const pending = share
+        .begin("airplay", () => {}, false, undefined, "audio")
+        .then(() => {
+          settled = true;
+        });
+      try {
+        await vi.waitFor(() => expect(api.start).toHaveBeenCalledOnce());
+        expect(share.status()).toBe("preparing");
+        if (action === "stop") await share.stopAndRetainReceiver();
+        else if (action === "owner") {
+          setOwner("second");
+          await Promise.resolve();
+        } else dispose();
+        await vi.waitFor(() => expect(settled).toBe(true), { timeout: 100 });
+        expect(api.stop).toHaveBeenCalledExactlyOnceWith(7);
+        expect(api.connect).not.toHaveBeenCalled();
+        if (action === "stop") {
+          await share.begin("airplay", () => {}, false, undefined, "audio");
+          expect(api.connect).toHaveBeenCalledOnce();
+          reply({ error: "Late readiness failure from the retired capture" });
+          await Promise.resolve();
+          expect(share.status()).toBe("connecting");
+          expect(share.error()).toBe("");
+          expect(api.stop).toHaveBeenCalledOnce();
+        }
+      } finally {
+        dispose();
+        reply({ ready: true });
+        await pending;
+      }
+    });
+  },
+);
 it("completes cancellation when the delayed native start refuses to create a capture", async () => {
   await createRoot(async (dispose) => {
     const api = fixture();

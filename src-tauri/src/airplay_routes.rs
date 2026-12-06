@@ -109,6 +109,45 @@ struct Selection {
     discovery: Option<Discovery>,
     pending: Option<Pending>,
 }
+impl Selection {
+    fn offered_receiver(
+        &self,
+        owner: &Owner,
+        identity: &str,
+        endpoint: &str,
+    ) -> Result<Receiver, String> {
+        self.discovery
+            .as_ref()
+            .filter(|d| d.owner.same(owner))
+            .and_then(|d| {
+                d.receivers
+                    .iter()
+                    .find(|r| r.identity == identity && r.endpoint == endpoint)
+            })
+            .cloned()
+            .ok_or_else(|| "Actualisez puis choisissez un récepteur AirPlay détecté.".into())
+    }
+    /// A saved association may reverify its own previously discovered endpoint; new pairing stays fresh.
+    fn admit_receiver(
+        &self,
+        owner: &Owner,
+        identity: &str,
+        endpoint: &str,
+        saved_pairing: bool,
+    ) -> Result<Receiver, String> {
+        owner.check()?;
+        let receiver = self.offered_receiver(owner, identity, endpoint)?;
+        if !saved_pairing
+            && !self
+                .discovery
+                .as_ref()
+                .is_some_and(|d| d.at.elapsed() < Duration::from_secs(120))
+        {
+            return Err("Actualisez puis choisissez un récepteur AirPlay détecté.".into());
+        }
+        Ok(receiver)
+    }
+}
 /// One main-window discovery/selection and the existing account-private credential vault.
 pub(crate) struct Routing {
     store: Mutex<Store>,
@@ -250,22 +289,24 @@ pub(crate) async fn airplay_receiver(
         Action::Prepare { identity, endpoint } => {
             let ticket = nonce()?;
             let cancelled = Arc::new(AtomicBool::new(false));
-            let receiver = {
+            // Read only a native-offered endpoint before consulting its account-private association.
+            let receiver = routing
+                .selection
+                .lock()
+                .map_err(|_| "Sélection AirPlay indisponible.")?
+                .offered_receiver(&owner, &identity, &endpoint)?;
+            let mut stored = routing
+                .store
+                .lock()
+                .map_err(|_| "Coffre AirPlay indisponible.")?
+                .get(owner.source, &owner.client, &receiver.identity)?;
+            let admission = (|| {
                 let mut selection = routing
                     .selection
                     .lock()
                     .map_err(|_| "Sélection AirPlay indisponible.")?;
-                let receiver = selection
-                    .discovery
-                    .as_ref()
-                    .filter(|d| d.owner.same(&owner) && d.at.elapsed() < Duration::from_secs(120))
-                    .and_then(|d| {
-                        d.receivers
-                            .iter()
-                            .find(|r| r.identity == identity && r.endpoint == endpoint)
-                    })
-                    .cloned()
-                    .ok_or("Actualisez puis choisissez un récepteur AirPlay détecté.")?;
+                let receiver =
+                    selection.admit_receiver(&owner, &identity, &endpoint, stored.is_some())?;
                 selection.pending = Some(Pending {
                     ticket: ticket.clone(),
                     receiver: receiver.clone(),
@@ -275,14 +316,14 @@ pub(crate) async fn airplay_receiver(
                     pairing: None,
                     credentials: None,
                 });
-                receiver
-            };
-            let stored = routing
-                .store
-                .lock()
-                .map_err(|_| "Coffre AirPlay indisponible.")?
-                .get(owner.source, &owner.client, &receiver.identity)?;
-            owner.check()?;
+                Ok::<_, String>(receiver)
+            })();
+            if admission.is_err()
+                && let Some(bytes) = stored.as_mut()
+            {
+                bytes.fill(0);
+            }
+            let receiver = admission?;
             let bind = crate::presentation::interface(Some(crate::presentation::endpoint(
                 &receiver.endpoint,
             )?))?;

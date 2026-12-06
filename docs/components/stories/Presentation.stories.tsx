@@ -14,18 +14,24 @@ const television = {
   identity: "salon._airplay._tcp.local",
 };
 function Example(props: { mode: PresentationKind; refused?: boolean; directAirplay?: boolean }) {
+  let paired = false;
   const [opened, setOpened] = createSignal(true),
     [starts, setStarts] = createSignal(0),
     [connections, setConnections] = createSignal(0),
     [stops, setStops] = createSignal(0),
+    [scans, setScans] = createSignal(0),
     [presented, setPresented] = createSignal(false);
   const share = createPresentation(
     {
-      devices: async () => ({ items: [television] }),
+      devices: async () => {
+        setScans((value) => value + 1);
+        return { items: [television] };
+      },
       airplay: {
-        prepare: async () => ({ ticket: "a".repeat(32), paired: false }),
+        prepare: async () => ({ ticket: "a".repeat(32), paired }),
         pair: async (_ticket, pin) => {
           if (pin !== "1234") throw Error("Code de démonstration incorrect.");
+          paired = true;
           return { ticket: "a".repeat(32), paired: true };
         },
         cancel: async () => {},
@@ -59,6 +65,7 @@ function Example(props: { mode: PresentationKind; refused?: boolean; directAirpl
       <output aria-label="Native starts">{starts()}</output>
       <output aria-label="Receiver connections">{connections()}</output>
       <output aria-label="Native stops">{stops()}</output>
+      <output aria-label="Receiver scans">{scans()}</output>
       <output aria-label="Playback presentation">{String(presented())}</output>
       <Show when={opened()}>
         <PresentationDialog
@@ -567,6 +574,37 @@ export const InAppAirPlay: Story = {
         ? actions[1]!.left - actions[0]!.right
         : actions[1]!.top - actions[0]!.bottom;
     expect(gap).toBeGreaterThanOrEqual(8);
+    await userEvent.click(
+      within(page.getByRole("dialog")).getByRole("button", { name: "Arrêter le partage" }),
+    );
+    const stopped = within(page.getByRole("dialog"));
+    await waitFor(() =>
+      expect(stopped.getByRole("button", { name: "Transmettre le son" })).toBeEnabled(),
+    );
+    expect(stopped.getByText("Récepteur associé")).toBeVisible();
+    expect(stopped.queryByLabelText("Code affiché sur le téléviseur")).toBeNull();
+    expect(page.getByLabelText("Native starts")).toHaveTextContent("1");
+    expect(page.getByLabelText("Native stops")).toHaveTextContent("1");
+    await userEvent.click(stopped.getByRole("button", { name: "Transmettre le son" }));
+    await waitFor(() => expect(page.getByLabelText("Share state")).toHaveTextContent("playing"), {
+      timeout: 3000,
+    });
+    expect(page.getByLabelText("Native starts")).toHaveTextContent("2");
+    await userEvent.click(page.getByRole("button", { name: "AirPlay" }));
+    const again = within(page.getByRole("dialog"));
+    await userEvent.click(again.getByRole("button", { name: "Arrêter le partage" }));
+    await waitFor(() =>
+      expect(again.getByRole("button", { name: "Transmettre le son" })).toBeEnabled(),
+    );
+    await userEvent.click(again.getByRole("radio", { name: "Son et image · vue Lecture" }));
+    await userEvent.click(again.getByRole("button", { name: "Partager la vue Lecture" }));
+    await waitFor(() => expect(page.getByLabelText("Share state")).toHaveTextContent("playing"), {
+      timeout: 3000,
+    });
+    expect(page.getByLabelText("Native starts")).toHaveTextContent("3");
+    expect(page.getByLabelText("Native stops")).toHaveTextContent("2");
+    expect(page.getByLabelText("Receiver scans")).toHaveTextContent("1");
+    expect(page.getByLabelText("Playback presentation")).toHaveTextContent("true");
     canvasElement.dataset.inAppAirplayChecked = "passed";
   },
 };
@@ -575,10 +613,11 @@ export const InAppAirPlayNarrow: Story = {
   globals: { viewport: { value: "mobile1", isRotated: false } },
 };
 
-function PendingRetirementExample(props: { pendingStart?: boolean }) {
+function PendingRetirementExample(props: { pendingStart?: boolean; pendingReadiness?: boolean }) {
   const [starts, setStarts] = createSignal(0),
     [stops, setStops] = createSignal(0),
-    [connections, setConnections] = createSignal(0);
+    [connections, setConnections] = createSignal(0),
+    [settled, setSettled] = createSignal(0);
   let release: ReturnType<typeof setTimeout> | undefined;
   const share = createPresentation(
     {
@@ -590,7 +629,7 @@ function PendingRetirementExample(props: { pendingStart?: boolean }) {
           await new Promise<void>((resolve) => {
             release = setTimeout(resolve, 3000);
           });
-        reply({ ready: true });
+        if (!props.pendingReadiness || starts() > 1) reply({ ready: true });
         return starts();
       },
       connect: async () => {
@@ -600,7 +639,7 @@ function PendingRetirementExample(props: { pendingStart?: boolean }) {
       },
       stop: async () => {
         setStops(stops() + 1);
-        if (!props.pendingStart)
+        if (!props.pendingStart && !props.pendingReadiness)
           await new Promise<void>((resolve) => {
             release = setTimeout(resolve, 3000);
           });
@@ -609,13 +648,19 @@ function PendingRetirementExample(props: { pendingStart?: boolean }) {
     },
     () => "fictional-owner",
   );
+  const observed = {
+    ...share,
+    begin: (...args: Parameters<typeof share.begin>) =>
+      share.begin(...args).finally(() => setSettled((value) => value + 1)),
+  };
   onCleanup(() => clearTimeout(release));
   return (
     <>
-      <PresentationControlView mode="airplay" share={share} onPresent={() => {}} />
+      <PresentationControlView mode="airplay" share={observed} onPresent={() => {}} />
       <output aria-label="Retirement starts">{starts()}</output>
       <output aria-label="Retirement stops">{stops()}</output>
       <output aria-label="Retirement connections">{connections()}</output>
+      <output aria-label="Completed start requests">{settled()}</output>
     </>
   );
 }
@@ -731,6 +776,37 @@ export const PendingStartCancellation: Story = {
     expect(page.getByLabelText("Retirement stops")).toHaveTextContent("1");
     expect(page.getByLabelText("Retirement connections")).toHaveTextContent("0");
     canvasElement.dataset.startCancellationChecked = "passed";
+  },
+};
+
+export const PendingReadinessCancellation: Story = {
+  render: () => <PendingRetirementExample pendingReadiness />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(page.getByRole("button", { name: "AirPlay" }));
+    await userEvent.click(
+      within(page.getByRole("dialog")).getByRole("button", { name: "Partager la vue Lecture" }),
+    );
+    await waitFor(() => expect(page.getByLabelText("Retirement starts")).toHaveTextContent("1"));
+    expect(page.getByLabelText("Completed start requests")).toHaveTextContent("0");
+    await userEvent.click(page.getByRole("button", { name: "AirPlay" }));
+    await userEvent.click(
+      within(page.getByRole("dialog")).getByRole("button", { name: "Arrêter le partage" }),
+    );
+    await waitFor(() =>
+      expect(page.getByLabelText("Completed start requests")).toHaveTextContent("1"),
+    );
+    expect(page.getByLabelText("Retirement stops")).toHaveTextContent("1");
+    expect(page.getByLabelText("Retirement connections")).toHaveTextContent("0");
+    await userEvent.click(
+      within(page.getByRole("dialog")).getByRole("button", { name: "Partager la vue Lecture" }),
+    );
+    await waitFor(() =>
+      expect(page.getByLabelText("Completed start requests")).toHaveTextContent("2"),
+    );
+    expect(page.getByLabelText("Retirement connections")).toHaveTextContent("1");
+    expect(page.queryByRole("alert")).toBeNull();
+    canvasElement.dataset.readinessCancellationChecked = "passed";
   },
 };
 

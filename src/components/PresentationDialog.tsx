@@ -280,7 +280,11 @@ export function PresentationDialog(props: {
                 {t("Choisir un autre téléviseur")}
               </ActionButton>
             </Show>
-            <ActionButton icon="stop" disabled={share.status() === "stopping"} onClick={share.stop}>
+            <ActionButton
+              icon="stop"
+              disabled={share.status() === "stopping"}
+              onClick={share.stopAndRetainReceiver}
+            >
               {t("Arrêter le partage")}
             </ActionButton>
           </Show>
