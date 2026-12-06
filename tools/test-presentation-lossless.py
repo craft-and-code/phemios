@@ -9,8 +9,48 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 class QuietHandler(SimpleHTTPRequestHandler):
+    progressive_path = None
+    progressive_start = None
+    progressive_counts = []
+    progressive_lock = threading.Lock()
+
+    def do_GET(self):
+        if self.path != type(self).progressive_path:
+            return super().do_GET()
+        lines = Path(self.translate_path(self.path)).read_text().splitlines()
+        durations = [float(line.split(":", 1)[1].rstrip(",")) for line in lines if line.startswith("#EXTINF:")]
+        with type(self).progressive_lock:
+            now = time.monotonic()
+            if type(self).progressive_start is None:
+                type(self).progressive_start = now
+            available = durations[0] + now - type(self).progressive_start
+            count, total = 0, 0.0
+            for duration in durations:
+                if total + duration > available + 0.000001:
+                    break
+                count, total = count + 1, total + duration
+            type(self).progressive_counts.append(count)
+        body, segments = [], 0
+        for line in lines:
+            if line.startswith("#EXTINF:"):
+                if segments == count:
+                    break
+                segments += 1
+            body.append(line)
+        data = ("\n".join(body) + "\n").encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/vnd.apple.mpegurl")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def log_message(self, *_args):
         pass
 
@@ -58,6 +98,16 @@ with tempfile.TemporaryDirectory(prefix="phemios-native-alac-") as folder:
                 playlist.write_text(playlist.read_text() + "#EXT-X-ENDLIST\n")
             url = f"http://127.0.0.1:{server.server_port}/{name}/index.m3u8"
             subprocess.run([sys.argv[2], url, mode], check=True, timeout=30)
+        for name, mode in [("44100-2", "audio"), ("192000-2-video", "video")]:
+            QuietHandler.progressive_path = f"/{name}/index.m3u8"
+            QuietHandler.progressive_start = None
+            QuietHandler.progressive_counts = []
+            url = f"http://127.0.0.1:{server.server_port}/{name}/index.m3u8"
+            subprocess.run([sys.argv[2], url, mode], check=True, timeout=30)
+            assert QuietHandler.progressive_counts[0] == 1, QuietHandler.progressive_counts
+            assert max(QuietHandler.progressive_counts) > 1, QuietHandler.progressive_counts
+            print(f"AVPlayer loaded growing {mode} ALAC HLS from one initial fragment")
+        QuietHandler.progressive_path = None
     finally:
         server.shutdown()
         server.server_close()

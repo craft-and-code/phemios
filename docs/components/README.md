@@ -276,3 +276,7 @@ Browser-sharing follow-up: `Media/ShareNowPlaying/BrowserSharing` verifies PNG c
 `Media/Presentation/InAppAirPlay` also checks three explicit starts and two Stops without a manual Refresh: the same receiver is automatically reverified at its known endpoint, the scan counter stays at one, no second PIN is requested, audio-only retains its mode and a later video start opens the Playback presentation. Its wide/narrow runs retain the existing dialog geometry; the PendingRetirement scenario still blocks retry until owned cleanup finishes. These in-memory receiver checks do not contact an Apple TV.
 
 `Media/Presentation/PendingReadinessCancellation` verifies a native-issued share with no preparation notification: Stop settles its pending start, performs one owned retirement and allows the next explicit share without a stale request. These simulated receiver checks use no real credentials or television.
+
+The native presentation gate additionally serves real ALAC audio/video HLS progressively from one initial fragment at encoded-media cadence, checking actual muted AVPlayer playback. It measures publisher readiness separately from hardware capture-to-speaker latency.
+
+The native presentation gate routes generated video through the production capture/append path with a simulated 300 ms delivery delay. Fresh picture timestamps stay on the original audio host clock; unchanged frames advance, late frames do not rewind, and decoded HLS remains readable. These software checks do not certify physical Apple TV animation/audio synchronisation.

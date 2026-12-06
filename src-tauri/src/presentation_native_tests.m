@@ -191,8 +191,19 @@ static void media_capture_drains_small_callbacks_in_order_without_backlog(void) 
     assert(presentation_audio_read(ring, output, 32) == -1);
     free(ring);
 }
+typedef struct {
+    __unsafe_unretained PhemiosPresentation *session;
+    BOOL ready;
+    double encodedSeconds;
+} StartupReadiness;
 static void startup_ready(void *context, const char *json) {
-    if (strstr(json, "ready")) *(BOOL *)context = YES;
+    if (strstr(json, "ready")) {
+        StartupReadiness *startup = context;
+        @synchronized(startup->session) {
+            startup->ready = YES;
+            startup->encodedSeconds = startup->session.videoTrack.mediaTime;
+        }
+    }
 }
 static CMSampleBufferRef sound(CMTime time) {
     const size_t frames = 1600, bytes = frames * 2 * sizeof(float);
@@ -320,8 +331,57 @@ static void early_playback_frame_waits_for_the_native_pcm_encoder(void) {
     assert([session prepareVideoFrame] && session.frame==prepared);
     CFRelease(sample);CFRelease(format);CVPixelBufferRelease(image);[session stop];
 }
+// Advance both tracks and wait for writer backpressure before asserting an accepted picture.
+static void append_clock_picture(PhemiosPresentation *session, CMTime host) {
+    [session silenceUntil:CMTimeSubtract(host,session.epoch)];
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:5];
+    while (!session.video.readyForMoreMediaData && deadline.timeIntervalSinceNow > 0) usleep(1000);
+    assert(session.video.readyForMoreMediaData);
+    assert([session appendVideoAt:host]);
+}
+// A delayed screen callback must not retimestamp old picture content to the encoder's present.
+static void captured_picture_keeps_the_audio_host_clock(void) {
+    PhemiosPresentation *session = [PhemiosPresentation new];
+    session.airplay = YES; session.epoch = CMTimeMake(10,1);
+    assert([session encoder]);
+    CVPixelBufferRef image = NULL;
+    assert(CVPixelBufferPoolCreatePixelBuffer(NULL, session.pixels.pixelBufferPool, &image)==kCVReturnSuccess);
+    CMVideoFormatDescriptionRef format = NULL;
+    assert(CMVideoFormatDescriptionCreateForImageBuffer(NULL,image,&format)==noErr);
+    CMSampleTimingInfo timing={CMTimeMake(1,30),CMTimeMake(51,5),kCMTimeInvalid};
+    CMSampleBufferRef sample = NULL;
+    assert(CMSampleBufferCreateReadyWithImageBuffer(NULL,image,format,&timing,&sample)==noErr);
+    [session stream:(SCStream *)(id)session didOutputSampleBuffer:sample ofType:SCStreamOutputTypeScreen];
+    // The sample depicts 200 ms; delivery/encoding happens 300 ms later.
+    append_clock_picture(session,CMTimeMake(21,2));
+    assert(CMTimeCompare(session.lastVideo,CMTimeMake(1,5))==0);
+    // An unchanged picture still advances HLS, with strictly increasing timestamps.
+    append_clock_picture(session,CMTimeMake(32,3));
+    assert(CMTimeCompare(session.lastVideo,CMTimeMake(2,3))==0);
+    // A subsequently delayed capture may not rewind the writer's video clock.
+    [session stream:(SCStream *)(id)session didOutputSampleBuffer:sample ofType:SCStreamOutputTypeScreen];
+    append_clock_picture(session,CMTimeMake(11,1));
+    assert(CMTimeCompare(session.lastVideo,CMTimeMake(2,3))==0);
+    // Fresh captures resume on their original host timestamp.
+    CMSampleBufferRef fresh = NULL;
+    timing.presentationTimeStamp=CMTimeMake(65,6);
+    assert(CMSampleBufferCreateReadyWithImageBuffer(NULL,image,format,&timing,&fresh)==noErr);
+    [session stream:(SCStream *)(id)session didOutputSampleBuffer:fresh ofType:SCStreamOutputTypeScreen];
+    append_clock_picture(session,CMTimeMake(11,1));
+    assert(CMTimeCompare(session.lastVideo,CMTimeMake(5,6))==0);
+    CMSampleBufferRef future = NULL;
+    timing.presentationTimeStamp=CMTimeMake(23,2);
+    assert(CMSampleBufferCreateReadyWithImageBuffer(NULL,image,format,&timing,&future)==noErr);
+    [session stream:(SCStream *)(id)session didOutputSampleBuffer:future ofType:SCStreamOutputTypeScreen];
+    append_clock_picture(session,CMTimeMake(45,4)); assert(session.framePending);
+    assert(CMTimeCompare(session.lastVideo,CMTimeMake(5,6))==0);
+    append_clock_picture(session,CMTimeMake(23,2)); assert(!session.framePending);
+    assert(CMTimeCompare(session.lastVideo,CMTimeMake(3,2))==0);
+    CFRelease(future); CFRelease(fresh); CFRelease(sample); CFRelease(format); CVPixelBufferRelease(image); [session stop];
+}
 int main(int argc, const char **argv) {
     @autoreleasepool {
+        captured_picture_keeps_the_audio_host_clock();
         early_playback_frame_waits_for_the_native_pcm_encoder();
         playback_crop_excludes_chrome_and_fills_a_sixteen_nine_frame();
         audio_callback_preserves_stereo_and_bounds_its_reserve();
@@ -343,7 +403,7 @@ int main(int argc, const char **argv) {
         assert([session encoder]);
         if (session.audioOnly) assert(session.video == nil && session.pixels == nil && session.writer.inputs.count == 1);
         session.epoch = CMTimeMake(10, 1);
-        BOOL ready = NO; session.replyContext = &ready; session.reply = startup_ready;
+        StartupReadiness startup = {.session = session}; session.replyContext = &startup; session.reply = startup_ready;
         BOOL checkedRetention = NO;
         for (int index = 0; index < 1250; index++) {
             @autoreleasepool {
@@ -359,9 +419,17 @@ int main(int argc, const char **argv) {
                 memset(CVPixelBufferGetBaseAddress(image), index % 255, CVPixelBufferGetBytesPerRow(image) * CVPixelBufferGetHeight(image));
                 CVPixelBufferUnlockBaseAddress(image, 0);
                 CMTime time = CMTimeMake(index, 30);
-                BOOL accepted = [session.pixels appendPixelBuffer:image withPresentationTime:time];
+                CMVideoFormatDescriptionRef format = NULL;
+                assert(CMVideoFormatDescriptionCreateForImageBuffer(NULL,image,&format)==noErr);
+                CMSampleTimingInfo timing={CMTimeMake(1,30),CMTimeAdd(time,session.epoch),kCMTimeInvalid};
+                CMSampleBufferRef sample = NULL;
+                assert(CMSampleBufferCreateReadyWithImageBuffer(NULL,image,format,&timing,&sample)==noErr);
+                [session stream:(SCStream *)(id)session didOutputSampleBuffer:sample ofType:SCStreamOutputTypeScreen];
+                // Simulate 300 ms of capture delivery delay; decoded HLS must keep the original clock.
+                BOOL accepted = [session appendVideoAt:CMTimeAdd(timing.presentationTimeStamp,CMTimeMake(3,10))];
                 if (!accepted) fprintf(stderr, "Video frame %d failed: %s; %s\n",index,session.writer.error.description.UTF8String ?: "",session.failure.UTF8String ?: "");
-                assert(accepted); CVPixelBufferRelease(image);
+                assert(accepted && CMTimeCompare(session.lastVideo,time)==0);
+                CFRelease(sample); CFRelease(format); CVPixelBufferRelease(image);
                 }
                 CMTime time = CMTimeMake(index, 30);
                 if (index < 60 || index > 1200) [session silenceUntil:time];
@@ -370,12 +438,19 @@ int main(int argc, const char **argv) {
                     [session stream:(SCStream *)(id)session didOutputSampleBuffer:audio ofType:SCStreamOutputTypeAudio]; CFRelease(audio);
                 }
                 @synchronized(session) {
-                    if (session.videoTrack.mediaTime >= 4) assert(ready);
+                    if (session.videoTrack.mediaTime >= 4) assert(startup.ready);
                     if (!checkedRetention && session.videoTrack.sequence >= 8) {
                         assert(session.resources[@"segment-0.m4s"].length > 0);
                         checkedRetention = YES;
                     }
                 }
+            }
+        }
+        @synchronized(session) {
+            assert(startup.ready);
+            if (session.airplay) {
+                fprintf(stderr, "AirPlay first usable fragment published at %.3f encoded seconds\n", startup.encodedSeconds);
+                assert(startup.encodedSeconds > 0 && startup.encodedSeconds <= 1.0);
             }
         }
         assert(checkedRetention);

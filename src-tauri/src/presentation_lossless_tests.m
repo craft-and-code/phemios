@@ -4,6 +4,15 @@
 static bool dummy_read(void *context, int32_t *frames, size_t count, PhemiosPcmInfo *info, char *error, size_t size) {
     (void)context; (void)frames; (void)count; (void)info; (void)error; (void)size; return false;
 }
+static void native_first_fragment_ready(void *context, const char *json) {
+    PhemiosPresentation *session = (__bridge PhemiosPresentation *)context;
+    assert(strstr(json, "ready"));
+    @synchronized(session) {
+        double time = session.videoTrack.mediaTime;
+        fprintf(stderr, "Native ALAC first fragment at %.3f encoded seconds (%u Hz, %u channels)\n", time, session.pcmFormat.rate, session.pcmFormat.channels);
+        assert(time > 0 && time <= 1.0);
+    }
+}
 static int32_t word(size_t frame, uint32_t channel, uint32_t bits) {
     int32_t value = (int32_t)((channel + 1) * 0x1000001 + (frame % 10007) * 19);
     if (bits == 24) value &= ~255;
@@ -15,6 +24,7 @@ static int32_t word(size_t frame, uint32_t channel, uint32_t bits) {
 static void roundtrip(uint32_t rate, uint32_t channels, uint32_t mask, NSString *directory, BOOL video, BOOL cast, uint32_t bits) {
     PhemiosPresentation *session = [PhemiosPresentation new]; session.airplay = !cast; session.audioOnly = !video;
     session.pcmRead = dummy_read; session.pcmFormat = (PhemiosPcmInfo){rate, channels, mask, 0, 1, 0, 0, bits};
+    if (!cast) { session.replyContext = (__bridge void *)session; session.reply = native_first_fragment_ready; }
     BOOL started = [session encoder];
     if (!started) fprintf(stderr,"Encoder start failed %u Hz %u channels %u bits cast=%d flac=%d: %s\n",rate,channels,bits,cast,session.flac!=nil,session.writer.error.description.UTF8String?:"none");
     assert(started);
@@ -128,6 +138,8 @@ static void a_changed_native_format_retains_the_same_live_presentation(NSString 
             [session drainNativeAudio];
             NSDate *deadline=[NSDate dateWithTimeIntervalSinceNow:5];
             while(!session.retired && session.pcmFormat.rate!=96000 && deadline.timeIntervalSinceNow>0) usleep(1000);
+            // Production PCM appends run on this queue, after the complete encoder rollover.
+            dispatch_sync(session.queue, ^{});
             assert(!session.retired && !session.failure && released==0);
             assert(session.pcmFormat.rate==96000 && session.pcmFormat.channels==6 && session.pcmFormat.mask==0x3f);
             NSUInteger resources=session.resources.count;

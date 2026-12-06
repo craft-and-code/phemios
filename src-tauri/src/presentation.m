@@ -88,6 +88,10 @@ typedef void (*PresentationReply)(void *, const char *);
 @property CMTime epoch;
 @property CMTime audioEnd;
 @property CMTime lastAudio;
+@property CMTime lastVideo;
+@property CMTime frameTime;
+@property BOOL framePending;
+- (BOOL)appendVideoAt:(CMTime)host;
 - (void)silenceUntil:(CMTime)time;
 @property CVPixelBufferRef frame;
 @property(atomic) BOOL retired;
@@ -122,7 +126,7 @@ static PhemiosPresentation *held_presentation(void) {
     if (self) {
         _queue = dispatch_queue_create("fr.craftandcode.phemios.presentation", DISPATCH_QUEUE_SERIAL);
         _resources = [NSMutableDictionary dictionary]; _videoTrack = [PhemiosHlsTrack new]; _audioTrack = [PhemiosHlsTrack new];
-        _epoch = kCMTimeInvalid; _audioEnd = kCMTimeZero; _lastAudio = kCMTimeInvalid;
+        _epoch = kCMTimeInvalid; _audioEnd = kCMTimeZero; _lastAudio = kCMTimeInvalid; _lastVideo = kCMTimeInvalid; _frameTime = kCMTimeInvalid;
     }
     return self;
 }
@@ -240,7 +244,7 @@ static PhemiosPresentation *held_presentation(void) {
                     if (!CMTIME_IS_VALID(strong.epoch)) strong.epoch = CMClockGetTime(CMClockGetHostTimeClock());
                     CMTime time = CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), strong.epoch);
                     if (!CMTIME_IS_VALID(strong.lastAudio) || CMTimeGetSeconds(CMTimeSubtract(time, strong.lastAudio)) >= 0.1) [strong silenceUntil:CMTimeSubtract(time, CMTimeMake(1, 2))];
-                    if (!strong.audioOnly && strong.video.readyForMoreMediaData && ![strong.pixels appendPixelBuffer:strong.frame withPresentationTime:time]) [strong finish:@"L’encodage de la présentation a échoué."];
+                    if (!strong.audioOnly && ![strong appendVideoAt:CMClockGetTime(CMClockGetHostTimeClock())]) [strong finish:@"L’encodage de la présentation a échoué."];
                 });
                 dispatch_resume(self.clock);
             });
@@ -272,7 +276,9 @@ static PhemiosPresentation *held_presentation(void) {
     if (type == SCStreamOutputTypeScreen && !self.audioOnly) {
         CVPixelBufferRef image = CMSampleBufferGetImageBuffer(buffer);
         if (!image) return;
-        if (!CMTIME_IS_VALID(self.epoch)) self.epoch = CMSampleBufferGetPresentationTimeStamp(buffer);
+        CMTime time = CMSampleBufferGetPresentationTimeStamp(buffer);
+        if (!CMTIME_IS_NUMERIC(time)) return;
+        if (!CMTIME_IS_VALID(self.epoch)) self.epoch = time;
         CVPixelBufferRef next = NULL;
         if (self.playbackOnly) {
             NSArray *attachments = (__bridge NSArray *)CMSampleBufferGetSampleAttachmentsArray(buffer, NO);
@@ -285,6 +291,7 @@ static PhemiosPresentation *held_presentation(void) {
         } else next = CVPixelBufferRetain(image);
         if (self.frame) CVPixelBufferRelease(self.frame);
         self.frame = next;
+        self.frameTime = time; self.framePending = YES;
     } else if (type == SCStreamOutputTypeAudio && CMTIME_IS_VALID(self.epoch) && self.audio.readyForMoreMediaData) {
         const AudioStreamBasicDescription *format = CMAudioFormatDescriptionGetStreamBasicDescription(CMSampleBufferGetFormatDescription(buffer));
         CMItemCount count = CMSampleBufferGetNumSamples(buffer);
@@ -331,6 +338,21 @@ static PhemiosPresentation *held_presentation(void) {
         free(list);
         if (retained) CFRelease(retained);
     }
+}
+- (BOOL)appendVideoAt:(CMTime)host {
+    if (!self.video.readyForMoreMediaData) return YES;
+    CMTime now = CMTimeSubtract(host, self.epoch);
+    // Capture delivery and crop/encode work can lag the shared PCM host clock.
+    // A fresh picture retains its capture timestamp; only an unchanged picture uses the timer.
+    CMTime time = self.framePending ? CMTimeMaximum(kCMTimeZero, CMTimeSubtract(self.frameTime, self.epoch)) : now;
+    if (!CMTIME_IS_NUMERIC(time) || !CMTIME_IS_NUMERIC(now)) return NO;
+    if (CMTimeCompare(time, now) > 0) return YES;
+    self.framePending = NO;
+    // An idle repeat can already have passed a delayed capture. Never rewind the writer.
+    if (CMTIME_IS_VALID(self.lastVideo) && CMTimeCompare(time, self.lastVideo) <= 0) return YES;
+    if (![self.pixels appendPixelBuffer:self.frame withPresentationTime:time]) return NO;
+    self.lastVideo = time;
+    return YES;
 }
 // Window streams ignore SCStreamConfiguration.sourceRect. Crop their declared content,
 // excluding titlebar/letterboxing, before handing a 16:9 surface to the encoder.
@@ -401,7 +423,8 @@ static PhemiosPresentation *held_presentation(void) {
             self.writer = nil; self.audio = nil; self.video = nil; self.pixels = nil;
             self.pcmFormat = info; self.pcmEpoch = 0;
             self.epoch = CMTimeAdd(CMClockGetTime(CMClockGetHostTimeClock()), CMTimeMake(info.offset_ns, 1000000000));
-            self.audioEnd = kCMTimeZero; self.lastAudio = kCMTimeInvalid;
+            self.audioEnd = kCMTimeZero; self.lastAudio = kCMTimeInvalid; self.lastVideo = kCMTimeInvalid;
+            self.framePending = self.frame != NULL;
             @try { if (![self encoder]) { [self finish:@"L’encodeur TV refuse le nouveau format natif."]; return; } }
             @catch (NSException *exception) { (void)exception; [self finish:@"L’encodeur TV refuse le nouveau format natif."]; return; }
             self.rotating = NO;
@@ -533,7 +556,10 @@ static PhemiosPresentation *held_presentation(void) {
                 [playlist appendFormat:@"#EXTINF:%.6f,\n%@\n",[row[@"duration"] doubleValue],row[@"name"]];
             }
             self.resources[playlistName] = [playlist dataUsingEncoding:NSUTF8StringEncoding];
-            ready = self.videoTrack.mediaTime >= 3 && self.resources[@"init.mp4"] && self.resources[@"index.m3u8"]
+            // AirPlay can load the first complete fragment; its receiver owns any extra buffering.
+            BOOL available = self.airplay ? self.videoTrack.segments.count > 0 : self.videoTrack.mediaTime >= 3;
+            NSString *startupInitialization = self.airplay ? initialization : @"init.mp4";
+            ready = available && self.resources[startupInitialization] && self.resources[@"index.m3u8"]
                 && (!self.flac || (self.audioTrack.mediaTime >= 3 && self.resources[@"audio-init.mp4"] && self.resources[@"audio.m3u8"]));
         }
     }
