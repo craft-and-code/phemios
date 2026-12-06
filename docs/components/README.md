@@ -279,3 +279,5 @@ Browser-sharing follow-up: `Media/ShareNowPlaying/BrowserSharing` verifies PNG c
 The native presentation gate additionally serves real ALAC audio/video HLS progressively from one initial fragment at encoded-media cadence, checking actual muted AVPlayer playback. It measures publisher readiness separately from hardware capture-to-speaker latency.
 
 The native presentation gate routes generated video through the production capture/append path with a simulated 300 ms delivery delay. Fresh picture timestamps stay on the original audio host clock; unchanged frames advance, late frames do not rewind, and decoded HLS remains readable. These software checks do not certify physical Apple TV animation/audio synchronisation.
+
+`Settings/AccountSwitch/SwitchAccount` retains its existing simulated login/focus checks with the single-person sign-in glyph. Wide/narrow runs use production components and no real credentials.

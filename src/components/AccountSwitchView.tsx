@@ -180,7 +180,7 @@ export function AccountSwitchView(props: {
             </ActionButton>
             <ActionButton
               type="submit"
-              icon="users"
+              icon="user"
               busy={props.pending === "login"}
               disabled={busy() || props.blocked || !props.username.trim() || !props.password}
             >

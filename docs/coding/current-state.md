@@ -1,5 +1,7 @@
 # Phémios — Current state
 
+Account sign-in icon (2026-12-06). The sign-in action uses the shared single-person glyph. Existing wide/narrow account-dialog scenarios retain their simulated login and focus checks; no authentication policy or real account is changed.
+
 Floating lyric ink (2026-12-06). Mac and independent TV floating lyrics use the shared accent-green token. Failing-before Floating and TelevisionInk browser cases pass after correction, including wide/narrow covered-document motion checks. Existing drift, bass echo, visibility and reduced-motion behavior are unchanged; accent/background contrast is 15.14:1. The CD Previous behavior is unchanged.
 
 AirPlay startup and TV frame clocks (2026-12-06). AirPlay publishes its first complete usable fragment without the previous three-second sender reserve; Cast keeps that reserve. Native AAC/ALAC fixtures report readiness at 0.512–0.557 encoded seconds, which is not physical end-to-end latency or Low-Latency HLS. Fresh screen samples retain their capture timestamp; static repeats advance monotonically and format rollover resets video timing. The native gate checks exact words/frames/speakers, mixed-format HLS, a 300-ms capture-delay fixture and muted AVPlayer playback from a growing one-fragment playlist. Queue/readiness waits fix test-only rollover and backpressure races before asserting sample acceptance. PCM arithmetic, precision, channels, DSP, bit-perfect and DoP admission are unchanged. Physical Apple TV synchronisation remains an acceptance check.
