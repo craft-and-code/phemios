@@ -26,6 +26,35 @@ The [operator tutorial](../coding/support-outlook.md) configures the existing in
 
 Refresh credentials are AES-256-GCM encrypted in Worker KV with application/authority-bound additional data; the independent encryption key and fixed mailbox addresses remain Worker secrets. In-memory access tokens are bounded by their reported expiry. Rotated refresh credentials are persisted before attempting mail delivery; failed persistence or authorization cannot falsely confirm a sent message. KV is eventually consistent, and per-isolate refresh sharing is not a global lock. A received `202` confirms provider acceptance only. There is no automatic mail retry or claim of exactly-once delivery after an uncertain response; the Resend retry-key guarantee below is specific to Resend. The self-hosted Node entry point remains the Resend setup; Outlook's documented deployment uses the KV-enabled Worker.
 
+### Private Resend configuration
+
+The operator can keep the three Resend bindings in one private JSON file, using [the example](../../support/resend-secrets.example.json). On macOS, the prepared file is `~/Library/Application Support/Phemios/support-resend.json`, outside the checkout. Its directory has mode `700` and the file mode `600`. This is an editable plaintext operator file, not encrypted local secret storage; never copy it into an App build or the repository. The ignore rule also excludes an accidentally copied `support-resend.json`.
+
+This is the Phémios Worker binding format, not QuayLink's SMTP `mail.json`. Do not copy `enabled`, `smtp_*`, `sender_name` or `public_web_url` into it. QuayLink's `public_web_url` builds invitation links; Phémios Support does not need those links. Its public relay address is supplied separately as `PHEMIOS_SUPPORT_URL` after deployment, never as an additional secret in this JSON.
+
+Fill `RESEND_API_KEY` with a dedicated sending key and `SUPPORT_TO` with the support inbox. When converting a Resend SMTP configuration, only `smtp_password` maps to `RESEND_API_KEY` and `sender_email` to `SUPPORT_FROM`; a reception address cannot be inferred from the SMTP login `resend`. Preserve the original private file before conversion. `SUPPORT_FROM` is already `onboarding@resend.dev` for controlled testing. That sender can only deliver to the email address associated with the Resend account; a verified owned domain is required to leave the testing setup. Do not reuse another project's key or import an incomplete file.
+
+Preparing or editing this file does not configure a deployed Worker or activate sending in Phémios. Create or select the intended Cloudflare account on Workers Free, then run these commands from the Phémios checkout. Wrangler opens the account authorization in the browser; `whoami` identifies the account that will receive the deployment:
+
+```sh
+npx wrangler@4 login
+npx wrangler@4 whoami
+```
+
+Deploy the existing relay and import all three secrets in the same explicit operation:
+
+```sh
+npx wrangler@4 deploy --config support/wrangler.toml --secrets-file "$HOME/Library/Application Support/Phemios/support-resend.json"
+```
+
+If prompted on the first deployment, choose a `workers.dev` subdomain. No owned domain or GitHub connection is needed for this Worker URL. Keep the HTTPS URL printed by Wrangler and append `/ticket`. The repository already declares the two rate-limit bindings and disables observability logs; no KV namespace is needed for the Resend configuration.
+
+[Wrangler secret imports](https://developers.cloudflare.com/workers/configuration/secrets/#upload-secrets-alongside-code) accept JSON files; the deployment command passes only the file path through process arguments. It sends the file contents to Cloudflare, stores the bindings as secrets and publishes the Worker. For an already deployed Worker, `npx wrangler@4 secret bulk /path/to/private.json --config support/wrangler.toml` is also available for an explicit secret update. `npx wrangler@4 secret list --config support/wrangler.toml` lists binding names without their values.
+
+A GET request to the deployed `/ticket` endpoint should return HTTP 405: the endpoint accepts POST only. This checks reachability, not secret validity or email delivery. In a terminal used for the native build, set `PHEMIOS_SUPPORT_URL` to that exact HTTPS `/ticket` URL, without a trailing slash or query, then use the normal `npm run tauri dev` or `npm run build:native` command. The variable is compiled into the Rust core; restarting an older binary or setting a Vite variable does not configure it. Preserve this public URL in subsequent build environments too. Submit a controlled test through the App Support form and check the fixed inbox; the UI receipt confirms provider acceptance only.
+
+The public relay URL remains the only desktop build setting. This JSON is for the Worker import; the optional self-hosted Node relay continues to use its existing private `.env` file.
+
 ### Optional Cloudflare Worker
 
 The default Worker configuration uses Resend. The Outlook configuration above uses Microsoft Graph instead.
