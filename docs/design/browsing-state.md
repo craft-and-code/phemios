@@ -48,6 +48,8 @@ The library and radio footers keep Play/Pause on the central axis and place an i
 
 ## Shared empty result states
 
+Disconnected Tracks and Labels use the same library connection message/action as the catalogue when no reader/source is available and no account is connected. Cached public results remain browseable; connected empty searches retain their genuine empty-result state. Physical collection requires its selected personal account even when public catalogue data are cached. All three defer connection guidance during session restoration. The shared `LibraryConnectionPrompt` opens Settings through the existing navigation contract.
+
 Rated albums, artist/album grids, favourites and personal collections/history, Tags, Tracks, Labels, Relations, Doctor and Radio use a common centred icon/message result state. On standalone result pages it fills the space remaining after criteria and source controls; nested album sections retain a bounded empty state. Notices for authentication, partial reads and errors remain distinct, with retry actions spaced from their messages.
 
 Missing-cover loading exposes loaded, absent and failed counts, with an explicit retry for failed cards. Curated CAA front thumbnails avoid the JSON index when possible; all publication remains source-scoped and validated.

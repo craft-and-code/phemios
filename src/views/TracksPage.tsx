@@ -1,3 +1,4 @@
+import { LibraryConnectionPrompt } from "../components/LibraryConnectionPrompt";
 import { createSortScrollRetention } from "../navigation/sort-scroll";
 import { FilterBar } from "../components/FilterBar";
 import { Icon } from "../components/Icon";
@@ -320,11 +321,16 @@ export function TracksPage(props: {
         <Show when={props.preferenceError}>
           <Feedback error message={props.preferenceError} />
         </Show>
-        <Show when={!library.restoringSessions() && !reader()}>
-          <EmptyState icon="list">{t("Aucune piste dans cette recherche.")}</EmptyState>
+        <Show when={!library.restoringSessions() && !library.busy() && !reader()}>
+          <Show
+            when={library.localSession() || library.serverSession()}
+            fallback={<LibraryConnectionPrompt />}
+          >
+            <EmptyState icon="list">{t("Aucune piste dans cette recherche.")}</EmptyState>
+          </Show>
         </Show>
         <Feedback error persistent message={recovery.error() || read.error()} />
-        <Show when={(library.restoringSessions() || read.loading()) && !page()}>
+        <Show when={(library.restoringSessions() || library.busy() || read.loading()) && !page()}>
           <PageLoader inline label={t("Chargement des pistes…")} />
         </Show>
         <Show when={page()}>

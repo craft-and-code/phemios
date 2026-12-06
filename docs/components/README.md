@@ -289,3 +289,5 @@ The native presentation gate routes generated video through the production captu
 `Shell/Notifications/Appearance`, `TimedError`, `AccountSwitch`, `CopyOwnership`, `WithoutPopover` and `FocusedOverflow` cover unframed history closure, copy alignment, five-second expiry, colliding persisted IDs, late toggle/clipboard/focus work, compatibility closure and focused toast retirement. These are production-component fixtures with fictional accounts and no real library changes.
 
 `Library/PersonalResults/InitialNotesLayout` and `InitialTrackFailure` cover the first all-kinds grid with delayed group replies and a settled track failure. Existing retained-card and label scenarios preserve focus and live filters. Controller regressions independently verify query/entity-filter replacement before delayed replies settle.
+
+`Shell/LibraryConnectionPrompt/Configure` checks the same disconnected message/action used by the catalogue, Tracks, Labels and Physical collection, including narrow containment and a single configuration callback.

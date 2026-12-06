@@ -34,6 +34,7 @@ const fixture = vi.hoisted(() => ({
   elements: [] as ReturnType<typeof element>[],
   grid: undefined as Parameters<typeof AlbumGrid>[0] | undefined,
   seen: vi.fn(),
+  prompt: vi.fn(),
 }));
 vi.mock("solid-js/web", async (original) => ({
   ...(await original<typeof import("solid-js/web")>()),
@@ -82,6 +83,9 @@ vi.mock("../components/AnnotationPanel", () => ({ AnnotationPanel: () => undefin
 vi.mock("../components/CatalogueEvidence", () => ({ CatalogueProvenance: () => undefined }));
 vi.mock("../components/PageLoader", () => ({ PageLoader: () => undefined }));
 vi.mock("../components/Feedback", () => ({ Feedback: () => undefined }));
+vi.mock("../components/LibraryConnectionPrompt", () => ({
+  LibraryConnectionPrompt: fixture.prompt,
+}));
 vi.mock("../components/EmptyState", () => ({ EmptyState: () => undefined }));
 vi.mock("../components/RelationsEntry", () => ({ RelationsEntry: () => undefined }));
 
@@ -108,6 +112,7 @@ function library(owner: () => AccountSession) {
     parental: { viewScope: () => "" },
     rememberCatalogue: vi.fn(),
     restoringSessions: () => false,
+    busy: () => false,
   };
 }
 
@@ -233,6 +238,33 @@ it("requests visible album covers on a direct label route with a cold SQLite cat
     expect(
       fixture.request.mock.calls.every((args) => args[4] === "local" && args[5] === session),
     ).toBe(true);
+  } finally {
+    dispose();
+  }
+});
+
+it("offers shared connection guidance only after session restoration with no catalogue source", async () => {
+  const [restoring, setRestoring] = createSignal(true);
+  fixture.prompt.mockClear();
+  fixture.request.mockClear();
+  fixture.library.mockReturnValue({
+    ...library(() => session),
+    publicSnapshot: () => undefined,
+    trackSources: () => [],
+    localSession: () => undefined,
+    restoringSessions: restoring,
+  });
+  const dispose = createRoot((dispose) => {
+    fixture.view.mockReturnValue(createViewSession());
+    LabelsPage({ query: "" });
+    return dispose;
+  });
+  try {
+    await Promise.resolve();
+    expect(fixture.prompt).not.toHaveBeenCalled();
+    setRestoring(false);
+    await vi.waitFor(() => expect(fixture.prompt).toHaveBeenCalledOnce());
+    expect(fixture.request).not.toHaveBeenCalled();
   } finally {
     dispose();
   }

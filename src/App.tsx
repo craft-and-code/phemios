@@ -1,3 +1,4 @@
+import { LibraryConnectionPrompt } from "./components/LibraryConnectionPrompt";
 import { ApplicationFeedback } from "./components/ApplicationFeedback";
 import { NotificationProvider, useNotifications } from "./components/NotificationProvider";
 import { NotificationBell, NotificationToasts } from "./components/NotificationCenter";
@@ -855,12 +856,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
             library.busy(),
           )}
         >
-          <div class="empty">
-            <p>{t("Connectez votre serveur Aède pour synchroniser la bibliothèque.")}</p>
-            <button class="primary" onClick={() => navigation.navigate("#/settings")}>
-              {t("Configurer la connexion")}{" "}
-            </button>
-          </div>
+          <LibraryConnectionPrompt onConfigure={() => navigation.navigate("#/settings")} />
         </Show>
         <StickyHeader shell>
           <Show when={hasFilters() && (hasCatalogue() || !!collectionTarget())}>

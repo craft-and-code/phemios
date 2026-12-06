@@ -1,3 +1,5 @@
+import { LibraryConnectionPrompt } from "../components/LibraryConnectionPrompt";
+import { PageLoader } from "../components/PageLoader";
 import { Show, createMemo, createEffect, onCleanup, onMount } from "solid-js";
 import { useLibrary } from "../library/context";
 import { requestAede, getRuntimeInfo, isNative } from "../platform/desktop";
@@ -22,9 +24,12 @@ export function PhysicalCollectionPage() {
       when={target().owner && target()}
       keyed
       fallback={
-        <p class="empty">
-          {t("Connectez-vous à Aède pour retrouver votre collection physique personnelle.")}
-        </p>
+        <Show
+          when={!library.restoringSessions() && !library.busy()}
+          fallback={<PageLoader result />}
+        >
+          <LibraryConnectionPrompt />
+        </Show>
       }
     >
       {(held) => <PhysicalAccount source={held.source} owner={held.owner!} />}

@@ -1,3 +1,4 @@
+import { LibraryConnectionPrompt } from "../components/LibraryConnectionPrompt";
 import { createSortScrollRetention } from "../navigation/sort-scroll";
 import {
   CATALOGUE_PREFETCH_LIMIT,
@@ -205,10 +206,19 @@ export function LabelsPage(props: { query: string }) {
           </button>
         </div>
       </StickyHeader>
-      <Show when={!library.restoringSessions() && !sources().length}>
-        <EmptyState icon="label">{t("Aucun label dans cette sélection.")}</EmptyState>
+      <Show when={!library.restoringSessions() && !library.busy() && !sources().length}>
+        <Show
+          when={library.localSession() || library.serverSession()}
+          fallback={<LibraryConnectionPrompt />}
+        >
+          <EmptyState icon="label">{t("Aucun label dans cette sélection.")}</EmptyState>
+        </Show>
       </Show>
-      <Show when={(library.restoringSessions() || pages.loading()) && !current().length}>
+      <Show
+        when={
+          (library.restoringSessions() || library.busy() || pages.loading()) && !current().length
+        }
+      >
         <PageLoader />
       </Show>
       <Feedback error persistent message={failure()} />
