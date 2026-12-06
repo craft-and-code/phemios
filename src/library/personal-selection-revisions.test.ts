@@ -71,6 +71,7 @@ it("retains personal track paging across unchanged selection values and reordere
     });
     try {
       await settle();
+      const identity = host.rows.identity();
       host.rows.tracks.setOffset(50);
       await settle();
       expect(host.rows.tracks.offset()).toBe(50);
@@ -105,6 +106,7 @@ it("retains personal track paging across unchanged selection values and reordere
       await settle();
       expect(host.rows.tracks.offset()).toBe(mode === "ratings" ? 50 : 0);
       expect(read).toHaveBeenCalledTimes(3);
+      expect(host.rows.identity()).toBe(identity);
     } finally {
       dispose();
     }
@@ -235,5 +237,67 @@ it("keeps all loaded Notes windows until a membership edit has been revalidated"
   } finally {
     release?.();
     view.dispose();
+  }
+});
+
+it("retires delayed Notes tracks when the query or entity filter changes", async () => {
+  const pending: { resolve: (value: unknown) => void }[] = [];
+  const host = createRoot((dispose) => {
+    const [query, setQuery] = createSignal("");
+    const [kind, setKind] = createSignal<import("./personal-items").PersonalKind>("all");
+    const owner = {
+      server: "https://music.example",
+      account: { id: "listener", username: "listener", role: "user" as const },
+    };
+    const rows = createPersonalSelection(
+      {
+        albums: () => [],
+        artists: () => [],
+        source: () => "server",
+        session: () => owner,
+        trackSources: () => [{ source: "server", identity: "fixture", scannedAt: 7 }],
+        annotations: {},
+      },
+      {
+        mode: "ratings",
+        kind,
+        query,
+        minimum: () => 1,
+        maximum: () => 5,
+        reverse: () => false,
+        continuousTracks: () => kind() === "all",
+      },
+      () => new Promise((resolve) => pending.push({ resolve })),
+    );
+    return { dispose, rows, setQuery, setKind };
+  });
+  const answer = (reference: string) => ({
+    ...page(0),
+    total: 1,
+    items: [{ ...page(0).items[0], reference }],
+  });
+  try {
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    const firstIdentity = host.rows.identity();
+    host.setQuery("new");
+    await vi.waitFor(() => expect(pending).toHaveLength(2));
+    expect(host.rows.identity()).not.toBe(firstIdentity);
+    pending[0]!.resolve(answer("track:retired-query"));
+    await settle();
+    expect(host.rows.trackItems()).toEqual([]);
+    expect(host.rows.tracks.pending()).toBe(true);
+    host.setKind("artists");
+    pending[1]!.resolve(answer("track:retired-kind"));
+    await settle();
+    expect(host.rows.trackItems()).toEqual([]);
+    expect(host.rows.tracks.pending()).toBe(false);
+    host.setKind("all");
+    await vi.waitFor(() => expect(pending).toHaveLength(3));
+    pending[2]!.resolve(answer("track:current"));
+    await settle();
+    expect(host.rows.trackItems().map((row) => row.reference)).toEqual(["track:current"]);
+    expect(host.rows.tracks.pending()).toBe(false);
+  } finally {
+    host.dispose();
   }
 });

@@ -220,6 +220,7 @@ export function createPersonalSelection(
             ? labels().length
             : tracks.total();
   return {
+    identity: criteria,
     albums,
     albumItems,
     labels,

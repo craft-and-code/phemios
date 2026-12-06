@@ -26,6 +26,7 @@ export interface PersonalResultsProps {
   labels?: readonly PersonalItem[];
   catalogueActivity?: (group: "artists" | "albums" | "labels") => boolean;
   cataloguePending?: boolean;
+  initialPending?: boolean;
   tracksPending: boolean;
   tracksError: string;
   onRetry: () => void;
@@ -109,12 +110,13 @@ export function PersonalResults(props: PersonalResultsProps) {
       (!activity(section.kind) || (mixed() && section.kind === "tracks"))) ||
     trackFailure(section.kind);
   const waiting = () =>
-    (props.cataloguePending ||
+    props.initialPending ||
+    ((props.cataloguePending ||
       ((props.kind === "all" || props.kind === "tracks") && props.tracksPending)) &&
-    !props.collections &&
-    !sections.some(
-      (section) => (props.kind === "all" || props.kind === section.kind) && hasContent(section),
-    );
+      !props.collections &&
+      !sections.some(
+        (section) => (props.kind === "all" || props.kind === section.kind) && hasContent(section),
+      ));
   const visibleSections = () =>
     sections.filter(
       (section) => props.kind === section.kind || (props.kind === "all" && hasContent(section)),
@@ -166,7 +168,7 @@ export function PersonalResults(props: PersonalResultsProps) {
   );
 
   return (
-    <Show when={!waiting()} fallback={<PageLoader />}>
+    <Show when={!waiting()} fallback={<PageLoader deferred={!!props.initialPending} />}>
       <Show
         when={
           props.kind !== "all" ||

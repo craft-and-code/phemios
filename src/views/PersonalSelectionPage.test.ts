@@ -1,4 +1,4 @@
-import { createEffect, createRoot, runWithOwner, getOwner } from "solid-js";
+import { createEffect, createRoot, createSignal, runWithOwner, getOwner } from "solid-js";
 import { expect, it, vi } from "vitest";
 import type { PersonalResultsProps } from "../components/PersonalResults";
 import { PersonalSelectionPage } from "./PersonalSelectionPage";
@@ -91,6 +91,7 @@ it.each(["ratings", "favourites"] as const)(
       imageError: current,
     });
     fixture.selection.mockReturnValue({
+      identity: () => undefined,
       albums: () => [album],
       albumItems: () => [],
       artists: () => [],
@@ -144,6 +145,7 @@ it("offers rating and favourite actions on artist, album and track cards", () =>
       albums: () => [],
     });
     fixture.selection.mockReturnValue({
+      identity: () => undefined,
       albums: () => [],
       albumItems: () => [],
       artistRows: () => [],
@@ -193,6 +195,7 @@ it.each(["ratings", "favourites"] as const)(
     });
     const group = { pending, error };
     fixture.selection.mockReturnValue({
+      identity: () => undefined,
       albums: empty,
       albumItems: empty,
       artistRows: empty,
@@ -236,6 +239,7 @@ it("adds a favourite collection to navigation history with its source and the cu
   });
   const group = { pending: off, error };
   fixture.selection.mockReturnValue({
+    identity: () => undefined,
     albums: empty,
     albumItems: empty,
     artistRows: empty,
@@ -269,5 +273,63 @@ it("adds a favourite collection to navigation history with its source and the cu
   } finally {
     dispose();
     fixture.collectionRows.mockReset();
+  }
+});
+
+it("waits for the first Notes groups, retains refreshes and resets on selection replacement", async () => {
+  const empty = () => [];
+  const error = () => "";
+  const off = () => false;
+  const owner = {};
+  const host = createRoot((dispose) => {
+    const [identity, setIdentity] = createSignal({});
+    const [catalogue, setCatalogue] = createSignal(true);
+    const [tracks, setTracks] = createSignal(true);
+    const [annotations, setAnnotations] = createSignal(false);
+    fixture.library.mockReturnValue({
+      session: () => owner,
+      source: () => "server",
+      albums: empty,
+      publicSnapshot: () => undefined,
+      restoringSessions: off,
+      annotationStatus: () => ({ pending: annotations(), error: "" }),
+    });
+    fixture.selection.mockReturnValue({
+      identity,
+      albums: empty,
+      albumItems: empty,
+      artists: empty,
+      artistRows: empty,
+      trackItems: empty,
+      count: () => 0,
+      includesTracks: () => true,
+      catalogueRows: { pending: catalogue, error },
+      tracks: { pending: tracks, error, items: empty, total: () => 0 },
+    });
+    PersonalSelectionPage({ mode: "ratings", query: "" });
+    return { dispose, setIdentity, setCatalogue, setTracks, setAnnotations };
+  });
+  try {
+    await Promise.resolve();
+    expect(fixture.view?.initialPending).toBe(true);
+    host.setCatalogue(false);
+    expect(fixture.view?.initialPending).toBe(true);
+    host.setTracks(false);
+    expect(fixture.view?.initialPending).toBe(false);
+    host.setCatalogue(true);
+    host.setTracks(true);
+    expect(fixture.view?.initialPending).toBe(false);
+    host.setIdentity({});
+    expect(fixture.view?.initialPending).toBe(true);
+    host.setCatalogue(false);
+    host.setTracks(false);
+    expect(fixture.view?.initialPending).toBe(false);
+    host.setAnnotations(true);
+    host.setIdentity({});
+    expect(fixture.view?.initialPending).toBe(true);
+    host.setAnnotations(false);
+    expect(fixture.view?.initialPending).toBe(false);
+  } finally {
+    host.dispose();
   }
 });

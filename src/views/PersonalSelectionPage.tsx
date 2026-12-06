@@ -176,6 +176,12 @@ export function PersonalSelectionPage(props: {
     selection.catalogueRows.pending() ||
     favouriteRead.pending() ||
     (needsAnnotations() && (connecting() || annotationStatus().pending));
+  // Admit the first Notes grid together; later annotation refreshes retain its cards and focus.
+  const [presented, setPresented] = createSignal<ReturnType<typeof selection.identity>>();
+  createEffect(() => {
+    const identity = selection.identity();
+    if (!cataloguePending() && !selection.tracks.pending()) setPresented(identity);
+  });
   const missingCount = () =>
     cataloguePending() ||
     (needsAnnotations() && !!annotationStatus().error) ||
@@ -381,6 +387,7 @@ export function PersonalSelectionPage(props: {
           tracks={selection.trackItems()}
           catalogueActivity={catalogueActivity}
           cataloguePending={cataloguePending()}
+          initialPending={rated && kind() === "all" && presented() !== selection.identity()}
           collections={
             favouriteRows().length ||
             favouriteError() ||

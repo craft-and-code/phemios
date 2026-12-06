@@ -882,3 +882,89 @@ export const FavouriteLabels: Story = {
     canvasElement.dataset.favouriteLabelsChecked = "passed";
   },
 };
+
+export const InitialNotesLayout: Story = {
+  render: (args) => {
+    const [artists, setArtists] = createSignal<PersonalItem[]>([]),
+      [albums, setAlbums] = createSignal<PersonalItem[]>([]),
+      [tracks, setTracks] = createSignal<PersonalItem[]>([]);
+    const [initial, setInitial] = createSignal(true),
+      [pending, setPending] = createSignal(true);
+    return (
+      <>
+        <PersonalResults
+          {...args}
+          mode="ratings"
+          artists={artists()}
+          albums={albums()}
+          tracks={tracks()}
+          cataloguePending={pending()}
+          tracksPending={pending()}
+          initialPending={initial()}
+          actions={(item) => <button>Lire {item.title}</button>}
+        />
+        <button onClick={() => setArtists([artist])}>Recevoir les artistes</button>
+        <button onClick={() => setAlbums([album])}>Recevoir les albums</button>
+        <button
+          onClick={() => {
+            setTracks([track]);
+            setPending(false);
+            setInitial(false);
+          }}
+        >
+          Recevoir la dernière réponse
+        </button>
+        <button onClick={() => setPending(true)}>Actualiser les notes</button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    expect(canvasElement.querySelectorAll(".album-card")).toHaveLength(0);
+    await userEvent.click(c.getByRole("button", { name: "Recevoir les artistes" }));
+    expect(canvasElement.querySelectorAll(".album-card")).toHaveLength(0);
+    await userEvent.click(c.getByRole("button", { name: "Recevoir les albums" }));
+    expect(canvasElement.querySelectorAll(".album-card")).toHaveLength(0);
+    await userEvent.click(c.getByRole("button", { name: "Recevoir la dernière réponse" }));
+    expect(canvasElement.querySelectorAll(".album-card")).toHaveLength(3);
+    const card = c.getByRole("button", { name: "Lire Album conservé" });
+    card.focus();
+    const top = card.getBoundingClientRect().top;
+    c.getByRole("button", { name: "Actualiser les notes" }).click();
+    expect(c.getByRole("button", { name: "Lire Album conservé" })).toBe(card);
+    expect(card).toHaveFocus();
+    expect(card.getBoundingClientRect().top).toBe(top);
+  },
+};
+
+export const InitialTrackFailure: Story = {
+  render: (args) => {
+    const [pending, setPending] = createSignal(true);
+    return (
+      <>
+        <PersonalResults
+          {...args}
+          mode="ratings"
+          artists={[artist]}
+          albums={[]}
+          tracks={[]}
+          tracksPending={pending()}
+          initialPending={pending()}
+          tracksError={pending() ? "" : "Lecture indisponible"}
+          actions={(item) => <button>Lire {item.title}</button>}
+        />
+        <button onClick={() => setPending(false)}>Terminer en erreur</button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.queryByRole("button", { name: "Lire Artiste conservé" })).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Terminer en erreur" }));
+    expect(canvas.getByRole("button", { name: "Lire Artiste conservé" })).toBeVisible();
+    expect(canvas.getByText("Lecture indisponible")).toBeVisible();
+    expect(canvas.getByRole("button", { name: "Réessayer" })).toBeEnabled();
+    expect(canvasElement.querySelector('[role="status"]')).toBeNull();
+    canvasElement.dataset.initialFailureChecked = "passed";
+  },
+};
