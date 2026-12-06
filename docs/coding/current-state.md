@@ -1,5 +1,7 @@
 # Phémios — Current state
 
+Support spacing and cursors (2026-12-06). Labels clear their controls by 7 px, matching the account form when shared settings styles load last. The diagnostic fieldset keeps compact 12-px interior edges; selected Support clears the player separator by 12 px while the sidebar retains its full-height/right-edge scroller. Shared textareas leave cursor selection to the native control for text versus vertical resizing. All six Support scenarios pass at 1280/390 px, including unavailable/preparing/failed diagnostics and active/disabled cursors; real pointer dragging resizes Description and the artist Alias field. These browser checks send no real email.
+
 Account sign-in icon (2026-12-06). The sign-in action uses the shared single-person glyph. Existing wide/narrow account-dialog scenarios retain their simulated login and focus checks; no authentication policy or real account is changed.
 
 Floating lyric ink (2026-12-06). Mac and independent TV floating lyrics use the shared accent-green token. Failing-before Floating and TelevisionInk browser cases pass after correction, including wide/narrow covered-document motion checks. Existing drift, bass echo, visibility and reduced-motion behavior are unchanged; accent/background contrast is 15.14:1. The CD Previous behavior is unchanged.

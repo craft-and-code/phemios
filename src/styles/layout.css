@@ -905,6 +905,7 @@ legend {
 
 .sidebar > nav {
   padding-inline: 14px;
+  padding-block-end: 12px;
   box-sizing: border-box;
   flex: 1 1 auto;
   min-height: 0;

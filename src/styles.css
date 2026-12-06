@@ -81,8 +81,7 @@ fieldset:disabled label {
   input[type="url"],
   input[type="password"],
   input[type="tel"],
-  input[type="number"],
-  textarea
+  input[type="number"]
 ):enabled {
   cursor: text;
 }
@@ -98,6 +97,8 @@ input:not([type="range"], [type="checkbox"]) {
 }
 /* Keep a complete line visible after native vertical resizing, including padding and borders. */
 textarea {
+  /* Let the native control choose text or resize cursors for its different hit areas. */
+  cursor: auto;
   resize: vertical;
   min-block-size: calc(1lh + 20px);
 }

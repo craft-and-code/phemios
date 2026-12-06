@@ -49,6 +49,8 @@ export const Editor: StoryObj<{ width: number }> = {
     const aliases = canvas.getByRole("textbox", { name: "Alias · un par ligne" });
     const save = canvas.getByRole("button", { name: "Enregistrer" });
     const cancel = canvas.getByRole("button", { name: "Annuler" });
+    expect(getComputedStyle(aliases).cursor).toBe("auto");
+    expect(getComputedStyle(aliases).resize).toBe("vertical");
     const field = aliases.getBoundingClientRect();
     const first = save.getBoundingClientRect();
     const second = cancel.getBoundingClientRect();

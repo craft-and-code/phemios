@@ -3,13 +3,13 @@
   margin-inline: auto;
   box-sizing: border-box;
 }
-.support-form {
+.settings-card.support-form {
   display: grid;
-  gap: var(--space-2, 0.5rem);
+  gap: 7px;
   margin-block-end: 0;
   padding-block-end: 16px;
 }
-.support-form > label {
+.settings-card.support-form > label {
   margin-block: 12px 0;
 }
 .support-form > :is(input, textarea) {
@@ -23,6 +23,13 @@
 .support-form fieldset {
   min-inline-size: 0;
   margin-block-start: 12px;
+  padding: 12px;
+}
+.support-form fieldset > .check {
+  margin-block: 0;
+}
+.support-form fieldset > .support-actions {
+  margin-block-end: 0;
 }
 .support-form pre {
   max-height: 20rem;
