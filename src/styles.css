@@ -1598,7 +1598,7 @@ body {
   gap: 5px;
 }
 .floating-lyrics {
-  color: var(--text);
+  color: var(--accent);
   width: min(62%, 650px);
   font-size: clamp(36px, 5.5vw, 84px);
   font-weight: 700;

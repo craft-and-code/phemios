@@ -31,9 +31,16 @@ const meta = {
 } satisfies Meta<typeof PlaybackLyrics>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+function expectAccentInk(ink: Element, view: Window) {
+  const color = view.getComputedStyle(ink),
+    expected = ink.ownerDocument.createElement("span");
+  expected.style.color = color.getPropertyValue("--accent").trim();
+  expect(color.color).toBe(expected.style.color);
+}
 export const Floating: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector(".lyrics-ready")).not.toBeNull());
+    expectAccentInk(canvasElement.querySelector(".lyric-foreground")!, window);
     expect(canvasElement.querySelector(".lyric-shadow")).toBeNull();
     const drift = canvasElement.querySelector(".lyric-drift")!;
     expect(getComputedStyle(drift).animationName).toBe("lyric-drift");
@@ -41,6 +48,7 @@ export const Floating: Story = {
     const chunks = [...canvasElement.querySelectorAll(".lyric-foreground .lyric-chunk")];
     expect(chunks.length).toBeGreaterThan(0);
     for (const chunk of chunks) expect(getComputedStyle(chunk).textShadow).toBe("none");
+    canvasElement.dataset.floatingInkChecked = "passed";
   },
 };
 export const Ordinary: Story = { args: { floating: false } };
@@ -226,9 +234,7 @@ export const TelevisionInk: Story = {
     );
     const doc = canvasElement.querySelector("iframe")!.contentDocument!;
     const ink = doc.querySelector(".lyric-foreground")!;
-    expect(doc.defaultView!.getComputedStyle(ink).color).toBe(
-      doc.defaultView!.getComputedStyle(doc.documentElement).color,
-    );
+    expectAccentInk(ink, doc.defaultView!);
     canvasElement.dataset.tvInkChecked = "passed";
   },
 };
