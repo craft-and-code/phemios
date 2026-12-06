@@ -147,6 +147,12 @@
   inline-size: 100%;
   margin: 0;
 }
+.presentation-airplay > .presentation-pairing-controls {
+  inline-size: 100%;
+}
+.presentation-airplay > .presentation-pairing-controls > button {
+  margin-inline-start: auto;
+}
 .presentation-pairing {
   display: grid;
   gap: var(--control-gap);
