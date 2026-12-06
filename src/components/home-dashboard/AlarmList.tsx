@@ -1,3 +1,4 @@
+import { Feedback } from "../Feedback";
 import { IconButton } from "../../../packages/ui/IconButton";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { Button } from "../../../packages/ui/Button";
@@ -52,10 +53,10 @@ export function AlarmList(props: {
         {t("Ajouter un réveil")}
       </Button>
       <Show when={props.host.alarms?.error}>
-        <p role="alert">{props.host.alarms?.error}</p>
+        <Feedback error message={props.host.alarms?.error ?? ""} />
       </Show>
       <Show when={props.host.sleepTimer?.error}>
-        <p role="alert">{props.host.sleepTimer?.error}</p>
+        <Feedback error message={props.host.sleepTimer?.error ?? ""} />
       </Show>
       <ul class="home-alarm-list">
         <Show when={props.host.sleepTimer && props.host.sleepTimer.phase !== "idle"}>

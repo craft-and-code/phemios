@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { createPcmParking, type PcmRelay } from "../library/media-pcm";
 import { createEffect, createSignal, createUniqueId, onCleanup, Show } from "solid-js";
 import { tidalAlbumEmbed } from "../library/tidal-embed";
@@ -120,9 +121,7 @@ export function TidalAlbumPlayer(props: {
             </a>
           </div>
           <Show when={error()}>
-            <p role="alert" class="error">
-              {error()}
-            </p>
+            <Feedback error message={error()} />
           </Show>
           <Show when={unmanagedAudio()}>
             <p class="muted">

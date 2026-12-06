@@ -1,3 +1,4 @@
+import { Feedback } from "../Feedback";
 import { IconButton } from "../../../packages/ui/IconButton";
 import {
   createEffect,
@@ -174,7 +175,7 @@ function SleepTimerDialog(props: { timer: SleepTimerView; onClose: () => void })
           <p class="muted">{props.timer.unavailable}</p>
         </Show>
         <Show when={props.timer.error}>
-          <p role="alert">{props.timer.error}</p>
+          <Feedback error message={props.timer.error} />
         </Show>
         <div class="confirmation-actions">
           <Show when={props.timer.phase !== "idle" || props.timer.error}>

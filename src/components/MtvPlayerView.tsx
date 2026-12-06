@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import type { PcmRelay } from "../library/media-pcm";
 import type { MtvMediaControl } from "../mtv/media-control";
 import { TelevisionDocument } from "../presentation/TelevisionDocument";
@@ -122,9 +123,7 @@ export function MtvPlayerView(props: {
         </div>
       </StickyHeader>
       <Show when={props.error}>
-        <p class="error" role="alert">
-          {props.error}
-        </p>
+        <Feedback error title="MTV" message={props.error ?? ""} />
       </Show>
       <Show when={props.videoWindow} keyed fallback={video()}>
         {(target) => (

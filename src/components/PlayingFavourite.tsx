@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { Show } from "solid-js";
 import { useLibrary } from "../library/context";
 import { createFavouriteControl } from "../library/favourite-control";
@@ -34,7 +35,7 @@ export function PlayingFavourite(props: { reference: string }) {
         <Icon name="heart" />
       </button>
       <Show when={control.error()}>
-        <small role="alert">{control.error()}</small>
+        <Feedback error message={control.error()} />
       </Show>
     </span>
   );

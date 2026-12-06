@@ -318,7 +318,7 @@ export function TracksPage(props: {
       </TracksHeader>
       <div class="tracks-results" data-sort-scroll>
         <Show when={props.preferenceError}>
-          <p role="alert">{props.preferenceError}</p>
+          <Feedback error message={props.preferenceError} />
         </Show>
         <Show when={!library.restoringSessions() && !reader()}>
           <EmptyState icon="list">{t("Aucune piste dans cette recherche.")}</EmptyState>

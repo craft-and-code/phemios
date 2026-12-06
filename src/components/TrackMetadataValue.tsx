@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { TrackMetadataLink } from "./TrackMetadataLink";
 import { labelDestination } from "../library/label-navigation";
 import { requestAede } from "../platform/desktop";
@@ -108,9 +109,7 @@ function TrackMetadataItem(props: MetadataProps) {
                 </Show>
               </button>
               <Show when={error()}>
-                <small class="metadata-error" role="alert">
-                  {error()}
-                </small>
+                <Feedback error inline message={error()} />
               </Show>
             </>
           }

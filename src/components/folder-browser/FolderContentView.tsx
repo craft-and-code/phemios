@@ -1,3 +1,4 @@
+import { Feedback } from "../Feedback";
 import { createSignal, Show } from "solid-js";
 import { IconButton } from "../../../packages/ui/IconButton";
 import { t } from "../../i18n";
@@ -63,7 +64,7 @@ export function FolderContentView(props: {
         <p role="status">{t("Chargement de l’aperçu…")}</p>
       </Show>
       <Show when={props.reading.error()}>
-        <p role="alert">{props.reading.error()}</p>
+        <Feedback error message={props.reading.error()} />
       </Show>
       <Show when={props.reading.content()} keyed>
         {(value) => (

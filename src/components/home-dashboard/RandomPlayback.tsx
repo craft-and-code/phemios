@@ -1,3 +1,4 @@
+import { Feedback } from "../Feedback";
 import { createSignal, onCleanup, Show } from "solid-js";
 import { ChoiceSelect } from "../../../packages/ui/ChoiceSelect";
 import { Icon } from "../Icon";
@@ -62,9 +63,7 @@ export function RandomPlayback(props: { host: HomeDashboardProps; compact?: bool
         <span>{props.compact ? t("Au hasard") : t("Lancer les Dés")}</span>
       </button>
       <Show when={!props.compact && props.host.randomError}>
-        <p class="error" role="alert">
-          {props.host.randomError}
-        </p>
+        <Feedback error message={props.host.randomError ?? ""} />
       </Show>
     </div>
   );

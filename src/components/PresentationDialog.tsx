@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { createSignal, createUniqueId, For, Show, onCleanup } from "solid-js";
 import type {
   createPresentation,
@@ -295,9 +296,7 @@ export function PresentationDialog(props: {
         <Show when={share.error()}>
           {(error) => (
             <div class="presentation-diagnostic">
-              <p class="error presentation-error-text" role="alert">
-                {error()}
-              </p>
+              <Feedback error title={t("Diffusion TV")} message={error()} />
             </div>
           )}
         </Show>

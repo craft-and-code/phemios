@@ -1,3 +1,4 @@
+import { Feedback } from "../components/Feedback";
 import { For, Show, createSignal, onCleanup } from "solid-js";
 import { Button } from "../../packages/ui/Button";
 import { t } from "../i18n";
@@ -57,7 +58,7 @@ export function PhysicalDigitalLink(props: {
         </Show>
       </div>
       <Show when={error()}>
-        <p role="alert">{error()}</p>
+        <Feedback error message={error()} />
       </Show>
       <ul class="physical-link-results">
         <For each={rows()}>

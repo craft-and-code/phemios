@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { Show } from "solid-js";
 import { t } from "../i18n";
 import type { Job } from "../library/jobs";
@@ -69,12 +70,14 @@ export function MoodFeatures(props: {
         </p>
       </Show>
       <Show when={props.coverage?.cache_errors}>
-        <p class="notice" role="alert">
-          {t(
+        <Feedback
+          error
+          inline
+          message={t(
             "{0} caches illisibles ; les données existantes sont conservées.",
             props.coverage?.cache_errors,
           )}
-        </p>
+        />
       </Show>
       <p class="muted">
         {t(

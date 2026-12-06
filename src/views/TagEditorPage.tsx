@@ -1,3 +1,4 @@
+import { Feedback } from "../components/Feedback";
 import { t } from "../i18n";
 import { createSignal, Show } from "solid-js";
 import { useLibrary } from "../library/context";
@@ -66,7 +67,9 @@ export function TagEditorPage() {
     <section class="page result-page tag-editor-page">
       <Show
         when={editor.allowed()}
-        fallback={<p role="alert">{t("Cette rubrique est réservée aux administrateurs.")}</p>}
+        fallback={
+          <Feedback error inline message={t("Cette rubrique est réservée aux administrateurs.")} />
+        }
       >
         <TagEditorPanel
           editor={editor}

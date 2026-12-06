@@ -1,0 +1,205 @@
+.notification-trigger {
+  position: relative;
+  flex: none;
+}
+.notification-count {
+  position: absolute;
+  inset: -5px -5px auto auto;
+  min-width: 18px;
+  padding: 1px 4px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--background);
+  text-align: center;
+  font-size: 11px;
+  pointer-events: none;
+}
+.notification-history,
+.notification-toasts {
+  color: var(--text);
+  box-sizing: border-box;
+  position: fixed;
+  margin: 0;
+  inset: auto;
+}
+.notification-history {
+  top: 82px;
+  right: 12px;
+  bottom: calc(var(--player-bar-height, 88px) + 12px);
+  width: min(440px, calc(100vw - 24px));
+  height: calc(100dvh - 94px - var(--player-bar-height, 88px));
+  max-height: none;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px #0006;
+  overflow: auto;
+  overscroll-behavior: contain;
+  z-index: 100;
+}
+.notification-history[data-open="true"] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.notification-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.notification-heading h2,
+.notification-heading p {
+  margin: 0;
+}
+.notification-heading p {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.notification-history footer {
+  margin-top: auto;
+  padding-top: 12px;
+}
+.notification-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.notification-list > li + li {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin-top: 16px;
+}
+.notification-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.notification-text p {
+  margin: 8px 0;
+  white-space: pre-wrap;
+}
+.notification-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.notification-meta > svg {
+  flex: none;
+}
+.notification-meta time {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.notification-text[data-kind="error"] .notification-meta > svg,
+.notification-storage-error {
+  color: var(--error);
+}
+.notification-text[data-kind="success"] .notification-meta > svg {
+  color: var(--accent);
+}
+.notification-text details {
+  margin-top: 8px;
+}
+.notification-text summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+.notification-text pre {
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.notification-empty {
+  color: var(--muted);
+  text-align: center;
+}
+.notification-toasts {
+  right: 16px;
+  bottom: calc(var(--player-bar-height, 88px) + 12px);
+  width: min(420px, calc(100vw - 32px));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: auto;
+  max-height: calc(100dvh - var(--player-bar-height, 88px) - 100px);
+  z-index: 110;
+}
+.notification-toasts[data-open="true"] {
+  display: block;
+}
+.notification-toasts > div {
+  display: grid;
+  gap: 10px;
+}
+.notification-toast {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px #0003;
+}
+.notification-toast .notification-text {
+  flex: 1;
+}
+.notification-toast > button {
+  flex: none;
+}
+@supports not selector(:popover-open) {
+  .notification-history:not([data-open="true"]),
+  .notification-toasts:not([data-open="true"]) {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .notification-history {
+    top: 76px;
+    height: calc(100dvh - 88px - var(--player-bar-height, 88px));
+    padding: 16px;
+  }
+  .topbar .notification-trigger {
+    margin-left: auto;
+  }
+}
+
+.notification-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-block: 8px;
+}
+.notification-body > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.notification-copy.phemios-icon-button {
+  border: 1px solid transparent;
+}
+.notification-toast > .phemios-icon-button {
+  border: 1px solid var(--border);
+}
+.notification-history .phemios-icon-button:focus-visible,
+.notification-toast .phemios-icon-button:focus-visible {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--accent);
+}
+.notification-text summary {
+  width: fit-content;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+}
+.notification-text summary:is(:hover, :focus-visible) {
+  outline: none;
+  border-color: var(--accent);
+  color: var(--accent);
+}

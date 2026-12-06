@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { Show, createSignal, createUniqueId, onCleanup, onMount } from "solid-js";
 import { Portal } from "solid-js/web";
 import { t } from "../i18n";
@@ -150,13 +151,7 @@ export function QobuzAccountControls(props: { account: QobuzAccount }) {
           </ActionButton>
         </Show>
       </div>
-      <Show when={error()}>
-        {(message) => (
-          <p class="feedback-error" role="alert">
-            {message()}
-          </p>
-        )}
-      </Show>
+      <Show when={error()}>{(message) => <Feedback error message={message()} />}</Show>
       <Show when={pending()} keyed>
         {(request) => (
           <QobuzSignInDialog

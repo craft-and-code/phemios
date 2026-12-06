@@ -122,7 +122,7 @@ export function SettingsLibraries(props: { menu: MenuPreferences }) {
     <div class="settings-libraries">
       <connection.Dialog />
       <Show when={prefs.error()}>
-        <p role="alert">{prefs.error()}</p>
+        <Feedback error message={prefs.error()} />
       </Show>
       <div class="settings-card">
         <h2>{t("Affichage de la bibliothèque")}</h2>
@@ -466,7 +466,7 @@ export function SettingsLibraries(props: { menu: MenuPreferences }) {
               <pre>{current().result?.stdout || current().result?.stderr}</pre>
             </Show>
             <Show when={current().error}>
-              <p role="alert">{current().error?.message}</p>
+              <Feedback error message={current().error?.message ?? ""} />
             </Show>
           </div>
         )}

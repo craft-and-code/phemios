@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { Show } from "solid-js";
 import { t } from "../i18n";
 import { CoverFavouriteButton } from "./CoverFavouriteButton";
@@ -38,9 +39,7 @@ export function PersonalCoverControls(props: {
             />
           </Show>
           <Show when={props.error}>
-            <small class="personal-cover-error" role="alert">
-              {props.error}
-            </small>
+            <Feedback error inline message={props.error ?? ""} />
           </Show>
         </div>
       </Show>

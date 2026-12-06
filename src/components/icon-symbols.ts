@@ -1,3 +1,5 @@
+import Bell from "lucide-solid/icons/bell";
+import Info from "lucide-solid/icons/info";
 import FilePenLine from "lucide-solid/icons/file-pen-line";
 import BadgePlus from "lucide-solid/icons/badge-plus";
 import Rss from "lucide-solid/icons/rss";
@@ -194,6 +196,8 @@ const symbols = new Map<string, LucideIcon>(
     "chevron-up": ChevronUp,
     "chevron-down": ChevronDown,
     check: Check,
+    bell: Bell,
+    info: Info,
     "select-all": SquareCheckBig,
     "select-none": Square,
     "select-invert": ArrowLeftRight,

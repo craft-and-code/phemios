@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { Show } from "solid-js";
 import { t, locale } from "../i18n";
 import { ActionButton } from "./ActionButton";
@@ -33,9 +34,7 @@ export function ConnectionProbeView(props: {
         )}
       </p>
       <Show when={props.error}>
-        <p class="error" role="alert">
-          {props.error}
-        </p>
+        <Feedback error message={props.error ?? ""} />
       </Show>
       <Show when={props.running}>
         <p role="status">

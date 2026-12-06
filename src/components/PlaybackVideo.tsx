@@ -125,7 +125,7 @@ export function PlaybackVideo(props: {
           );
         }}
       </Show>
-      <Feedback error persistent message={player.error()} />
+      <Feedback error persistent title={t("Lecture vidéo")} message={player.error()} />
     </PlaybackVideoView>
   );
 }

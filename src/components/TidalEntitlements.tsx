@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { createSignal, onCleanup, Show } from "solid-js";
 import { t } from "../i18n";
 import { ActionButton } from "./ActionButton";
@@ -91,7 +92,9 @@ export function TidalEntitlements(props: {
             </p>
           )}
         </Show>
-        <Show when={error()}>{(message) => <p class="feedback-error">{message()}</p>}</Show>
+        <Show when={error()}>
+          {(message) => <Feedback error title="TIDAL" message={message()} />}
+        </Show>
       </div>
     </div>
   );

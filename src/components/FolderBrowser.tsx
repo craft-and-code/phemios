@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { t } from "../i18n";
 import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { Icon } from "./Icon";
@@ -235,19 +236,20 @@ export function FolderBrowser(props: {
             <div class="folder-browser-list" data-sort-scroll>
               <Show when={state.denied()}>
                 {(entry) => (
-                  <div role="alert" class="folder-browser-error folder-browser-denied">
-                    <Icon name="lock" />
-                    {t(
+                  <Feedback
+                    error
+                    message={t(
                       "Accès refusé au dossier « {0} ». Vérifiez ses droits d’accès, puis actualisez.",
                       entry().name,
                     )}
-                  </div>
+                  />
                 )}
               </Show>
               <Show when={state.error()}>
-                <div role="alert" class="folder-browser-error">
-                  {state.error()} <Button onClick={state.retry}>Réessayer</Button>
-                </div>
+                <>
+                  <Feedback error message={state.error()} />
+                  <Button onClick={state.retry}>Réessayer</Button>
+                </>
               </Show>
               <Show when={state.busy()}>
                 <div role="status" class="folder-browser-loading">

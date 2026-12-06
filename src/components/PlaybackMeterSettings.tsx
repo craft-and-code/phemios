@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { createUniqueId, Show } from "solid-js";
 import { ChoiceSelect } from "../../packages/ui/ChoiceSelect";
 import { t } from "../i18n";
@@ -33,7 +34,7 @@ export function PlaybackMeterSettings(props: {
         )}
       </p>
       <Show when={props.error}>
-        <p role="alert">{props.error}</p>
+        <Feedback error message={props.error} />
       </Show>
     </section>
   );

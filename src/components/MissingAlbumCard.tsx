@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { IconButton } from "../../packages/ui/IconButton";
 import { RefreshButton } from "./RefreshButton";
 import { createSignal, Show, onMount, onCleanup } from "solid-js";
@@ -101,7 +102,7 @@ export function MissingAlbumCard(props: { album: MissingAlbum }) {
         </small>
       </div>
       <Show when={error()}>
-        <small role="alert">{error()}</small>
+        <Feedback error message={error()} />
       </Show>
     </div>
   );

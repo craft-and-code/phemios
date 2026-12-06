@@ -1,3 +1,4 @@
+import { Feedback } from "../components/Feedback";
 import type { PcmRelay } from "../library/media-pcm";
 import { For, Show, batch, createSignal, createUniqueId, onCleanup, onMount } from "solid-js";
 import { Portal } from "solid-js/web";
@@ -283,11 +284,7 @@ export function StreamingPage(props: {
                         )}
                       </Show>
                       <Show when={service.id === "tidal" && error()}>
-                        {(message) => (
-                          <p class="feedback-error" role="alert">
-                            {message()}
-                          </p>
-                        )}
+                        {(message) => <Feedback error message={message()} />}
                       </Show>
                     </>
                   }

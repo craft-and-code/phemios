@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { RefreshButton } from "./RefreshButton";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { t } from "../i18n";
@@ -114,7 +115,7 @@ export function MissingAlbumsStatus(props: { artist?: string }) {
         </details>
       </Show>
       <Show when={error()}>
-        <p role="alert">{error()}</p>
+        <Feedback error message={error()} />
       </Show>
       <Show when={visible().length}>
         <small>

@@ -428,7 +428,7 @@ export function SettingsNavigation(props: {
       </div>
       <Feedback error message={renameError()} />
       <Show when={props.menu.error()}>
-        <p role="alert">{props.menu.error()}</p>
+        <Feedback error message={props.menu.error()} />
       </Show>
     </div>
   );

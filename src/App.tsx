@@ -1,3 +1,7 @@
+import { ApplicationFeedback } from "./components/ApplicationFeedback";
+import { NotificationProvider, useNotifications } from "./components/NotificationProvider";
+import { NotificationBell, NotificationToasts } from "./components/NotificationCenter";
+import { accountPreferenceOwner } from "./library/account-preferences";
 import { AudioChainIndicator } from "./components/AudioChainIndicator";
 import { installNavigationApplicationControls } from "./navigation/application-controls";
 import { MtvPage } from "./views/MtvPage";
@@ -119,16 +123,22 @@ import { createPlaybackArtwork, playbackDisplay } from "./library/playback-displ
 /** Native application shell, also rendered with offline fixtures by development tools. */
 export function App(props: { onStartupReady?: (() => void) | undefined } = {}) {
   onCleanup(listenDiagnosticFaults());
-  const lifetime = createLoginViews(useLibrary().session);
+  const library = useLibrary();
+  const lifetime = createLoginViews(library.session);
   return (
-    <Show when={lifetime()} keyed>
-      {(login) => (
-        <ViewSessionProvider>
-          <TelevisionHost />
-          <AppContent onStartupReady={props.onStartupReady} freshLogin={login.fresh} />
-        </ViewSessionProvider>
-      )}
-    </Show>
+    <NotificationProvider
+      owner={accountPreferenceOwner(library.session(), library.source())}
+      generation={library.session()}
+    >
+      <Show when={lifetime()} keyed>
+        {(login) => (
+          <ViewSessionProvider>
+            <TelevisionHost />
+            <AppContent onStartupReady={props.onStartupReady} freshLogin={login.fresh} />
+          </ViewSessionProvider>
+        )}
+      </Show>
+    </NotificationProvider>
   );
 }
 
@@ -136,6 +146,7 @@ export function App(props: { onStartupReady?: (() => void) | undefined } = {}) {
 function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLogin: boolean }) {
   const library = useLibrary();
   const [mtvVisited, setMtvVisited] = createSignal(false);
+  const notifications = useNotifications();
   const browsing = createToolPreferences();
   const menu = createMenuPreferences();
   const shortcuts = createShortcuts();
@@ -356,6 +367,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
   const selectPresentation = (next: CatalogPresentation) => {
     if (presentation.value() !== next) changeCatalogueLayout(() => presentation.select(next), next);
   };
+  createEffect(() => notifications?.setTitle(menuLabel(navigation.section(), menu.value())));
   const current = navigation.route,
     section = navigation.section;
   const [homeReady, setHomeReady] = createSignal(false);
@@ -811,6 +823,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
           />
           <Icon name="gear" />
         </a>
+        <NotificationBell />
         <HomeHeaderAvatar active={current().kind === "section" && section() === "home"} />
       </header>
       <Show when={sidebar()}>
@@ -1067,10 +1080,12 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
           {({ route }) => (
             <ErrorBoundary
               fallback={(error) => (
-                <div class="page" role="alert">
-                  <p>
-                    {t("Cette page est indisponible :")} {String(error)}
-                  </p>
+                <div class="page">
+                  <Feedback
+                    error
+                    persistent
+                    message={`${t("Cette page est indisponible :")} ${String(error)}`}
+                  />
                   <a href="#/artists">{t("Revenir aux artistes")}</a>
                 </div>
               )}
@@ -1294,7 +1309,12 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
                       <Show
                         when={demandArtist.loading()}
                         fallback={
-                          <p class="empty">{demandArtist.error() || t("Artiste introuvable.")}</p>
+                          <Show
+                            when={demandArtist.error()}
+                            fallback={<p class="empty">{t("Artiste introuvable.")}</p>}
+                          >
+                            {(message) => <Feedback error message={String(message())} />}
+                          </Show>
                         }
                       >
                         <PageLoader />
@@ -1332,7 +1352,12 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
                       <Show
                         when={demandAlbum.loading()}
                         fallback={
-                          <p class="empty">{demandAlbum.error() || t("Album introuvable.")}</p>
+                          <Show
+                            when={demandAlbum.error()}
+                            fallback={<p class="empty">{t("Album introuvable.")}</p>}
+                          >
+                            {(message) => <Feedback error message={String(message())} />}
+                          </Show>
                         }
                       >
                         <PageLoader />
@@ -1431,9 +1456,11 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
           <ErrorBoundary
             fallback={(failure) => (
               <Show when={playbackAllowed()}>
-                <div class="page" role="alert">
-                  {t("Cette page est indisponible :")} {String(failure)}
-                </div>
+                <Feedback
+                  error
+                  persistent
+                  message={`${t("Cette page est indisponible :")} ${String(failure)}`}
+                />
               </Show>
             )}
           >
@@ -1496,6 +1523,8 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
           )}
         </Show>
       </Show>
+      <ApplicationFeedback />
+      <NotificationToasts />
     </div>
   );
 }

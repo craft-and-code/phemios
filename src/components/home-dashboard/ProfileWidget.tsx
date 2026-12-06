@@ -1,3 +1,4 @@
+import { Feedback } from "../Feedback";
 import { RandomPlayback } from "./RandomPlayback";
 import { IconButton } from "../../../packages/ui/IconButton";
 import { AccountAvatarFace } from "../AccountAvatarFace";
@@ -83,9 +84,7 @@ export function ProfileWidget(props: { host: HomeDashboardProps }) {
         </div>
       </div>
       <Show when={props.host.account?.error}>
-        <p class="error" role="alert">
-          {props.host.account?.error}
-        </p>
+        <Feedback error message={props.host.account?.error ?? ""} />
       </Show>
       <Show when={props.host.account?.connected !== false}>
         <div class="home-profile-shortcuts">
@@ -100,9 +99,7 @@ export function ProfileWidget(props: { host: HomeDashboardProps }) {
           </button>
         </div>
         <Show when={props.host.randomError}>
-          <p class="error" role="alert">
-            {props.host.randomError}
-          </p>
+          <Feedback error message={props.host.randomError ?? ""} />
         </Show>
         <ListenLaterWidget host={props.host} />
         <Show when={quote()}>

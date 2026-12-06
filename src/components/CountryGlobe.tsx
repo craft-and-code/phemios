@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { IconButton } from "../../packages/ui/IconButton";
 import { readCountryBorders } from "../geography/borders";
 import { ChoiceSelect } from "./ChoiceSelect";
@@ -398,15 +399,19 @@ export function CountryGlobe(props: {
             </Show>
           </div>
           <Show when={countries.error}>
-            <p role="alert">
-              {t("Impossible de charger les frontières. Utilisez les boutons de pays.")}
-            </p>
+            <Feedback
+              error
+              message={t("Impossible de charger les frontières. Utilisez les boutons de pays.")}
+            />
           </Show>
           <Show when={props.controlsInCaption}>{zoomControls()}</Show>
         </div>
       </Show>
       <Show when={props.readonly && countries.error}>
-        <p role="alert">{t("Impossible de charger le globe. Le pays reste indiqué ci-dessous.")}</p>
+        <Feedback
+          error
+          message={t("Impossible de charger le globe. Le pays reste indiqué ci-dessous.")}
+        />
       </Show>
     </div>
   );

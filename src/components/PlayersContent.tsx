@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { For, Show } from "solid-js";
 import { t } from "../i18n";
 import type { PlayerVolume } from "../library/players";
@@ -28,7 +29,7 @@ export function PlayersContent(props: {
         )}
       </p>
       <Show when={props.error}>
-        <p role="alert">{String(props.error)}</p>
+        <Feedback error message={String(props.error)} />
       </Show>
       <Show when={!props.busy && !props.error && !props.volumes?.length}>
         <EmptyState icon="drive">{t("Aucun lecteur monté détecté.")}</EmptyState>

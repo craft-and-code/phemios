@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { ReceiverDialog } from "./ReceiverDialog";
 import type { AudioOutput } from "../library/playback-state";
@@ -140,11 +141,7 @@ export function AirPlayDialog(props: {
         </section>
       </Show>
       <Show when={failure() || props.error}>
-        {(message) => (
-          <p class="error" role="alert">
-            {message()}
-          </p>
-        )}
+        {(message) => <Feedback error title="AirPlay" message={message()} />}
       </Show>
     </ReceiverDialog>
   );

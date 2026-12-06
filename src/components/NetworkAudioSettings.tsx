@@ -276,7 +276,12 @@ export function NetworkAudioSettings(props: {
                 : t("Transmission réseau terminée.")}
         </p>
       </Show>
-      <Feedback error message={audio.error()} onClose={audio.clearError} />
+      <Feedback
+        error
+        title={t("Sorties réseau")}
+        message={audio.error()}
+        onClose={audio.clearError}
+      />
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { createSignal, createUniqueId, onCleanup, Show } from "solid-js";
 import { t } from "../i18n";
 import { ActionButton } from "./ActionButton";
@@ -90,13 +91,7 @@ export function TidalConnection(props: {
             }}
           />
         </div>
-        <Show when={error()}>
-          {(message) => (
-            <p class="tidal-connection-status feedback-error" role="alert">
-              {message()}
-            </p>
-          )}
-        </Show>
+        <Show when={error()}>{(message) => <Feedback error message={message()} />}</Show>
         <Show when={busy() || props.verified}>
           <p class="tidal-connection-status" role="status">
             {t(

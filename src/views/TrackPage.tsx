@@ -220,9 +220,10 @@ export function TrackPage(props: {
                 )}
               </Show>
               <Show when={siblingRead.error()}>
-                <small role="alert">
-                  {t("Pistes indisponibles :")} {String(siblingRead.error())}
-                </small>
+                <Feedback
+                  error
+                  message={`${t("Pistes indisponibles :")} ${String(siblingRead.error())}`}
+                />
               </Show>
               <CoverPlay
                 detail

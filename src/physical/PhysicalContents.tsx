@@ -1,3 +1,4 @@
+import { Feedback } from "../components/Feedback";
 import { For, Show, createSignal, createEffect, onCleanup } from "solid-js";
 import { Button } from "../../packages/ui/Button";
 import { PhysicalField } from "./PhysicalFields";
@@ -113,7 +114,7 @@ export function PhysicalContents(props: {
         </For>
       </ul>
       <Show when={error()}>
-        <p role="alert">{error()}</p>
+        <Feedback error message={error()} />
       </Show>
       <Show when={props.row.revision > 0}>
         <h4>

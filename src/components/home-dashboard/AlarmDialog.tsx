@@ -1,3 +1,4 @@
+import { Feedback } from "../Feedback";
 import { IconButton } from "../../../packages/ui/IconButton";
 import { createSignal, createUniqueId, For, Show, onMount, onCleanup, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
@@ -340,7 +341,7 @@ export function AlarmDialog(props: {
           </Show>
         </section>
         <Show when={error()}>
-          <p role="alert">{error()}</p>
+          <Feedback error inline message={error()} />
         </Show>
         <div class="confirmation-actions home-alarm-actions">
           <Button type="submit" form={form} busy={busy()}>

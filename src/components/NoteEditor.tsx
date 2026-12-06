@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { PageLoader } from "./PageLoader";
 import { t, locale } from "../i18n";
 import { createEffect, createSignal, For, onMount, onCleanup, Show } from "solid-js";
@@ -98,9 +99,7 @@ export function NoteEditor(props: {
         <PageLoader inline label={t("Chargement de l’éditeur…")} />
       </Show>
       <Show when={error()}>
-        <p role="alert">
-          {t("Éditeur indisponible :")} {error()}
-        </p>
+        <Feedback error message={`${t("Éditeur indisponible :")} ${error()}`} />
         <pre>{props.value}</pre>
       </Show>
     </div>

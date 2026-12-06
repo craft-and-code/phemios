@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { createSignal, createUniqueId, onMount, onCleanup, For, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { Button } from "../../packages/ui/Button";
@@ -96,7 +97,7 @@ export function HomeCalendarDialog(props: {
             />
           </label>
           <Show when={props.error}>
-            <p role="alert">{props.error}</p>
+            <Feedback error message={props.error} />
           </Show>
           <div class="confirmation-actions">
             <Button type="submit" disabled={props.busy || !props.canEdit}>

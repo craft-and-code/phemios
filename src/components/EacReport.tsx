@@ -70,7 +70,11 @@ export function EacReport(props: {
             <section class="eac-journal">
               <h3>{entry.name}</h3>
               <Show when={entry.error}>
-                <p role="alert">{t("Journal EAC illisible ou format non pris en charge.")}</p>
+                <Feedback
+                  error
+                  inline
+                  message={t("Journal EAC illisible ou format non pris en charge.")}
+                />
               </Show>
               <For each={entry.log.sessions}>
                 {(session, index) => (

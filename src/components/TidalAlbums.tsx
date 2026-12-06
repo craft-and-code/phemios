@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { createEffect, createSignal, createUniqueId, For, on, onCleanup, Show } from "solid-js";
 import { tidalAlbumRoute } from "../library/tidal-embed";
 import { t } from "../i18n";
@@ -244,7 +245,7 @@ export function TidalAlbums(props: {
         <Show when={error()}>
           {(message) => (
             <div class="tidal-albums-notice">
-              <p role="alert">{message()}</p>
+              <Feedback error message={message()} />
               <ActionButton type="button" onClick={() => void load(failedCursor)}>
                 {t("Réessayer")}
               </ActionButton>

@@ -1,3 +1,4 @@
+import { Feedback } from "../components/Feedback";
 import { createEffect, For, Match, on, Show, Switch } from "solid-js";
 import { Icon } from "../components/Icon";
 import { t } from "../i18n";
@@ -77,7 +78,7 @@ export function RecognitionPage(props: {
               <p role="status">{t("Aucun morceau reconnu. Réessayez près de la source du son.")}</p>
             </Match>
             <Match when={props.state.kind === "error" && props.state.error}>
-              {(error) => <p role="alert">{t(errors[error()])}</p>}
+              {(error) => <Feedback error message={t(errors[error()])} />}
             </Match>
             <Match when={result()}>
               {(row) => (

@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { createPcmParking, type PcmRelay } from "../library/media-pcm";
 import type { MtvMediaControl } from "../mtv/media-control";
 import { readMtvBookmark, type MtvBookmark } from "../mtv/bookmark";
@@ -259,12 +260,9 @@ export function MtvVideo(props: {
           {t("Lancer la lecture")}
         </button>
       </Show>
-      <p
-        class="mtv-video-status muted"
-        classList={{ error: !!error() }}
-        role={error() ? "alert" : "status"}
-      >
-        {error() || (skipping() ? t("Clip indisponible. Passage au suivant…") : "")}
+      <Feedback error title="MTV" message={error()} />
+      <p class="mtv-video-status muted" classList={{ error: !!error() }} role="status">
+        {!error() && skipping() ? t("Clip indisponible. Passage au suivant…") : ""}
       </p>
     </div>
   );

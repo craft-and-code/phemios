@@ -5740,5 +5740,19 @@
   "Trames préparées": "Prepared frames",
   "En attente du flux réseau confirmé par le récepteur.": "Waiting for the receiver-confirmed network stream.",
   "Aucun sous-titre": "No subtitles",
-  "Son désactivé": "Audio disabled"
+  "Son désactivé": "Audio disabled",
+  "Messages": "Messages",
+  "Notifications": "Notifications",
+  "Les 50 derniers messages de ce compte": "The last 50 messages for this account",
+  "{0} messages non lus": "{0} unread messages",
+  "Aucun message pour le moment.": "No messages yet.",
+  "Effacer l’historique": "Clear history",
+  "{0} occurrences": "{0} occurrences",
+  "Copier le message": "Copy message",
+  "Copie impossible. Sélectionnez le texte pour le copier.": "Unable to copy. Select the text to copy it.",
+  "L’historique des messages ne peut pas être enregistré sur cet appareil.": "Message history cannot be saved on this device.",
+  "L’historique des messages est illisible. Il est conservé sur cet appareil.": "Message history is unreadable. It has been preserved on this device.",
+  "Détails": "Details",
+  "Diffusion TV": "TV sharing",
+  "Sorties réseau": "Network outputs"
 }

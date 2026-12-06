@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { createCatalogDetail } from "../library/catalog-detail";
 import { For, Show } from "solid-js";
 import { t, countryName } from "../i18n";
@@ -64,11 +65,7 @@ export function AlbumMetadata(props: {
         >
           <Show
             when={!owner() || !(props.detailError || labels.error())}
-            fallback={
-              <span role="alert" class="metadata-error">
-                {props.detailError || labels.error()}
-              </span>
-            }
+            fallback={<Feedback error inline message={props.detailError || labels.error()} />}
           >
             <Show
               when={rows()?.length}

@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import type { JSX } from "solid-js";
 import { PlayingBarsView } from "./PlayingBarsView";
 import { createMediaLevel } from "../library/media-level";
@@ -53,9 +54,7 @@ export function PodcastPlayerBarView(props: {
           <small>
             {player.podcast()?.title} · {status()}
           </small>
-          <small class="playback-error" role="alert" title={player.error()}>
-            {player.error()}
-          </small>
+          <Feedback error title="Podcasts" message={player.error()} />
         </span>
       </div>
       <PlayerTransport

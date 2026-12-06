@@ -218,7 +218,7 @@ export function SettingsServices() {
       <h3>{t("Enrichir la bibliothèque")}</h3>
       <small>{t("Les options sont enregistrées automatiquement.")}</small>
       <Show when={prefs.error()}>
-        <p role="alert">{prefs.error()}</p>
+        <Feedback error message={prefs.error()} />
       </Show>
       <Show when={library.origins().length > 1}>
         <div class="service-targets" aria-label={t("Bibliothèques à enrichir")}>

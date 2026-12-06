@@ -97,9 +97,7 @@ export function WikipediaPanel(
         <AccountNotice connected={saved.available()} />
       </Show>
       <Show when={state.saved.error()}>
-        <p class="error" role="alert">
-          {state.saved.error()}
-        </p>
+        <Feedback error message={state.saved.error()} />
       </Show>
       <Feedback message={state.error()} error />
       <Feedback message={state.notice()} />

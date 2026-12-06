@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { createComputed, createSignal, createUniqueId, Match, Show, Switch } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { IconButton } from "../../packages/ui";
@@ -86,9 +87,7 @@ export function RelationStart(props: {
               <PageLoader label={t("Chargement des artistes…")} result />
             </Match>
             <Match when={props.error}>
-              <p class="notice" role="status">
-                {props.error}
-              </p>
+              <Feedback error message={props.error ?? ""} />
             </Match>
           </Switch>
         }
@@ -97,9 +96,7 @@ export function RelationStart(props: {
           <ChoiceChips label={t("Résultats de recherche")} links={links.results} />
         </Show>
         <Show when={props.error}>
-          <p class="notice" role="status">
-            {props.error}
-          </p>
+          <Feedback error message={props.error ?? ""} />
         </Show>
         <Show when={!props.loading && !props.error && !props.results.length}>
           <EmptyState icon="search">{t("Aucun résultat.")}</EmptyState>
