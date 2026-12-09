@@ -181,7 +181,7 @@
   margin: 0;
 }
 .notification-copy.phemios-icon-button {
-  border: 1px solid transparent;
+  border: 0;
 }
 .notification-toast > .phemios-icon-button {
   border: 1px solid var(--border);

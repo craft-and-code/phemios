@@ -28,7 +28,9 @@ export function NotificationBell() {
   const focusClose = (owner: object) => {
     queueMicrotask(() => {
       if (owner === center.identity() && open())
-        panel.querySelector<HTMLButtonElement>("[autofocus]")?.focus({ preventScroll: true });
+        panel
+          .querySelector<HTMLButtonElement>(".notification-heading .icon-close")
+          ?.focus({ preventScroll: true });
     });
   };
   function close() {
@@ -87,7 +89,7 @@ export function NotificationBell() {
             setOpen(true);
             center.readAll(openedFor);
             if (typeof panel.showPopover === "function") panel.showPopover();
-            else focusClose(openedFor);
+            trigger.focus({ preventScroll: true });
           }}
         />
         <Show when={center.unread()}>
@@ -115,13 +117,15 @@ export function NotificationBell() {
             <h2 id={`${id}-heading`}>{t("Messages")}</h2>
             <p class="muted">{t("Les 50 derniers messages de ce compte")}</p>
           </div>
-          <IconButton
-            autofocus
-            size="row"
-            label={t("Fermer")}
-            icon={<Icon name="close" />}
+          <button
+            type="button"
+            class="icon-button quiet icon-close"
+            aria-label={t("Fermer")}
+            title={t("Fermer")}
             onClick={close}
-          />
+          >
+            <Icon name="close" />
+          </button>
         </header>
         <Show when={center.storageError()}>
           <p role="alert" class="notification-storage-error">

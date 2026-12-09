@@ -1,8 +1,9 @@
+import notificationStyles from "../../../src/styles/notifications.css?inline";
 import { Icon } from "../../../src/components/Icon";
 import { HomeHeaderAvatarView } from "../../../src/components/HomeHeaderAvatarView";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createSignal, onMount, onCleanup, Show } from "solid-js";
-import { expect, userEvent, within, waitFor } from "storybook/test";
+import { expect, fireEvent, userEvent, within, waitFor } from "storybook/test";
 import {
   NotificationProvider,
   useNotifications,
@@ -115,6 +116,7 @@ function Fixture() {
   return (
     <NotificationProvider owner={owner()} storage={storage}>
       <div class="app sidebar-hidden">
+        <style>{notificationStyles}</style>
         <Controls switchOwner={() => setOwner(owner() === "alice" ? "bob" : "alice")} />
       </div>
     </NotificationProvider>
@@ -226,14 +228,20 @@ export const Appearance: Story = {
     await userEvent.click(bell);
     const panel = canvas.getByRole("dialog", { name: t("Messages") });
     const close = within(panel).getByRole("button", { name: t("Fermer") });
-    close.focus();
-    expect(getComputedStyle(close).outlineStyle).toBe("none");
+    const historyCopy = within(panel).getByRole("button", { name: t("Copier le message") });
+    expect(getComputedStyle(historyCopy).borderTopWidth).toBe("0px");
+    expect(bell).toHaveFocus();
     expect(getComputedStyle(close).borderTopWidth).toBe("0px");
+    expect(getComputedStyle(close).outlineStyle).toBe("none");
+    expect(getComputedStyle(close).boxShadow).toBe("none");
+    expect(close.getBoundingClientRect().width).toBe(28);
+    expect(close.getBoundingClientRect().height).toBe(28);
     const swatch = document.createElement("span");
-    swatch.style.color = "var(--accent)";
+    swatch.style.color = "var(--text)";
     canvasElement.append(swatch);
     expect(getComputedStyle(close).color).toBe(getComputedStyle(swatch).color);
     swatch.remove();
+    canvasElement.dataset.notificationAppearanceChecked = "passed";
   },
 };
 export const TimedError: Story = {
@@ -283,6 +291,7 @@ function CollidingOwners() {
       }}
     >
       <div class="app sidebar-hidden">
+        <style>{notificationStyles}</style>
         <Controls switchOwner={() => setOwner(owner() === "alice" ? "bob" : "alice")} />
       </div>
     </NotificationProvider>
