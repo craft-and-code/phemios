@@ -536,6 +536,10 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
   width: 100%;
   height: clamp(300px, 52vh, 700px);
 }
+/* Browsers can retain a keyboard focus ring when the same canvas is clicked. */
+.audio-scene[data-pointer-focus]:focus {
+  outline: none;
+}
 /* Controls overlay the scene without reducing its height or shifting its centre. */
 .scene-controls {
   position: absolute;

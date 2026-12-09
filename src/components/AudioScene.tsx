@@ -1,6 +1,6 @@
 import { drawFloatingDepth } from "../visualizer/floating-depth";
 import { floatingObjects, animationRuns } from "../visualizer/floating";
-import { createEffect, createMemo, onCleanup, onMount } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { t } from "../i18n";
 import { orbit, orbitDrag, orbitField } from "../visualizer/orbit";
 import { createParticleField, type Scene } from "../visualizer/particles";
@@ -13,6 +13,7 @@ export function AudioScene(props: {
   orientation?: readonly [number, number] | undefined;
   onOrientation?: ((value: readonly [number, number]) => void) | undefined;
 }) {
+  const [pointerFocus, setPointerFocus] = createSignal(false);
   const playing = createMemo(() => props.playing),
     scene = createMemo(() => props.scene),
     orientation = createMemo(() => props.orientation);
@@ -202,10 +203,11 @@ export function AudioScene(props: {
         canvas = element;
       }}
       tabindex="0"
+      data-pointer-focus={pointerFocus() || undefined}
+      onBlur={() => setPointerFocus(false)}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
-        event.preventDefault();
-        event.currentTarget.focus();
+        setPointerFocus(true);
         drag = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw, pitch };
         event.currentTarget.setPointerCapture(event.pointerId);
       }}
@@ -221,6 +223,7 @@ export function AudioScene(props: {
         drag = undefined;
       }}
       onKeyDown={(event) => {
+        setPointerFocus(false);
         if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home"].includes(event.key))
           return;
         event.preventDefault();

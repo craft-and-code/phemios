@@ -32,6 +32,8 @@ Relationship discovery uses the existing graph: performers, collaborators, credi
 
 Use banners at the top of the artist page and a legible, subdued background only when already fetched. Portraits, logos, album covers, booklets and cdART retain their identity and attribution. No automatic external enrichment. Cache artwork on disk per server/account/version, with a bounded decoded-memory working set, pinned visible images and directional prefetch. Never persist account secrets in browser preferences.
 
+Pointer interaction with the Playback scene does not draw a focus outline, including after opening Messages, returning to the view or using the keyboard first. Native pointer focus and orbit capture stay active; a keyboard action restores the visible focus cue.
+
 Lyrics follow consumed playback time; simulations and physical-output evidence stay distinct. Moving visualizations observe the consumed signal, respect reduced motion and do not block audio or catalog rendering. Native strict bit-perfect is route-specific; processed remote PCM is not proof of original output. Volume/output controls reflect the capabilities of the selected route.
 
 ## External players and export

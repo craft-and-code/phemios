@@ -1,4 +1,5 @@
 import notificationStyles from "../../../src/styles/notifications.css?inline";
+import { AudioScene } from "../../../src/components/AudioScene";
 import { Icon } from "../../../src/components/Icon";
 import { HomeHeaderAvatarView } from "../../../src/components/HomeHeaderAvatarView";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -445,5 +446,64 @@ export const FocusedOverflow: Story = {
     expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement?.isConnected).toBe(true);
     canvasElement.dataset.notificationOverflowChecked = "passed";
+  },
+};
+
+/** The native popover and the real interactive Playback canvas share one focus host. */
+export const PlaybackFocus: Story = {
+  render: () => {
+    const [orientation, setOrientation] = createSignal<readonly [number, number]>([0, 0]);
+    return (
+      <NotificationProvider
+        owner="playback-fixture"
+        storage={{ getItem: () => null, setItem: () => {} }}
+      >
+        <div class="app sidebar-hidden" data-playback-yaw={orientation()[0]}>
+          <style>{notificationStyles}</style>
+          <header class="topbar">
+            <span>Lecture</span>
+            <NotificationBell />
+          </header>
+          <main>
+            <div class="playback-page">
+              <div class="playback-visuals">
+                <AudioScene
+                  scene="floating"
+                  playing={false}
+                  levels={[0.3, 0.7, 0.2, 0.6]}
+                  orientation={orientation()}
+                  onOrientation={setOrientation}
+                />
+              </div>
+            </div>
+          </main>
+          <footer class="player-bar">Lecture</footer>
+        </div>
+      </NotificationProvider>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const bell = canvas.getByRole("button", { name: t("Messages") });
+    const scene = canvasElement.querySelector("canvas")!;
+    await userEvent.click(bell);
+    const panel = canvas.getByRole("dialog", { name: t("Messages") });
+    await userEvent.click(within(panel).getByRole("button", { name: t("Fermer") }));
+    expect(bell).toHaveFocus();
+    // Pointer focus belongs to the browser's native mousedown, rather than a cancelled pointerdown.
+    expect(await fireEvent.pointerDown(scene, { button: 0, pointerId: 1 })).toBe(true);
+    await fireEvent.pointerUp(scene, { pointerId: 1 });
+    await userEvent.click(scene);
+    expect(scene).toHaveFocus();
+    expect(getComputedStyle(scene).outlineStyle).toBe("none");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(getComputedStyle(scene).outlineStyle).toBe("solid");
+    const host = canvasElement.querySelector<HTMLElement>("[data-playback-yaw]")!;
+    expect(Number(host.dataset.playbackYaw)).toBeGreaterThan(0);
+    await userEvent.keyboard("{Home}");
+    expect(host.dataset.playbackYaw).toBe("0");
+    await userEvent.click(scene);
+    expect(getComputedStyle(scene).outlineStyle).toBe("none");
+    canvasElement.dataset.playbackMessageFocusChecked = "passed";
   },
 };
