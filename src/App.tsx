@@ -368,7 +368,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
   const selectPresentation = (next: CatalogPresentation) => {
     if (presentation.value() !== next) changeCatalogueLayout(() => presentation.select(next), next);
   };
-  createEffect(() => notifications?.setTitle(menuLabel(navigation.section(), menu.value())));
+  createEffect(() => notifications?.setTitle(navigation.label()));
   const current = navigation.route,
     section = navigation.section;
   const [homeReady, setHomeReady] = createSignal(false);

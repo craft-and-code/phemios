@@ -359,6 +359,8 @@ export function createNavigation(
   }
   return {
     route,
+    /** Resolve the current page with the same live labels used for navigation origins. */
+    label: () => labelFor(hash()),
     section: activeSection,
     collectionMenu,
     backLink,
