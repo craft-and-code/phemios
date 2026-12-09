@@ -1,4 +1,4 @@
-import { batch, createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { ejectCd, isNative, scanCd, openCdImage, identifyCd } from "../platform/desktop";
@@ -19,11 +19,13 @@ export function CdPage() {
   const [selected, setSelected] = createSignal("");
   const [opening, setOpening] = createSignal(false);
   const [ejecting, setEjecting] = createSignal(false),
+    [refreshing, setRefreshing] = createSignal(false),
     [failure, setFailure] = createSignal("");
+  let maintenance = 0;
   const nativeScope = { native: true };
   const read = createDiagnosticRead(
-    () => (isNative() && !dvdMode() && !dvd.selection() ? nativeScope : false),
-    async () => parseCd(await scanCd(selected() || undefined)),
+    () => (isNative() && !dvd.selection() ? nativeScope : false),
+    async () => parseCd(await scanCd(!dvdMode() ? selected() || undefined : undefined)),
     { retainOnError: true },
   );
   const identification = createCdIdentification(() => read.current() ?? [], identifyCd);
@@ -31,10 +33,25 @@ export function CdPage() {
   const active = createMemo(
     () => drives().find((d) => d.id === selected()) ?? drives().find((d) => d.disc) ?? drives()[0],
   );
+  const dvdSource = () => dvd.sources().find((source) => source.id === dvd.sourceId());
+  const physical = () =>
+    drives().find((drive) => drive.id === dvdSource()?.drive && !drive.image) ??
+    (active()?.image ? drives().find((drive) => !drive.image) : active());
+  createEffect(() => {
+    library.session();
+    library.source();
+    if (dvdMode() && isNative() && library.session()) void untrack(dvd.refreshSources);
+  });
+  const target = () => (dvdMode() ? physical() : active());
+  const cdReading = () =>
+    player.isCd() && ["playing", "paused", "connecting"].includes(player.state().status);
+  const maintenanceBusy = () =>
+    opening() || ejecting() || refreshing() || read.pending() || dvd.busy() || player.busy();
   let alive = true;
-  createEffect(() => player.setDiscTarget(active()?.disc ?? undefined));
+  createEffect(() => player.setDiscTarget(dvdMode() ? undefined : (active()?.disc ?? undefined)));
   onCleanup(() => {
     alive = false;
+    maintenance++;
     player.setDiscTarget(undefined);
   });
   // Also notice insertion without a manual Refresh or remount.
@@ -46,16 +63,43 @@ export function CdPage() {
       !read.pending() &&
       !opening() &&
       !ejecting() &&
-      !active()?.disc &&
+      !refreshing() &&
+      !dvd.busy() &&
+      !target()?.disc &&
       !dvd.selection() &&
-      !dvdMode() &&
-      !(player.isCd() && ["playing", "paused", "connecting"].includes(player.state().status))
+      !cdReading()
     )
-      read.refetch();
+      void Promise.resolve(read.refetch()).then(() => {
+        if (alive && dvdMode() && library.session() && !dvd.busy() && !dvd.reading())
+          void dvd.refreshSources();
+      });
   }, 5000);
   onCleanup(() => clearInterval(discovery));
   const discPlaying = () =>
-    cdPlaying(active()?.disc?.token, player.state().reference, player.state().status);
+    cdPlaying(target()?.disc?.token, player.state().reference, player.state().status);
+  async function refresh() {
+    if (!isNative() || maintenanceBusy() || cdReading() || dvd.reading()) return;
+    const request = ++maintenance,
+      mode = dvdMode();
+    setRefreshing(true);
+    setFailure("");
+    try {
+      await read.refetch();
+      if (alive && request === maintenance && mode && dvdMode()) {
+        await dvd.refresh();
+        if (alive && request === maintenance && dvdMode()) await dvd.refreshSources();
+      }
+    } finally {
+      if (alive && request === maintenance) setRefreshing(false);
+    }
+  }
+  function cancelRefresh() {
+    maintenance++;
+    setRefreshing(false);
+    read.cancel();
+    identification.cancel();
+    dvd.cancelRefresh();
+  }
   async function openImage() {
     if (!isNative() || opening() || read.pending()) return;
     setOpening(true);
@@ -76,9 +120,17 @@ export function CdPage() {
     }
   }
   async function eject() {
-    const drive = active();
-    if (!drive || opening() || ejecting() || read.pending() || discPlaying() || player.busy())
+    if (
+      !isNative() ||
+      maintenanceBusy() ||
+      discPlaying() ||
+      dvd.playing() ||
+      dvd.selection()?.media.status === "connecting"
+    )
       return;
+    if (dvdMode() && (dvd.selection() || dvdSource()?.ready)) return dvd.closeSource();
+    const drive = target();
+    if (!drive) return;
     setEjecting(true);
     setFailure("");
     try {
@@ -114,20 +166,15 @@ export function CdPage() {
               native={isNative()}
               opening={opening()}
               ejecting={ejecting()}
-              pending={read.pending()}
-              loading={read.loading()}
-              reading={
-                player.isCd() && ["playing", "paused", "connecting"].includes(player.state().status)
-              }
+              pending={read.pending() || refreshing()}
+              loading={read.loading() || refreshing()}
+              reading={cdReading() || dvd.reading()}
               discPlaying={discPlaying()}
-              transportBusy={player.busy()}
+              transportBusy={player.busy() || dvd.busy()}
               onOpen={() => void openImage()}
               onEject={() => void eject()}
-              onRefresh={read.refetch}
-              onCancel={() => {
-                read.cancel();
-                identification.cancel();
-              }}
+              onRefresh={refresh}
+              onCancel={cancelRefresh}
             />
             <CdContent
               drives={drives()}
@@ -152,23 +199,30 @@ export function CdPage() {
       >
         <DvdHeader
           native={isNative()}
-          busy={dvd.busy()}
+          busy={maintenanceBusy()}
           opening={dvd.opening()}
-          selected={!!dvd.selection()}
-          reading={dvd.reading()}
-          playing={dvd.playing() || dvd.selection()?.media.status === "connecting"}
-          ejecting={dvd.ejecting()}
-          refreshing={dvd.refreshing()}
-          onEject={dvd.eject}
-          onRefresh={dvd.refresh}
-          onCancelRefresh={dvd.cancelRefresh}
-          onOpen={dvd.open}
+          drive={physical()}
+          discAvailable={dvdSource()?.ready}
+          image={!!dvdSource() && dvdSource()!.kind !== "disc"}
+          selected={!!dvd.selection() || !!dvdSource()?.ready}
+          reading={cdReading() || dvd.reading()}
+          playing={discPlaying() || dvd.playing() || dvd.selection()?.media.status === "connecting"}
+          ejecting={ejecting() || dvd.ejecting()}
+          refreshing={refreshing() || dvd.refreshing() || read.loading()}
+          onEject={eject}
+          onRefresh={refresh}
+          onCancelRefresh={cancelRefresh}
+          onOpen={(kind) => (kind === "disc" && !!dvdSource() ? dvd.playSource() : dvd.open(kind))}
           onCd={() => dvd.stop().then(() => setDvdMode(false))}
         />
         <DvdContent
+          sources={dvd.sources()}
+          selected={dvd.sourceId()}
+          onSelect={dvd.choose}
+          onPlay={dvd.playSource}
           media={dvd.selection()?.media}
           busy={dvd.busy()}
-          error={dvd.error()}
+          error={failure() || read.error() || dvd.error()}
           onCommand={dvd.control}
         />
       </Show>

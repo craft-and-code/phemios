@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { createSignal, Show, type ComponentProps } from "solid-js";
 import { createCdIdentification } from "../../../src/cd/identification";
+import { OpticalMaintenance } from "../../../src/components/OpticalMaintenance";
 import { CdHeader } from "../../../src/components/CdHeader";
 import { DvdHeader } from "../../../src/components/DvdHeader";
 import { DvdContent } from "../../../src/components/DvdContent";
@@ -390,4 +391,50 @@ export const OpticalModesNarrow: Story = {
       </div>
     ),
   ],
+};
+
+export const MaintenanceAppearance: Story = {
+  render: () => {
+    const [image, setImage] = createSignal(false);
+    return (
+      <>
+        <button onClick={() => setImage(!image())}>Image</button>
+        <OpticalMaintenance
+          native
+          available
+          busy={false}
+          reading={false}
+          playing={false}
+          ejecting={false}
+          refreshing={false}
+          image={image()}
+          ejectLabel={image() ? t("Fermer l’image CD") : t("Éjecter le CD")}
+          onEject={() => {}}
+          onRefresh={() => {}}
+          onCancel={() => {}}
+        />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const check = () => {
+      const eject = canvasElement.querySelector<HTMLElement>(".cd-header-maintenance button")!;
+      const refresh = canvas.getByRole("button", { name: t("Actualiser") });
+      const a = getComputedStyle(eject),
+        b = getComputedStyle(refresh);
+      expect(a.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+      expect(b.backgroundColor).toBe(a.backgroundColor);
+      // A real pointer can remain over either action across hot reloads.
+      // Compare resting borders only when both controls are actually at rest.
+      if (!eject.matches(":hover, :focus-visible") && !refresh.matches(":hover, :focus-visible"))
+        expect(a.borderColor).toBe(b.borderColor);
+      expect(eject.getBoundingClientRect().height).toBe(refresh.getBoundingClientRect().height);
+    };
+    check();
+    await userEvent.click(canvas.getByRole("button", { name: /^Image$/ }));
+    expect(canvas.getByRole("button", { name: t("Fermer l’image CD") })).toBeEnabled();
+    check();
+    canvasElement.dataset.maintenanceAppearanceChecked = "passed";
+  },
 };

@@ -579,3 +579,78 @@ it("a late protective DVD pause cannot overwrite a later same-disc resume", asyn
     f.dispose();
   }
 });
+
+it("retains an ISO source across mode stops and restores its exact native choice", async () => {
+  const id = "00000000000000000000000000000002";
+  const calls: DvdAction[] = [];
+  const f = fixture(async (action) => {
+    calls.push(action);
+    if (action.kind === "sources")
+      return [{ id, name: "Example.iso", kind: "iso", drive: null, ready: true }];
+    if (action.kind === "select") return { token, name: media.name, sourceId: id };
+    if (action.kind === "activate") return { token, media: { ...media, status: "idle" } };
+    if (action.kind === "start") return { token, media };
+    return null;
+  });
+  try {
+    await f.dvd.open("iso");
+    expect(f.dvd.sourceId()).toBe(id);
+    await f.dvd.stop();
+    expect(f.dvd.selection()).toBeUndefined();
+    expect(f.dvd.sourceId()).toBe(id);
+    await f.dvd.playSource();
+    expect(calls).toContainEqual({ kind: "activate", id });
+    expect(f.dvd.playing()).toBe(true);
+    f.setOwner({ nativeSession: "2", account: { id: "other" } } as AccountSession);
+    expect(f.dvd.sources()).toEqual([]);
+    expect(f.dvd.sourceId()).toBe("");
+  } finally {
+    f.dispose();
+  }
+});
+it("an empty DVD reader can be selected without opening or starting a decoder", async () => {
+  const id = "00000000000000000000000000000002",
+    call = vi.fn(async (action: DvdAction) =>
+      action.kind === "sources"
+        ? [{ id, name: "Reader 2", kind: "disc", drive: "0000000000000003", ready: false }]
+        : null,
+    ),
+    f = fixture(call);
+  try {
+    await f.dvd.refreshSources();
+    await f.dvd.choose(id);
+    expect(f.dvd.sourceId()).toBe(id);
+    expect(f.dvd.selection()).toBeUndefined();
+    expect(call.mock.calls.map(([action]) => action.kind)).toEqual(["sources"]);
+    expect(f.prepare).not.toHaveBeenCalled();
+  } finally {
+    f.dispose();
+  }
+});
+it("a late source list cannot enter the successor account", async () => {
+  let finish!: (value: unknown) => void;
+  const f = fixture(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  try {
+    const listing = f.dvd.refreshSources();
+    f.setOwner({ nativeSession: "2", account: { id: "other" } } as AccountSession);
+    finish([
+      {
+        id: "00000000000000000000000000000002",
+        name: "Old private ISO",
+        kind: "iso",
+        drive: null,
+        ready: true,
+      },
+    ]);
+    await listing;
+    expect(f.dvd.sources()).toEqual([]);
+    expect(f.dvd.sourceId()).toBe("");
+  } finally {
+    f.dispose();
+  }
+});

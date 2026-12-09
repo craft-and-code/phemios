@@ -2,7 +2,13 @@ import { createEffect, createMemo, createSignal, onCleanup, untrack } from "soli
 import { dvdRequest, isNative } from "../platform/desktop";
 import type { AccountSession } from "../library/server";
 import type { SourceId } from "../library/sources";
-import { dvdSelection, type DvdCommand, type DvdSelection } from "./model";
+import {
+  dvdSources,
+  type DvdSource,
+  dvdSelection,
+  type DvdCommand,
+  type DvdSelection,
+} from "./model";
 /** One account-owned DVD transport, retained across ordinary view navigation. */
 export function createDvdPlayback(options: {
   owner: () => AccountSession | undefined;
@@ -25,6 +31,23 @@ export function createDvdPlayback(options: {
     [error, setError] = createSignal("");
   const [foreground, setForeground] = createSignal(false);
   const [opening, setOpening] = createSignal<"disc" | "iso" | "folder">();
+  const [sources, setSources] = createSignal<DvdSource[]>([]),
+    [sourceId, setSourceId] = createSignal("");
+  let listing = 0;
+  async function refreshSources() {
+    const request = ++listing;
+    try {
+      const ticket = capture();
+      const raw = await call(ticket.source, ticket.owner, { kind: "sources" });
+      if (!ticket.current() || request !== listing) return;
+      const rows = dvdSources(raw);
+      setSources(rows);
+      if (sourceId() && !rows.some((row) => row.id === sourceId())) setSourceId("");
+      if (!sourceId() && rows.length) setSourceId((rows.find((row) => row.ready) ?? rows[0])!.id);
+    } catch (e) {
+      if (!disposed && request === listing && options.allowed()) setError(message(e));
+    }
+  }
   let openingTicket = 0,
     starts = 0;
   let epoch = 0,
@@ -155,10 +178,41 @@ export function createDvdPlayback(options: {
         await retire(raw.token, ticket);
         return;
       }
+      const source = raw as { sourceId?: unknown };
+      if (typeof source.sourceId === "string" && /^[a-f0-9]{32}$/.test(source.sourceId))
+        setSourceId(source.sourceId);
       await resumeSelected(raw.token, ticket, attempt);
+      if (ticket.current() && typeof source.sourceId === "string") void refreshSources();
     }).finally(() => {
       if (openingTicket === request) setOpening(undefined);
     });
+  };
+  const choose = (id: string) =>
+    run(async () => {
+      const row = sources().find((row) => row.id === id);
+      if (!row) throw Error("La sélection DVD a changé.");
+      const ticket = capture(),
+        attempt = ++starts;
+      const previous = selection();
+      if (previous && held) await retire(previous.token, held);
+      if (!ticket.current() || starts !== attempt) return;
+      setSelection(undefined);
+      held = undefined;
+      setForeground(false);
+      setSourceId(id);
+      if (!row.ready) return;
+      const next = dvdSelection(await call(ticket.source, ticket.owner, { kind: "activate", id }));
+      if (!ticket.current() || starts !== attempt) {
+        if (next) await retire(next.token, ticket);
+        return;
+      }
+      held = ticket;
+      setSelection(next);
+    });
+  const playSource = async () => {
+    if (busy()) return;
+    if (!selection() && sourceId()) await choose(sourceId());
+    if (selection()) await run(() => resumeSelected(selection()!.token, capture(), ++starts));
   };
   const reading = () =>
     ["playing", "paused", "connecting"].includes(selection()?.media.status ?? "");
@@ -199,6 +253,10 @@ export function createDvdPlayback(options: {
         }
         held = ticket;
         setSelection(kind === "refresh" ? dvdSelection(raw) : undefined);
+        if (kind === "eject") {
+          setSourceId("");
+          await refreshSources();
+        }
         setForeground(false);
       });
     } finally {
@@ -260,15 +318,22 @@ export function createDvdPlayback(options: {
   }, 250);
   createEffect(() => {
     options.identity();
+    listing++;
+    setSources([]);
+    setSourceId("");
     void untrack(stop).catch((e) => {
       if (!disposed) setError(message(e));
     });
   });
   createEffect(() => {
-    if (!options.allowed())
+    if (!options.allowed()) {
+      listing++;
+      setSources([]);
+      setSourceId("");
       void untrack(stop).catch((e) => {
         if (!disposed) setError(message(e));
       });
+    }
   });
   let updating = 0;
   const configuring = createMemo(() => selection()?.token + ":" + selection()?.media.status);
@@ -334,6 +399,17 @@ export function createDvdPlayback(options: {
     }
   }
   return {
+    sources,
+    sourceId,
+    refreshSources,
+    choose,
+    playSource,
+    closeSource: async () => {
+      if (busy()) return;
+      if (!selection() && sources().find((row) => row.id === sourceId())?.ready)
+        await choose(sourceId());
+      if (selection()) await maintain("eject");
+    },
     selection,
     opening,
     reading,

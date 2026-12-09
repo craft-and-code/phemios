@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { createSignal } from "solid-js";
 import { expect, fn, userEvent, within } from "storybook/test";
+import { t } from "../../../src/i18n";
 import { DvdHeader } from "../../../src/components/DvdHeader";
 import { DvdContent } from "../../../src/components/DvdContent";
 const meta = {
@@ -124,5 +126,102 @@ export const LabeledControls: Story = {
     expect(args.onCommand).toHaveBeenCalledWith({ kind: "subtitle", id: 1 });
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
     canvasElement.dataset.dvdLabelsChecked = "passed";
+  },
+};
+
+/** A connected optical drive is ejectable even without a selected DVD or readable disc. */
+export const EmptyDrive: Story = {
+  args: { media: undefined },
+  render: (args) => {
+    const [ejections, setEjections] = createSignal(0);
+    const [refreshes, setRefreshes] = createSignal(0);
+    return (
+      <section class="page result-page cd-page" style={{ "min-height": "640px" }}>
+        <DvdHeader
+          native
+          busy={false}
+          drive={{ id: "0000000000000003", name: "Optical drive", error: null, disc: null }}
+          selected={false}
+          onEject={() => setEjections((value) => value + 1)}
+          onRefresh={() => setRefreshes((value) => value + 1)}
+          onCancelRefresh={() => {}}
+          onOpen={() => {}}
+          onCd={() => {}}
+        />
+        <DvdContent {...args} />
+        <output data-testid="maintenance-counts">
+          {ejections()} / {refreshes()}
+        </output>
+      </section>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const eject = c.getByRole("button", { name: "Éjecter le DVD" });
+    const refresh = c.getByRole("button", { name: "Actualiser" });
+    expect(eject).toBeEnabled();
+    expect(refresh).toBeEnabled();
+    expect(eject.getBoundingClientRect().right).toBeLessThan(refresh.getBoundingClientRect().left);
+    await userEvent.click(eject);
+    await userEvent.click(refresh);
+    expect(c.getByTestId("maintenance-counts")).toHaveTextContent("1 / 1");
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    canvasElement.dataset.emptyOpticalDriveChecked = "passed";
+  },
+};
+
+export const IndependentSources: Story = {
+  render: () => {
+    const sources = [
+      {
+        id: "00000000000000000000000000000001",
+        name: "Lecteur 1 — CD audio",
+        kind: "disc" as const,
+        drive: "0000000000000001",
+        ready: false,
+      },
+      {
+        id: "00000000000000000000000000000002",
+        name: "Lecteur 2 — Concert",
+        kind: "disc" as const,
+        drive: "0000000000000002",
+        ready: true,
+      },
+      {
+        id: "00000000000000000000000000000003",
+        name: "Concert.iso",
+        kind: "iso" as const,
+        drive: null,
+        ready: true,
+      },
+    ];
+    const [selected, setSelected] = createSignal(sources[1]!.id);
+    return (
+      <section class="page result-page cd-page">
+        <DvdContent
+          media={undefined}
+          busy={false}
+          error=""
+          sources={sources}
+          selected={selected()}
+          onSelect={setSelected}
+          onCommand={() => {}}
+          onPlay={() => {}}
+        />
+      </section>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getByText(t("SOURCE MUSICALE"))).toBeVisible();
+    expect(canvas.getByRole("combobox", { name: t("Source DVD") })).toBeVisible();
+    expect(canvasElement.querySelector(".dvd-disc-art b")).toHaveTextContent("DVD");
+    const select = canvas.getByRole("combobox", { name: t("Source DVD") });
+    await userEvent.click(select);
+    await userEvent.click(within(document.body).getByRole("option", { name: "Concert.iso" }));
+    expect(canvas.getByRole("heading", { name: t("Image ISO") })).toBeVisible();
+    expect(canvas.getByRole("button", { name: /^Lecture$/ })).toBeEnabled();
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    canvasElement.dataset.dvdSourcesChecked = "passed";
   },
 };

@@ -141,3 +141,19 @@
   gap: var(--control-gap);
   flex-shrink: 0;
 }
+
+/* Keep both optical maintenance actions transparent, including the image-close variant. */
+.cd-header-maintenance .phemios-icon-button {
+  background: transparent;
+}
+
+.dvd-disc-art {
+  background: conic-gradient(from 30deg, #646370, #f3ead4, #736375, #d9c1b6, #f3ead4, #646370);
+}
+.dvd-disc-art > b {
+  position: absolute;
+  inset-block-end: 20%;
+  color: #242126;
+  letter-spacing: 0.16em;
+  font-size: 1.2rem;
+}

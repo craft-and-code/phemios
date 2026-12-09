@@ -15,7 +15,7 @@ mod macos;
 #[path = "volumes_plist.rs"]
 mod plist;
 /// An OS mount candidate, not a certified music-player model or conversion profile.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Volume {
     /// Display name derived from the mount path.
     pub name: String,
@@ -33,10 +33,14 @@ pub struct Volume {
     pub ipod_supported: Option<bool>,
     /// The native OS can safely eject this mounted device.
     pub ejectable: bool,
-    #[cfg(target_os = "macos")]
     device: Option<String>,
 }
 impl Volume {
+    /// Native device association only; this identity is never projected by `json`.
+    pub fn device_identity(&self) -> Option<&str> {
+        self.device.as_deref()
+    }
+
     /// Only public destination facts cross IPC.
     pub fn json(&self) -> Value {
         json!({"name":self.name,"path":self.path,"format":self.format,"kind":self.kind,"model":self.model,"icon":self.icon,"ipodSupported":self.ipod_supported,"ejectable":self.ejectable})
@@ -69,7 +73,6 @@ fn volume(path: &str, format: &str, kind: &str) -> Volume {
         icon: "drive",
         ipod_supported: None,
         ejectable: false,
-        #[cfg(target_os = "macos")]
         device: None,
     }
 }
@@ -121,11 +124,15 @@ fn parse_mounts(text: &str, mac: bool) -> Vec<Volume> {
             && (media || network)
             && !rows.iter().any(|row: &Volume| row.path == path)
         {
-            rows.push(volume(
-                &path,
-                format,
-                if network { "network" } else { "volume" },
-            ));
+            let mut row = volume(&path, format, if network { "network" } else { "volume" });
+            row.device = if mac {
+                line.split_once(" on ").map(|(device, _)| unescape(device))
+            } else {
+                line.split_once(" - ")
+                    .and_then(|(_, tail)| tail.split_whitespace().nth(1))
+                    .map(unescape)
+            };
+            rows.push(row);
         }
     }
     rows
@@ -146,7 +153,9 @@ fn parse_windows(bytes: &[u8]) -> Result<Vec<Volume>, String> {
             {
                 return Err("Lecteur invalide.".into());
             }
-            Ok(volume(path, format, kind))
+            let mut row = volume(path, format, kind);
+            row.device = Some(path[..2].to_owned());
+            Ok(row)
         })
         .collect()
 }
@@ -189,6 +198,35 @@ fn output(program: &str, args: &[&str], timeout: Duration) -> Result<Vec<u8>, St
         return Err("Détection des lecteurs illisible.".into());
     }
     Ok(bytes)
+}
+/// Discover mounted optical media without offering read-only discs as copy destinations.
+pub fn optical() -> Result<Vec<Volume>, String> {
+    #[cfg(windows)]
+    let rows = {
+        let bytes = output(
+            "powershell.exe",
+            &[
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "ConvertTo-Json -Compress -InputObject @(Get-CimInstance Win32_LogicalDisk | Where-Object { $_.DriveType -eq 5 } | ForEach-Object { @{ path=($_.DeviceID+'\\'); kind='volume'; format=[string]$_.FileSystem } })",
+            ],
+            Duration::from_secs(3),
+        )?;
+        parse_windows(&bytes)?
+    };
+    #[cfg(not(windows))]
+    let rows = discover()?;
+    Ok(rows
+        .into_iter()
+        .filter(|row| {
+            row.kind != "network"
+                && matches!(
+                    row.format.to_ascii_lowercase().as_str(),
+                    "udf" | "cd9660" | "iso9660"
+                )
+        })
+        .collect())
 }
 /// Discover current mounted candidates through fixed OS commands, with no client-supplied paths or arguments.
 pub fn discover() -> Result<Vec<Volume>, String> {

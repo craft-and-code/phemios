@@ -26,7 +26,37 @@ export type DvdCommand =
   | { kind: "title" | "chapter"; index: number }
   | { kind: "audio" | "subtitle"; id: number }
   | { kind: "seek"; position_ms: number };
+/** Native-offered source choices; names contain no filesystem authority. */
+export interface DvdSource {
+  id: string;
+  name: string;
+  kind: "disc" | "iso" | "folder";
+  drive: string | null;
+  ready: boolean;
+}
+export function dvdSources(raw: unknown): DvdSource[] {
+  if (
+    !Array.isArray(raw) ||
+    raw.length > 33 ||
+    raw.some(
+      (row) =>
+        !row ||
+        !/^[a-f0-9]{32}$/.test(row.id) ||
+        typeof row.name !== "string" ||
+        row.name.length > 512 ||
+        !["disc", "iso", "folder"].includes(row.kind) ||
+        typeof row.ready !== "boolean" ||
+        (row.drive !== null &&
+          (typeof row.drive !== "string" || !/^[a-f0-9]{16}$/.test(row.drive))),
+    ) ||
+    new Set(raw.map((row) => row.id)).size !== raw.length
+  )
+    throw Error("Sources DVD invalides.");
+  return raw as DvdSource[];
+}
 export type DvdAction =
+  | { kind: "sources" }
+  | { kind: "activate"; id: string }
   | { kind: "select"; source_kind: "disc" | "iso" | "folder" }
   | {
       kind: "start";

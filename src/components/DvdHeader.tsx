@@ -1,7 +1,5 @@
-import { IconButton } from "../../packages/ui/IconButton";
-import { Show } from "solid-js";
-import { Icon } from "./Icon";
-import { RefreshButton } from "./RefreshButton";
+import { OpticalMaintenance } from "./OpticalMaintenance";
+import type { CdDrive } from "../cd/model";
 import { OpticalHeader } from "./OpticalHeader";
 import { ActionButton } from "./ActionButton";
 import { t } from "../i18n";
@@ -11,6 +9,9 @@ export function DvdHeader(props: {
   native: boolean;
   busy: boolean;
   selected?: boolean;
+  discAvailable?: boolean | undefined;
+  image?: boolean;
+  drive?: CdDrive | undefined;
   reading?: boolean;
   playing?: boolean;
   ejecting?: boolean;
@@ -27,7 +28,7 @@ export function DvdHeader(props: {
       <ActionButton
         icon="disc"
         busy={props.opening === "disc"}
-        disabled={!props.native || props.busy}
+        disabled={!props.native || props.busy || props.discAvailable === false}
         onClick={() => void props.onOpen("disc")}
       >
         {t("Lire un DVD")}
@@ -48,26 +49,20 @@ export function DvdHeader(props: {
       >
         {t("Ouvrir VIDEO_TS")}
       </ActionButton>
-      <div class="cd-header-maintenance">
-        <IconButton
-          class="icon-button"
-          label={t("Éjecter le DVD")}
-          aria-busy={props.ejecting}
-          disabled={!props.native || !props.selected || props.busy || props.playing}
-          onClick={() => void props.onEject()}
-          icon={
-            <Show when={!props.ejecting} fallback={<span class="spinner" />}>
-              <Icon name="eject" />
-            </Show>
-          }
-        />
-        <RefreshButton
-          busy={!!props.refreshing}
-          disabled={!props.native || !!props.reading || (props.busy && !props.refreshing)}
-          onCancel={props.onCancelRefresh}
-          onRefresh={props.onRefresh}
-        />
-      </div>
+      <OpticalMaintenance
+        native={props.native}
+        available={!!props.selected || !!props.drive}
+        busy={props.busy}
+        reading={!!props.reading}
+        playing={!!props.playing}
+        ejecting={!!props.ejecting}
+        refreshing={!!props.refreshing}
+        image={!!props.image}
+        ejectLabel={props.image ? t("Fermer la source DVD") : t("Éjecter le DVD")}
+        onEject={props.onEject}
+        onRefresh={props.onRefresh}
+        onCancel={props.onCancelRefresh}
+      />
     </OpticalHeader>
   );
 }

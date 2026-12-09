@@ -18,6 +18,13 @@ pub struct Drive {
     /// An explicitly selected CUE/BIN image, closed without a physical eject command.
     pub image: bool,
     path: String,
+    media: Option<String>,
+}
+impl Drive {
+    /// OS-provided readable device identity, for native optical-volume association only.
+    pub fn media_device(&self) -> Option<&str> {
+        self.media.as_deref()
+    }
 }
 /// Bounded source registry; optical discovery is confined to the scan operation.
 #[derive(Default)]
@@ -107,6 +114,7 @@ impl Library {
                 disc,
                 error,
                 image: false,
+                media: drive.media,
             });
         }
         next.extend(self.drives.iter().filter(|d| d.image).cloned());
@@ -144,6 +152,7 @@ impl Library {
             disc: Some(disc),
             error: None,
             image: true,
+            media: None,
         };
         self.drives.retain(|d| !d.image);
         self.drives.push(drive);

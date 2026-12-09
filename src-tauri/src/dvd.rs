@@ -3,7 +3,9 @@ use crate::aede::{Aede, blocking, bridge};
 use phemios_core::playback::{MediaFormat, MediaSource, Player};
 use phemios_core::volumes::Volume;
 use phemios_dvd::{Command, Pcm, Session, Snapshot, Source, SourceKind};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+#[path = "dvd_sources.rs"]
+mod sources;
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -15,7 +17,11 @@ use std::{
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 #[derive(Default, Clone)]
-pub(crate) struct Dvd(Arc<Mutex<Library>>, Arc<Mutex<Option<String>>>);
+pub(crate) struct Dvd(
+    Arc<Mutex<Library>>,
+    Arc<Mutex<Option<String>>>,
+    Arc<Mutex<sources::Catalogue>>,
+);
 #[derive(Default)]
 struct Library {
     pending: Option<(String, String, Source, Option<Volume>)>,
@@ -33,6 +39,10 @@ struct Active {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Action {
+    Sources,
+    Activate {
+        id: String,
+    },
     Refresh {
         token: Option<String>,
     },
@@ -69,7 +79,7 @@ pub(crate) enum Action {
         token: String,
     },
 }
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Kind {
     Disc,
@@ -238,7 +248,7 @@ fn selection_token() -> Result<String, String> {
     Ok(random.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 fn mounted_dvds() -> Result<Vec<(Source, Volume)>, String> {
-    Ok(phemios_core::volumes::discover()?
+    Ok(phemios_core::volumes::optical()?
         .into_iter()
         .filter(|volume| {
             volume.kind != "network"
@@ -358,8 +368,10 @@ pub(crate) async fn dvd(
     dvd: State<'_, Dvd>,
     player: State<'_, Arc<Player>>,
     hq: State<'_, crate::hqplayer::HqPlayer>,
+    cd: State<'_, crate::cd::Cd>,
 ) -> Result<Value, String> {
     bridge(version)?;
+    let cd = cd.0.clone();
     let dvd = dvd.inner().clone();
     let player = player.inner().clone();
     // Exact retired tokens can clean up, but cannot control or observe a successor.
@@ -386,6 +398,28 @@ pub(crate) async fn dvd(
         let current = move || { crate::sessions::with_current(&held, &generation, &session, &client, || Ok(()))?; crate::cd_accounts::admit(&stamps, || Ok(())) };
         current()?;
         match action {
+            Action::Sources => {
+                permission()?;
+                let drives = cd.lock().map_err(|_| "Lecteurs CD indisponibles.")?.snapshot().to_vec();
+                let mounted = mounted_dvds()?;
+                current()?;
+                let mut catalogue = dvd.2.lock().map_err(|_| "Sources DVD indisponibles.")?;
+                crate::cd_accounts::admit(&publication, || catalogue.refresh(&owner, &drives, mounted))
+            }
+            Action::Activate { id } => {
+                permission()?;
+                let entry = dvd.2.lock().map_err(|_| "Sources DVD indisponibles.")?.get(&owner, &id)?;
+                let selected = entry.source.ok_or("Aucun DVD vidéo dans ce lecteur.")?;
+                let selected = Source::open(selected.path(), selected.kind())?;
+                if matches!(selected.kind(), SourceKind::Disc) && !mounted_dvds()?.iter().any(|(source, volume)| source.path() == selected.path() && volume.device_identity() == entry.volume.as_ref().and_then(Volume::device_identity)) {
+                    return Err("Le DVD a changé ; actualisez les sources.".into());
+                }
+                current()?;
+                let token = selection_token()?;
+                let result = idle_selection(&token, &selected);
+                publish_selection(&dvd, &publication, token, owner, selected, entry.volume)?;
+                Ok(result)
+            }
             Action::Select { source_kind } => {
                 permission()?; runtime(&app)?; reader(&app)?;
                 let mut mounted = if matches!(source_kind,Kind::Disc) { mounted_dvds()? } else { Vec::new() };
@@ -404,7 +438,11 @@ pub(crate) async fn dvd(
                 let volume = if matches!(source_kind, Kind::Disc) {
                     mounted.iter().position(|(source, _)| source.path() == selected.path()).map(|index| mounted.swap_remove(index).1)
                 } else { None };
-                let result = json!({"token":token,"name":selected.name});
+                let source_id = {
+                    let mut catalogue = dvd.2.lock().map_err(|_| "Sources DVD indisponibles.")?;
+                    crate::cd_accounts::admit(&publication, || catalogue.remember(&owner, selected.clone(), volume.clone()))?
+                };
+                let result = json!({"token":token,"name":selected.name,"sourceId":source_id});
                 publish_selection(&dvd,&publication,token,owner,selected,volume)?;
                 Ok(result)
             }
@@ -416,6 +454,7 @@ pub(crate) async fn dvd(
                 if cd_reading(&state) { return Err("Arrêtez la lecture du disque pour actualiser les lecteurs.".into()); }
                 let mut library = dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
                 if library.pending.as_ref().is_some_and(|(t,o,_,_)| o != &owner || token.as_ref() != Some(t)) { return Err("La sélection DVD a changé.".into()); }
+                let retained = library.pending.as_ref().map(|(_,_,s,v)| (s.clone(),v.clone())).or_else(|| library.active.as_ref().map(|a| (a.source.clone(),a.volume.clone())));
                 if let Some(active) = library.active.as_mut() {
                     if active.owner != owner || token.as_ref() != Some(&active.token) { return Err("La sélection DVD a changé.".into()); }
                     if matches!(active.session.snapshot()?.status.as_str(), "playing" | "paused" | "connecting") { return Err("Arrêtez la lecture du disque pour actualiser les lecteurs.".into()); }
@@ -426,12 +465,15 @@ pub(crate) async fn dvd(
                 }
                 let mut mounted = mounted_dvds()?;
                 current()?;
-                if mounted.len() != 1 { library.pending = None; return Ok(Value::Null); }
-                let (selected, volume) = mounted.remove(0);
+                let choice = retained.and_then(|(source, volume)| {
+                    if !matches!(source.kind(), SourceKind::Disc) { Source::open(source.path(),source.kind()).ok().map(|source| (source,volume)) }
+                    else { mounted.iter().position(|(s,v)| s.path() == source.path() && v.device_identity() == volume.as_ref().and_then(Volume::device_identity)).map(|index| { let (s,v) = mounted.remove(index); (s,Some(v)) }) }
+                }).or_else(|| if token.is_none() && mounted.len() == 1 { let (s,v) = mounted.remove(0); Some((s,Some(v))) } else {None});
+                let Some((selected, volume)) = choice else {library.pending = None; return Ok(Value::Null);};
                 let token = selection_token()?;
                 let result = idle_selection(&token, &selected);
                 crate::cd_accounts::admit(&publication, || {
-                    library.pending = Some((token,owner,selected,Some(volume))); Ok(())
+                    library.pending = Some((token,owner,selected,volume)); Ok(())
                 })?;
                 Ok(result)
             }
@@ -440,10 +482,16 @@ pub(crate) async fn dvd(
                 let _route = routing.lock().map_err(|_| "État audio indisponible.")?;
                 current()?;
                 if cd_reading(&player.snapshot()?) { return Err("Arrêtez la lecture du CD avant d’éjecter le DVD.".into()); }
+                let retired = {
+                    let library = dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
+                    library.pending.as_ref().filter(|(t,o,_,_)| t == &token && o == &owner).map(|(_,_,s,_)| s.path().to_owned())
+                        .or_else(|| library.active.as_ref().filter(|a| a.token == token && a.owner == owner).map(|a| a.source.path().to_owned()))
+                };
                 dvd.eject(&token, &owner, &player, |volume| {
                     current()?;
                     volume.map_or(Ok(()), |volume| volume.eject(&current))
                 })?;
+                if let Some(path) = retired { dvd.2.lock().map_err(|_| "Sources DVD indisponibles.")?.forget(&owner, &path); }
                 Ok(Value::Null)
             }
             Action::Start { token, device, policy, profile, volume } => {

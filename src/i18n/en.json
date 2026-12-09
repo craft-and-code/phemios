@@ -5754,5 +5754,10 @@
   "L’historique des messages est illisible. Il est conservé sur cet appareil.": "Message history is unreadable. It has been preserved on this device.",
   "Détails": "Details",
   "Diffusion TV": "TV sharing",
-  "Sorties réseau": "Network outputs"
+  "Sorties réseau": "Network outputs",
+  "Source DVD": "DVD source",
+  "Fermer la source DVD": "Close DVD source",
+  "Image ISO": "ISO image",
+  "Pause": "Pause",
+  "Sélectionnez Lecture pour ouvrir les menus du DVD.": "Select Play to open the DVD menus."
 }
