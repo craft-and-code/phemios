@@ -133,6 +133,14 @@ impl Disc {
             text: cdtext::Text::default(),
         })
     }
+    fn confirm_toc(self, current: Result<Toc, String>) -> Result<Self, String> {
+        let toc = current
+            .map_err(|error| format!("Le CD a été retiré ou ne peut pas être lu : {error}"))?;
+        if !self.matches(&toc) {
+            return Err("Le CD a changé. Actualisez la liste des lecteurs.".into());
+        }
+        Ok(self)
+    }
     fn matches(&self, toc: &Toc) -> bool {
         self.leadout == toc.leadout_lba
             && self.layout.iter().copied().eq(toc

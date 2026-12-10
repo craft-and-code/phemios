@@ -3,24 +3,20 @@ pub(super) struct Source {
     pub path: String,
     pub name: String,
     pub media: Option<String>,
+    /// CD-command admission from native candidate discovery, not general optical presence.
+    pub cd_candidate: bool,
+}
+impl Source {
+    /// Only native CD candidates admit TOC reads; other optical media retain their eject identity.
+    pub fn cd_media(&self) -> Option<&str> {
+        self.media.as_deref().filter(|_| self.cd_candidate)
+    }
 }
 pub(super) fn sources() -> Result<Vec<Source>, String> {
     let media = cd_da_reader::CdReader::list_drives()
         .map_err(|_| "Détection des lecteurs CD impossible.")?;
     #[cfg(target_os = "macos")]
-    let sources = match super::macos::devices() {
-        Ok(primary) => supplement(
-            primary,
-            super::macos_registry::devices().unwrap_or_default(),
-        ),
-        Err(error) => {
-            let hardware = super::macos_registry::devices().unwrap_or_default();
-            if hardware.is_empty() {
-                return Err(error);
-            }
-            hardware
-        }
-    };
+    let sources = native_inventory(super::macos::devices(), super::macos_registry::devices())?;
     #[cfg(not(target_os = "macos"))]
     let sources: Vec<Source> = Vec::new();
     #[cfg(target_os = "macos")]
@@ -32,12 +28,25 @@ pub(super) fn sources() -> Result<Vec<Source>, String> {
                 path: path.to_owned(),
                 name,
                 media: Some(path.to_owned()),
+                cd_candidate: false,
             })
         })
     };
     #[cfg(not(target_os = "macos"))]
     let resolve = |_: &str| None;
     Ok(merge(sources, media, resolve))
+}
+#[cfg(any(target_os = "macos", test))]
+fn native_inventory(
+    primary: Result<Vec<Source>, String>,
+    hardware: Result<Vec<Source>, String>,
+) -> Result<Vec<Source>, String> {
+    let hardware = hardware?;
+    match primary {
+        Ok(primary) => Ok(supplement(primary, hardware)),
+        Err(error) if hardware.is_empty() => Err(error),
+        Err(_) => Ok(hardware),
+    }
 }
 // Keep hardware-only sources even when no readable media was enumerated.
 #[cfg(any(target_os = "macos", test))]
@@ -62,7 +71,7 @@ fn merge(
     resolve: impl Fn(&str) -> Option<Source>,
 ) -> Vec<Source> {
     // Retain readable non-writer drives that DiscRecording does not enumerate.
-    for drive in media {
+    for drive in &media {
         if !sources
             .iter()
             .any(|s| s.media.as_ref() == Some(&drive.path))
@@ -72,7 +81,8 @@ fn merge(
                 .unwrap_or_else(|| Source {
                     name: format!("Lecteur CD {}", sources.len() + 1),
                     media: Some(drive.path.clone()),
-                    path: drive.path,
+                    path: drive.path.clone(),
+                    cd_candidate: false,
                 });
             // DiscRecording may know the writer before its media status supplies a BSD name.
             if let Some(existing) = sources.iter_mut().find(|row| row.path == source.path) {
@@ -81,6 +91,11 @@ fn merge(
                 sources.push(source);
             }
         }
+    }
+    for source in &mut sources {
+        source.cd_candidate = media
+            .iter()
+            .any(|drive| source.media.as_deref() == Some(drive.path.as_str()));
     }
     sources
 }

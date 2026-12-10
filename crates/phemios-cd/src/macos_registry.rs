@@ -104,6 +104,7 @@ fn source(path: &str, info: Ref, media: Option<String>) -> Option<Source> {
         path: format!("dr:{path}"),
         name: macos::display_name(vendor.as_deref(), product.as_deref()),
         media: media.filter(|path| macos::valid_bsd(path)),
+        cd_candidate: false,
     })
 }
 #[cfg(test)]

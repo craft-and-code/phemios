@@ -66,46 +66,33 @@ impl Library {
                 None => self.token()?,
             };
             let probe = drive
-                .media
-                .as_deref()
+                .cd_media()
                 .ok_or_else(|| "Insérez un CD audio dans le lecteur.".to_string())
                 .and_then(|path| CdReader::open_path(path).map_err(|e| e.to_string()))
                 .and_then(|r| r.read_toc().map(|toc| (r, toc)).map_err(|e| e.to_string()));
-            let mut error = None;
-            let disc = match probe {
-                Ok((reader, toc)) => match Disc::inspect(
+            let probe = probe.and_then(|(reader, toc)| {
+                let disc = Disc::inspect(
                     &reader,
                     &toc,
                     drive.media.clone().ok_or("CD absent ou inaccessible.")?,
                     self.token()?,
                     gate.clone(),
-                ) {
-                    Ok(mut disc) => {
-                        let text = super::cdtext::Text::read(&disc.path, &disc.tracks);
-                        if reader
-                            .read_toc()
-                            .is_ok_and(|current| disc.matches(&current))
-                        {
-                            disc.text = text;
-                        }
-                        // Reading optional names again must not invalidate queued references for an unchanged TOC.
-                        if let Some(old) = old
-                            .and_then(|d| d.disc.as_ref())
-                            .filter(|d| d.matches(&toc))
-                        {
-                            disc.token = old.token.clone();
-                        }
-                        Some(disc)
-                    }
-                    Err(reason) => {
-                        error = Some(reason);
-                        None
-                    }
-                },
-                Err(reason) => {
-                    error = Some(format!("CD absent ou inaccessible : {reason}"));
-                    None
+                )?;
+                let text = super::cdtext::Text::read(&disc.path, &disc.tracks);
+                let mut disc = disc.confirm_toc(reader.read_toc().map_err(|e| e.to_string()))?;
+                disc.text = text;
+                // Optional names never invalidate queued references for an unchanged TOC.
+                if let Some(old) = old
+                    .and_then(|d| d.disc.as_ref())
+                    .filter(|d| d.matches(&toc))
+                {
+                    disc.token = old.token.clone();
                 }
+                Ok(disc)
+            });
+            let (disc, error) = match probe {
+                Ok(disc) => (Some(disc), None),
+                Err(reason) => (None, Some(format!("CD absent ou inaccessible : {reason}"))),
             };
             next.push(Drive {
                 id,

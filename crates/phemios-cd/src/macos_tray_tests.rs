@@ -15,6 +15,7 @@ fn hardware(registry: &str, vendor: &str, product: &str) -> Hardware {
             path: format!("dr:{registry}"),
             name: format!("{vendor} {product}"),
             media: None,
+            cd_candidate: false,
         },
         vendor: Some(vendor.into()),
         product: Some(product.into()),

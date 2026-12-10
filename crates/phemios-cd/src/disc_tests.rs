@@ -152,3 +152,19 @@ fn identification_toc_uses_audio_leadout_with_msf_offset_and_rejects_unusual_num
         Some(vec![1, 1, 750, 150])
     );
 }
+
+#[test]
+fn a_cd_removed_or_replaced_during_metadata_lookup_cannot_be_published() {
+    let mut changed = toc();
+    changed.leadout_lba += 150;
+    assert!(inspect(&toc()).unwrap().confirm_toc(Ok(changed)).is_err());
+    assert!(
+        inspect(&toc())
+            .unwrap()
+            .confirm_toc(Err("drive removed".into()))
+            .is_err()
+    );
+    let disc = inspect(&toc()).unwrap().confirm_toc(Ok(toc())).unwrap();
+    assert_eq!(disc.token, "0000000000000001");
+    assert!(disc.matches(&toc()));
+}

@@ -210,3 +210,22 @@ fn dvd_output_projection_retains_source_channels_and_exposes_only_its_opened_epo
     stale.source_epoch = 8;
     assert!(observed_media(snapshot(), Some(stale)).unwrap()["audioOutput"].is_null());
 }
+
+#[test]
+fn failed_dvd_retirement_releases_only_its_marker_and_keeps_the_error() {
+    let dvd = Dvd::default();
+    *dvd.1.lock().unwrap() = Some("one".into());
+    assert_eq!(
+        finish_close(&dvd, "one", Err("audio retirement failed".into())),
+        Err("audio retirement failed".into())
+    );
+    assert!(
+        !dvd.reading(),
+        "a completed failed close must not trap the main-window close loop"
+    );
+    *dvd.1.lock().unwrap() = Some("two".into());
+    assert!(finish_close(&dvd, "one", Err("old close failed".into())).is_err());
+    assert_eq!(dvd.token().as_deref(), Some("two"));
+    finish_close(&dvd, "two", Ok(())).unwrap();
+    assert!(!dvd.reading());
+}

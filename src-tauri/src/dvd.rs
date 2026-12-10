@@ -224,6 +224,11 @@ fn clear_token(dvd: &Dvd, token: &str) -> Result<(), String> {
     }
     Ok(())
 }
+fn finish_close(dvd: &Dvd, token: &str, retired: Result<(), String>) -> Result<(), String> {
+    // The decoder/output retirement was already attempted. A failed cleanup must not
+    // leave the UI recursively waiting for a voice that is no longer in the library.
+    clear_token(dvd, token).and(retired)
+}
 impl Drop for Opening<'_> {
     fn drop(&mut self) {
         if !self.published {
@@ -366,16 +371,16 @@ impl Dvd {
         {
             library.pending = None;
         }
-        if library.active.as_ref().is_some_and(|a| a.token == token)
+        let retired = if library.active.as_ref().is_some_and(|a| a.token == token)
             && let Some(mut active) = library.active.take()
         {
             let closed = active.session.close();
             let audio = player.stop_media(active.revision.load(Ordering::Acquire), &active.scope);
-            closed?;
-            audio?;
-        }
-        clear_token(self, token)?;
-        Ok(())
+            closed.and(audio)
+        } else {
+            Ok(())
+        };
+        finish_close(self, token, retired)
     }
 }
 #[tauri::command]

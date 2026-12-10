@@ -58,6 +58,7 @@ fn describe(device: Ref, bsd: Option<&str>) -> Option<super::physical::Source> {
         path: format!("dr:{registry}"),
         name,
         media,
+        cd_candidate: false,
     })
 }
 pub(super) fn display_name(vendor: Option<&str>, product: Option<&str>) -> String {
