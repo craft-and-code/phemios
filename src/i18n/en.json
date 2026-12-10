@@ -5759,5 +5759,9 @@
   "Fermer la source DVD": "Close DVD source",
   "Image ISO": "ISO image",
   "Pause": "Pause",
-  "Sélectionnez Lecture pour ouvrir les menus du DVD.": "Select Play to open the DVD menus."
+  "Sélectionnez Lecture pour ouvrir les menus du DVD.": "Select Play to open the DVD menus.",
+  "Audio DVD en attente.": "Waiting for DVD audio.",
+  "Sortie : {0} kHz · {1} canaux · {2} bits de précision · DSP 64 bits": "Output: {0} kHz · {1} channels · {2}-bit precision · 64-bit DSP",
+  "Mixage stéréo ({0} → 2 canaux)": "Stereo downmix ({0} → 2 channels)",
+  "Canaux d’origine conservés": "Original channels preserved"
 }

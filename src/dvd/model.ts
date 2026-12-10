@@ -13,6 +13,14 @@ export interface DvdMedia {
   audios: { id: number; label: string }[];
   subtitles: { id: number; label: string }[];
   error: string;
+  audioOutput?: {
+    sampleRate: number;
+    channels: number;
+    deviceChannels: number;
+    bits: number;
+    stereoDownmix: boolean;
+    sourceEpoch: number;
+  } | null;
   audioFormat?: {
     sampleRate: number;
     channelMask: number;
@@ -124,5 +132,31 @@ export function dvdSelection(raw: unknown): DvdSelection | undefined {
       m.audioFormat.epoch <= 0)
   )
     throw Error("Format audio DVD invalide.");
+  if (m.audioOutput != null) {
+    const out = m.audioOutput,
+      format = m.audioFormat;
+    const sourceChannels = format?.channelMask.toString(2).replaceAll("0", "").length ?? 0;
+    if (
+      !format ||
+      !Number.isSafeInteger(out.sourceEpoch) ||
+      out.sourceEpoch !== format.epoch ||
+      !Number.isInteger(out.sampleRate) ||
+      out.sampleRate !== format.sampleRate ||
+      !Number.isInteger(out.channels) ||
+      out.channels < 1 ||
+      out.channels > 8 ||
+      !Number.isInteger(out.deviceChannels) ||
+      out.deviceChannels < out.channels ||
+      out.deviceChannels > 8 ||
+      !Number.isInteger(out.bits) ||
+      out.bits < (format.decodedBits === 16 ? 16 : 24) ||
+      out.bits > 64 ||
+      typeof out.stereoDownmix !== "boolean" ||
+      (out.stereoDownmix
+        ? sourceChannels <= 2 || out.channels !== 2
+        : out.channels < sourceChannels)
+    )
+      throw Error("Sortie audio DVD invalide.");
+  }
   return value;
 }

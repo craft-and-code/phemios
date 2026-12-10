@@ -26,6 +26,12 @@ export function DvdContent(props: {
     if (!props.busy) void props.onCommand(value);
   };
   const source = () => props.sources?.find((row) => row.id === props.selected);
+  const output = () => {
+    const media = props.media;
+    return media?.audioOutput?.sourceEpoch === media?.audioFormat?.epoch
+      ? media?.audioOutput
+      : undefined;
+  };
   return (
     <>
       <Feedback error persistent message={props.error} />
@@ -85,15 +91,37 @@ export function DvdContent(props: {
             {(media) => (
               <section class="dvd-content">
                 <p class="muted">
-                  <Show
-                    when={media().audioFormat}
-                    fallback={t("DVD : audio natif en attente · DSP 64 bits.")}
-                  >
+                  <Show when={media().audioFormat} fallback={t("Audio DVD en attente.")}>
                     {(format) => (
                       <>
-                        {(format().sampleRate / 1000).toLocaleString()} kHz ·{" "}
-                        {format().channelMask.toString(2).split("1").length - 1} {t("canaux")} ·{" "}
-                        {t("PCM 64 bits · DSP 64 bits")}
+                        {t("Source")} : {(format().sampleRate / 1000).toLocaleString()} kHz ·{" "}
+                        {format().channelMask.toString(2).split("1").length - 1} {t("canaux")}
+                      </>
+                    )}
+                  </Show>
+                  <Show when={output()}>
+                    {(actual) => (
+                      <>
+                        <br />
+                        <span role="status">
+                          {t(
+                            "Sortie : {0} kHz · {1} canaux · {2} bits de précision · DSP 64 bits",
+                            (actual().sampleRate / 1000).toLocaleString(),
+                            actual().channels,
+                            actual().bits,
+                          )}
+                          {" · "}
+                          <strong>
+                            {actual().stereoDownmix
+                              ? t(
+                                  "Mixage stéréo ({0} → 2 canaux)",
+                                  props
+                                    .media!.audioFormat!.channelMask.toString(2)
+                                    .replaceAll("0", "").length,
+                                )
+                              : t("Canaux d’origine conservés")}
+                          </strong>
+                        </span>
                       </>
                     )}
                   </Show>

@@ -118,6 +118,9 @@ impl MediaSource for Audio {
     fn native_format(&self) -> bool {
         true
     }
+    fn allow_stereo_downmix(&self) -> bool {
+        true
+    }
     fn format(&self) -> Result<Option<MediaFormat>, String> {
         self.0
             .format()?
@@ -266,6 +269,25 @@ fn mounted_dvds() -> Result<Vec<(Source, Volume)>, String> {
 }
 fn idle_selection(token: &str, source: &Source) -> Value {
     json!({"token":token,"media":Snapshot { name:source.name.clone(),status:"idle".into(),subtitle:-1,..Snapshot::default() }})
+}
+fn observed_media(
+    snapshot: Snapshot,
+    output: Option<phemios_core::playback::MediaStatus>,
+) -> Result<Value, String> {
+    let facts = snapshot
+        .audio_format
+        .and_then(|format| output?.native_output(format.epoch));
+    let mut media = serde_json::to_value(snapshot).map_err(|e| e.to_string())?;
+    media["audioOutput"] = facts.unwrap_or(Value::Null);
+    Ok(media)
+}
+fn observed_selection(active: &Active, player: &Player) -> Result<Value, String> {
+    let snapshot = active.session.snapshot()?;
+    // Another source may own the audio engine while this DVD remains paused.
+    let output = player
+        .media_status(active.revision.load(Ordering::Acquire), &active.scope)
+        .ok();
+    Ok(json!({"token":active.token,"media":observed_media(snapshot, output)?}))
 }
 fn cd_reading(state: &Value) -> bool {
     state["source"] == "cd"
@@ -512,7 +534,7 @@ pub(crate) async fn dvd(
                         player.media_volume(media.revision, &active.scope, volume)?;
                         Ok(media.revision)
                     })?;
-                    return Ok(json!({"token":token,"media":active.session.snapshot()?}));
+                    return observed_selection(active, &player);
                 }
                 if !library.pending.as_ref().is_some_and(|(t,o,_,_)| t == &token && o == &owner) { return Err("La sélection DVD a changé.".into()); }
                 let runtime = runtime(&app)?;
@@ -547,10 +569,12 @@ pub(crate) async fn dvd(
                     Ok::<_, String>(())
                 })();
                 if let Err(error) = output { let _ = session.close(); let _ = player.stop_media(revision.load(Ordering::Acquire), &scope);  return Err(error); }
-                let media = session.snapshot()?;
+                let snapshot = session.snapshot()?;
+                let output = player.media_status(revision.load(Ordering::Acquire), &scope).ok();
+                let value = json!({"token":token,"media":observed_media(snapshot, output)?});
                 library.active = Some(Active { token: token.clone(), owner, session, revision, scope, volume: eject_volume, source });
                 opening.published=true;
-                Ok(json!({"token":token,"media":media}))
+                Ok(value)
             }
             Action::Configure { token, policy, profile } => {
                 current()?;
@@ -576,7 +600,7 @@ pub(crate) async fn dvd(
                 if matches!(command, Command::Play) { return Err("Utilisez la reprise DVD avec sa sortie audio.".into()); }
                 active.session.command(command.clone())?;
                 if matches!(command, Command::Pause) { player.stop_media(active.revision.load(Ordering::Acquire), &active.scope)?; }
-                Ok(json!({"token":token,"media":active.session.snapshot()?}))
+                observed_selection(active, &player)
             }
             Action::Status { token } => {
                 let library = dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
@@ -585,7 +609,7 @@ pub(crate) async fn dvd(
                 if active.is_none() && let Some((t,_,source,_)) = library.pending.as_ref().filter(|(t,o,_,_)| t == &token && o == &owner) {
                     return Ok(idle_selection(t, source));
                 }
-                Ok(active.map(|a| a.session.snapshot().map(|s| json!({"token":token,"media":s}))).transpose()?.unwrap_or(Value::Null))
+                Ok(active.map(|a| observed_selection(a, &player)).transpose()?.unwrap_or(Value::Null))
             }
             Action::Stop { .. } => Err("Commande DVD invalide.".into()),
         }

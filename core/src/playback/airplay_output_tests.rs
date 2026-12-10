@@ -19,6 +19,7 @@ fn native_pcm_ignores_the_mac_device_and_preserves_source_words_clock_and_speake
             channels,
             false,
             24,
+            false,
         )
         .unwrap();
         assert_eq!(output.rate, rate);
@@ -353,6 +354,7 @@ fn a_new_airplay_output_admits_the_next_native_clock_and_speakers() {
         6,
         false,
         24,
+        false,
     )
     .unwrap();
     next.admit_presentation(aede_audio::dsp::ChannelLayout::Mask(0x3f))

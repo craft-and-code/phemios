@@ -453,3 +453,32 @@ fn current_media_attempt_reports_its_own_live_state_despite_a_paused_catalogue()
     assert_eq!(result["state"], "playing");
     assert_eq!(result["live"], true);
 }
+
+#[test]
+fn native_output_facts_are_source_epoch_bound_and_never_report_pending_or_retired_outputs() {
+    let mut status = MediaStatus {
+        ready: true,
+        source_epoch: 7,
+        input_rate: 48000,
+        output_rate: 48000,
+        input_channels: 6,
+        output_channels: 2,
+        output_bits: 24,
+        stereo_downmix: true,
+        ..Default::default()
+    };
+    let output = status.native_output(7).unwrap();
+    assert_eq!(output["channels"], 2);
+    assert_eq!(output["sampleRate"], 48000);
+    assert_eq!(output["bits"], 24);
+    assert_eq!(output["stereoDownmix"], true);
+    assert!(status.native_output(8).is_none());
+    status.ready = false;
+    assert!(status.native_output(7).is_none());
+    status.ready = true;
+    status.suspended = true;
+    assert!(status.native_output(7).is_none());
+    status.suspended = false;
+    status.error = "retired".into();
+    assert!(status.native_output(7).is_none());
+}

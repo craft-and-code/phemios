@@ -12,6 +12,8 @@ use std::sync::{
     atomic::{AtomicBool, AtomicU64, Ordering},
 };
 use std::time::{Duration, Instant};
+#[path = "media_layout.rs"]
+mod layout;
 #[path = "media_worker.rs"]
 mod worker;
 
@@ -34,6 +36,10 @@ pub trait MediaSource {
     fn restart(&mut self) -> Result<(), String>;
     /// Optical PCM preserves its original clock/speakers and may have audio-free menus.
     fn native_format(&self) -> bool {
+        false
+    }
+    /// A known-speaker source may explicitly authorize stereo rendering on a narrower endpoint.
+    fn allow_stereo_downmix(&self) -> bool {
         false
     }
     /// None means that the source has not produced an audio format yet.
@@ -93,10 +99,40 @@ pub struct MediaStatus {
     pub input_rate: u32,
     /// Negotiated physical PCM rate after shared conversion.
     pub output_rate: u32,
+    /// Exact source epoch owning these opened-output facts; zero is unobserved.
+    pub source_epoch: u64,
+    /// Source and physical endpoint channel counts; stereo rendering can leave spare slots silent.
+    pub input_channels: u16,
+    /// Negotiated physical slots, including any silent padding.
+    pub output_channels: u16,
+    /// Significant precision of the admitted physical PCM representation.
+    pub output_bits: u16,
+    /// True only when the opened processor reduces known surround speakers to stereo.
+    pub stereo_downmix: bool,
     /// Accepted source frames; not a listening-history or media-position counter.
     pub processed_frames: u64,
     /// Current bounded processing failure; suppressed source audio is not released on error.
     pub error: String,
+}
+impl MediaStatus {
+    /// Publish only the opened output facts owned by this exact live decoder epoch.
+    pub fn native_output(&self, source_epoch: u64) -> Option<serde_json::Value> {
+        if !self.ready
+            || self.suspended
+            || !self.error.is_empty()
+            || source_epoch == 0
+            || self.source_epoch != source_epoch
+            || self.input_rate != self.output_rate
+            || self.output_channels == 0
+            || self.output_bits == 0
+        {
+            return None;
+        }
+        Some(serde_json::json!({"sampleRate":self.output_rate,
+            "channels":if self.stereo_downmix {2} else {self.output_channels},
+            "deviceChannels":self.output_channels,"bits":self.output_bits,
+            "stereoDownmix":self.stereo_downmix,"sourceEpoch":self.source_epoch}))
+    }
 }
 #[derive(Clone)]
 struct MediaConfiguration {

@@ -100,13 +100,23 @@ fn record_error(failed: &AtomicBool, kind: cpal::ErrorKind) {
         failed.store(true, Ordering::Relaxed);
     }
 }
+#[derive(Clone, Copy)]
+struct PcmRequirements {
+    channels: u16,
+    minimum_bits: u16,
+    stereo_downmix: bool,
+}
 fn select(
     id: &str,
     requested_rate: Option<u32>,
     required_rate: bool,
-    source_channels: u16,
-    minimum_bits: u16,
+    requirements: PcmRequirements,
 ) -> Result<(Device, SupportedStreamConfig), String> {
+    let PcmRequirements {
+        channels: source_channels,
+        minimum_bits,
+        stereo_downmix,
+    } = requirements;
     let host = cpal::default_host();
     let device = if id.is_empty() {
         host.default_output_device()
@@ -122,6 +132,14 @@ fn select(
             source_channels,
             requested_rate,
             required_rate,
+        )
+    } else if stereo_downmix {
+        aede_audio::device_events::pcm_configuration_adapting_source(
+            &device,
+            source_channels,
+            requested_rate,
+            required_rate,
+            minimum_bits,
         )
     } else {
         aede_audio::device_events::pcm_configuration_preserving_source(
@@ -538,7 +556,19 @@ impl Output {
         signals: Arc<Signals>,
         rate: Option<u32>,
     ) -> Result<Self, String> {
-        Self::open_rate(id, signals, rate, false, &Default::default(), 2, false, 0)
+        Self::open_rate(
+            id,
+            signals,
+            rate,
+            false,
+            &Default::default(),
+            false,
+            PcmRequirements {
+                channels: 2,
+                minimum_bits: 0,
+                stereo_downmix: false,
+            },
+        )
     }
     pub fn open_cd(
         id: &str,
@@ -551,9 +581,12 @@ impl Output {
             Some(phemios_cd::SAMPLE_RATE),
             true,
             &render,
-            2,
             true,
-            16,
+            PcmRequirements {
+                channels: 2,
+                minimum_bits: 16,
+                stereo_downmix: false,
+            },
         )?;
         if output.channels < 2 || output.sample_bits < 16 {
             return Err("La sortie ne conserve pas le PCM stéréo 16 bits du CD.".into());
@@ -574,9 +607,12 @@ impl Output {
             render.output_rate.or(preferred),
             render.output_rate.is_some(),
             &render,
-            2,
             live_dsp,
-            0,
+            PcmRequirements {
+                channels: 2,
+                minimum_bits: 0,
+                stereo_downmix: false,
+            },
         )
     }
     pub fn open_speakers(
@@ -587,6 +623,7 @@ impl Output {
         channels: u16,
         live_dsp: bool,
         minimum_bits: u16,
+        stereo_downmix: bool,
     ) -> Result<Self, String> {
         render.validate()?;
         Self::open_rate(
@@ -595,9 +632,12 @@ impl Output {
             render.output_rate.or(preferred),
             render.output_rate.is_some(),
             &render,
-            channels,
             live_dsp,
-            minimum_bits,
+            PcmRequirements {
+                channels,
+                minimum_bits,
+                stereo_downmix,
+            },
         )
     }
     fn open_rate(
@@ -606,10 +646,14 @@ impl Output {
         rate: Option<u32>,
         required_rate: bool,
         settings: &aede_audio::playback::RenderSettings,
-        source_channels: u16,
         live_dsp: bool,
-        minimum_bits: u16,
+        requirements: PcmRequirements,
     ) -> Result<Self, String> {
+        let PcmRequirements {
+            channels: source_channels,
+            minimum_bits,
+            ..
+        } = requirements;
         signals.processed.store(false, Ordering::Release);
         signals.short_prefill.store(false, Ordering::Release);
         signals.finished.store(false, Ordering::Release);
@@ -638,7 +682,7 @@ impl Output {
                 minimum_bits,
             );
         }
-        let (device, supported) = select(id, rate, required_rate, source_channels, minimum_bits)?;
+        let (device, supported) = select(id, rate, required_rate, requirements)?;
         let rate = supported.sample_rate();
         let format = supported.sample_format();
         aede_audio::device_events::prepare_pcm_clock(&device, rate).map_err(|error| {

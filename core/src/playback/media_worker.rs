@@ -112,8 +112,10 @@ impl Worker {
                 format.pcm.channels(),
                 true,
                 source.minimum_output_bits(),
+                source.allow_stereo_downmix(),
             )?;
-            if output.channels < usize::from(format.pcm.channels())
+            if (!source.allow_stereo_downmix()
+                && output.channels < usize::from(format.pcm.channels()))
                 || output.sample_bits < source.minimum_output_bits()
             {
                 return Err(
@@ -218,21 +220,22 @@ impl Worker {
                     let (output, profile) = opened?;
                     let volume = f64::from_bits(self.level.load(Ordering::Relaxed));
                     let processor = if source.native_format() {
-                        let layout = if format.pcm.channels() <= 2 {
-                            ChannelLayout::STEREO
-                        } else if output.channels == usize::from(format.pcm.channels()) {
-                            format.pcm.layout()
-                        } else if output.channels == 8 {
-                            ChannelLayout::from_mask(0x63f).map_err(|e| e.to_string())?
-                        } else {
-                            return Err("Disposition multicanale de sortie inconnue.".into());
-                        };
-                        Processor::Native(Box::new(NativeMediaProcessor::new(
+                        let layout = layout::output(
                             format.pcm,
-                            layout,
-                            profile.clone(),
-                            volume,
-                        )?))
+                            output.channels,
+                            source.allow_stereo_downmix(),
+                        )?;
+                        let native = if format.pcm.channels() > 2 && layout == ChannelLayout::STEREO
+                        {
+                            NativeMediaProcessor::with_stereo_downmix(
+                                format.pcm,
+                                profile.clone(),
+                                volume,
+                            )?
+                        } else {
+                            NativeMediaProcessor::new(format.pcm, layout, profile.clone(), volume)?
+                        };
+                        Processor::Native(Box::new(native))
                     } else {
                         Processor::Stereo(Box::new(MediaProcessor::new(
                             format.pcm.sample_rate(),
@@ -277,6 +280,12 @@ impl Worker {
                         s.error.clear();
                         s.input_rate = format.pcm.sample_rate();
                         s.output_rate = output.rate;
+                        s.source_epoch = format.epoch;
+                        s.input_channels = format.pcm.channels();
+                        s.output_channels = output.channels as u16;
+                        s.output_bits = output.sample_bits;
+                        s.stereo_downmix =
+                            s.input_channels > 2 && processor.diagnostics().output_channels == 2;
                         s.processed_frames = s.processed_frames.saturating_add(count as u64);
                     });
                     active = Some(Active {

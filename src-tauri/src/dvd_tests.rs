@@ -180,3 +180,33 @@ fn failed_dvd_resume_cannot_leave_the_reader_in_startup_admission() {
     );
     assert_eq!(revision.load(Ordering::Acquire), 7);
 }
+
+#[test]
+fn dvd_output_projection_retains_source_channels_and_exposes_only_its_opened_epoch() {
+    let format = phemios_dvd::Format {
+        sample_rate: 48000,
+        channel_mask: 0x60f,
+        decoded_bits: 32,
+        epoch: 7,
+    };
+    let snapshot = || Snapshot {
+        audio_format: Some(format),
+        ..Default::default()
+    };
+    let mut output = phemios_core::playback::MediaStatus::default();
+    output.ready = true;
+    output.source_epoch = 7;
+    output.input_rate = 48000;
+    output.output_rate = 48000;
+    output.input_channels = 6;
+    output.output_channels = 2;
+    output.output_bits = 24;
+    output.stereo_downmix = true;
+    let media = observed_media(snapshot(), Some(output.clone())).unwrap();
+    assert_eq!(media["audioFormat"]["channelMask"], 0x60f);
+    assert_eq!(media["audioOutput"]["channels"], 2);
+    assert_eq!(media["audioOutput"]["stereoDownmix"], true);
+    let mut stale = output;
+    stale.source_epoch = 8;
+    assert!(observed_media(snapshot(), Some(stale)).unwrap()["audioOutput"].is_null());
+}

@@ -225,3 +225,52 @@ export const IndependentSources: Story = {
     canvasElement.dataset.dvdSourcesChecked = "passed";
   },
 };
+
+export const StereoAdaptation: Story = {
+  args: {
+    media: {
+      ...meta.args.media,
+      audios: [{ id: 1, label: "Dolby Digital 5.1" }],
+      audioFormat: { sampleRate: 48000, channelMask: 0x60f, decodedBits: 32, epoch: 2 },
+      audioOutput: {
+        sampleRate: 48000,
+        channels: 2,
+        deviceChannels: 2,
+        bits: 24,
+        stereoDownmix: true,
+        sourceEpoch: 2,
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    expect(c.getByText(/Mixage stéréo.*6.*2 canaux/)).toBeVisible();
+    expect(c.getByText(/Sortie.*48 kHz.*2 canaux.*24 bits/)).toBeVisible();
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    canvasElement.dataset.dvdOutputChecked = "passed";
+  },
+};
+export const PreservedSurround: Story = {
+  args: {
+    media: {
+      ...meta.args.media,
+      audios: [{ id: 1, label: "Dolby Digital 5.1" }],
+      audioFormat: { sampleRate: 48000, channelMask: 0x60f, decodedBits: 32, epoch: 2 },
+      audioOutput: {
+        sampleRate: 48000,
+        channels: 6,
+        deviceChannels: 6,
+        bits: 24,
+        stereoDownmix: false,
+        sourceEpoch: 2,
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    expect(c.getByText("Canaux d’origine conservés")).toBeVisible();
+    expect(c.queryByText(/Mixage stéréo/)).toBeNull();
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    canvasElement.dataset.dvdOutputChecked = "passed";
+  },
+};
