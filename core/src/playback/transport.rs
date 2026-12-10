@@ -3,6 +3,7 @@ pub(super) use aede_audio::transport::Reset;
 pub(super) struct Transport {
     pub sleep: super::sleep::Fade,
     pub ppm: aede_audio::dsp::TypeIiPpm,
+    pub(super) clock_silence_frames: usize,
     inner: aede_audio::transport::ChannelTransport<8>,
     pub quantizer: aede_audio::dsp::OutputQuantizer,
 }
@@ -22,6 +23,7 @@ impl Transport {
         Ok(Self {
             sleep: super::sleep::Fade::new(rate)?,
             ppm: aede_audio::dsp::TypeIiPpm::new(rate),
+            clock_silence_frames: 0,
             inner: aede_audio::transport::ChannelTransport::<8>::with_ramp_ms(rate, reset, ms)
                 .map_err(str::to_owned)?,
             quantizer: Default::default(),

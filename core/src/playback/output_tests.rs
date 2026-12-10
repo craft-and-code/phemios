@@ -39,6 +39,49 @@ fn paused_and_empty_callbacks_do_not_acknowledge_silence_as_listening() {
 }
 
 #[test]
+fn the_clock_settles_without_consuming_or_counting_the_first_programme_frames() {
+    let (mut producer, mut consumer) = RingBuffer::new(4);
+    for value in [0.25, 0.5] {
+        producer
+            .push(crate::playback::bus_test_support::stereo([value, -value]))
+            .unwrap();
+    }
+    let signals = completed_signals();
+    signals.paused.store(false, Ordering::Release);
+    signals.volume.store(1_f64.to_bits(), Ordering::Relaxed);
+    let consumed = AtomicU64::new(0);
+    let mut spectrum = super::super::spectrum::Spectrum::new(96_000);
+    let mut transport = segment_transport(96_000, Arc::default(), 0).unwrap();
+    transport.clock_silence_frames = 3;
+    let mut block = [1.; 4];
+    for _ in 0..2 {
+        render(
+            &mut block,
+            2,
+            &mut consumer,
+            &signals,
+            &consumed,
+            &mut spectrum,
+            &mut transport,
+        );
+        assert_eq!(block, [0.; 4]);
+        assert_eq!(consumed.load(Ordering::Acquire), 0);
+        assert_eq!(signals.underrun_frames.load(Ordering::Relaxed), 0);
+    }
+    render(
+        &mut block,
+        2,
+        &mut consumer,
+        &signals,
+        &consumed,
+        &mut spectrum,
+        &mut transport,
+    );
+    assert_eq!(block, [0.25, -0.25, 0.5, -0.5]);
+    assert_eq!(consumed.load(Ordering::Acquire), 2);
+}
+
+#[test]
 fn meters_follow_consumed_stereo_samples_and_clear_on_pause_or_starvation() {
     let (mut producer, mut consumer) = RingBuffer::new(4);
     let signals = completed_signals();

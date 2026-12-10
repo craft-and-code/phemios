@@ -230,11 +230,14 @@ fn render<T: DeviceSample>(
     } else {
         queued
     };
-    let ready = transport.ready(
-        available,
-        finished || signals.short_prefill.load(Ordering::Acquire),
-    );
-    let rebuffering = transport.rebuffering();
+    let settling = transport.clock_silence_frames != 0;
+    transport.clock_silence_frames = transport.clock_silence_frames.saturating_sub(block);
+    let ready = !settling
+        && transport.ready(
+            available,
+            finished || signals.short_prefill.load(Ordering::Acquire),
+        );
+    let rebuffering = !settling && transport.rebuffering();
     let mut squares = [0_f64; 2];
     let mut peaks = [0_f64; 2];
     let mut output_squares = 0_f64;
@@ -685,9 +688,10 @@ impl Output {
         let (device, supported) = select(id, rate, required_rate, requirements)?;
         let rate = supported.sample_rate();
         let format = supported.sample_format();
-        aede_audio::device_events::prepare_pcm_clock(&device, rate).map_err(|error| {
-            format!("Impossible de confirmer la fréquence de sortie audio : {error}")
-        })?;
+        let settling = aede_audio::device_events::prepare_pcm_clock_with_settling(&device, rate)
+            .map_err(|error| {
+                format!("Impossible de confirmer la fréquence de sortie audio : {error}")
+            })?;
         let config: StreamConfig = supported.into();
         let channels = usize::from(config.channels);
         let capacity_frames = settings.buffer_frames(rate)?;
@@ -714,6 +718,10 @@ impl Output {
         let mut transport =
             segment_transport(rate, reset.clone(), signals.ramp_ms.load(Ordering::Acquire))?
                 .with_reserve_frames(settings.prefill_frames(rate)?)?;
+        // A newly switched clock receives actual silent callbacks. The worker
+        // can still prepare PCM and handle transport controls during the wait.
+        transport.clock_silence_frames =
+            (settling.as_millis() * u128::from(rate)).div_ceil(1000) as usize;
         let quiescence = Arc::new(transition::Quiescence::default());
         let callback_quiet = quiescence.clone();
         let control_signals = signals.clone();
