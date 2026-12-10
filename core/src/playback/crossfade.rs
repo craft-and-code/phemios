@@ -77,19 +77,16 @@ impl Mixer<'_> {
                         .as_ref()
                         .is_some_and(|(_, s)| s.effects.impulse.is_some()),
             );
-            let replacing = long_filters
-                && requested.as_ref().is_some_and(|(_, s)| {
-                    let mut target = s.effects.clone();
-                    target.ceiling_db = self.current.settings.effects.ceiling_db;
-                    &target != post.active_profile()
-                })
-                && !post.is_finished();
+            let replacing = requested.as_ref().is_some_and(|(_, s)| {
+                let mut target = s.effects.clone();
+                target.ceiling_db = self.current.settings.effects.ceiling_db;
+                &target != post.active_profile()
+            }) && !post.is_finished();
             let preparing = replacing
                 || self.sent < self.filter_guard_until
-                || (long_filters && diagnostics.filter_transition_frames != 0);
-            self.output.update_live_lead(long_filters, preparing);
-            let defer =
-                replacing && self.delivered != 0 && !self.output.ready_for_filter_preparation();
+                || diagnostics.filter_transition_frames != 0;
+            let ready = self.output.update_live_lead(long_filters, preparing);
+            let defer = replacing && self.delivered != 0 && !ready;
             if replacing && !defer {
                 // A target coalesced during a fade may be warmed by a later push.
                 self.filter_guard_until =

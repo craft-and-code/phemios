@@ -822,28 +822,40 @@ fn filter_preparation_frames(rate: u32, channels: usize, transport_window_ms: u3
     (u64::from(rate) * u64::from(work_ms)).div_ceil(1000) as usize
 }
 
+fn filter_preparation_target(initial: usize, capacity: usize, heavy: Option<usize>) -> usize {
+    // Ordinary edits also replay past PCM. Hold twice the starting render lead
+    // only during preparation, within the already allocated ordinary capacity.
+    heavy.unwrap_or_else(|| adaptive_lead(initial, capacity, 1))
+}
+
 impl Output {
-    pub fn update_live_lead(&mut self, long_filters: bool, preparing: bool) {
-        self.render_ahead = if preparing {
-            self.capacity_frames.max(self.preparation_frames)
-        } else if long_filters {
+    /// Return whether enough final PCM is queued to start the pending preparation.
+    pub fn update_live_lead(&mut self, long_filters: bool, preparing: bool) -> bool {
+        let initial = aede_audio::playback::RenderSettings::live_output_frames(
+            self.rate,
+            self.capacity_frames,
+            self.signals.callback_frames.load(Ordering::Relaxed),
+        );
+        let ordinary = if long_filters {
             self.capacity_frames
         } else {
-            let initial = aede_audio::playback::RenderSettings::live_output_frames(
-                self.rate,
-                self.capacity_frames,
-                self.signals.callback_frames.load(Ordering::Relaxed),
-            );
             adaptive_lead(
                 initial,
                 self.capacity_frames,
                 self.signals.starvation_events.load(Ordering::Relaxed),
             )
         };
-    }
-    /// Refilling precedes expensive filter construction; final PCM can drain meanwhile.
-    pub fn ready_for_filter_preparation(&self) -> bool {
-        self.queued_frames() >= self.preparation_frames
+        let preparation = filter_preparation_target(
+            initial,
+            self.capacity_frames,
+            long_filters.then_some(self.preparation_frames),
+        );
+        self.render_ahead = if preparing {
+            ordinary.max(preparation)
+        } else {
+            ordinary
+        };
+        !preparing || self.queued_frames() >= preparation
     }
     fn queued_frames(&self) -> usize {
         self.producer.buffer().capacity() - self.producer.slots()

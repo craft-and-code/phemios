@@ -996,6 +996,27 @@ fn live_render_lead_grows_after_starvation_and_heavy_filters_wait_for_rendered_p
 }
 
 #[test]
+fn ordinary_live_edits_reserve_rendered_pcm_without_using_the_full_convolution_buffer() {
+    let mut buffer = RingBuffer::new(4800);
+    let starting = 1920;
+    let reserve = filter_preparation_target(starting, 4800, None);
+    for _ in 0..starting {
+        buffer.0.push(0).unwrap();
+    }
+    assert!(buffer.1.slots() < reserve);
+    for _ in starting..reserve {
+        buffer.0.push(0).unwrap();
+    }
+    assert_eq!(buffer.1.slots(), 3840);
+    assert_eq!(reserve, 3840);
+    assert_eq!(filter_preparation_target(starting, 2500, None), 2500);
+    assert_eq!(
+        filter_preparation_target(starting, 4800, Some(14400)),
+        14400
+    );
+}
+
+#[test]
 fn live_dsp_waits_for_decoded_reserve_and_a_complete_callback_then_recovers() {
     let (mut producer, mut consumer) = RingBuffer::new(256);
     let signals = Signals::default();

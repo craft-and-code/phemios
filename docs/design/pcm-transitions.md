@@ -64,6 +64,8 @@ Resetting or revoking playback retires pending preference writes and restores th
 
 The DSP mixer feeds another source-processing block when its ready voice queue falls below 40 ms, with a 1,024-frame minimum. A converter block or final tail can cross this watermark. Decoded input and the server acknowledgement window keep their independent reserves. The device ring still defaults to 500 ms and may hold already treated PCM before a change is audible. The renderer offers an explicit 100 ms minimum, applied on output reopen. Physical latency also includes device scheduling, resampling, the selected filters and protection.
 
+An ordinary EQ or crossfeed replacement needs to warm its new filter history. The mixer waits for twice the initial rendered-PCM lead within the existing device capacity, holds that lead through the transition and then returns to normal adaptive rendering. Convolution or multichannel preparation uses the larger existing reserve. Initial dispatch still starts immediately before any programme PCM has been delivered.
+
 ## Captured parametric equalizer
 
 Native library output uses the shared `aede-dsp::equalizer` implementation. Six parametric bands are configured by default; 1–32 can be selected. Graphic mode exposes 10, 15 or 31 fixed-frequency sliders. Master bypass is initially off. Each band has its own bypass, bell/shelf/high-pass/low-pass/notch type, frequency, gain where applicable and Q. Reducing the selected count bypasses retained hidden bands without deleting their settings. Reset is a separate explicit action.
