@@ -22,29 +22,34 @@ pub(crate) async fn cd_scan(
     let dvd = dvd.inner().clone();
     let cd = cd.0.clone();
     let player = player.inner().clone();
-    blocking(move || {
-        let mut library = cd.lock().map_err(|_| "Lecteurs CD indisponibles.")?;
-        let state = player.snapshot()?;
-        // Do not probe the same physical device while its dedicated reader owns it.
-        let reading = dvd.reading()
-            || state["source"] == "cd"
-                && matches!(
-                    state["status"].as_str(),
-                    Some("playing" | "paused" | "connecting")
-                );
-        if !reading
-            && !id
-                .as_deref()
-                .map(|id| library.refresh_image(id))
-                .transpose()?
-                .unwrap_or(false)
-        {
-            library.scan()?;
-        }
-        Ok(snapshot(&library))
-    })
-    .await
+    blocking(move || scan(&cd, &dvd, &player, id.as_deref())).await
 }
+pub(super) fn scan(
+    cd: &Mutex<phemios_cd::Library>,
+    dvd: &crate::dvd::Dvd,
+    player: &Player,
+    id: Option<&str>,
+) -> Result<Value, String> {
+    let mut library = cd.lock().map_err(|_| "Lecteurs CD indisponibles.")?;
+    let state = player.snapshot()?;
+    // Do not probe the same physical device while its dedicated reader owns it.
+    let reading = dvd.reading()
+        || state["source"] == "cd"
+            && matches!(
+                state["status"].as_str(),
+                Some("playing" | "paused" | "connecting")
+            );
+    if !reading
+        && !id
+            .map(|id| library.refresh_image(id))
+            .transpose()?
+            .unwrap_or(false)
+    {
+        library.scan()?;
+    }
+    Ok(snapshot(&library))
+}
+
 #[tauri::command]
 #[expect(
     clippy::too_many_arguments,
@@ -80,10 +85,9 @@ pub(crate) async fn cd_start(
     let published = hq.published_epoch.clone();
     let generation = hq.reserve_transport();
     blocking(move || {
-        let disc = cd
-            .lock()
-            .map_err(|_| "Lecteurs CD indisponibles.")?
-            .disc(&token)?;
+        // Keep discovery and ejection out until the player publishes CD ownership.
+        let library = cd.lock().map_err(|_| "Lecteurs CD indisponibles.")?;
+        let disc = library.disc(&token)?;
         // Resolve every requested occurrence before stopping any existing source.
         if tracks.is_empty()
             || tracks.len() > 4096
@@ -167,8 +171,9 @@ pub(crate) async fn cd_eject(
     let routing = hq.routing.clone();
     let output = hq.inner().clone();
     blocking(move || {
-        let _guard = routing.lock().map_err(|_| "État audio indisponible.")?;
+        // Optical work precedes routing, as in DVD admission; scans never block other sources.
         let mut library = cd.lock().map_err(|_| "Lecteurs CD indisponibles.")?;
+        let _guard = routing.lock().map_err(|_| "État audio indisponible.")?;
         if !library.snapshot().iter().any(|d| d.id == id) {
             return Err("Lecteur CD inconnu.".into());
         }

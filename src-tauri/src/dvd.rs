@@ -294,6 +294,15 @@ fn observed_selection(active: &Active, player: &Player) -> Result<Value, String>
         .ok();
     Ok(json!({"token":active.token,"media":observed_media(snapshot, output)?}))
 }
+// Acquire the shared optical registry before routing, so slow CD probes cannot hold up
+// controls for unrelated sources. Retain it until DVD ownership is published or refused.
+fn start_optical<T>(
+    cd: &Mutex<phemios_cd::Library>,
+    start: impl FnOnce() -> Result<T, String>,
+) -> Result<T, String> {
+    let _optical = cd.lock().map_err(|_| "Lecteurs CD indisponibles.")?;
+    start()
+}
 fn cd_reading(state: &Value) -> bool {
     state["source"] == "cd"
         && matches!(
@@ -526,6 +535,7 @@ pub(crate) async fn dvd(
                 if !matches!(policy.as_str(), "dsp" | "without-effects") || device.starts_with('@') || !volume.is_finite() || !(0. ..=1.).contains(&volume) {
                     return Err("Le DVD nécessite une sortie PCM ; les modes bit-perfect et DoP restent réservés aux sources originales compatibles.".into());
                 }
+                start_optical(&cd, || {
                 let _route = routing.lock().map_err(|_| "État audio indisponible.")?;
                 current()?;
                 let mut library = dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
@@ -580,6 +590,7 @@ pub(crate) async fn dvd(
                 library.active = Some(Active { token: token.clone(), owner, session, revision, scope, volume: eject_volume, source });
                 opening.published=true;
                 Ok(value)
+                })
             }
             Action::Configure { token, policy, profile } => {
                 current()?;

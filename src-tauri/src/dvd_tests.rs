@@ -229,3 +229,70 @@ fn failed_dvd_retirement_releases_only_its_marker_and_keeps_the_error() {
     finish_close(&dvd, "two", Ok(())).unwrap();
     assert!(!dvd.reading());
 }
+
+#[test]
+fn a_cd_refresh_waits_for_dvd_startup_and_rechecks_before_touching_its_source() {
+    use std::{sync::mpsc, time::Duration};
+    struct Image(std::path::PathBuf);
+    impl Drop for Image {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let image = Image(std::env::temp_dir().join(format!(
+        "phemios-optical-scan-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    )));
+    std::fs::create_dir(&image.0).unwrap();
+    std::fs::write(image.0.join("audio.bin"), vec![0; 75 * 2352]).unwrap();
+    let cue = image.0.join("audio.cue");
+    let contents = |title: &str| {
+        format!("TITLE \"{title}\"\nFILE audio.bin BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:00\n")
+    };
+    std::fs::write(&cue, contents("Original")).unwrap();
+    let mut library = phemios_cd::Library::default();
+    let id = library.open_image(&cue).unwrap();
+    let cd = Arc::new(Mutex::new(library));
+    let dvd = crate::dvd::Dvd::default();
+    std::fs::write(&cue, contents("Changed")).unwrap();
+    let (ready, waiting) = mpsc::sync_channel(1);
+    let (send, received) = mpsc::sync_channel(1);
+    let (worker, early) = start_optical(&cd, || {
+        let worker = {
+            let cd = cd.clone();
+            let dvd = dvd.clone();
+            let id = id.clone();
+            std::thread::spawn(move || {
+                ready.send(()).unwrap();
+                // The native scan path only refreshes a private CUE, never hardware.
+                send.send(crate::cd::scan(&cd, &dvd, &Player::default(), Some(&id)))
+                    .unwrap();
+            })
+        };
+        waiting.recv_timeout(Duration::from_secs(2)).unwrap();
+        let early = received.recv_timeout(Duration::from_millis(200));
+        *dvd.1.lock().unwrap() = Some("starting".into());
+        Ok((worker, early))
+    })
+    .unwrap();
+    let waited = early.is_err();
+    let result = match early {
+        Ok(result) => result,
+        Err(_) => received.recv_timeout(Duration::from_secs(2)).unwrap(),
+    };
+    worker.join().unwrap();
+    assert!(
+        waited,
+        "discovery must wait until DVD ownership is published"
+    );
+    assert_eq!(
+        result.unwrap()["drives"][0]["disc"]["title"],
+        "Original",
+        "a queued refresh must recheck the DVD before touching its source"
+    );
+    dvd.close("starting", &Player::default()).unwrap();
+    assert!(!dvd.reading());
+    let result = crate::cd::scan(&cd, &dvd, &Player::default(), Some(&id)).unwrap();
+    assert_eq!(result["drives"][0]["disc"]["title"], "Changed");
+}
