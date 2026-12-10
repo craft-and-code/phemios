@@ -17,7 +17,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "phemios-embedded-tls-{}-{nonce}",
         std::process::id()
     ));
-    let mut engine = Engine::new(root.clone(), binary).with_secret_storage(secrets::codec()?);
+    let codec = secrets::codec()?;
+    let mut engine = Engine::new(root.clone(), binary).with_secret_storage(codec.clone());
     let client = engine.start()?;
     let account = client.account();
     assert!(
@@ -53,7 +54,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "owned engine must stop after its lifetime lease closes"
     );
     drop(engine);
-    let saved: Value = serde_json::from_slice(&std::fs::read(root.join("desktop.json"))?)?;
+    let saved = std::fs::read(root.join("desktop.json"))?;
+    assert!(phemios_core::secret_storage::Codec::is_sealed(&saved));
+    let saved: Value = serde_json::from_slice(&codec.open("local-engine", &saved)?)?;
     assert!(saved.get("tls").is_none());
     assert!(saved.get("certificate").is_none());
     std::fs::remove_dir_all(root)?;
