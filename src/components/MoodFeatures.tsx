@@ -14,6 +14,8 @@ export function MoodFeatures(props: {
   submitting: boolean;
   onStart: () => unknown;
   onStop: () => void;
+  onRetry?: () => void;
+  retrying?: boolean;
 }) {
   const active = () => !!props.job && ["queued", "running"].includes(props.job.status);
   return (
@@ -51,13 +53,25 @@ export function MoodFeatures(props: {
           props.coverage?.missing ?? 0,
         )}
       </p>
-      <Show when={active()}>
+      <Show when={active() && !props.job?.tracking_error}>
         <p role="status">
           {props.job?.progress?.phase === "waiting_for_playback"
             ? t("En attente de la fin de lecture")
             : t("Extraction audio en cours")}{" "}
           · {props.job?.progress?.done ?? 0} / {props.job?.progress?.total ?? 0}
         </p>
+      </Show>
+      <Show when={props.job?.tracking_error}>
+        {(message) => (
+          <>
+            <Feedback error inline persistent connectionNotice message={message()} />
+            <Show when={props.admin && props.onRetry}>
+              <ActionButton icon="refresh" busy={props.retrying ?? false} onClick={props.onRetry}>
+                {t("Actualiser le suivi")}
+              </ActionButton>
+            </Show>
+          </>
+        )}
       </Show>
       <Show when={props.job?.progress}>
         <p class="muted">

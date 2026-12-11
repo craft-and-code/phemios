@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import { createSignal } from "solid-js";
 import { MoodFeatures } from "../../../src/components/MoodFeatures";
 const meta = {
@@ -86,4 +86,47 @@ export const CacheLookupDuringPlayback: Story = {
       within(canvasElement).getByRole("button", { name: "Analyser en arrière-plan" }),
     ).toBeEnabled();
   },
+};
+
+export const TrackingInterrupted: Story = {
+  args: {
+    job: {
+      task_id: 1,
+      source: "local",
+      kind: "mood_features",
+      status: "running",
+      tracking_error: "Le suivi de l’analyse a perdu la connexion.",
+    },
+    onRetry: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const card = canvasElement.querySelector<HTMLElement>(".mood-features")!;
+    const content = within(card);
+    expect(content.getByRole("alert")).toHaveTextContent(
+      "Le suivi de l’analyse a perdu la connexion.",
+    );
+    expect(content.queryByText(/Extraction audio en cours/)).toBeNull();
+    expect(content.getByRole("button", { name: "Arrêter" })).toBeVisible();
+    const retry = content.getByRole("button", { name: "Actualiser le suivi" });
+    expect(retry).toBeEnabled();
+    expect(retry.getBoundingClientRect().right).toBeLessThanOrEqual(
+      card.getBoundingClientRect().right,
+    );
+    expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
+    await userEvent.click(retry);
+    expect(args.onRetry).toHaveBeenCalledTimes(1);
+    canvasElement.dataset.moodRecoveryChecked = "passed";
+  },
+};
+
+export const TrackingInterruptedCompact: Story = {
+  ...TrackingInterrupted,
+  args: { ...TrackingInterrupted.args, onRetry: fn() },
+  decorators: [
+    (Story) => (
+      <div style={{ width: "250px", "max-width": "100%" }}>
+        <Story />
+      </div>
+    ),
+  ],
 };

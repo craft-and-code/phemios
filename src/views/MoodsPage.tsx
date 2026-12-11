@@ -2,7 +2,13 @@ import { IconButton } from "../../packages/ui/IconButton";
 import { afterAedeReadContention } from "../library/aede-read-contention";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { createPersonalActions } from "../library/personal-actions";
-import { readMoodPlayback, readMoodReply } from "../library/mood-reading";
+import {
+  createMoodPlaybackAdmission,
+  MOOD_PAGE_SIZE,
+  moodRecoveryOffset,
+  readMoodPlayback,
+  readMoodReply,
+} from "../library/mood-reading";
 import { createKeyedRows } from "../library/keyed-rows";
 import { moodSearch } from "../library/personal-search";
 import { QueueAppend } from "../components/QueueAppend";
@@ -41,12 +47,14 @@ export function MoodsPage(props: { query: string }) {
     [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal(""),
     [submitting, setSubmitting] = createSignal(false),
+    [restoringTracking, setRestoringTracking] = createSignal(false),
     [expected, setExpected] = createSignal("");
   const owner = createMemo(() => ({
     session: library.session(),
     source: library.source(),
     visibility: library.parental.viewScope(),
   }));
+  const capturePlayback = createMoodPlaybackAdmission(owner, selected);
   const readKey = createMemo(() => ({
     session: owner().session,
     source: owner().source,
@@ -95,6 +103,7 @@ export function MoodsPage(props: { query: string }) {
       setError("");
       setBusy(false);
       setSubmitting(false);
+      setRestoringTracking(false);
     },
   );
   const rule = () => directory()?.find((mood) => mood.rule.id === selected())?.rule;
@@ -163,6 +172,23 @@ export function MoodsPage(props: { query: string }) {
       setOffset(next);
     });
   }
+  createEffect(() => {
+    const page = current();
+    if (!page) return;
+    const recovered = moodRecoveryOffset(page);
+    if (recovered !== undefined) pageOffset(recovered);
+  });
+  async function retryFeatureTracking() {
+    const current = actions.capture();
+    if (!current() || !featureJob()?.tracking_error || restoringTracking()) return;
+    const source = library.source();
+    setRestoringTracking(true);
+    try {
+      await library.tasks.restore(source);
+    } finally {
+      if (current()) setRestoringTracking(false);
+    }
+  }
   function edit(rule?: MoodRule) {
     const initial = {
       name: rule ? moodName(rule) : "",
@@ -211,7 +237,8 @@ export function MoodsPage(props: { query: string }) {
     }
   }
   async function play() {
-    const admitted = actions.capture();
+    const admitted = actions.capture(),
+      stillInMood = capturePlayback();
     if (
       !admitted() ||
       library.session()?.account.role === "auditor" ||
@@ -230,7 +257,7 @@ export function MoodsPage(props: { query: string }) {
       if (!session || !selection?.total) return;
       if (selection.total > 4096) throw new Error(t("Sélection limitée à 4096 pistes."));
       await library.player.readSelection(async (playerCurrent) => {
-        const stillSelected = () => admitted() && mood === selected() && playerCurrent();
+        const stillSelected = () => admitted() && stillInMood() && playerCurrent();
         try {
           return await readMoodPlayback(
             { source, session, selected: mood, selection, audio },
@@ -243,7 +270,7 @@ export function MoodsPage(props: { query: string }) {
         }
       }, source);
     } catch (failure) {
-      if (admitted()) setError(String(failure));
+      if (admitted() && stillInMood()) setError(String(failure));
     } finally {
       if (admitted()) setBusy(false);
     }
@@ -292,6 +319,8 @@ export function MoodsPage(props: { query: string }) {
             library.session()?.account.role === "admin"
           }
           submitting={submitting()}
+          retrying={restoringTracking()}
+          onRetry={() => void retryFeatureTracking()}
           onStart={extract}
           onStop={() => void stopFeatures()}
         />
@@ -443,22 +472,22 @@ export function MoodsPage(props: { query: string }) {
             <Show when={current() && !current()?.total}>
               <EmptyState icon="moods">{t("Aucune piste dans cette ambiance.")}</EmptyState>
             </Show>
-            <Show when={(current()?.total ?? 0) > 50 || offset()}>
+            <Show when={(current()?.total ?? 0) > MOOD_PAGE_SIZE || offset()}>
               <nav class="page-controls">
                 <button
                   class="icon-button"
                   disabled={!offset()}
                   aria-label={t("Précédent")}
-                  onClick={() => pageOffset(Math.max(0, offset() - 50))}
+                  onClick={() => pageOffset(Math.max(0, offset() - MOOD_PAGE_SIZE))}
                 >
                   <Icon name="back" />
                 </button>
-                <span>{t("Page {0}", offset() / 50 + 1)}</span>
+                <span>{t("Page {0}", offset() / MOOD_PAGE_SIZE + 1)}</span>
                 <button
                   class="icon-button"
-                  disabled={offset() + 50 >= (current()?.total ?? 0)}
+                  disabled={offset() + MOOD_PAGE_SIZE >= (current()?.total ?? 0)}
                   aria-label={t("Suivant")}
-                  onClick={() => pageOffset(offset() + 50)}
+                  onClick={() => pageOffset(offset() + MOOD_PAGE_SIZE)}
                 >
                   <Icon name="forward" />
                 </button>

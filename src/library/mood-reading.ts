@@ -1,3 +1,4 @@
+import { createMemo } from "solid-js";
 import { sourceCapabilities } from "./album-visibility";
 import { referenceSource } from "./sources";
 import { requestAede } from "../platform/desktop";
@@ -5,6 +6,23 @@ import { t } from "../i18n";
 import { parseMoods, type MoodPage } from "./moods";
 import type { AccountSession } from "./server";
 import type { SourceId } from "./sources";
+export const MOOD_PAGE_SIZE = 50;
+
+/** A change of owner or mood retires earlier playback reads, including a round trip. */
+export function createMoodPlaybackAdmission(owner: () => object, selected: () => string) {
+  const scope = createMemo(() => ({ owner: owner(), selected: selected() }));
+  return () => {
+    const held = scope();
+    return () => scope() === held;
+  };
+}
+
+/** A confirmed page can fall past the end of a selection after results shrink. */
+export function moodRecoveryOffset(page: Pick<MoodPage, "offset" | "total">): number | undefined {
+  if (page.offset > 0 && page.offset >= page.total)
+    return Math.floor(Math.max(0, page.total - 1) / MOOD_PAGE_SIZE) * MOOD_PAGE_SIZE;
+}
+
 /** Trust only a complete page from the requesting source before rendering it or starting playback. */
 export function assertMoodWindow(page: MoodPage, source: SourceId, offset: number, limit: number) {
   if (
@@ -88,7 +106,7 @@ export async function readMoodReply(
       {
         ...(key.selected ? { mood: key.selected } : {}),
         offset: String(key.offset),
-        limit: "50",
+        limit: String(MOOD_PAGE_SIZE),
         ...(capabilities.includes("mood_audio_features") ? { audio: "true" } : {}),
         ...(key.offset && key.expected ? { revision: key.expected } : {}),
       },
@@ -102,7 +120,7 @@ export async function readMoodReply(
   if (key.offset && key.expected && page.selection_revision !== key.expected)
     throw new Error(t("Sélection modifiée ; resynchronisez la bibliothèque."));
   return {
-    page: assertMoodWindow(page, key.source, key.offset, 50),
+    page: assertMoodWindow(page, key.source, key.offset, MOOD_PAGE_SIZE),
     audio: capabilities.includes("mood_audio_features"),
     extractable: capabilities.includes("mood_audio_extraction"),
   };

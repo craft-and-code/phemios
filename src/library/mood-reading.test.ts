@@ -1,5 +1,11 @@
+import { createRoot, createSignal } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
-import { readMoodPlayback, readMoodReply } from "./mood-reading";
+import {
+  createMoodPlaybackAdmission,
+  moodRecoveryOffset,
+  readMoodPlayback,
+  readMoodReply,
+} from "./mood-reading";
 import { requestAede } from "../platform/desktop";
 vi.mock("../platform/desktop", () => ({ requestAede: vi.fn() }));
 afterEach(() => vi.resetAllMocks());
@@ -165,4 +171,62 @@ it("refuses a page whose revision differs from the requested metadata snapshot",
       selection_revision: "fedcba0987654321",
     });
   await expect(readMoodReply(captured, () => true)).rejects.toThrow(/Sélection modifiée/);
+});
+
+it.each(["mood", "visibility"] as const)(
+  "retires a pending playback read after the %s changed and returned",
+  async (change) => {
+    const originalOwner = {};
+    const scope = createRoot((dispose) => {
+      const [owner, setOwner] = createSignal(originalOwner);
+      const [selected, setSelected] = createSignal("calm");
+      return {
+        dispose,
+        setOwner,
+        setSelected,
+        capture: createMoodPlaybackAdmission(owner, selected),
+      };
+    });
+    let deliver!: (page: unknown) => void;
+    vi.mocked(requestAede).mockImplementationOnce(
+      () => new Promise((resolve) => (deliver = resolve)),
+    );
+    const selection = { moods: [], total: 1, offset: 0, scanned_at: 4 };
+    try {
+      const pending = readMoodPlayback(
+        { ...key, selected: "calm", audio: false, selection },
+        scope.capture(),
+      );
+      if (change === "mood") {
+        scope.setSelected("party");
+        scope.setSelected("calm");
+      } else {
+        scope.setOwner({});
+        scope.setOwner(originalOwner);
+      }
+      deliver({
+        ...selection,
+        items: [
+          {
+            reference: "track:@phemios/server/one",
+            title: "First",
+            release: null,
+            number: 1,
+            album_total: 1,
+            reason: { tag: null, genre: "Rock" },
+          },
+        ],
+      });
+      await expect(pending).resolves.toBeUndefined();
+    } finally {
+      scope.dispose();
+    }
+  },
+);
+
+it("moves an obsolete mood page to the last available offset", () => {
+  expect(moodRecoveryOffset({ offset: 100, total: 103 })).toBeUndefined();
+  expect(moodRecoveryOffset({ offset: 100, total: 51 })).toBe(50);
+  expect(moodRecoveryOffset({ offset: 50, total: 0 })).toBe(0);
+  expect(moodRecoveryOffset({ offset: 0, total: 0 })).toBeUndefined();
 });
