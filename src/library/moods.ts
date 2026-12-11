@@ -35,6 +35,32 @@ export interface MoodPage {
     warming: boolean;
   };
 }
+export interface MoodDraft {
+  name: string;
+  tags: string;
+  genres: string;
+}
+/** An untouched localized preset must keep the engine's built-in rule. */
+export function moodRuleUpdate(
+  id: string,
+  draft: MoodDraft,
+  initial: MoodDraft,
+): MoodRule | undefined {
+  const criteria = (value: string) =>
+    value
+      .split(",")
+      .map((term) => term.trim())
+      .filter(Boolean);
+  const fields = (value: MoodDraft) => ({
+    name: value.name,
+    tags: criteria(value.tags),
+    genres: criteria(value.genres),
+  });
+  const next = fields(draft);
+  if (JSON.stringify(next) === JSON.stringify(fields(initial))) return undefined;
+  return { id, ...next };
+}
+
 /** Atmospheres remain explainable personal rules, not inferred emotions. */
 export function parseMoods(raw: unknown): MoodPage {
   const row = raw as MoodPage;

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { moodName, moodReason, parseMoods } from "./moods";
+import { moodName, moodReason, moodRuleUpdate, parseMoods } from "./moods";
 const rule = { id: "energy", name: "Energy", tags: ["sport"], genres: [] };
 it("preserves a renamed starter atmosphere instead of replacing its name with a translation", () => {
   expect(moodName({ ...rule, name: "My workout" })).toBe("My workout");
@@ -138,4 +138,27 @@ it("refuses fabricated acoustic explanations and an invalid paging revision", ()
   ])
     expect(() => parseMoods({ ...page, items: [{ ...item, reason }] })).toThrow();
   expect(() => parseMoods({ ...page, selection_revision: "wrong" })).toThrow();
+});
+
+it("keeps an untouched translated starter atmosphere as the built-in rule", () => {
+  const original = { name: moodName(rule), tags: "sport", genres: "" };
+  expect(moodRuleUpdate(rule.id, original, original)).toBeUndefined();
+  expect(moodRuleUpdate(rule.id, { ...original, tags: " sport, " }, original)).toBeUndefined();
+  expect(moodRuleUpdate(rule.id, { ...original, tags: "sport, Running" }, original)).toEqual({
+    id: "energy",
+    name: "Énergie",
+    tags: ["sport", "Running"],
+    genres: [],
+  });
+});
+
+it("prepares a new atmosphere from the typed fields", () => {
+  const initial = { name: "", tags: "", genres: "" };
+  const draft = { name: "Mon ambiance", tags: " calme ", genres: "Rock, Trip Hop" };
+  expect(moodRuleUpdate("custom:one", draft, initial)).toEqual({
+    id: "custom:one",
+    name: "Mon ambiance",
+    tags: ["calme"],
+    genres: ["Rock", "Trip Hop"],
+  });
 });

@@ -18,7 +18,13 @@ import { batch, createMemo, on, createEffect, createSignal, onCleanup, For, Show
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
-import { moodName, moodReason, type MoodRule } from "../library/moods";
+import {
+  moodName,
+  moodReason,
+  moodRuleUpdate,
+  type MoodDraft,
+  type MoodRule,
+} from "../library/moods";
 import { Icon } from "../components/Icon";
 import { CatalogueArtwork } from "../components/CatalogueArtwork";
 import { EmptyState } from "../components/EmptyState";
@@ -27,11 +33,10 @@ export function MoodsPage(props: { query: string }) {
   const library = useLibrary(),
     [selected, setSelected] = createSignal(""),
     [offset, setOffset] = createSignal(0),
-    [editing, setEditing] = createSignal(false),
+    [editing, setEditing] = createSignal<{ id: string; initial: MoodDraft }>(),
     [name, setName] = createSignal(""),
     [tags, setTags] = createSignal(""),
     [genres, setGenres] = createSignal(""),
-    [id, setId] = createSignal(""),
     [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal(""),
     [submitting, setSubmitting] = createSignal(false),
@@ -67,8 +72,8 @@ export function MoodsPage(props: { query: string }) {
     retainedMoodDirectory(last, currentReply(), readKey()),
   );
   const directory = () => lastDirectory()?.page?.moods;
-  function reloadFirstPage() {
-    if (!offset() && !expected()) return refetch();
+  function reloadFirstPage(refresh = refetch) {
+    if (!offset() && !expected()) return refresh();
     batch(() => {
       setOffset(0);
       setExpected("");
@@ -82,11 +87,10 @@ export function MoodsPage(props: { query: string }) {
       setSelected("");
       setOffset(0);
       setExpected("");
-      setEditing(false);
+      setEditing(undefined);
       setName("");
       setTags("");
       setGenres("");
-      setId("");
       setError("");
       setBusy(false);
       setSubmitting(false);
@@ -160,46 +164,43 @@ export function MoodsPage(props: { query: string }) {
     });
   }
   function edit(rule?: MoodRule) {
-    setId(rule?.id ?? `custom:${crypto.randomUUID()}`);
-    setName(rule ? moodName(rule) : "");
-    setTags(rule?.tags.join(", ") ?? "");
-    setGenres(rule?.genres.join(", ") ?? "");
-    setEditing(true);
+    const initial = {
+      name: rule ? moodName(rule) : "",
+      tags: rule?.tags.join(", ") ?? "",
+      genres: rule?.genres.join(", ") ?? "",
+    };
+    setName(initial.name);
+    setTags(initial.tags);
+    setGenres(initial.genres);
+    setEditing({ id: rule?.id ?? `custom:${crypto.randomUUID()}`, initial });
   }
   async function save() {
     const admitted = actions.capture(),
       session = library.session(),
       source = library.source(),
-      savedId = id();
-    if (!admitted() || !session || session.account.role === "auditor" || busy()) return;
-    setBusy(true);
+      editor = editing();
+    if (!admitted() || !session || !editor || session.account.role === "auditor" || busy()) return;
+    const update = moodRuleUpdate(
+      editor.id,
+      { name: name(), tags: tags(), genres: genres() },
+      editor.initial,
+    );
     setError("");
+    if (!update) {
+      setEditing(undefined);
+      return;
+    }
+    setBusy(true);
     try {
-      await requestAede(
-        "/api/me/v1/moods",
-        {},
-        "PUT",
-        {
-          id: savedId,
-          name: name(),
-          tags: tags()
-            .split(",")
-            .map((value) => value.trim())
-            .filter(Boolean),
-          genres: genres()
-            .split(",")
-            .map((value) => value.trim())
-            .filter(Boolean),
-        },
-        source,
-        session,
-      );
+      await requestAede("/api/me/v1/moods", {}, "PUT", update, source, session);
       if (!admitted()) return;
-      setEditing(false);
-      if (selected() === savedId) void reloadFirstPage();
+      const stillEditing = editing() === editor;
+      if (stillEditing) setEditing(undefined);
+      if (!stillEditing || selected() === editor.id)
+        void reloadFirstPage(response.refetchAfterWrite);
       else
         batch(() => {
-          setSelected(savedId);
+          setSelected(editor.id);
           setOffset(0);
           setExpected("");
         });
@@ -373,7 +374,7 @@ export function MoodsPage(props: { query: string }) {
             <button class="primary" disabled={busy()} type="submit">
               {t("Enregistrer")}
             </button>
-            <button type="button" onClick={() => setEditing(false)}>
+            <button type="button" onClick={() => setEditing(undefined)}>
               {t("Annuler")}
             </button>
           </div>
