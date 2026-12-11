@@ -134,6 +134,7 @@ impl Client {
                 (
                     "POST",
                     "/api/admin/v1/file-tags/read"
+                    | "/api/admin/v1/file-tags/pictures"
                     | "/api/admin/v1/file-tags/write"
                     | "/api/admin/v1/file-tags/identify",
                 ) => 1024 * 1024,
@@ -161,6 +162,7 @@ impl Client {
                         "/api/admin/v1/file-tags/read"
                             | "/api/admin/v1/file-tags/write"
                             | "/api/admin/v1/file-tags/identify"
+                            | "/api/admin/v1/file-tags/pictures"
                     )
                 {
                     // Packet/revision verification can read large originals; never retry a write.
@@ -265,6 +267,9 @@ impl Client {
             "/api/admin/v1/library-tools/documents" | "/api/me/v1/backup"
         ) {
             (2 * crate::library_documents::MAX_DOCUMENT + 1024) as u64
+        } else if path == "/api/admin/v1/file-tags/pictures" {
+            // An 8 MiB original is sent as hex plus its bounded identity envelope.
+            JSON_LIMIT + 1024
         } else {
             JSON_LIMIT
         };

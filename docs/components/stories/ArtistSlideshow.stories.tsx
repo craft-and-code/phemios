@@ -11,7 +11,11 @@ function Example(props: { durationMs?: number }) {
     {
       id: "disc",
       title: "Photo du CD",
-      load: async () => ({ kind: "image" as const, url: landscape }),
+      load: async () => ({
+        kind: "image" as const,
+        url: landscape,
+        imageFacts: { format: "svg", bytes: 573_000 },
+      }),
     },
     { id: "booklet", title: "Livret scanné", url: landscape },
   ];
@@ -59,8 +63,20 @@ export const Navigate: Story = {
     expect(gallery.getByRole("img", { name: "Pochette" })).toBeVisible();
     await userEvent.keyboard("{ArrowRight}");
     expect(await gallery.findByRole("img", { name: "Photo du CD" })).toBeVisible();
+    const imageFacts = await gallery.findByText(/px · SVG · 573 Ko/);
+    const facts = imageFacts.getBoundingClientRect();
+    const controls = close.ownerDocument
+      .querySelector(".artist-slide-controls")!
+      .getBoundingClientRect();
+    const caption = imageFacts.parentElement!.getBoundingClientRect();
+    expect(Math.abs(caption.right - facts.right)).toBeLessThan(1);
+    if (caption.width > 600)
+      expect(
+        Math.abs(controls.top + controls.height / 2 - facts.top - facts.height / 2),
+      ).toBeLessThan(1);
     await userEvent.click(gallery.getByRole("button", { name: "Livret scanné" }));
     expect(gallery.getByRole("img", { name: "Livret scanné" })).toBeVisible();
+    expect(gallery.queryByText(/573 Ko/)).toBeNull();
     expect(dialog.getBoundingClientRect().width).toBeCloseTo(
       canvasElement.ownerDocument.documentElement.clientWidth,
       0,

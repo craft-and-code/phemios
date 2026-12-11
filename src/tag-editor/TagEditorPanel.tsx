@@ -9,6 +9,7 @@ import { t } from "../i18n";
 import { createTagTable } from "./table-state";
 import { TagIdentification } from "./TagIdentification";
 import { TagBatch } from "./TagBatch";
+import { TagPictures } from "./TagPictures";
 import { TagTable } from "./TagTable";
 import { TagReview } from "./TagReview";
 import { TagNumbering } from "./TagNumbering";
@@ -69,6 +70,9 @@ export function TagEditorPanel(props: {
           </CheckboxRow>
         </div>
         <div class="tag-editor-pane" hidden={pane() !== "selection"}>
+          <Show when={pane() === "selection" && open() && e.pictures}>
+            {(pictures) => <TagPictures editor={e} pictures={pictures()} />}
+          </Show>
           <TagNumbering editor={e} order={() => table.rows().map((row) => row.reference)} />
           <TagIdentification editor={e} />
           <TagBatch editor={e} />

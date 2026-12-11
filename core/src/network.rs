@@ -219,6 +219,26 @@ impl Client {
         kind: &str,
         current: impl Fn() -> Result<(), String>,
     ) -> Result<Vec<u8>, String> {
+        self.catalogue_artwork(reference, kind, false, current)
+    }
+
+    /// Fetch the exact source image for a full-window viewer, without a thumbnail size.
+    pub fn original_artwork_admitted(
+        &self,
+        reference: &str,
+        kind: &str,
+        current: impl Fn() -> Result<(), String>,
+    ) -> Result<Vec<u8>, String> {
+        self.catalogue_artwork(reference, kind, true, current)
+    }
+
+    fn catalogue_artwork(
+        &self,
+        reference: &str,
+        kind: &str,
+        original: bool,
+        current: impl Fn() -> Result<(), String>,
+    ) -> Result<Vec<u8>, String> {
         if reference.len() > 16 * 1024
             || !matches!(
                 kind,
@@ -233,12 +253,14 @@ impl Client {
         {
             return Err("Image non prise en charge.".into());
         }
-        let size = if matches!(kind, "cover" | "portrait" | "logo" | "contributor-portrait") {
-            "512"
-        } else {
-            "1920"
-        };
-        self.read_artwork(reference, kind, Some(size), &current)
+        let size = (!original).then_some({
+            if matches!(kind, "cover" | "portrait" | "logo" | "contributor-portrait") {
+                "512"
+            } else {
+                "1920"
+            }
+        });
+        self.read_artwork(reference, kind, size, &current)
     }
     /// Read an unowned group's cached cover or explicitly request archive acquisition on Aède.
     /// Retain the session's TLS identity while allowing a longer per-request timeout.
@@ -612,6 +634,7 @@ fn allowed(method: &str, path: &str) -> bool {
                     | "/api/admin/v1/network-audio/discover"
                     | "/api/admin/v1/network-audio/inspect"
                     | "/api/admin/v1/network-audio/play"
+                    | "/api/admin/v1/file-tags/pictures"
                     | "/api/admin/v1/file-tags/read"
                     | "/api/admin/v1/file-tags/write"
                     | "/api/admin/v1/file-tags/musicbrainz"

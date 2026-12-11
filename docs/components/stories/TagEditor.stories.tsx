@@ -10,14 +10,16 @@ import { createTagEditor } from "../../../src/tag-editor/controller";
 import type { AccountSession } from "../../../src/library/server";
 import { QueueAddView } from "../../../src/components/QueueAddView";
 import { Icon } from "../../../src/components/Icon";
+import fixturePhoto from "../fixtures/artist-magazine-photo.png";
+import fixtureLabel from "../fixtures/label-logo-grayscale-alpha.png";
 import type { Snapshot } from "../../../src/tag-editor/model";
 const meta = {
   title: "Tools/TagEditor",
   parameters: { layout: "fullscreen" },
-  args: { rows: 2, pending: false, untagged: false },
-} satisfies Meta<{ rows: number; pending: boolean; untagged: boolean }>;
+  args: { rows: 2, pending: false, untagged: false, pictures: false },
+} satisfies Meta<{ rows: number; pending: boolean; untagged: boolean; pictures: boolean }>;
 export default meta;
-type Story = StoryObj<{ rows: number; pending: boolean; untagged: boolean }>;
+type Story = StoryObj<{ rows: number; pending: boolean; untagged: boolean; pictures: boolean }>;
 export const Review: Story = {
   render: (args) => {
     const owner: AccountSession = {
@@ -78,10 +80,13 @@ export const Review: Story = {
     });
     const editor = createTagEditor({
       cached: async () => true,
+      ...(args.pictures ? { pictures: async () => true } : {}),
       scope: () => ({ source: "local", owner }),
       request: async (path, raw) => {
         const body = raw as {
           references?: string[];
+          id?: string;
+          role?: number;
           reference?: string;
           operation?: string;
           recording_id?: string;
@@ -90,6 +95,48 @@ export const Review: Story = {
           cached?: boolean;
           changes?: { reference: string; fields: Snapshot["fields"] }[];
         };
+        if (path.endsWith("/pictures")) {
+          // Original fictional images exercise the same hex/blob path as the desktop API.
+          const images = await Promise.all(
+            [fixturePhoto, fixtureLabel].map(
+              async (url) => new Uint8Array(await (await fetch(url)).arrayBuffer()),
+            ),
+          );
+          const admitted = sourceRows.filter((row) => body.references?.includes(row.reference));
+          const [photo, label] = images;
+          const items = [
+            { id: "a".repeat(64), role: 3, data: photo!, file: "one", shared: true },
+            { id: "b".repeat(64), role: 3, data: label!, file: "two", shared: false },
+            { id: "b".repeat(64), role: 4, data: label!, file: "one", shared: false },
+          ];
+          if (body.references) {
+            return {
+              partial: false,
+              items: items.flatMap((item) => {
+                const row = item.shared
+                  ? admitted[0]
+                  : admitted.find((row) => row.key === item.file);
+                return row
+                  ? [
+                      {
+                        id: item.id,
+                        role: item.role,
+                        format: "png",
+                        bytes: item.data.length,
+                        reference: row.reference,
+                        count: item.shared ? admitted.length : 1,
+                      },
+                    ]
+                  : [];
+              }),
+            };
+          }
+          const image = items.find((item) => item.id === body.id && item.role === body.role)!;
+          const encoded = Array.from(image.data, (byte) => byte.toString(16).padStart(2, "0")).join(
+            "",
+          );
+          return { id: image.id, role: image.role, format: "png", encoded };
+        }
         if (path.endsWith("/identify")) {
           if (body.operation === "analyze")
             return {
@@ -792,5 +839,41 @@ export const ClearConsistency: Story = {
     ).toBeGreaterThanOrEqual(12);
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
     canvasElement.dataset.tagEditorChecked = "passed";
+  },
+};
+
+export const EmbeddedPictures: Story = {
+  render: Review.render!,
+  args: { pictures: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Ajouter Northern Lights" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Ajouter Another Morning" }));
+    await userEvent.click(canvas.getByRole("button", { name: /^Sélection \(/ }));
+    const section = within(canvas.getByRole("region", { name: "Images intégrées" }));
+    const preview = await section.findByRole("button", { name: "Agrandir l’image" });
+    expect(await section.findByText(/px · PNG/)).toBeVisible();
+    expect(section.getByText("Dans 2 pistes sélectionnées")).toBeVisible();
+    expect(section.getByText("1/2")).toBeVisible();
+    await userEvent.click(section.getByRole("button", { name: "Image suivante" }));
+    expect(section.getByText("2/2")).toBeVisible();
+    expect(section.getByText("Dans 1 piste sélectionnée")).toBeVisible();
+    await userEvent.click(section.getByRole("combobox", { name: "Type d’image" }));
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(body.getByRole("option", { name: "Verso de la pochette" }));
+    expect(section.queryByRole("button", { name: "Image suivante" })).toBeNull();
+    await userEvent.click(await section.findByRole("button", { name: "Agrandir l’image" }));
+    const dialog = within(body.getByRole("dialog"));
+    expect(dialog.getByRole("heading", { name: "Verso de la pochette" })).toBeVisible();
+    expect(await dialog.findByText(/px · PNG/)).toBeVisible();
+    await userEvent.click(dialog.getByRole("button", { name: "Fermer la pochette" }));
+    expect(body.queryByRole("dialog")).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Ne rien sélectionner" }));
+    expect(section.queryByRole("button", { name: "Agrandir l’image" })).toBeNull();
+    expect(
+      section.getByText("Sélectionnez des pistes pour voir leurs images intégrées."),
+    ).toBeVisible();
+    expect(preview).not.toBeInTheDocument();
+    canvasElement.dataset.tagPicturesChecked = "passed";
   },
 };

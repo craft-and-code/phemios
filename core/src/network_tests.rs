@@ -61,7 +61,7 @@ fn transient_artwork_admission_is_retried_before_declaring_a_cover_missing() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let server = format!("http://{}", listener.local_addr().unwrap());
     let worker = std::thread::spawn(move || {
-        for attempt in 0..2 {
+        for attempt in 0..3 {
             let (mut stream, _) = listener.accept().unwrap();
             stream
                 .set_read_timeout(Some(Duration::from_secs(3)))
@@ -75,6 +75,11 @@ fn transient_artwork_admission_is_retried_before_declaring_a_cover_missing() {
             }
             let request = String::from_utf8(request).unwrap();
             assert!(request.starts_with("GET /api/v1/artwork?"));
+            let line = request.lines().next().unwrap();
+            assert_eq!(line.contains("&size=512"), attempt < 2);
+            if attempt == 2 {
+                assert!(!line.contains("size="));
+            }
             assert!(
                 request
                     .to_ascii_lowercase()
@@ -82,6 +87,8 @@ fn transient_artwork_admission_is_retried_before_declaring_a_cover_missing() {
             );
             if attempt == 0 {
                 stream.write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+            } else if attempt == 2 {
+                stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nContent-Type: image/jpeg\r\nConnection: close\r\n\r\n\xff\xd8\xff\xd9\x00").unwrap();
             } else {
                 stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 8\r\nContent-Type: image/png\r\nConnection: close\r\n\r\n\x89PNG\r\n\x1a\n").unwrap();
             }
@@ -101,6 +108,12 @@ fn transient_artwork_admission_is_retried_before_declaring_a_cover_missing() {
     assert_eq!(
         client.artwork("release:fictional", "cover").unwrap(),
         b"\x89PNG\r\n\x1a\n"
+    );
+    assert_eq!(
+        client
+            .original_artwork_admitted("release:fictional", "cover", || Ok(()))
+            .unwrap(),
+        b"\xff\xd8\xff\xd9\x00"
     );
     worker.join().unwrap();
 }
@@ -1504,6 +1517,7 @@ fn personal_backup_errors_use_known_messages_without_echoing_private_details() {
 fn file_tag_bridge_allows_only_explicit_post_routes() {
     for path in [
         "/api/admin/v1/file-tags/read",
+        "/api/admin/v1/file-tags/pictures",
         "/api/admin/v1/file-tags/write",
         "/api/admin/v1/file-tags/musicbrainz",
         "/api/admin/v1/file-tags/identify",

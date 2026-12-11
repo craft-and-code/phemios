@@ -76,8 +76,32 @@
 .artist-slide-stage > .artwork {
   inline-size: min(60vw, 300px);
 }
-.artist-slide-controls {
+.artist-slide-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
   margin-block: 6px;
+}
+.artist-slide-controls {
+  min-inline-size: 0;
+  flex: 1 1 20rem;
+}
+.artist-slide-image-facts {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.artist-slide-caption > .artist-slide-image-facts {
+  margin-inline-start: auto;
+  text-align: end;
+}
+.artist-slide-cover-footer {
+  display: grid;
+  justify-items: center;
+  padding-block: 8px 0;
+  text-align: center;
 }
 .artist-slide-controls span {
   overflow-wrap: anywhere;

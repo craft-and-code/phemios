@@ -1,4 +1,14 @@
 import { locale } from "../i18n";
+
+export type ImageFacts = { format: string; bytes: number };
+
+export function imageDescription(width: number, height: number, facts?: ImageFacts): string {
+  const size = width > 0 && height > 0 ? `${width} × ${height} px` : "";
+  return [size, facts?.format.toUpperCase(), facts && fileSize(facts.bytes)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /** Decimal file sizes match Finder; unknown facts never become zero. */
 export function fileSize(bytes: number): string {
   const units = locale() === "en" ? ["B", "KB", "MB", "GB", "TB"] : ["o", "Ko", "Mo", "Go", "To"];

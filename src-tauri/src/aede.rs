@@ -354,6 +354,7 @@ async fn aede_request_inner(
             | "/api/admin/v1/file-tags/write"
             | "/api/admin/v1/file-tags/musicbrainz"
             | "/api/admin/v1/file-tags/identify"
+            | "/api/admin/v1/file-tags/pictures"
     );
     let origin = if file_tags {
         let origin = phemios_core::federation::request_origin(&mut query, &mut None, fallback)?;
@@ -528,9 +529,14 @@ pub(crate) async fn aede_artwork(
     reference: String,
     kind: String,
     expected_session: Option<String>,
+    original: Option<bool>,
     state: State<'_, Aede>,
 ) -> Result<tauri::ipc::Response, String> {
     bridge(version)?;
+    let original = original.unwrap_or(false);
+    if original && expected_session.is_none() {
+        return Err("Session remplacée ou déconnectée. Reconnectez-vous.".into());
+    }
     let (origin, reference) = phemios_core::federation::resolve(&reference)?;
     let state = state.owner(origin);
     // Capture before the client: even a guest cache read must not outlive a later child login.
@@ -559,7 +565,11 @@ pub(crate) async fn aede_artwork(
                 )
             };
             admitted()?;
-            let bytes = client.artwork_admitted(&reference, &kind, admitted)?;
+            let bytes = if original {
+                client.original_artwork_admitted(&reference, &kind, admitted)?
+            } else {
+                client.artwork_admitted(&reference, &kind, admitted)?
+            };
             crate::sessions::scoped_dispatch(
                 &sessions,
                 &generation,
@@ -577,21 +587,42 @@ pub(crate) async fn aede_artwork(
         .clone()
         .ok_or("Synchronisez le catalogue avant les images.")?;
     let bytes = blocking(move || {
-        let image_revision = cache.image_revision()?;
+        let image_revision = if original {
+            None
+        } else {
+            Some(cache.image_revision()?)
+        };
         crate::sessions::generation_dispatch(&sessions, &generation, ticket, || {
-            let current =
-                || crate::sessions::with_generation(&sessions, &generation, ticket, || Ok(()));
+            let current = || {
+                if original {
+                    let client = session
+                        .as_ref()
+                        .ok_or("Connectez-vous à Aède pour afficher l’image originale.")?;
+                    crate::sessions::scoped_dispatch(
+                        &sessions,
+                        &generation,
+                        expected_session.as_deref(),
+                        client,
+                        || Ok(()),
+                    )
+                } else {
+                    crate::sessions::with_generation(&sessions, &generation, ticket, || Ok(()))
+                }
+            };
+            current()?;
             if let Some(client) = &session {
                 crate::snapshots::admit_artwork(client, &snapshot, &reference, current)?;
             }
-            if let Some(bytes) =
-                crate::sessions::with_generation(&sessions, &generation, ticket, || {
-                    cache.image(&snapshot, &reference, &kind)
-                })?
+            if !original
+                && let Some(bytes) =
+                    crate::sessions::with_generation(&sessions, &generation, ticket, || {
+                        cache.image(&snapshot, &reference, &kind)
+                    })?
             {
                 return Ok(bytes);
             }
             let client = session
+                .as_ref()
                 .ok_or("Cette image n’a pas encore été mise en cache. Connectez-vous à Aède.")?;
             let account = client.account();
             if snapshot["server"] != account["server"]
@@ -599,10 +630,15 @@ pub(crate) async fn aede_artwork(
             {
                 return Err("Synchronisez le compte connecté avant ses images.".into());
             }
-            let bytes = client.artwork_admitted(&reference, &kind, current)?;
-            crate::sessions::with_generation(&sessions, &generation, ticket, || {
-                cache.save_image_at(&snapshot, &reference, &kind, &bytes, image_revision)
-            })?;
+            let bytes = if let Some(revision) = image_revision {
+                let bytes = client.artwork_admitted(&reference, &kind, current)?;
+                crate::sessions::with_generation(&sessions, &generation, ticket, || {
+                    cache.save_image_at(&snapshot, &reference, &kind, &bytes, revision)
+                })?;
+                bytes
+            } else {
+                client.original_artwork_admitted(&reference, &kind, current)?
+            };
             Ok(bytes)
         })
     })

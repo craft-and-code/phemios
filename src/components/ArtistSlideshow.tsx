@@ -13,6 +13,7 @@ import { Portal } from "solid-js/web";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
 import { PageLoader } from "./PageLoader";
+import { imageDescription, type ImageFacts } from "../library/detail-format";
 import type { FolderContent } from "./folder-browser/model";
 import "./ArtistSlideshow.css";
 
@@ -20,6 +21,7 @@ export interface ArtistSlide {
   id: string;
   title: string;
   url?: string;
+  imageFacts?: ImageFacts | undefined;
   load?: (signal: AbortSignal) => Promise<FolderContent>;
 }
 
@@ -45,20 +47,37 @@ export function ArtistSlideshow(props: {
       props.slides.findIndex((slide) => slide.id === selection()),
     ),
   );
-  const [loaded, setLoaded] = createSignal(new Map<string, FolderContent>());
-  const [failure, setFailure] = createSignal<{ id: string; url: string | undefined }>();
-  const [decoded, setDecoded] = createSignal<{ id: string; url: string }>();
+  const [loaded, setLoaded] = createSignal(new Map<ArtistSlide, FolderContent>());
+  const [failure, setFailure] = createSignal<{ slide: ArtistSlide; url: string | undefined }>();
+  const [decoded, setDecoded] = createSignal<{
+    slide: ArtistSlide;
+    url: string;
+    width: number;
+    height: number;
+  }>();
   const active = () => props.slides[index()];
-  const activeId = createMemo(() => active()?.id);
   const multiple = createMemo(() => props.slides.length > 1);
   const url = (slide: ArtistSlide | undefined) =>
-    slide?.url ?? (slide && loaded().get(slide.id)?.url);
+    slide?.load ? loaded().get(slide)?.url : slide?.url;
   const currentUrl = createMemo(() => url(active()));
-  const label = () => t(props.cover ? "Pochette de {0}" : "Diaporama : {0}", props.title);
   const failed = createMemo(() => {
     const frame = failure();
-    return !!frame && frame.id === activeId() && frame.url === currentUrl();
+    return !!frame && frame.slide === active() && frame.url === currentUrl();
   });
+  const description = createMemo(() => {
+    const frame = decoded();
+    const slide = active();
+    if (!frame || !slide || frame.slide !== slide || frame.url !== currentUrl() || failed())
+      return "";
+    const facts = slide.load ? loaded().get(slide)?.imageFacts : slide.imageFacts;
+    return imageDescription(frame.width, frame.height, facts);
+  });
+  const imageFacts = () => (
+    <Show when={description()}>
+      <p class="artist-slide-image-facts">{description()}</p>
+    </Show>
+  );
+  const label = () => t(props.cover ? "Pochette de {0}" : "Diaporama : {0}", props.title);
   const windowSlides = createMemo(() => {
     const start = Math.max(0, Math.min(index() - 2, props.slides.length - 5));
     return props.slides.slice(start, start + 5);
@@ -72,7 +91,7 @@ export function ArtistSlideshow(props: {
     if (size) select(props.slides[(index() + step + size) % size]?.id);
   }
   createEffect(
-    on(activeId, () => {
+    on(active, () => {
       setFailure(undefined);
       setDecoded(undefined);
     }),
@@ -80,32 +99,35 @@ export function ArtistSlideshow(props: {
   createEffect(
     on([active, windowSlides], ([selected, nearby]) => {
       const abort = new AbortController();
-      const keep = new Set(nearby.map((slide) => slide.id));
+      const keep = new Set(nearby.filter((slide) => !slide.url || slide === selected));
       const retained = new Map(loaded());
-      for (const [id, frame] of retained) {
-        if (keep.has(id)) continue;
+      for (const [slide, frame] of retained) {
+        if (keep.has(slide)) continue;
         frame.dispose?.();
-        retained.delete(id);
+        retained.delete(slide);
       }
       setLoaded(retained);
       onCleanup(() => abort.abort());
       if (!selected) return;
       if (selection() === undefined) select(selected.id);
       void (async () => {
-        for (const slide of [selected, ...nearby.filter((slide) => slide.id !== selected.id)]) {
-          if (!slide.load || loaded().has(slide.id) || abort.signal.aborted) continue;
+        for (const slide of [
+          selected,
+          ...nearby.filter((slide) => slide !== selected && !slide.url),
+        ]) {
+          if (!slide.load || loaded().has(slide) || abort.signal.aborted) continue;
           try {
             const frame = await slide.load(abort.signal);
             if (abort.signal.aborted || !frame.url) {
               frame.dispose?.();
-              if (!abort.signal.aborted && slide.id === selected.id)
-                setFailure({ id: selected.id, url: undefined });
+              if (!abort.signal.aborted && slide === selected)
+                setFailure({ slide: selected, url: undefined });
               continue;
             }
-            setLoaded((previous) => new Map(previous).set(slide.id, frame));
+            setLoaded((previous) => new Map(previous).set(slide, frame));
           } catch {
-            if (!abort.signal.aborted && slide.id === selected.id)
-              setFailure({ id: selected.id, url: undefined });
+            if (!abort.signal.aborted && slide === selected)
+              setFailure({ slide: selected, url: undefined });
           }
         }
       })();
@@ -113,9 +135,9 @@ export function ArtistSlideshow(props: {
   );
   createEffect(() => {
     if (!playing() || !multiple()) return;
-    const id = activeId();
+    const slide = active();
     const image = decoded();
-    if (!id || (!failed() && (image?.id !== id || image.url !== currentUrl()))) return;
+    if (!slide || (!failed() && (image?.slide !== slide || image.url !== currentUrl()))) return;
     const timer = setTimeout(() => move(1), props.durationMs);
     onCleanup(() => clearTimeout(timer));
   });
@@ -216,13 +238,18 @@ export function ArtistSlideshow(props: {
                     <img
                       src={source}
                       alt={slide.title}
-                      onLoad={() => {
-                        if (activeId() === slide.id && currentUrl() === source)
-                          setDecoded({ id: slide.id, url: source });
+                      onLoad={({ currentTarget }) => {
+                        if (active() === slide && currentUrl() === source)
+                          setDecoded({
+                            slide,
+                            url: source,
+                            width: currentTarget.naturalWidth,
+                            height: currentTarget.naturalHeight,
+                          });
                       }}
                       onError={() => {
-                        if (activeId() === slide.id && currentUrl() === source)
-                          setFailure({ id: slide.id, url: source });
+                        if (active() === slide && currentUrl() === source)
+                          setFailure({ slide, url: source });
                       }}
                     />
                   )}
@@ -231,42 +258,48 @@ export function ArtistSlideshow(props: {
             )}
           </Show>
         </div>
+        <Show when={props.cover && description()}>
+          <footer class="artist-slide-cover-footer">{imageFacts()}</footer>
+        </Show>
         <Show when={!props.cover && active()}>
           {(slide) => (
             <footer>
-              <div class="artist-slide-controls">
-                <button
-                  class="icon-button"
-                  type="button"
-                  aria-label={t("Image précédente")}
-                  disabled={props.slides.length < 2}
-                  onClick={() => move(-1)}
-                >
-                  <Icon name="back" />
-                </button>
-                <button
-                  class="icon-button"
-                  type="button"
-                  aria-label={
-                    playing() ? t("Mettre le diaporama en pause") : t("Lancer le diaporama")
-                  }
-                  disabled={props.slides.length < 2}
-                  onClick={() => setPlaying(!playing())}
-                >
-                  <Icon name={playing() ? "pause" : "play"} />
-                </button>
-                <button
-                  class="icon-button"
-                  type="button"
-                  aria-label={t("Image suivante")}
-                  disabled={props.slides.length < 2}
-                  onClick={() => move(1)}
-                >
-                  <Icon name="forward" />
-                </button>
-                <span>
-                  {index() + 1}/{props.slides.length} · {slide().title}
-                </span>
+              <div class="artist-slide-caption">
+                <div class="artist-slide-controls">
+                  <button
+                    class="icon-button"
+                    type="button"
+                    aria-label={t("Image précédente")}
+                    disabled={props.slides.length < 2}
+                    onClick={() => move(-1)}
+                  >
+                    <Icon name="back" />
+                  </button>
+                  <button
+                    class="icon-button"
+                    type="button"
+                    aria-label={
+                      playing() ? t("Mettre le diaporama en pause") : t("Lancer le diaporama")
+                    }
+                    disabled={props.slides.length < 2}
+                    onClick={() => setPlaying(!playing())}
+                  >
+                    <Icon name={playing() ? "pause" : "play"} />
+                  </button>
+                  <button
+                    class="icon-button"
+                    type="button"
+                    aria-label={t("Image suivante")}
+                    disabled={props.slides.length < 2}
+                    onClick={() => move(1)}
+                  >
+                    <Icon name="forward" />
+                  </button>
+                  <span>
+                    {index() + 1}/{props.slides.length} · {slide().title}
+                  </span>
+                </div>
+                {imageFacts()}
               </div>
               <div class="artist-slide-thumbnails">
                 <For each={windowSlides()}>
@@ -278,7 +311,7 @@ export function ArtistSlideshow(props: {
                       aria-pressed={item.id === slide().id}
                       onClick={() => select(item.id)}
                     >
-                      <Show when={url(item)} fallback={<Icon name="image" />}>
+                      <Show when={item.url ?? url(item)} fallback={<Icon name="image" />}>
                         {(source) => <img src={source()} alt="" />}
                       </Show>
                     </button>

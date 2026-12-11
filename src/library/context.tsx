@@ -11,6 +11,7 @@ import { createLocalPlayerControl } from "./local-player-control";
 import { createListenBrainz } from "./listenbrainz";
 import { createPreferredCovers } from "./preferred-covers";
 import { sourceCapabilities } from "./album-visibility";
+import type { FolderContent } from "../components/folder-browser/model";
 import { createMtvSession } from "../mtv/session";
 import { createTelevisionWindow } from "../presentation/television-window";
 import { createPresentation } from "../presentation/controller";
@@ -98,6 +99,7 @@ import { createStore } from "solid-js/store";
 import { demoAlbums, demoArtists } from "../demo/catalog";
 import {
   artworkAede,
+  originalArtworkAede,
   manageImageCache,
   cachedAede,
   clearServerCache as clearServerCacheNative,
@@ -217,6 +219,7 @@ interface Library {
   disconnect: () => Promise<void>;
   refreshPreferredCovers: (source: SourceId) => Promise<unknown> | void | null;
   image: (reference: string, kind: string) => string | undefined;
+  originalImage: (reference: string, kind: string, signal: AbortSignal) => Promise<FolderContent>;
   imageError: (reference: string, kind: string) => string | undefined;
   warmImage: (reference: string, kind: string) => Promise<void>;
   refreshArtistImages: (
@@ -1062,6 +1065,34 @@ export function LibraryProvider(props: ParentProps) {
       }
     };
   }
+  async function originalImage(
+    reference: string,
+    kind: string,
+    signal: AbortSignal,
+  ): Promise<FolderContent> {
+    const exact = preferredCovers.reference(reference, kind);
+    const origin = referenceSource(exact),
+      owner = sessionFor(exact),
+      policy = parental.viewScope();
+    const current = () =>
+      !signal.aborted &&
+      owner === sessionFor(exact) &&
+      policy === parental.viewScope() &&
+      parental.available(origin) &&
+      exact === preferredCovers.reference(reference, kind);
+    if (!owner?.nativeSession || !current()) throw Error(t("Image originale indisponible."));
+    const data = await originalArtworkAede(exact, kind, owner.nativeSession);
+    if (!current()) throw Error(t("Image originale indisponible."));
+    const bytes = new Uint8Array(data);
+    const format = bytes[0] === 0x89 ? "png" : "jpeg";
+    const url = URL.createObjectURL(new Blob([bytes], { type: `image/${format}` }));
+    return {
+      kind: "image",
+      url,
+      imageFacts: { format, bytes: bytes.byteLength },
+      dispose: () => URL.revokeObjectURL(url),
+    };
+  }
   async function warmImage(reference: string, kind: string) {
     reference = preferredCovers.reference(reference, kind);
     const id = exactKey(reference, kind);
@@ -1796,6 +1827,9 @@ export function LibraryProvider(props: ParentProps) {
       requestAede("/api/auth/v1/session", {}, "GET", null, source, owner),
   });
   const tagEditor = createTagEditor({
+    pictures: async (scope) =>
+      !!scope.owner &&
+      (await sourceCapabilities(scope.source, scope.owner)).includes("file_tag_pictures_v1"),
     identify: async (scope) =>
       !!scope.owner &&
       (await sourceCapabilities(scope.source, scope.owner)).includes("file_tags_identify_v1"),
@@ -1922,6 +1956,7 @@ export function LibraryProvider(props: ParentProps) {
     refreshPreferredCovers: preferredCovers.refresh,
     image: (ref, kind) =>
       admittedSnapshot(referenceSource(ref)) ? images[key(ref, kind)] : undefined,
+    originalImage,
     imageError: (ref, kind) => imageErrors[key(ref, kind)],
     warmImage,
     refreshArtistImages,

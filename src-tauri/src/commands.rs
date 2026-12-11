@@ -96,6 +96,7 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "server_cache_clear",
             "image_cache_v1",
             "image_cache_artist_refresh_v1",
+            "original_artwork_v1",
             "local_exclusion_picker",
             "library_folder_actions",
             "library_folder_download",

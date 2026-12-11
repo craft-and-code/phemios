@@ -97,11 +97,26 @@ export function libraryFolderProvider(read: FolderRead, current: () => boolean):
         (image ? 8 : 2) * 1024 * 1024,
       );
       if (image) {
-        const extension = entry.name.split(".").at(-1)!.toLowerCase();
-        const type =
-          extension === "jpg" || extension === "jpeg" ? "image/jpeg" : `image/${extension}`;
+        const data = file.bytes;
+        const signature = (offset: number, text: string) =>
+          Array.from(text).every((character, i) => data[offset + i] === character.charCodeAt(0));
+        const format = signature(0, "\x89PNG")
+          ? "png"
+          : data[0] === 255 && data[1] === 216 && data[2] === 255
+            ? "jpeg"
+            : signature(0, "GIF8")
+              ? "gif"
+              : signature(0, "RIFF") && signature(8, "WEBP")
+                ? "webp"
+                : undefined;
+        const type = format ? `image/${format}` : "";
         const url = URL.createObjectURL(new Blob([file.bytes], { type }));
-        return { kind: "image", url, dispose: () => URL.revokeObjectURL(url) };
+        return {
+          kind: "image",
+          url,
+          ...(format ? { imageFacts: { format, bytes: data.byteLength } } : {}),
+          dispose: () => URL.revokeObjectURL(url),
+        };
       }
       let text: string;
       try {

@@ -136,24 +136,41 @@ export function ArtistPage(
   const galleryImages = createMemo(() => {
     const ref = props.artist.reference;
     const images = [
-      { id: "banner", title: t("Bannière"), url: banner() },
-      { id: "background", title: t("Arrière-plan"), url: background() },
-      { id: "portrait", title: t("Portrait"), url: library.image(ref, "portrait") },
+      { id: "banner", ref, kind: "banner", title: t("Bannière"), url: banner() },
+      { id: "background", ref, kind: "background", title: t("Arrière-plan"), url: background() },
+      {
+        id: "portrait",
+        ref,
+        kind: "portrait",
+        title: t("Portrait"),
+        url: library.image(ref, "portrait"),
+      },
       ...library
         .albums()
         .filter((album) => album.artist === ref)
         .slice(0, 200)
         .map((album) => ({
           id: album.reference,
+          ref: album.reference,
+          kind: "cover",
           title: album.title,
           url: library.image(album.reference, "cover"),
         })),
     ];
     const seen = new Set<string>();
-    return images.flatMap(({ id, title, url }) => {
+    return images.flatMap(({ id, ref, kind, title, url }) => {
       if (!url || seen.has(url)) return [];
       seen.add(url);
-      return [{ id, title, url }];
+      return [
+        {
+          id,
+          title,
+          url,
+          ...(library.demo
+            ? {}
+            : { load: (signal: AbortSignal) => library.originalImage(ref, kind, signal) }),
+        },
+      ];
     });
   });
   const folderGallery = createArtistGallery({

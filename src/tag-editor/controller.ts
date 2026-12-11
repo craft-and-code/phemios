@@ -1,4 +1,6 @@
 import { createTagIdentification } from "./identification";
+import { decodeTagPicture, parseTagPictures, type TagPicture } from "./pictures";
+import { afterAedeReadContention } from "../library/aede-read-contention";
 import { readTagRows, qualifyTagReference as qualify } from "./read";
 import { t } from "../i18n";
 import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
@@ -33,6 +35,7 @@ export function createTagEditor(options: {
   rescan?: (scope: Scope) => Promise<unknown>;
   cached?: (scope: Scope) => Promise<boolean>;
   identify?: (scope: Scope) => Promise<boolean>;
+  pictures?: (scope: Scope) => Promise<boolean>;
 }) {
   const scope = createMemo(options.scope),
     [rows, setRows] = createSignal<TagRow[]>([]),
@@ -231,9 +234,35 @@ export function createTagEditor(options: {
       );
     },
   });
+  const pictures = options.pictures && {
+    async inventory(references: readonly string[], current: () => boolean) {
+      const held = scope();
+      const admitted = () => alive && scope() === held && current();
+      const supported = await afterAedeReadContention(() => options.pictures!(held), admitted);
+      if (!admitted()) return;
+      if (!supported)
+        throw Error(t("Mettez à jour puis redémarrez Aède pour voir les images intégrées."));
+      const result = await afterAedeReadContention(
+        () => options.request(`${root}/pictures`, { references }, held),
+        admitted,
+      );
+      if (admitted()) return parseTagPictures(result, references);
+    },
+    async preview(picture: TagPicture, current: () => boolean) {
+      const held = scope();
+      const admitted = () => alive && scope() === held && current();
+      const { id, role, reference } = picture;
+      const result = await afterAedeReadContention(
+        () => options.request(`${root}/pictures`, { id, role, reference }, held),
+        admitted,
+      );
+      if (admitted()) return { picture, blob: decodeTagPicture(result, picture) };
+    },
+  };
   return {
     rows,
     identification,
+    pictures,
     identity: scope,
     includeExcluded,
     includeExclusions(value: boolean) {

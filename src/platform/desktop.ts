@@ -505,6 +505,21 @@ export const artworkAede = (reference: string, kind: string, expectedSession?: s
     kind,
     ...(expectedSession ? { expectedSession } : {}),
   });
+/** Full-window viewers consume original bytes and never report a cached thumbnail as the source. */
+export async function originalArtworkAede(
+  reference: string,
+  kind: string,
+  expectedSession: string,
+) {
+  if (!(await getRuntimeInfo()).capabilities?.includes("original_artwork_v1"))
+    throw Error(t("Mettez à jour puis redémarrez Phémios pour afficher l’image originale."));
+  return nativeCall<ArrayBuffer>("aede_artwork", {
+    reference,
+    kind,
+    expectedSession,
+    original: true,
+  });
+}
 export function requestAede<T>(
   path: string,
   query: Record<string, string> = {},

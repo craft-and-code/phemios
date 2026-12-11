@@ -1,3 +1,5 @@
+import type { ImageFacts } from "../../library/detail-format";
+
 export type EntryKind = "directory" | "audio" | "pdf" | "image" | "file" | "link";
 export interface DirectoryRef {
   id: string;
@@ -24,6 +26,7 @@ export interface FolderContent {
   kind: "text" | "image";
   text?: string;
   url?: string;
+  imageFacts?: ImageFacts;
   dispose?: () => void;
 }
 export interface FolderProvider {
