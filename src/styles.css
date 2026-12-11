@@ -471,16 +471,7 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.mood-card[data-mood="energy"] {
-  --mood-ink: var(--caution);
-}
-.mood-card[data-mood="calm"] {
-  --mood-ink: var(--success);
-}
-.mood-card[data-mood="focus"] {
-  --mood-ink: #bba8e9;
-}
-.mood-card:hover {
+.mood-cards .mood-card:hover {
   border-color: var(--mood-ink);
   color: var(--text);
 }
@@ -494,6 +485,9 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
   color: var(--mood-ink);
   background: color-mix(in srgb, var(--mood-ink) 15%, transparent);
 }
+.mood-card-custom-color .mood-card-icon {
+  color: color-mix(in srgb, var(--mood-ink) 55%, var(--text));
+}
 .mood-card-label {
   display: grid;
   gap: 3px;
@@ -504,6 +498,22 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
 .mood-card small,
 .mood-tracks small {
   color: var(--muted);
+}
+.mood-color-editor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--control-gap) 20px;
+}
+.mood-color-editor input[type="color"] {
+  width: 76px;
+  height: var(--form-control-height);
+  padding: 3px;
+}
+.mood-color-preview {
+  flex: 0 1 240px;
+  min-width: 0;
+  min-height: 84px;
 }
 .mood-empty-toggle {
   align-self: flex-start;

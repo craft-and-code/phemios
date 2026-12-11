@@ -16,4 +16,9 @@ export const portableAccountSettingKeys = [
 
 export const accountNameKey = "phemios.account-name.v1";
 export const accountNameMaximumLength = 80;
-export const accountSettingKeys = [...portableAccountSettingKeys, accountNameKey] as const;
+export const moodColorsKey = "phemios.mood-colors.v1";
+export const accountSettingKeys = [
+  ...portableAccountSettingKeys,
+  accountNameKey,
+  moodColorsKey,
+] as const;

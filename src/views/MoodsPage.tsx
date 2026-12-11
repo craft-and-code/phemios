@@ -18,6 +18,14 @@ import { Feedback } from "../components/Feedback";
 import { hasWebServices } from "../platform/desktop";
 import { StickyHeader } from "../components/StickyHeader";
 import { SelectionFilterEnd } from "../components/SelectionFilterEnd";
+import {
+  accountPreferenceOwner,
+  interfacePreferences,
+  interfaceProfileOwner,
+} from "../library/account-preferences";
+import { moodColorsKey } from "../library/account-preference-keys";
+import { moodInk, parseMoodColors } from "../library/mood-colors";
+import { announceSetting } from "../library/saved-settings";
 import { AccountNotice } from "../components/AccountNotice";
 import { PageLoader } from "../components/PageLoader";
 import { batch, createMemo, on, createEffect, createSignal, onCleanup, For, Show } from "solid-js";
@@ -56,15 +64,27 @@ const presetIcons = new Map([
 ]);
 const trackCount = (value: number) =>
   value === 1 ? t("{0} piste", value) : t("{0} pistes", value.toLocaleString(locale()));
+function defaultPickerColor(id: string): string {
+  const ink = moodInk(id);
+  const token = /^var\((--[^)]+)\)$/.exec(ink)?.[1];
+  return token
+    ? getComputedStyle(document.documentElement).getPropertyValue(token).trim() || "#a4a6a7"
+    : ink;
+}
 
 /** Personal editable recipes expose every matching criterion and play only matched tracks. */
 export function MoodsPage(props: { query: string; navigation: MoodNavigation }) {
   let trackList: HTMLUListElement | undefined;
   const library = useLibrary(),
-    [editing, setEditing] = createSignal<{ id: string; initial: MoodDraft }>(),
+    [editing, setEditing] = createSignal<{
+      id: string;
+      initial: MoodDraft;
+      colorOnly: boolean;
+    }>(),
     [name, setName] = createSignal(""),
     [tags, setTags] = createSignal(""),
     [genres, setGenres] = createSignal(""),
+    [colorDraft, setColorDraft] = createSignal<{ value: string | undefined }>(),
     [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal(""),
     [submitting, setSubmitting] = createSignal(false),
@@ -93,6 +113,23 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
     source: library.source(),
     visibility: library.parental.viewScope(),
   }));
+  const profileOwner = () => accountPreferenceOwner(owner().session, owner().source);
+  const [colorRevision, setColorRevision] = createSignal(0);
+  const reloadColors = () => setColorRevision((revision) => revision + 1);
+  window.addEventListener("phemios-settings-loaded", reloadColors);
+  onCleanup(() => window.removeEventListener("phemios-settings-loaded", reloadColors));
+  const colors = createMemo(() => {
+    colorRevision();
+    const identity = profileOwner();
+    if (!identity || identity !== interfaceProfileOwner()) return new Map<string, string>();
+    const raw = interfacePreferences.getItem(moodColorsKey);
+    return parseMoodColors(raw === null ? {} : JSON.parse(raw));
+  });
+  const color = () => {
+    const draft = colorDraft(),
+      editor = editing();
+    return draft ? draft.value : editor ? colors().get(editor.id) : undefined;
+  };
   const capturePlayback = createMoodPlaybackAdmission(owner, selected);
   const readKey = createMemo(
     () => {
@@ -147,6 +184,7 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
       setName("");
       setTags("");
       setGenres("");
+      setColorDraft(undefined);
       setError("");
       setBusy(false);
       setSubmitting(false);
@@ -261,6 +299,7 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
     }
   }
   function edit(rule?: MoodRule) {
+    const id = rule?.id ?? `custom:${crypto.randomUUID()}`;
     const initial = {
       name: rule ? moodName(rule) : "",
       tags: rule?.tags.join(", ") ?? "",
@@ -269,7 +308,8 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
     setName(initial.name);
     setTags(initial.tags);
     setGenres(initial.genres);
-    setEditing({ id: rule?.id ?? `custom:${crypto.randomUUID()}`, initial });
+    setColorDraft(undefined);
+    setEditing({ id, initial, colorOnly: !!rule?.acoustic });
   }
   async function save() {
     const admitted = actions.capture(),
@@ -277,22 +317,36 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
       source = library.source(),
       editor = editing();
     if (!admitted() || !session || !editor || session.account.role === "auditor" || busy()) return;
-    const update = moodRuleUpdate(
-      editor.id,
-      { name: name(), tags: tags(), genres: genres() },
-      editor.initial,
-    );
+    const update = editor.colorOnly
+      ? undefined
+      : moodRuleUpdate(editor.id, { name: name(), tags: tags(), genres: genres() }, editor.initial);
+    const draft = colorDraft();
     setError("");
-    if (!update) {
+    if (!update && !draft) {
       setEditing(undefined);
       return;
     }
     setBusy(true);
     try {
-      await requestAede("/api/me/v1/moods", {}, "PUT", update, source, session);
+      if (update) await requestAede("/api/me/v1/moods", {}, "PUT", update, source, session);
+      if (draft) await library.savedSettings.whenHydrated();
       if (!admitted()) return;
+      if (draft && draft.value !== colors().get(editor.id)) {
+        if (profileOwner() !== interfaceProfileOwner())
+          throw Error(t("Synchronisation des préférences indisponible."));
+        const next = new Map(colors());
+        if (draft.value) next.set(editor.id, draft.value);
+        else next.delete(editor.id);
+        const values = Object.fromEntries(next);
+        parseMoodColors(values);
+        const raw = JSON.stringify(values);
+        interfacePreferences.setItem(moodColorsKey, raw);
+        reloadColors();
+        announceSetting(moodColorsKey, raw);
+      }
       const stillEditing = editing() === editor;
       if (stillEditing) setEditing(undefined);
+      if (!update) return;
       if (selected() === editor.id) void reloadFirstPage(response.refetchAfterWrite);
       else if (!stillEditing) {
         if (readKey().expected) setPaging(undefined);
@@ -348,8 +402,15 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
       <For each={ids()}>
         {(id) => {
           const mood = cards.row(id);
+          const customColor = () => colors().get(id);
           return (
-            <a class="mood-card" href={moodHref(id)} data-navigation-top data-mood={id}>
+            <a
+              class="mood-card"
+              classList={{ "mood-card-custom-color": customColor() !== undefined }}
+              href={moodHref(id)}
+              data-navigation-top
+              style={{ "--mood-ink": customColor() ?? moodInk(id) }}
+            >
               <span class="mood-card-icon">
                 <Icon name={presetIcons.get(id) ?? "moods"} />
               </span>
@@ -408,16 +469,17 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
               <Show when={rule()}>
                 {(row) => (
                   <>
-                    <Show when={!row().acoustic}>
-                      <IconButton
-                        class="icon-button"
-                        disabled={library.session()?.account.role === "auditor"}
-                        label={t("Modifier l’ambiance")}
-                        title={t("Modifier l’ambiance")}
-                        onClick={() => edit(row())}
-                        icon={<Icon name="edit" />}
-                      />
-                    </Show>
+                    <IconButton
+                      class="icon-button"
+                      disabled={library.session()?.account.role === "auditor"}
+                      label={
+                        row().acoustic
+                          ? t("Modifier la couleur de l’ambiance")
+                          : t("Modifier l’ambiance")
+                      }
+                      onClick={() => edit(row())}
+                      icon={<Icon name={row().acoustic ? "palette" : "edit"} />}
+                    />
                     <Show when={!!current()?.total}>
                       <button
                         type="button"
@@ -451,45 +513,96 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
         </button>
       </Show>
       <Show when={editing()}>
-        <form
-          class="settings-card mood-editor"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <h2>{t("Critères de l’ambiance")}</h2>
-          <label>
-            {t("Nom")}
-            <input
-              required
-              maxlength="100"
-              value={name()}
-              onInput={(event) => setName(event.currentTarget.value)}
-            />
-          </label>
-          <label>
-            {t("Étiquettes, séparées par des virgules")}
-            <input value={tags()} onInput={(event) => setTags(event.currentTarget.value)} />
-          </label>
-          <label>
-            {t("Genres, séparés par des virgules")}
-            <input value={genres()} onInput={(event) => setGenres(event.currentTarget.value)} />
-          </label>
-          <p class="muted">
-            {t(
-              "Les étiquettes d’ambiance de la piste priment sur celles de l’album, puis de l’artiste. Sans étiquette d’ambiance, les genres sont utilisés.",
-            )}
-          </p>
-          <div class="settings-actions">
-            <button class="primary" disabled={busy()} type="submit">
-              {t("Enregistrer")}
-            </button>
-            <button type="button" onClick={() => setEditing(undefined)}>
-              {t("Annuler")}
-            </button>
-          </div>
-        </form>
+        {(editor) => (
+          <form
+            class="settings-card mood-editor"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save();
+            }}
+          >
+            <h2>
+              {editor().colorOnly
+                ? t("Modifier la couleur de l’ambiance")
+                : t("Critères de l’ambiance")}
+            </h2>
+            <Show when={!editor().colorOnly}>
+              <label>
+                {t("Nom")}
+                <input
+                  required
+                  maxlength="100"
+                  disabled={busy()}
+                  value={name()}
+                  onInput={(event) => setName(event.currentTarget.value)}
+                />
+              </label>
+            </Show>
+            <div class="mood-color-editor">
+              <div>
+                <label>
+                  {t("Couleur de la carte")}
+                  <input
+                    type="color"
+                    disabled={busy()}
+                    value={color() ?? defaultPickerColor(editor().id)}
+                    onInput={(event) => setColorDraft({ value: event.currentTarget.value })}
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={busy() || color() === undefined}
+                  onClick={() => setColorDraft({ value: undefined })}
+                >
+                  {t("Couleur par défaut")}
+                </button>
+              </div>
+              <div
+                class="mood-card mood-color-preview"
+                classList={{ "mood-card-custom-color": color() !== undefined }}
+                style={{ "--mood-ink": color() ?? moodInk(editor().id) }}
+              >
+                <span class="mood-card-icon">
+                  <Icon name={presetIcons.get(editor().id) ?? "moods"} />
+                </span>
+                <span class="mood-card-label">
+                  <strong>{name() || t("Aperçu")}</strong>
+                </span>
+              </div>
+            </div>
+            <Show when={!editor().colorOnly}>
+              <label>
+                {t("Étiquettes, séparées par des virgules")}
+                <input
+                  disabled={busy()}
+                  value={tags()}
+                  onInput={(event) => setTags(event.currentTarget.value)}
+                />
+              </label>
+              <label>
+                {t("Genres, séparés par des virgules")}
+                <input
+                  disabled={busy()}
+                  value={genres()}
+                  onInput={(event) => setGenres(event.currentTarget.value)}
+                />
+              </label>
+              <p class="muted">
+                {t(
+                  "Les étiquettes d’ambiance de la piste priment sur celles de l’album, puis de l’artiste. Sans étiquette d’ambiance, les genres sont utilisés.",
+                )}
+              </p>
+            </Show>
+            <div class="settings-actions">
+              <button class="primary" disabled={busy()} type="submit">
+                {t("Enregistrer")}
+              </button>
+              <button type="button" onClick={() => setEditing(undefined)}>
+                {t("Annuler")}
+              </button>
+            </div>
+          </form>
+        )}
       </Show>
       <Show when={!selected() && directory()}>
         <div class="mood-cards">{moodCards(populated)}</div>

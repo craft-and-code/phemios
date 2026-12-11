@@ -16,7 +16,9 @@ import {
   accountNameKey,
   accountNameMaximumLength,
   accountSettingKeys,
+  moodColorsKey,
 } from "./account-preference-keys";
+import { parseMoodColors } from "./mood-colors";
 import { managedLocalAccount } from "./account-list";
 import {
   accountPreferenceOwner,
@@ -55,6 +57,10 @@ export function parseAccountSettings(raw: unknown): Record<string, unknown> {
       const value = (values as Record<string, unknown>)[key];
       if (JSON.stringify(value).length > 8192)
         throw new Error(t("Préférences de compte invalides."));
+      if (key === moodColorsKey) {
+        result[key] = Object.fromEntries(parseMoodColors(value));
+        continue;
+      }
       const storage = { getItem: () => JSON.stringify(value), setItem: () => {} };
       if (key === "phemios.window.v1") parseWindowPlacement(value);
       if (key === "phemios.home.v1") parseHomeSettings(value);
@@ -303,6 +309,7 @@ export function createSavedSettings(
         ? t("Compte local")
         : session()?.account.username),
     saveAccountName,
+    whenHydrated: () => hydration,
     async reload() {
       setReloadRevision((value) => value + 1);
       await Promise.resolve();
