@@ -201,10 +201,16 @@ fn render<T: DeviceSample>(
     transport
         .quantizer
         .set_mode(QuantizationMode::PreserveExact);
-    let gain = if processed {
+    let volume = f64::from_bits(signals.volume.load(Ordering::Relaxed));
+    let pilot_pending = transport
+        .clock_pilot
+        .as_ref()
+        .is_some_and(|pilot| pilot.pending());
+    let pilot_enabled = pilot_pending && volume > 0.;
+    let gain = if processed && !(pilot_pending && volume == 0.) {
         1.
     } else {
-        f64::from_bits(signals.volume.load(Ordering::Relaxed))
+        volume
     };
     let sleep_now = signals.sleep.now();
     let mut frames = 0;
@@ -230,7 +236,7 @@ fn render<T: DeviceSample>(
     } else {
         queued
     };
-    let settling = transport.clock_silence_frames != 0;
+    let settling = transport.clock_silence_frames != 0 || pilot_enabled;
     transport.clock_silence_frames = transport.clock_silence_frames.saturating_sub(block);
     let ready = !settling
         && transport.ready(
@@ -275,6 +281,18 @@ fn render<T: DeviceSample>(
         for sample in &mut audible {
             *sample *= factor;
         }
+        let gain = if pilot_pending && let Some(pilot) = &mut transport.clock_pilot {
+            let frame = pilot
+                .frame(pilot_enabled && !paused && !signals.sleep.active.load(Ordering::Acquire));
+            if pilot_enabled {
+                audible[..2].copy_from_slice(&frame);
+                1.
+            } else {
+                gain
+            }
+        } else {
+            gain
+        };
         // Measure only PCM actually taken from the ring, before the local volume gain.
         // Stereo RMS/peak pairs do not pretend to be frequency-spectrum bands.
         for channel in 0..2 {
@@ -297,6 +315,9 @@ fn render<T: DeviceSample>(
             rendered.silent_tail = audible[..channels].iter().all(|value| value * gain == 0.);
             rendered.audio |= !rendered.silent_tail;
         }
+    }
+    if pilot_pending && let Some(pilot) = &transport.clock_pilot {
+        pilot.acknowledge_if_complete();
     }
     // Publish this block before acknowledging a reset: no old-epoch frame may
     // be added after the worker sees the reset's release acknowledgement.
@@ -688,7 +709,7 @@ impl Output {
         let (device, supported) = select(id, rate, required_rate, requirements)?;
         let rate = supported.sample_rate();
         let format = supported.sample_format();
-        let settling = aede_audio::device_events::prepare_pcm_clock_with_settling(&device, rate)
+        let settling = aede_audio::device_events::prepare_pcm_clock_with_warmup(&device, rate)
             .map_err(|error| {
                 format!("Impossible de confirmer la fréquence de sortie audio : {error}")
             })?;
@@ -718,10 +739,9 @@ impl Output {
         let mut transport =
             segment_transport(rate, reset.clone(), signals.ramp_ms.load(Ordering::Acquire))?
                 .with_reserve_frames(settings.prefill_frames(rate)?)?;
-        // A newly switched clock receives actual silent callbacks. The worker
-        // can still prepare PCM and handle transport controls during the wait.
-        transport.clock_silence_frames =
-            (settling.as_millis() * u128::from(rate)).div_ceil(1000) as usize;
+        // A newly switched clock runs its warmup while the worker prepares PCM
+        // and handles transport controls. The callback holds programme frames.
+        transport.warm_clock(rate, settling);
         let quiescence = Arc::new(transition::Quiescence::default());
         let callback_quiet = quiescence.clone();
         let control_signals = signals.clone();
