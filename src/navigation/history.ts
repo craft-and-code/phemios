@@ -20,9 +20,15 @@ interface Entry {
   collectionMenu?: CollectionMenuId;
   biographyKey?: number;
   catalogueKey?: number;
+  moodTrack?: string;
   origin?: { href: string; label: string; fromBiography?: true };
 }
-type NavigationOptions = { resetScroll?: boolean; fromBiography?: boolean; replace?: boolean };
+type NavigationOptions = {
+  resetScroll?: boolean;
+  preserveScroll?: boolean;
+  fromBiography?: boolean;
+  replace?: boolean;
+};
 /** Host adapter keeps navigation policy testable without a DOM or a second router. */
 export interface NavigationHost {
   current: () => { hash: string; state: unknown };
@@ -41,6 +47,11 @@ const record = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 const safeHash = (hash: unknown): hash is string =>
   typeof hash === "string" && hash.startsWith("#/") && parseRoute(hash).kind !== "not-found";
+const isMoodDetail = (route: ReturnType<typeof parseRoute>) =>
+  route.kind === "section" &&
+  route.section === "moods" &&
+  !!route.moodLocation &&
+  "id" in route.moodLocation;
 function read(hash: string, state: unknown): Entry {
   const value = record(record(state).phemiosNavigation),
     origin = record(value.origin);
@@ -66,6 +77,11 @@ function read(hash: string, state: unknown): Entry {
         : {}),
       ...(typeof value.biographyKey === "number" && Number.isSafeInteger(value.biographyKey)
         ? { biographyKey: value.biographyKey }
+        : {}),
+      ...(isMoodDetail(parseRoute(hash)) &&
+      typeof value.moodTrack === "string" &&
+      value.moodTrack.startsWith("track:")
+        ? { moodTrack: value.moodTrack }
         : {}),
       ...(safeHash(origin.href) && typeof origin.label === "string"
         ? {
@@ -100,9 +116,11 @@ export function createNavigation(
     const current = route();
     return current.kind === "section" ? current.collectionMenu : entry().collectionMenu;
   });
-  const retireSearch = (hash: string) => {
+  const retirePrivateRoute = (hash: string) => {
     const route = parseRoute(hash);
-    return route.kind === "section" && route.section === "search" ? "#/search" : hash;
+    return route.kind === "section" && (route.section === "search" || route.section === "moods")
+      ? `#/${route.section}`
+      : hash;
   };
   const positions = new Map<string, Pick<Entry, "top" | "catalogueKey">>();
   const cataloguePositions = new Map<number, CataloguePosition>();
@@ -215,9 +233,9 @@ export function createNavigation(
           cataloguePositions.clear();
           biographies.clear();
           pendingDestination = backPending
-            ? { hash: retireSearch(entry().hash), options: { resetScroll: true } }
+            ? { hash: retirePrivateRoute(entry().hash), options: { resetScroll: true } }
             : undefined;
-          const next: Entry = { hash: retireSearch(entry().hash), top: 0 };
+          const next: Entry = { hash: retirePrivateRoute(entry().hash), top: 0 };
           host.replace(wrapped(next), next.hash);
           setEntry(next);
           restore(next);
@@ -235,7 +253,7 @@ export function createNavigation(
     // Historical display names and collection context are private to the initiating owner too.
     const next = sameOwner
       ? read(hash, current.state)
-      : { hash: loginBoundary ? "#/home" : retireSearch(hash), top: 0 };
+      : { hash: loginBoundary ? "#/home" : retirePrivateRoute(hash), top: 0 };
     if (!sameOwner || next.hash !== hash) host.replace(wrapped(next), next.hash);
     const queued = pendingDestination;
     pendingDestination = undefined;
@@ -291,10 +309,14 @@ export function createNavigation(
       return true;
     }
     const current = remember();
+    const destination = parseRoute(hash);
+    if (isMoodDetail(route()) && destination.kind === "track")
+      current.moodTrack = destination.reference;
     host.replace(wrapped(current));
+    const position = options.preserveScroll ? { top: current.top } : positions.get(hash);
     const next: Entry = {
       hash,
-      ...(options.resetScroll ? { top: 0 } : (positions.get(hash) ?? { top: 0 })),
+      ...(options.resetScroll ? { top: 0 } : (position ?? { top: 0 })),
       section: activeSection(),
       ...(collectionMenu() ? { collectionMenu: collectionMenu()! } : {}),
       ...(options.replace
@@ -318,6 +340,12 @@ export function createNavigation(
     const kind = current.kind;
     const origin = entry().origin;
     if (kind === "section") {
+      if (isMoodDetail(current)) {
+        const from = origin && parseRoute(origin.href);
+        return from?.kind === "section" && from.section === "moods" && !isMoodDetail(from)
+          ? origin
+          : { href: "#/moods", label: t("Ambiances") };
+      }
       if (origin?.fromBiography || current.section === "identify") return origin;
       return current.section === "relations" && current.relationReference
         ? (origin ?? { href: "#/relations", label: t("Relations") })
@@ -337,11 +365,15 @@ export function createNavigation(
   };
   function goBack() {
     if (backPending) return;
+    const fallback = backLink();
+    if (isMoodDetail(route()) && fallback && fallback !== entry().origin) {
+      navigate(fallback.href, { replace: true, resetScroll: true });
+      return;
+    }
     if (entry().origin) {
       backPending = true;
       host.back();
     } else {
-      const fallback = backLink();
       if (fallback) navigate(fallback.href);
     }
   }
@@ -363,6 +395,7 @@ export function createNavigation(
     label: () => labelFor(hash()),
     section: activeSection,
     collectionMenu,
+    returnedMoodTrack: () => entry().moodTrack,
     backLink,
     retainedCatalogue,
     bindCatalogueViewport,

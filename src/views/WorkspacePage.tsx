@@ -20,6 +20,7 @@ const CdPage = lazy(() => import("./CdPage").then((module) => ({ default: module
 // This small view must remain available without a second module fetch after shell startup.
 import { ConcertsPage } from "./ConcertsPage";
 import { PlaylistsPage } from "./PlaylistsPage";
+import type { MoodNavigation } from "./MoodsPage";
 const MoodsPage = lazy(() =>
   import("./MoodsPage").then((module) => ({ default: module.MoodsPage })),
 );
@@ -66,6 +67,7 @@ export function WorkspacePage(props: {
   targetCollection?: string | undefined;
   targetSource?: "local" | "server" | undefined;
   onNavigate?: (hash: string) => void;
+  moodNavigation: MoodNavigation;
   query: string;
   compact: boolean;
   onHomeGenre?: (genre: string) => void;
@@ -159,7 +161,7 @@ export function WorkspacePage(props: {
           <PlaylistsPage query={props.query} />
         </Match>
         <Match when={props.section === "moods"}>
-          <MoodsPage query={props.query} />
+          <MoodsPage query={props.query} navigation={props.moodNavigation} />
         </Match>
         <Match when={props.section === "rated"}>
           <RatedPage query={props.query} />

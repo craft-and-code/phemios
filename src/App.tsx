@@ -211,14 +211,25 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
   });
   const filterOwner = createMemo(() => ({ session: library.session(), source: library.source() }));
   const [labelTitle, setLabelTitle] = createSignal("");
+  const [moodTitle, setMoodTitle] = createSignal<{ id: string; label: string }>();
   const [runtime] = createResource(getRuntimeInfo);
   const airplay = () => airPlayRoute(runtime()?.capabilities);
   const navigationHost = browserNavigationHost();
   const navigation = createNavigation(
     navigationHost,
-    (hash) =>
-      navigationLabel(
-        parseRoute(hash),
+    (hash) => {
+      const source = parseRoute(hash);
+      if (
+        source.kind === "section" &&
+        source.section === "moods" &&
+        source.moodLocation &&
+        "id" in source.moodLocation
+      ) {
+        const title = moodTitle();
+        if (title?.id === source.moodLocation.id) return title.label;
+      }
+      return navigationLabel(
+        source,
         (section, collectionMenu) => menuLabel(collectionMenu ?? section, menu.value()),
         (source) => {
           if (source.kind === "artist")
@@ -230,7 +241,8 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
             ? library.player.current()?.title
             : undefined;
         },
-      ),
+      );
+    },
     filterOwner,
   );
   if (props.freshLogin) navigation.reset();
@@ -529,6 +541,11 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
     ready();
   });
   const relationsRoute: Route = { kind: "section", section: "relations" };
+  const moodsRoute: Route = { kind: "section", section: "moods" };
+  const moodLocation = () => {
+    const route = current();
+    return route.kind === "section" ? route.moodLocation : undefined;
+  };
   const relationReference = () => {
     const route = current();
     return route.kind === "section" && route.section === "relations"
@@ -540,7 +557,12 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
     () => {
       const route = current();
       return {
-        route: route.kind === "section" && route.section === "relations" ? relationsRoute : route,
+        route:
+          route.kind === "section" && route.section === "relations"
+            ? relationsRoute
+            : route.kind === "section" && route.section === "moods"
+              ? moodsRoute
+              : route,
         visibility: library.parental.viewScope(),
       };
     },
@@ -704,6 +726,13 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
     );
   };
   const backLink = navigation.backLink;
+  const backLabel = (link: NonNullable<ReturnType<typeof backLink>>) => {
+    const origin = parseRoute(link.href);
+    return origin.kind === "section" &&
+      !(origin.section === "moods" && origin.moodLocation && "id" in origin.moodLocation)
+      ? t(link.label)
+      : link.label;
+  };
   const relationsDetail = () => !!relationReference();
   const [biographyReturn, setBiographyReturn] = createSignal<BiographyReturn>();
   const closeBiography = () => (backLink()?.fromBiography ? biographyReturn() : undefined);
@@ -762,7 +791,10 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
             event.preventDefault();
             navigation.toggleSection(toggle);
           } else if (
-            navigation.navigate(href, { fromBiography: anchor.hasAttribute("data-biography-link") })
+            navigation.navigate(href, {
+              fromBiography: anchor.hasAttribute("data-biography-link"),
+              resetScroll: anchor.hasAttribute("data-navigation-top"),
+            })
           )
             event.preventDefault();
         }
@@ -902,19 +934,9 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
                         class="back"
                         href={link().href}
                         data-navigation-back
-                        aria-label={t(
-                          "Retour à {0}",
-                          parseRoute(link().href).kind === "section"
-                            ? t(link().label)
-                            : link().label,
-                        )}
+                        aria-label={t("Retour à {0}", backLabel(link()))}
                       >
-                        <Icon name="back" />{" "}
-                        {relationsDetail()
-                          ? t("Retour")
-                          : parseRoute(link().href).kind === "section"
-                            ? t(link().label)
-                            : link().label}
+                        <Icon name="back" /> {relationsDetail() ? t("Retour") : backLabel(link())}
                       </a>
                     )}
                   </Show>
@@ -1179,6 +1201,13 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
                                       navigation.navigate("#/albums", { resetScroll: true });
                                     }}
                                     onNavigate={(hash) => navigation.navigate(hash)}
+                                    moodNavigation={{
+                                      location: moodLocation(),
+                                      returnedTrack: navigation.returnedMoodTrack(),
+                                      restoringScroll: navigationHost.restoring(),
+                                      navigate: navigation.navigate,
+                                      onTitle: setMoodTitle,
+                                    }}
                                     searchQuery={route.kind === "section" ? route.query : undefined}
                                     searchSource={
                                       route.kind === "section" ? route.searchSource : undefined

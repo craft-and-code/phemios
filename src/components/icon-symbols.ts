@@ -1,4 +1,9 @@
 import Bell from "lucide-solid/icons/bell";
+import CloudRain from "lucide-solid/icons/cloud-rain";
+import Focus from "lucide-solid/icons/focus";
+import Leaf from "lucide-solid/icons/leaf";
+import PartyPopper from "lucide-solid/icons/party-popper";
+import Zap from "lucide-solid/icons/zap";
 import Info from "lucide-solid/icons/info";
 import FilePenLine from "lucide-solid/icons/file-pen-line";
 import BadgePlus from "lucide-solid/icons/badge-plus";
@@ -34,6 +39,7 @@ import BookOpen from "lucide-solid/icons/book-open";
 import Bookmark from "lucide-solid/icons/bookmark";
 import Calendar from "lucide-solid/icons/calendar";
 import ChartNoAxesColumn from "lucide-solid/icons/chart-no-axes-column";
+import ChartNoAxesColumnDecreasing from "lucide-solid/icons/chart-no-axes-column-decreasing";
 import ChartNoAxesColumnIncreasing from "lucide-solid/icons/chart-no-axes-column-increasing";
 import Check from "lucide-solid/icons/check";
 import ChevronDown from "lucide-solid/icons/chevron-down";
@@ -181,6 +187,13 @@ const symbols = new Map<string, LucideIcon>(
     support: MessageSquare,
     thermometer: Thermometer,
     moods: Waves,
+    "mood-calm": Leaf,
+    "mood-energy": Zap,
+    "mood-focus": Focus,
+    "mood-melancholy": CloudRain,
+    "mood-party": PartyPopper,
+    "mood-spectrum-low": ChartNoAxesColumnDecreasing,
+    "mood-spectrum-high": ChartNoAxesColumnIncreasing,
     visualizer: MonitorPlay,
     "lyrics-download": FileDown,
     "file-download": FileDown,

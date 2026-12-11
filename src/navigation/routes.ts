@@ -6,6 +6,7 @@ import { isCollectionMenuId, validCollectionId, type CollectionMenuId } from "./
 import { t } from "../i18n";
 import { isTidalAlbumId } from "../library/tidal-embed";
 import { podcastUrl } from "../podcasts/feed";
+import { parseMoodLocation, type MoodLocation } from "./mood-route";
 export type Section =
   | "search"
   | "identify"
@@ -70,6 +71,7 @@ export type Route =
       dspAlbum?: string;
       doctorReport?: DoctorReport;
       relationReference?: string;
+      moodLocation?: MoodLocation;
       targetCollection?: string;
       targetSource?: "local" | "server";
       tab?: "accounts" | "services" | "playback" | "excluded-tracks" | "aede" | "language";
@@ -144,6 +146,12 @@ export function parseRoute(hash: string): Route {
     const reference = params.get("ref");
     return params.size === 1 && reference && isRelationReference(reference)
       ? { kind: "section", section: "relations", relationReference: reference }
+      : { kind: "not-found" };
+  }
+  if (path.startsWith("moods?")) {
+    const moodLocation = parseMoodLocation(path.slice(6));
+    return moodLocation
+      ? { kind: "section", section: "moods", moodLocation }
       : { kind: "not-found" };
   }
   if (path.startsWith("streaming?")) {

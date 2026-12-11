@@ -6,7 +6,7 @@ import { t } from "../i18n";
 import { parseMoods, type MoodPage } from "./moods";
 import type { AccountSession } from "./server";
 import type { SourceId } from "./sources";
-export const MOOD_PAGE_SIZE = 50;
+import { MOOD_PAGE_SIZE } from "../navigation/mood-route";
 
 /** A change of owner or mood retires earlier playback reads, including a round trip. */
 export function createMoodPlaybackAdmission(owner: () => object, selected: () => string) {

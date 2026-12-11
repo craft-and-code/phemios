@@ -4,7 +4,6 @@ import { createDiagnosticRead } from "../library/diagnostic-read";
 import { createPersonalActions } from "../library/personal-actions";
 import {
   createMoodPlaybackAdmission,
-  MOOD_PAGE_SIZE,
   moodRecoveryOffset,
   readMoodPlayback,
   readMoodReply,
@@ -17,12 +16,12 @@ import { MoodFeatures } from "../components/MoodFeatures";
 import { moodRefreshForJob } from "../library/mood-features";
 import { Feedback } from "../components/Feedback";
 import { hasWebServices } from "../platform/desktop";
-import { ResultCount } from "../components/ResultCount";
 import { StickyHeader } from "../components/StickyHeader";
+import { SelectionFilterEnd } from "../components/SelectionFilterEnd";
 import { AccountNotice } from "../components/AccountNotice";
 import { PageLoader } from "../components/PageLoader";
 import { batch, createMemo, on, createEffect, createSignal, onCleanup, For, Show } from "solid-js";
-import { t } from "../i18n";
+import { locale, t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
 import {
@@ -35,11 +34,33 @@ import {
 import { Icon } from "../components/Icon";
 import { CatalogueArtwork } from "../components/CatalogueArtwork";
 import { EmptyState } from "../components/EmptyState";
+import { MOOD_PAGE_SIZE, moodHref, type MoodLocation } from "../navigation/mood-route";
+import type { createNavigation } from "../navigation/history";
+
+export interface MoodNavigation {
+  location: MoodLocation | undefined;
+  returnedTrack: string | undefined;
+  restoringScroll: boolean;
+  navigate: ReturnType<typeof createNavigation>["navigate"];
+  onTitle: (value: { id: string; label: string } | undefined) => void;
+}
+
+const presetIcons = new Map([
+  ["energy", "mood-energy"],
+  ["calm", "mood-calm"],
+  ["focus", "mood-focus"],
+  ["party", "mood-party"],
+  ["melancholy", "mood-melancholy"],
+  ["@aede/audio/dark", "mood-spectrum-low"],
+  ["@aede/audio/bright", "mood-spectrum-high"],
+]);
+const trackCount = (value: number) =>
+  value === 1 ? t("{0} piste", value) : t("{0} pistes", value.toLocaleString(locale()));
+
 /** Personal editable recipes expose every matching criterion and play only matched tracks. */
-export function MoodsPage(props: { query: string }) {
+export function MoodsPage(props: { query: string; navigation: MoodNavigation }) {
+  let trackList: HTMLUListElement | undefined;
   const library = useLibrary(),
-    [selected, setSelected] = createSignal(""),
-    [offset, setOffset] = createSignal(0),
     [editing, setEditing] = createSignal<{ id: string; initial: MoodDraft }>(),
     [name, setName] = createSignal(""),
     [tags, setTags] = createSignal(""),
@@ -48,21 +69,52 @@ export function MoodsPage(props: { query: string }) {
     [error, setError] = createSignal(""),
     [submitting, setSubmitting] = createSignal(false),
     [restoringTracking, setRestoringTracking] = createSignal(false),
-    [expected, setExpected] = createSignal("");
+    [paging, setPaging] = createSignal<{ id: string; offset: number; revision: string }>();
+  const location = () => props.navigation.location;
+  const selection = () => {
+    const route = location();
+    return route && "id" in route ? route : undefined;
+  };
+  const selected = () => selection()?.id ?? "";
+  const offset = () => selection()?.offset ?? 0;
+  const showEmpty = () => !!location() && !selection();
+  createEffect(
+    on(
+      selected,
+      () => {
+        setEditing(undefined);
+        setPaging(undefined);
+      },
+      { defer: true },
+    ),
+  );
   const owner = createMemo(() => ({
     session: library.session(),
     source: library.source(),
     visibility: library.parental.viewScope(),
   }));
   const capturePlayback = createMoodPlaybackAdmission(owner, selected);
-  const readKey = createMemo(() => ({
-    session: owner().session,
-    source: owner().source,
-    owner: owner(),
-    selected: selected(),
-    offset: offset(),
-    expected: expected(),
-  }));
+  const readKey = createMemo(
+    () => {
+      const page = paging();
+      return {
+        session: owner().session,
+        source: owner().source,
+        owner: owner(),
+        selected: selected(),
+        offset: offset(),
+        expected: page && page.id === selected() && page.offset === offset() ? page.revision : "",
+      };
+    },
+    undefined,
+    {
+      equals: (a, b) =>
+        a.owner === b.owner &&
+        a.selected === b.selected &&
+        a.offset === b.offset &&
+        a.expected === b.expected,
+    },
+  );
   const response = createDiagnosticRead(
     () => (readKey().session ? readKey() : false),
     async (key, { current }): Promise<MoodReply> => {
@@ -82,20 +134,15 @@ export function MoodsPage(props: { query: string }) {
   );
   const directory = () => lastDirectory()?.page?.moods;
   function reloadFirstPage(refresh = refetch) {
-    if (!offset() && !expected()) return refresh();
-    batch(() => {
-      setOffset(0);
-      setExpected("");
-    });
+    if (!offset()) return refresh();
+    pageOffset(0);
   }
   const actions = createPersonalActions(
     () => "moods",
     library.session,
     library.source,
     () => {
-      setSelected("");
-      setOffset(0);
-      setExpected("");
+      setPaging(undefined);
       setEditing(undefined);
       setName("");
       setTags("");
@@ -107,23 +154,43 @@ export function MoodsPage(props: { query: string }) {
     },
   );
   const rule = () => directory()?.find((mood) => mood.rule.id === selected())?.rule;
+  const title = createMemo(() => {
+    const value = rule();
+    return value ? { id: value.id, label: moodName(value) } : undefined;
+  });
+  createEffect(() => props.navigation.onTitle(title()));
+  onCleanup(() => props.navigation.onTitle(undefined));
   const matched = createMemo(() =>
     (directory() ?? []).filter((mood) =>
       moodSearch({ ...mood.rule, name: moodName(mood.rule) }, props.query),
     ),
   );
-  createEffect(
-    on(
-      () => props.query,
-      () => {
-        setSelected("");
-        setOffset(0);
-        setExpected("");
-      },
-      { defer: true },
-    ),
-  );
   const cards = createKeyedRows(matched, (mood) => mood.rule.id);
+  const populated = createMemo(() => cards.keys().filter((id) => cards.row(id)().count > 0));
+  const empty = createMemo(() => cards.keys().filter((id) => cards.row(id)().count === 0));
+  const loading = () => response.loading() && !current();
+  const returnedTrack = () => props.navigation.returnedTrack;
+  let focusedTrack: string | undefined;
+  createEffect(() => {
+    const reference = returnedTrack();
+    if (!reference) focusedTrack = undefined;
+    if (
+      !reference ||
+      props.navigation.restoringScroll ||
+      focusedTrack === reference ||
+      !current()?.items.some((item) => item.reference === reference)
+    )
+      return;
+    const frame = requestAnimationFrame(() => {
+      const link = trackList?.querySelector<HTMLAnchorElement>(
+        `[data-mood-track="${CSS.escape(reference)}"]`,
+      );
+      if (!link) return;
+      focusedTrack = reference;
+      link.focus({ preventScroll: true });
+    });
+    onCleanup(() => cancelAnimationFrame(frame));
+  });
   const featureJob = () =>
     library.tasks
       .jobs()
@@ -167,9 +234,13 @@ export function MoodsPage(props: { query: string }) {
     }
   }
   function pageOffset(next: number) {
+    const id = selected();
+    if (!id) return;
     batch(() => {
-      setExpected(current()?.selection_revision ?? "");
-      setOffset(next);
+      setPaging(
+        next ? { id, offset: next, revision: current()?.selection_revision ?? "" } : undefined,
+      );
+      props.navigation.navigate(moodHref(id, next), { replace: true, resetScroll: true });
     });
   }
   createEffect(() => {
@@ -222,14 +293,11 @@ export function MoodsPage(props: { query: string }) {
       if (!admitted()) return;
       const stillEditing = editing() === editor;
       if (stillEditing) setEditing(undefined);
-      if (!stillEditing || selected() === editor.id)
-        void reloadFirstPage(response.refetchAfterWrite);
-      else
-        batch(() => {
-          setSelected(editor.id);
-          setOffset(0);
-          setExpected("");
-        });
+      if (selected() === editor.id) void reloadFirstPage(response.refetchAfterWrite);
+      else if (!stillEditing) {
+        if (readKey().expected) setPaging(undefined);
+        else void response.refetchAfterWrite();
+      } else props.navigation.navigate(moodHref(editor.id), { resetScroll: true });
     } catch (failure) {
       if (admitted()) setError(String(failure));
     } finally {
@@ -275,90 +343,104 @@ export function MoodsPage(props: { query: string }) {
       if (admitted()) setBusy(false);
     }
   }
+  function moodCards(ids: () => string[]) {
+    return (
+      <For each={ids()}>
+        {(id) => {
+          const mood = cards.row(id);
+          return (
+            <a class="mood-card" href={moodHref(id)} data-navigation-top data-mood={id}>
+              <span class="mood-card-icon">
+                <Icon name={presetIcons.get(id) ?? "moods"} />
+              </span>
+              <span class="mood-card-label">
+                <strong>{moodName(mood().rule)}</strong>
+                <small>{trackCount(mood().count)}</small>
+              </span>
+            </a>
+          );
+        }}
+      </For>
+    );
+  }
   return (
-    <section class="page result-page moods-page">
-      <StickyHeader visible={!!library.session()}>
-        <div class="page-heading">
-          <ResultCount
-            value={selected() ? current()?.total : directory() ? matched().length : undefined}
-          />
-          <button
-            class="icon-button"
-            aria-label={t("Créer une ambiance")}
-            title={t("Créer une ambiance")}
-            disabled={!library.session() || library.session()?.account.role === "auditor"}
-            onClick={() => edit()}
-          >
-            <Icon name="plus" />
-          </button>
-        </div>
-        <Show when={library.origins().length > 1}>
-          <div class="choices">
-            <For each={library.origins()}>
-              {(source) => (
-                <button
-                  aria-pressed={source === library.source()}
-                  onClick={() => library.chooseSource(source)}
+    <section
+      class="page result-page moods-page"
+      data-navigation-loading={loading() ? "" : undefined}
+      data-navigation-height-confirmed={current() || response.error() ? "" : undefined}
+    >
+      <StickyHeader separator={!selected()} visible={!!library.session()}>
+        <Show
+          when={selected()}
+          fallback={
+            <>
+              <h1 class="sr-only">{t("Ambiances")}</h1>
+              <div class="selection-filter-row">
+                <SelectionFilterEnd
+                  count={
+                    directory() ? (showEmpty() ? matched().length : populated().length) : undefined
+                  }
                 >
-                  {source === "local" ? t("Local") : t("Serveur")}
-                </button>
-              )}
-            </For>
+                  <IconButton
+                    class="icon-button"
+                    disabled={library.session()?.account.role === "auditor"}
+                    label={t("Créer une ambiance")}
+                    onClick={() => edit()}
+                    icon={<Icon name="plus" />}
+                  />
+                </SelectionFilterEnd>
+              </div>
+            </>
+          }
+        >
+          <div class="page-heading mood-selection-heading">
+            <div class="mood-heading">
+              <h1>{title()?.label ?? t("Ambiances")}</h1>
+              <Show when={current()}>
+                {(page) => (
+                  <p class="muted" role="status">
+                    {trackCount(page().total)}
+                  </p>
+                )}
+              </Show>
+            </div>
+            <div class="choices">
+              <Show when={rule()}>
+                {(row) => (
+                  <>
+                    <Show when={!row().acoustic}>
+                      <IconButton
+                        class="icon-button"
+                        disabled={library.session()?.account.role === "auditor"}
+                        label={t("Modifier l’ambiance")}
+                        title={t("Modifier l’ambiance")}
+                        onClick={() => edit(row())}
+                        icon={<Icon name="edit" />}
+                      />
+                    </Show>
+                    <Show when={!!current()?.total}>
+                      <button
+                        type="button"
+                        class="primary"
+                        disabled={
+                          busy() ||
+                          library.session()?.account.role === "auditor" ||
+                          library.player.busy() ||
+                          !library.player.canStart(`track:@phemios/${library.source()}/queue`)
+                        }
+                        onClick={() => void play()}
+                      >
+                        <Icon name="play" /> {t("Lire cette ambiance")}
+                      </button>
+                    </Show>
+                  </>
+                )}
+              </Show>
+            </div>
           </div>
         </Show>
       </StickyHeader>
       <AccountNotice />
-      <Show when={current()?.acoustic}>
-        <MoodFeatures
-          identity={library.session()}
-          coverage={current()?.acoustic}
-          {...(featureJob() ? { job: featureJob()! } : {})}
-          admin={
-            hasWebServices() &&
-            !!currentReply()?.extractable &&
-            library.session()?.account.role === "admin"
-          }
-          submitting={submitting()}
-          retrying={restoringTracking()}
-          onRetry={() => void retryFeatureTracking()}
-          onStart={extract}
-          onStop={() => void stopFeatures()}
-        />
-      </Show>
-      <Show when={featureJob()?.status === "failed"}>
-        <Feedback
-          error
-          message={
-            featureJob()?.result?.stderr ||
-            featureJob()?.error?.message ||
-            t("Extraction audio interrompue.")
-          }
-        />
-      </Show>
-      <div class="mood-cards">
-        <For each={cards.keys()}>
-          {(id) => {
-            const mood = cards.row(id);
-            return (
-              <button
-                type="button"
-                class="mood-card"
-                aria-pressed={id === selected()}
-                onClick={() =>
-                  batch(() => {
-                    setSelected(id);
-                    setOffset(0);
-                    setExpected("");
-                  })
-                }
-              >
-                <strong>{moodName(mood().rule)}</strong>
-                <small>{t("{0} pistes", mood().count)}</small>
-              </button>
-            );
-          }}
-        </For>
-      </div>
       <Show when={response.loading() && (!directory() || (!!selected() && !current()))}>
         <PageLoader />
       </Show>
@@ -409,95 +491,122 @@ export function MoodsPage(props: { query: string }) {
           </div>
         </form>
       </Show>
-      <Show when={rule()}>
-        {(row) => (
-          <>
-            <div class="page-heading mood-selection-heading">
-              <div>
-                <h2>{moodName(row())}</h2>
-                <p class="muted">{[...row().tags, ...row().genres].join(" · ")}</p>
-              </div>
-              <div class="choices">
-                <Show when={!row().acoustic}>
-                  <IconButton
-                    class="icon-button"
-                    disabled={library.session()?.account.role === "auditor"}
-                    label={t("Modifier l’ambiance")}
-                    title={t("Modifier l’ambiance")}
-                    onClick={() => edit(row())}
-                    icon={<Icon name="edit" />}
-                  />
-                </Show>
+      <Show when={!selected() && directory()}>
+        <div class="mood-cards">{moodCards(populated)}</div>
+        <Show when={!populated().length && (!empty().length || !showEmpty())}>
+          <EmptyState icon="moods">
+            {empty().length
+              ? t("Aucune ambiance avec des pistes.")
+              : t("Aucune ambiance dans cette sélection.")}
+          </EmptyState>
+        </Show>
+        <Show when={empty().length}>
+          <button
+            type="button"
+            class="quiet mood-empty-toggle"
+            aria-expanded={showEmpty()}
+            aria-controls="empty-moods"
+            onClick={() =>
+              props.navigation.navigate(showEmpty() ? "#/moods" : "#/moods?empty=1", {
+                replace: true,
+                preserveScroll: true,
+              })
+            }
+          >
+            <Icon name={showEmpty() ? "chevron-up" : "chevron-down"} />
+            {showEmpty()
+              ? t("Masquer les ambiances vides ({0})", empty().length.toLocaleString(locale()))
+              : t("Afficher les ambiances vides ({0})", empty().length.toLocaleString(locale()))}
+          </button>
+          <div class="mood-cards" id="empty-moods" hidden={!showEmpty()}>
+            <Show when={showEmpty()}>{moodCards(empty)}</Show>
+          </div>
+        </Show>
+        <Show when={current()?.acoustic}>
+          <MoodFeatures
+            identity={library.session()}
+            coverage={current()?.acoustic}
+            {...(featureJob() ? { job: featureJob()! } : {})}
+            admin={
+              hasWebServices() &&
+              !!currentReply()?.extractable &&
+              library.session()?.account.role === "admin"
+            }
+            submitting={submitting()}
+            retrying={restoringTracking()}
+            onRetry={() => void retryFeatureTracking()}
+            onStart={extract}
+            onStop={() => void stopFeatures()}
+          />
+        </Show>
+        <Show when={featureJob()?.status === "failed"}>
+          <Feedback
+            error
+            message={
+              featureJob()?.result?.stderr ||
+              featureJob()?.error?.message ||
+              t("Extraction audio interrompue.")
+            }
+          />
+        </Show>
+      </Show>
+      <Show when={selected() && current()}>
+        <ul
+          class="mood-tracks"
+          ref={(element) => {
+            trackList = element;
+          }}
+        >
+          <For each={current()?.items ?? []}>
+            {(item) => (
+              <li classList={{ "mood-track-returned": returnedTrack() === item.reference }}>
+                <a
+                  data-mood-track={item.reference}
+                  href={`#/track/${encodeURIComponent(item.reference)}`}
+                >
+                  <Show when={item.release}>
+                    {(reference) => <CatalogueArtwork reference={reference()} />}
+                  </Show>
+                  <strong>{item.title}</strong>
+                  <small>{moodReason(item.reason)}</small>
+                </a>
+                <QueueAppend reference={item.reference} title={item.title} />
                 <button
                   class="icon-button"
-                  disabled={
-                    busy() ||
-                    !current()?.total ||
-                    !library.player.canStart(`track:@phemios/${library.source()}/queue`)
-                  }
-                  aria-label={t("Lire cette ambiance")}
-                  title={t("Lire cette ambiance")}
-                  onClick={() => void play()}
+                  aria-label={t("Lire {0}", item.title)}
+                  disabled={!library.player.canStart(item.reference) || library.player.busy()}
+                  onClick={() => void library.player.startReference(item.reference)}
                 >
                   <Icon name="play" />
                 </button>
-              </div>
-            </div>
-            <ul class="mood-tracks">
-              <For each={current()?.items ?? []}>
-                {(item) => (
-                  <li>
-                    <a href={`#/track/${encodeURIComponent(item.reference)}`}>
-                      <Show when={item.release}>
-                        {(reference) => <CatalogueArtwork reference={reference()} />}
-                      </Show>
-                      <span>
-                        <strong>{item.title}</strong>
-                        <small>{moodReason(item.reason)}</small>
-                      </span>
-                    </a>
-                    <QueueAppend reference={item.reference} title={item.title} />
-                    <button
-                      class="icon-button"
-                      aria-label={t("Lire {0}", item.title)}
-                      disabled={!library.player.canStart(item.reference) || library.player.busy()}
-                      onClick={() => void library.player.startReference(item.reference)}
-                    >
-                      <Icon name="play" />
-                    </button>
-                  </li>
-                )}
-              </For>
-            </ul>
-            <Show when={current() && !current()?.total}>
-              <EmptyState icon="moods">{t("Aucune piste dans cette ambiance.")}</EmptyState>
-            </Show>
-            <Show when={(current()?.total ?? 0) > MOOD_PAGE_SIZE || offset()}>
-              <nav class="page-controls">
-                <button
-                  class="icon-button"
-                  disabled={!offset()}
-                  aria-label={t("Précédent")}
-                  onClick={() => pageOffset(Math.max(0, offset() - MOOD_PAGE_SIZE))}
-                >
-                  <Icon name="back" />
-                </button>
-                <span>{t("Page {0}", offset() / MOOD_PAGE_SIZE + 1)}</span>
-                <button
-                  class="icon-button"
-                  disabled={offset() + MOOD_PAGE_SIZE >= (current()?.total ?? 0)}
-                  aria-label={t("Suivant")}
-                  onClick={() => pageOffset(offset() + MOOD_PAGE_SIZE)}
-                >
-                  <Icon name="forward" />
-                </button>
-              </nav>
-            </Show>
-          </>
-        )}
-      </Show>
-      <Show when={library.session() && !response.loading() && !!directory() && !matched().length}>
-        <EmptyState icon="moods">{t("Aucune ambiance dans cette sélection.")}</EmptyState>
+              </li>
+            )}
+          </For>
+        </ul>
+        <Show when={current() && !current()?.total}>
+          <EmptyState icon="moods">{t("Aucune piste dans cette ambiance.")}</EmptyState>
+        </Show>
+        <Show when={(current()?.total ?? 0) > MOOD_PAGE_SIZE || offset()}>
+          <nav class="page-controls">
+            <button
+              class="icon-button"
+              disabled={!offset()}
+              aria-label={t("Précédent")}
+              onClick={() => pageOffset(Math.max(0, offset() - MOOD_PAGE_SIZE))}
+            >
+              <Icon name="back" />
+            </button>
+            <span>{t("Page {0}", offset() / MOOD_PAGE_SIZE + 1)}</span>
+            <button
+              class="icon-button"
+              disabled={offset() + MOOD_PAGE_SIZE >= (current()?.total ?? 0)}
+              aria-label={t("Suivant")}
+              onClick={() => pageOffset(offset() + MOOD_PAGE_SIZE)}
+            >
+              <Icon name="forward" />
+            </button>
+          </nav>
+        </Show>
       </Show>
       <Show when={!library.session()}>
         <EmptyState icon="moods">{t("Aucune piste dans cette ambiance.")}</EmptyState>

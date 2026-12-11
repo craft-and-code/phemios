@@ -152,3 +152,18 @@ it("waits for the exact alphabet row, even when the saved offset is already reac
   view.grow(200);
   expect(revealed).toEqual([75]);
 });
+
+it("reveals a confirmed shorter results page at its reachable bottom", () => {
+  const view = viewport(0);
+  let confirmed = false;
+  const revealed: number[] = [];
+  restorePosition({ ...view.target, heightConfirmed: () => confirmed }, 1200, () =>
+    revealed.push(view.moves.at(-1)!),
+  );
+  view.grow(300);
+  expect(revealed).toEqual([]);
+  confirmed = true;
+  view.grow(540);
+  expect(revealed).toEqual([540]);
+  expect(view.cleaned()).toBe(3);
+});

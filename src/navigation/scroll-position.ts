@@ -7,6 +7,7 @@ export interface ScrollPositionTarget {
   expire: (cancel: () => void) => () => void;
   align?: () => boolean | undefined;
   ready?: () => boolean;
+  heightConfirmed?: () => boolean;
 }
 
 /** Restore when reachable; user input, expiry or navigation retires pending work. */
@@ -30,7 +31,11 @@ export function restorePosition(
     target.move(Math.min(wanted, maximum));
     if (target.ready?.() === false) return;
     const aligned = target.align?.();
-    if (aligned === true || (aligned === undefined && maximum >= wanted)) cancel();
+    if (
+      aligned === true ||
+      (aligned === undefined && (maximum >= wanted || target.heightConfirmed?.()))
+    )
+      cancel();
   }
   function subscribe(start: () => () => void) {
     if (!active) return;
@@ -63,6 +68,7 @@ export function restoreElementPosition(
           ".page-loader:not(.page-loader-inline, .scroll-restore-loader .page-loader), " +
             ".artist-page[data-discography-loading], [data-navigation-loading]",
         ),
+      heightConfirmed: () => !!shell.querySelector("[data-navigation-height-confirmed]"),
       move: (value) => element.scrollTo({ top: value, behavior: "instant" }),
       changed: (retry) => {
         const sizes = new ResizeObserver(retry);
@@ -89,7 +95,7 @@ export function restoreElementPosition(
           childList: true,
           subtree: true,
           attributes: true,
-          attributeFilter: ["data-navigation-loading"],
+          attributeFilter: ["data-navigation-loading", "data-navigation-height-confirmed"],
         });
         return () => {
           sizes.disconnect();
