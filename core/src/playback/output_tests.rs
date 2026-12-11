@@ -323,9 +323,84 @@ fn equalizer_level_measures_written_output_with_flaccompagnon_gain() {
 }
 
 #[test]
-fn pause_ramps_to_silence_without_counting_or_discarding_pending_audio() {
+fn explicit_pause_fades_the_queued_waveform_without_replaying_or_discarding_it() {
+    let source = |frame: usize| {
+        if frame == 383 {
+            return [0.; 2];
+        }
+        let phase = frame as f64 * 0.73;
+        [phase.sin() * 0.6, (phase * 0.8).cos() * 0.4]
+    };
+    let (mut producer, mut consumer) = RingBuffer::new(2048);
+    for frame in 0..1024 {
+        producer
+            .push(crate::playback::bus_test_support::stereo(source(frame)))
+            .unwrap();
+    }
+    let signals = completed_signals();
+    signals.volume.store(1_f64.to_bits(), Ordering::Relaxed);
+    signals.paused.store(false, Ordering::Relaxed);
+    let consumed = AtomicU64::new(0);
+    let mut spectrum = super::super::spectrum::Spectrum::new(48000);
+    let mut transport = super::super::transport::Transport::new(48000, Arc::default());
+    let mut output = [0_f64; 512];
+    render(
+        &mut output,
+        2,
+        &mut consumer,
+        &signals,
+        &consumed,
+        &mut spectrum,
+        &mut transport,
+    );
+    assert_eq!([output[510], output[511]], source(255));
+
+    signals.paused.store(true, Ordering::Relaxed);
+    // Deliberately split the fade across device callbacks.
+    for offset in [0, 128] {
+        let rendered = render(
+            &mut output[..256],
+            2,
+            &mut consumer,
+            &signals,
+            &consumed,
+            &mut spectrum,
+            &mut transport,
+        );
+        assert_eq!(rendered.silent_tail, offset == 128);
+        for (frame, actual) in output[..256].as_chunks::<2>().0.iter().enumerate() {
+            let frame = frame + offset;
+            let t = (240_usize.saturating_sub(frame)) as f64 / 240.;
+            let gain = t * t * (3. - 2. * t);
+            let expected = source(256 + frame).map(|sample| sample * gain);
+            assert!((actual[0] - expected[0]).abs() < 1e-12, "frame {frame}");
+            assert!((actual[1] - expected[1]).abs() < 1e-12, "frame {frame}");
+        }
+    }
+    assert_eq!(consumed.load(Ordering::Relaxed), 496);
+    assert_eq!(consumer.slots(), 528);
+
+    signals.paused.store(false, Ordering::Relaxed);
+    render(
+        &mut output,
+        2,
+        &mut consumer,
+        &signals,
+        &consumed,
+        &mut spectrum,
+        &mut transport,
+    );
+    let first = source(496).map(|sample| sample / 240.);
+    assert!((output[0] - first[0]).abs() < 1e-12);
+    assert!((output[1] - first[1]).abs() < 1e-12);
+    assert_eq!([output[510], output[511]], source(751));
+    assert_eq!(signals.underrun_frames.load(Ordering::Relaxed), 0);
+}
+
+#[test]
+fn pause_falls_back_to_the_last_value_when_no_pcm_is_queued() {
     let (mut producer, mut consumer) = RingBuffer::new(1024);
-    for _ in 0..512 {
+    for _ in 0..256 {
         producer
             .push(crate::playback::bus_test_support::stereo([0.8, 0.8]))
             .unwrap();
@@ -369,11 +444,11 @@ fn pause_ramps_to_silence_without_counting_or_discarding_pending_audio() {
     );
     assert_eq!(samples[510], 0.);
     assert_eq!(consumed.load(Ordering::Relaxed), 256);
-    assert_eq!(consumer.slots(), 256);
+    assert_eq!(consumer.slots(), 0);
 }
 
 #[test]
-fn seek_flush_preserves_consumed_evidence_and_ramps_only_the_new_segment() {
+fn seek_flush_counts_the_faded_frames_and_retires_the_remaining_old_audio() {
     let (mut producer, mut consumer) = RingBuffer::new(1024);
     for _ in 0..512 {
         producer
@@ -408,7 +483,7 @@ fn seek_flush_preserves_consumed_evidence_and_ramps_only_the_new_segment() {
         &mut transport,
     );
     assert_eq!(reset.applied.load(Ordering::Acquire), 1);
-    assert_eq!(reset.consumed.load(Ordering::Relaxed), 256);
+    assert_eq!(reset.consumed.load(Ordering::Relaxed), 496);
     assert_eq!(consumed.load(Ordering::Relaxed), 0);
     assert_eq!(consumer.slots(), 0);
     for _ in 0..256 {
@@ -674,7 +749,7 @@ fn reset_discards_the_old_reserve_and_holds_the_new_segment() {
         0_f64.to_bits()
     );
     assert_eq!(reset.applied.load(Ordering::Acquire), 1);
-    assert_eq!(reset.consumed.load(Ordering::Relaxed), 256);
+    assert_eq!(reset.consumed.load(Ordering::Relaxed), 256 + 40);
     assert_eq!(consumer.slots(), 0);
     producer
         .push(crate::playback::bus_test_support::stereo([-0.5, 0.5]))

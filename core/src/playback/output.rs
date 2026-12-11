@@ -249,7 +249,14 @@ fn render<T: DeviceSample>(
     let mut output_squares = 0_f64;
     for target in output.chunks_exact_mut(channels) {
         let paused = signals.paused.load(Ordering::Relaxed);
-        let input = if paused || !ready {
+        // The interruption fades real, already queued PCM. Once the fade
+        // reaches zero, the callback stops consuming and the cursor is held.
+        let take_pcm = if paused {
+            !settling && transport.wants_stop_frame()
+        } else {
+            ready
+        };
+        let input = if !take_pcm {
             if !paused && !finished && rebuffering && !signals.finished.load(Ordering::Acquire) {
                 missing += 1;
             }
@@ -262,7 +269,7 @@ fn render<T: DeviceSample>(
                     Some(frame)
                 }
                 Err(_) => {
-                    if !finished && !signals.finished.load(Ordering::Acquire) {
+                    if !paused && !finished && !signals.finished.load(Ordering::Acquire) {
                         transport.starved();
                         missing += 1;
                     }
@@ -316,6 +323,8 @@ fn render<T: DeviceSample>(
             rendered.audio |= !rendered.silent_tail;
         }
     }
+    // A zero crossing inside a fade does not confirm that native output may stop.
+    rendered.silent_tail &= transport.pause_fade_complete();
     if pilot_pending && let Some(pilot) = &transport.clock_pilot {
         pilot.acknowledge_if_complete();
     }
