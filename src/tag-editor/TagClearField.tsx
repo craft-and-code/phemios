@@ -1,6 +1,6 @@
 import { Show, type JSX } from "solid-js";
 import { IconButton } from "../../packages/ui/IconButton";
-import { SearchClearIcon } from "../../packages/ui/SearchInput";
+import { Icon } from "../components/Icon";
 import { t } from "../i18n";
 /** Clearing mixed values is an explicit draft edit, even when their shared display is empty. */
 export function TagClearField(props: {
@@ -28,7 +28,7 @@ export function TagClearField(props: {
           class="tag-clear-button"
           size="compact"
           label={t("Effacer {0}", props.label)}
-          icon={<SearchClearIcon />}
+          icon={<Icon name="close" />}
           disabled={props.disabled}
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => {

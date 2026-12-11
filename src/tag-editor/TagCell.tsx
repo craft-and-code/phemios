@@ -1,5 +1,5 @@
 import { Dynamic } from "solid-js/web";
-import { SearchInput, SearchClearIcon } from "../../packages/ui/SearchInput";
+import { SearchInput } from "../../packages/ui/SearchInput";
 import { t } from "../i18n";
 import { createSignal, Show } from "solid-js";
 import { IconButton } from "../../packages/ui/IconButton";
@@ -136,7 +136,7 @@ export function TagCell(props: {
               size="compact"
               class="tag-clear-button"
               label={t("Effacer {0}", props.label)}
-              icon={<SearchClearIcon />}
+              icon={<Icon name="close" />}
               disabled={props.disabled}
               onPointerDown={(event) => event.preventDefault()}
               onClick={(event) => {

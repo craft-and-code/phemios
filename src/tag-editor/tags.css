@@ -511,16 +511,6 @@
   height: 14px;
 }
 
-.tag-clear-field > button {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-.tag-clear-field:focus-within > button {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-}
 .tag-editor-toolbar .tag-selection-count {
   font-size: 12px;
   color: var(--muted);
@@ -560,7 +550,6 @@
   gap: 6px;
   min-width: 0;
 }
-/* The explicit action also clears mixed and multiline values, using SearchInput's shared mark. */
 .tag-clear-button.phemios-icon-button {
   appearance: none;
   width: 20px;
@@ -570,6 +559,21 @@
   color: var(--text);
   background: transparent;
   border: 0;
+}
+.tag-clear-button.phemios-icon-button svg {
+  width: 14px;
+  height: 14px;
+}
+@media (hover: hover) {
+  .tag-clear-button.phemios-icon-button {
+    opacity: 0;
+    pointer-events: none;
+  }
+  :is(.tag-clear-field, .tag-cell-editing):hover .tag-clear-button:not(:disabled),
+  .tag-clear-button.phemios-icon-button:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 .tag-clear-field input::-webkit-search-cancel-button,
 .tag-cell input::-webkit-search-cancel-button {

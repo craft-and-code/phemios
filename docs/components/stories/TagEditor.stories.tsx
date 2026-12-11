@@ -520,7 +520,7 @@ export const ClearFieldsAndCentredMeter: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Tout sélectionner" }));
     await userEvent.click(canvas.getByRole("button", { name: /^Sélection \(/ }));
     await userEvent.click(canvas.getByRole("textbox", { name: "Sélection · Album" }));
-    await userEvent.click(canvas.getByRole("button", { name: "Effacer Sélection · Album" }));
+    await userEvent.keyboard("{Tab}{Enter}");
     expect(canvas.getByRole("textbox", { name: "Sélection · Album" })).toHaveValue("");
     await userEvent.click(canvas.getByRole("button", { name: "Titre · one.flac" }));
     await userEvent.keyboard("{F2}");
@@ -533,7 +533,7 @@ export const ClearFieldsAndCentredMeter: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Tout sélectionner" }));
     await userEvent.click(canvas.getByRole("button", { name: /^Sélection \(/ }));
     await userEvent.click(canvas.getByRole("textbox", { name: "Sélection · Album" }));
-    await userEvent.click(canvas.getByRole("button", { name: "Effacer Sélection · Album" }));
+    await userEvent.keyboard("{Tab}{Enter}");
     await userEvent.click(canvas.getByRole("button", { name: "Appliquer à la sélection" }));
     expect(canvas.getByRole("button", { name: "Album · one.flac" })).toHaveTextContent("—");
     expect(canvas.getByRole("button", { name: "Album · two.flac" })).toHaveTextContent("—");
@@ -555,7 +555,7 @@ export const ClearFieldsAndCentredMeter: Story = {
   },
 };
 
-/** The main table must start alongside the tools, with clear actions revealed only by focus. */
+/** The table starts alongside the tools; field focus alone keeps clear actions hidden. */
 export const Workspace: Story = {
   render: Review.render!,
   play: async ({ canvasElement }) => {
@@ -572,7 +572,9 @@ export const Workspace: Story = {
     const album = canvas.getByRole("textbox", { name: "Sélection · Album" });
     expect(canvas.getByLabelText("Effacer Sélection · Album")).not.toBeVisible();
     await userEvent.click(album);
-    expect(canvas.getByRole("button", { name: "Effacer Sélection · Album" })).toBeVisible();
+    expect(canvas.getByLabelText("Effacer Sélection · Album")).not.toBeVisible();
+    await userEvent.keyboard("{Tab}");
+    expect(canvas.getByRole("button", { name: "Effacer Sélection · Album" })).toHaveFocus();
     await userEvent.click(canvas.getByRole("button", { name: "Titre · one.flac" }));
     expect(canvas.getByLabelText("Effacer Sélection · Album")).not.toBeVisible();
     const play = canvas.getByRole("button", { name: "Lire one.flac" });
@@ -611,7 +613,7 @@ export const ImportPending: Story = {
   },
 };
 
-/** Field and inline clears share the small, frameless search-field cross. */
+/** Field and inline clears share the thin close icon and remain keyboard accessible. */
 export const ClearAppearance: Story = {
   render: Review.render!,
   play: async ({ canvasElement }) => {
@@ -625,37 +627,37 @@ export const ClearAppearance: Story = {
     expect(clear).not.toBeVisible();
     const artist = canvas.getByRole("textbox", { name: "Sélection · Artiste" });
     const otherClear = canvas.getByLabelText("Effacer Sélection · Artiste");
-    await userEvent.hover(album);
-    expect(clear).not.toBeVisible();
-    expect(getComputedStyle(clear).opacity).toBe("0");
-    await userEvent.click(album);
-    expect(getComputedStyle(clear).opacity).toBe("1");
-    expect(otherClear).not.toBeVisible();
-    expect(getComputedStyle(otherClear).opacity).toBe("0");
     await userEvent.click(artist);
-    expect(clear).not.toBeVisible();
-    expect(otherClear).toBeVisible();
+    expect(otherClear).not.toBeVisible();
     await userEvent.click(album);
-    expect(clear).toBeVisible();
+    expect(clear).not.toBeVisible();
+    expect(otherClear).not.toBeVisible();
     expect(album).toHaveAttribute("type", "search");
     await userEvent.keyboard("{Escape}");
     expect(album).toHaveValue("First Album");
-    expect(clear.querySelector(".phemios-search-clear")).toBeVisible();
+    expect(clear.querySelector("svg")).toHaveAttribute("stroke-width", "1.6");
     const hit = clear.getBoundingClientRect();
     expect(hit.width).toBeGreaterThanOrEqual(14);
     expect(hit.height).toBeGreaterThanOrEqual(14);
     expect(getComputedStyle(clear).borderWidth).toBe("0px");
     expect(getComputedStyle(clear).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     expect(getComputedStyle(clear).color).toBe(color);
-    await userEvent.click(clear);
+    await userEvent.keyboard("{Tab}");
+    expect(clear).toHaveFocus();
+    expect(clear).toBeVisible();
+    await userEvent.keyboard("{Enter}");
     expect(album).toHaveValue("");
     expect(album).toHaveFocus();
     await userEvent.click(canvas.getByRole("button", { name: "Titre · one.flac" }));
     await userEvent.keyboard("{F2}");
     const inline = canvas.getByRole("button", { name: "Effacer Titre · one.flac" });
-    expect(inline.querySelector(".phemios-search-clear")).toBeVisible();
+    expect(inline).not.toBeVisible();
+    expect(inline.querySelector("svg")).toHaveAttribute("stroke-width", "1.6");
     expect(getComputedStyle(inline).borderWidth).toBe("0px");
-    await userEvent.keyboard("{Tab}{Enter}");
+    await userEvent.keyboard("{Tab}");
+    expect(inline).toHaveFocus();
+    expect(inline).toBeVisible();
+    await userEvent.keyboard("{Enter}");
     expect(canvas.getByRole("textbox", { name: "Modifier Titre · one.flac" })).toHaveValue("");
     await userEvent.keyboard("{Escape}");
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
@@ -735,7 +737,7 @@ export const HelpAlignment: Story = {
   },
 };
 
-/** Mixed values, ordinary fields and inline/advanced edits share the search clear mark and inset. */
+/** Mixed values, ordinary fields and inline/advanced edits share the thin cross and inset. */
 export const ClearConsistency: Story = {
   render: Review.render!,
   play: async ({ canvasElement }) => {
@@ -749,19 +751,17 @@ export const ClearConsistency: Story = {
     const album = canvas.getByRole("textbox", { name: "Sélection · Album" });
     await userEvent.click(album);
     const clear = canvas.getByRole("button", { name: "Effacer Sélection · Album" });
-    const mark = clear.querySelector(".phemios-search-clear")!;
-    expect(mark).toBeVisible();
+    const mark = clear.querySelector("svg")!;
+    expect(mark).toHaveAttribute("stroke-width", "1.6");
     for (const label of canvasElement.querySelectorAll<HTMLLabelElement>("label")) {
       const field = label.control;
       if (field && !field.matches(":disabled"))
         expect(getComputedStyle(label).cursor).toBe("pointer");
     }
-    const mask = getComputedStyle(mark).maskImage;
-    expect(mask).not.toBe("none");
     expect(getComputedStyle(album.closest("label")!).cursor).toBe("pointer");
     await userEvent.click(canvas.getByRole("button", { name: "Titre · one.flac" }));
     await userEvent.click(album);
-    expect(getComputedStyle(clear.querySelector(".phemios-search-clear")!).maskImage).toBe(mask);
+    expect(clear.querySelector("svg")).toHaveAttribute("stroke-width", "1.6");
     expect(album).toHaveValue("First Album");
     const inset = (field: HTMLElement, action: HTMLElement) => {
       const right = field.getBoundingClientRect().right - action.getBoundingClientRect().right;

@@ -128,6 +128,7 @@ export function TagBatch(props: { editor: ReturnType<typeof createTagEditor> }) 
             >
               <SearchInput
                 role="textbox"
+                aria-label={t("ID ou URL de l’édition")}
                 value={release()}
                 placeholder={t("https://musicbrainz.org/release/…")}
                 disabled={!e.writable()}
@@ -192,6 +193,7 @@ export function TagBatch(props: { editor: ReturnType<typeof createTagEditor> }) 
               >
                 <SearchInput
                   role="textbox"
+                  aria-label={t("Valeur du tag étendu")}
                   value={extraValue()}
                   disabled={!e.writable() || !extra()}
                   onInput={(event) => setExtraValue(event.currentTarget.value)}
