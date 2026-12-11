@@ -58,7 +58,7 @@ impl DuetClockPilot {
     fn new(rate: u32, ticket: DuetPilot) -> Self {
         Self {
             phase: [(0., 1.); 2],
-            rotation: [21_117., 22_303.]
+            rotation: [21_117., 22_303_f64.min(f64::from(rate) * 0.49)]
                 .map(|hz| (std::f64::consts::TAU * hz / f64::from(rate)).sin_cos()),
             level: 10_f64.powf(-65. / 20.),
             fade: (rate as usize / 25).max(1),

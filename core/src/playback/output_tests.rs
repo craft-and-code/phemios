@@ -86,60 +86,67 @@ fn the_duet_pilot_uses_the_measured_signal_without_consuming_the_programme() {
     use aede_audio::device_events::{DuetPilot, PcmClockWarmup};
     use std::time::Duration;
 
-    let (mut producer, mut consumer) = RingBuffer::new(4);
-    producer
-        .push(crate::playback::bus_test_support::stereo([0.25, -0.5]))
-        .unwrap();
-    let signals = completed_signals();
-    signals.paused.store(false, Ordering::Release);
-    signals.volume.store(1_f64.to_bits(), Ordering::Relaxed);
-    let consumed = AtomicU64::new(0);
-    let mut spectrum = super::super::spectrum::Spectrum::new(48_000);
-    let mut transport = segment_transport(48_000, Arc::default(), 0).unwrap();
-    let duration = Duration::from_millis(100);
-    let warmup = PcmClockWarmup::DuetPilot {
-        silence: duration,
-        pilot: DuetPilot::new(duration),
-    };
-    transport.warm_clock(48_000, warmup);
-    let mut pilot = vec![0.; 9600];
-    render(
-        &mut pilot,
-        2,
-        &mut consumer,
-        &signals,
-        &consumed,
-        &mut spectrum,
-        &mut transport,
-    );
-    let (frames, remainder) = pilot.as_chunks::<2>();
-    assert!(remainder.is_empty());
-    for (index, frame) in frames.iter().enumerate() {
-        let amplitude = 10_f64.powf(-65. / 20.) * index.min(4799 - index).min(1920) as f64 / 1920.;
-        let expected = [21_117., 22_303.]
-            .map(|hz| (std::f64::consts::TAU * hz * index as f64 / 48_000.).sin() * amplitude);
-        assert!(
-            frame
-                .iter()
-                .zip(expected)
-                .all(|(a, b)| (a - b).abs() < 1e-12)
+    for (rate, second_hz) in [(44_100, 21_609.), (48_000, 22_303.), (96_000, 22_303.)] {
+        let (mut producer, mut consumer) = RingBuffer::new(4);
+        producer
+            .push(crate::playback::bus_test_support::stereo([0.25, -0.5]))
+            .unwrap();
+        let signals = completed_signals();
+        signals.paused.store(false, Ordering::Release);
+        signals.volume.store(1_f64.to_bits(), Ordering::Relaxed);
+        let consumed = AtomicU64::new(0);
+        let mut spectrum = super::super::spectrum::Spectrum::new(rate);
+        let mut transport = segment_transport(rate, Arc::default(), 0).unwrap();
+        let duration = Duration::from_millis(100);
+        let warmup = PcmClockWarmup::DuetPilot {
+            silence: duration,
+            pilot: DuetPilot::new(duration),
+        };
+        transport.warm_clock(rate, warmup);
+        let pilot_frames = rate as usize / 10;
+        let edge_frames = rate as usize / 25;
+        let mut pilot = vec![0.; pilot_frames * 2];
+        render(
+            &mut pilot,
+            2,
+            &mut consumer,
+            &signals,
+            &consumed,
+            &mut spectrum,
+            &mut transport,
         );
-    }
-    assert_eq!(consumed.load(Ordering::Acquire), 0);
-    assert_eq!(signals.underrun_frames.load(Ordering::Relaxed), 0);
+        let (frames, remainder) = pilot.as_chunks::<2>();
+        assert!(remainder.is_empty());
+        for (index, frame) in frames.iter().enumerate() {
+            let amplitude = 10_f64.powf(-65. / 20.)
+                * index.min(pilot_frames - 1 - index).min(edge_frames) as f64
+                / edge_frames as f64;
+            let expected = [21_117., second_hz].map(|hz| {
+                (std::f64::consts::TAU * hz * index as f64 / f64::from(rate)).sin() * amplitude
+            });
+            assert!(
+                frame
+                    .iter()
+                    .zip(expected)
+                    .all(|(a, b)| (a - b).abs() < 1e-12)
+            );
+        }
+        assert_eq!(consumed.load(Ordering::Acquire), 0);
+        assert_eq!(signals.underrun_frames.load(Ordering::Relaxed), 0);
 
-    let mut first = [0.; 2];
-    render(
-        &mut first,
-        2,
-        &mut consumer,
-        &signals,
-        &consumed,
-        &mut spectrum,
-        &mut transport,
-    );
-    assert_eq!(first, [0.25, -0.5]);
-    assert_eq!(consumed.load(Ordering::Acquire), 1);
+        let mut first = [0.; 2];
+        render(
+            &mut first,
+            2,
+            &mut consumer,
+            &signals,
+            &consumed,
+            &mut spectrum,
+            &mut transport,
+        );
+        assert_eq!(first, [0.25, -0.5]);
+        assert_eq!(consumed.load(Ordering::Acquire), 1);
+    }
 }
 
 #[test]
