@@ -1,4 +1,4 @@
-//! Supported JSON transport and cancellable idempotent retry admission.
+//! Supported JSON transport and cancellable retries.
 use super::*;
 impl Client {
     /// Explicit supported JSON operations; never accept a second authority or arbitrary URL.
@@ -11,7 +11,9 @@ impl Client {
     ) -> Result<Value, String> {
         self.request_admitted(method, path, query, body, || Ok(()))
     }
-    /// Check admission before/after every HTTP attempt; GET and explicitly idempotent writes may retry busy responses.
+    /// Check admission before and after each HTTP attempt.
+    /// Reads and explicitly idempotent writes may retry busy responses. An asynchronous
+    /// scan only retries when Aède has refused it before queueing.
     /// Mutation bodies, bounded diagnostics and the original authority remain unchanged.
     pub fn request_admitted(
         &self,
@@ -60,6 +62,8 @@ impl Client {
                     .and_then(Value::as_object)
                     .is_some_and(|v| v.is_empty())))
             || (method == "PUT" && path == "/api/me/v1/missing");
+        let retry_scan =
+            method == "POST" && path == "/api/admin/v1/scan" && body.is_some_and(Value::is_object);
         let started = Instant::now();
         let url = format!("{}{}", self.server, path);
         let response = if method == "GET" {
@@ -91,6 +95,7 @@ impl Client {
                 },
                 &current,
             )
+            .map(|response| (response, None))
         } else if method == "DELETE" {
             let mut request = self
                 .agent
@@ -112,6 +117,7 @@ impl Client {
             } else {
                 request.call()
             })
+            .map(|response| (response, None))
             .map_err(|_| "Impossible de joindre Aède.".to_string())
         } else {
             // Absence is an empty HTTP body, never JSON null (notably task Stop).
@@ -171,7 +177,7 @@ impl Client {
                 }
                 let attempt = Instant::now();
                 let response = request.send(data.as_bytes());
-                if retry_idempotent {
+                if retry_idempotent || retry_scan {
                     crate::diagnostics::http(
                         method,
                         path,
@@ -184,35 +190,53 @@ impl Client {
             };
             // Missing-album PUTs set an absolute boolean; only busy HTTP replies are retried, never transport failures.
             if retry_idempotent {
-                read_response(send, &current)
+                read_response(send, &current).map(|response| (response, None))
+            } else if retry_scan {
+                retry_when(
+                    || {
+                        let mut response = send()?;
+                        current()?;
+                        let detail = if response.status().as_u16() == 503 {
+                            response_error_detail(&mut response)
+                        } else {
+                            None
+                        };
+                        Ok((response, detail))
+                    },
+                    &current,
+                    // request_limit is emitted before the scan handler runs.
+                    |(_, detail)| {
+                        detail
+                            .as_ref()
+                            .and_then(|value| value["error"]["code"].as_str())
+                            == Some("request_limit")
+                    },
+                )
             } else {
-                send()
+                send().map(|response| (response, None))
             }
         };
-        if method != "GET" && !retry_idempotent {
+        if method != "GET" && !retry_idempotent && !retry_scan {
             crate::diagnostics::http(
                 method,
                 path,
                 response
                     .as_ref()
                     .ok()
-                    .map(|response| response.status().as_u16()),
+                    .map(|(response, _)| response.status().as_u16()),
                 response.as_ref().err().map(|_| "transport_error"),
                 started.elapsed(),
             );
         }
-        let response = response?;
+        let (mut response, detail) = response?;
         current()?;
         if !response.status().is_success() {
             let status = response.status().as_u16();
-            let mut response = response;
-            let detail = response
-                .body_mut()
-                .with_config()
-                .limit(8192)
-                .read_to_vec()
-                .ok()
-                .and_then(|bytes| serde_json::from_slice(&bytes).ok());
+            let detail = if retry_scan && status == 503 {
+                detail
+            } else {
+                response_error_detail(&mut response)
+            };
             current()?;
             crate::diagnostics::http(
                 method,
@@ -250,17 +274,37 @@ impl Client {
     }
 }
 
+fn response_error_detail(response: &mut ureq::http::Response<ureq::Body>) -> Option<Value> {
+    response
+        .body_mut()
+        .with_config()
+        .limit(8192)
+        .read_to_vec()
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+}
+
 /// Keep retry admission generic so artwork can retain its own transport diagnostics.
 pub(super) fn read_response<E>(
     call: impl Fn() -> Result<ureq::http::Response<ureq::Body>, E>,
     current: impl Fn() -> Result<(), E>,
 ) -> Result<ureq::http::Response<ureq::Body>, E> {
+    retry_when(call, current, |response| {
+        matches!(response.status().as_u16(), 409 | 429 | 503)
+    })
+}
+
+fn retry_when<T, E>(
+    call: impl Fn() -> Result<T, E>,
+    current: impl Fn() -> Result<(), E>,
+    busy: impl Fn(&T) -> bool,
+) -> Result<T, E> {
     for attempt in 0..4 {
         current()?;
         let response = call();
         current()?;
         let response = response?;
-        if !matches!(response.status().as_u16(), 409 | 429 | 503) {
+        if !busy(&response) {
             return Ok(response);
         }
         drop(response);

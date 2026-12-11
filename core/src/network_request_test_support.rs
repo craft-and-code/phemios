@@ -13,6 +13,10 @@ pub(super) struct BusyServer {
 }
 /// Retire admission before the first busy response; a second request would receive valid data.
 pub(super) fn busy(status: u16) -> BusyServer {
+    busy_with_body(status, "")
+}
+
+pub(super) fn busy_with_body(status: u16, first_body: &'static str) -> BusyServer {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let server = format!("http://{}", listener.local_addr().unwrap());
@@ -71,7 +75,7 @@ pub(super) fn busy(status: u16) -> BusyServer {
                 assert!(length <= 1024);
                 let mut body = vec![0; length];
                 stream.read_exact(&mut body).unwrap();
-                assert!(serde_json::from_slice::<Value>(&body).is_ok());
+                assert!(body.is_empty() || serde_json::from_slice::<Value>(&body).is_ok());
             }
             assert!(
                 header
@@ -83,7 +87,8 @@ pub(super) fn busy(status: u16) -> BusyServer {
                 retired.store(false, Ordering::SeqCst);
                 write!(
                     stream,
-                    "HTTP/1.1 {status} Busy\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    "HTTP/1.1 {status} Busy\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{first_body}",
+                    first_body.len()
                 )
                 .unwrap();
             } else {

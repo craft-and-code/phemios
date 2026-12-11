@@ -237,6 +237,65 @@ fn idempotent_requests_wait_through_capacity_refusals() {
         assert_eq!(count, 3);
     }
 }
+const SCAN_PATH: &str = "/api/admin/v1/scan";
+const REQUEST_LIMIT: &str = r#"{"error":{"code":"request_limit"}}"#;
+
+#[test]
+fn asynchronous_scan_retries_when_aede_refuses_admission() {
+    let fixture = super::test_support::busy_with_body(503, REQUEST_LIMIT);
+    let result = fixture
+        .client
+        .request("POST", SCAN_PATH, &[], Some(&json!({"full": true})));
+    fixture.stop.send(()).unwrap();
+    let paths = fixture.worker.join().unwrap();
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(paths, [SCAN_PATH, SCAN_PATH]);
+}
+
+#[test]
+fn scan_does_not_retry_other_errors_or_bodyless_requests() {
+    for (status, error, body) in [
+        (
+            503,
+            r#"{"error":{"code":"request_timeout"}}"#,
+            Some(json!({})),
+        ),
+        (503, r#"{"error":{"code":"task_limit"}}"#, Some(json!({}))),
+        (503, "", Some(json!({}))),
+        (429, REQUEST_LIMIT, Some(json!({}))),
+        (503, REQUEST_LIMIT, None),
+    ] {
+        let fixture = super::test_support::busy_with_body(status, error);
+        let result = fixture
+            .client
+            .request("POST", SCAN_PATH, &[], body.as_ref());
+        fixture.stop.send(()).unwrap();
+        assert!(result.is_err(), "{status} {error}");
+        assert_eq!(
+            fixture.worker.join().unwrap(),
+            [SCAN_PATH],
+            "{status} {error}"
+        );
+    }
+}
+
+#[test]
+fn scan_admission_retry_stops_when_its_owner_retires() {
+    let fixture = super::test_support::busy_with_body(503, REQUEST_LIMIT);
+    let result = fixture
+        .client
+        .request_admitted("POST", SCAN_PATH, &[], Some(&json!({})), || {
+            if fixture.current.load(Ordering::SeqCst) {
+                Ok(())
+            } else {
+                Err("fixture request retired".to_owned())
+            }
+        });
+    fixture.stop.send(()).unwrap();
+    assert_eq!(result.unwrap_err(), "fixture request retired");
+    assert_eq!(fixture.worker.join().unwrap(), [SCAN_PATH]);
+}
+
 #[test]
 fn unlisted_mutations_are_not_replayed() {
     for (path, body) in [

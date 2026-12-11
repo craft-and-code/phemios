@@ -277,16 +277,24 @@ pub(crate) async fn local_scan(
     bridge(version)?;
     let client = client(&state.local)?;
     let engine = state.engine.clone();
+    let session = state.local.session.clone();
+    let generation = state.local.generation.clone();
+    let ticket = generation
+        .load(std::sync::atomic::Ordering::SeqCst)
+        .to_string();
     blocking(move || {
+        let current =
+            || crate::sessions::with_current(&session, &generation, &ticket, &client, || Ok(()));
         let body = engine
             .lock()
             .map_err(|_| "Moteur local occupé.")?
             .scan_request(full, threads)?;
-        let result = client.request("POST", "/api/admin/v1/scan", &[], Some(&body))?;
-        engine
-            .lock()
-            .map_err(|_| "Moteur local occupé.")?
-            .accepted_scan()?;
+        let result =
+            client.request_admitted("POST", "/api/admin/v1/scan", &[], Some(&body), current)?;
+        let engine = engine.lock().map_err(|_| "Moteur local occupé.")?;
+        crate::sessions::with_current(&session, &generation, &ticket, &client, || {
+            engine.accepted_scan()
+        })?;
         Ok(result)
     })
     .await
