@@ -7,9 +7,12 @@ use cpal::{Device, SampleFormat, StreamConfig, SupportedStreamConfig};
 use serde_json::{Value, json};
 #[cfg(target_os = "macos")]
 use std::sync::atomic::AtomicU16;
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering},
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering},
+    },
+    time::Duration,
 };
 pub(super) struct Signals {
     #[cfg(target_os = "macos")]
@@ -86,6 +89,7 @@ pub(super) struct Output {
     reset: Arc<super::transport::Reset>,
     signals: Arc<Signals>,
     quiescence: Arc<transition::Quiescence>,
+    eof_silence: Duration,
     frozen: std::cell::Cell<bool>,
     _stream: Backend,
     #[cfg(target_os = "macos")]
@@ -559,6 +563,14 @@ impl Output {
         Ok(self.reset.consumed.load(Ordering::Relaxed))
     }
     pub fn freeze(&self) -> Result<(), String> {
+        self.freeze_after(Duration::ZERO)
+    }
+
+    pub(super) fn freeze_at_eof(&self) -> Result<(), String> {
+        self.freeze_after(self.eof_silence)
+    }
+
+    fn freeze_after(&self, terminal_silence: Duration) -> Result<(), String> {
         if self.frozen.get() {
             return Ok(());
         }
@@ -570,7 +582,10 @@ impl Output {
                 if self.failed.load(Ordering::Acquire) {
                     return Err("La sortie audio a été interrompue.".into());
                 }
-                if self.quiescence.ready(self.quiescence.elapsed()) {
+                if self
+                    .quiescence
+                    .ready_after(self.quiescence.elapsed(), terminal_silence)
+                {
                     return Ok(true);
                 }
                 if std::time::Instant::now() >= deadline {
@@ -722,6 +737,7 @@ impl Output {
             .map_err(|error| {
                 format!("Impossible de confirmer la fréquence de sortie audio : {error}")
             })?;
+        let eof_silence = aede_audio::device_events::pcm_eof_silence(&device, rate);
         let config: StreamConfig = supported.into();
         let channels = usize::from(config.channels);
         let capacity_frames = settings.buffer_frames(rate)?;
@@ -832,6 +848,7 @@ impl Output {
             reset,
             signals: control_signals,
             quiescence,
+            eof_silence,
             frozen: std::cell::Cell::new(false),
             _stream: Backend::Device(stream),
             #[cfg(target_os = "macos")]

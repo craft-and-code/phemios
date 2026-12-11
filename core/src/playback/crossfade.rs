@@ -656,6 +656,7 @@ impl Mixer<'_> {
                 self.deliver_processed()?;
                 post::signal_end(self.signals, self.sent, self.delivered, self.post.as_ref());
                 if self.output.consumed.load(Ordering::Relaxed) == self.sent {
+                    self.output.freeze_at_eof()?;
                     return Ok(None);
                 }
                 std::thread::sleep(Duration::from_millis(2));

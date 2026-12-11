@@ -172,6 +172,7 @@ pub(super) fn open(
         reset,
         signals,
         quiescence,
+        eof_silence: Duration::ZERO,
         frozen: std::cell::Cell::new(false),
         airplay_mask: Some(mask),
         airplay_bits: Some(bits),
