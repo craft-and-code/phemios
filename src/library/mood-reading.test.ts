@@ -27,17 +27,25 @@ it("does not issue the private mood page after its capability read is retired", 
 });
 
 it("binds capability and private page requests to the captured owner", async () => {
+  const revision = "1234567890abcdef";
   vi.mocked(requestAede)
     .mockResolvedValueOnce({ capabilities: ["mood_rules", "mood_audio_features"] })
-    .mockResolvedValueOnce({ moods: [], items: [], total: 0, offset: 50, scanned_at: 1 });
+    .mockResolvedValueOnce({
+      moods: [],
+      items: [],
+      total: 0,
+      offset: 50,
+      scanned_at: 1,
+      selection_revision: revision,
+    });
   const result = await readMoodReply(
-    { ...key, session: { ...key.session }, selected: "calm", offset: 50, expected: "revision" },
+    { ...key, session: { ...key.session }, selected: "calm", offset: 50, expected: revision },
     () => true,
   );
   expect(result?.page.offset).toBe(50);
   expect(requestAede).toHaveBeenLastCalledWith(
     "/api/me/v1/moods",
-    { mood: "calm", offset: "50", limit: "50", audio: "true", revision: "revision" },
+    { mood: "calm", offset: "50", limit: "50", audio: "true", revision },
     "GET",
     null,
     "server",
@@ -99,4 +107,62 @@ it("refuses a mood whose second page repeats a track already delivered on the fi
   const valid = await readMoodPlayback(selected, () => true);
   expect(valid?.items).toHaveLength(201);
   expect(valid?.items[200]).toEqual(item(200));
+});
+
+it("uses the captured revision for paging and playback without acoustic features", async () => {
+  const revision = "1234567890abcdef";
+  const item = {
+    reference: "track:@phemios/server/one",
+    title: "First",
+    release: null,
+    number: 1,
+    album_total: 1,
+    reason: { tag: null, genre: "Rock" },
+  };
+  const selection = { moods: [], total: 1, offset: 0, scanned_at: 4, selection_revision: revision };
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({ ...selection, items: [item] })
+    .mockResolvedValueOnce({ capabilities: ["mood_rules"] })
+    .mockResolvedValueOnce({ ...selection, offset: 50, items: [] });
+  const captured = { ...key, session: { ...key.session }, selected: "calm" };
+  await readMoodPlayback({ ...captured, selection, audio: false }, () => true);
+  await readMoodReply({ ...captured, offset: 50, expected: revision }, () => true);
+  expect(requestAede).toHaveBeenNthCalledWith(
+    1,
+    "/api/me/v1/moods",
+    { mood: "calm", offset: "0", limit: "200", revision },
+    "GET",
+    null,
+    "server",
+    key.session,
+  );
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/moods",
+    { mood: "calm", offset: "50", limit: "50", revision },
+    "GET",
+    null,
+    "server",
+    key.session,
+  );
+});
+
+it("refuses a page whose revision differs from the requested metadata snapshot", async () => {
+  const captured = {
+    ...key,
+    session: { ...key.session },
+    selected: "calm",
+    offset: 50,
+    expected: "1234567890abcdef",
+  };
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({ capabilities: ["mood_rules"] })
+    .mockResolvedValueOnce({
+      moods: [],
+      items: [],
+      total: 0,
+      offset: 50,
+      scanned_at: 1,
+      selection_revision: "fedcba0987654321",
+    });
+  await expect(readMoodReply(captured, () => true)).rejects.toThrow(/Sélection modifiée/);
 });

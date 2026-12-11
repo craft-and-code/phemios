@@ -8,6 +8,7 @@ import { moodSearch } from "../library/personal-search";
 import { QueueAppend } from "../components/QueueAppend";
 import { retainedMoodDirectory, type MoodReply } from "../library/retained-mood-page";
 import { MoodFeatures } from "../components/MoodFeatures";
+import { moodRefreshForJob } from "../library/mood-features";
 import { Feedback } from "../components/Feedback";
 import { hasWebServices } from "../platform/desktop";
 import { ResultCount } from "../components/ResultCount";
@@ -119,13 +120,12 @@ export function MoodsPage(props: { query: string }) {
       .jobs()
       .filter((job) => job.source === library.source() && job.kind === "mood_features")
       .at(-1);
-  const featureState = createMemo(() => {
-    const job = featureJob();
-    return job ? `${job.task_id}:${job.status}` : "";
-  });
   createEffect(
-    on([owner, featureState], ([currentOwner], previous) => {
-      if (previous?.[0] === currentOwner) void reloadFirstPage();
+    on([owner, featureJob], ([currentOwner, job], previous) => {
+      if (previous?.[0] !== currentOwner) return;
+      const refresh = moodRefreshForJob(previous[1], job, offset());
+      if (refresh === "first-page") void reloadFirstPage(response.refetchAfterWrite);
+      else if (refresh === "current-page") void response.refetchAfterWrite();
     }),
   );
   createEffect(() => {

@@ -397,9 +397,11 @@ export function createJobs(
     else track(result, kind, source, release);
     return result.task_id;
   }
+  const featureSubmissions = new Map<SourceId, ReturnType<typeof capture>>();
   /** Extract shared audio facts explicitly; retain work across navigation and refuse duplicate submissions. */
   async function features(source: SourceId) {
     if (
+      featureSubmissions.get(source)?.current() ||
       jobs().some(
         (job) =>
           job.source === source &&
@@ -415,16 +417,22 @@ export function createJobs(
     if (!context.current()) throw new Error(t("Session invalide."));
     if (options && identity?.account.role !== "admin")
       throw new Error(t("Droits administrateur nécessaires."));
-    const result = await requestAede<{ task_id: number; status: "queued" }>(
-      "/api/admin/v1/mood-features",
-      {},
-      "POST",
-      { force: false },
-      source,
-    );
-    if (!context.current()) throw new Error(t("Session invalide."));
-    track(result, "mood_features", source);
-    return result.task_id;
+    featureSubmissions.set(source, context);
+    try {
+      const result = await requestAede<{ task_id: number; status: "queued" }>(
+        "/api/admin/v1/mood-features",
+        {},
+        "POST",
+        { force: false },
+        source,
+        identity,
+      );
+      if (!context.current()) throw new Error(t("Session invalide."));
+      track(result, "mood_features", source);
+      return result.task_id;
+    } finally {
+      if (featureSubmissions.get(source) === context) featureSubmissions.delete(source);
+    }
   }
   /** Submission remains owned by the library when the initiating settings view is closed. */
   async function enrich(sources: readonly SourceId[], input: EnrichmentOptions) {

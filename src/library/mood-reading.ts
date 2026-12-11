@@ -43,9 +43,8 @@ export async function readMoodPlayback(
         mood: key.selected,
         offset: String(offset),
         limit: "200",
-        ...(key.audio
-          ? { audio: "true", ...(selection_revision ? { revision: selection_revision } : {}) }
-          : {}),
+        ...(key.audio ? { audio: "true" } : {}),
+        ...(selection_revision ? { revision: selection_revision } : {}),
       },
       "GET",
       null,
@@ -90,9 +89,8 @@ export async function readMoodReply(
         ...(key.selected ? { mood: key.selected } : {}),
         offset: String(key.offset),
         limit: "50",
-        ...(capabilities.includes("mood_audio_features")
-          ? { audio: "true", ...(key.offset && key.expected ? { revision: key.expected } : {}) }
-          : {}),
+        ...(capabilities.includes("mood_audio_features") ? { audio: "true" } : {}),
+        ...(key.offset && key.expected ? { revision: key.expected } : {}),
       },
       "GET",
       null,
@@ -101,6 +99,8 @@ export async function readMoodReply(
     ),
   );
   if (!current()) return undefined;
+  if (key.offset && key.expected && page.selection_revision !== key.expected)
+    throw new Error(t("Sélection modifiée ; resynchronisez la bibliothèque."));
   return {
     page: assertMoodWindow(page, key.source, key.offset, 50),
     audio: capabilities.includes("mood_audio_features"),

@@ -231,9 +231,52 @@ it("starts one scoped acoustic task and refuses a duplicate while it runs", asyn
     "POST",
     { force: false },
     "local",
+    undefined,
   );
   expect(tasks.jobs()[0]).toMatchObject({ kind: "mood_features", source: "local", task_id: 19 });
   await expect(tasks.features("local")).rejects.toThrow();
+});
+
+it("submits acoustic extraction using the captured administrator session", async () => {
+  const owner = {
+    server: "https://music.example",
+    account: { id: "operator", username: "operator", role: "admin" },
+    nativeSession: "operator-session",
+  } satisfies import("./server").AccountSession;
+  request.mockImplementation(async (path) =>
+    path === "/api/v1/status" ? { capabilities: [] } : { task_id: 24, status: "queued" },
+  );
+  const tasks = createRoot((cleanup) => {
+    dispose = cleanup;
+    return createJobs(() => true, {
+      session: (source) => (source === "local" ? owner : undefined),
+      changed: async () => {},
+    });
+  });
+  await tasks.features("local");
+  expect(request).toHaveBeenCalledWith(
+    "/api/admin/v1/mood-features",
+    {},
+    "POST",
+    { force: false },
+    "local",
+    owner,
+  );
+});
+
+it("keeps a second acoustic submission out while the first is still awaiting admission", async () => {
+  const accept: Array<(value: unknown) => void> = [];
+  request.mockImplementation(() => new Promise((resolve) => accept.push(resolve)));
+  const tasks = controller();
+  const first = tasks.features("local");
+  const duplicate = tasks.features("local").then(
+    () => false,
+    () => true,
+  );
+  accept.forEach((resolve) => resolve({ task_id: 25, status: "queued" }));
+  await first;
+  expect(await duplicate).toBe(true);
+  expect(request).toHaveBeenCalledTimes(1);
 });
 
 it("cancels with the empty-body administrative contract", async () => {

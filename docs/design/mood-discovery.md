@@ -57,3 +57,5 @@ The existing `MoodsPage` retains its recipe editor, captured-owner resource and 
 Confirmed same-owner mood pages use the non-suspending resource snapshot during background progress/cache refreshes. Owner/source/selection/offset changes discard the held page; a progress update cannot replace the entire view with a loader or briefly remove Stop. A regression exercises both pending-read suspension and private-key invalidation.
 
 Saving an unchanged draft closes the editor while keeping the original rule. This preserves the acoustic suggestions behind a localized starter preset. An accepted edit retires any in-flight read of the previous rule and reloads the selection. Its acknowledgement leaves a newer draft open.
+
+The task controller binds acoustic extraction to the administrator session that submitted it and retains admission while the server acknowledges the request. Newly analyzed or restored descriptors refresh the visible first page during extraction. Later pages keep their captured revision until navigation or a task state change. Servers that supply a metadata revision protect ordinary mood pages and playback even when acoustic discovery is unavailable.
