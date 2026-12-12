@@ -91,6 +91,71 @@ Sans `value`, la commande lit la préférence courante. Avec `value`, elle valid
 { "command": { "type": "preference", "key": "duration", "value": true } }
 ```
 
+## Éditeur de tags des fichiers
+
+Connectez Phémios avec un **compte administrateur** de la source choisie. Cette règle couvre la consultation, les images intégrées et les brouillons. Les étiquettes personnelles de la commande `annotation` appartiennent au compte. Elles sont distinctes des métadonnées des fichiers.
+
+```json
+{ "command": { "type": "file_tags", "operation": "add", "references": ["track:reference-exacte"] } }
+```
+
+```json
+{
+  "command": {
+    "type": "file_tags",
+    "operation": "stage",
+    "edits": [
+      { "reference": "track:reference-exacte", "field": "genre", "values": ["Rock", "Metal"] }
+    ]
+  }
+}
+```
+
+Un tableau `values: []` prépare la suppression du champ. L’éditeur partage ses brouillons avec la fenêtre Phémios et les rattache au compte et à la source. Utilisez les références exactes renvoyées. Les actions portent sur les fichiers du catalogue, y compris les vidéos adjacentes aux albums quand Aède reconnaît leur format.
+
+- **`add`, `import`**. `add` reçoit des `references` de pistes ou de vidéos. `import` reçoit la `reference` d’un album, d’un artiste ou d’un label et reprend la sélection originale du catalogue, avec les vidéos adjacentes. `include_excluded` prend un booléen `enabled` pour régler l’inclusion des exclusions lors de l’import.
+- **`status`, `list`, `fields`**. `status` donne l’état du brouillon et de la validation. `list` fournit les fichiers et leur sélection avec `offset` et `limit`. Une ligne longue revient avec `compact: true`. `fields` prend sa `reference` et, en option, un `field` exact. Avec le champ, suivez `next_offset` et assemblez les fragments dans l’ordre `version`, `index`, `part`.
+- **`select`, `remove`, `reorder`, `number`, `play`**. `select` reçoit les `references` sélectionnées, ou `[]` pour vider la sélection. `remove` retire les références de l’éditeur. `reorder` reçoit toutes les références dans l’ordre souhaité. `number` numérote les fichiers sélectionnés à partir de `first` (1 par défaut). `play` déclenche le même contrôle lecture/pause/reprise que la pochette du fichier identifié par `reference`.
+- **`stage`, `restore`, `discard`, `verify`**. `stage` prépare les changements listés dans `edits`. `restore` rétablit un `field` pour une `reference`. `discard` annule tous les changements des `references` indiquées. `verify` relit les fichiers sélectionnés.
+- **`pictures`, `picture`**. `pictures` inventorie les images intégrées d’une piste (`reference`) ou d’un groupe de pistes (`references`). Il fournit le type d’image (`role`), le format, la taille et la `reference` de la piste qui contient la variante. `picture` reprend cette `reference`, l’`id` et le `role`, puis renvoie les octets originaux en hexadécimal dans `encoded`. Commencez à `offset: 0` et suivez `next_offset` jusqu’à `null`. `offset` est ici un nombre d’octets. Une nouvelle image commencée à zéro remplace le transfert précédent.
+- **`musicbrainz`, `analyze`**. `musicbrainz` prend l’`id` exact d’une édition et prépare des propositions pour les pistes sélectionnées. `analyze` reçoit la `reference` d’un fichier pour l’identifier par le son. Consultez `recordings`, choisissez un `id` avec `choose_recording`, puis consultez `editions`. `more_editions` charge la suite du fournisseur. Utilisez `choose_edition` avec son `id`, `positions` et `choose_position` avec la `position` renvoyée si nécessaire, puis `propose` pour appliquer la proposition au brouillon. Les mêmes fonctions et prérequis fournisseur s’appliquent que dans Phémios.
+- **`review`, `cancel_review`**. `review` ouvre l’éditeur dans Phémios, relit les fichiers et prépare la comparaison originale/proposée. `cancel_review` ferme cette comparaison et conserve les brouillons.
+
+Les opérations longues comme `verify`, `analyze` et `review` démarrent en arrière-plan. Relisez `status` pour suivre `busy`, `error` et `review_open`. Une réponse `accepted` confirme le démarrage.
+
+```json
+{ "command": { "type": "file_tags", "operation": "review" } }
+```
+
+**Chaque lot est confirmé dans Phémios.** Avec le compte administrateur principal, la confirmation suffit. Pour tout autre administrateur, Phémios demande le mot de passe du principal pour chaque lot, et Aède le vérifie à l’écriture. Saisissez-le uniquement dans la fenêtre de validation de l’application. La commande MCP ne reçoit ni mot de passe, ni confirmation, et ne déclenche aucune écriture de fichier. La consultation des images intégrées est en lecture seule.
+
+## Ambiances
+
+Ouvrez `#/moods` avec `navigate`, puis utilisez le type `moods`. `list` renvoie les identifiants, critères, couleurs et nombres de titres, y compris pour les ambiances vides. `show_empty` affiche celles-ci dans Phémios.
+
+- `open` prend un `id` et un `offset` de page (0, 50, 100…). `tracks` lit les titres de la page ouverte avec leurs motifs de classement. Quand `next_offset` atteint la page suivante, ouvrez d’abord cette page avec `open`. `play` lance l’ambiance ouverte.
+- `set` crée une ambiance avec `name` et des critères `tags` et/ou `genres`. Avec un `id` existant, les champs omis sont conservés.
+- `set_colour` prend un `id` et une `colour` au format `#RRGGBB` ou `null` pour rétablir la couleur par défaut. Cela fonctionne aussi pour les ambiances de tempo et de spectre, dont les critères acoustiques sont fixes.
+- `status` donne la couverture audio et l’état de l’extraction. Sur une source compatible, les administrateurs peuvent utiliser `extract`, `stop_extraction` et `retry_tracking`.
+
+```json
+{ "command": { "type": "moods", "operation": "list", "offset": 0, "limit": 20 } }
+```
+
+## Diaporama et pochette originale
+
+Ouvrez une fiche artiste ou album avec `navigate`, par exemple `#/artist/artist%3Areference-exacte` ou `#/album/release%3Areference-exacte`. Encodez le segment de référence pour l’URL. Une référence de recherche sans préfixe de source est ouverte dans la source sélectionnée. `open_artwork` ouvre le diaporama du dossier artiste ou la pochette de la fiche album. Le fichier original fournit les dimensions, le format et le poids dans `original_details` après son chargement.
+
+```json
+{ "command": { "type": "open_artwork" } }
+```
+
+```json
+{ "command": { "type": "image_viewer", "operation": "status" } }
+```
+
+La visionneuse accepte aussi `select` avec `image` à partir de 1, `previous`, `next`, `play`, `pause` et `close`. `capabilities` indique les contrôleurs disponibles dans la vue courante. Sur la fiche artiste, cliquer sur un album permet d’accéder à sa propre pochette. Pour récupérer les octets d’une image incorporée à une piste, utilisez `file_tags/picture`.
+
 ## Radios, podcasts et MTV
 
 ```json

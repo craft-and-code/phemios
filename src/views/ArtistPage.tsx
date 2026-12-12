@@ -7,6 +7,7 @@ import { createCatalogDetail } from "../library/catalog-detail";
 import { referenceSource } from "../library/sources";
 import { ArtistHero } from "../components/ArtistHero";
 import { createArtistGallery } from "./ArtistGallery";
+import type { ApplicationAdmission } from "../library/application-controls";
 import { ArtistSlideshow } from "../components/ArtistSlideshow";
 import { createArtistReportExport } from "../library/artist-report-export";
 import { ArtistOverview } from "../components/ArtistOverview";
@@ -181,6 +182,19 @@ export function ArtistPage(
       return galleryImages();
     },
   });
+  const galleryApplication = {
+    controls: library.applicationControls,
+    allowed: ({ owner, source }: ApplicationAdmission) =>
+      library.sessionFor(props.artist.reference) === owner &&
+      referenceSource(props.artist.reference) === source,
+  };
+  library.applicationControls.register("open_artwork", (_, admission) => {
+    if (!galleryApplication.allowed(admission)) throw Error("Phémios account changed");
+    if (!folderGallery.canOpen() && !folderGallery.loading())
+      throw Error("No artist images are available");
+    setGallery(true);
+    return { opened: "artist_gallery" };
+  });
   const selectedCategory = () => (grouped() ? undefined : releaseCategory());
   const discography = createArtistDiscographyRead(
     () => props.artist.reference,
@@ -353,6 +367,7 @@ export function ArtistPage(
           <Show when={gallery()}>
             <ArtistSlideshow
               title={props.artist.name}
+              application={galleryApplication}
               slides={folderGallery.slides()}
               loading={folderGallery.loading()}
               message={folderGallery.message()}

@@ -1,7 +1,7 @@
 import { onCleanup } from "solid-js";
 import type { ApplicationCommand } from "./application-command";
 import type { AccountSession } from "./server";
-import type { SourceId } from "./sources";
+import { engineReference, type SourceId } from "./sources";
 export type ApplicationAdmission = {
   source: SourceId;
   owner: AccountSession;
@@ -52,6 +52,20 @@ export function createApplicationControls() {
       return { accepted: true, type: command.type, result: result ?? null };
     },
   };
+}
+/** Only exact identities owned by the admitted source may enter an existing catalogue operation. */
+export function applicationReference(reference: string, source: SourceId) {
+  if (
+    !/^(release|artist|track|video|collection|label|recording|work|release_group|genre):[^\s]/.test(
+      reference,
+    ) ||
+    reference.length > 8192 ||
+    /\p{Cc}/u.test(reference)
+  )
+    throw Error("Invalid catalogue reference");
+  const raw = engineReference(reference, source),
+    colon = raw.indexOf(":");
+  return `${raw.slice(0, colon + 1)}@phemios/${source}/${raw.slice(colon + 1)}`;
 }
 /** Keep each page below the native acknowledgement limit while returning an exact continuation. */
 export function applicationPage<T>(values: readonly T[], offset = 0, limit = 20) {

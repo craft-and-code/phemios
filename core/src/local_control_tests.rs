@@ -37,10 +37,17 @@ fn local_player_relay_authenticates_validates_and_retires_its_exact_registration
     );
     assert_eq!(application["ok"], true);
     assert_eq!(application["result"]["action"], "application");
+    let review = exchange(
+        &descriptor,
+        json!({"token":descriptor["token"],"request":{"action":"application","command":{"type":"file_tags","operation":"review"}}}),
+    );
+    assert_eq!(review["ok"], true);
     for request in [
         json!({"action":"shell"}),
         json!({"action":"application","command":{"type":"volume","value":2}}),
         json!({"action":"application","command":{"type":"http","path":"/private"}}),
+        json!({"action":"application","command":{"type":"file_tags","operation":"write"}}),
+        json!({"action":"application","command":{"type":"file_tags","operation":"review","approval_password":"fixture"}}),
         json!({"action":"pause","command":{"type":"capabilities"}}),
         json!({"action":"pause","reference":"release:x"}),
         json!({"action":"play","reference":"file:/etc/passwd"}),
@@ -62,7 +69,7 @@ fn local_player_relay_authenticates_validates_and_retires_its_exact_registration
         )["ok"],
         false
     );
-    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
     let second = Server::start(path.clone(), root.join("catalogue"), handler).unwrap();
     let replacement = fs::read(&path).unwrap();
     let fresh: Value = serde_json::from_slice(&replacement).unwrap();
@@ -81,7 +88,7 @@ fn local_player_relay_authenticates_validates_and_retires_its_exact_registration
     fs::remove_dir_all(root).unwrap();
     assert_eq!(stale_reply["ok"], false);
     assert_eq!(fresh_reply["ok"], true);
-    assert_eq!(calls.load(Ordering::SeqCst), 3);
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
 }
 #[test]
 fn local_player_frames_are_bounded_and_session_refusals_are_explicit() {

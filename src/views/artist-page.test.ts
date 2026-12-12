@@ -1,5 +1,6 @@
 import { createComponent, createEffect, createMemo, createRoot, untrack } from "solid-js";
 import { expect, it, vi } from "vitest";
+import { createApplicationControls } from "../library/application-controls";
 import type { Album, Artist } from "../library/types";
 import { ArtistPage } from "./ArtistPage";
 
@@ -110,6 +111,7 @@ it.each([false, true])(
     }));
     fixture.library.mockReturnValue({
       demo: true,
+      applicationControls: createApplicationControls(),
       albums: () => albums,
       artists: () => [artist],
       image: () => undefined,
@@ -171,6 +173,7 @@ it.each([false, true])(
     fixture.grids.mockClear();
     fixture.library.mockReturnValue({
       demo: true,
+      applicationControls: createApplicationControls(),
       albums: () => albums,
       artists: () => [artist],
       image: () => undefined,

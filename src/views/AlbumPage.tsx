@@ -53,6 +53,17 @@ export function AlbumPage(props: {
 }) {
   const library = useLibrary();
   const [enlarged, setEnlarged] = createSignal(false);
+  const canOpenCover = () => library.demo || !!library.image(props.album.reference, "cover");
+  library.applicationControls.register("open_artwork", (_, { owner, source }) => {
+    if (
+      library.sessionFor(props.album.reference) !== owner ||
+      referenceSource(props.album.reference) !== source
+    )
+      throw Error("Phémios account changed");
+    if (!canOpenCover()) throw Error("No album cover is available");
+    setEnlarged(true);
+    return { opened: "album_cover" };
+  });
   const [m3uStatus, setM3uStatus] = createSignal({ message: "", failed: false });
   const artist = createCatalogueEntity("artists", () => props.album.artist ?? undefined).current;
   const albumRead = createCatalogDetail(
@@ -149,7 +160,7 @@ export function AlbumPage(props: {
           <button
             class="cover-open"
             aria-label={t("Agrandir la pochette de {0}", props.album.title)}
-            disabled={!library.demo && !library.image(props.album.reference, "cover")}
+            disabled={!canOpenCover()}
             onClick={(event) => {
               event.currentTarget.focus();
               setEnlarged(true);

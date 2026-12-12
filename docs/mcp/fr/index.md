@@ -18,6 +18,8 @@ Le relais est disponible avec un compte local ou serveur connecté, autorisé à
 
 Les favoris, étoiles, notes et étiquettes envoyés par le relais concernent le compte sélectionné et actualisent directement l’interface. Les annotations de la CLI conservent leur propriétaire local historique.
 
+Les tags des fichiers demandent un compte administrateur. Chaque lot passe par une confirmation dans Phémios. Un administrateur secondaire saisit le mot de passe du principal dans cette fenêtre.
+
 ## Pour commencer
 
 Lisez la [configuration](configuration.md), puis les [commandes et exemples](commands.md). Le contrat des tâches CLI et le profil HTTP limité à la consultation restent décrits dans la [documentation MCP Aède](https://craft-and-code.github.io/aede/docs/fr/server/mcp.html).

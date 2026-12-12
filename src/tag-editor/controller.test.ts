@@ -52,6 +52,37 @@ it("requires a captured review before disk publication and locks MCP edits durin
   expect(f.rescan).toHaveBeenCalledOnce();
   expect(f.editor.review()).toBeUndefined();
 });
+it("requires the original administrator’s password per review for secondary admins", async () => {
+  const f = setup();
+  f.setAccount({ ...owner, account: { ...owner.account, id: "secondary" } });
+  await f.editor.add([reference]);
+  f.editor.change(reference, "title", ["Reviewed"]);
+  await f.editor.beginReview();
+  expect(f.editor.approval()).toBe(true);
+  await f.editor.confirm("");
+  expect(f.editor.review()).toBeDefined();
+  expect(f.request.mock.calls.every(([path]) => !path.endsWith("/write"))).toBe(true);
+  f.request.mockResolvedValueOnce({
+    items: [
+      {
+        reference: "track:one",
+        snapshot: {
+          ...original,
+          revision: "b".repeat(64),
+          fields: { ...original.fields, title: ["Reviewed"] },
+        },
+      },
+    ],
+  });
+  await f.editor.confirm("fixture-password");
+  const write = f.request.mock.lastCall;
+  expect(write?.[0]).toBe("/api/admin/v1/file-tags/write");
+  expect(write?.[1]).toMatchObject({ approval_password: "fixture-password" });
+  f.editor.change(reference, "title", ["Second review"]);
+  await f.editor.beginReview();
+  await f.editor.confirm("");
+  expect(f.request.mock.calls.filter(([path]) => path.endsWith("/write"))).toHaveLength(1);
+});
 it("rejects non-admins and cross-library selection", async () => {
   const f = setup();
   await expect(f.editor.add(["track:@phemios/server/foreign"])).rejects.toThrow(/bibliothèque/);

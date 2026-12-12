@@ -91,6 +91,71 @@ Without `value`, the command reads the current preference. With `value`, it vali
 { "command": { "type": "preference", "key": "duration", "value": true } }
 ```
 
+## File-tag editor
+
+Sign in to Phémios with an **administrator account** for the selected source. This applies to inspection, embedded pictures and drafts. Personal labels set through `annotation` belong to the account and are separate from file metadata.
+
+```json
+{ "command": { "type": "file_tags", "operation": "add", "references": ["track:exact-reference"] } }
+```
+
+```json
+{
+  "command": {
+    "type": "file_tags",
+    "operation": "stage",
+    "edits": [
+      { "reference": "track:exact-reference", "field": "genre", "values": ["Rock", "Metal"] }
+    ]
+  }
+}
+```
+
+Use `values: []` to stage a field removal. The editor shares drafts with the Phémios window and binds them to the selected source and account. Use exact returned references. The operations cover catalogue files, including supported videos stored alongside albums.
+
+- **`add`, `import`**. `add` takes track or video `references`. `import` takes the `reference` of an album, artist or label and uses the original catalogue selection, including adjacent videos. Use `include_excluded` with a Boolean `enabled` to control whether import includes excluded files.
+- **`status`, `list`, `fields`**. `status` reports draft and review state. `list` returns files and their selection with `offset` and `limit`. Oversized rows have `compact: true`. `fields` takes a file `reference` and an optional exact `field`. With a field, follow `next_offset` and reconstruct values by `version`, `index`, and `part`.
+- **`select`, `remove`, `reorder`, `number`, `play`**. `select` takes the selected `references`, or `[]` to empty the selection. `remove` drops references from the editor. `reorder` takes all references in the desired order. `number` numbers the selected files starting at `first` (1 by default). `play` uses the same play/pause/resume action as the cover of the specified `reference`.
+- **`stage`, `restore`, `discard`, `verify`**. `stage` prepares the changes supplied in `edits`. `restore` undoes a `field` for one `reference`. `discard` clears all changes for the supplied `references`. `verify` rereads the selected files.
+- **`pictures`, `picture`**. `pictures` lists embedded artwork for one track (`reference`) or a group of tracks (`references`). Results give the picture type (`role`), format, size and the containing track’s `reference`. `picture` takes that `reference`, the `id` and the `role` and returns original bytes as hexadecimal in `encoded`. Start at `offset: 0` and follow `next_offset` to `null`. Offset is measured in bytes here. Starting another image at zero replaces the previous transfer.
+- **`musicbrainz`, `analyze`**. `musicbrainz` takes the exact release `id` and proposes tags for selected tracks. `analyze` takes a file `reference` for acoustic identification. Read `recordings`, use `choose_recording` with a returned `id`, then read `editions`. `more_editions` loads the provider’s next page. Use `choose_edition` with its `id`, `positions` and `choose_position` with the returned `position` when needed, then `propose` to stage the proposal. The same provider requirements as in Phémios apply.
+- **`review`, `cancel_review`**. `review` opens the editor in Phémios, rereads the files and prepares the original/proposed comparison. `cancel_review` closes the comparison and retains the drafts.
+
+Long operations such as `verify`, `analyze` and `review` start in the background. Read `status` for `busy`, `error` and `review_open`. An `accepted` response confirms the start.
+
+```json
+{ "command": { "type": "file_tags", "operation": "review" } }
+```
+
+**Confirm every batch in Phémios.** For the primary administrator, confirmation is sufficient. For every other administrator, Phémios asks for the primary administrator’s password for each batch, and Aède verifies it at write time. Enter it only in the application’s review dialog. MCP accepts neither passwords nor confirmation and cannot write file tags. Embedded artwork access is read-only.
+
+## Moods
+
+Open `#/moods` with `navigate`, then use the `moods` command type. `list` returns IDs, criteria, colours and track counts, including for empty moods. `show_empty` displays those in Phémios.
+
+- `open` takes an `id` and a page `offset` (0, 50, 100…). `tracks` reads tracks and match reasons on the open page. When `next_offset` reaches the next page, use `open` to show that page first. `play` plays the open mood.
+- `set` creates a mood with a `name` and `tags` and/or `genres` criteria. With an existing `id`, omitted fields retain their current values.
+- `set_colour` takes an `id` and a `colour` in `#RRGGBB` or `null` to restore the default. This also applies to tempo and spectrum moods, whose acoustic criteria are fixed.
+- `status` reports audio coverage and extraction state. On compatible sources, administrators can use `extract`, `stop_extraction` and `retry_tracking`.
+
+```json
+{ "command": { "type": "moods", "operation": "list", "offset": 0, "limit": 20 } }
+```
+
+## Artist galleries and original album covers
+
+Open an artist or album page with `navigate`, for example `#/artist/artist%3Aexact-reference` or `#/album/release%3Aexact-reference`. URL-encode the reference segment. A search reference without a source qualifier opens in the selected source. `open_artwork` opens the artist-folder gallery or the album cover. After the original loads, `original_details` shows its dimensions, format and file size.
+
+```json
+{ "command": { "type": "open_artwork" } }
+```
+
+```json
+{ "command": { "type": "image_viewer", "operation": "status" } }
+```
+
+The viewer also accepts `select` with a one-based `image` number, `previous`, `next`, `play`, `pause` and `close`. Use `capabilities` to inspect controllers available in the current view. An album on the artist page links to its own cover. Use `file_tags/picture` to retrieve bytes embedded in a track.
+
 ## Radio, podcasts and MTV
 
 ```json

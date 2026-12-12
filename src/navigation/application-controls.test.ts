@@ -74,6 +74,36 @@ it("navigates internal views and refuses an external or parentally hidden destin
   expect(test.route()).toEqual({ kind: "section", section: "home" });
   test.dispose();
 });
+it("opens catalogue references in the admitted source and preserves detail parameters", async () => {
+  const test = setup();
+  const navigate = (route: string) =>
+    test.controls.execute({ type: "navigate", route }, test.admission);
+  try {
+    await navigate("#/artist/artist%3Aone");
+    expect(test.route()).toEqual({ kind: "artist", reference: "artist:@phemios/local/one" });
+    await navigate("#/album/release%3Aone?contribute=1");
+    expect(test.route()).toEqual({
+      kind: "album",
+      reference: "release:@phemios/local/one",
+      contribute: true,
+    });
+    await navigate("#/recording/recording%3Aone?track=track%3Aone");
+    expect(test.route()).toEqual({
+      kind: "recording",
+      reference: "recording:@phemios/local/one",
+      trackReference: "track:@phemios/local/one",
+    });
+    await navigate("#/relations?ref=artist%3Aone");
+    expect(test.route()).toMatchObject({ relationReference: "artist:@phemios/local/one" });
+    await navigate("#/track/track%3Acd%2F0000000000000000%2F1");
+    expect(test.route()).toMatchObject({ reference: "track:cd/0000000000000000/1" });
+    const retained = test.route();
+    await expect(navigate("#/album/release%3A%40phemios%2Fserver%2Fone")).rejects.toThrow();
+    expect(test.route()).toBe(retained);
+  } finally {
+    test.dispose();
+  }
+});
 it("updates filters and display through their shared controls and validates before publishing", async () => {
   const test = setup();
   await test.controls.execute(

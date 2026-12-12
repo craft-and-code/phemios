@@ -1,3 +1,4 @@
+import { referenceSource } from "../library/sources";
 import type { Album } from "../library/types";
 import { Artwork } from "./Artwork";
 import { CoverPreviewView } from "./CoverPreviewView";
@@ -15,6 +16,12 @@ export function CoverPreview(props: { album: Album; onClose: () => void }) {
           : (signal) => library.originalImage(props.album.reference, "cover", signal)
       }
       fallback={<Artwork album={props.album} />}
+      application={{
+        controls: library.applicationControls,
+        allowed: ({ owner, source }) =>
+          library.sessionFor(props.album.reference) === owner &&
+          referenceSource(props.album.reference) === source,
+      }}
       onClose={props.onClose}
     />
   );

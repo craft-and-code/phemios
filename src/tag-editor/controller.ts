@@ -44,7 +44,7 @@ export function createTagEditor(options: {
     [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal(""),
     [notice, setNotice] = createSignal(""),
-    [approval, setApproval] = createSignal(false),
+    [reportedApproval, setApproval] = createSignal(false),
     [review, setReview] = createSignal<Change[]>();
   let serial = 0,
     alive = true;
@@ -57,6 +57,7 @@ export function createTagEditor(options: {
     setBusy(false);
     setError("");
     setNotice("");
+    setApproval(false);
     setReview(undefined);
   });
   onCleanup(() => {
@@ -64,6 +65,7 @@ export function createTagEditor(options: {
     serial++;
   });
   const allowed = () => scope().owner?.account.role === "admin";
+  const approval = () => allowed() && (scope().owner?.account.id !== "local" || reportedApproval());
   const writable = () => allowed() && !busy() && !review();
   function admit() {
     if (!allowed()) throw Error(t("Droits administrateur nécessaires."));
@@ -411,10 +413,11 @@ export function createTagEditor(options: {
         }),
       );
     },
-    removeSelected() {
+    removeSelected(references: readonly string[] = selected()) {
       admit();
-      setRows((old) => old.filter((row) => !selected().includes(row.reference)));
-      setSelected([]);
+      const removed = new Set(references);
+      setRows((old) => old.filter((row) => !removed.has(row.reference)));
+      setSelected((old) => old.filter((reference) => !removed.has(reference)));
     },
     async musicbrainz(id: string) {
       return run(async (held, current) => {
@@ -476,6 +479,10 @@ export function createTagEditor(options: {
       const held = scope(),
         captured = review();
       if (!allowed() || busy() || !captured?.length) return;
+      if (approval() && !password) {
+        setError(t("Saisissez le mot de passe de l’administrateur principal."));
+        return;
+      }
       const ticket = ++serial,
         current = () => alive && scope() === held && serial === ticket;
       setBusy(true);

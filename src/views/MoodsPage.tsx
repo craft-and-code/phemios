@@ -2,6 +2,7 @@ import { IconButton } from "../../packages/ui/IconButton";
 import { afterAedeReadContention } from "../library/aede-read-contention";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { createPersonalActions } from "../library/personal-actions";
+import { applicationPage } from "../library/application-controls";
 import {
   createMoodPlaybackAdmission,
   moodRecoveryOffset,
@@ -247,28 +248,48 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
     const timer = setTimeout(() => void refetch(), 1000);
     onCleanup(() => clearTimeout(timer));
   });
+  const extractionActive = () => {
+    const job = featureJob();
+    return !!job && (job.status === "queued" || job.status === "running");
+  };
+  const canExtract = () =>
+    hasWebServices() &&
+    !!currentReply()?.extractable &&
+    library.session()?.account.role === "admin";
   async function extract() {
-    const current = actions.capture(),
+    const admitted = actions.capture(),
       source = library.source();
-    if (!current() || library.session()?.account.role !== "admin" || submitting()) return;
+    if (
+      !admitted() ||
+      !canExtract() ||
+      submitting() ||
+      extractionActive() ||
+      !current()?.acoustic?.missing
+    )
+      return false;
     setSubmitting(true);
     setError("");
     try {
       await library.tasks.features(source);
+      return admitted();
     } catch (failure) {
-      if (current()) setError(String(failure));
+      if (admitted()) setError(String(failure));
+      return false;
     } finally {
-      if (current()) setSubmitting(false);
+      if (admitted()) setSubmitting(false);
     }
   }
   async function stopFeatures() {
     const current = actions.capture(),
       job = featureJob();
-    if (!current() || !job) return;
+    if (!current() || !canExtract() || !job || !extractionActive()) return false;
+    setError("");
     try {
       await library.tasks.cancel(job.task_id, job.source);
+      return current();
     } catch (failure) {
       if (current()) setError(String(failure));
+      return false;
     }
   }
   function pageOffset(next: number) {
@@ -289,11 +310,17 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
   });
   async function retryFeatureTracking() {
     const current = actions.capture();
-    if (!current() || !featureJob()?.tracking_error || restoringTracking()) return;
+    if (!current() || !canExtract() || !featureJob()?.tracking_error || restoringTracking())
+      return false;
     const source = library.source();
     setRestoringTracking(true);
+    setError("");
     try {
       await library.tasks.restore(source);
+      return current() && !featureJob()?.tracking_error;
+    } catch (failure) {
+      if (current()) setError(String(failure));
+      return false;
     } finally {
       if (current()) setRestoringTracking(false);
     }
@@ -316,7 +343,8 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
       session = library.session(),
       source = library.source(),
       editor = editing();
-    if (!admitted() || !session || !editor || session.account.role === "auditor" || busy()) return;
+    if (!admitted() || !session || !editor || session.account.role === "auditor" || busy())
+      return false;
     const update = editor.colorOnly
       ? undefined
       : moodRuleUpdate(editor.id, { name: name(), tags: tags(), genres: genres() }, editor.initial);
@@ -324,13 +352,13 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
     setError("");
     if (!update && !draft) {
       setEditing(undefined);
-      return;
+      return true;
     }
     setBusy(true);
     try {
       if (update) await requestAede("/api/me/v1/moods", {}, "PUT", update, source, session);
       if (draft) await library.savedSettings.whenHydrated();
-      if (!admitted()) return;
+      if (!admitted()) return false;
       if (draft && draft.value !== colors().get(editor.id)) {
         if (profileOwner() !== interfaceProfileOwner())
           throw Error(t("Synchronisation des préférences indisponible."));
@@ -346,14 +374,16 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
       }
       const stillEditing = editing() === editor;
       if (stillEditing) setEditing(undefined);
-      if (!update) return;
+      if (!update) return true;
       if (selected() === editor.id) void reloadFirstPage(response.refetchAfterWrite);
       else if (!stillEditing) {
         if (readKey().expected) setPaging(undefined);
         else void response.refetchAfterWrite();
       } else props.navigation.navigate(moodHref(editor.id), { resetScroll: true });
+      return true;
     } catch (failure) {
       if (admitted()) setError(String(failure));
+      return false;
     } finally {
       if (admitted()) setBusy(false);
     }
@@ -367,7 +397,7 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
       busy() ||
       library.player.busy()
     )
-      return;
+      return false;
     setBusy(true);
     setError("");
     try {
@@ -376,7 +406,7 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
         mood = selected(),
         selection = current(),
         audio = !!currentReply()?.audio;
-      if (!session || !selection?.total) return;
+      if (!session || !selection?.total) return false;
       if (selection.total > 4096) throw new Error(t("Sélection limitée à 4096 pistes."));
       await library.player.readSelection(async (playerCurrent) => {
         const stillSelected = () => admitted() && stillInMood() && playerCurrent();
@@ -391,12 +421,119 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
           throw failure;
         }
       }, source);
+      return admitted() && stillInMood() && !library.player.error();
     } catch (failure) {
       if (admitted() && stillInMood()) setError(String(failure));
+      return false;
     } finally {
       if (admitted()) setBusy(false);
     }
   }
+  library.applicationControls.register("moods", async (command, admission) => {
+    if (owner().session !== admission.owner || owner().source !== admission.source)
+      throw Error("Phémios account changed");
+    const page = current(),
+      limit = command.limit ?? 20;
+    const job = featureJob();
+    if (command.operation === "status")
+      return {
+        mood: selected() || null,
+        offset: offset(),
+        busy: busy() || response.loading(),
+        audio: page?.acoustic ?? null,
+        extraction: job ? { task_id: job.task_id, status: job.status } : null,
+        error: (error() || response.error()).slice(0, 512),
+      };
+    if (
+      command.operation === "extract" ||
+      command.operation === "stop_extraction" ||
+      command.operation === "retry_tracking"
+    ) {
+      if (!canExtract()) throw Error("Mood extraction is unavailable for this account or source");
+      const action =
+        command.operation === "extract"
+          ? extract
+          : command.operation === "stop_extraction"
+            ? stopFeatures
+            : retryFeatureTracking;
+      if (!(await action())) throw Error(error() || "This extraction operation is unavailable");
+      return { accepted: true };
+    }
+    const rules = directory();
+    if (!rules) throw Error(response.error() || "The mood directory is still loading");
+    if (command.operation === "list")
+      return applicationPage(
+        rules.map(({ rule, count }) => ({
+          ...rule,
+          label: moodName(rule),
+          tracks: count,
+          colour: colors().get(rule.id) ?? null,
+        })),
+        command.offset ?? 0,
+        limit,
+      );
+    if (command.operation === "tracks") {
+      if (!selected() || !page) throw Error("Open an atmosphere to read its tracks");
+      const start = command.offset ?? page.offset;
+      if (
+        start < page.offset ||
+        start > page.total ||
+        (start >= page.offset + page.items.length && start < page.total)
+      )
+        throw Error("Open the corresponding mood page before reading this offset");
+      const result = applicationPage(page.items, start - page.offset, limit);
+      const next = start + result.items.length;
+      return {
+        ...result,
+        mood: selected(),
+        offset: start,
+        total: page.total,
+        next_offset: next < page.total ? next : null,
+      };
+    }
+    if (command.operation === "show_empty") {
+      props.navigation.navigate("#/moods?empty=1", { resetScroll: true });
+      return { shown: true };
+    }
+    if (command.operation === "play") {
+      if (!(await play()))
+        throw Error(error() || library.player.error() || "The atmosphere could not start");
+      return { playing: selected() };
+    }
+    const match = command.id ? rules.find(({ rule }) => rule.id === command.id)?.rule : undefined;
+    if (command.id && !match) throw Error("Unknown mood");
+    if (command.operation === "open" && match) {
+      const next = command.offset ?? 0;
+      if (match.id === selected()) pageOffset(next);
+      else props.navigation.navigate(moodHref(match.id, next), { resetScroll: true });
+      return { mood: match.id, offset: next };
+    }
+    if (command.operation !== "set" && command.operation !== "set_colour")
+      throw Error("Invalid mood operation");
+    if (admission.owner.account.role === "auditor" || busy() || editing())
+      throw Error("Finish the current mood edit before changing a rule");
+    if (command.operation === "set" && match?.acoustic)
+      throw Error("Acoustic mood criteria are fixed; use set_colour");
+    if (command.operation === "set_colour" && !match) throw Error("An existing mood is required");
+    const nextName = command.name ?? (match && moodName(match));
+    const nextTags = command.tags ?? match?.tags ?? [],
+      nextGenres = command.genres ?? match?.genres ?? [];
+    if (
+      command.operation === "set" &&
+      (!nextName?.trim() || nextName.length > 100 || (!nextTags.length && !nextGenres.length))
+    )
+      throw Error("A mood requires a name and at least one tag or genre");
+    edit(match);
+    const id = editing()!.id;
+    if (command.operation === "set_colour") setColorDraft({ value: command.colour?.toLowerCase() });
+    else {
+      setName(nextName!.trim());
+      setTags(nextTags.join(", "));
+      setGenres(nextGenres.join(", "));
+    }
+    if (!(await save())) throw Error(error() || "The mood could not be saved");
+    return { mood: id };
+  });
   function moodCards(ids: () => string[]) {
     return (
       <For each={ids()}>
@@ -640,11 +777,7 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
             identity={library.session()}
             coverage={current()?.acoustic}
             {...(featureJob() ? { job: featureJob()! } : {})}
-            admin={
-              hasWebServices() &&
-              !!currentReply()?.extractable &&
-              library.session()?.account.role === "admin"
-            }
+            admin={canExtract()}
             submitting={submitting()}
             retrying={restoringTracking()}
             onRetry={() => void retryFeatureTracking()}

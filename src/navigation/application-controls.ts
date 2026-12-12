@@ -1,7 +1,12 @@
 import { parseRoute, type Route } from "./routes";
+import { cdReference } from "../cd/model";
 import type { Filters, Interval } from "../library/types";
 import type { CatalogPresentation } from "./catalog-presentation";
-import type { createApplicationControls } from "../library/application-controls";
+import {
+  applicationReference,
+  type createApplicationControls,
+} from "../library/application-controls";
+
 /** The same navigation and catalogue controls serve pointer, keyboard and MCP intents. */
 export function installNavigationApplicationControls(options: {
   controls: ReturnType<typeof createApplicationControls>;
@@ -21,13 +26,28 @@ export function installNavigationApplicationControls(options: {
   reverse: () => boolean;
   setReverse: (value: boolean) => void;
 }) {
-  options.controls.register("navigate", ({ route }) => {
+  options.controls.register("navigate", ({ route }, { source }) => {
     const parsed = parseRoute(route);
     if (parsed.kind === "not-found" || !route.startsWith("#/") || route.length > 8192)
       throw Error("Invalid Phémios internal route");
-    if (parsed.kind === "section" && !options.allowed(parsed.section))
-      throw Error("This view is unavailable for the current account");
-    options.navigate(route);
+    if (parsed.kind === "section") {
+      if (!options.allowed(parsed.section))
+        throw Error("This view is unavailable for the current account");
+      if (parsed.relationReference)
+        route = `#/relations?${new URLSearchParams({ ref: applicationReference(parsed.relationReference, source) })}`;
+      if (parsed.dspAlbum)
+        route = `#/playback?${new URLSearchParams({ dsp: applicationReference(parsed.dspAlbum, source) })}`;
+      options.navigate(route);
+    } else if (cdReference(parsed.reference)) {
+      options.navigate(route);
+    } else {
+      const qualified = applicationReference(parsed.reference, source);
+      const query = route.indexOf("?");
+      let suffix = query < 0 ? "" : route.slice(query);
+      if ("trackReference" in parsed && parsed.trackReference)
+        suffix = `?${new URLSearchParams({ track: applicationReference(parsed.trackReference, source) })}`;
+      options.navigate(`#/${parsed.kind}/${encodeURIComponent(qualified)}${suffix}`);
+    }
     return { route: options.route() };
   });
   options.controls.register("filters", ({ values }) => {

@@ -18,6 +18,8 @@ The relay requires a connected local or server account admitted for playback. Ea
 
 Favourites, ratings, notes and tags written through the relay belong to the selected account and directly update the interface. CLI annotations retain their historical local owner.
 
+File tags require an administrator account. Confirm each batch in Phémios. A secondary administrator enters the primary administrator’s password in that dialog.
+
 ## Start here
 
 Read [configuration](configuration.md), then [commands and examples](commands.md). CLI-job contracts and the separate HTTP read-only profile remain documented in the [Aède MCP section](https://craft-and-code.github.io/aede/docs/en/server/mcp.html).

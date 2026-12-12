@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { createMemo, type JSX } from "solid-js";
-import { ArtistSlideshow, type ArtistSlide } from "./ArtistSlideshow";
+import { ArtistSlideshow, type ArtistSlide, type SlideshowApplication } from "./ArtistSlideshow";
 import type { ImageFacts } from "../library/detail-format";
 
 /** A single album cover uses the same full-window image viewer as a gallery. */
@@ -10,6 +10,7 @@ export function CoverPreviewView(props: {
   imageFacts?: ImageFacts | undefined;
   loadImage?: ArtistSlide["load"];
   fallback: JSX.Element;
+  application?: SlideshowApplication | undefined;
   onClose: () => void;
 }) {
   const slides = createMemo<readonly ArtistSlide[]>(() => {
@@ -34,6 +35,7 @@ export function CoverPreviewView(props: {
       slides={slides()}
       durationMs={0}
       fallback={props.fallback}
+      application={props.application}
       onClose={props.onClose}
     />
   );

@@ -1,55 +1,23 @@
 import { globalKinds, searchEngines } from "./global-search";
+import { installFileTagApplicationControls } from "./application-file-tags";
 import { readPreferences } from "./preferences";
 import { readMenuPreferences } from "../navigation/menu-preferences";
 import { parseHomeSettings, defaultHomeSettings } from "../home/settings";
 import { parseAudioPreferences } from "./audio-preferences";
 import { parseShortcuts } from "../navigation/shortcuts-policy";
 import { requestAede } from "../platform/desktop";
-import { engineReference, type SourceId } from "./sources";
+import { engineReference } from "./sources";
 import type { useLibrary } from "./context";
-import { applicationPage } from "./application-controls";
+import { applicationPage, applicationReference } from "./application-controls";
 import { annotationWriter, type AnnotationPatch } from "./annotation-writes";
 import { interfacePreferences } from "./account-preferences";
 import { announceSetting, parseAccountSettings } from "./saved-settings";
 type Library = ReturnType<typeof useLibrary>;
-/** Only exact identities owned by the admitted source may enter an existing catalogue operation. */
-export function applicationReference(reference: string, source: SourceId) {
-  if (
-    !/^(release|artist|track|video|collection|label|recording|work|release_group|genre):[^\s]/.test(
-      reference,
-    ) ||
-    reference.length > 8192 ||
-    /\p{Cc}/u.test(reference)
-  )
-    throw Error("Invalid catalogue reference");
-  const raw = engineReference(reference, source),
-    colon = raw.indexOf(":");
-  return `${raw.slice(0, colon + 1)}@phemios/${source}/${raw.slice(colon + 1)}`;
-}
 /** Reuse the queue actor, current media and account writer rather than editing their state. */
 export function installLibraryApplicationControls(library: Library) {
   const controls = library.applicationControls,
     player = library.player;
-  controls.register("file_tags", async (command, admission) => {
-    if (
-      admission.owner.account.role !== "admin" ||
-      library.session() !== admission.owner ||
-      library.source() !== admission.source
-    )
-      throw Error("Only the selected administrator can prepare file tags");
-    const editor = library.tagEditor;
-    if (command.operation === "list")
-      return applicationPage(editor.rows(), command.offset ?? 0, command.limit ?? 10);
-    const reference = (value: string) => applicationReference(value, admission.source);
-    if (command.operation === "add")
-      return { added: await editor.add((command.references ?? []).map(reference)) };
-    if (command.operation === "discard") editor.discard((command.references ?? []).map(reference));
-    if (command.operation === "stage")
-      editor.stage(
-        (command.edits ?? []).map((edit) => ({ ...edit, reference: reference(edit.reference) })),
-      );
-    return { draft_files: editor.pending().length, requires_human_review: true };
-  });
+  installFileTagApplicationControls(library);
   controls.register("search", async (command, admission) => {
     const offset = command.offset ?? 0,
       limit = command.limit ?? 20;

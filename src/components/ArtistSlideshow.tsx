@@ -13,6 +13,10 @@ import { Portal } from "solid-js/web";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
 import { PageLoader } from "./PageLoader";
+import type {
+  ApplicationAdmission,
+  createApplicationControls,
+} from "../library/application-controls";
 import { imageDescription, type ImageFacts } from "../library/detail-format";
 import type { FolderContent } from "./folder-browser/model";
 import "./ArtistSlideshow.css";
@@ -25,6 +29,11 @@ export interface ArtistSlide {
   load?: (signal: AbortSignal) => Promise<FolderContent>;
 }
 
+export type SlideshowApplication = {
+  controls: ReturnType<typeof createApplicationControls>;
+  allowed: (admission: ApplicationAdmission) => boolean;
+};
+
 /** Decode the selected frame first and retain only a small thumbnail window. */
 export function ArtistSlideshow(props: {
   title: string;
@@ -34,6 +43,7 @@ export function ArtistSlideshow(props: {
   message?: string;
   cover?: boolean;
   fallback?: JSX.Element;
+  application?: SlideshowApplication | undefined;
   onClose: () => void;
 }) {
   let dialog: HTMLDialogElement | undefined;
@@ -90,6 +100,45 @@ export function ArtistSlideshow(props: {
     const size = props.slides.length;
     if (size) select(props.slides[(index() + step + size) % size]?.id);
   }
+  props.application?.controls.register("image_viewer", (command, admission) => {
+    if (!props.application?.allowed(admission)) throw Error("Phémios account changed");
+    const { operation } = command;
+    switch (operation) {
+      case "select": {
+        const slide = command.image ? props.slides[command.image - 1] : undefined;
+        if (!slide) throw Error("Image number is outside this viewer");
+        select(slide.id);
+        break;
+      }
+      case "next":
+        move(1);
+        break;
+      case "previous":
+        move(-1);
+        break;
+      case "play":
+        if (!multiple()) throw Error("The viewer contains fewer than two images");
+        setPlaying(true);
+        break;
+      case "pause":
+        setPlaying(false);
+        break;
+      case "close":
+        close();
+        return { closed: true };
+    }
+    const slide = active();
+    return {
+      image: slide ? index() + 1 : null,
+      total: props.slides.length,
+      title: slide?.title.slice(0, 512) ?? null,
+      original_details: description() || null,
+      loading: !!props.loading || (!!slide && !failed() && !description()),
+      playing: playing(),
+      failed: failed(),
+      message: props.message?.slice(0, 512) || null,
+    };
+  });
   createEffect(
     on(active, () => {
       setFailure(undefined);

@@ -47,7 +47,15 @@ it("a confirmed file-tag write submits a typed incremental scan for the same sou
   await library.tagEditor.add(["track:@phemios/local/fixture"]);
   library.tagEditor.change("track:@phemios/local/fixture", "title", ["Changed"]);
   await library.tagEditor.beginReview();
-  await library.tagEditor.confirm("");
+  await library.tagEditor.confirm("fixture-primary-password");
+  expect(requestAede).toHaveBeenCalledWith(
+    "/api/admin/v1/file-tags/write",
+    {},
+    "POST",
+    expect.objectContaining({ approval_password: "fixture-primary-password" }),
+    "local",
+    owner,
+  );
   expect(requestAede).toHaveBeenCalledWith("/api/admin/v1/scan", {}, "POST", {}, "local", owner);
   expect(library.tagEditor.pending()).toEqual([]);
 });
