@@ -1,4 +1,5 @@
 import type { ApplicationCommand } from "./application-command";
+import { applicationCollectionSelection } from "./application-collection";
 import { createEffect, createMemo, onCleanup } from "solid-js";
 import { isNative, listenForLocalPlayer, requestAede } from "../platform/desktop";
 import { controlAudioShortcut, toggleAudioShortcut } from "../navigation/audio-shortcut";
@@ -159,14 +160,23 @@ export async function localPlayerCommand(
       !reference ||
       reference.length > 8192 ||
       /\p{Cc}/u.test(reference) ||
-      !/^(release|artist|track):[^\s]/.test(reference) ||
+      !/^(release|artist|track|collection):[^\s]/.test(reference) ||
       reference.includes(":@phemios/")
     )
-      throw Error("Provide an exact unqualified local album, artist or track reference");
-    const colon = reference.indexOf(":"),
-      qualified = `${reference.slice(0, colon + 1)}@phemios/${source}/${reference.slice(colon + 1)}`;
-    if (!player.canStart(qualified)) throw Error("Phémios refused this local playback selection");
-    await player.startReference(qualified);
+      throw Error("Provide an exact unqualified album, artist, track or collection reference");
+    if (reference.startsWith("collection:")) {
+      if (!player.canStart(`track:@phemios/${source}/queue`))
+        throw Error("Phémios refused this collection");
+      await player.readSelection(
+        applicationCollectionSelection(library, reference, { source, owner, current: admitted }),
+        source,
+      );
+    } else {
+      const colon = reference.indexOf(":"),
+        qualified = `${reference.slice(0, colon + 1)}@phemios/${source}/${reference.slice(colon + 1)}`;
+      if (!player.canStart(qualified)) throw Error("Phémios refused this playback selection");
+      await player.startReference(qualified);
+    }
   } else {
     if (request.reference != null || request.query != null)
       throw Error("This transport command does not accept a reference");

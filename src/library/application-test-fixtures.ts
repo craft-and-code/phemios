@@ -21,7 +21,10 @@ export function applicationFixture() {
     error: () => "",
     canStart: () => true,
     state: () => ({ reference: row.reference, duration_ms: 120000 }),
-    appendReference: vi.fn(async () => 2),
+    appendReference: vi.fn(
+      async (_reference?: string, load?: (current: () => boolean) => Promise<unknown>) =>
+        load ? ((await load(() => true)) ? 2 : 0) : 2,
+    ),
     removeOccurrence: vi.fn(async () => true),
     clearQueue: vi.fn(async () => true),
     playQueueOccurrence: vi.fn(async () => true),
@@ -93,6 +96,8 @@ export function applicationFixture() {
     presentation,
     source: () => "local",
     session: () => owner,
+    trackSources: () => [{ source: "local", scannedAt: 1 }],
+    albums: () => [],
     applicationControls: undefined as unknown as ReturnType<typeof createApplicationControls>,
     updateAnnotation: vi.fn((..._args: unknown[]): unknown => undefined),
     savedSettings: { ready: () => true, flush: vi.fn(async () => {}), error: () => "" },

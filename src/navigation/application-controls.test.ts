@@ -104,6 +104,22 @@ it("opens catalogue references in the admitted source and preserves detail param
     test.dispose();
   }
 });
+it("opens collection search results only in the source admitted by MCP", async () => {
+  const test = setup();
+  const id = `collection-${"a".repeat(64)}`;
+  const route = (source: "local" | "server") => `#/collections?source=${source}&id=${id}`;
+  try {
+    await test.controls.execute({ type: "navigate", route: route("local") }, test.admission);
+    expect(test.route()).toMatchObject({ targetCollection: id, targetSource: "local" });
+    const retained = test.route();
+    await expect(
+      test.controls.execute({ type: "navigate", route: route("server") }, test.admission),
+    ).rejects.toThrow("Origines incompatibles");
+    expect(test.route()).toBe(retained);
+  } finally {
+    test.dispose();
+  }
+});
 it("updates filters and display through their shared controls and validates before publishing", async () => {
   const test = setup();
   await test.controls.execute(

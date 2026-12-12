@@ -24,7 +24,7 @@ Une recherche d’album doit avoir exactement un résultat visible. `next`/`prev
 { "command": { "type": "search", "kind": "albums", "query": "Example", "offset": 0, "limit": 20 } }
 ```
 
-La source et le compte sélectionnés renvoient les références exactes non qualifiées avec les titres et détails. Réutilisez une `reference` pour lire ou annoter l’élément dans le même compte et la même source ; ne la reconstruisez pas à partir du titre ou d’un chemin. Les catégories sont `artists`, `albums`, `tracks`, `collections`, `works`, `recordings` et `release_groups`, selon les capacités d’Aède. Les collections donnent leur `id`. Suivez `next_offset` jusqu’à null : chaque page contient au plus 50 résultats et peut être raccourcie pour respecter la taille maximale de réponse.
+La source et le compte sélectionnés renvoient les références exactes non qualifiées avec les titres et détails. Réutilisez une `reference` pour lire ou annoter l’élément dans le même compte et la même source ; ne la reconstruisez pas à partir du titre ou d’un chemin. Les catégories sont `artists`, `albums`, `tracks`, `collections`, `works`, `recordings` et `release_groups`, selon les capacités d’Aède. Les collections donnent aussi leur `id` et la `route` à passer à `navigate`. Ouvrez cette route depuis la source qui a fourni le résultat. Leurs références `collection:…` servent à lancer la lecture avec `phemios_control`, à les ajouter à la file avec `queue/append` ou à les ajouter aux favoris avec `annotation` et `loved`. Ces actions reprennent la sélection et les droits du compte actif. Suivez `next_offset` jusqu’à null : chaque page contient au plus 50 résultats et peut être raccourcie pour respecter la taille maximale de réponse.
 
 Une recherche suivie de l’action souhaitée évite les appels successifs d’aide CLI et d’inspection du catalogue. Elle ne modifie pas les filtres affichés et ne lance ni lecture ni enrichissement externe. Après une mise à jour du compagnon, reconnectez le client assistant s’il expose encore l’ancien schéma des outils.
 
@@ -185,3 +185,7 @@ Choisissez ensuite un UUID exact renvoyé par cette recherche et utilisez `opera
 Pour Chromecast, `inspect` prend le `device` exact découvert. Vérifiez le récepteur, puis `start` reprend ce même appareil avec `recognized: true`. `replace: true` remplace explicitement une lecture existante ; il ne doit pas être ajouté sans votre accord.
 
 Pour AirPlay, `start` accepte `content: "audio"` ou `"video"`. L’option `replace` est réservée à Chromecast et refusée pour AirPlay. Découvrez les récepteurs AirPlay, puis sélectionnez et associez-en un dans Phémios avant `start` ; le MCP n’ouvre pas le sélecteur macOS et ne saisit pas le code d’association. Le mode vidéo partage la fenêtre Lecture dédiée ; la navigation principale reste indépendante. `status` consulte le partage et `stop` l’arrête. Les permissions macOS et l’acceptation matérielle restent celles de Phémios.
+
+## Fonctions disponibles dans l’application
+
+Phémios gère aussi la création et l’édition des collections, la liste À écouter plus tard, les favoris radio, l’ajout et le retrait des abonnements aux podcasts et les commandes de sélection ou d’éjection d’un CD ou d’un DVD. Ces opérations passent actuellement par l’interface de Phémios. Les abonnements aux podcasts existants sont consultables via MCP avec `podcast/subscriptions`.

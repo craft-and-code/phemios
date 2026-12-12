@@ -42,6 +42,12 @@ fn local_player_relay_authenticates_validates_and_retires_its_exact_registration
         json!({"token":descriptor["token"],"request":{"action":"application","command":{"type":"file_tags","operation":"review"}}}),
     );
     assert_eq!(review["ok"], true);
+    let collection = format!("collection:collection-{}", "a".repeat(64));
+    let play = exchange(
+        &descriptor,
+        json!({"token":descriptor["token"],"request":{"action":"play","reference":collection}}),
+    );
+    assert_eq!(play["ok"], true);
     for request in [
         json!({"action":"shell"}),
         json!({"action":"application","command":{"type":"volume","value":2}}),
@@ -69,7 +75,7 @@ fn local_player_relay_authenticates_validates_and_retires_its_exact_registration
         )["ok"],
         false
     );
-    assert_eq!(calls.load(Ordering::SeqCst), 3);
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
     let second = Server::start(path.clone(), root.join("catalogue"), handler).unwrap();
     let replacement = fs::read(&path).unwrap();
     let fresh: Value = serde_json::from_slice(&replacement).unwrap();
@@ -88,7 +94,7 @@ fn local_player_relay_authenticates_validates_and_retires_its_exact_registration
     fs::remove_dir_all(root).unwrap();
     assert_eq!(stale_reply["ok"], false);
     assert_eq!(fresh_reply["ok"], true);
-    assert_eq!(calls.load(Ordering::SeqCst), 4);
+    assert_eq!(calls.load(Ordering::SeqCst), 5);
 }
 #[test]
 fn local_player_frames_are_bounded_and_session_refusals_are_explicit() {

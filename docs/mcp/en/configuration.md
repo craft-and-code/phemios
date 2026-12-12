@@ -4,6 +4,8 @@
 
 Use compatible Aède and Phémios sources. The companion must expose five tools, including `phemios_application`. Updating the relay requires a native Phémios rebuild; rebuilding only its interface is insufficient.
 
+For development, keep the `aede` and `phemios` repositories side by side. `npm run tauri dev` uses the MCP contract from the neighbouring Aède repository. Configure the assistant with the companion built from that same repository.
+
 Build the companion from Aède:
 
 ```sh

@@ -24,7 +24,7 @@ Album lookup requires exactly one visible match. `next`/`previous` refuse podcas
 { "command": { "type": "search", "kind": "albums", "query": "Example", "offset": 0, "limit": 20 } }
 ```
 
-The selected source/account returns exact unqualified references with titles and details. Reuse a returned `reference` for playback or annotation under the same source/account; do not reconstruct it from the title or a file path. Kinds are `artists`, `albums`, `tracks`, `collections`, `works`, `recordings` and `release_groups`, subject to Aède's capabilities. Collections return their `id`. Follow `next_offset` until null: pages have at most 50 items and may be shortened by the response byte limit.
+The selected source/account returns exact unqualified references with titles and details. Reuse a returned `reference` for playback or annotation under the same source/account; do not reconstruct it from the title or a file path. Kinds are `artists`, `albums`, `tracks`, `collections`, `works`, `recordings` and `release_groups`, subject to Aède's capabilities. Collections also return their `id` and the `route` to pass to `navigate`. Open the route while its source is active. Use the `collection:…` reference with `phemios_control` to play it, with `queue/append` to add it to the queue, or with `annotation` and `loved` to update its favourite state. These actions use the current account’s selection and permissions. Follow `next_offset` until null: pages have at most 50 items and may be shortened by the response byte limit.
 
 One search followed by the requested action replaces repeated CLI help/catalogue requests. It neither changes the visible filters nor starts playback or external enrichment. After updating the companion, reconnect the assistant client if it still exposes old tool schemas.
 
@@ -185,3 +185,7 @@ Then choose an exact returned UUID with `operation: "play"` and `uuid`. `pause`,
 For Chromecast, `inspect` takes the exact discovered `device`. Verify the receiver, then `start` uses the same device with `recognized: true`. `replace: true` explicitly replaces existing playback; never add it without your authorization.
 
 For AirPlay, `start` accepts `content: "audio"` or `"video"`. The `replace` option is Chromecast-only and is rejected for AirPlay. Discover AirPlay receivers, then select and pair one in Phémios before `start`; MCP never opens the macOS picker or enters a pairing code. Video shares the dedicated Playback window while main navigation stays independent. `status` reads the share and `stop` ends it. macOS permissions and physical acceptance remain those of Phémios.
+
+## Features available in the application
+
+Phémios also provides collection creation and editing, Listen Later, radio favourites, podcast subscription changes, and CD/DVD selection or ejection in its own interface. Use `podcast/subscriptions` to read existing subscriptions through MCP.

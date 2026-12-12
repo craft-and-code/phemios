@@ -19,7 +19,7 @@ use std::{
 pub struct Request {
     /// Operation performed by the current application player.
     pub action: String,
-    /// Exact unqualified local catalogue identity, required only for play.
+    /// Exact unqualified Aède catalogue or collection identity, required only for play.
     pub reference: Option<String>,
     /// Literal album lookup, used only when no exact reference is supplied.
     pub query: Option<String>,
@@ -44,15 +44,10 @@ impl Request {
         }
         let valid = if self.action == "play" {
             (self.query.is_none()
-                && self.reference.as_ref().is_some_and(|value| {
-                    value.len() <= 8192
-                        && !value.chars().any(char::is_control)
-                        && ["release:", "artist:", "track:"].iter().any(|kind| {
-                            value
-                                .strip_prefix(kind)
-                                .is_some_and(|key| !key.is_empty() && !key.starts_with("@phemios/"))
-                        })
-                }))
+                && self
+                    .reference
+                    .as_deref()
+                    .is_some_and(aede_mcp::application::playback_reference))
                 || (self.reference.is_none()
                     && self.query.as_ref().is_some_and(|query| {
                         !query.trim().is_empty()

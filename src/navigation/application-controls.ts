@@ -33,6 +33,8 @@ export function installNavigationApplicationControls(options: {
     if (parsed.kind === "section") {
       if (!options.allowed(parsed.section))
         throw Error("This view is unavailable for the current account");
+      const targetSource = parsed.targetSource ?? parsed.searchSource;
+      if (targetSource && targetSource !== source) throw Error("Origines incompatibles.");
       if (parsed.relationReference)
         route = `#/relations?${new URLSearchParams({ ref: applicationReference(parsed.relationReference, source) })}`;
       if (parsed.dspAlbum)

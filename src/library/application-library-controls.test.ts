@@ -35,6 +35,95 @@ it("appends admitted exact selections and refuses false actor acknowledgements",
   test.player.clearQueue.mockResolvedValue(false);
   await expect(test.run({ type: "queue", operation: "clear" })).rejects.toThrow("refused");
 });
+it("takes a private collection from search to the live queue and its own favourite endpoint", async () => {
+  const test = setup(),
+    id = `collection-${"a".repeat(64)}`,
+    reference = `collection:${id}`;
+  const summary = {
+    id,
+    name: "Evening",
+    kind: "manual",
+    expression: "",
+    can_restore_rule: true,
+    revision: "b".repeat(32),
+    member_count: 1,
+  };
+  vi.mocked(requestAede).mockImplementation(async (path, _query, method) => {
+    if (path === "/api/v1/status") return { capabilities: ["global_search_v1"] };
+    if (path === "/api/me/v1/global-search")
+      return {
+        q: "Evening",
+        scanned_at: 1,
+        catalog_revision: "fixture",
+        kind: "collections",
+        groups: {
+          collections: {
+            offset: 0,
+            limit: 20,
+            total: 1,
+            items: [{ id, title: "Evening", detail: "", release: null }],
+          },
+        },
+      };
+    if (path === "/api/me/v1/collection")
+      return method === "PATCH" ? { ...summary, favourite: true } : summary;
+    if (path === "/api/me/v1/search")
+      return {
+        offset: 0,
+        limit: 50,
+        scanned_at: 1,
+        total: 1,
+        items: [
+          {
+            reference: "track:@phemios/local/one",
+            title: "One",
+            release: null,
+            album_title: null,
+            disc_no: 1,
+            track_no: 1,
+            album_position: 1,
+            duration_ms: 5000,
+            analysis_available: false,
+            spectrum_available: false,
+          },
+        ],
+      };
+    throw Error("Unexpected request");
+  });
+  const reply = await test.run({ type: "search", kind: "collections", query: "Evening" });
+  expect(reply).toMatchObject({
+    items: [{ reference, route: `#/collections?source=local&id=${id}` }],
+  });
+  await expect(test.run({ type: "queue", operation: "append", reference })).resolves.toMatchObject({
+    appended: 2,
+  });
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/search",
+    { collection_id: id, revision: summary.revision, offset: "0", limit: "50" },
+    "GET",
+    null,
+    "local",
+    test.owner,
+  );
+  await test.run({ type: "annotation", reference, loved: true });
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/collection",
+    { id },
+    "PATCH",
+    { favourite: true },
+    "local",
+    test.owner,
+  );
+  expect(test.library.updateAnnotation).not.toHaveBeenCalled();
+  await expect(test.run({ type: "annotation", reference, rating: 5 })).rejects.toThrow("favourite");
+  await expect(
+    test.run({
+      type: "queue",
+      operation: "append",
+      reference: `collection:@phemios/server/${id}`,
+    }),
+  ).rejects.toThrow();
+});
 it("routes volume and validated seek to the existing actor without restarting playback", async () => {
   const test = setup();
   await test.run({ type: "volume", value: 0.25 });

@@ -1,3 +1,7 @@
+import { collectionHref } from "../navigation/collection-menu";
+import { applicationCollectionId, applicationCollectionSelection } from "./application-collection";
+import { saveCollectionFavourite } from "./collection-card-actions";
+import { collectionsChanged } from "./collection-content";
 import { globalKinds, searchEngines } from "./global-search";
 import { installFileTagApplicationControls } from "./application-file-tags";
 import { readPreferences } from "./preferences";
@@ -51,7 +55,11 @@ export function installLibraryApplicationControls(library: Library) {
     const bounded = applicationPage(
       page.items.map((item) => ({
         ...item,
-        ...(item.reference ? { reference: engineReference(item.reference, admission.source) } : {}),
+        ...(command.kind === "collections" && item.id
+          ? { reference: `collection:${item.id}`, route: collectionHref(item.id, admission.source) }
+          : item.reference
+            ? { reference: engineReference(item.reference, admission.source) }
+            : {}),
         ...(item.release ? { release: engineReference(item.release, admission.source) } : {}),
       })),
       0,
@@ -85,7 +93,12 @@ export function installLibraryApplicationControls(library: Library) {
       if (!command.reference) throw Error("Append requires a catalogue reference");
       const reference = applicationReference(command.reference, admission.source);
       if (!player.canStart(reference)) throw Error("Selection refused by Phémios");
-      const count = await player.appendReference(reference);
+      const count = reference.startsWith("collection:")
+        ? await player.appendReference(
+            `track:@phemios/${admission.source}/queue`,
+            applicationCollectionSelection(library, reference, admission),
+          )
+        : await player.appendReference(reference);
       if (!count) throw Error(player.error() || "No queue entry was appended");
       return { appended: count, total: player.queue().length };
     }
@@ -149,6 +162,22 @@ export function installLibraryApplicationControls(library: Library) {
   });
   controls.register("annotation", async (command, admission) => {
     const reference = applicationReference(command.reference, admission.source);
+    if (reference.startsWith("collection:")) {
+      if (
+        command.loved == null ||
+        command.rating != null ||
+        command.clear_rating != null ||
+        command.note != null ||
+        command.clear_note != null ||
+        command.tags != null
+      )
+        throw Error("Collections accept only the favourite field");
+      const id = applicationCollectionId(reference, admission.source);
+      await saveCollectionFavourite(id, command.loved, admission.source, admission.owner);
+      if (!admission.current()) throw Error("Phémios account changed during collection update");
+      collectionsChanged();
+      return { reference, loved: command.loved };
+    }
     const patch: AnnotationPatch = {};
     if (command.loved != null) patch.loved = command.loved;
     if (command.rating != null) patch.rating = command.rating;

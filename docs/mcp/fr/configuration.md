@@ -4,6 +4,8 @@
 
 Utilisez des sources compatibles d’Aède et de Phémios. Le compagnon doit exposer cinq outils, dont `phemios_application`. Une nouvelle version du relais nécessite une recompilation native de Phémios ; la seule compilation de son interface ne suffit pas.
 
+En développement, gardez les dépôts `aede` et `phemios` côte à côte. `npm run tauri dev` utilise le contrat MCP du dépôt Aède voisin. Configurez l’assistant avec le compagnon compilé depuis ce même dépôt.
+
 Compilez le compagnon depuis Aède :
 
 ```sh

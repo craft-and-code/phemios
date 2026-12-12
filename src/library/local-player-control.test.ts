@@ -30,6 +30,9 @@ function fixture() {
     error: () => "",
     canStart: vi.fn(() => true),
     transportRevision: () => 0,
+    readSelection: vi.fn(async (load: (current: () => boolean) => Promise<unknown>) => {
+      await load(() => true);
+    }),
     startReference: vi.fn(async (reference: string) => {
       state = { ...state, reference };
     }),
@@ -46,6 +49,8 @@ function fixture() {
     session: () => owner,
     source: () => "local",
     accountChanging: () => false,
+    trackSources: () => [],
+    albums: () => [],
     parental: { available: () => true, viewScope: () => "policy" },
     radio: { station: () => undefined },
     podcast: { episode: () => undefined },
@@ -66,6 +71,38 @@ it("starts exactly the visible Phémios player with a qualified local catalogue 
     "release:@phemios/local/example|album|/music/example",
   );
   expect(result).toMatchObject({ player: "phemios", account: "reader", status: "playing" });
+});
+it("dispatches exact collections through selection playback without an album lookup", async () => {
+  const { library, player } = fixture();
+  const id = `collection-${"c".repeat(64)}`;
+  vi.mocked(requestAede)
+    .mockResolvedValueOnce({
+      id,
+      name: "Evening",
+      kind: "manual",
+      expression: "",
+      can_restore_rule: false,
+      revision: "b".repeat(32),
+      member_count: 0,
+    })
+    .mockResolvedValueOnce({ scanned_at: 1, offset: 0, limit: 50, total: 0, items: [] });
+  await expect(
+    localPlayerCommand(library, owner, () => true, {
+      action: "play",
+      reference: `collection:${id}`,
+    }),
+  ).rejects.toThrow(/4096/);
+  expect(player.readSelection).toHaveBeenCalledOnce();
+  expect(player.startReference).not.toHaveBeenCalled();
+  expect(requestAede).toHaveBeenNthCalledWith(
+    1,
+    "/api/me/v1/collection",
+    { id },
+    "GET",
+    null,
+    "local",
+    owner,
+  );
 });
 it("pause, resume and stop share the footer transport and retained queue", async () => {
   const { library, player } = fixture();
