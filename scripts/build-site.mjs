@@ -23,15 +23,23 @@ if (!args.includes("--reuse-technical")) {
     if (result.status !== 0) throw Error(`Technical documentation failed: ${program}`);
   }
 }
+const metadata = spawnSync(
+  "cargo",
+  ["metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"],
+  { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+);
+if (metadata.error) throw metadata.error;
+if (metadata.status !== 0) throw Error("Could not locate Cargo's documentation directory.");
+const target = JSON.parse(metadata.stdout).target_directory;
 const copies = [
-  ["dist-docs/components", "components"],
-  ["target/doc", "rust"],
-  ["dist-docs/frontend", "typescript"],
+  [path.join(root, "dist-docs/components"), "components"],
+  [path.join(target, "doc"), "rust"],
+  [path.join(root, "dist-docs/frontend"), "typescript"],
 ];
-for (const [source] of copies) await access(path.join(root, source));
+for (const [source] of copies) await access(source);
 await rm(output, { recursive: true, force: true });
 await generateSite(root, output);
 for (const [source, destination] of copies)
-  await cp(path.join(root, source), path.join(output, destination), { recursive: true });
+  await cp(source, path.join(output, destination), { recursive: true });
 await checkSite(output);
 console.log(`Phémios website, bilingual manual, Rustdoc and Storybook: ${output}`);
