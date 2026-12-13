@@ -78,6 +78,8 @@ typedef void (*PresentationReply)(void *, const char *);
 @property dispatch_source_t clock;
 @property NSMutableDictionary<NSString *, NSData *> *resources;
 @property PhemiosHlsTrack *videoTrack, *audioTrack;
+@property NSDate *castProgramStart;
+@property NSISO8601DateFormatter *castProgramFormatter;
 @property AVPlayer *player;
 @property(weak) NSWindow *window;
 @property(weak) NSWindow *captureWindow;
@@ -179,6 +181,11 @@ static PhemiosPresentation *held_presentation(void) {
     }
     self.audio.expectsMediaDataInRealTime = YES;
     if (self.flac) {
+        // Anchor both writers to the same PCM timeline, even when segment boundaries differ.
+        CMTime offset = CMTIME_IS_NUMERIC(self.epoch) ? CMTimeSubtract(self.epoch, CMClockGetTime(CMClockGetHostTimeClock())) : kCMTimeZero;
+        self.castProgramStart = [NSDate dateWithTimeIntervalSinceNow:CMTimeGetSeconds(offset)];
+        self.castProgramFormatter = [NSISO8601DateFormatter new];
+        self.castProgramFormatter.formatOptions = NSISO8601DateFormatWithInternetDateTime | NSISO8601DateFormatWithFractionalSeconds;
         // HLS forbids mixed encode/passthrough in one AVAssetWriter. Use standard alternate audio.
         if (self.audioOnly) return NO;
         self.audioWriter = [[AVAssetWriter alloc] initWithContentType:UTTypeMPEG4Movie];
@@ -505,6 +512,10 @@ static PhemiosPresentation *held_presentation(void) {
     if (self.retired || (writer != self.writer && writer != self.audioWriter)) return;
     if (data.length > 8 * 1024 * 1024) { [self finish:@"Le flux de présentation dépasse la taille autorisée."]; return; }
     BOOL separateAudio = writer == self.audioWriter;
+    if (separateAudio && type == AVAssetSegmentTypeInitialization) {
+        data = presentation_flac_initialization(data, self.pcmFormat.bits);
+        if (!data) { [self finish:@"Impossible de décrire le format FLAC produit par le Mac pour Chromecast."]; return; }
+    }
     PhemiosHlsTrack *track = separateAudio ? self.audioTrack : self.videoTrack;
     NSString *initialization = separateAudio ? @"audio-init.mp4" : (self.formatGeneration ? [NSString stringWithFormat:@"init-%lu.mp4", (unsigned long)self.formatGeneration] : @"init.mp4");
     NSString *playlistName = separateAudio ? @"audio.m3u8" : (self.airplay ? @"index.m3u8" : @"stream.m3u8");
@@ -526,7 +537,16 @@ static PhemiosPresentation *held_presentation(void) {
             for (AVAssetSegmentTrackReport *row in report.trackReports) duration = fmax(duration, CMTimeGetSeconds(row.duration));
             if (!isfinite(duration) || duration <= 0 || round(duration) > 1) { [self finish:@"Le flux TV a été interrompu trop longtemps."]; return; }
             track.mediaTime += duration; self.resources[name] = data;
-            [track.segments addObject:@{@"name":name,@"duration":@(duration),@"sequence":@(track.sequence - 1),@"initialization":initialization,@"generation":@(self.formatGeneration)}];
+            NSMutableDictionary *segment = [@{@"name":name,@"duration":@(duration),@"sequence":@(track.sequence - 1),@"initialization":initialization,@"generation":@(self.formatGeneration)} mutableCopy];
+            if (self.flac) {
+                // Each Cast writer has one track. Its timestamp identifies the first sample in this fragment.
+                AVAssetSegmentTrackReport *row = report.trackReports.firstObject;
+                double seconds = row ? CMTimeGetSeconds(row.earliestPresentationTimeStamp) : NAN;
+                if (!isfinite(seconds)) { [self finish:@"Le fragment Chromecast ne contient pas de repère temporel."]; return; }
+                NSDate *date = [self.castProgramStart dateByAddingTimeInterval:seconds];
+                segment[@"programDateTime"] = [self.castProgramFormatter stringFromDate:date];
+            }
+            [track.segments addObject:segment];
             NSDictionary *removed = nil;
             if (track.segments.count > 8) { removed = track.segments.firstObject; [track.segments removeObjectAtIndex:0]; }
             double window = 0; for (NSDictionary *row in track.segments) window += [row[@"duration"] doubleValue];
@@ -553,6 +573,8 @@ static PhemiosPresentation *held_presentation(void) {
                     if (previousMap) [playlist appendString:@"#EXT-X-DISCONTINUITY\n"];
                     [playlist appendFormat:@"#EXT-X-MAP:URI=\"%@\"\n",map]; previousMap = map;
                 }
+                NSString *date = row[@"programDateTime"];
+                if (date) [playlist appendFormat:@"#EXT-X-PROGRAM-DATE-TIME:%@\n", date];
                 [playlist appendFormat:@"#EXTINF:%.6f,\n%@\n",[row[@"duration"] doubleValue],row[@"name"]];
             }
             self.resources[playlistName] = [playlist dataUsingEncoding:NSUTF8StringEncoding];

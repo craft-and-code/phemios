@@ -8,35 +8,15 @@
   align-items: flex-start;
   gap: var(--space-3, 12px);
 }
+.presentation-body > .section-heading {
+  inline-size: 100%;
+  margin: 0;
+}
 .presentation-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--control-gap);
-}
-.presentation-devices {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: var(--control-gap);
-}
-.presentation-devices button {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: var(--control-gap);
-  text-align: start;
-  min-height: 44px;
-}
-.presentation-devices button > span {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.presentation-devices button:is(:hover, :focus-visible, [aria-pressed="true"]):not(:disabled) {
-  color: var(--accent);
-  border-color: var(--accent);
 }
 .presentation-pin {
   display: block;
@@ -132,8 +112,8 @@
   padding-inline: var(--playback-spectrum-inset);
 }
 
-/* The covered TV WebView can suspend CSS transitions despite live spectrum samples. */
-.playback-page.is-television .frequency-bar {
+/* The covered TV WebView can suspend transitions while level samples still arrive. */
+.playback-page.is-television :is(.frequency-bar, .channel-meter-track i, .channel-meter-track b) {
   transition: none;
 }
 

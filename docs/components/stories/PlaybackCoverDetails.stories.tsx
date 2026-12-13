@@ -714,3 +714,60 @@ export const TelevisionScroll: Story = {
     canvasElement.dataset.tvScrollChecked = "passed";
   },
 };
+
+export const TelevisionProgrammeMeters: Story = {
+  render: (args) => {
+    const [target, setTarget] = createSignal<Window>();
+    const [high, setHigh] = createSignal(false);
+    const [mode, setMode] = createSignal<"ppm-iia" | "ppm-iib">("ppm-iia");
+    return (
+      <>
+        <button onClick={() => setHigh(!high())}>Changer le niveau TV</button>
+        <button onClick={() => setMode("ppm-iib")}>Passer en PPM IIb</button>
+        <iframe
+          title="PPM sur la TV"
+          srcdoc="<!doctype html><html><head></head><body></body></html>"
+          style={{ width: "100%", height: "560px", border: "0" }}
+          onLoad={(e) => setTarget(e.currentTarget.contentWindow!)}
+        />
+        <Show when={target()}>
+          {(view) => (
+            <TelevisionDocument target={view()} onReady={() => {}}>
+              <section class="playback-page is-immersive is-television">
+                <div class="playback-main">
+                  <div class="playback-stage">
+                    <PlaybackCoverDetails
+                      {...args}
+                      meterMode={mode()}
+                      ppmLevels={[10 ** ((high() ? -6 : -18) / 20), 0.12]}
+                    />
+                  </div>
+                </div>
+              </section>
+            </TelevisionDocument>
+          )}
+        </Show>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const tv = canvasElement.querySelector("iframe")!.contentWindow!;
+    await waitFor(() => expect(tv.document.querySelector(".channel-meter-track i")).not.toBeNull());
+    const left = within(tv.document.body).getByRole("meter", { name: "Niveau gauche" });
+    const fill = left.querySelector("i")!;
+    const inset = () => parseFloat(tv.getComputedStyle(fill).clipPath.split(" ")[1] ?? "");
+    const signal = view.getByRole<HTMLButtonElement>("button", { name: "Changer le niveau TV" });
+    expect(left.getAttribute("aria-valuetext")).toBe("4.0 PPM");
+    expect(inset()).toBeCloseTo(60);
+    // The captured document must paint the new level even before any animation frame.
+    signal.click();
+    expect(inset()).toBeCloseTo(20);
+    expect(left.getAttribute("aria-valuetext")).toBe("7.0 PPM");
+    view.getByRole<HTMLButtonElement>("button", { name: "Passer en PPM IIb" }).click();
+    signal.click();
+    expect(inset()).toBeCloseTo(60);
+    expect(left.getAttribute("aria-valuetext")).toBe("0.0 dBr");
+    canvasElement.dataset.tvProgrammeMetersChecked = "passed";
+  },
+};

@@ -13,6 +13,14 @@ const television = {
   endpoint: "192.168.1.20:8009",
   identity: "salon._airplay._tcp.local",
 };
+const bedroomTelevision = { name: "Téléviseur de la chambre", endpoint: "192.168.1.21:8009" };
+async function chooseCastTelevision(dialog: ReturnType<typeof within>, name = television.name) {
+  const select = await dialog.findByRole("combobox", { name: "Téléviseurs disponibles" });
+  await waitFor(() => expect(select).toBeEnabled());
+  await userEvent.click(select);
+  await userEvent.click(dialog.getByRole("option", { name }));
+  return select;
+}
 function Example(props: { mode: PresentationKind; refused?: boolean; directAirplay?: boolean }) {
   let paired = false;
   const [opened, setOpened] = createSignal(true),
@@ -25,7 +33,9 @@ function Example(props: { mode: PresentationKind; refused?: boolean; directAirpl
     {
       devices: async () => {
         setScans((value) => value + 1);
-        return { items: [television] };
+        return {
+          items: props.mode === "chromecast" ? [television, bedroomTelevision] : [television],
+        };
       },
       airplay: {
         prepare: async () => ({ ticket: "a".repeat(32), paired }),
@@ -101,14 +111,22 @@ export const Chromecast: Story = {
     const page = within(canvasElement.ownerDocument.body);
     let modal = page.getByRole("dialog", { name: "Chromecast" }),
       dialog = within(modal);
-    const tv = await dialog.findByRole("button", { name: television.name });
-    expect(tv.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    const tv = await chooseCastTelevision(dialog, bedroomTelevision.name);
+    expect(tv).toHaveTextContent(bedroomTelevision.name);
     expect(modal.scrollWidth).toBeLessThanOrEqual(modal.clientWidth + 1);
     expect(dialog.queryByText(/Dans le menu de Chrome|Dans Chrome sur cet ordinateur/)).toBeNull();
-    await userEvent.click(tv);
-    const trust = await dialog.findByRole("checkbox", {
-      name: "Je reconnais ce téléviseur sur mon réseau de confiance.",
+    const trustLabel = "Je reconnais ce téléviseur sur mon réseau de confiance.";
+    await userEvent.click(await dialog.findByRole("checkbox", { name: trustLabel }));
+    const replace = dialog.getByRole("checkbox", {
+      name: "Remplacer une lecture déjà présente sur ce téléviseur",
     });
+    await userEvent.click(replace);
+    expect(replace).toBeChecked();
+    await chooseCastTelevision(dialog);
+    expect(replace).not.toBeChecked();
+    expect(tv).toHaveTextContent(television.name);
+    const trust = await dialog.findByRole("checkbox", { name: trustLabel });
+    expect(trust).not.toBeChecked();
     const start = dialog.getByRole("button", { name: "Partager la vue Lecture" });
     expect(start).toBeDisabled();
     await userEvent.click(trust);
@@ -221,7 +239,7 @@ export const PersistentFailure: Story = {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(page.getAllByRole("button", { name: "Chromecast" })[0]!);
     let dialog = within(page.getByRole("dialog", { name: "Chromecast" }));
-    await userEvent.click(await dialog.findByRole("button", { name: television.name }));
+    await chooseCastTelevision(dialog);
     await userEvent.click(
       await dialog.findByRole("checkbox", {
         name: "Je reconnais ce téléviseur sur mon réseau de confiance.",
@@ -305,7 +323,7 @@ export const ReplacementSurvivesDialogClose: Story = {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(page.getByRole("button", { name: "Chromecast" }));
     const dialog = within(page.getByRole("dialog", { name: "Chromecast" }));
-    await userEvent.click(await dialog.findByRole("button", { name: television.name }));
+    await chooseCastTelevision(dialog);
     await userEvent.click(
       await dialog.findByRole("checkbox", {
         name: "Je reconnais ce téléviseur sur mon réseau de confiance.",

@@ -193,26 +193,22 @@ export function PresentationDialog(props: {
               onCancel={share.stop}
             />
           </div>
-          <ul class="presentation-devices">
-            <For each={share.devices()}>
-              {(device) => (
-                <li>
-                  <button
-                    type="button"
-                    aria-pressed={share.selected()?.endpoint === device.endpoint}
-                    disabled={share.busy()}
-                    onClick={() => void share.select(device)}
-                  >
-                    <Icon name="cast" />
-                    <span>{device.name}</span>
-                    <Show when={share.selected()?.endpoint === device.endpoint}>
-                      <Icon name="check" />
-                    </Show>
-                  </button>
-                </li>
-              )}
-            </For>
-          </ul>
+          <ChoiceSelect
+            label={t("Téléviseurs disponibles")}
+            value={share.selected()?.endpoint ?? ""}
+            options={[
+              { value: "", label: t("Choisir un récepteur"), disabled: true },
+              ...share.devices().map((device) => ({ value: device.endpoint, label: device.name })),
+            ]}
+            disabled={share.busy() || !share.devices().length}
+            onChange={(endpoint) => {
+              const device = share.devices().find((row) => row.endpoint === endpoint);
+              if (device) {
+                if (share.selected()?.endpoint !== endpoint) setReplace(false);
+                void share.select(device);
+              }
+            }}
+          />
           <Show when={!share.busy() && !share.devices().length}>
             <p class="muted">
               {t(

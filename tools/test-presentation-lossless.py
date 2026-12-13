@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Verify production ALAC words/positions and the real muted Apple HTTP HLS reader."""
+from datetime import datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -54,6 +55,29 @@ class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, *_args):
         pass
 
+def timescale(initialization):
+    box = initialization.index(b"mdhd")
+    return struct.unpack_from(">I", initialization, box + (24 if initialization[box + 4] else 16))[0]
+
+
+def cast_clock_origins(stream, playlist, initialization):
+    media_scale = timescale((stream / initialization).read_bytes())
+    dates = []
+    stamp = None
+    for line in (stream / playlist).read_text().splitlines():
+        if line.startswith("#EXT-X-PROGRAM-DATE-TIME:"):
+            stamp = datetime.fromisoformat(line.split(":", 1)[1].replace("Z", "+00:00")).timestamp()
+        elif line.endswith(".m4s"):
+            assert stamp is not None, f"Missing time anchor for {line}"
+            fragment = (stream / line).read_bytes()
+            box = fragment.index(b"tfdt")
+            decode_tick = struct.unpack_from(">Q" if fragment[box + 4] else ">I", fragment, box + 8)[0]
+            dates.append(stamp - decode_tick / media_scale)
+            stamp = None
+    assert len(dates) > 1, playlist
+    return dates
+
+
 with tempfile.TemporaryDirectory(prefix="phemios-native-alac-") as folder:
     root = Path(folder)
     subprocess.run([sys.argv[1], folder], check=True)
@@ -80,7 +104,15 @@ with tempfile.TemporaryDirectory(prefix="phemios-native-alac-") as folder:
                     word = edges[(frame + channel) % len(edges)]
                     if bits == 24: word &= ~255
                 struct.pack_into("<i", expected, (frame * channels + channel) * 4, word)
-        if cast: assert int(audio["duration_ts"]) == frames, audio
+        if cast:
+            assert int(audio["duration_ts"]) == frames, audio
+            stream = root / movie.stem
+            init = (stream / "audio-init.mp4").read_bytes()
+            origins = cast_clock_origins(stream, "audio.m3u8", "audio-init.mp4")
+            origins += cast_clock_origins(stream, "stream.m3u8", "init.mp4")
+            assert max(origins) - min(origins) < 0.002, (movie.name, origins)
+            sample_entry = init.index(b"fLaC")
+            assert struct.unpack_from(">H", init, sample_entry + 22)[0] == bits, movie.name
         assert raw == expected, f"PCM words or frame count changed: {movie.name}"
         if "video" in movie.stem or cast:
             video_streams = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(movie.with_name(movie.stem + "-video.mp4"))]))["streams"] if cast else streams

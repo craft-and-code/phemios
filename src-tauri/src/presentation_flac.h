@@ -6,6 +6,53 @@ extern int aede_flac_encoder_push(void *, const int32_t *, size_t, AedeFlacPacke
 extern int aede_flac_encoder_finish(void *, AedeFlacPacket, void *);
 extern void aede_flac_encoder_free(void *);
 
+static uint32_t presentation_mp4_read_u32(const uint8_t *bytes) {
+    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | bytes[3];
+}
+
+// The bounded AVAssetWriter initialization uses ordinary 32-bit box sizes.
+// Return the child payload, excluding its size and four-character type.
+static NSRange presentation_mp4_child(const uint8_t *bytes, NSRange parent, const char type[4]) {
+    NSUInteger end = NSMaxRange(parent);
+    for (NSUInteger start = parent.location; end - start >= 8; ) {
+        uint32_t size = presentation_mp4_read_u32(bytes + start);
+        if (size < 8 || size > end - start) break;
+        if (memcmp(bytes + start + 4, type, 4) == 0) return NSMakeRange(start + 8, size - 8);
+        start += size;
+    }
+    return NSMakeRange(NSNotFound, 0);
+}
+
+// AVAssetWriter describes the FLAC samples as 16-bit in AudioSampleEntry even
+// when STREAMINFO already describes their actual width. Chromium requires both
+// fields to agree. Change only the container description, before publication.
+static NSData *presentation_flac_initialization(NSData *data, uint32_t bits) {
+    const uint8_t *bytes = data.bytes;
+    NSRange range = NSMakeRange(0, data.length);
+    const char *const boxes[] = {"moov", "trak", "mdia", "minf", "stbl", "stsd"};
+    for (const char *const *type = boxes; type != boxes + sizeof(boxes) / sizeof(*boxes); type++) {
+        range = presentation_mp4_child(bytes, range, *type);
+        if (range.location == NSNotFound) return nil;
+    }
+    if (range.length < 8 || presentation_mp4_read_u32(bytes + range.location + 4) != 1) return nil;
+    NSRange entry = presentation_mp4_child(bytes, NSMakeRange(range.location + 8, range.length - 8), "fLaC");
+    // The writer uses the base audio sample entry with 28 bytes before its children.
+    if (entry.length < 28 || bytes[entry.location + 8] || bytes[entry.location + 9]) return nil;
+    NSRange config = presentation_mp4_child(bytes, NSMakeRange(entry.location + 28, entry.length - 28), "dfLa");
+    const NSUInteger streamInfoOffset = 8;
+    if (config.length < streamInfoOffset + 34 ||
+        (presentation_mp4_read_u32(bytes + config.location + 4) & 0x7fffffffu) != 34) return nil;
+    const uint8_t *streamInfo = bytes + config.location + streamInfoOffset;
+    uint32_t describedBits = 1u + (((streamInfo[12] & 1u) << 4) | (streamInfo[13] >> 4));
+    if (describedBits != bits) return nil;
+    const NSUInteger sampleSize = entry.location + 18;
+    if (!bytes[sampleSize] && bytes[sampleSize + 1] == bits) return data;
+    NSMutableData *updated = [data mutableCopy];
+    const uint8_t width[] = {0, (uint8_t)bits};
+    [updated replaceBytesInRange:NSMakeRange(sampleSize, sizeof(width)) withBytes:width];
+    return updated;
+}
+
 @interface PhemiosFlacAudio : NSObject
 @property void *encoder;
 @property CMAudioFormatDescriptionRef format;
