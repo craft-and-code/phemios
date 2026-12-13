@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { prepareDevelopmentAudioSource } from "../scripts/development-audio-source.mjs";
@@ -90,6 +98,32 @@ test("development refuses a remote SDK and restores the previous manifests", () 
     );
     assert.equal(readFileSync(join(root, "Cargo.toml"), "utf8"), manifest);
     assert.ok(readFileSync(join(root, "Cargo.lock"), "utf8").includes(revision));
+  }));
+test("invalid inherited Git configuration leaves development preparation retryable", () =>
+  fixture((root, source, manifest) => {
+    assert.throws(
+      () =>
+        prepareDevelopmentAudioSource({
+          root,
+          env: { GIT_CONFIG_COUNT: "invalid" },
+          run: resolver(source, []),
+        }),
+      /Invalid inherited Git configuration count/,
+    );
+    assert.equal(existsSync(join(root, ".audio-source", "prepare.lock")), false);
+    assert.equal(readFileSync(join(root, "Cargo.toml"), "utf8"), manifest);
+    prepareDevelopmentAudioSource({ root, env: {}, run: resolver(source, []) });
+  }));
+test("development describes how to retry an interrupted preparation without replacing its lock", () =>
+  fixture((root, source, manifest) => {
+    const lock = join(root, ".audio-source", "prepare.lock");
+    mkdirSync(lock, { recursive: true });
+    assert.throws(
+      () => prepareDevelopmentAudioSource({ root, env: {}, run: resolver(source, []) }),
+      /rmdir \.audio-source\/prepare\.lock/,
+    );
+    assert.equal(existsSync(lock), true);
+    assert.equal(readFileSync(join(root, "Cargo.toml"), "utf8"), manifest);
   }));
 test("development can fetch missing local dependencies with a process-scoped Git configuration", () =>
   fixture((root, source) => {
