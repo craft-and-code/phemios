@@ -25,6 +25,15 @@ pub struct PresentationServer {
 impl PresentationServer {
     /// Bind one chosen local interface. The OS/firewall still owns LAN access.
     pub fn start(bind: Ipv4Addr, resource: Resource) -> Result<Self, String> {
+        Self::start_hls(bind, resource, false)
+    }
+
+    /// Declare fragmented MP4 media segments with the Apple HLS type for AirPlay.
+    pub fn start_airplay(bind: Ipv4Addr, resource: Resource) -> Result<Self, String> {
+        Self::start_hls(bind, resource, true)
+    }
+
+    fn start_hls(bind: Ipv4Addr, resource: Resource, airplay: bool) -> Result<Self, String> {
         if !(bind.is_private() || bind.is_link_local() || bind.is_loopback()) {
             return Err("A presentation requires a local IPv4 interface".into());
         }
@@ -52,7 +61,7 @@ impl PresentationServer {
                         let delivery = reads.clone();
                         clients.push(thread::spawn(move || {
                             if let Err(error) =
-                                respond(socket, &capability, resource, &stop, &delivery)
+                                respond(socket, &capability, resource, &stop, &delivery, airplay)
                             {
                                 delivery.record(|report| {
                                     report.io_errors += 1;
@@ -149,6 +158,7 @@ fn respond(
     resource: Resource,
     stop: &AtomicBool,
     delivery: &PresentationDelivery,
+    airplay: bool,
 ) -> std::io::Result<()> {
     // Darwin inherits O_NONBLOCK from the listener. Each reader owns a worker and
     // must be able to wait for the TV to drain its receive buffer within the timeout.
@@ -225,6 +235,8 @@ fn respond(
     }
     let mime = if matches!(name, "index.m3u8" | "stream.m3u8" | "audio.m3u8") {
         "application/vnd.apple.mpegurl"
+    } else if airplay && fragment {
+        "video/iso.segment"
     } else if name.starts_with("audio-") {
         "audio/mp4"
     } else {

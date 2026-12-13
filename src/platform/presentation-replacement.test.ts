@@ -52,6 +52,29 @@ it.each(["audio", "video"] as const)(
     );
   },
 );
+it("opts into AAC only for an AirPlay presentation", async () => {
+  vi.mocked(invoke).mockImplementation(async (command) =>
+    command === "runtime_info"
+      ? { bridgeVersion: 1, capabilities: ["macos_presentation_modes_v1"] }
+      : 9,
+  );
+  await presentationApi.start(true, undefined, () => {}, "audio", undefined, true);
+  expect(invoke).toHaveBeenLastCalledWith(
+    "presentation_start",
+    expect.objectContaining({
+      airplay: true,
+      capture: { audioOnly: true, playbackOnly: false, viewId: null, airplayAac: true },
+    }),
+  );
+  await presentationApi.start(false, "192.168.1.20:8009", () => {}, undefined, undefined, true);
+  expect(invoke).toHaveBeenLastCalledWith(
+    "presentation_start",
+    expect.objectContaining({
+      airplay: false,
+      capture: { audioOnly: false, playbackOnly: false, viewId: null },
+    }),
+  );
+});
 it("refuses audio-only sharing on an old host instead of silently sending its window", async () => {
   vi.mocked(invoke).mockResolvedValue({
     bridgeVersion: 1,

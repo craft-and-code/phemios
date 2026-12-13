@@ -88,6 +88,17 @@ with tempfile.TemporaryDirectory(prefix="phemios-native-alac-") as folder:
         audio = next(stream for stream in streams if stream["codec_type"] == "audio")
         rate, channels = int(audio["sample_rate"]), int(audio["channels"])
         cast = movie.stem.startswith("cast-")
+        if movie.stem.startswith("airplay-aac-"):
+            assert audio["codec_name"] == "aac" and audio["profile"] == "LC", audio
+            expected_rate, expected_channels = map(int, movie.stem.split("-")[2:4])
+            assert (rate, channels) == (expected_rate, expected_channels), audio
+            if movie.stem.endswith("-video"):
+                video = next(stream for stream in streams if stream["codec_type"] == "video")
+                assert (video["width"], video["height"]) == (1920, 1080), video
+            raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(movie), "-map", "0:a", "-f", "s16le", "-"])
+            assert len(raw) >= rate * channels * 2 * 3 and any(raw), movie.name
+            print(f"Decoded AirPlay AAC-LC: {rate} Hz, {channels} channels")
+            continue
         bits = int(movie.stem.split("-")[-1]) if cast else 32
         assert audio["codec_name"] == ("flac" if cast else "alac") and int(audio["bits_per_raw_sample"]) == bits, audio
         assert audio["channel_layout"] == ({4:"quad", 5:"5.0(side)", 6:"5.1(side)"}.get(channels, layouts[channels]) if cast else layouts[channels]), audio
@@ -123,7 +134,7 @@ with tempfile.TemporaryDirectory(prefix="phemios-native-alac-") as folder:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        for name, mode in [("44100-2", "audio"), ("96000-6", "audio"), ("192000-2-video", "video"), ("cast-44100-2-24", "video"), ("transition", "audio-transition"), ("transition-video", "video-transition")]:
+        for name, mode in [("44100-2", "audio"), ("airplay-aac-44100-2", "audio"), ("airplay-aac-48000-2-video", "video"), ("96000-6", "audio"), ("192000-2-video", "video"), ("cast-44100-2-24", "video"), ("transition", "audio-transition"), ("transition-video", "video-transition")]:
             if name.startswith("transition"):
                 # This finite fixture must play through the two-second format boundary.
                 playlist = root / name / "index.m3u8"

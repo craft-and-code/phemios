@@ -24,6 +24,10 @@ static bool presentation_native_format(PhemiosPcmInfo info) {
     return info.bits == 32 && info.rate >= 8000 && info.rate <= 192000 && info.channels >= 1 && info.channels <= 8
         && (uint32_t)__builtin_popcount(info.mask) == info.channels && presentation_alac_layout(info.mask) != 0;
 }
+static bool presentation_airplay_aac_format(PhemiosPcmInfo info) {
+    return presentation_native_format(info) && (info.rate == 44100 || info.rate == 48000)
+        && (info.mask == 1 || info.mask == 3);
+}
 // FLAC's surround pair is exposed as SIDE by common MP4 receivers/decoders.
 // Refuse explicitly rear-labelled 5.0/5.1 instead of silently changing their positions.
 // Quad and 7.1 retain their separate rear pair. Count alone is never a layout.

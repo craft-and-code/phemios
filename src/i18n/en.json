@@ -4009,6 +4009,8 @@
   "Taille des fichiers audio source. Une image partagée est comptée une seule fois.": "Audio source file size. A shared image is counted only once.",
   "Poids": "Size",
   "Format audio": "Audio format",
+  "ALAC sans perte": "Lossless ALAC",
+  "AAC compatible TV (avec perte)": "TV-compatible AAC (lossy)",
   "Enregistrez les modifications avant de changer le mode.": "Save changes before changing the mode.",
   "Rechercher les listes M3U": "Search M3U playlists",
   "Qualité CD": "CD quality",

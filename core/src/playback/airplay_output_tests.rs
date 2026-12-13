@@ -420,3 +420,67 @@ fn airplay_software_volume_is_applied_once_and_mute_keeps_all_output_words_silen
         assert_eq!(signals.volume.load(Ordering::Relaxed), volume.to_bits());
     }
 }
+
+#[test]
+fn airplay_pcm_resumes_when_the_encoder_temporarily_falls_behind() {
+    let signals = Arc::new(Signals::default());
+    let lease = crate::airplay_pcm::Lease::begin(&signals.airplay).unwrap();
+    signals.volume.store(1_f64.to_bits(), Ordering::Release);
+    signals.ramp_ms.store(0, Ordering::Release);
+    let mut output = Output::open_speakers(
+        "no-such-local-device",
+        signals.clone(),
+        Some(8000),
+        Default::default(),
+        2,
+        false,
+        24,
+        false,
+    )
+    .unwrap();
+    let sample = [0.125, -0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    for _ in 0..80 {
+        output.producer.push(sample).unwrap();
+    }
+    output.finish();
+    output.processed_pcm();
+    output
+        .admit_presentation(aede_audio::dsp::ChannelLayout::Mask(3))
+        .unwrap();
+    signals.paused.store(false, Ordering::Release);
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while lease.format().unwrap().is_none() {
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    // The encoder briefly stops pulling long enough to fill the two-second PCM queue.
+    std::thread::sleep(Duration::from_millis(2200));
+    let mut frames = [[0; 8]; 8192];
+    let first = lease.read(&mut frames).unwrap();
+    assert_eq!(first.frames, frames.len());
+    assert_eq!(first.position, 0);
+    let programme = [[0x10000000, -0x20000000, 0, 0, 0, 0, 0, 0]; 80];
+    assert!(
+        frames
+            .windows(programme.len())
+            .any(|block| block == programme)
+    );
+    let mut end = first.frames as u64;
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while end <= 16_000 {
+        let read = lease.read(&mut frames).unwrap();
+        assert_eq!(read.position, end);
+        end += read.frames as u64;
+        assert!(Instant::now() < deadline);
+        if read.frames == 0 {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+    assert!(!output.failed.load(Ordering::Acquire));
+    // Native retirement withdraws the reader before the player restores local output.
+    lease.close();
+    std::thread::sleep(Duration::from_millis(40));
+    output
+        .freeze()
+        .expect("retired AirPlay output still acknowledges its terminal ramp");
+}

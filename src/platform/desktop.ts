@@ -1277,7 +1277,7 @@ export const presentationApi: import("../presentation/controller").PresentationA
       }),
   },
   inspect: (device) => nativeCall("presentation_inspect", { device }),
-  start: async (airplay, device, reply, content, viewId) => {
+  start: async (airplay, device, reply, content, viewId, airplayAac) => {
     if (content) {
       const capabilities = (await getRuntimeInfo()).capabilities ?? [];
       const required =
@@ -1299,6 +1299,7 @@ export const presentationApi: import("../presentation/controller").PresentationA
         audioOnly: content === "audio",
         playbackOnly: content === "video",
         viewId: viewId ?? null,
+        ...(airplay && airplayAac ? { airplayAac: true } : {}),
       },
     });
   },

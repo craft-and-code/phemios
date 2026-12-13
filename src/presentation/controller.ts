@@ -41,6 +41,7 @@ export interface PresentationApi {
     reply: (value: { ready?: boolean; error?: string }) => void,
     content?: PresentationContent,
     viewId?: string,
+    airplayAac?: boolean,
   ) => Promise<number>;
   connect: (
     id: number,
@@ -64,6 +65,7 @@ export function createPresentation(
 ) {
   const [kind, setKind] = createSignal<PresentationKind>("chromecast"),
     [content, setContent] = createSignal<PresentationContent>("video"),
+    [airplayAac, setAirplayAac] = createSignal(false),
     [status, setStatus] = createSignal<PresentationStatus>("idle"),
     [devices, setDevices] = createSignal<Television[]>([]),
     [selected, setSelected] = createSignal<Television>(),
@@ -328,6 +330,7 @@ export function createPresentation(
     attempt: () => revision,
     kind,
     content,
+    airplayAac,
     status,
     devices,
     selected,
@@ -390,6 +393,7 @@ export function createPresentation(
       replace = false,
       anchor?: PresentationAnchor,
       content: PresentationContent = "video",
+      useAac = false,
     ) {
       if (busy() || active()) return;
       const device = selected(),
@@ -400,6 +404,7 @@ export function createPresentation(
       const ticket = ++revision;
       setKind(mode);
       setContent(mode === "airplay" ? content : "video");
+      if (mode === "airplay") setAirplayAac(useAac);
       airplayAnchor = mode === "airplay" && !direct ? anchor : undefined;
       setError("");
       setStatus("preparing");
@@ -428,6 +433,7 @@ export function createPresentation(
           },
           mode === "airplay" ? content : "video",
           view?.id?.(),
+          ...(mode === "airplay" && useAac ? [true] : []),
         );
         starting = pendingStart;
         let held: number;

@@ -26,6 +26,7 @@ unsafe extern "C" {
         url: *const c_char,
         audio_only: bool,
         playback_only: bool,
+        airplay_aac: bool,
         context: *mut c_void,
         reply: extern "C" fn(*mut c_void, *const c_char),
         pcm_context: *mut c_void,
@@ -121,6 +122,8 @@ pub(crate) struct CaptureSelection {
     #[serde(default)]
     playback_only: bool,
     view_id: Option<String>,
+    #[serde(default)]
+    airplay_aac: bool,
 }
 #[derive(Default)]
 pub(crate) struct Sharing {
@@ -311,6 +314,9 @@ pub(crate) fn presentation_start(
     }
     active.take();
     let capture = capture.unwrap_or_default();
+    if capture.airplay_aac && !airplay {
+        return Err("Le mode AAC est réservé au partage AirPlay.".into());
+    }
     let (audio_only, playback_only) = share_content(
         airplay,
         Some(capture.audio_only),
@@ -327,7 +333,13 @@ pub(crate) fn presentation_start(
     let peer = device.as_deref().map(endpoint).transpose()?;
     let bind = interface(peer)?;
     let id = state.next.fetch_add(1, Ordering::Relaxed) + 1;
-    let server = PresentationServer::start(bind, Arc::new(move |name| resource(id, name)))?;
+    let resource: phemios_core::presentation_server::Resource =
+        Arc::new(move |name| resource(id, name));
+    let server = if airplay {
+        PresentationServer::start_airplay(bind, resource)
+    } else {
+        PresentationServer::start(bind, resource)
+    }?;
     let delivery = server.delivery();
     let url = CString::new(server.url()).map_err(|e| e.to_string())?;
     let native_window = window.ns_window().map_err(|e| e.to_string())?;
@@ -372,6 +384,7 @@ pub(crate) fn presentation_start(
                 url.as_ptr(),
                 audio_only,
                 playback_only,
+                capture.airplay_aac,
                 context.cast(),
                 prepared,
                 pcm_context,
@@ -485,7 +498,29 @@ pub(crate) fn presentation_connect(
             let outcome = aede_devices::airplay::play_hls(bind,&device,&url,&credentials,cancelled,started.clone(),&mut report);
             phemios_core::diagnostics::ipc("airplay_presentation",if outcome.is_ok(){"ok"}else{"error"},attempted.elapsed().as_millis().min(u128::from(u64::MAX)) as u64);
             let http = delivery.snapshot();
-            let outcome = outcome.map_err(|error| format!("AirPlay : {error} · Prêt : {}. Arrêt confirmé : {}.\nHTTP GET (demandés/envoyés) : index {}/{}, initialisation {}/{}, fragments {}/{}. Erreurs réseau {}.\nProfil AirPlay : {}. États reçus : {}.", report.started, report.stop_confirmed, http.index.requested,http.index.sent,http.init.requested,http.init.sent,http.fragments.requested,http.fragments.sent,http.io_errors,report.profile.unwrap_or("non établi"),report.status_reads));
+            let outcome = outcome.map_err(|error| {
+                let profile = report.profile.unwrap_or("non établi");
+                format!(
+                    "AirPlay : {error} · Prêt : {}. Arrêt confirmé : {}.\n\
+                     HTTP GET (demandés/envoyés) : index {}/{}, initialisation {}/{}, fragments {}/{}. Erreurs réseau {}.\n\
+                     HTTP : HEAD {}, ressources indisponibles (404) {}, requêtes refusées {}, GET avec Range {}.\n\
+                     Profil AirPlay : {profile}. États reçus : {}.",
+                    report.started,
+                    report.stop_confirmed,
+                    http.index.requested,
+                    http.index.sent,
+                    http.init.requested,
+                    http.init.sent,
+                    http.fragments.requested,
+                    http.fragments.sent,
+                    http.io_errors,
+                    http.head,
+                    http.missing,
+                    http.rejected,
+                    http.range_requests,
+                    report.status_reads,
+                )
+            });
             if let Ok(mut held) = result.lock() { *held = Some(outcome); }
         }).map_err(|_|"Impossible de démarrer le contrôleur AirPlay.")?);
         return Ok(());
@@ -601,6 +636,12 @@ fn failure_status(native: &Value, result: Option<&Result<(), String>>) -> Option
     };
     failure.map(|error| {
         let audio = &native["audio"];
+        if audio["codec"] == "AAC"
+            && let (Some(rate @ (44100 | 48000)), Some(channels @ 1..=2)) =
+                (audio["sample_rate"].as_u64(), audio["channels"].as_u64())
+        {
+            return format!("{error}\nFormat préparé : AAC-LC, {rate} Hz, {channels} canaux.");
+        }
         let codec = audio["codec"].as_str().filter(|c| matches!(*c, "FLAC" | "ALAC"));
         match (codec, audio["sample_rate"].as_u64(), audio["bits"].as_u64(), audio["channels"].as_u64()) {
             (Some(codec), Some(rate @ 8000..=384000), Some(bits @ (24 | 32)), Some(channels @ 1..=8)) => format!("{error}\nFormat préparé : {codec}, {rate} Hz, {bits} bits, {channels} canaux. Aucun repli automatique en AAC ou en stéréo."),

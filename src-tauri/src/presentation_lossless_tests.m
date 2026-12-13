@@ -1,16 +1,35 @@
-// Real native ALAC/fMP4 regression, without capture permission or a receiver.
+// Real native AirPlay and Cast fMP4 regressions, without capture permission or a receiver.
 #include <assert.h>
 #include "presentation.m"
 static bool dummy_read(void *context, int32_t *frames, size_t count, PhemiosPcmInfo *info, char *error, size_t size) {
     (void)context; (void)frames; (void)count; (void)info; (void)error; (void)size; return false;
 }
-static void native_first_fragment_ready(void *context, const char *json) {
+@interface RefusingAirPlayEncoder : PhemiosPresentation
+@end
+@implementation RefusingAirPlayEncoder
+- (BOOL)encoder { return NO; }
+@end
+
+static bool aac_format_read(void *context, int32_t *frames, size_t count, PhemiosPcmInfo *info, char *error, size_t size) {
+    (void)context; (void)frames; (void)count; (void)error; (void)size;
+    *info = (PhemiosPcmInfo){44100, 2, 3, 0, 1, 0, 0, 32};
+    return true;
+}
+static void aac_startup_refusal_names_the_selected_encoder(void) {
+    PhemiosPresentation *session = [RefusingAirPlayEncoder new];
+    session.airplay = YES; session.airplayAac = YES; session.audioOnly = YES;
+    session.pcmRead = aac_format_read;
+    assert(![session prepareNativeAudio]);
+    assert([session.failure containsString:@"AAC"]);
+}
+static void native_airplay_startup_ready(void *context, const char *json) {
     PhemiosPresentation *session = (__bridge PhemiosPresentation *)context;
     assert(strstr(json, "ready"));
     @synchronized(session) {
         double time = session.videoTrack.mediaTime;
-        fprintf(stderr, "Native ALAC first fragment at %.3f encoded seconds (%u Hz, %u channels)\n", time, session.pcmFormat.rate, session.pcmFormat.channels);
-        assert(time > 0 && time <= 1.0);
+        fprintf(stderr, "Native %s ready with %lu segments and %.3f encoded seconds (%u Hz, %u channels)\n",
+            session.airplayAac ? "AAC" : "ALAC", session.videoTrack.segments.count, time, session.pcmFormat.rate, session.pcmFormat.channels);
+        assert(session.videoTrack.segments.count >= 6 && time >= 3 && time <= 4.0);
     }
 }
 static int32_t word(size_t frame, uint32_t channel, uint32_t bits) {
@@ -21,10 +40,10 @@ static int32_t word(size_t frame, uint32_t channel, uint32_t bits) {
     if (frame % 997 < 8) { value = edges[(frame + channel) % 8]; if (bits == 24) value &= ~255; }
     return value;
 }
-static void roundtrip(uint32_t rate, uint32_t channels, uint32_t mask, NSString *directory, BOOL video, BOOL cast, uint32_t bits) {
-    PhemiosPresentation *session = [PhemiosPresentation new]; session.airplay = !cast; session.audioOnly = !video;
+static void encode_roundtrip(uint32_t rate, uint32_t channels, uint32_t mask, NSString *directory, BOOL video, BOOL cast, uint32_t bits, BOOL airplayAac) {
+    PhemiosPresentation *session = [PhemiosPresentation new]; session.airplay = !cast; session.audioOnly = !video; session.airplayAac = airplayAac;
     session.pcmRead = dummy_read; session.pcmFormat = (PhemiosPcmInfo){rate, channels, mask, 0, 1, 0, 0, bits};
-    if (!cast) { session.replyContext = (__bridge void *)session; session.reply = native_first_fragment_ready; }
+    if (!cast) { session.replyContext = (__bridge void *)session; session.reply = native_airplay_startup_ready; }
     BOOL started = [session encoder];
     if (!started) fprintf(stderr,"Encoder start failed %u Hz %u channels %u bits cast=%d flac=%d: %s\n",rate,channels,bits,cast,session.flac!=nil,session.writer.error.description.UTF8String?:"none");
     assert(started);
@@ -67,7 +86,9 @@ static void roundtrip(uint32_t rate, uint32_t channels, uint32_t mask, NSString 
     assert(dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0);
     if(session.failure || session.writer.error) fprintf(stderr, "%s; %s\n", session.failure.UTF8String ?: "", session.writer.error.description.UTF8String ?: "");
     assert(!session.failure && session.writer.status == AVAssetWriterStatusCompleted);
+    if (!cast) assert(!session.reply);
     NSString *name = cast ? [NSString stringWithFormat:@"cast-%u-%u-%u.mp4",rate,channels,bits] : [NSString stringWithFormat:@"%u-%u%@.mp4",rate,channels,video ? @"-video" : @""];
+    if (airplayAac) name = [@"airplay-aac-" stringByAppendingString:name];
     for (NSUInteger which = 0; which < (cast ? 2u : 1u); which++) {
         BOOL audio = cast && which == 0; PhemiosHlsTrack *track = audio ? session.audioTrack : session.videoTrack;
         NSString *initialization = audio ? @"audio-init.mp4" : @"init.mp4";
@@ -85,8 +106,11 @@ static void roundtrip(uint32_t rate, uint32_t channels, uint32_t mask, NSString 
         NSString *master = [[NSString alloc] initWithData:session.resources[@"index.m3u8"] encoding:NSUTF8StringEncoding];
         assert([master containsString:@",fLaC\""]); assert(![master containsString:@"mp4a.40.2"]);
     }
-    printf("%s native %u Hz, %u channels, %u bits, %zu frames%s\n", cast ? "FLAC" : "ALAC", rate, channels, bits, frames, video ? " with 1080p video" : "");
+    printf("%s native %u Hz, %u channels, %u input bits, %zu frames%s\n", cast ? "FLAC" : airplayAac ? "AAC" : "ALAC", rate, channels, bits, frames, video ? " with 1080p video" : "");
     [session stop];
+}
+static void roundtrip(uint32_t rate, uint32_t channels, uint32_t mask, NSString *directory, BOOL video, BOOL cast, uint32_t bits) {
+    encode_roundtrip(rate, channels, mask, directory, video, cast, bits, NO);
 }
 static int collected(void *context, const uint8_t *packet, size_t bytes, unsigned frames) {
     (void)packet; assert(bytes && bytes <= 256 * 1024); *(unsigned *)context += frames; return 1;
@@ -174,6 +198,7 @@ static void a_changed_native_format_retains_the_same_live_presentation(NSString 
 
 int main(int argc, const char **argv) { @autoreleasepool {
     bounded_encoder_rejects_rounding_and_partial_consumption();
+    aac_startup_refusal_names_the_selected_encoder();
     assert(argc == 2); NSString *directory = [NSString stringWithUTF8String:argv[1]];
     a_changed_native_format_retains_the_same_live_presentation(directory, NO);
     a_changed_native_format_retains_the_same_live_presentation(directory, YES);
@@ -181,6 +206,9 @@ int main(int argc, const char **argv) { @autoreleasepool {
     roundtrip(22050, 2, 3, directory, NO, NO, 32);
     roundtrip(44100, 1, 1, directory, NO, NO, 32);
     roundtrip(44100, 2, 3, directory, NO, NO, 32);
+    encode_roundtrip(44100, 1, 1, directory, NO, NO, 32, YES);
+    encode_roundtrip(44100, 2, 3, directory, NO, NO, 32, YES);
+    encode_roundtrip(48000, 2, 3, directory, YES, NO, 32, YES);
     roundtrip(48000, 3, 7, directory, NO, NO, 32);
     roundtrip(48000, 4, 0x107, directory, NO, NO, 32);
     roundtrip(48000, 5, 0x37, directory, NO, NO, 32);

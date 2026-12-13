@@ -1,8 +1,11 @@
 //! One explicitly owned, bounded post-DSP PCM destination; never a device mixdown.
 use aede_audio::ring::{Consumer, Producer, RingBuffer};
-use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicBool, AtomicU64, Ordering},
+use std::{
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
+    time::{Duration, Instant},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,7 +17,7 @@ pub struct Format {
     pub channels: u16,
     /// Speaker positions in ascending WAVE mask order.
     pub mask: u32,
-    /// Precision of the final integer grid, before lossless network encoding.
+    /// Precision of the final integer grid, before network encoding.
     pub bits: u16,
 }
 impl Format {
@@ -31,10 +34,10 @@ impl Format {
         Ok(())
     }
 }
-/// The owned TV destination selects only a lossless carrier, never a stereo device mix.
+/// The owned TV destination receives post-DSP PCM with the original speaker layout.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Target {
-    /// Native Apple ALAC PCM32.
+    /// Native PCM32 for AirPlay ALAC or user-selected AAC.
     AirPlay,
     /// Native-rate FLAC, PCM24 for known <=24-bit sources and PCM32 otherwise.
     Chromecast,
@@ -344,6 +347,34 @@ impl Sender {
         self.epoch = self.destination.epoch.fetch_add(1, Ordering::AcqRel) + 1;
         Ok(())
     }
+    /// Keep a complete pending block while the AirPlay writer briefly stops pulling.
+    /// This runs on the software TV worker and is interruptible during output retirement.
+    pub(crate) fn write_clocked(
+        &mut self,
+        frames: &[[i32; 8]],
+        stopping: &AtomicBool,
+    ) -> Result<Duration, String> {
+        if self.destination.target != Target::AirPlay || self.producer.slots() >= frames.len() {
+            self.write(frames)?;
+            return Ok(Duration::ZERO);
+        }
+        let blocked = Instant::now();
+        while self.producer.slots() < frames.len() && blocked.elapsed() < Duration::from_secs(2) {
+            if stopping.load(Ordering::Acquire)
+                || !self.destination.active()
+                || self.destination.epoch.load(Ordering::Acquire) != self.epoch
+            {
+                return Err("Destination TV retirée.".into());
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        if stopping.load(Ordering::Acquire) {
+            return Err("Destination TV retirée.".into());
+        }
+        self.write(frames)?;
+        Ok(blocked.elapsed())
+    }
+
     pub(crate) fn write(&mut self, frames: &[[i32; 8]]) -> Result<(), String> {
         if self.epoch == 0
             || !self.destination.active.load(Ordering::Acquire)

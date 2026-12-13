@@ -56,6 +56,32 @@ fn serves_only_the_current_capability_and_named_hls_resources() {
     assert!(TcpStream::connect(("127.0.0.1", uri.port().unwrap())).is_err());
 }
 #[test]
+fn airplay_serves_hls_fragments_with_the_segment_media_type() {
+    let resource: Resource = Arc::new(|_| Some(b"fixture".to_vec()));
+    let airplay = PresentationServer::start_airplay(Ipv4Addr::LOCALHOST, resource.clone()).unwrap();
+    let cast = PresentationServer::start(Ipv4Addr::LOCALHOST, resource).unwrap();
+    for (server, segment_type) in [(airplay, "video/iso.segment"), (cast, "video/mp4")] {
+        let uri: url::Url = server.url().parse().unwrap();
+        for (name, mime) in [
+            ("index.m3u8", "application/vnd.apple.mpegurl"),
+            ("init.mp4", "video/mp4"),
+            ("segment-1.m4s", segment_type),
+        ] {
+            let path = uri.path().replace("index.m3u8", name);
+            let mut socket = TcpStream::connect(("127.0.0.1", uri.port().unwrap())).unwrap();
+            write!(socket, "GET {path} HTTP/1.1\r\nHost: localhost\r\n\r\n").unwrap();
+            let mut response = String::new();
+            socket.read_to_string(&mut response).unwrap();
+            assert!(response.starts_with("HTTP/1.1 200"), "{name}: {response}");
+            assert!(
+                response.contains(&format!("Content-Type: {mime}\r\n")),
+                "{name}: {response}"
+            );
+        }
+    }
+}
+
+#[test]
 fn rejects_foreign_peers_and_public_bind_addresses() {
     assert!(!local_peer("8.8.8.8:80".parse().unwrap()));
     assert!(PresentationServer::start("0.0.0.0".parse().unwrap(), Arc::new(|_| None)).is_err());
@@ -225,6 +251,7 @@ fn retiring_the_share_stops_a_client_still_sending_the_request_headers() {
             Arc::new(|_| None),
             &stop,
             &PresentationDelivery::default(),
+            false,
         );
         done.send(result).unwrap();
     });

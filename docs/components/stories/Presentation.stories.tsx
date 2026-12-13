@@ -351,16 +351,18 @@ export const ReplacementSurvivesDialogClose: Story = {
 function ModesExample() {
   const [starts, setStarts] = createSignal(0),
     [presented, setPresented] = createSignal(0),
-    [captured, setCaptured] = createSignal("");
+    [captured, setCaptured] = createSignal(""),
+    [codec, setCodec] = createSignal("");
   const share = createPresentation(
     {
       devices: async () => {
         throw Error("AirPlay must not discover Cast devices");
       },
       inspect: async () => "",
-      start: async (_kind, _device, reply, content) => {
+      start: async (_kind, _device, reply, content, _view, airplayAac) => {
         setStarts(starts() + 1);
         setCaptured(content || "legacy");
+        setCodec(airplayAac ? "AAC" : "ALAC");
         reply({ ready: true });
         return starts();
       },
@@ -382,6 +384,7 @@ function ModesExample() {
       <output aria-label="Mode starts">{starts()}</output>
       <output aria-label="Mode presentation">{presented()}</output>
       <output aria-label="Captured mode">{captured()}</output>
+      <output aria-label="Captured codec">{codec()}</output>
     </>
   );
 }
@@ -394,6 +397,9 @@ export const AirPlayModes: Story = {
       dialog = within(modal);
     expect(page.getByLabelText("Mode starts")).toHaveTextContent("0");
     expect(page.getByLabelText("Mode presentation")).toHaveTextContent("0");
+    expect(dialog.getByRole("combobox", { name: "Format audio" })).toHaveTextContent(
+      "ALAC sans perte",
+    );
     const sound = dialog.getByRole("radio", { name: "Son seul" });
     await userEvent.click(sound);
     expect(sound).toBeChecked();
@@ -405,6 +411,7 @@ export const AirPlayModes: Story = {
     await userEvent.click(dialog.getByRole("button", { name: "Transmettre le son" }));
     await waitFor(() => expect(page.getByLabelText("Captured mode")).toHaveTextContent("audio"));
     expect(page.getByLabelText("Mode presentation")).toHaveTextContent("0");
+    expect(page.getByLabelText("Captured codec")).toHaveTextContent("ALAC");
     await userEvent.click(page.getByRole("button", { name: "AirPlay" }));
     dialog = within(page.getByRole("dialog"));
     await userEvent.click(dialog.getByRole("button", { name: "Arrêter le partage" }));
@@ -413,10 +420,13 @@ export const AirPlayModes: Story = {
     video.focus();
     await userEvent.keyboard(" ");
     expect(video).toBeChecked();
+    await userEvent.click(dialog.getByRole("combobox", { name: "Format audio" }));
+    await userEvent.click(dialog.getByRole("option", { name: "AAC compatible TV (avec perte)" }));
     await userEvent.click(dialog.getByRole("button", { name: "Partager la vue Lecture" }));
     await waitFor(() => expect(page.getByLabelText("Captured mode")).toHaveTextContent("video"));
     expect(page.getByLabelText("Mode presentation")).toHaveTextContent("1");
     expect(page.getByLabelText("Mode starts")).toHaveTextContent("2");
+    expect(page.getByLabelText("Captured codec")).toHaveTextContent("AAC");
     canvasElement.dataset.airplayModesChecked = "passed";
   },
 };

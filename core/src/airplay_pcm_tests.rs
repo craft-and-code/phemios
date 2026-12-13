@@ -73,6 +73,26 @@ fn slow_consumption_is_bounded_and_explicit_without_partial_audio() {
 }
 
 #[test]
+fn airplay_waits_for_room_and_preserves_every_queued_word() {
+    let receiver = Lease::isolated();
+    let mut sender = Sender::new(receiver.0.clone(), 2);
+    sender.admit(format()).unwrap();
+    sender.write(&[[17; 8], [23; 8]]).unwrap();
+    std::thread::scope(|scope| {
+        let stopping = AtomicBool::new(false);
+        let pending = scope.spawn(move || sender.write_clocked(&[[29; 8]], &stopping));
+        std::thread::sleep(Duration::from_millis(20));
+        let mut frames = [[0; 8]; 2];
+        assert_eq!(receiver.read(&mut frames).unwrap().frames, 2);
+        assert_eq!(frames, [[17; 8], [23; 8]]);
+        assert!(pending.join().unwrap().is_ok());
+    });
+    let mut last = [[0; 8]; 1];
+    let read = receiver.read(&mut last).unwrap();
+    assert_eq!((read.position, read.frames, last[0]), (2, 1, [29; 8]));
+}
+
+#[test]
 fn repeated_admission_retains_queued_audio_and_closed_routes_are_not_reused() {
     let route = Arc::new(Mutex::new(None));
     let receiver = Lease::begin(&route).unwrap();

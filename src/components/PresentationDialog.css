@@ -57,7 +57,7 @@
   display: flex;
   align-items: center;
   gap: var(--control-gap);
-  min-block-size: 32px;
+  min-block-size: 44px;
   margin: 0;
 }
 .presentation-content input {

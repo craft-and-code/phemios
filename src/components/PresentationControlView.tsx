@@ -19,7 +19,7 @@ export function PresentationControlView(props: {
     [opened, setOpened] = createSignal(false),
     [attempted, setAttempted] = createSignal<number>();
   const failure = () => (share.kind() === props.mode ? share.error() : "");
-  const begin = (replace = false, content: PresentationContent = "video") => {
+  const begin = (replace = false, content: PresentationContent = "video", airplayAac = false) => {
     const rect = trigger.getBoundingClientRect();
     const pending = share.begin(
       props.mode,
@@ -32,6 +32,7 @@ export function PresentationControlView(props: {
           }
         : undefined,
       content,
+      ...(airplayAac ? [true] : []),
     );
     setAttempted(share.attempt());
     void pending;

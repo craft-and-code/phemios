@@ -20,13 +20,15 @@ export function PresentationDialog(props: {
   share: ReturnType<typeof createPresentation>;
   onPresent: () => void | Promise<void>;
   onClose: () => void;
-  onBegin?: ((replace: boolean, content: PresentationContent) => void) | undefined;
+  onBegin?:
+    ((replace: boolean, content: PresentationContent, airplayAac?: boolean) => void) | undefined;
 }) {
   const trustId = createUniqueId(),
     replaceId = createUniqueId();
   const share = props.share,
     [replace, setReplace] = createSignal(false),
-    [content, setContent] = createSignal<PresentationContent>(share.content());
+    [content, setContent] = createSignal<PresentationContent>(share.content()),
+    [airplayAac, setAirplayAac] = createSignal(share.airplayAac());
   const modeId = createUniqueId(),
     pinId = createUniqueId();
   const [code, setCode] = createSignal("");
@@ -91,6 +93,16 @@ export function PresentationDialog(props: {
               )}
             </For>
           </fieldset>
+          <ChoiceSelect
+            label={t("Format audio")}
+            value={airplayAac() ? "aac" : "alac"}
+            options={[
+              { value: "alac", label: t("ALAC sans perte") },
+              { value: "aac", label: t("AAC compatible TV (avec perte)") },
+            ]}
+            disabled={share.busy()}
+            onChange={(value) => setAirplayAac(value === "aac")}
+          />
           <Show when={!props.directAirplay}>
             <p class="muted">
               {t(
@@ -257,9 +269,17 @@ export function PresentationDialog(props: {
                 }
                 onClick={() => {
                   props.onClose();
-                  if (props.onBegin) props.onBegin(replace(), content());
+                  const useAac = props.mode === "airplay" && airplayAac();
+                  if (props.onBegin) props.onBegin(replace(), content(), useAac);
                   else
-                    void share.begin(props.mode, props.onPresent, replace(), undefined, content());
+                    void share.begin(
+                      props.mode,
+                      props.onPresent,
+                      replace(),
+                      undefined,
+                      content(),
+                      useAac,
+                    );
                 }}
               >
                 {props.mode === "airplay" && content() === "audio"

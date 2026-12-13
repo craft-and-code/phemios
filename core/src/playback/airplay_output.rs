@@ -132,9 +132,17 @@ pub(super) fn open(
                 for (frame, sample) in frames.iter_mut().zip(samples.chunks_exact(channels)) {
                     frame[..channels].copy_from_slice(sample);
                 }
-                if sender.write(&frames).is_err() && destination.active() {
-                    failure.store(true, Ordering::Release);
-                    break;
+                match sender.write_clocked(&frames, &cancelled) {
+                    Ok(blocked) => next += blocked,
+                    Err(_) if destination.active() => {
+                        if !cancelled.load(Ordering::Acquire) {
+                            failure.store(true, Ordering::Release);
+                        }
+                        break;
+                    }
+                    // The retired destination can no longer read PCM, but the actor
+                    // still needs to finish the stop ramp before releasing the output.
+                    Err(_) => {}
                 }
             } else {
                 quiet.observe(
