@@ -10,39 +10,38 @@ import { Icon } from "./Icon";
 /** Literal bounded diagnostics, shared by history and active notifications. */
 export function NotificationText(props: { entry: NotificationEntry }) {
   const [copyError, setCopyError] = createSignal(false);
+  const [copied, setCopied] = createSignal(false);
   const short = createMemo(() => notificationPreview(props.entry.message));
-  let disposed = false,
-    copyRevision = 0;
-  onCleanup(() => {
-    disposed = true;
+  let copyRevision = 0;
+  let resetCopy: ReturnType<typeof setTimeout> | undefined;
+  const clearCopy = () => {
+    copyRevision++;
+    clearTimeout(resetCopy);
+    setCopied(false);
+    setCopyError(false);
+  };
+  createEffect(() => {
+    void props.entry.id;
+    void props.entry.message;
+    clearCopy();
   });
-  function copy() {
-    const entry = props.entry,
-      operation = ++copyRevision;
-    if (!navigator.clipboard) {
-      setCopyError(true);
-      return;
+  onCleanup(clearCopy);
+  async function copy() {
+    clearCopy();
+    const entry = props.entry;
+    const operation = copyRevision;
+    const isCurrent = () =>
+      operation === copyRevision &&
+      props.entry.id === entry.id &&
+      props.entry.message === entry.message;
+    try {
+      await navigator.clipboard.writeText(entry.message);
+      if (!isCurrent()) return;
+      setCopied(true);
+      resetCopy = setTimeout(() => setCopied(false), 2500);
+    } catch {
+      if (isCurrent()) setCopyError(true);
     }
-    void navigator.clipboard.writeText(entry.message).then(
-      () => {
-        if (
-          !disposed &&
-          operation === copyRevision &&
-          props.entry.id === entry.id &&
-          props.entry.message === entry.message
-        )
-          setCopyError(false);
-      },
-      () => {
-        if (
-          !disposed &&
-          operation === copyRevision &&
-          props.entry.id === entry.id &&
-          props.entry.message === entry.message
-        )
-          setCopyError(true);
-      },
-    );
   }
   return (
     <div class="notification-text" data-kind={props.entry.kind}>
@@ -72,8 +71,8 @@ export function NotificationText(props: { entry: NotificationEntry }) {
           class="notification-copy"
           size="compact"
           label={t("Copier le message")}
-          icon={<Icon name="copy" />}
-          onClick={copy}
+          icon={<Icon name={copied() ? "check" : "copy"} />}
+          onClick={() => void copy()}
         />
       </div>
       <Show when={props.entry.count > 1}>
@@ -88,6 +87,9 @@ export function NotificationText(props: { entry: NotificationEntry }) {
           <pre>{props.entry.message}</pre>
         </details>
       </Show>
+      <span class="sr-only" role="status">
+        {copied() ? t("Copié") : ""}
+      </span>
       <Show when={copyError()}>
         <p role="alert">{t("Copie impossible. Sélectionnez le texte pour le copier.")}</p>
       </Show>

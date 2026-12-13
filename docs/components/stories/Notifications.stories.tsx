@@ -345,14 +345,20 @@ export const CopyOwnership: Story = {
       await Promise.resolve();
       expect(within(panel).queryByRole("alert")).toBeNull();
       const copy = within(panel).getByRole("button", { name: t("Copier le message") });
+      const glyph = () => copy.querySelector("svg")!.innerHTML;
+      const originalGlyph = glyph();
       await userEvent.click(copy);
       await userEvent.click(copy);
+      expect(glyph()).toBe(originalGlyph);
       pending[2]!.resolve();
-      await Promise.resolve();
+      await waitFor(() => expect(glyph()).not.toBe(originalGlyph));
+      expect(copy).toHaveFocus();
       pending[1]!.reject(Error("Older same-account copy"));
       await Promise.resolve();
       expect(within(panel).queryByRole("alert")).toBeNull();
       expect(pending[2]!.text).toBe("bob private message\nTechnical detail");
+      await waitFor(() => expect(glyph()).toBe(originalGlyph), { timeout: 3500 });
+      canvasElement.dataset.notificationCopyChecked = "passed";
     } finally {
       if (descriptor) Object.defineProperty(navigator, "clipboard", descriptor);
       else Reflect.deleteProperty(navigator, "clipboard");
