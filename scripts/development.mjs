@@ -1,4 +1,5 @@
 import { createServer } from "vite";
+import { realpath } from "node:fs/promises";
 
 /** A port is a development preference; an explicit choice must never silently change. */
 export function devServerOptions(env = process.env) {
@@ -28,7 +29,10 @@ export function developmentArguments(args, port) {
 
 /** Bind Vite first, so a busy port cannot send the webview to another application's server. */
 export async function startFrontend(config = {}) {
-  const server = await createServer(config);
+  // Windows may report TEMP or a checkout under a short name that Vite refuses to serve.
+  const resolved =
+    config.root === undefined ? config : { ...config, root: await realpath(config.root) };
+  const server = await createServer(resolved);
   try {
     await server.listen();
     const address = server.httpServer?.address();

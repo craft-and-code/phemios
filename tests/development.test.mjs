@@ -50,7 +50,10 @@ test("an occupied default port moves Vite and Tauri together; a pinned port fail
     assert.notEqual(frontend.port, port);
     const args = developmentArguments(["dev"], frontend.port);
     const url = JSON.parse(args[args.indexOf("--config") + 1]).build.devUrl;
-    assert.match(await (await fetch(url)).text(), /<title>Local fixture<\/title>/);
+    const response = await fetch(url);
+    const body = await response.text();
+    assert.equal(response.status, 200, body);
+    assert.match(body, /<title>Local fixture<\/title>/);
   } finally {
     await frontend?.server.close();
     await new Promise((resolve) => blocker.close(resolve));

@@ -140,10 +140,12 @@ test("development can fetch missing local dependencies with a process-scoped Git
 test("development engine uses the pinned source for both dependencies and the embedded executable", async () => {
   const root = mkdtempSync(join(tmpdir(), "phemios-development-engine-")),
     source = join(root, "source"),
-    triple = "aarch64-apple-darwin";
+    windows = process.platform === "win32",
+    triple = windows ? "x86_64-pc-windows-msvc" : "aarch64-apple-darwin";
   const folder = join(source, "target", triple, "release");
+  const executable = join(folder, windows ? "aede.exe" : "aede");
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, "aede"), "fixture");
+  writeFileSync(executable, "fixture");
   writeFileSync(
     join(root, "engines.required.json"),
     JSON.stringify({ aede: "0.7.5", flaccompagnon: "0.10.0" }),
@@ -162,7 +164,7 @@ test("development engine uses the pinned source for both dependencies and the em
         calls.push({ command, args, cwd });
         if (command === "rustc") return `host: ${triple}`;
         if (command === "cargo") return "";
-        if (command === join(folder, "aede"))
+        if (command === executable)
           return JSON.stringify({ aede: "0.7.5", flaccompagnon: "0.10.0" });
         throw Error(`unexpected ${command}`);
       },
