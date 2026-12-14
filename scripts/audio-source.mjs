@@ -204,7 +204,7 @@ function acquireSource(cache, release, run) {
 /** Keep a full SHA in Cargo for the selected build; unrelated dependencies remain locked. */
 export function pinnedManifest(manifest, revision, { reviewed = false } = {}) {
   if (!sha.test(revision)) throw new Error("Audio source needs a full commit SHA.");
-  manifest = manifest.replace(developmentAudioPatch, "");
+  manifest = manifest.replaceAll("\r\n", "\n").replace(developmentAudioPatch, "");
   const previous = manifest.match(
     /^aede-audio\s*=\s*\{[^\n}]*path = "\.audio-source\/aede-([0-9a-f]{40})\/crates\/aede-audio"/m,
   )?.[1];

@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   repository,
+  developmentAudioPatch,
   stableRelease,
   selectedRelease,
   resolveStableRelease,
@@ -279,6 +280,15 @@ test("a reviewed build uses one local checkout for the SDK and the FlacCompagnon
   assert.ok(selected.includes(`path = "${source}/crates/aede-dsp"`));
   assert.equal(pinnedManifest(selected, revision, { reviewed: true }), selected);
   assert.equal(pinnedManifest(selected, old), manifest);
+});
+
+test("Windows CRLF checkouts replace the development patch exactly once", () => {
+  const local = '[workspace.dependencies]\naede-audio = { path = "../aede/crates/aede-audio" }\n';
+  const checkout = (local + developmentAudioPatch).replaceAll("\n", "\r\n");
+  assert.equal(
+    pinnedManifest(checkout, revision, { reviewed: true }),
+    pinnedManifest(local + developmentAudioPatch, revision, { reviewed: true }),
+  );
 });
 
 test("a reviewed build fetches its commit directly and validates all shared Cargo sources", async () =>

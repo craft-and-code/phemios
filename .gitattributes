@@ -1,3 +1,6 @@
+# Keep checkout line endings consistent with Phémios's formatter on every OS.
+* text=auto eol=lf
+
 # Preserve the published LF/CRLF bytes covered by vendor/manifest.json.
 vendor/** -text
 public/licenses/glib.txt -text
