@@ -144,7 +144,14 @@ jobs:
           "PHEMIOS_VLC_CC=$gcc" >> $env:GITHUB_ENV
           "PHEMIOS_VLC_PATCH=$patch" >> $env:GITHUB_ENV
       - name: Build native installers with the pinned engine
+        if: runner.os != 'Linux'
         run: npx --no-install tauri build --ci --bundles ${{ matrix.bundles }} -- --locked
+      - name: Build Linux installers with the pinned engine
+        if: runner.os == 'Linux'
+        env:
+          # Tauri's bundled linuxdeploy strip cannot handle newer ELF relocations.
+          NO_STRIP: "true"
+        run: npx --no-install tauri build --ci --verbose --bundles ${{ matrix.bundles }} -- --locked
       - name: Verify the complete macOS App and read-only DMG copy
         if: runner.os == 'macOS'
         run: node scripts/check-macos-bundle.mjs --dmg
