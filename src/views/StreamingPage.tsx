@@ -221,13 +221,15 @@ export function StreamingPage(props: {
                   fallback={
                     <>
                       <p>
-                        {t(
-                          selectable()
-                            ? "Compte connecté"
-                            : service.id === "tidal" && tidalVerified()
-                              ? "Connexion vérifiée"
-                              : "Non configuré",
-                        )}
+                        {service.id === "qobuz" && !props.qobuzUnavailable
+                          ? "Coming Soon"
+                          : t(
+                              selectable()
+                                ? "Compte connecté"
+                                : service.id === "tidal" && tidalVerified()
+                                  ? "Connexion vérifiée"
+                                  : "Non configuré",
+                            )}
                       </p>
                       <Show
                         when={
@@ -421,7 +423,7 @@ function StreamingDialog(props: {
             <>
               <p id={`${heading}-availability`}>
                 {props.service.id === "qobuz"
-                  ? t("La connexion Qobuz nécessite une version de Phémios pour macOS compatible.")
+                  ? "Coming Soon"
                   : t(
                       "L’accès à {0} n’est pas encore configuré dans Aède. La connexion, la recherche et la lecture de ce service ne sont pas encore disponibles.",
                       props.service.name,

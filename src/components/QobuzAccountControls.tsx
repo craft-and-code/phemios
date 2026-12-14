@@ -114,7 +114,7 @@ export function QobuzAccountControls(props: { account: QobuzAccount }) {
             : status()?.configured
               ? t("Non connecté")
               : status()
-                ? t("La connexion Qobuz nécessite les identifiants d’application de Phémios.")
+                ? "Coming Soon"
                 : undefined}
       </p>
       <div class="streaming-service-actions">

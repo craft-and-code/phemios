@@ -28,6 +28,10 @@ export const Services: Story = {
       await waitFor(() => expect(image.complete && image.naturalWidth > 0).toBe(true));
       expect(new URL(image.src).origin).toBe(location.origin);
       expect(c.getByRole("heading", { name })).toBeVisible();
+      if (name === "Qobuz")
+        expect(
+          within(image.closest("section")!).getByText("Coming Soon", { exact: true }),
+        ).toBeVisible();
       const box = image.getBoundingClientRect(),
         card = image.closest(".settings-card")!.getBoundingClientRect();
       expect(box.width / box.height).toBeCloseTo(image.naturalWidth / image.naturalHeight, 1);
@@ -44,7 +48,7 @@ export const Services: Story = {
       await userEvent.click(trigger);
       const dialog = body.getByRole("dialog") as HTMLDialogElement;
       expect(dialog).toHaveAccessibleName(t("Connexion à {0}", name));
-      expect(dialog).toHaveAccessibleDescription(new RegExp(name));
+      expect(dialog).toHaveAccessibleDescription(name === "Qobuz" ? "Coming Soon" : /TIDAL/);
       expect(dialog.querySelector("input")).toBeNull();
       const close = within(dialog).getByRole("button", { name: t("Fermer") });
       expect(close).toHaveFocus();
@@ -592,9 +596,7 @@ export const QobuzUnconfigured: Story = {
     const card = within(
       within(canvasElement).getByRole("heading", { name: "Qobuz" }).closest("section")!,
     );
-    await card.findByText(
-      t("La connexion Qobuz nécessite les identifiants d’application de Phémios."),
-    );
+    await card.findByText("Coming Soon", { exact: true });
     expect(card.getByRole("button", { name: t("Connexion") })).toBeDisabled();
     expect(card.getByRole("button", { name: t("Déconnexion") })).toBeDisabled();
     expect(args.qobuz!.connect).not.toHaveBeenCalled();
