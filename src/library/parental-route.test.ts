@@ -1,5 +1,21 @@
 import { expect, it, vi } from "vitest";
-import { parentalRouteAllowed } from "./parental-route";
+import type { Route } from "../navigation/routes";
+import { parentalPageScope, parentalRouteAllowed } from "./parental-route";
+
+it("keeps a collection draft mounted when only the other library's policy changes", () => {
+  const policies = { local: "local", server: "server" };
+  const scope = (source?: keyof typeof policies) =>
+    source ? policies[source] : JSON.stringify(policies);
+  for (const collectionCreation of ["workshop", "classic"] as const) {
+    const route: Route = { kind: "section", section: "collections", collectionCreation };
+    const before = parentalPageScope(route, () => "local", scope);
+    policies.server += "-changed";
+    expect(parentalPageScope(route, () => "local", scope)).toBe(before);
+    expect(parentalPageScope(route, () => "server", scope)).not.toBe(before);
+    policies.local += "-changed";
+    expect(parentalPageScope(route, () => "local", scope)).not.toBe(before);
+  }
+});
 it("prevents detail resources from restarting while that source's policy is unavailable", () => {
   const available = vi.fn((source?: string) => source === "local");
   for (const kind of ["artist", "album", "track", "label"] as const) {

@@ -34,6 +34,7 @@ import { DoctorPage } from "./DoctorPage";
 import { StatisticsPage } from "./StatisticsPage";
 import { RelationsPage } from "./RelationsPage";
 import { PersonalPage } from "./PersonalPage";
+import { CollectionWorkshopPage } from "./CollectionWorkshopPage";
 import { FoldersPage } from "./FoldersPage";
 import { PlayersPage } from "./PlayersPage";
 import { AnalysisPage } from "./AnalysisPage";
@@ -65,6 +66,7 @@ export function WorkspacePage(props: {
   relationReference?: string | undefined;
   targetCollection?: string | undefined;
   targetSource?: "local" | "server" | undefined;
+  collectionCreation?: "workshop" | "classic" | undefined;
   onNavigate?: (hash: string) => void;
   moodNavigation: MoodNavigation;
   query: string;
@@ -237,6 +239,12 @@ export function WorkspacePage(props: {
         </Match>
         <Match when={props.section === "favourites"}>
           <FavouritesPage query={props.query} onNavigate={(hash) => props.onNavigate?.(hash)} />
+        </Match>
+        <Match when={props.section === "collections" && props.collectionCreation}>
+          <CollectionWorkshopPage
+            initialMode={props.collectionCreation ?? "workshop"}
+            onNavigate={(hash) => props.onNavigate?.(hash)}
+          />
         </Match>
         <Match when={["collections", "history"].includes(props.section)}>
           <PersonalPage

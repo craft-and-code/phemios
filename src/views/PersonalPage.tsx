@@ -8,10 +8,9 @@ import { HistoryNowPlaying } from "../components/HistoryNowPlaying";
 import { useViewSession } from "../navigation/ViewSession";
 import { collectionHref, validCollectionId } from "../navigation/collection-menu";
 import { CollectionEditor } from "../components/CollectionEditor";
-import { CollectionFreezeToggle } from "../components/CollectionFreezeToggle";
 import { CollectionMode } from "../components/CollectionMode";
 import { createDiagnosticRead } from "../library/diagnostic-read";
-import { createManualCollection, readCollectionSummary } from "../library/collection-content";
+import { readCollectionSummary } from "../library/collection-content";
 import { Pagination } from "../components/Pagination";
 import { TrackPageSize } from "../components/TrackPageSize";
 import { pageSizes } from "../library/tool-preferences";
@@ -51,7 +50,6 @@ import { parsePodcastFeed } from "../podcasts/feed";
 import { validStationUuid } from "../radio/directory";
 import { createPersonalReads, type HistoryRow } from "../library/personal-reads";
 import { createPersonalActions } from "../library/personal-actions";
-import { createSavedCollection } from "../library/collection-save";
 import { sectionIcon, type Section } from "../navigation/routes";
 interface Collection {
   release_refs?: string[];
@@ -84,27 +82,20 @@ export function PersonalPage(props: {
   initialSource?: "local" | "server" | undefined;
 }) {
   const library = useLibrary(),
-    [editingCollection, setEditingCollection] = createSignal(false),
-    [name, setName] = createSignal(""),
     [collectionsReverse, setCollectionsReverse] = useViewSession().control("collectionsReverse"),
     [collectionsCompact, setCollectionsCompact] = useViewSession().control("collectionsCompact"),
     [collectionsKind, setCollectionsKind] = useViewSession().control("collectionsKind"),
-    [expression, setExpression] = createSignal(""),
-    [collectionKind, setCollectionKind] = createSignal("smart"),
-    [freezeAtCreation, setFreezeAtCreation] = createSignal(false),
     [editedCollection, setEditedCollection] = createSignal(""),
     [selected, setSelected] = createSignal(""),
     [message, setMessage] = createSignal(""),
     [replayError, setReplayError] = createSignal(""),
     [replayPending, setReplayPending] = createSignal(false),
     [coverFeedback, setCoverFeedback] = createSignal({ message: "", error: false }),
-    [saving, setSaving] = createSignal(false),
     [legacyCollection, setLegacyCollection] = createSignal<{ name: string }>(),
     [offset, setOffset] = createSignal(0),
     [historySize, setHistorySize] = useViewSession().control("historySize");
   const openExternalVisits = new Set<string>();
   const pageSize = () => (props.section === "history" ? historySize() : 50);
-  let nameInput: HTMLInputElement | undefined;
   let historyResults: HTMLDivElement | undefined;
   const goToPage = (next: number) => {
     if (props.section === "history" && historyResults) historyResults.scrollTop = 0;
@@ -122,14 +113,8 @@ export function PersonalPage(props: {
       setReplayPending(false);
       openExternalVisits.clear();
       setCoverFeedback({ message: "", error: false });
-      setEditingCollection(false);
-      setCollectionKind("smart");
-      setFreezeAtCreation(false);
       setEditedCollection("");
-      setName("");
-      setExpression("");
       setLegacyCollection(undefined);
-      setSaving(false);
     },
   );
   createEffect(
@@ -389,33 +374,6 @@ export function PersonalPage(props: {
     );
     return collectionsReverse() ? rows.reverse() : rows;
   };
-  async function save() {
-    const session = library.session(),
-      source = library.source();
-    if (!session || session.account.role === "auditor" || saving()) return;
-    const isCurrent = actions.capture();
-    setSaving(true);
-    setMessage("");
-    try {
-      if (collectionKind() === "manual")
-        await createManualCollection(name(), source, session, isCurrent);
-      else await createSavedCollection(name(), expression(), isCurrent, source, freezeAtCreation());
-      if (!isCurrent()) return;
-      setMessage(t("Collection enregistrée dans votre compte."));
-      setCollectionKind("smart");
-      setFreezeAtCreation(false);
-      setEditedCollection("");
-      setName("");
-      setExpression("");
-      setEditingCollection(false);
-      void refreshAfterWrite();
-    } catch (failure) {
-      if (isCurrent())
-        setMessage(failure instanceof Error ? failure.message : t("Enregistrement impossible."));
-    } finally {
-      if (isCurrent()) setSaving(false);
-    }
-  }
   async function download(id: string) {
     const isCurrent = actions.capture(),
       source = library.source();
@@ -457,9 +415,8 @@ export function PersonalPage(props: {
             kind={collectionsKind()}
             reverse={collectionsReverse()}
             compact={collectionsCompact()}
-            editing={editingCollection()}
             waiting={target.loading()}
-            canCreate={library.session()?.account.role !== "auditor"}
+            canCreate={!!library.session() && library.session()?.account.role !== "auditor"}
             onKind={(kind) =>
               batch(() => {
                 goToPage(0);
@@ -468,93 +425,10 @@ export function PersonalPage(props: {
             }
             onReverse={() => setCollectionsReverse(!collectionsReverse())}
             onCompact={() => changeLayout(() => setCollectionsCompact(!collectionsCompact()))}
-            onCreate={() => {
-              if (saving()) return;
-              const open = !editingCollection();
-              setEditingCollection(open);
-              if (open) queueMicrotask(() => nameInput?.focus());
-            }}
+            onCreate={() => props.onNavigate("#/collections/new")}
           />
         </StickyHeader>
         <AccountNotice connected={!!library.session()} />
-        <Show when={editingCollection()}>
-          <form
-            id="collection-editor"
-            class="collection-form"
-            method="post"
-            aria-label={t("Créer une collection")}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save();
-            }}
-          >
-            <label>
-              {t("Nom de la collection")}{" "}
-              <input
-                ref={(element) => {
-                  nameInput = element;
-                }}
-                required
-                value={name()}
-                onInput={(event) => setName(event.currentTarget.value)}
-              />
-            </label>
-            <label>
-              {t("Mode de la collection")}{" "}
-              <ChoiceSelect
-                value={collectionKind()}
-                options={[
-                  { value: "smart", label: t("Intelligente — suit une règle") },
-                  { value: "manual", label: t("Manuelle — contenu choisi") },
-                ]}
-                onChange={setCollectionKind}
-              />
-            </label>
-            <Show
-              when={collectionKind() === "smart"}
-              fallback={
-                <p>{t("Créez une collection vide, puis ajoutez ses albums ou ses pistes.")}</p>
-              }
-            >
-              <label>
-                {t("Règle Aède")}{" "}
-                <input
-                  required
-                  value={expression()}
-                  placeholder="genre:Jazz"
-                  onInput={(event) => setExpression(event.currentTarget.value)}
-                />
-              </label>{" "}
-            </Show>
-            <Show when={collectionKind() === "smart"}>
-              <small>{t("La règle est validée et enregistrée par le moteur Aède.")}</small>
-              <CollectionFreezeToggle
-                checked={freezeAtCreation()}
-                disabled={saving()}
-                onChange={setFreezeAtCreation}
-              />
-            </Show>
-            <div class="annotation-edit-actions">
-              <button
-                type="submit"
-                class="primary"
-                disabled={
-                  !library.session() || library.session()?.account.role === "auditor" || saving()
-                }
-              >
-                {t("Enregistrer la collection")}{" "}
-              </button>
-              <button
-                type="button"
-                class="quiet"
-                disabled={saving()}
-                onClick={() => setEditingCollection(false)}
-              >
-                {t("Annuler")}
-              </button>
-            </div>
-          </form>
-        </Show>
         <Show
           when={
             browsing() &&
@@ -589,7 +463,6 @@ export function PersonalPage(props: {
                   reference={row.id ?? row.name}
                   covers={collectionCardCovers(row.release_refs)}
                   onOpen={() => {
-                    setEditingCollection(false);
                     if (validCollectionId(row.id) && row.kind && row.revision)
                       props.onNavigate(collectionHref(row.id, library.source()));
                     else setLegacyCollection({ name: row.name });

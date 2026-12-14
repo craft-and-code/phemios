@@ -90,8 +90,28 @@ export async function requireManualCollections(
     throw new Error(t("Mettez à jour puis redémarrez Aède pour les collections manuelles."));
   return true;
 }
-export function collectionsChanged() {
-  if (typeof window !== "undefined") window.dispatchEvent(new Event("phemios-collections-changed"));
+export const collectionChangedEvent = "phemios-collections-changed";
+
+export interface CollectionCreationScope {
+  source: SourceId;
+  server: string;
+  accountId: string;
+}
+
+/** A confirmed creation also refreshes a gallery opened while its write was pending. */
+export function collectionsChanged(creation?: {
+  source: SourceId | undefined;
+  owner: AccountSession | undefined;
+}) {
+  if (typeof window === "undefined") return;
+  const { source, owner } = creation ?? {};
+  const event =
+    source && owner
+      ? new CustomEvent<CollectionCreationScope>(collectionChangedEvent, {
+          detail: { source, server: owner.server, accountId: owner.account.id },
+        })
+      : new Event(collectionChangedEvent);
+  window.dispatchEvent(event);
 }
 /** A new empty manual collection needs only its name; no placeholder query can match the library. */
 export async function createManualCollection(
@@ -109,10 +129,9 @@ export async function createManualCollection(
     source,
     owner,
   );
+  collectionsChanged({ source, owner });
   if (!current()) return;
-  const row = collectionSummary(response);
-  collectionsChanged();
-  return row;
+  return collectionSummary(response);
 }
 /** Non-replayed revision-bound content edits; catalogue expansion and all-or-nothing limits belong to Aède. */
 export async function editCollectionContent(

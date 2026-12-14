@@ -93,7 +93,6 @@ export const CollectionResultCount: Story = {
             kind={kind()}
             reverse={false}
             compact={false}
-            editing={false}
             canCreate={true}
             onKind={setKind}
             onReverse={() => {}}
@@ -158,7 +157,6 @@ export const CollectionPresentationToggle: Story = {
           kind="all"
           reverse={false}
           compact={compact()}
-          editing={false}
           canCreate
           onKind={() => {}}
           onReverse={() => {}}

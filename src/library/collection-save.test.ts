@@ -136,6 +136,32 @@ it("refuses a colliding new collection without overwriting its existing rule", a
   expect(requestAede).not.toHaveBeenCalled();
 });
 
+it("sends a canonical name and rejects classic drafts with invalid names or empty rules", async () => {
+  const owner = {
+    server: "fixture",
+    account: { id: "owner", username: "Owner", role: "user" },
+  };
+  vi.mocked(requestAede).mockReset();
+  vi.mocked(requestAede).mockResolvedValue({});
+  await expect(
+    createSavedCollection("  Road  ", "genre:Rock", () => true, "local", false, owner),
+  ).resolves.toBe(true);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/me/v1/collection",
+    { name: "Road" },
+    "PUT",
+    { expression: "genre:Rock", create_only: true },
+    "local",
+    owner,
+  );
+  vi.mocked(requestAede).mockClear();
+  await expect(
+    createSavedCollection("é".repeat(129), "genre:Rock", () => true, "local"),
+  ).rejects.toThrow();
+  await expect(createSavedCollection("Road", "  ", () => true, "local")).rejects.toThrow();
+  expect(requestAede).not.toHaveBeenCalled();
+});
+
 it("refuses track-filter collections on older engines before any write", async () => {
   vi.mocked(requestAede).mockReset();
   vi.mocked(requestAede).mockResolvedValue({ capabilities: ["dynamic_browse_collections"] });

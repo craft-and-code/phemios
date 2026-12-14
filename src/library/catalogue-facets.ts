@@ -7,7 +7,14 @@ import { createDiagnosticRead } from "./diagnostic-read";
 import type { AccountSession, Snapshot } from "./server";
 import type { SourceId } from "./sources";
 
-type Kind = "countries" | "genres" | "album_genres";
+type Kind = "countries" | "genres" | "album_genres" | "track_genres";
+
+/** A facet from a different catalogue publication needs a new snapshot before retry. */
+export class CatalogueFacetPublicationChanged extends Error {
+  constructor() {
+    super(t("Le catalogue a changé ; resynchronisez la bibliothèque."));
+  }
+}
 
 /** Read only distinct filter choices, with the same publication checks as catalogue rows. */
 export async function readCatalogueFacets(
@@ -38,11 +45,19 @@ export async function readCatalogueFacets(
       source,
       session,
     );
+    if (!current()) throw new Error(t("Chargement annulé."));
     if (
-      page?.scanned_at !== snapshot.scannedAt ||
+      !page ||
+      !Number.isSafeInteger(page.scanned_at) ||
+      page.scanned_at < 0 ||
+      typeof page.catalog_revision !== "string"
+    )
+      throw new Error(t("Catalogue Aède invalide."));
+    if (
+      page.scanned_at !== snapshot.scannedAt ||
       page.catalog_revision !== snapshot.catalogueOnDemand?.revision
     )
-      throw new Error(t("Le catalogue a changé ; resynchronisez la bibliothèque."));
+      throw new CatalogueFacetPublicationChanged();
     if (
       !Array.isArray(page.items) ||
       page.offset !== offset ||
@@ -63,6 +78,20 @@ export async function readCatalogueFacets(
     }
   } while (keys.size < total);
   return [...keys];
+}
+
+/** Use the genres available to the engine's track query, with a legacy artist-facet fallback. */
+export async function readTrackGenreFacets(
+  source: SourceId,
+  owner: AccountSession,
+  snapshot: Snapshot,
+  current: () => boolean,
+) {
+  if (!current()) return;
+  const capabilities = await sourceCapabilities(source, owner);
+  if (!current()) return;
+  const kind = capabilities.includes("catalogue_track_genres_v1") ? "track_genres" : "genres";
+  return readCatalogueFacets(kind, source, owner, snapshot, current);
 }
 
 export function createCatalogueFacets(view: () => string) {

@@ -1,6 +1,10 @@
 import { expect, it, vi } from "vitest";
 import { requestAede } from "../platform/desktop";
-import { readCatalogueFacets } from "./catalogue-facets";
+import {
+  CatalogueFacetPublicationChanged,
+  readCatalogueFacets,
+  readTrackGenreFacets,
+} from "./catalogue-facets";
 import type { Snapshot } from "./server";
 
 vi.mock("../platform/desktop", () => ({ requestAede: vi.fn() }));
@@ -43,5 +47,43 @@ it("loads facet choices beyond the first page and refuses a changed publication"
     "server",
     session,
   );
-  await expect(read()).rejects.toThrow(/resynchronisez/);
+  await expect(read()).rejects.toBeInstanceOf(CatalogueFacetPublicationChanged);
+});
+
+it.each([
+  [["catalogue_track_genres_v1"], "track_genres"],
+  [["catalogue_album_genres_v1"], "genres"],
+] as const)("selects the track genre facet for capabilities %j", async (capabilities, kind) => {
+  const owner = {
+    server: "https://test.invalid",
+    account: { id: "owner", role: "user", username: "user" },
+  };
+  const snapshot: Snapshot = {
+    artists: [],
+    albums: [],
+    server: owner.server,
+    accountId: owner.account.id,
+    scannedAt: 42,
+    catalogueOnDemand: { artists: 1, albums: 1, labels: 0, tracks: 1, revision: "7" },
+  };
+  vi.mocked(requestAede)
+    .mockReset()
+    .mockResolvedValueOnce({ capabilities })
+    .mockResolvedValueOnce({
+      offset: 0,
+      limit: 200,
+      total: 1,
+      scanned_at: 42,
+      catalog_revision: "7",
+      items: [{ key: "Fusion" }],
+    });
+  expect(await readTrackGenreFacets("server", owner, snapshot, () => true)).toEqual(["Fusion"]);
+  expect(requestAede).toHaveBeenLastCalledWith(
+    "/api/v1/presentation/facets",
+    { kind, offset: "0", limit: "200" },
+    "GET",
+    null,
+    "server",
+    owner,
+  );
 });

@@ -26,7 +26,9 @@ Opening an album year clears unrelated recent-addition, composer, country, genre
 
 ## Manual collections
 
-Collections has one Create button. Leave Intelligent selected for an evolving rule, or choose Manual in the form to start an empty collection. Each collection shows its mode in a labelled badge. Open the pencil, then click Freeze beside the Intelligent badge and confirm to retain today's exact tracks and the original rule. Open the pencil of a Manual collection to add albums/tracks or remove saved tracks. Albums add their current tracks only; unavailable tracks remain visible and removable. The original rule can be restored after confirmation, replacing manual adjustments. Empty manual collections have no rule to restore. Membership is a set, not a playlist order.
+In **Collections**, **Create a collection** opens the workshop. The **Tracks** button cycles through **All tracks**, **Favourites** and **Never played**. Combine it with **Genre** and **Period** to narrow the suggestions. **Draw again** offers up to ten tracks, favours different albums and fills the slots freed by kept tracks. Your selection stays in the draft. Keep tracks by hand or use **Keep one at random**. The track goal is a guide. You can save fewer tracks. The workshop saves exactly the chosen tracks as a manual collection. Switch to **Classic** to enter a rule for an intelligent collection or create an empty manual collection.
+
+Each collection shows its mode in a labelled badge. Open the pencil, then click Freeze beside the Intelligent badge and confirm to retain today's exact tracks and the original rule. Open the pencil of a Manual collection to add albums/tracks or remove saved tracks. Albums add their current tracks only; unavailable tracks remain visible and removable. The original rule can be restored after confirmation, replacing manual adjustments. Empty manual collections have no rule to restore. Membership is a set, not a playlist order.
 
 These operations require an Aède engine advertising manual-collection support. If an update/restart is requested, current personal data stays intact.
 

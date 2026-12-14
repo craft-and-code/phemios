@@ -88,7 +88,6 @@ function Contents(props: {
                     kind="smart"
                     reverse={false}
                     compact={false}
-                    editing={false}
                     waiting={opening()}
                     canCreate={true}
                     onKind={() => {}}

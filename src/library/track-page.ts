@@ -53,6 +53,8 @@ export function parseTrackPage(value: unknown, offset: number) {
     p.limit !== 50 ||
     (p.tracks_revision !== undefined &&
       (typeof p.tracks_revision !== "string" || !/^\d{1,20}$/.test(p.tracks_revision))) ||
+    (p.result_revision !== undefined &&
+      (typeof p.result_revision !== "string" || !/^[0-9a-f]{16}$/.test(p.result_revision))) ||
     !Array.isArray(p.items) ||
     p.items.length !== Math.max(0, Math.min(50, p.total - offset))
   )
@@ -65,6 +67,7 @@ export function parseTrackPage(value: unknown, offset: number) {
     total: p.total,
     scannedAt: p.scanned_at,
     revision: p.tracks_revision,
+    resultRevision: p.result_revision,
     histogram: p.histogram === undefined ? undefined : parseHistogram(p.histogram),
   };
 }

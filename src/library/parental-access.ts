@@ -181,25 +181,29 @@ export function createParentalAccess(input: {
     if (!available()) return false;
     return permitsPodcast(policyRecord[input.source()]()?.value?.policy, feed);
   };
-  const viewScope = createMemo(() =>
-    JSON.stringify(
-      (["local", "server"] as const).map((source) => {
-        const owner = input.session(source),
-          row = policyRecord[source]();
-        return [
-          source,
-          owner?.nativeSession,
-          owner?.server,
-          owner?.account.id,
-          owner?.account.role,
-          row?.value?.revision,
-          parentalPolicyStamp(row?.value?.policy),
-          available(source),
-          row?.error,
-        ];
-      }),
-    ),
+  const sourceScope = (source: SourceId) => {
+    const owner = input.session(source),
+      row = policyRecord[source]();
+    return [
+      source,
+      owner?.nativeSession,
+      owner?.server,
+      owner?.account.id,
+      owner?.account.role,
+      row?.value?.revision,
+      parentalPolicyStamp(row?.value?.policy),
+      available(source),
+      row?.error,
+    ];
+  };
+  const combinedScope = createMemo(() =>
+    JSON.stringify([sourceScope("local"), sourceScope("server")]),
   );
+  const localScope = createMemo(() => JSON.stringify(sourceScope("local")));
+  const serverScope = createMemo(() => JSON.stringify(sourceScope("server")));
+  // Source-bound drafts only depend on the policy of their own library.
+  const viewScope = (source?: SourceId) =>
+    source ? (source === "local" ? localScope() : serverScope()) : combinedScope();
   return {
     viewScope,
     status,

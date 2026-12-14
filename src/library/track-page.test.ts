@@ -44,3 +44,13 @@ it("rejects duplicate, out-of-domain or fractional track histogram bins", () => 
   ])
     expect(() => parseTrackPage({ ...page, histogram: { years: [], alphabet } }, 0)).toThrow();
 });
+
+it("preserves an optional private search result revision and rejects malformed stamps", () => {
+  const page = { items: [], total: 0, offset: 0, limit: 50, scanned_at: 10 };
+  expect(parseTrackPage(page, 0).resultRevision).toBeUndefined();
+  const resultRevision = "f9ec4d19d81a2b07";
+  expect(parseTrackPage({ ...page, result_revision: resultRevision }, 0).resultRevision).toBe(
+    resultRevision,
+  );
+  expect(() => parseTrackPage({ ...page, result_revision: null }, 0)).toThrow();
+});

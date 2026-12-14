@@ -24,7 +24,6 @@ function Scene() {
         count={kind() === "all" ? 4 : 2}
         reverse={false}
         compact={compact()}
-        editing={false}
         canCreate
         onReverse={() => {}}
         onCompact={() => setCompact(!compact())}

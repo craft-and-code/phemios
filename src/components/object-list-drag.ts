@@ -15,7 +15,7 @@ interface DragProps {
 export function createObjectListDrag(
   props: DragProps,
   list: () => HTMLUListElement,
-  select: (id: string) => void,
+  select?: (id: string) => void,
 ) {
   const [target, setTarget] = createSignal<ListInsertion>();
   const destination = (key: string, hit: Element | null, y: number) => {
@@ -27,7 +27,7 @@ export function createObjectListDrag(
     enabled: () => !props.disabled && !!(props.onReorder || props.onDragStart),
     contains: (key) => props.items.includes(key),
     start: (key) => {
-      select(key);
+      select?.(key);
       props.onDragStart?.(key);
     },
     end: () => {

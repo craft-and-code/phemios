@@ -73,6 +73,7 @@ export type Route =
       moodLocation?: MoodLocation;
       targetCollection?: string;
       targetSource?: "local" | "server";
+      collectionCreation?: "workshop" | "classic";
       tab?: "accounts" | "services" | "playback" | "excluded-tracks" | "aede" | "language";
       collectionMenu?: CollectionMenuId;
     }
@@ -179,6 +180,13 @@ export function parseRoute(hash: string): Route {
         return { kind: "section", section: "podcasts", podcastShow: show! };
     } catch {}
     return { kind: "not-found" };
+  }
+  if (path === "collections/new" || path === "collections/new/classic") {
+    return {
+      kind: "section",
+      section: "collections",
+      collectionCreation: path === "collections/new" ? "workshop" : "classic",
+    };
   }
   if (path.startsWith("collections?")) {
     const params = new URLSearchParams(path.slice(12));

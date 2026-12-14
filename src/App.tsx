@@ -48,7 +48,7 @@ import { CatalogSearch } from "./components/CatalogSearch";
 import { searchContext } from "./navigation/search-context";
 import { HomeHeaderAvatar } from "./components/HomeHeaderAvatar";
 import { BrandWordmark } from "./components/BrandWordmark";
-import { parentalRouteAllowed } from "./library/parental-route";
+import { parentalPageScope, parentalRouteAllowed } from "./library/parental-route";
 import { ParentalNotice } from "./components/ParentalNotice";
 import { RecentAlbumsFilter } from "./components/RecentAlbumsFilter";
 import { ArtistViewActions } from "./components/ArtistViewActions";
@@ -563,7 +563,7 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
             : route.kind === "section" && route.section === "moods"
               ? moodsRoute
               : route,
-        visibility: library.parental.viewScope(),
+        visibility: parentalPageScope(route, library.source, library.parental.viewScope),
       };
     },
     undefined,
@@ -1226,6 +1226,11 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
                                     }
                                     targetSource={
                                       route.kind === "section" ? route.targetSource : undefined
+                                    }
+                                    collectionCreation={
+                                      route.kind === "section"
+                                        ? route.collectionCreation
+                                        : undefined
                                     }
                                     encyclopediaNavigation={{
                                       retainedBiography: navigation.retainedBiography(),

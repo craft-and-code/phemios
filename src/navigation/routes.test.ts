@@ -241,3 +241,17 @@ it("opens a MusicBrainz draft only from a valid album reference", () => {
 it("opens Home from a saved Concerts link", () => {
   expect(parseRoute("#/concerts")).toEqual({ kind: "section", section: "home" });
 });
+
+it("opens the collection workshop and keeps the classic form inside Collections", () => {
+  expect(parseRoute("#/collections/new")).toEqual({
+    kind: "section",
+    section: "collections",
+    collectionCreation: "workshop",
+  });
+  expect(parseRoute("#/collections/new/classic")).toEqual({
+    kind: "section",
+    section: "collections",
+    collectionCreation: "classic",
+  });
+  expect(parseRoute("#/collections")).toEqual({ kind: "section", section: "collections" });
+});

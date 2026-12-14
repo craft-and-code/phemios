@@ -1,4 +1,5 @@
 import { sourceCapabilities } from "./album-visibility";
+import { collectionChangedEvent, type CollectionCreationScope } from "./collection-content";
 import { readCollectionKindPage, type CollectionKindFilter } from "./collection-kind-filter";
 import { retryAedeReadOnRecovery } from "./aede-availability";
 import { t } from "../i18n";
@@ -384,6 +385,23 @@ export function createPersonalReads(
     serial++;
     setPending(false);
     return refetch();
+  }
+  if (typeof window !== "undefined") {
+    const refreshAfterCreation = (event: Event) => {
+      const creation = (event as CustomEvent<CollectionCreationScope>).detail;
+      const active = scope();
+      if (
+        creation &&
+        active &&
+        active.path === "/api/me/v1/collections" &&
+        creation.source === active.source &&
+        creation.server === active.account.server &&
+        creation.accountId === active.account.account.id
+      )
+        void refetchAfterWrite();
+    };
+    window.addEventListener(collectionChangedEvent, refreshAfterCreation);
+    onCleanup(() => window.removeEventListener(collectionChangedEvent, refreshAfterCreation));
   }
   return {
     page: currentPage,
