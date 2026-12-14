@@ -2,6 +2,7 @@
 import { readFile, realpath } from "node:fs/promises";
 import { resolve, join, relative } from "node:path";
 import { spawnSync } from "node:child_process";
+import { resolveBuildSource, validateSource } from "./audio-source.mjs";
 
 /** Admit only declared first-party source and unchanged Git-tracked vendored subtrees. */
 export async function localDevelopmentPackages(root, metadata) {
@@ -15,13 +16,22 @@ export async function localDevelopmentPackages(root, metadata) {
   const names = ["aede-audio", "aede-autoeq"];
   for (const name of ["aede-devices", "aede-mcp"])
     if (new RegExp(`^${name}\\s*=`, "m").test(manifest)) names.push(name);
-  if (
-    !names.every((name) =>
-      new RegExp(`^${name}\\s*=\\s*\\{\\s*path = "../aede/crates/${name}"`, "m").test(manifest),
-    )
-  )
-    return new Set();
-  const source = await realpath(resolve(root, "../aede"));
+  const declares = (directory) =>
+    names.every((name) =>
+      manifest
+        .split("\n")
+        .some((line) => line.startsWith(`${name} = { path = "${directory}/crates/${name}"`)),
+    );
+  let directory = "../aede";
+  let reviewed;
+  if (!declares(directory)) {
+    if (!manifest.includes('path = ".audio-source/aede-')) return new Set();
+    reviewed = resolveBuildSource(root);
+    directory = `.audio-source/aede-${reviewed.revision}`;
+    if (!declares(directory)) return new Set();
+  }
+  const source = await realpath(resolve(root, directory));
+  if (reviewed) validateSource(source, reviewed);
   const allowed = new Set();
   const owned = new Set(["aede-audio", "aede-autoeq", "aede-dsp", "aede-presets"]);
   if (names.includes("aede-devices"))

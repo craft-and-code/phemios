@@ -59,7 +59,7 @@ test("missing and ambiguous installers never produce a partial release", () =>
     assert.throws(() => packageRelease(root, "macOS-AppleSilicon"), /exactly one/);
   }));
 
-test("release platforms share one stable selection with the native engine hook", () => {
+test("release platforms share one reviewed selection with the native engine hook", () => {
   const workflow = readFileSync(
     new URL("../.github/workflows/release.yml", import.meta.url),
     "utf8",

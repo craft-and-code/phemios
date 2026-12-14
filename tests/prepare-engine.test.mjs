@@ -23,6 +23,10 @@ async function fixture(work) {
     join(root, "engines.required.json"),
     JSON.stringify({ aede: "0.5.0", flaccompagnon: "0.9.6" }),
   );
+  writeFileSync(
+    join(root, "aede-source.json"),
+    JSON.stringify({ kind: "revision", version: release.version, revision }),
+  );
   const calls = [];
   const run = (command, args, cwd) => {
     calls.push({ command, args, cwd });

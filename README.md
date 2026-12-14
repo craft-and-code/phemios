@@ -52,7 +52,7 @@ Open **Sources musicales → CD audio**, before Concerts, with a connected optic
 
 ## Local engine and settings
 
-The build/dev wrapper selects the latest published stable Aède source and builds a target-specific executable from that exact source. No sibling checkout is required. The standalone bundle contains that engine and does not require a separate Aède installation; selection and compilation require the documented build prerequisites.
+The build wrapper compiles the target-specific engine from the reviewed Aède commit in `aede-source.json`. No sibling checkout is required for a build. The standalone bundle contains that engine and does not require a separate Aède installation; selection and compilation require the documented build prerequisites.
 
 Enable local Aède in Settings → Libraries, select folders with the native picker, then start a scan explicitly. OS-mounted network folders are supported; unavailable roots retain their catalog entries instead of being treated as empty directories. Local data and a private generated account secret stay under the application data directory, separately from any existing Aède installation. Closing Phémios stops only its owned engine.
 
@@ -145,7 +145,7 @@ Concerts displays JamBase dates directly for the catalogue’s principal artists
 
 ## Engine releases and the separate Aède app
 
-Release preparation selects the latest published stable Aède release, resolves its immutable commit and fetches its locked dependencies before compiling the bundled engine with `--locked --offline`. One release workflow shares that exact selection across all platforms. Native development (`npm run tauri dev`) instead prepares both the engine and shared SDK from the sibling Aède working tree, including its local changes. Ordinary App launch performs no release lookup or package download. Arbitrary source/binary overrides remain refused by automatic preparation; see [release preparation](docs/coding/releases.md).
+Release preparation selects the reviewed Aède commit from `aede-source.json` and fetches its locked dependencies before compiling the bundled engine with `--locked --offline`. GitHub Pages and the installer workflow use that pin, and all installer jobs share the same selection. Native development (`npm run tauri dev`) instead prepares both the engine and shared SDK from the sibling Aède working tree, including its local changes. Ordinary App launch performs no release lookup or package download. Arbitrary source/binary overrides remain refused by automatic preparation; see [release preparation](docs/coding/releases.md).
 
 To use the separate Aède Tauri server on the same computer, export its public connection JSON and import it under Settings → Aède server. Enter its displayed account/password separately. The import pins only that exact loopback certificate, including audio WSS; it never disables TLS verification or imports a private key. See [the local-engine design](docs/design/local-engine.md).
 

@@ -16,6 +16,7 @@ import {
   stableRelease,
   selectedRelease,
   resolveStableRelease,
+  resolveBuildSource,
   pinnedManifest,
   prepareAudioSource,
 } from "../scripts/audio-source.mjs";
@@ -257,3 +258,60 @@ test("release preparation pins all shared crates after local development", () =>
   const git = local.replaceAll(/path = "[^"\n]+"/g, `git = "${repository}", rev = "${old}"`);
   assert.equal(pinnedManifest(git, revision), changed);
 });
+
+test("the GitHub build pin accepts only a reviewed full commit", async () =>
+  fixture(({ root }) => {
+    const file = join(root, "aede-source.json");
+    const chosen = { kind: "revision", version: release.version, revision };
+    writeFileSync(file, JSON.stringify(chosen));
+    assert.deepEqual(resolveBuildSource(root), chosen);
+    for (const bad of [release, { ...chosen, revision: "main" }]) {
+      writeFileSync(file, JSON.stringify(bad));
+      assert.throws(() => resolveBuildSource(root));
+    }
+  }));
+
+test("a reviewed build uses one local checkout for the SDK and the FlacCompagnon edge", () => {
+  const selected = pinnedManifest(manifest, revision, { reviewed: true });
+  const source = `.audio-source/aede-${revision}`;
+  assert.ok(selected.includes(`path = "${source}/crates/aede-audio"`));
+  assert.ok(selected.includes(`[patch."${repository}"]`));
+  assert.ok(selected.includes(`path = "${source}/crates/aede-dsp"`));
+  assert.equal(pinnedManifest(selected, revision, { reviewed: true }), selected);
+  assert.equal(pinnedManifest(selected, old), manifest);
+});
+
+test("a reviewed build fetches its commit directly and validates all shared Cargo sources", async () =>
+  fixture(async ({ root, source, run }) => {
+    rmSync(source, { recursive: true });
+    const reviewed = { kind: "revision", version: release.version, revision };
+    const names = ["aede-audio", "aede-autoeq", "aede-devices", "aede-mcp", "aede-dsp"];
+    const selected = await prepareAudioSource({
+      root,
+      release: reviewed,
+      engine: true,
+      log: () => {},
+      run: (command, args, cwd) => {
+        if (command === "git" && args[0] === "fetch") assert.equal(args.at(-1), revision);
+        if (command === "git" && args[0] === "checkout") {
+          writeFileSync(join(cwd, "Cargo.toml"), '[workspace.package]\nversion = "0.6.2"\n');
+          for (const name of [...names, "aede-cli"]) {
+            mkdirSync(join(cwd, "crates", name), { recursive: true });
+            writeFileSync(join(cwd, "crates", name, "Cargo.toml"), "");
+          }
+        }
+        if (command === "cargo" && args[0] === "metadata")
+          return JSON.stringify({
+            packages: names.map((name) => ({
+              name,
+              source: null,
+              manifest_path: join(source, "crates", name, "Cargo.toml"),
+            })),
+          });
+        if (command === "cargo") assert.notEqual(args[0], "update");
+        return run(command, args, cwd);
+      },
+    });
+    assert.deepEqual(selected, { ...reviewed, source });
+    assert.equal(readFileSync(join(root, "Cargo.lock"), "utf8"), "original lock\n");
+  }));

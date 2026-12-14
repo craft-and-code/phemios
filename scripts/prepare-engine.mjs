@@ -1,7 +1,12 @@
 import { mkdirSync, copyFileSync, chmodSync, writeFileSync, readFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { prepareAudioSource, runCommand, selectedRelease } from "./audio-source.mjs";
+import {
+  prepareAudioSource,
+  resolveBuildSource,
+  runCommand,
+  selectedSource,
+} from "./audio-source.mjs";
 import { prepareDevelopmentAudioSource } from "./development-audio-source.mjs";
 import { requireEngineVersions } from "./engine-policy.mjs";
 
@@ -16,16 +21,16 @@ export async function prepareEngine({
 } = {}) {
   if (env.PHEMIOS_AEDE_BINARY || env.PHEMIOS_AEDE_SOURCE)
     throw new Error(
-      "Remove PHEMIOS_AEDE_BINARY/PHEMIOS_AEDE_SOURCE: automatic builds require the selected stable Aède source.",
+      "Remove PHEMIOS_AEDE_BINARY/PHEMIOS_AEDE_SOURCE: automatic builds require the selected Aède source.",
     );
   const release = env.AEDE_AUDIO_RELEASE
-    ? selectedRelease(JSON.parse(env.AEDE_AUDIO_RELEASE))
+    ? selectedSource(JSON.parse(env.AEDE_AUDIO_RELEASE))
     : undefined;
   if (development && release)
-    throw new Error("A development pin cannot also select a stable release.");
+    throw new Error("A development pin cannot also select a build source.");
   const selected = development
     ? await prepareDevelopment({ root, run, env })
-    : await prepare({ root, release, engine: true, run });
+    : await prepare({ root, release: release ?? resolveBuildSource(root), engine: true, run });
   const execute = (command, args, cwd) => run(command, args, cwd, selected.environment ?? {});
   const triple = execute("rustc", ["-vV"], root)
     .split("\n")
@@ -76,7 +81,7 @@ export async function prepareEngine({
   );
   if (process.platform !== "win32") chmodSync(output, 0o755);
   console.log(
-    `[Phémios] ${selected.development ? `Development Aède ${selected.revision}${selected.dirty ? " (local changes)" : ""}` : `Stable Aède ${selected.tag}`} prepared for ${triple}.`,
+    `[Phémios] ${selected.development ? `Development Aède ${selected.revision}${selected.dirty ? " (local changes)" : ""}` : `Aède ${selected.tag ?? selected.version} / ${selected.revision}`} prepared for ${triple}.`,
   );
   return selected;
 }
