@@ -39,17 +39,19 @@ function reviewedAudioPatch(revision) {
 }
 
 /** Execute argument arrays without a shell; subprocess output never selects another source. */
-export function runCommand(command, args, cwd, environment = {}) {
+export function runCommand(command, args, cwd, environment = {}, timeout = 600_000) {
   const result = spawnSync(command, args, {
     cwd,
     env: { ...process.env, ...environment },
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
-    timeout: 600_000,
+    timeout,
     maxBuffer: 16 * 1024 * 1024,
   });
-  if (result.error || result.status !== 0)
-    throw new Error(`${command} failed during stable audio preparation.`);
+  if (result.error || result.status !== 0) {
+    const reason = result.error?.code ?? result.signal ?? `exit status ${result.status}`;
+    throw new Error(`${command} failed during stable audio preparation (${reason}).`);
+  }
   return result.stdout.trim();
 }
 

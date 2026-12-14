@@ -45,6 +45,7 @@ jobs:
             target: x86_64-pc-windows-msvc
             bundles: nsis,msi
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -63,7 +64,14 @@ jobs:
             .audio-source/aede-${{ needs.audio-source.outputs.revision }} -> target
       - name: Install Linux prerequisites
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf libasound2-dev libdbus-1-dev libssl-dev build-essential autoconf automake libtool squashfs-tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf libasound2-dev libdbus-1-dev libssl-dev build-essential autoconf \
+            automake libtool squashfs-tools bison flex gettext libavcodec-dev libavformat-dev \
+            libswscale-dev libdvdnav-dev libdvdread-dev libxcb-composite0-dev libxcb-randr0-dev \
+            libxcb-shm0-dev libxcb-xv0-dev libxcb-keysyms1-dev libgl1-mesa-dev libfreetype-dev \
+            libjpeg-dev libpng-dev
       - name: Install macOS autotools for the embedded engine
         if: runner.os == 'macOS'
         run: |
@@ -79,16 +87,62 @@ jobs:
       - name: Verify manifest and tag versions
         run: node scripts/release.mjs verify
       - name: Verify frontend and tooling
+        shell: bash
         run: |
           npm run format:check
           npm run lint
           npm test
           npm run check:tauri
       - name: Verify Rust formatting and core
+        shell: bash
         run: |
           cargo fmt -- --check
           cargo test -p phemios-core --locked
           cargo clippy -p phemios-core --all-targets --locked -- -D warnings
+      - name: Build the matching VLC runtime for Linux DVD packaging
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          mkdir -p .engine-cache/dvd
+          source_archive="$PWD/.engine-cache/dvd/vlc-3.0.24.tar.xz"
+          curl --fail --silent --show-error --retry 3 \
+            https://download.videolan.org/vlc/3.0.24/vlc-3.0.24.tar.xz --output "$source_archive"
+          source_hash=$(node --input-type=module -e 'import { vlcSourceHash } from "./scripts/prepare-dvd-pcm.mjs"; console.log(vlcSourceHash)')
+          printf '%s  %s\n' "$source_hash" "$source_archive" | sha256sum --check
+          tar -xf "$source_archive" -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/vlc-3.0.24"
+          runtime="$RUNNER_TEMP/phemios-vlc"
+          ./configure --quiet --prefix="$runtime" --libdir="$runtime/lib" \
+            --disable-qt --disable-skins2 --disable-lua --disable-nls --disable-sout \
+            --disable-update-check --disable-alsa --disable-pulse --disable-bluray \
+            --enable-dvdnav --enable-dvdread --enable-avcodec --enable-swscale --enable-xcb
+          make -s -j"$(nproc)"
+          make -s install
+          echo "PHEMIOS_VLC_RUNTIME=$runtime/lib" >> "$GITHUB_ENV"
+      - name: Prepare the official VLC runtime for Windows DVD packaging
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP vlc-3.0.24-win64.zip
+          $url = 'https://download.videolan.org/vlc/3.0.24/win64/vlc-3.0.24-win64.zip'
+          Invoke-WebRequest -Uri $url -OutFile $archive -TimeoutSec 120
+          $expected = 'fcf30850371ad10c9373cc4f0f4501e7dee49e3e9ae9f20c72fb2661a1ca6323'
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ine $expected) {
+            throw 'VLC Windows archive SHA-256 mismatch.'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP
+          $runtime = Join-Path $env:RUNNER_TEMP vlc-3.0.24
+          $gcc = (Get-Command gcc.exe -CommandType Application).Source
+          if ((& $gcc -dumpmachine) -ne 'x86_64-w64-mingw32') {
+            throw 'VLC plug-ins require the 64-bit MinGW compiler.'
+          }
+          $git = (Get-Command git.exe -CommandType Application).Source
+          $patch = Join-Path (Split-Path (Split-Path $git)) usr/bin/patch.exe
+          if (!(Test-Path -LiteralPath $patch)) { throw 'GNU patch from Git for Windows is missing.' }
+          "PHEMIOS_VLC_RUNTIME=$runtime" >> $env:GITHUB_ENV
+          "PHEMIOS_VLC_IMPORT_LIBRARY=$(Join-Path $runtime libvlccore.dll)" >> $env:GITHUB_ENV
+          "PHEMIOS_VLC_CC=$gcc" >> $env:GITHUB_ENV
+          "PHEMIOS_VLC_PATCH=$patch" >> $env:GITHUB_ENV
       - name: Build native installers with the pinned engine
         run: npx --no-install tauri build --ci --bundles ${{ matrix.bundles }} -- --locked
       - name: Verify the complete macOS App and read-only DMG copy

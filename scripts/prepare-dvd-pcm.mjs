@@ -60,7 +60,7 @@ export async function buildDvdPcm(destination) {
     const source = join(temporary, "vlc-3.0.24");
     for (const patch of ["amem-f64", "lpcm-packing", "pcm-converter"])
       await exec(
-        "patch",
+        process.env.PHEMIOS_VLC_PATCH ?? "patch",
         [
           "--batch",
           "--fuzz=0",
@@ -94,7 +94,7 @@ export async function buildDvdPcm(destination) {
         const library = process.env.PHEMIOS_VLC_IMPORT_LIBRARY;
         if (!library)
           throw Error(
-            "DVD PCM64 needs the matching VLC 3.0.24 SDK import library (PHEMIOS_VLC_IMPORT_LIBRARY) and a MinGW-compatible C compiler (CC).",
+            "DVD PCM64 needs the matching VLC 3.0.24 import library or DLL (PHEMIOS_VLC_IMPORT_LIBRARY) and a MinGW-compatible C compiler (PHEMIOS_VLC_CC or CC).",
           );
         args.push(library);
       } else {
@@ -105,7 +105,9 @@ export async function buildDvdPcm(destination) {
         args.push(join(destination, "lib", library), "-lm");
       }
       args.push("-o", output);
-      await exec(process.env.CC ?? "cc", args, { maxBuffer: 2_000_000 });
+      await exec(process.env.PHEMIOS_VLC_CC ?? process.env.CC ?? "cc", args, {
+        maxBuffer: 2_000_000,
+      });
     }
     for (const patch of ["amem-f64", "lpcm-packing", "pcm-converter"])
       await cp(

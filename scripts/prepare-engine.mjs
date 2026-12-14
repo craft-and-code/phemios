@@ -31,7 +31,8 @@ export async function prepareEngine({
   const selected = development
     ? await prepareDevelopment({ root, run, env })
     : await prepare({ root, release: release ?? resolveBuildSource(root), engine: true, run });
-  const execute = (command, args, cwd) => run(command, args, cwd, selected.environment ?? {});
+  const execute = (command, args, cwd, timeout) =>
+    run(command, args, cwd, selected.environment ?? {}, timeout);
   const triple = execute("rustc", ["-vV"], root)
     .split("\n")
     .find((line) => line.startsWith("host: "))
@@ -55,6 +56,8 @@ export async function prepareEngine({
       "aede-cli",
     ],
     selected.source,
+    // A cold optimized build can take more than ten minutes on hosted runners.
+    30 * 60_000,
   );
   const binary = join(target, triple, "release", `aede${extension}`);
   const versions = JSON.parse(execute(binary, ["--version", "--json"], root));
