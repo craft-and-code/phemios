@@ -132,17 +132,20 @@ jobs:
           }
           Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP
           $runtime = Join-Path $env:RUNNER_TEMP vlc-3.0.24
-          $gcc = (Get-Command gcc.exe -CommandType Application).Source
+          $gcc = (Get-Command gcc.exe -CommandType Application -TotalCount 1).Source
           if ((& $gcc -dumpmachine) -ne 'x86_64-w64-mingw32') {
             throw 'VLC plug-ins require the 64-bit MinGW compiler.'
           }
-          $git = (Get-Command git.exe -CommandType Application).Source
+          $git = (Get-Command git.exe -CommandType Application -TotalCount 1).Source
           $patch = Join-Path (Split-Path (Split-Path $git)) usr/bin/patch.exe
           if (!(Test-Path -LiteralPath $patch)) { throw 'GNU patch from Git for Windows is missing.' }
           "PHEMIOS_VLC_RUNTIME=$runtime" >> $env:GITHUB_ENV
           "PHEMIOS_VLC_IMPORT_LIBRARY=$(Join-Path $runtime libvlccore.dll)" >> $env:GITHUB_ENV
           "PHEMIOS_VLC_CC=$gcc" >> $env:GITHUB_ENV
           "PHEMIOS_VLC_PATCH=$patch" >> $env:GITHUB_ENV
+      - name: Compile the Windows DVD plugins
+        if: runner.os == 'Windows'
+        run: node scripts/prepare-dvd.mjs
       - name: Build native installers with the pinned engine
         if: runner.os != 'Linux'
         run: npx --no-install tauri build --ci --bundles ${{ matrix.bundles }} -- --locked
