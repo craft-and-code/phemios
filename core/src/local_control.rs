@@ -234,6 +234,11 @@ fn respond(
     writeln!(socket, "{reply}").map_err(|e| e.to_string())
 }
 fn frame(socket: &mut TcpStream, limit: usize, timeout: Duration) -> Result<String, String> {
+    // An accepted socket can inherit nonblocking mode from the listener.
+    // Blocking reads let the whole-frame deadline cover delayed bytes.
+    socket
+        .set_nonblocking(false)
+        .map_err(|_| "Player transport unavailable")?;
     let deadline = Instant::now() + timeout;
     let mut bytes = Vec::new();
     loop {

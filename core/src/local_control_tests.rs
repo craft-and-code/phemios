@@ -1,5 +1,32 @@
 use super::*;
 use std::io::{BufRead, BufReader};
+
+#[test]
+fn a_nonblocking_accepted_socket_waits_for_a_delayed_frame() {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    let (mut socket, _) = listener.accept().unwrap();
+    socket.set_nonblocking(true).unwrap();
+    let (done, received) = std::sync::mpsc::channel();
+    let worker = thread::spawn(move || {
+        done.send(frame(&mut socket, 1024, Duration::from_secs(3)))
+            .unwrap();
+    });
+    assert!(matches!(
+        received.recv_timeout(Duration::from_millis(200)),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+    ));
+    writeln!(client, "{{}}").unwrap();
+    assert_eq!(
+        received
+            .recv_timeout(Duration::from_secs(3))
+            .unwrap()
+            .unwrap(),
+        "{}\n"
+    );
+    worker.join().unwrap();
+}
+
 fn exchange(descriptor: &Value, body: Value) -> Value {
     let mut socket = TcpStream::connect(descriptor["address"].as_str().unwrap()).unwrap();
     socket
