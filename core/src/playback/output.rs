@@ -439,7 +439,7 @@ impl Output {
         }
     }
     /// Admit actual source speaker positions before publishing a provisional stereo output.
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     pub fn admit_presentation(&self, layout: aede_audio::dsp::ChannelLayout) -> Result<(), String> {
         self.admit_presentation_precision(layout, None)
     }
@@ -697,11 +697,7 @@ impl Output {
         live_dsp: bool,
         requirements: PcmRequirements,
     ) -> Result<Self, String> {
-        let PcmRequirements {
-            channels: source_channels,
-            minimum_bits,
-            ..
-        } = requirements;
+        let source_channels = requirements.channels;
         signals.processed.store(false, Ordering::Release);
         signals.short_prefill.store(false, Ordering::Release);
         signals.finished.store(false, Ordering::Release);
@@ -727,7 +723,7 @@ impl Output {
                 settings,
                 source_channels,
                 live_dsp,
-                minimum_bits,
+                requirements.minimum_bits,
             );
         }
         let (device, supported) = select(id, rate, required_rate, requirements)?;

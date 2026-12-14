@@ -154,6 +154,7 @@ pub(crate) fn status_response(
 }
 
 /// An independent fictional login on the same authority.
+#[cfg(target_os = "macos")]
 pub(crate) fn replacement_session(client: &super::Client) -> super::Client {
     let mut next = client.clone();
     next.token.push_str("-replacement");
