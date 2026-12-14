@@ -43,7 +43,6 @@ export type Section =
   | "relations"
   | "folders"
   | "players"
-  | "support"
   | "statistics"
   | "settings"
   | "advanced-search";
@@ -114,7 +113,6 @@ export const sections: readonly { id: Section; label: string; symbol: string }[]
   { id: "statistics", label: t("Statistiques"), symbol: "stats" },
   { id: "folders", label: t("Dossiers"), symbol: "folder" },
   { id: "players", label: t("Lecteurs externes"), symbol: "drive" },
-  { id: "support", label: t("Support"), symbol: "support" },
 ];
 
 /** Hash navigation works in native packaged assets without server rewrites. */

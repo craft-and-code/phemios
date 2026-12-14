@@ -14,7 +14,6 @@ export function searchContext(section?: Section) {
       "players",
       "folders",
       "doctor",
-      "support",
       "statistics",
       "achievements",
     ].includes(section ?? "")

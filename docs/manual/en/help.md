@@ -39,7 +39,3 @@ Articles with multiple sections include a contents list. A floating up arrow ret
 **Diagnostic → Application status** shows the Phémios and Aède versions, the latest synchronization and the latest 200 technical events. Turn off Show live to freeze the text while recording continues. Copy text copies the visible journal. Export diagnostics opens a save dialog for the retained JSON report. Clear the journal removes only diagnostic records.
 
 The journal stays on this computer across restarts, bounded to three 512 KiB files. Nothing is uploaded automatically. Credentials, titles, private paths and request contents are excluded. Warnings identify incomplete records or another instance owning the journal. An older Phémios build needs rebuilding and restarting to provide these commands.
-
-## Contact support
-
-Open **Support** at the bottom of the sidebar. Enter a subject and the steps to reproduce the issue. A reply address is optional. You can review, omit or download the diagnostic before sending. An accepted ticket displays a reference number. When no relay is configured, the diagnostic remains downloadable.

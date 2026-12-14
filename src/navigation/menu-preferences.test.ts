@@ -388,16 +388,24 @@ it("inserts Streaming beside Podcasts in an existing grouped menu", () => {
   expect(value.order.indexOf("streaming")).toBeLessThan(value.order.indexOf("heading:tools"));
 });
 
-it("offers Support as the last default tools item and appends it to an existing menu", () => {
-  expect(defaultMenuOrder().at(-1)).toBe("support");
-  const previous = {
-    version: 9,
-    order: defaultMenuOrder().filter((id) => id !== "support"),
-    hidden: [],
-  };
-  expect(readMenuPreferences({ getItem: () => JSON.stringify(previous) }).order.at(-1)).toBe(
-    "support",
-  );
+it("retires Support from the sidebar and settings while preserving other preferences", () => {
+  expect(defaultMenuOrder()).not.toContain("support");
+  for (const version of [1, 10]) {
+    const saved = readMenuPreferences({
+      getItem: () =>
+        JSON.stringify({
+          version,
+          order: ["players", "support", "albums"],
+          hidden: ["support", "albums"],
+          labels: { support: "Old help", players: "My players" },
+        }),
+    });
+    expect(saved.order).not.toContain("support");
+    expect(saved.order.indexOf("players")).toBeLessThan(saved.order.indexOf("albums"));
+    expect(saved.hidden).toEqual(["albums"]);
+    expect(saved.labels).toEqual({ players: "My players" });
+    expect(visibleMenu(saved)).not.toContain("support");
+  }
 });
 
 it("places MTV before other musical sources for new and previously saved menus", () => {

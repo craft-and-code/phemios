@@ -31,6 +31,10 @@ it("links directly to credit coverage without changing the library diagnostic ro
   });
 });
 
+it("treats a former Support link as an unknown page", () => {
+  expect(parseRoute("#/support")).toEqual({ kind: "not-found" });
+});
+
 it("reserves an empty advanced-search workspace outside sidebar menus", () => {
   expect(parseRoute("#/advanced-search")).toEqual({ kind: "section", section: "advanced-search" });
 });

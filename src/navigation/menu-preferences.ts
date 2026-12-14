@@ -11,8 +11,8 @@ import { getOwner, onCleanup } from "solid-js";
 import { createSignal } from "solid-js";
 import { t } from "../i18n";
 import { sections, type Section } from "./routes";
-type LegacyMenuItem = MenuItem | "recent";
-const retiredMenuItem = (id: string) => id === "recent" || id === "concerts";
+type LegacyMenuItem = MenuItem | "recent" | "support";
+const retiredMenuItem = (id: string) => id === "recent" || id === "concerts" || id === "support";
 type Store = Pick<Storage, "getItem" | "setItem">;
 export type MenuItem =
   | Section
@@ -53,7 +53,6 @@ export function menuHeading(id: Section): MenuItem {
       "encyclopedia",
       "folders",
       "players",
-      "support",
     ].includes(id)
   )
     return "heading:tools";
@@ -171,7 +170,7 @@ function validate(raw: unknown): MenuPreferences {
     saved.splice(saved.indexOf("doctor"), 0, "relations");
   }
   const legacyDefault = defaultMenuOrder().filter(
-    (id) => !["encyclopedia", "achievements", "support", "tag-editor"].includes(id),
+    (id) => !["encyclopedia", "achievements", "tag-editor"].includes(id),
   );
   legacyDefault.splice(legacyDefault.indexOf("history"), 0, "achievements");
   legacyDefault.splice(legacyDefault.indexOf("podcasts") + 1, 0, "encyclopedia");
@@ -184,8 +183,7 @@ function validate(raw: unknown): MenuPreferences {
     value.version !== 8 &&
     value.version !== 9 &&
     value.version !== 10 &&
-    saved.filter((id) => id !== "support" && id !== "tag-editor").join(",") ===
-      legacyDefault.join(",")
+    saved.filter((id) => id !== "tag-editor").join(",") === legacyDefault.join(",")
   ) {
     for (const id of ["achievements", "encyclopedia"] as const) saved.splice(saved.indexOf(id), 1);
     saved.splice(saved.indexOf("players"), 0, "achievements", "encyclopedia");
@@ -194,7 +192,6 @@ function validate(raw: unknown): MenuPreferences {
     (id) =>
       id !== "folders" &&
       id !== "tag-editor" &&
-      id !== "support" &&
       (id === "achievements" || ids().includes(id as Section)) &&
       menuHeading(id as Section) === "heading:tools",
   );

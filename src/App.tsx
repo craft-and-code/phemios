@@ -1076,7 +1076,6 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
               "relations",
               "identify",
               "players",
-              "support",
             ].includes(section()) &&
             library.trackSources().length > 1
           }

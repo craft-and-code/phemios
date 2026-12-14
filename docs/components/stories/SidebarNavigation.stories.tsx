@@ -92,14 +92,14 @@ export const FullHeight: Story = {
 };
 
 /** The final selected entry clears the player separator without shortening the scrollbar. */
-export const SupportClearance: Story = {
+export const LastEntryClearance: Story = {
   render: () => (
     <aside
       class="sidebar"
       style={{ width: "230px", height: "240px", "border-bottom": "1px solid var(--border)" }}
     >
       <SidebarNavigation
-        current="support"
+        current="players"
         storage={{ getItem: () => null, setItem: () => {} }}
         items={[
           ...Array.from({ length: 8 }, (_, index) => ({
@@ -108,7 +108,7 @@ export const SupportClearance: Story = {
             label: `Entrée ${index + 1}`,
             symbol: "album",
           })),
-          { id: "support", kind: "section", label: "Support", symbol: "support" },
+          { id: "players", kind: "section", label: "Lecteurs externes", symbol: "drive" },
         ]}
       />
     </aside>
@@ -116,11 +116,11 @@ export const SupportClearance: Story = {
   play: async ({ canvasElement }) => {
     const nav = within(canvasElement).getByRole("navigation", { name: "Navigation principale" });
     nav.scrollTop = nav.scrollHeight;
-    const support = within(nav).getByRole("link", { name: "Support" });
-    expect(support).toHaveAttribute("aria-current", "page");
-    const gap = nav.getBoundingClientRect().bottom - support.getBoundingClientRect().bottom;
+    const last = within(nav).getByRole("link", { name: "Lecteurs externes" });
+    expect(last).toHaveAttribute("aria-current", "page");
+    const gap = nav.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
     expect(gap).toBeGreaterThanOrEqual(8);
     expect(gap).toBeLessThanOrEqual(13);
-    canvasElement.dataset.supportClearanceChecked = "passed";
+    canvasElement.dataset.lastEntryClearanceChecked = "passed";
   },
 };

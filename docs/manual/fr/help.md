@@ -39,7 +39,3 @@ Les articles comportant plusieurs sections disposent d’un sommaire. Une flèch
 **Diagnostic → État de l’application** affiche les versions de Phémios et d’Aède, la dernière synchronisation et les 200 derniers événements techniques. Décochez Afficher en direct pour figer le texte ; l’enregistrement continue. Copier le texte copie ce qui est affiché. Exporter le diagnostic ouvre une boîte de sauvegarde pour conserver les journaux dans un fichier JSON. Effacer le journal retire seulement les journaux de diagnostic.
 
 Les journaux restent sur cet ordinateur et sont conservés après redémarrage, dans la limite de trois fichiers de 512 Kio. Aucun envoi automatique n’a lieu. Les identifiants, titres, chemins privés et contenus des requêtes sont exclus. Un avertissement signale les données incomplètes ou une autre instance utilisant déjà le journal. Une ancienne version de Phémios doit être reconstruite et relancée pour disposer de ces commandes.
-
-## Contacter le support
-
-Ouvrez **Support**, tout en bas du menu. Indiquez un sujet et les étapes qui reproduisent le problème. L’adresse de réponse est facultative. Vous pouvez relire, décocher ou télécharger le diagnostic avant l’envoi. Un ticket accepté affiche un numéro de référence. Sans relais configuré, le téléchargement reste disponible.

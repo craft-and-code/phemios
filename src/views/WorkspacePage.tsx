@@ -30,7 +30,6 @@ import { StreamingPage } from "./StreamingPage";
 import { qobuzAccount, testTidalConnection, tidalCollection } from "../platform/desktop";
 import { PodcastsPage } from "./PodcastsPage";
 import { RadioPage } from "./RadioPage";
-import { SupportPage } from "./SupportPage";
 import { DoctorPage } from "./DoctorPage";
 import { StatisticsPage } from "./StatisticsPage";
 import { RelationsPage } from "./RelationsPage";
@@ -214,9 +213,6 @@ export function WorkspacePage(props: {
         </Match>
         <Match when={props.section === "doctor"}>
           <DoctorPage report={props.doctorReport} />
-        </Match>
-        <Match when={props.section === "support"}>
-          <SupportPage />
         </Match>
         <Match when={props.section === "statistics"}>
           <StatisticsPage onBrowse={props.onStatisticsBrowse} />
