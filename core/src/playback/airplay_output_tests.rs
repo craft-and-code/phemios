@@ -305,13 +305,38 @@ fn reopening_a_cast_voice_retains_the_active_wider_carrier_and_processed_low_bit
         .admit_presentation_precision(layout, Some(32))
         .unwrap();
     let deadline = Instant::now() + Duration::from_secs(2);
-    while lease.format().unwrap().is_none() {
-        assert!(Instant::now() < deadline);
+    let original_epoch = loop {
+        let read = lease.read(&mut []).unwrap();
+        if read.format.is_some() {
+            break read.epoch;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "original Cast format was not admitted"
+        );
         std::thread::sleep(Duration::from_millis(1));
-    }
+    };
     drop(original);
     let mut next = Output::open_preferred("no-local-device", signals.clone(), Some(96000)).unwrap();
     next.admit_presentation_precision(layout, Some(24)).unwrap();
+
+    // The clocked output can publish silence while the reopened voice is paused.
+    let mut target = [[0; 8]; 8192];
+    let deadline = Instant::now() + Duration::from_secs(2);
+    let reopened_epoch = loop {
+        let read = lease.read(&mut target).unwrap();
+        if read.epoch > original_epoch && read.frames != 0 {
+            assert_eq!(read.format.unwrap().bits, 32);
+            assert!(target[..read.frames].iter().all(|frame| *frame == [0; 8]));
+            break read.epoch;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "reopened Cast output did not start"
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    };
+
     let expected = [123, -123, 0, 0, 0, 0, 0, 0];
     next.producer
         .push(expected.map(|v| f64::from(v) / 2147483648.))
@@ -319,17 +344,21 @@ fn reopening_a_cast_voice_retains_the_active_wider_carrier_and_processed_low_bit
     next.finish();
     next.processed_pcm();
     signals.paused.store(false, Ordering::Release);
-    let mut target = [[0; 8]; 8192];
-    loop {
+    let deadline = Instant::now() + Duration::from_secs(2);
+    let actual = loop {
         let read = lease.read(&mut target).unwrap();
-        if read.frames != 0 && read.epoch > 1 {
-            break;
+        assert_eq!(read.epoch, reopened_epoch);
+        assert_eq!(read.format.unwrap().bits, 32);
+        if let Some(frame) = target[..read.frames].iter().find(|frame| **frame != [0; 8]) {
+            break *frame;
         }
-        assert!(Instant::now() < deadline);
+        assert!(
+            Instant::now() < deadline,
+            "Cast program sample was not rendered"
+        );
         std::thread::sleep(Duration::from_millis(1));
-    }
-    assert_eq!(lease.format().unwrap().unwrap().bits, 32);
-    assert_eq!(target[0], expected);
+    };
+    assert_eq!(actual, expected);
 }
 
 #[test]

@@ -1,4 +1,5 @@
 use super::*;
+use std::io::{BufRead, BufReader};
 #[test]
 fn relay_accepts_explicit_public_stream_ports_but_refuses_private_or_credential_urls() {
     assert!(media_address("https://radio.example:8443/live.mp3").is_ok());
@@ -48,18 +49,27 @@ fn opaque_relay_refuses_wrong_hosts_and_unknown_resources_without_opening_networ
     let url = url::Url::parse(relay.url()).unwrap();
     let host = url.host_str().unwrap();
     let port = url.port().unwrap();
-    for (authority, path) in [
-        ("malicious.example".to_owned(), url.path().to_owned()),
-        (format!("{host}:{port}"), "/wrong/0".into()),
+    let authority = format!("{host}:{port}");
+    let (capability, _) = url.path().rsplit_once('/').unwrap();
+    for (request_host, path, expected_status) in [
+        ("malicious.example", url.path().to_owned(), 403),
+        (authority.as_str(), "/wrong/0".into(), 403),
+        (authority.as_str(), format!("{capability}/1"), 404),
     ] {
         let mut socket = TcpStream::connect((host, port)).unwrap();
         socket
             .set_read_timeout(Some(Duration::from_secs(2)))
             .unwrap();
-        write!(socket, "GET {path} HTTP/1.1\r\nHost: {authority}\r\n\r\n").unwrap();
-        let mut text = String::new();
-        socket.read_to_string(&mut text).unwrap();
-        assert!(text.starts_with("HTTP/1.1 403"));
+        let request = format!("GET {path} HTTP/1.1\r\nHost: {request_host}\r\n\r\n");
+        socket.write_all(request.as_bytes()).unwrap();
+        socket.shutdown(std::net::Shutdown::Write).unwrap();
+        // Rejection is established by its HTTP status, independently of TCP teardown.
+        let mut status = String::new();
+        BufReader::new(socket).read_line(&mut status).unwrap();
+        assert!(
+            status.ends_with("\r\n") && status.starts_with(&format!("HTTP/1.1 {expected_status} ")),
+            "expected HTTP {expected_status} for {request_host}{path}, got {status:?}"
+        );
     }
 }
 #[derive(Debug)]
