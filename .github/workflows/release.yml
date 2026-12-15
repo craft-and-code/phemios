@@ -154,7 +154,10 @@ jobs:
         env:
           # Tauri's bundled linuxdeploy strip cannot handle newer ELF relocations.
           NO_STRIP: "true"
-        run: npx --no-install tauri build --ci --verbose --bundles ${{ matrix.bundles }} -- --locked
+        run: |
+          # linuxdeploy traces the staged DVD plugins with ldd.
+          export LD_LIBRARY_PATH="$PHEMIOS_VLC_RUNTIME${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          npx --no-install tauri build --ci --verbose --bundles ${{ matrix.bundles }} -- --locked
       - name: Verify the complete macOS App and read-only DMG copy
         if: runner.os == 'macOS'
         run: node scripts/check-macos-bundle.mjs --dmg

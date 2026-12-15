@@ -1,6 +1,5 @@
 {
   "productName": "Phémios DVD",
-  "version": "0.3.1",
   "identifier": "fr.craftandcode.phemios.dvd-reader",
   "app": {
     "windows": [],
@@ -10,6 +9,6 @@
   },
   "bundle": {
     "active": false,
-    "icon": ["../../src-tauri/icons/icon.png"]
+    "icon": ["../../src-tauri/icons/icon.png", "../../src-tauri/icons/icon.ico"]
   }
 }
