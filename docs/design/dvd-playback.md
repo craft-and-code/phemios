@@ -61,7 +61,7 @@ The [synthetic authoring recipe](../../tools/dvd-reader/fixtures/README.md) reta
 ```sh
 cargo test -p phemios-dvd
 cargo test -p phemios --lib dvd::tests
-cargo run -p phemios-dvd --example reader_check -- /tmp/example-dvd /absolute/runtime/lib/libvlc.dylib "/absolute/Phémios DVD.app/Contents/MacOS/phemios-dvd-reader"
+cargo run -p phemios-dvd --example reader_check -- /tmp/example-dvd /absolute/runtime/lib/libvlc.dylib "/absolute/phemios-dvd-reader.app/Contents/MacOS/phemios-dvd-reader"
 ```
 
 The separate test runtime requires an active native UI event loop. Do not interpret a command acknowledgement or a nonempty title list as proof that a DVD menu button has worked: the check observes the subsequent title/chapter state and rendered-picture count.

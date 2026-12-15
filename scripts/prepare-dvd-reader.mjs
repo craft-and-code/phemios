@@ -1,12 +1,13 @@
 /** Build a credential-free DVD reader. The primary application's hardened runtime is unchanged. */
 import { spawn } from "node:child_process";
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 const exec = promisify(execFile),
   root = fileURLToPath(new URL("../", import.meta.url));
+export const macosDvdReaderBundle = "phemios-dvd-reader.app";
 export async function prepareDvdReader({ development = false } = {}) {
   const environment = { ...process.env };
   delete environment.TAURI_CONFIG; // The parent CLI config must not replace this reader’s isolated context.
@@ -43,7 +44,7 @@ export async function prepareDvdReader({ development = false } = {}) {
     );
     return;
   }
-  const app = join(output, "Phémios DVD.app"),
+  const app = join(output, macosDvdReaderBundle),
     contents = join(app, "Contents"),
     binary = join(contents, "MacOS/phemios-dvd-reader");
   await mkdir(join(contents, "MacOS"), { recursive: true });
@@ -61,6 +62,7 @@ export async function prepareDvdReader({ development = false } = {}) {
   const flags = identity === "-" ? ["--timestamp=none"] : ["--timestamp", "--options", "runtime"];
   await exec("codesign", ["--force", "--sign", identity, ...flags, app]);
   await exec("codesign", ["--verify", "--strict", app]);
+  await rm(join(output, "Phémios DVD.app"), { recursive: true, force: true });
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
   await prepareDvdReader({ development: process.argv.includes("--dev") });

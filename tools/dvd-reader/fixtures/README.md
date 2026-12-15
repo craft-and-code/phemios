@@ -8,7 +8,7 @@ bash tools/dvd-reader/fixtures/generate.sh /tmp/phemios-dvd-fixture
 hdiutil makehybrid -iso -udf -o /tmp/phemios-dvd-fixture.iso /tmp/phemios-dvd-fixture/disc
 node scripts/prepare-dvd.mjs
 node scripts/prepare-dvd-reader.mjs --dev
-cargo run -p phemios-dvd --example reader_check -- /tmp/phemios-dvd-fixture/disc /absolute/runtime/lib/libvlc.dylib "/absolute/Phémios DVD.app/Contents/MacOS/phemios-dvd-reader"
+cargo run -p phemios-dvd --example reader_check -- /tmp/phemios-dvd-fixture/disc /absolute/runtime/lib/libvlc.dylib "/absolute/phemios-dvd-reader.app/Contents/MacOS/phemios-dvd-reader"
 ```
 
 Repeat the reader check with the ISO path. It opens a native window but no audio device or account. Success requires observed menu activation, chapter change, nonzero decoded PCM and video pictures. Regular unit tests do not depend on VLC, the authoring tools or a desktop session. See [design and acceptance limits](../../../docs/design/dvd-playback.md).
@@ -19,7 +19,7 @@ Repeat the reader check with the ISO path. It opens a native window but no audio
 
 ```sh
 bash tools/dvd-reader/fixtures/generate-pcm.sh /tmp/dvd-pcm96 96000 2 24
-cargo run -p phemios-dvd --example reader_check -- /tmp/dvd-pcm96/disc /absolute/runtime/lib/libvlc.dylib "/absolute/Phémios DVD.app/Contents/MacOS/phemios-dvd-reader" 96000 3 linear
+cargo run -p phemios-dvd --example reader_check -- /tmp/dvd-pcm96/disc /absolute/runtime/lib/libvlc.dylib "/absolute/phemios-dvd-reader.app/Contents/MacOS/phemios-dvd-reader" 96000 3 linear
 ```
 
 Use `48000 1 24` and expected mask `4` for conventional front-centre mono; the source words remain exact and the verifier checks the established duplication into the front stereo pair. Use `48000 6 16` or `48000 6 24` and expected mask `63` for six-channel PCM. Each source has three chapters/cells: linear playback must retain every original frame across those boundaries, not only decoded values within one cell. A first activation is sent only once while title observation catches up; repeatedly activating the DVD menu during asynchronous setup would itself clear valid title audio. The original menu/chapter recipe remains a separate interactive/lease-retirement check.
@@ -36,7 +36,7 @@ Run `python3 tools/dvd-reader/fixtures/check-lpcm.py /path/to/unmodified/vlc-3.0
 
 ```sh
 bash tools/dvd-reader/fixtures/generate-dual-pcm.sh /tmp/dvd-dual-pcm
-cargo run -p phemios-dvd --example reader_check -- /tmp/dvd-dual-pcm/dual-disc /absolute/runtime/lib/libvlc.dylib "/absolute/Phémios DVD.app/Contents/MacOS/phemios-dvd-reader" 48000 3 switch
+cargo run -p phemios-dvd --example reader_check -- /tmp/dvd-dual-pcm/dual-disc /absolute/runtime/lib/libvlc.dylib "/absolute/phemios-dvd-reader.app/Contents/MacOS/phemios-dvd-reader" 48000 3 switch
 ```
 
 The `switch` scenario selects the second audio track and returns to the first. It requires both actual decoder formats, two acknowledged selections and at least 9,600 returned original-track frames. Each checked source word, speaker association and native DSP clock is verified; the silent compressed menu is distinct from the original LPCM programmes. The final log includes `audio_switches=2` and a nonzero `back_frames` count. Explicit switches intentionally select partial programmes, so the single-stream ten-second frame-count assertion remains exclusive to `linear` mode. Existing interactive mode still checks chapters and output retirement/resume. No scenario opens an audio device or uses an account.
@@ -46,7 +46,7 @@ The `switch` scenario selects the second audio track and returns to the first. I
 Use `reader_check` with the expected clock/mask and `seek` after authoring one of the ten-second native PCM fixtures. It follows the footer's pause → seek → play sequence at 5, 1 and 7 seconds. Each jump must reach the requested neighbourhood while playing and supply new PCM; the result requires `confirmed_seeks=3`. After the third confirmed jump it pauses for 250 ms, requires an acknowledged paused state, retained position and no emitted PCM, then resumes. Acceptance additionally requires at least 9,600 frames after that resumption (`resumed_frames`), with no decoder error. The existing checker still compares every received original word/speaker and the neutral shared DSP output. Explicit jumps select partial programmes, so the complete-frame-count requirement remains exclusive to linear playback.
 
 ```sh
-cargo run -p phemios-dvd --example reader_check -- /tmp/dvd-pcm96/disc /absolute/runtime/lib/libvlc.dylib "/absolute/Phémios DVD.app/Contents/MacOS/phemios-dvd-reader" 96000 3 seek
+cargo run -p phemios-dvd --example reader_check -- /tmp/dvd-pcm96/disc /absolute/runtime/lib/libvlc.dylib "/absolute/phemios-dvd-reader.app/Contents/MacOS/phemios-dvd-reader" 96000 3 seek
 ```
 
 This decoder/pipe scenario opens no audio device. The native host's separate lease regression covers the watchdog transition while the audio output is recreated; decoder-only seeking cannot establish that host transition or physical receiver acceptance.

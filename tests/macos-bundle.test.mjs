@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyMacosApp, verifyMacosDmg } from "../scripts/check-macos-bundle.mjs";
+import { macosDvdReaderBundle } from "../scripts/prepare-dvd-reader.mjs";
 
 const native = { skip: process.platform !== "darwin" };
 const expected = { identifier: "fr.craftandcode.phemios", version: "0.2.0" };
@@ -138,11 +139,32 @@ test(
   "the read-only DMG check validates the actual distributed copy and detects substitution",
   native,
   () =>
-    fixture(({ root, app, resource, sign }) => {
+    fixture(({ root, app, resource, plist, sign }) => {
+      const reader = join(app, "Contents/Resources/dvd", macosDvdReaderBundle);
+      mkdirSync(join(reader, "Contents/MacOS"), { recursive: true });
+      cpSync(join(app, "Contents/MacOS/phemios"), join(reader, "Contents/MacOS/phemios"));
+      writeFileSync(
+        join(reader, "Contents/Info.plist"),
+        readFileSync(plist, "utf8").replace(
+          expected.identifier,
+          `${expected.identifier}.dvd-reader`,
+        ),
+      );
+      execFileSync("codesign", ["--force", "--sign", "-", reader]);
       sign();
       const reference = verifyMacosApp(app, expected);
       const dmg = join(root, "fixture.dmg");
-      execFileSync("hdiutil", ["create", "-quiet", "-format", "UDZO", "-srcfolder", app, dmg]);
+      execFileSync("hdiutil", [
+        "create",
+        "-quiet",
+        "-fs",
+        "HFS+",
+        "-format",
+        "UDZO",
+        "-srcfolder",
+        app,
+        dmg,
+      ]);
       assert.deepEqual(verifyMacosDmg(dmg, expected, reference), reference);
       writeFileSync(resource, "another correctly signed build");
       sign();

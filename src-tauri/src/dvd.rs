@@ -196,7 +196,7 @@ fn reader(app: &AppHandle) -> Result<PathBuf, String> {
         .resource_dir()
         .map_err(|_| "Ressources DVD indisponibles.")?;
     let suffix = if cfg!(target_os = "macos") {
-        "dvd/Phémios DVD.app/Contents/MacOS/phemios-dvd-reader"
+        "dvd/phemios-dvd-reader.app/Contents/MacOS/phemios-dvd-reader"
     } else if cfg!(windows) {
         "dvd/phemios-dvd-reader.exe"
     } else {

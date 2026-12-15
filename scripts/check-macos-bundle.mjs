@@ -18,7 +18,7 @@ function regular(path) {
   return path;
 }
 function signature(path, bundle = false) {
-  run("codesign", ["--verify", ...(bundle ? ["--deep"] : []), "--strict", "--verbose=2", path]);
+  run("codesign", ["--verify", ...(bundle ? ["--deep"] : []), "--strict", "--verbose=4", path]);
   const info = run("codesign", ["--display", "--verbose=4", path]).stderr;
   if (!/^Signature=adhoc$/m.test(info)) throw new Error(`Expected an ad-hoc signature: ${path}`);
   return info;
