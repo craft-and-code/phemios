@@ -56,8 +56,17 @@ export async function buildDvdPcm(destination) {
       "vlc-3.0.24/modules/audio_output/amem.c",
       "vlc-3.0.24/modules/codec/lpcm.c",
       "vlc-3.0.24/modules/audio_filter/converter/format.c",
+      "vlc-3.0.24/compat/poll.c",
     ]);
     const source = join(temporary, "vlc-3.0.24");
+    const windowsCompat = join(temporary, "windows-compat.h");
+    if (process.platform === "win32") {
+      // The upstream Windows build declares its poll replacement through config.h.
+      await writeFile(
+        windowsCompat,
+        "#include <winsock2.h>\nint poll(struct pollfd *, unsigned, int);\n",
+      );
+    }
     for (const patch of ["amem-f64", "lpcm-packing", "pcm-converter"])
       await exec(
         process.env.PHEMIOS_VLC_PATCH ?? "patch",
@@ -96,7 +105,7 @@ export async function buildDvdPcm(destination) {
           throw Error(
             "DVD PCM64 needs the matching VLC 3.0.24 import library or DLL (PHEMIOS_VLC_IMPORT_LIBRARY) and a MinGW-compatible C compiler (PHEMIOS_VLC_CC or CC).",
           );
-        args.push(library);
+        args.push("-include", windowsCompat, join(source, "compat/poll.c"), library, "-lws2_32");
       } else {
         const library = (await readdir(join(destination, "lib"))).find((n) =>
           n.startsWith("libvlccore.so."),
@@ -135,7 +144,7 @@ export async function prepareInstalledDvdPcm() {
       ? join(installation, "plugins")
       : join(installation, "vlc/plugins");
   const patch = await pcmPatchHash();
-  const stamp = `dvd-pcm64-v2 ${process.platform} ${process.arch} ${installation} ${patch}\n`;
+  const stamp = `dvd-pcm64-v3 ${process.platform} ${process.arch} ${installation} ${patch}\n`;
   try {
     if ((await readFile(join(destination, "runtime.txt"), "utf8")) === stamp) return;
   } catch (e) {
