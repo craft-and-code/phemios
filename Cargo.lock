@@ -10,7 +10,7 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "aede-accounts"
-version = "0.7.5"
+version = "0.8.0"
 dependencies = [
  "argon2",
  "serde_json",
@@ -18,7 +18,7 @@ dependencies = [
 
 [[package]]
 name = "aede-audio"
-version = "0.7.5"
+version = "0.8.0"
 dependencies = [
  "aede-dsp",
  "aede-presets",
@@ -42,7 +42,7 @@ dependencies = [
 
 [[package]]
 name = "aede-autoeq"
-version = "0.7.5"
+version = "0.8.0"
 dependencies = [
  "aede-audio",
  "aede-presets",
@@ -52,7 +52,7 @@ dependencies = [
 
 [[package]]
 name = "aede-core"
-version = "0.7.5"
+version = "0.8.0"
 dependencies = [
  "aede-accounts",
  "aede-audio",
@@ -74,7 +74,7 @@ dependencies = [
 
 [[package]]
 name = "aede-devices"
-version = "0.7.5"
+version = "0.8.0"
 dependencies = [
  "aede-core",
  "hyper",
@@ -93,7 +93,7 @@ dependencies = [
 
 [[package]]
 name = "aede-dsp"
-version = "0.7.5"
+version = "0.8.0"
 dependencies = [
  "biquad",
  "ebur128",
@@ -103,7 +103,7 @@ dependencies = [
 
 [[package]]
 name = "aede-mcp"
-version = "0.7.5"
+version = "0.8.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -111,7 +111,7 @@ dependencies = [
 
 [[package]]
 name = "aede-moods"
-version = "0.7.5"
+version = "0.8.0"
 dependencies = [
  "rustfft",
  "serde",
@@ -119,7 +119,7 @@ dependencies = [
 
 [[package]]
 name = "aede-presets"
-version = "0.7.5"
+version = "0.8.0"
 dependencies = [
  "serde_json",
 ]
@@ -933,7 +933,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.119",
+ "syn 3.0.6",
 ]
 
 [[package]]
@@ -1409,7 +1409,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -1463,8 +1463,8 @@ checksum = "aedcfb3409746eddb02b9e19ebda1c3394f759a152e48ee875a0844d1b955484"
 
 [[package]]
 name = "flaccompagnon-core"
-version = "0.10.0"
-source = "git+https://github.com/craft-and-code/FlacCompagnon?rev=af44806cf486efd4a148c986c6c5d0ad52696250#af44806cf486efd4a148c986c6c5d0ad52696250"
+version = "0.11.0"
+source = "git+https://github.com/craft-and-code/FlacCompagnon?tag=v0.11.0#7d3079c5963218c64040da4c2eda8631d7227cce"
 dependencies = [
  "aede-audio",
  "claxon",
@@ -1483,8 +1483,8 @@ dependencies = [
 
 [[package]]
 name = "flaccompagnon-spectrogram"
-version = "0.10.0"
-source = "git+https://github.com/craft-and-code/FlacCompagnon?rev=af44806cf486efd4a148c986c6c5d0ad52696250#af44806cf486efd4a148c986c6c5d0ad52696250"
+version = "0.11.0"
+source = "git+https://github.com/craft-and-code/FlacCompagnon?tag=v0.11.0#7d3079c5963218c64040da4c2eda8631d7227cce"
 dependencies = [
  "fontdue",
  "png 0.18.1",
@@ -1856,7 +1856,7 @@ dependencies = [
  "gobject-sys 0.21.5",
  "libc",
  "system-deps 7.0.8",
- "windows-sys 0.52.0",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -3344,7 +3344,7 @@ version = "0.7.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "680998035259dcfcafe653688bf2aa6d3e2dc05e98be6ab46afb089dc84f1df8"
 dependencies = [
- "proc-macro-crate 3.5.0",
+ "proc-macro-crate 1.3.1",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -3778,7 +3778,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "phemios"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "aede-devices",
  "cc",
@@ -3801,7 +3801,7 @@ dependencies = [
 
 [[package]]
 name = "phemios-cd"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "aede-audio",
  "cd-da-reader",
@@ -3810,7 +3810,7 @@ dependencies = [
 
 [[package]]
 name = "phemios-core"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "aede-audio",
  "aede-autoeq",
@@ -3835,7 +3835,7 @@ dependencies = [
 
 [[package]]
 name = "phemios-dvd"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "aede-audio",
  "libloading",
@@ -3846,7 +3846,7 @@ dependencies = [
 
 [[package]]
 name = "phemios-dvd-reader"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "phemios-dvd",
  "raw-window-handle",
@@ -3856,14 +3856,14 @@ dependencies = [
 
 [[package]]
 name = "phemios-glib-regression"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "glib 0.18.5",
 ]
 
 [[package]]
 name = "phemios-transfer"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bytes",
  "futures",
@@ -4373,7 +4373,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -5606,7 +5606,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -6405,7 +6405,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]

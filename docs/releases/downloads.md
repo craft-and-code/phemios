@@ -1,4 +1,4 @@
-Phémios includes its local Aède engine; a separate server is optional. The [0.3.0 release notes](v0.3.0.md) and [GitHub release](https://github.com/craft-and-code/phemios/releases/tag/v0.3.0) provide exact download/checksum links. This generic matrix documents naming; tagged workflows use their own `docs/releases/vVERSION.md` notes.
+Phémios includes its local Aède engine; a separate server is optional. The [latest GitHub release](https://github.com/craft-and-code/phemios/releases/latest) and the [0.4.0 release notes](v0.4.0.md) provide exact download and checksum links. This generic matrix documents naming; tagged workflows use their own `docs/releases/vVERSION.md` notes.
 
 | System                             | Installer                                                                  |
 | ---------------------------------- | -------------------------------------------------------------------------- |

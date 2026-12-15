@@ -49,12 +49,12 @@ export async function prepareDvdReader({ development = false } = {}) {
   await mkdir(join(contents, "MacOS"), { recursive: true });
   await mkdir(join(contents, "Resources"), { recursive: true });
   await cp(executable, binary);
+  const config = JSON.parse(await readFile(join(root, "src-tauri/tauri.conf.json"), "utf8"));
   await cp(join(root, "src-tauri/icons/icon.icns"), join(contents, "Resources/icon.icns"));
   await writeFile(
     join(contents, "Info.plist"),
-    `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleExecutable</key><string>phemios-dvd-reader</string><key>CFBundleIdentifier</key><string>fr.craftandcode.phemios.dvd-reader</string><key>CFBundleName</key><string>Phémios DVD</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleVersion</key><string>0.3.1</string><key>CFBundleIconFile</key><string>icon.icns</string><key>LSUIElement</key><true/><key>NSHighResolutionCapable</key><true/></dict></plist>`,
+    `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleExecutable</key><string>phemios-dvd-reader</string><key>CFBundleIdentifier</key><string>fr.craftandcode.phemios.dvd-reader</string><key>CFBundleName</key><string>Phémios DVD</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleVersion</key><string>${config.version}</string><key>CFBundleIconFile</key><string>icon.icns</string><key>LSUIElement</key><true/><key>NSHighResolutionCapable</key><true/></dict></plist>`,
   );
-  const config = JSON.parse(await readFile(join(root, "src-tauri/tauri.conf.json"), "utf8"));
   const identity = process.env.APPLE_SIGNING_IDENTITY ?? config.bundle.macOS.signingIdentity ?? "-";
   // Ad-hoc builds cannot satisfy library validation. Keep that C decoder in a
   // separate process, without accounts/credentials; never relax the primary App.
