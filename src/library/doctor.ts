@@ -74,7 +74,7 @@ export const issueLabels: Record<string, string> = {
   missing_track_number: "Numéro de piste manquant",
   missing_duration: "Durée manquante",
   duplicate_track: "Pistes potentiellement en double",
-  same_audio: "Audio identique",
+  same_audio: "Empreinte acoustique concordante",
   duplicate_album: "Albums potentiellement en double",
   other_edition: "Autre édition",
   md5_mismatch: "MD5 audio différent",
@@ -104,7 +104,8 @@ const issueAdvice: Record<string, string> = {
     "Aède n’a pas pu déterminer la durée. Vérifiez que le fichier se lit et contrôlez son intégrité.",
   duplicate_track:
     "Le titre, l’artiste et la durée sont proches. Comparez les fichiers avant de conclure à un doublon.",
-  same_audio: "Aède a relevé la même empreinte audio pour ces fichiers.",
+  same_audio:
+    "Aède a relevé la même empreinte acoustique pour ces fichiers. Vérifiez leur contenu audio avant de conclure à un doublon.",
   duplicate_album:
     "Plusieurs copies de cet album ont une qualité comparable. Comparez les éditions avant d’en retirer une.",
   other_edition:
@@ -137,7 +138,7 @@ const issueAdvice: Record<string, string> = {
 /** Present actionable text by stable issue code. Keep the raw detail available separately. */
 export function doctorIssueAdvice(issue: DoctorIssue): string {
   const advice = Object.hasOwn(issueAdvice, issue.type) ? issueAdvice[issue.type] : undefined;
-  if (locale() === "en") return issue.detail;
+  if (locale() === "en" && issue.type !== "same_audio") return issue.detail;
   if (issue.type === "suspicious_year") {
     const year = /^year announced: (\d+)$/.exec(issue.detail)?.[1];
     if (year) return t("Année indiquée : {0}. Vérifiez les métadonnées du fichier.", year);

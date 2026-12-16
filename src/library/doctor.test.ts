@@ -1,5 +1,9 @@
-import { expect, it } from "vitest";
-import { parseDoctor } from "./doctor";
+import { afterEach, expect, it } from "vitest";
+import { changeLanguage, t } from "../i18n";
+import { doctorIssueAdvice, issueLabels, parseDoctor } from "./doctor";
+
+afterEach(() => changeLanguage("fr"));
+
 const issue = {
   type: "missing_title",
   label: "Missing title",
@@ -28,6 +32,21 @@ it("retains actual findings and bounded file previews without inventing repairs"
       0,
     ).items[0]?.file_count,
   ).toBe(25);
+});
+it("describes a matching acoustic fingerprint without claiming exact audio equality", () => {
+  const evidence = {
+    ...issue,
+    type: "same_audio",
+    label: "the same audio",
+    detail: "2 files are the same recording (379.1 kB recoverable)",
+  };
+  const match = parseDoctor({ ...report(), items: [evidence] }, 0).items[0]!;
+  expect(t(issueLabels.same_audio!)).toBe("Empreinte acoustique concordante");
+  expect(doctorIssueAdvice(match)).toContain("avant de conclure à un doublon");
+  changeLanguage("en");
+  expect(t(issueLabels.same_audio!)).toBe("Matching acoustic fingerprint");
+  expect(doctorIssueAdvice(match)).toContain("before treating them as duplicates");
+  expect(match.detail).toContain("379.1 kB recoverable");
 });
 it("rejects incomplete pages, summaries and dishonest file previews", () => {
   expect(() => parseDoctor({ ...report(), items: [] }, 0)).toThrow();
