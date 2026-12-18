@@ -88,12 +88,12 @@ impl Worker {
         };
         #[cfg(target_os = "macos")]
         let signals = {
-            let mut signals = Signals::default();
+            let mut signals = Signals::with_volume(self.level.clone());
             signals.airplay = selected.airplay.clone();
             signals
         };
         #[cfg(not(target_os = "macos"))]
-        let signals = Signals::default();
+        let signals = Signals::with_volume(self.level.clone());
         let signals = Arc::new(signals);
         let output = if source.native_format() {
             let rate = format.pcm.sample_rate();

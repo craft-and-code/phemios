@@ -19,7 +19,7 @@ pub(super) struct Signals {
     pub airplay: crate::airplay_pcm::Route,
     pub sleep: super::sleep::SleepSignals,
     next_output: AtomicU64,
-    pub volume: AtomicU64,
+    pub volume: Arc<AtomicU64>,
     pub ramp_ms: AtomicU32,
     pub processed: AtomicBool,
     pub short_prefill: AtomicBool,
@@ -42,6 +42,11 @@ pub(super) struct Signals {
 }
 impl Default for Signals {
     fn default() -> Self {
+        Self::with_volume(Arc::new(AtomicU64::new(0.5_f64.to_bits())))
+    }
+}
+impl Signals {
+    pub(super) fn with_volume(volume: Arc<AtomicU64>) -> Self {
         Self {
             #[cfg(target_os = "macos")]
             airplay: Default::default(),
@@ -53,7 +58,7 @@ impl Default for Signals {
             callback_frames: AtomicUsize::new(0),
             admitted_capacity: AtomicUsize::new(usize::MAX),
             starvation_events: AtomicU32::new(0),
-            volume: AtomicU64::new(0.5_f64.to_bits()),
+            volume,
             ramp_ms: AtomicU32::new(5),
             dop_muted: AtomicBool::new(false),
             paused: AtomicBool::new(true),
@@ -67,8 +72,7 @@ impl Default for Signals {
             spectrum: std::array::from_fn(|_| AtomicU64::new(0_f64.to_bits())),
         }
     }
-}
-impl Signals {
+
     /// Upstream PCM already includes gain; exact-grid preservation is independent of DSP intent.
     fn processed_pcm(&self) {
         self.processed.store(true, Ordering::Release);
@@ -211,11 +215,8 @@ fn render<T: DeviceSample>(
         .as_ref()
         .is_some_and(|pilot| pilot.pending());
     let pilot_enabled = pilot_pending && volume > 0.;
-    let gain = if processed && !(pilot_pending && volume == 0.) {
-        1.
-    } else {
-        volume
-    };
+    // A mute request must also silence DSP frames queued at the previous gain.
+    let gain = if processed && volume > 0. { 1. } else { volume };
     let sleep_now = signals.sleep.now();
     let mut frames = 0;
     let mut missing = 0;

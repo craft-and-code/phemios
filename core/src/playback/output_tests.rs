@@ -5,6 +5,47 @@ fn completed_signals() -> Signals {
     signals
 }
 #[test]
+fn the_first_mute_silences_dsp_frames_already_queued_at_the_device() {
+    let (mut producer, mut consumer) = RingBuffer::new(4);
+    let sample = crate::playback::bus_test_support::stereo([0.25, -0.5]);
+    for _ in 0..3 {
+        producer.push(sample).unwrap();
+    }
+    let volume = Arc::new(AtomicU64::new(0.5_f64.to_bits()));
+    let signals = Signals::with_volume(volume.clone());
+    signals.finished.store(true, Ordering::Release);
+    signals.processed.store(true, Ordering::Release);
+    signals.paused.store(false, Ordering::Release);
+    let consumed = AtomicU64::new(0);
+    let mut spectrum = super::super::spectrum::Spectrum::new(48000);
+    let mut transport = super::super::transport::Transport::new(48000, Arc::default());
+    let mut block = [0.; 2];
+    let mut callback = |output: &mut [f64]| {
+        render(
+            output,
+            2,
+            &mut consumer,
+            &signals,
+            &consumed,
+            &mut spectrum,
+            &mut transport,
+        );
+    };
+    callback(&mut block);
+    assert_eq!(block, [0.25, -0.5]);
+
+    volume.store(0_f64.to_bits(), Ordering::Relaxed);
+    callback(&mut block);
+    assert_eq!(block, [0.; 2]);
+    assert_eq!(consumed.load(Ordering::Acquire), 2);
+
+    volume.store(0.5_f64.to_bits(), Ordering::Relaxed);
+    callback(&mut block);
+    assert_eq!(block, [0.25, -0.5]);
+    assert_eq!(consumed.load(Ordering::Acquire), 3);
+}
+
+#[test]
 fn paused_and_empty_callbacks_do_not_acknowledge_silence_as_listening() {
     let (mut producer, mut consumer) = RingBuffer::new(4);
     producer
