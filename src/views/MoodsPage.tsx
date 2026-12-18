@@ -12,6 +12,8 @@ import {
 import { createKeyedRows } from "../library/keyed-rows";
 import { moodSearch } from "../library/personal-search";
 import { QueueAppend } from "../components/QueueAppend";
+import { MoodTrackRow } from "../components/MoodTrackRow";
+import { MoodSelectionActions } from "../components/MoodSelectionActions";
 import { retainedMoodDirectory, type MoodReply } from "../library/retained-mood-page";
 import { MoodFeatures } from "../components/MoodFeatures";
 import { moodRefreshForJob } from "../library/mood-features";
@@ -33,13 +35,7 @@ import { batch, createMemo, on, createEffect, createSignal, onCleanup, For, Show
 import { locale, t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { requestAede } from "../platform/desktop";
-import {
-  moodName,
-  moodReason,
-  moodRuleUpdate,
-  type MoodDraft,
-  type MoodRule,
-} from "../library/moods";
+import { moodName, moodRuleUpdate, type MoodDraft, type MoodRule } from "../library/moods";
 import { Icon } from "../components/Icon";
 import { CatalogueArtwork } from "../components/CatalogueArtwork";
 import { EmptyState } from "../components/EmptyState";
@@ -602,40 +598,23 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
                 )}
               </Show>
             </div>
-            <div class="choices">
-              <Show when={rule()}>
-                {(row) => (
-                  <>
-                    <IconButton
-                      class="icon-button"
-                      disabled={library.session()?.account.role === "auditor"}
-                      label={
-                        row().acoustic
-                          ? t("Modifier la couleur de l’ambiance")
-                          : t("Modifier l’ambiance")
-                      }
-                      onClick={() => edit(row())}
-                      icon={<Icon name={row().acoustic ? "palette" : "edit"} />}
-                    />
-                    <Show when={!!current()?.total}>
-                      <button
-                        type="button"
-                        class="primary"
-                        disabled={
-                          busy() ||
-                          library.session()?.account.role === "auditor" ||
-                          library.player.busy() ||
-                          !library.player.canStart(`track:@phemios/${library.source()}/queue`)
-                        }
-                        onClick={() => void play()}
-                      >
-                        <Icon name="play" /> {t("Lire cette ambiance")}
-                      </button>
-                    </Show>
-                  </>
-                )}
-              </Show>
-            </div>
+            <Show when={rule()}>
+              {(row) => (
+                <MoodSelectionActions
+                  colorOnly={!!row().acoustic}
+                  canEdit={library.session()?.account.role !== "auditor"}
+                  hasTracks={!!current()?.total}
+                  playDisabled={
+                    busy() ||
+                    library.session()?.account.role === "auditor" ||
+                    library.player.busy() ||
+                    !library.player.canStart(`track:@phemios/${library.source()}/queue`)
+                  }
+                  onEdit={() => edit(row())}
+                  onPlay={() => void play()}
+                />
+              )}
+            </Show>
           </div>
         </Show>
       </StickyHeader>
@@ -805,27 +784,20 @@ export function MoodsPage(props: { query: string; navigation: MoodNavigation }) 
         >
           <For each={current()?.items ?? []}>
             {(item) => (
-              <li classList={{ "mood-track-returned": returnedTrack() === item.reference }}>
-                <a
-                  data-mood-track={item.reference}
-                  href={`#/track/${encodeURIComponent(item.reference)}`}
-                >
+              <MoodTrackRow
+                item={item}
+                returned={returnedTrack() === item.reference}
+                artwork={
                   <Show when={item.release}>
                     {(reference) => <CatalogueArtwork reference={reference()} />}
                   </Show>
-                  <strong>{item.title}</strong>
-                  <small>{moodReason(item.reason)}</small>
-                </a>
-                <QueueAppend reference={item.reference} title={item.title} />
-                <button
-                  class="icon-button"
-                  aria-label={t("Lire {0}", item.title)}
-                  disabled={!library.player.canStart(item.reference) || library.player.busy()}
-                  onClick={() => void library.player.startReference(item.reference)}
-                >
-                  <Icon name="play" />
-                </button>
-              </li>
+                }
+                append={<QueueAppend reference={item.reference} title={item.title} />}
+                playDisabled={!library.player.canStart(item.reference) || library.player.busy()}
+                onPlay={async () => {
+                  await library.player.startReference(item.reference);
+                }}
+              />
             )}
           </For>
         </ul>

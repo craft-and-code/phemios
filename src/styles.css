@@ -550,6 +550,17 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
 .mood-tracks li:is(:hover, .mood-track-returned) {
   background: var(--surface);
 }
+.mood-tracks .row-play.icon-button {
+  background: transparent;
+}
+.mood-tracks .queue-append.icon-button {
+  width: var(--row-action-size);
+  height: var(--row-action-size);
+}
+.mood-tracks .queue-append.icon-button > svg {
+  width: 16px;
+  height: 16px;
+}
 .mood-tracks a {
   display: grid;
   grid-template-columns: 40px minmax(0, 1.5fr) minmax(0, 1fr);
@@ -2796,6 +2807,11 @@ main:has(> .tracks-page) {
 }
 .mood-selection-heading > .choices {
   flex-wrap: wrap;
+  align-items: stretch;
+}
+.mood-selection-heading .mood-play-all {
+  min-height: var(--row-action-size);
+  padding: 4px 10px;
 }
 .mood-features > .page-heading {
   margin-bottom: 0;
