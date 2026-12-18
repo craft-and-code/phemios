@@ -5,6 +5,7 @@ function controls(status: PlaybackState["status"], busy = false) {
   return {
     player: {
       busy: () => busy,
+      canStep: vi.fn(() => !busy),
       radioQueueActive: () => false,
       state: () => ({ ...idlePlayback, status }),
       toggleMute: vi.fn(async () => {}),
@@ -20,7 +21,7 @@ it("keeps preemptive native mute available without an active browser source", as
   expect(audio.player.toggleMute).toHaveBeenCalledOnce();
   expect(audio.player.action).not.toHaveBeenCalled();
 });
-it.each(["playing", "paused", "ended"] as const)(
+it.each(["playing", "paused", "connecting", "ended", "error"] as const)(
   "stops the native %s selection",
   async (status) => {
     const audio = controls(status);
@@ -28,6 +29,21 @@ it.each(["playing", "paused", "ended"] as const)(
     expect(audio.player.action).toHaveBeenCalledExactlyOnceWith("stop");
   },
 );
+it.each(["next", "previous"] as const)(
+  "routes %s to a prepared native queue while stopped",
+  async (action) => {
+    const audio = controls("idle");
+    await controlAudioShortcut(action, audio);
+    expect(audio.player.canStep).toHaveBeenCalledExactlyOnceWith(action === "next" ? 1 : -1);
+    expect(audio.player.action).toHaveBeenCalledExactlyOnceWith(action);
+  },
+);
+it("ignores Next at the end of the active queue when the footer also disables it", async () => {
+  const audio = controls("playing");
+  audio.player.canStep.mockReturnValue(false);
+  await controlAudioShortcut("next", audio);
+  expect(audio.player.action).not.toHaveBeenCalled();
+});
 it.each(["mute", "stop"] as const)(
   "does not submit native %s during a busy transition",
   async (action) => {
@@ -191,7 +207,7 @@ it.each(
 );
 
 it.each(
-  (["idle", "playing", "paused"] as const).flatMap((status) =>
+  (["idle", "playing", "connecting", "paused"] as const).flatMap((status) =>
     [false, true].map((busy) => ({ status, busy })),
   ),
 )("retains native Space behavior for $status (busy=$busy)", async ({ status, busy }) => {
@@ -219,7 +235,52 @@ it.each(
   expect(audio.player.startReference).toHaveBeenCalledTimes(!busy && status === "idle" ? 1 : 0);
   expect(audio.player.action).toHaveBeenCalledTimes(!busy && status !== "idle" ? 1 : 0);
   if (!busy && status !== "idle")
-    expect(audio.player.action).toHaveBeenCalledWith(status === "playing" ? "pause" : "resume");
+    expect(audio.player.action).toHaveBeenCalledWith(status === "paused" ? "resume" : "pause");
+  if (!busy && status === "connecting") {
+    audio.player.action.mockClear();
+    await toggleAudioShortcut(audio, "release:contextual", { intent: "pause" });
+    expect(audio.player.action).toHaveBeenCalledExactlyOnceWith("pause");
+  }
+});
+
+it("does not toggle a buffering native queue when the system explicitly requests Play", async () => {
+  const reference = "track:buffering";
+  const audio = {
+    player: {
+      ...controls("connecting").player,
+      queue: () => [
+        {
+          reference,
+          title: "Buffering",
+          album: null,
+          index: 0,
+          artist: "",
+          number: 1,
+          albumTotal: 1,
+        },
+      ],
+      togglePlayback: vi.fn(async () => {}),
+      startReference: vi.fn(async () => {}),
+    },
+    radio: {
+      station: () => undefined,
+      status: () => "idle" as const,
+      pause: vi.fn(),
+      resume: vi.fn(),
+    },
+    podcast: {
+      episode: () => undefined,
+      status: () => "idle" as const,
+      pause: vi.fn(),
+      resume: vi.fn(async () => {}),
+    },
+  };
+  await toggleAudioShortcut(audio, "", { intent: "play" });
+  expect(audio.player.togglePlayback).not.toHaveBeenCalled();
+  expect(audio.player.action).not.toHaveBeenCalled();
+  expect(audio.player.startReference).not.toHaveBeenCalled();
+  await toggleAudioShortcut(audio, "", { intent: "pause" });
+  expect(audio.player.togglePlayback).toHaveBeenCalledOnce();
 });
 
 it.each(["next", "previous"] as const)(

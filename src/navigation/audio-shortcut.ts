@@ -1,4 +1,4 @@
-import { footerTransport } from "./contextual-play";
+import { canStopPlayback, footerTransport, playbackToggleAction } from "./contextual-play";
 import type { createPlayback } from "../library/playback";
 import type { createRadioPlayback } from "../radio/playback";
 import type { createPodcastPlayback } from "../podcasts/playback";
@@ -18,13 +18,16 @@ type Dvd = {
 type Audio = {
   dvd?: Dvd;
   albumVideo?: Pick<Video, "current" | "mute" | "stop" | "step">;
-  player: Pick<ReturnType<typeof createPlayback>, "busy" | "state" | "toggleMute" | "action"> & {
+  player: Pick<
+    ReturnType<typeof createPlayback>,
+    "busy" | "state" | "toggleMute" | "canStep" | "action"
+  > & {
     radioQueueActive: () => boolean;
   };
   radio: Pick<ReturnType<typeof createRadioPlayback>, "station" | "mute" | "stop">;
   podcast: Pick<ReturnType<typeof createPodcastPlayback>, "episode" | "mute" | "stop">;
 };
-/** Route global transport shortcuts without changing page-specific Play selection. */
+/** Route global transport shortcuts; report a native queue step refused by the footer. */
 export async function controlAudioShortcut(
   action: "mute" | "stop" | "next" | "previous",
   audio: Audio,
@@ -58,8 +61,12 @@ export async function controlAudioShortcut(
   }
   if (player.busy()) return;
   if (action === "mute") await player.toggleMute();
-  else if (["playing", "paused", "ended"].includes(player.state().status))
+  else if (action === "stop") {
+    if (canStopPlayback(player.state().status)) await player.action(action);
+  } else {
+    if (!player.canStep(action === "next" ? 1 : -1)) return false;
     await player.action(action);
+  }
 }
 
 type ToggleAudio = {
@@ -114,10 +121,11 @@ export async function toggleAudioShortcut(
       : keyboardTransport === "radio"
         ? audio.radio
         : undefined;
-  const status = media?.status() ?? player.state().status;
+  const status = media?.status() ?? player.state().status,
+    toggle = playbackToggleAction(status);
   if (
-    (system?.intent === "play" && status === "playing") ||
-    (system?.intent === "pause" && status !== "playing" && status !== "connecting")
+    (system?.intent === "play" && toggle === "pause") ||
+    (system?.intent === "pause" && toggle !== "pause")
   )
     return;
   if (media) {
@@ -130,7 +138,6 @@ export async function toggleAudioShortcut(
     await player.togglePlayback();
     return;
   }
-  if (player.state().status === "playing") await player.action("pause");
-  else if (player.state().status === "paused") await player.action("resume");
+  if (toggle !== "start") await player.action(toggle);
   else if (reference) await player.startReference(reference);
 }

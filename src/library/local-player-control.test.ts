@@ -24,6 +24,7 @@ function fixture() {
   };
   const player = {
     busy: vi.fn(() => false),
+    canStep: vi.fn<(direction: -1 | 1) => boolean>(() => true),
     state: () => state,
     current: () => ({ title: "First" }),
     queue: () => [{ reference: state.reference }],
@@ -118,6 +119,14 @@ it("pause, resume and stop share the footer transport and retained queue", async
     await localPlayerCommand(library, owner, () => true, { action });
   expect(player.action.mock.calls.map(([action]) => action)).toEqual(["next", "previous", "stop"]);
   expect(player.startReference).not.toHaveBeenCalled();
+});
+it("refuses Next at the end of the native queue instead of acknowledging a no-op", async () => {
+  const { library, player } = fixture();
+  player.canStep.mockReturnValue(false);
+  await expect(localPlayerCommand(library, owner, () => true, { action: "next" })).rejects.toThrow(
+    /unavailable/,
+  );
+  expect(player.action).not.toHaveBeenCalled();
 });
 it("refuses retired owners, busy players, foreign references and hidden selections", async () => {
   const { library, player } = fixture();

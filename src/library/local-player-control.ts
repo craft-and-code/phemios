@@ -207,9 +207,14 @@ export async function localPlayerCommand(
       await toggleAudioShortcut(library, "", {
         intent: request.action === "resume" ? "play" : "pause",
       });
-    else if (["next", "previous", "stop"].includes(request.action))
-      await controlAudioShortcut(request.action as "next" | "previous" | "stop", library);
-    else throw Error("Unknown Phémios player command");
+    else if (
+      request.action === "next" ||
+      request.action === "previous" ||
+      request.action === "stop"
+    ) {
+      if ((await controlAudioShortcut(request.action, library)) === false)
+        throw Error("Queue navigation is unavailable at this position");
+    } else throw Error("Unknown Phémios player command");
   }
   if (!admitted()) throw Error("Phémios local account changed during playback admission");
   const error = controlled ? controlled.actor.error() : player.error();

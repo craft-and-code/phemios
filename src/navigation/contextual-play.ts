@@ -7,6 +7,10 @@ export function playbackToggleAction(status: string): "pause" | "resume" | "star
       ? "resume"
       : "start";
 }
+/** Stop can retire a buffering or failed transport as well as an audible one. */
+export function canStopPlayback(status: string): boolean {
+  return ["playing", "paused", "connecting", "ended", "error"].includes(status);
+}
 /** A detail selection wins; Cover Flow's front album precedes other visible Play controls. */
 export function contextualReference(
   detail: string,

@@ -16,7 +16,11 @@ import { NetworkAudio } from "./NetworkAudio";
 import { cdReference } from "../cd/model";
 import { DurationToggle } from "./DurationToggle";
 import { PlayerTransport } from "./PlayerTransport";
-import { playbackToggleAction, repeatDisabled } from "../navigation/contextual-play";
+import {
+  canStopPlayback,
+  playbackToggleAction,
+  repeatDisabled,
+} from "../navigation/contextual-play";
 import { playbackDisplay, playbackStatusLabel } from "../library/playback-display";
 import { playbackTransport } from "../library/playback-transport";
 import { ChoiceSelect } from "./ChoiceSelect";
@@ -191,10 +195,7 @@ export function PlayerBar(
               />
               <button
                 class="icon-button transport-stop"
-                disabled={
-                  player.busy() ||
-                  !["playing", "paused", "connecting", "ended", "error"].includes(state().status)
-                }
+                disabled={player.busy() || !canStopPlayback(state().status)}
                 aria-label={t("Arrêter la lecture")}
                 onClick={() => void player.action("stop")}
               >
