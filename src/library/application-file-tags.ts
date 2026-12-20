@@ -141,8 +141,10 @@ export function installFileTagApplicationControls(library: Library) {
         return applicationPage(
           editor.rows().map((item) => {
             const selected = editor.selected().includes(item.reference);
-            return encodedSize(item) <= 8192
-              ? { ...item, selected }
+            const { acoustic, ...row } = item;
+            const result = { ...row, ...(acoustic ? { acousticRevision: acoustic.revision } : {}) };
+            return encodedSize(result) <= 8192
+              ? { ...result, selected }
               : {
                   reference: item.reference,
                   file_name: item.file_name.slice(0, 512),

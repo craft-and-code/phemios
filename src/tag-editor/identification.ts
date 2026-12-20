@@ -36,6 +36,8 @@ export function createTagIdentification(options: {
   const [positions, setPositions] = createSignal<Position[]>([]);
   const [position, setPosition] = createSignal("");
   const [message, setMessage] = createSignal("");
+  const [staleReference, setStaleReference] = createSignal<string>();
+  const fileChanged = () => t("Le fichier a changé. Relancez l’identification sonore.");
   const clearEdition = () => {
     setRelease("");
     setPositions([]);
@@ -48,6 +50,7 @@ export function createTagIdentification(options: {
     setNext(null);
     clearEdition();
     setMessage("");
+    setStaleReference(undefined);
   };
   createEffect(() => {
     options.scope();
@@ -59,20 +62,32 @@ export function createTagIdentification(options: {
       !held ||
       !options
         .rows()
-        .some((r) => r.reference === held.reference && r.snapshot.revision === held.revision)
+        .some(
+          (r) =>
+            r.reference === held.reference && r.snapshot.revision === held.revision && !r.readOnly,
+        )
     )
-      throw Error(t("Le fichier a changé. Relancez l’identification sonore."));
+      throw Error(fileChanged());
     return held;
   };
-  const editionPage = async (id: string, offset: number) =>
+  const editionPage = (id: string, offset: number) =>
     options.run(async (scope, current) => {
-      admitAnalysis();
+      const held = admitAnalysis();
+      if (!held.matches.some((match) => match.id === id)) return;
+      if (!offset) {
+        setRecording(id);
+        setEditions([]);
+        setNext(null);
+        clearEdition();
+        setMessage("");
+      }
       const response = await options.request(
         "/api/admin/v1/file-tags/identify",
         { operation: "editions", recording_id: id, offset },
         scope,
       );
       if (!current()) return;
+      admitAnalysis();
       const page = parseEditions(response, id, offset);
       const previous = offset ? editions() : [];
       if (page.items.some((row) => previous.some((old) => old.id === row.id)))
@@ -85,6 +100,7 @@ export function createTagIdentification(options: {
     });
   return {
     analysis,
+    resultReference: () => analysis()?.reference ?? staleReference(),
     recording,
     editions,
     next,
@@ -92,6 +108,13 @@ export function createTagIdentification(options: {
     positions,
     position,
     message,
+    refresh(reference: string, revision: string | null) {
+      const held = analysis();
+      if (held?.reference !== reference || held.revision === revision) return;
+      reset();
+      setStaleReference(reference);
+      setMessage(fileChanged());
+    },
     reset() {
       if (options.writable()) reset();
     },
@@ -116,7 +139,7 @@ export function createTagIdentification(options: {
         const response = raw as {
           identification?: { reference?: unknown; revision?: unknown; matches?: unknown };
         };
-        const data = response.identification;
+        const data = response?.identification;
         const originals = readTagRows(raw, [reference], scope.source);
         const actual = originals.rows[0];
         if (
@@ -142,13 +165,7 @@ export function createTagIdentification(options: {
       });
     },
     async chooseRecording(id: string) {
-      if (!options.writable() || !admitAnalysis().matches.some((m) => m.id === id)) return;
-      setRecording(id);
-      setEditions([]);
-      setNext(null);
-      clearEdition();
-      setMessage("");
-      return editionPage(id, 0);
+      if (options.writable()) return editionPage(id, 0);
     },
     moreEditions() {
       const offset = next();
@@ -166,6 +183,7 @@ export function createTagIdentification(options: {
           scope,
         );
         if (!current()) return;
+        admitAnalysis();
         const rows = parsePositions(raw, id).filter((p) => p.recording_id === recording());
         setRelease(id);
         setPositions(rows);

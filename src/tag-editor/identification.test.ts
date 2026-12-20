@@ -138,9 +138,64 @@ it("refuses an acoustic proposal after the original file has changed and retains
   });
   await expect(f.editor.beginReview()).rejects.toThrow(/identification sonore/);
   expect(f.editor.review()).toBeUndefined();
+  expect(id.analysis()).toBeUndefined();
   expect(f.editor.pending()[0]?.fields.title).toEqual(["Chosen title"]);
   f.editor.discard();
-  expect(f.editor.rows()[0]?.acousticRevision).toBeUndefined();
+  expect(f.editor.rows()[0]?.acoustic).toBeUndefined();
+});
+
+it.each([false, true])(
+  "replaces only the prior acoustic proposal (changed file: %s)",
+  async (changed) => {
+    const f = await setup(),
+      id = await choose(f);
+    id.choosePosition("1:3");
+    id.propose();
+    f.editor.change(reference, "artist", ["Manual artist"]);
+    f.editor.change(reference, "comment", ["Manual comment"]);
+
+    if (changed) {
+      const raw = analysis();
+      const revision = "b".repeat(64);
+      raw.items[0]!.snapshot = { ...untagged, revision, fields: { genre: ["Updated genre"] } };
+      raw.identification.revision = revision;
+      f.request.mockResolvedValueOnce(raw);
+    }
+    await choose(f);
+    id.choosePosition("1:12");
+    id.propose();
+
+    expect(f.editor.pending()[0]?.fields).toEqual({
+      artist: ["Manual artist"],
+      comment: ["Manual comment"],
+      title: ["Bonus alternative"],
+      track: ["12/12"],
+      "extra:MUSICBRAINZ_TRACKID": [recording],
+      "extra:MUSICBRAINZ_ALBUMID": [edition],
+    });
+    const row = f.editor.rows()[0];
+    expect(row?.draft.genre).toEqual(changed ? ["Updated genre"] : undefined);
+    expect(row?.acoustic?.revision).toBe(changed ? "b".repeat(64) : original.revision);
+  },
+);
+
+it("retires stale candidates before a click can request another edition", async () => {
+  const f = await setup(),
+    id = await choose(f);
+  const refreshed = analysis();
+  refreshed.items[0]!.snapshot = { ...untagged, revision: "b".repeat(64) };
+  f.request.mockResolvedValueOnce(refreshed);
+  await f.editor.verify();
+
+  expect(id.analysis()).toBeUndefined();
+  expect(id.editions()).toEqual([]);
+  expect(id.positions()).toEqual([]);
+  expect(id.resultReference()).toBe(reference);
+  expect(id.message()).toMatch(/Relancez l’identification sonore/);
+  f.request.mockClear();
+  await expect(id.chooseRecording(recording)).rejects.toThrow(/changé/);
+  expect(f.editor.error()).toMatch(/Relancez l’identification sonore/);
+  expect(f.request).not.toHaveBeenCalled();
 });
 it("does not choose a match automatically and retires late analysis after account replacement", async () => {
   const f = await setup();
@@ -183,7 +238,7 @@ it("restoring every acoustic proposal retires its binding before later manual ed
   for (const field of Object.keys(f.editor.pending()[0]!.fields))
     f.editor.restore(reference, field);
   expect(f.editor.pending()).toEqual([]);
-  expect(f.editor.rows()[0]!.acousticRevision).toBeUndefined();
+  expect(f.editor.rows()[0]!.acoustic).toBeUndefined();
   f.editor.change(reference, "title", ["Manual title"]);
   f.request.mockResolvedValueOnce({
     items: [

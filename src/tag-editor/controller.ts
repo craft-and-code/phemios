@@ -28,6 +28,23 @@ export interface Change {
 }
 type Scope = TagEditorScope;
 const root = "/api/admin/v1/file-tags";
+
+function manualChanges(row: TagRow) {
+  const fields = changes(row);
+  for (const field of row.acoustic?.fields ?? []) delete fields[field];
+  return fields;
+}
+
+function manualDraft(row: TagRow, draft: Fields): TagRow {
+  const acoustic = row.acoustic;
+  const fields = acoustic?.fields.filter((key) => !different(row.draft[key], draft[key]));
+  return {
+    ...row,
+    draft,
+    acoustic: acoustic && fields?.length ? { ...acoustic, fields } : undefined,
+  };
+}
+
 /** An application-owned, account-scoped draft. Only a captured human review can publish files. */
 export function createTagEditor(options: {
   scope: () => Scope;
@@ -88,7 +105,8 @@ export function createTagEditor(options: {
       if (current()) setBusy(false);
     }
   }
-  function stage(edits: readonly { reference: string; field: string; values: string[] }[]) {
+  type Edit = { reference: string; field: string; values: string[] };
+  function admitEdits(edits: readonly Edit[]) {
     admit();
     for (const edit of edits) {
       const row = rows().find((r) => r.reference === edit.reference);
@@ -105,24 +123,24 @@ export function createTagEditor(options: {
       )
         throw Error(t("Piste ou champ de tags invalide."));
     }
+  }
+  function stage(edits: readonly Edit[]) {
+    admitEdits(edits);
     applyEdits(edits);
   }
-  function applyEdits(edits: readonly { reference: string; field: string; values: string[] }[]) {
+  function applyEdits(edits: readonly Edit[]) {
     setRows((previous) =>
       previous.map((row) => {
         const values = edits.filter((e) => e.reference === row.reference);
-        return values.length
-          ? {
-              ...row,
-              ...(row.snapshot.revision === null
-                ? { touched: [...new Set([...(row.touched ?? []), ...values.map((e) => e.field)])] }
-                : {}),
-              draft: {
-                ...row.draft,
-                ...Object.fromEntries(values.map((e) => [e.field, [...e.values]])),
-              },
-            }
-          : row;
+        if (!values.length) return row;
+        const draft = {
+          ...row.draft,
+          ...Object.fromEntries(values.map((e) => [e.field, [...e.values]])),
+        };
+        const updated = manualDraft(row, draft);
+        if (row.snapshot.revision === null)
+          updated.touched = [...new Set([...(row.touched ?? []), ...values.map((e) => e.field)])];
+        return updated;
       }),
     );
   }
@@ -146,13 +164,14 @@ export function createTagEditor(options: {
     if (!current()) return false;
     const result = readTagRows(response, references, held.source);
     const originals = new Map(result.rows.map((row) => [row.reference, row]));
+    for (const actual of result.rows)
+      identification.refresh(actual.reference, actual.readOnly ? null : actual.snapshot.revision);
     if (
       rows().some(
         (row) =>
-          row.acousticRevision &&
-          Object.keys(changes(row)).length &&
+          row.acoustic &&
           originals.has(row.reference) &&
-          originals.get(row.reference)!.snapshot.revision !== row.acousticRevision,
+          originals.get(row.reference)!.snapshot.revision !== row.acoustic.revision,
       )
     )
       throw Error(
@@ -173,7 +192,7 @@ export function createTagEditor(options: {
           refreshed++;
         return {
           ...actual,
-          acousticRevision: row.acousticRevision,
+          acoustic: row.acoustic,
           draft: { ...actual.snapshot.fields, ...changes(row) },
         };
       }),
@@ -211,27 +230,43 @@ export function createTagEditor(options: {
     ...(options.identify ? { supported: options.identify } : {}),
     adopt(actual) {
       setRows((old) =>
-        old.map((row) =>
-          row.reference === actual.reference
-            ? {
-                ...actual,
-                acousticRevision: row.acousticRevision,
-                draft: { ...actual.snapshot.fields, ...changes(row) },
-              }
-            : row,
-        ),
+        old.map((row) => {
+          if (row.reference !== actual.reference) return row;
+          const acoustic =
+            row.acoustic?.revision === actual.snapshot.revision ? row.acoustic : undefined;
+          return {
+            ...actual,
+            acoustic,
+            draft: { ...actual.snapshot.fields, ...(acoustic ? changes(row) : manualChanges(row)) },
+          };
+        }),
       );
     },
     stage(reference, fields, revision) {
-      const row = rows().find((r) => r.reference === reference);
-      if (!row || row.snapshot.revision !== revision)
+      const current = rows().find((r) => r.reference === reference);
+      if (!current || current.snapshot.revision !== revision)
         throw Error(t("Le fichier a changé. Relancez l’identification sonore."));
-      stage(Object.entries(fields).map(([field, values]) => ({ reference, field, values })));
+      admitEdits(Object.entries(fields).map(([field, values]) => ({ reference, field, values })));
+      const prior = manualChanges(current);
+      const draft = {
+        ...current.snapshot.fields,
+        ...prior,
+        ...Object.fromEntries(Object.entries(fields).map(([key, values]) => [key, [...values]])),
+      };
+      const proposed = Object.keys(fields).filter(
+        (key) =>
+          different(prior[key] ?? current.snapshot.fields[key], draft[key]) &&
+          different(current.snapshot.fields[key], draft[key]),
+      );
       setRows((old) =>
-        old.map((r) =>
-          r.reference === reference
-            ? { ...r, acousticRevision: Object.keys(changes(r)).length ? revision : undefined }
-            : r,
+        old.map((row) =>
+          row === current
+            ? {
+                ...row,
+                draft,
+                acoustic: proposed.length ? { revision, fields: proposed } : undefined,
+              }
+            : row,
         ),
       );
     },
@@ -387,7 +422,7 @@ export function createTagEditor(options: {
             ? {
                 ...row,
                 draft: { ...row.snapshot.fields },
-                acousticRevision: undefined,
+                acoustic: undefined,
                 touched: [],
               }
             : row,
@@ -399,16 +434,9 @@ export function createTagEditor(options: {
       setRows((previous) =>
         previous.map((row) => {
           if (row.reference !== reference) return row;
-          const restored = {
-            ...row,
-            draft: { ...row.draft, [field]: row.snapshot.fields[field] ?? [] },
-            touched: row.touched?.filter((key) => key !== field) ?? [],
-          };
           return {
-            ...restored,
-            acousticRevision: Object.keys(changes(restored)).length
-              ? row.acousticRevision
-              : undefined,
+            ...manualDraft(row, { ...row.draft, [field]: row.snapshot.fields[field] ?? [] }),
+            touched: row.touched?.filter((key) => key !== field) ?? [],
           };
         }),
       );
@@ -416,6 +444,7 @@ export function createTagEditor(options: {
     removeSelected(references: readonly string[] = selected()) {
       admit();
       const removed = new Set(references);
+      for (const reference of removed) identification.refresh(reference, null);
       setRows((old) => old.filter((row) => !removed.has(row.reference)));
       setSelected((old) => old.filter((reference) => !removed.has(reference)));
     },
@@ -501,6 +530,8 @@ export function createTagEditor(options: {
         const updated = new Map(
           result.items.map((row) => [qualify(row.reference, held.source), snapshot(row.snapshot)]),
         );
+        for (const [reference, original] of updated)
+          identification.refresh(reference, original.revision);
         setRows((old) =>
           old.map((row) => {
             const original = updated.get(row.reference);
@@ -508,7 +539,7 @@ export function createTagEditor(options: {
               ? {
                   ...row,
                   snapshot: original,
-                  acousticRevision: undefined,
+                  acoustic: undefined,
                   draft: { ...original.fields },
                 }
               : row;

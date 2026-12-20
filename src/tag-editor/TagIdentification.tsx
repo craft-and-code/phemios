@@ -52,7 +52,10 @@ export function TagIdentification(props: { editor: ReturnType<typeof createTagEd
         <Button
           busy={e.busy()}
           disabled={!e.writable() || !file()}
-          onClick={() => void id.analyze(file()).catch(() => {})}
+          onClick={() => {
+            setError("");
+            void id.analyze(file()).catch(() => {});
+          }}
         >
           {t("Analyser le son")}
         </Button>
@@ -138,7 +141,7 @@ export function TagIdentification(props: { editor: ReturnType<typeof createTagEd
             </Button>
           </Show>
         </Show>
-        <Show when={chosen() && id.message()}>
+        <Show when={id.resultReference() === file() && id.message()}>
           <p role="status">{id.message()}</p>
         </Show>
         <Feedback error persistent message={error()} />

@@ -16,8 +16,8 @@ export interface TagRow {
   draft: Fields;
   /** Explicit assignments must survive a cache preview whose original values may be stale. */
   touched?: readonly string[];
-  /** Acoustic proposals may not migrate to a replacement file during review. */
-  acousticRevision?: string | undefined;
+  /** Fields contributed by one proposal, bound to the file analyzed. */
+  acoustic?: { revision: string; fields: readonly string[] } | undefined;
   readOnly?: string;
   playback?: import("../library/playback-selection").PlayableSelection;
 }
