@@ -1443,7 +1443,10 @@ fn artwork_review_failures_are_actionable_without_echoing_provider_details() {
     for (code, expected) in [
         ("artwork_candidate_expired", "expiré"),
         ("artwork_provider_failed", "sources externes"),
-        ("artwork_exists", "existe déjà"),
+        (
+            "artwork_exists",
+            "Un visuel est déjà enregistré. Actualisez le diagnostic.",
+        ),
     ] {
         let detail = json!({"error":{"code":code,"message":"untrusted private URL"}});
         let result = errors::request_failure(

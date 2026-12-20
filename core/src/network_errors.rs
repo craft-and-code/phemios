@@ -112,7 +112,7 @@ pub(super) fn request_failure(
         match code {
             Some("artwork_candidate_expired") => return "Cet aperçu a expiré. Relancez la recherche.".into(),
             Some("artwork_provider_failed") => return "La recherche de visuels n’a pas abouti. Vérifiez les sources externes ou réessayez.".into(),
-            Some("artwork_exists") => return "Un visuel existe déjà pour cet artiste. Actualisez le diagnostic.".into(),
+            Some("artwork_exists") => return "Un visuel est déjà enregistré. Actualisez le diagnostic.".into(),
             Some("artist_folder_unavailable") => return "Le dossier de l’artiste est indisponible. Vérifiez les dossiers de la bibliothèque.".into(),
             Some("artwork_storage") => return "Aède n’a pas pu enregistrer l’image et son attribution.".into(),
             Some("label_logo_invalid_image") => {

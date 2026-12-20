@@ -5455,7 +5455,7 @@
   "Écarter l’image": "Discard the image",
   "Mettez à jour puis redémarrez Aède pour prévisualiser les visuels avant de les enregistrer.": "Update and restart Aède to preview artwork before saving it.",
   "La recherche de visuels n’a pas abouti. Vérifiez les sources externes ou réessayez.": "Artwork search did not complete. Check external sources or try again.",
-  "Un visuel existe déjà pour cet artiste. Actualisez le diagnostic.": "Artwork already exists for this artist. Refresh diagnostics.",
+  "Un visuel est déjà enregistré. Actualisez le diagnostic.": "Artwork is already saved. Refresh diagnostics.",
   "Le dossier de l’artiste est indisponible. Vérifiez les dossiers de la bibliothèque.": "The artist folder is unavailable. Check the library folders.",
   "Aède n’a pas pu enregistrer l’image et son attribution.": "Aède could not save the image and its attribution.",
   "Ce compte ne peut pas être supprimé depuis cette session.": "This account cannot be deleted from this session.",
