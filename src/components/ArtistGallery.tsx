@@ -218,12 +218,12 @@ export function ArtistGallery(props: {
               for (const album of covers)
                 onCleanup(untrack(() => library.prioritizeVisibleArtwork(album, ["cover"])));
             });
+            const photo = createMemo(() =>
+              artistPresentationImage(props.view, (kind) => library.image(reference, kind)),
+            );
             const image = () => {
               const cover = artist().coverRelease;
-              return (
-                artistPresentationImage(props.view, (kind) => library.image(reference, kind)) ??
-                (cover && !fallback() ? library.image(cover, "cover") : undefined)
-              );
+              return photo() ?? (cover && !fallback() ? library.image(cover, "cover") : undefined);
             };
             return (
               <li
@@ -251,6 +251,7 @@ export function ArtistGallery(props: {
                       : (artist().releaseRefs?.length ?? 0)
                   }
                   image={image()}
+                  zoomPhoto={!!photo()}
                   logo={library.image(reference, "logo")}
                   badge={<SourceBadge reference={reference} />}
                   bookmark={

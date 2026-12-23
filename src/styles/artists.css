@@ -478,6 +478,18 @@ main:has(> .artist-featured-library) > :not(.library-page) {
   pointer-events: auto;
 }
 
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .artist-presentation-picture > a:has(> .artist-presentation-photo) {
+    overflow: clip;
+  }
+  .artist-presentation-photo {
+    transition: transform 240ms ease-out;
+  }
+  .artist-presentation:hover .artist-presentation-photo {
+    transform: scale(1.05);
+  }
+}
+
 .artist-activity::before {
   content: " · ";
   white-space: pre;

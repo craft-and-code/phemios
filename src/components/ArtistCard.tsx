@@ -10,6 +10,7 @@ export function ArtistCard(props: {
   metadata: string;
   albumCount: number;
   image?: string | undefined;
+  zoomPhoto?: boolean;
   logo?: string | undefined;
   fallback: JSX.Element;
   badge?: JSX.Element;
@@ -39,7 +40,15 @@ export function ArtistCard(props: {
         >
           <a href={props.href} aria-label={props.name}>
             <Show when={props.image} fallback={props.fallback}>
-              {(url) => <img src={url()} alt="" loading="lazy" decoding="async" />}
+              {(url) => (
+                <img
+                  classList={{ "artist-presentation-photo": props.zoomPhoto }}
+                  src={url()}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                />
+              )}
             </Show>
           </a>
           {props.pictureActions}

@@ -8,6 +8,7 @@ import { Icon } from "../../../src/components/Icon";
 import { CoverPlayView } from "../../../src/components/CoverPlayView";
 import { ListenLaterButtonView } from "../../../src/components/ListenLaterButtonView";
 import { createSignal } from "solid-js";
+import demoPhoto from "../fixtures/artist-magazine-photo.png";
 const image = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#264247"/><stop offset="1" stop-color="#151718"/></linearGradient></defs><rect width="400" height="400" fill="url(#a)"/><circle cx="200" cy="150" r="58" fill="#819586"/><path d="M80 400V300a120 100 0 0 1 240 0v100" fill="#516a65"/></svg>')}`;
 const meta = {
   title: "Catalog/ArtistCard",
@@ -375,6 +376,44 @@ export const CompactEditorial: Story = {
     expect(covers[0]!.getBoundingClientRect().right).toBeLessThanOrEqual(
       card.getBoundingClientRect().right,
     );
+  },
+};
+
+export const PhotoZoom: Story = {
+  render: (args) => (
+    <>
+      <div
+        style={{
+          display: "grid",
+          "grid-template-columns": "repeat(2, minmax(0, 1fr))",
+          gap: "12px",
+          height: "380px",
+          "max-width": "680px",
+          "margin-bottom": "12px",
+        }}
+      >
+        <ArtistCard {...args} view="discography" image={demoPhoto} zoomPhoto />
+        <ArtistCard {...args} view="discography" name="Example Artist" image={image} />
+      </div>
+      <ul class="artist-presentations artist-presentations-editorial">
+        <li>
+          <ArtistCard {...args} view="editorial" image={demoPhoto} zoomPhoto />
+        </li>
+      </ul>
+    </>
+  ),
+  play: ({ canvasElement }) => {
+    const pictures = canvasElement.querySelectorAll(".artist-presentation-picture > a > img");
+    expect(pictures).toHaveLength(3);
+    for (const picture of pictures) {
+      expect(getComputedStyle(picture).objectFit).toBe("cover");
+      expect(getComputedStyle(picture).objectPosition).toBe("50% 25%");
+      const frame = picture.parentElement!.getBoundingClientRect();
+      const bounds = picture.getBoundingClientRect();
+      expect(bounds.width).toBeCloseTo(frame.width, 0);
+      expect(bounds.height).toBeCloseTo(frame.height, 0);
+    }
+    canvasElement.dataset.artistPhotoZoomChecked = "passed";
   },
 };
 
