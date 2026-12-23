@@ -70,6 +70,26 @@
 .search input:focus-visible {
   outline: 0;
 }
+.clearable-search-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+.clearable-search-input > * {
+  grid-area: 1 / 1;
+}
+.clearable-search-input > .phemios-search-input {
+  inline-size: 100%;
+  padding-inline-end: 38px;
+}
+.clearable-search-input > input::-webkit-search-cancel-button {
+  display: none;
+}
+.clearable-search-input > button {
+  --icon-control-size: 26px;
+  justify-self: end;
+  margin-inline-end: 6px;
+}
 @media (any-pointer: coarse) {
   .search {
     min-block-size: 46px;

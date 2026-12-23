@@ -12,6 +12,8 @@ export function PlaybackQueueView(props: {
   matchedCount?: number | undefined;
   duration?: string | undefined;
   actions: JSX.Element;
+  titleFilter?: JSX.Element;
+  endActions?: JSX.Element;
   search?: JSX.Element;
   notices?: JSX.Element;
   children: JSX.Element;
@@ -50,13 +52,22 @@ export function PlaybackQueueView(props: {
           <>
             {heading()}
             <small class="muted queue-count">{summary()}</small>
-            <div class="queue-actions">{props.actions}</div>
+            <div class="queue-actions">
+              {props.actions}
+              {props.endActions}
+            </div>
           </>
         }
       >
         <StickyHeader class="queue-workspace-header" visible={props.headerVisible}>
           {heading()}
-          <div class="queue-actions">{props.actions}</div>
+          <div class="queue-workspace-toolbar">
+            <div class="queue-actions">
+              {props.actions}
+              {props.titleFilter}
+            </div>
+            <div class="queue-workspace-end-actions">{props.endActions}</div>
+          </div>
         </StickyHeader>
       </Show>
       <Show when={!props.standalone || props.headerVisible !== false}>{props.search}</Show>

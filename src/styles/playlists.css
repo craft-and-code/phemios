@@ -36,11 +36,34 @@ main > .playlist-page {
   flex-wrap: wrap;
   gap: var(--control-gap);
 }
-.standalone-queue .queue-workspace-header .queue-actions {
-  margin: 0;
-}
-.standalone-queue .queue-actions {
+.queue-workspace-toolbar {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: var(--control-gap);
+}
+.queue-workspace-toolbar > .queue-actions {
+  margin: 0;
+  min-inline-size: 0;
+}
+.queue-workspace-end-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--control-gap);
+  margin-inline-start: auto;
+  min-inline-size: 0;
+}
+.queue-workspace-end-actions:empty {
+  display: none;
+}
+.queue-actions > .queue-title-filter {
+  flex: 0 1 200px;
+  min-inline-size: 0;
+}
+.queue-title-filter input {
+  min-block-size: var(--form-control-height);
 }
 .standalone-queue > .empty-state {
   flex: 1;

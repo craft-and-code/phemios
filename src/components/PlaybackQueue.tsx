@@ -13,6 +13,7 @@ import { PlaybackQueueView } from "./PlaybackQueueView";
 import { QueueTrackRow } from "./QueueTrackRow";
 import { createQueueDrag } from "./queue-drag";
 import { QueueClearButton } from "./QueueClearButton";
+import { createQueueTitleFilter, QueueTitleFilter } from "./QueueTitleFilter";
 import { QueueLyrics } from "./QueueLyrics";
 import { QueueAdd } from "./QueueAdd";
 import { QueueCollection } from "./QueueCollection";
@@ -49,7 +50,11 @@ export function PlaybackQueue(props: {
   const positions = createMemo(
     () => new Map(player.queue().map((row, index) => [row.index, index + 1])),
   );
-  const matched = createMemo(() => queueSearch(player.queue(), props.query ?? ""));
+  const titleFilter = createQueueTitleFilter(() => player.queue().length);
+  const filtered = () => !!(props.query?.trim() || titleFilter.value().trim());
+  const matched = createMemo(() =>
+    queueSearch(player.queue(), props.query ?? "", titleFilter.value()),
+  );
   const durationLabel = () => {
     if (!duration.hasTracks() || duration.pending()) return;
     const total = duration.total();
@@ -79,12 +84,12 @@ export function PlaybackQueue(props: {
     grips.clear();
   });
   const reorderable = () =>
-    !props.query?.trim() &&
+    !filtered() &&
     !player.busy() &&
     player.state().device !== "@hqplayer" &&
     player.queue().length > 1;
   const orderHint = (label: string) =>
-    props.query?.trim() ? t("Effacez la recherche pour réorganiser la liste.") : label;
+    filtered() ? t("Effacez la recherche pour réorganiser la liste.") : label;
   const order = () => player.queue().map((row) => row.index);
   const drag = createQueueDrag({
     enabled: reorderable,
@@ -112,10 +117,31 @@ export function PlaybackQueue(props: {
       standalone={props.standalone}
       headerVisible={connected()}
       count={player.queue().length}
-      matchedCount={props.query?.trim() ? matched().length : undefined}
+      matchedCount={filtered() ? matched().length : undefined}
       duration={durationLabel()}
       onClose={props.onClose}
       navigation={props.navigation}
+      titleFilter={<QueueTitleFilter filter={titleFilter} />}
+      endActions={
+        <>
+          <QueueCollection />
+          <QueueClearButton
+            count={player.queue().length}
+            standalone={props.standalone}
+            busy={player.busy()}
+            clearing={player.clearing()}
+            onClear={() => {
+              void player.clearQueue().then((cleared) => {
+                if (cleared) {
+                  drag.cancel();
+                  grips.clear();
+                  setVisible(100);
+                }
+              });
+            }}
+          />
+        </>
+      }
       actions={
         <>
           <button
@@ -165,22 +191,6 @@ export function PlaybackQueue(props: {
             <Icon name="reverse" />
           </button>
           <QueueLyrics feedbackHost={feedbackHost} />
-          <QueueCollection />
-          <QueueClearButton
-            count={player.queue().length}
-            standalone={props.standalone}
-            busy={player.busy()}
-            clearing={player.clearing()}
-            onClear={() => {
-              void player.clearQueue().then((cleared) => {
-                if (cleared) {
-                  drag.cancel();
-                  grips.clear();
-                  setVisible(100);
-                }
-              });
-            }}
-          />
         </>
       }
       search={

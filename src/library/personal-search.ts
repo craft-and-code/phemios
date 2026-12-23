@@ -3,11 +3,15 @@ import type { MoodRule } from "./moods";
 /** Presentation filtering preserves occurrence identities and never searches opaque references. */
 export function queueSearch<
   T extends { title: string; artist: string; album: { title: string } | null },
->(rows: readonly T[], query: string): readonly T[] {
+>(rows: readonly T[], query: string, titleQuery = ""): readonly T[] {
   const needle = normalizeName(query);
-  return needle
-    ? rows.filter((row) =>
-        normalizeName(`${row.title} ${row.artist} ${row.album?.title ?? ""}`).includes(needle),
+  const title = normalizeName(titleQuery);
+  return needle || title
+    ? rows.filter(
+        (row) =>
+          (!title || normalizeName(row.title).includes(title)) &&
+          (!needle ||
+            normalizeName(`${row.title} ${row.artist} ${row.album?.title ?? ""}`).includes(needle)),
       )
     : rows;
 }

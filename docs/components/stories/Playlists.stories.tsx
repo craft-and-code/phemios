@@ -4,6 +4,8 @@ import { createSignal, For } from "solid-js";
 import { expect, userEvent, within, fireEvent } from "storybook/test";
 import { PlaylistsView } from "../../../src/components/PlaylistsView";
 import { PlaybackQueueView } from "../../../src/components/PlaybackQueueView";
+import { createQueueTitleFilter, QueueTitleFilter } from "../../../src/components/QueueTitleFilter";
+import { QueueClearButton } from "../../../src/components/QueueClearButton";
 import { QueueTrackRow } from "../../../src/components/QueueTrackRow";
 import { createQueueDrag } from "../../../src/components/queue-drag";
 import { Icon } from "../../../src/components/Icon";
@@ -12,8 +14,11 @@ import { StickyHeader } from "../../../src/components/StickyHeader";
 function Demo(props: { count: number; connected?: boolean; query?: string }) {
   const [order, setOrder] = createSignal(Array.from({ length: props.count }, (_, index) => index)),
     [starts, setStarts] = createSignal(0);
+  const titleFilter = createQueueTitleFilter(() => order().length);
+  const filtered = () => !!(props.query?.trim() || titleFilter.value().trim());
+  const reorderable = () => !filtered() && order().length > 1;
   const drag = createQueueDrag({
-    enabled: () => order().length > 1,
+    enabled: reorderable,
     id: () => 4,
     order,
     onReorder: setOrder,
@@ -27,6 +32,7 @@ function Demo(props: { count: number; connected?: boolean; query?: string }) {
         album: null,
       })),
       props.query ?? "",
+      titleFilter.value(),
     ).map((row) => row.index);
   const rows = () => (
     <ol>
@@ -60,7 +66,7 @@ function Demo(props: { count: number; connected?: boolean; query?: string }) {
                 <Icon name="disc" />
               )
             }
-            reorderable={order().length > 1}
+            reorderable={reorderable()}
             playable
             drag={drag}
             onGrip={() => () => {}}
@@ -82,9 +88,30 @@ function Demo(props: { count: number; connected?: boolean; query?: string }) {
               standalone
               headerVisible={props.connected}
               count={order().length}
-              matchedCount={props.query?.trim() ? matched().length : undefined}
+              matchedCount={filtered() ? matched().length : undefined}
               duration={`${order().length}:00`}
               navigation={navigation}
+              titleFilter={<QueueTitleFilter filter={titleFilter} />}
+              endActions={
+                <>
+                  <div class="selection-collection">
+                    <button
+                      class="icon-button"
+                      aria-label="Créer une collection"
+                      disabled={!order().length}
+                    >
+                      <Icon name="library" />
+                    </button>
+                  </div>
+                  <QueueClearButton
+                    standalone
+                    count={order().length}
+                    busy={false}
+                    clearing={false}
+                    onClear={() => setOrder([])}
+                  />
+                </>
+              }
               actions={
                 <>
                   <button
@@ -94,21 +121,13 @@ function Demo(props: { count: number; connected?: boolean; query?: string }) {
                   >
                     <Icon name="plus" />
                   </button>
-                  <button
-                    class="icon-button"
-                    aria-label="Créer une collection"
-                    disabled={!order().length}
-                  >
-                    <Icon name="library" />
-                  </button>
-                  <button
-                    class="icon-button"
-                    aria-label="Vider la liste"
-                    disabled={!order().length}
-                    onClick={() => setOrder([])}
-                  >
-                    <Icon name="trash" />
-                  </button>
+                  <For each={["ordered", "alphabet", "reverse", "lyrics-download"] as const}>
+                    {(icon) => (
+                      <button type="button" class="icon-button" aria-label={icon} disabled>
+                        <Icon name={icon} />
+                      </button>
+                    )}
+                  </For>
                 </>
               }
             >
@@ -157,7 +176,7 @@ export const EmptyAndBuild: Story = {
     expect(canvas.getByText("Track 1", { exact: true })).toBeVisible();
     expect(canvas.getByText("1 pistes · 1:00")).toBeVisible();
     expect(canvas.getByLabelText("Starts")).toHaveTextContent("0");
-    await userEvent.click(canvas.getByRole("button", { name: "Vider la liste" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Vider la liste de lecture" }));
     expect(canvas.getByText("La liste de lecture est vide.")).toBeVisible();
   },
 };
@@ -248,7 +267,7 @@ export const SearchDoesNotClearQueue: Story = {
     const canvas = within(canvasElement);
     expect(canvas.getByText("Aucun résultat dans cette sélection.")).toBeVisible();
     expect(canvas.getByText("0 / 3 pistes · 3:00")).toBeVisible();
-    expect(canvas.getByRole("button", { name: "Vider la liste" })).toBeEnabled();
+    expect(canvas.getByRole("button", { name: "Vider la liste de lecture" })).toBeEnabled();
     expect(canvas.getByLabelText("Starts")).toHaveTextContent("0");
   },
 };
@@ -264,6 +283,67 @@ export const FilteredPositions: Story = {
   },
 };
 
+export const FilterTitles: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const filter = canvas.getByRole("searchbox", { name: "Filtrer les titres" });
+    const add = canvas.getByRole("button", { name: "Ajouter une piste" });
+    for (let count = 0; count < 3; count++) {
+      expect(filter).toBeDisabled();
+      await userEvent.click(add);
+    }
+    expect(filter).toBeEnabled();
+    const field = filter.getBoundingClientRect();
+    const collection = canvas
+      .getByRole("button", { name: "Créer une collection" })
+      .getBoundingClientRect();
+    const lyrics = canvas.getByRole("button", { name: "lyrics-download" }).getBoundingClientRect();
+    const toolbar = canvasElement.querySelector(".queue-workspace-header")!.getBoundingClientRect();
+    const clearQueue = canvas.getByRole("button", { name: "Vider la liste de lecture" });
+    expect(add.getBoundingClientRect().left).toBeCloseTo(toolbar.left, 0);
+    expect(field.left).toBeGreaterThanOrEqual(lyrics.right);
+    expect(Math.abs(field.top + field.height / 2 - lyrics.top - lyrics.height / 2)).toBeLessThan(1);
+    const clearQueueRect = clearQueue.getBoundingClientRect();
+    expect(clearQueueRect.right).toBeCloseTo(toolbar.right, 0);
+    expect(collection.left).toBeGreaterThan(field.right);
+    expect(clearQueueRect.left - collection.right).toBeCloseTo(
+      parseFloat(getComputedStyle(clearQueue.parentElement!).columnGap),
+      0,
+    );
+    expect(collection.top + collection.height / 2).toBeCloseTo(
+      clearQueueRect.top + clearQueueRect.height / 2,
+      0,
+    );
+    expect(canvas.queryByRole("button", { name: "Effacer la recherche" })).toBeNull();
+
+    await userEvent.type(filter, "Example Artist");
+    expect(canvas.getByText("Aucun résultat dans cette sélection.")).toBeVisible();
+    const clear = canvas.getByRole("button", { name: "Effacer la recherche" });
+    const clearRect = clear.getBoundingClientRect();
+    expect(field.right - clearRect.right).toBeCloseTo(6, 0);
+    expect(clearRect.top + clearRect.height / 2).toBeCloseTo(field.top + field.height / 2, 0);
+    await userEvent.click(clear);
+    expect(filter).toHaveValue("");
+    expect(filter).toHaveFocus();
+    expect(canvas.getByText("Track 1", { exact: true })).toBeVisible();
+    expect(canvas.queryByRole("button", { name: "Effacer la recherche" })).toBeNull();
+    await userEvent.type(filter, "tRACK 2");
+    expect(canvas.getByText("1 / 3 pistes · 3:00")).toBeVisible();
+    expect(canvas.getByText("2/3")).toBeVisible();
+    expect(canvas.getByText("Track 2", { exact: true })).toBeVisible();
+    expect(canvas.queryByText("Track 1", { exact: true })).toBeNull();
+    expect(canvas.queryByText("Track 3", { exact: true })).toBeNull();
+    expect(canvasElement.querySelector("[data-queue-index='1'] .queue-grip")).toBeDisabled();
+    await userEvent.click(canvasElement.querySelector("[data-queue-index='1'] .queue-remove")!);
+    expect(filter).toBeDisabled();
+    expect(filter).toHaveValue("");
+    expect(canvas.getByText("Track 1", { exact: true })).toBeVisible();
+    expect(canvas.getByText("Track 3", { exact: true })).toBeVisible();
+    expect(canvas.getByLabelText("Starts")).toHaveTextContent("0");
+    canvasElement.dataset.queueTitleFilterChecked = "passed";
+  },
+};
+
 export const CompactQueue: Story = {
   args: { count: 3 },
   decorators: [
@@ -276,6 +356,16 @@ export const CompactQueue: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     const row = canvasElement.querySelector<HTMLElement>("[data-queue-index='0']")!;
+    const filter = c.getByRole("searchbox", { name: "Filtrer les titres" }).getBoundingClientRect();
+    const toolbar = canvasElement.querySelector(".queue-actions")!.getBoundingClientRect();
+    expect(filter.left).toBeGreaterThanOrEqual(toolbar.left);
+    expect(filter.right).toBeLessThanOrEqual(toolbar.right + 1);
+    const header = canvasElement.querySelector(".queue-workspace-header")!.getBoundingClientRect();
+    const collection = c
+      .getByRole("button", { name: "Créer une collection" })
+      .getBoundingClientRect();
+    expect(collection.left).toBeGreaterThanOrEqual(header.left);
+    expect(collection.right).toBeLessThanOrEqual(header.right + 1);
     const count = canvasElement.querySelector(".queue-workspace-header .result-count")!;
     const browse = c.getByRole("button", { name: "Parcourir les fichiers M3U" });
     expect(browse.getBoundingClientRect().top).toBeGreaterThan(

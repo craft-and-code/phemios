@@ -1,8 +1,7 @@
 import { For, Show, createSignal, createEffect, createUniqueId, on, type JSX } from "solid-js";
 import { Button } from "../../packages/ui/Button";
-import { IconButton } from "../../packages/ui/IconButton";
-import { SearchInput } from "../../packages/ui/SearchInput";
 import { Icon } from "../components/Icon";
+import { ClearableSearchInput } from "../components/SearchField";
 import { Pagination } from "../components/Pagination";
 import { Feedback } from "../components/Feedback";
 import { RefreshButton } from "../components/RefreshButton";
@@ -36,7 +35,7 @@ export function PhysicalCollectionView(props: {
     [management, setManagement] = createSignal(false),
     [loansOpen, setLoansOpen] = createSignal(false);
   const searchId = createUniqueId();
-  let pageRoot: HTMLElement | undefined, searchInput: HTMLInputElement | undefined;
+  let pageRoot: HTMLElement | undefined;
   createEffect(
     on(
       () => m.selected()?.id,
@@ -175,30 +174,17 @@ export function PhysicalCollectionView(props: {
                 >
                   <div class="physical-field">
                     <label for={searchId}>{t("Rechercher dans ma collection")}</label>
-                    <div class="physical-search-input">
-                      <SearchInput
-                        id={searchId}
-                        ref={(element) => {
-                          searchInput = element;
-                        }}
-                        name="q"
-                        maxlength={1024}
-                        value={query()}
-                        onInput={(event) => setQuery(event.currentTarget.value)}
-                      />
-                      <Show when={query()}>
-                        <IconButton
-                          size="compact"
-                          label={t("Effacer la recherche")}
-                          icon={<Icon name="close" />}
-                          onClick={() => {
-                            setQuery("");
-                            searchInput?.focus();
-                            void m.load({ q: "", offset: "0" });
-                          }}
-                        />
-                      </Show>
-                    </div>
+                    <ClearableSearchInput
+                      id={searchId}
+                      name="q"
+                      maxlength={1024}
+                      value={query()}
+                      onInput={(event) => setQuery(event.currentTarget.value)}
+                      onClear={() => {
+                        setQuery("");
+                        void m.load({ q: "", offset: "0" });
+                      }}
+                    />
                   </div>
                   <PhysicalSelect
                     name="format-filter"

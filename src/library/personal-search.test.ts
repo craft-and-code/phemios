@@ -29,6 +29,11 @@ it("filters queue occurrences by visible metadata without losing identities or m
   expect(queueSearch(rows, "northern")).toEqual([rows[1], rows[2]]);
   expect(queueSearch(rows, " ")).toEqual(rows);
   expect(queueSearch(rows, "absent")).toEqual([]);
+  expect(queueSearch(rows, "", " ETE ")).toEqual([rows[0]]);
+  expect(queueSearch(rows, "", "northern")).toEqual([]);
+  expect(queueSearch(rows, "", "13")).toEqual([]);
+  expect(queueSearch(rows, "northern", "day")).toEqual([rows[1], rows[2]]);
+  expect(queueSearch(rows, "northern", "ete")).toEqual([]);
   expect(rows.map((r) => r.index)).toEqual([9, 2, 7]);
 });
 it("matches mood names, tags and genres without using internal identifiers", () => {
