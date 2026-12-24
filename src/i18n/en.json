@@ -5848,5 +5848,13 @@
   "Sortie : {0} kHz · {1} canaux · {2} bits de précision · DSP 64 bits": "Output: {0} kHz · {1} channels · {2}-bit precision · 64-bit DSP",
   "Mixage stéréo ({0} → 2 canaux)": "Stereo downmix ({0} → 2 channels)",
   "Canaux d’origine conservés": "Original channels preserved",
-  "Filtrer les titres": "Filter track titles"
+  "Filtrer les titres": "Filter track titles",
+  "Albums mis en avant chez les artistes": "Featured albums in Artists",
+  "Sélection automatique": "Automatic selection",
+  "Dernières parutions": "Latest releases",
+  "Premières parutions": "Earliest releases",
+  "Derniers ajouts à la bibliothèque": "Recently added to the library",
+  "Mieux notés": "Highest rated",
+  "Favoris d’abord": "Favourites first",
+  "Moins écoutés récemment": "Least played recently"
 }

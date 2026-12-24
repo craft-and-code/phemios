@@ -3,6 +3,10 @@ import type { Annotation } from "./server";
 import { referenceSource } from "./sources";
 import { catalogAlbumsForView } from "./filtering";
 import { albumListeningCatalog, type Section } from "../navigation/routes";
+/** Edition groups are source-local; retain exact identities for ungrouped releases. */
+export function albumEditionKey(row: Album) {
+  return row.editionGroup ? `${referenceSource(row.reference)}:${row.editionGroup}` : row.reference;
+}
 /** Complete local lists only: paged catalogues are grouped in Aède before pagination. */
 export function groupAlbumEditions(
   rows: readonly Album[],
@@ -10,9 +14,7 @@ export function groupAlbumEditions(
 ) {
   const groups = new Map<string, Album[]>();
   for (const row of rows) {
-    const key = row.editionGroup
-      ? `${referenceSource(row.reference)}:${row.editionGroup}`
-      : row.reference;
+    const key = albumEditionKey(row);
     const held = groups.get(key);
     if (held) held.push(row);
     else groups.set(key, [row]);

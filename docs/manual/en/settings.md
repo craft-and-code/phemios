@@ -8,6 +8,8 @@ In **Shortcuts**, **Search** focuses the main search field with **⌘ + F** on M
 
 In Playback, Keep the screen active during playback makes a temporary system request. Pause and stop release it. Operating-system capabilities and policies can limit the behaviour; permanent lock settings are not changed.
 
+In **Settings → Libraries**, **Featured albums in Artists** selects the covers shown in artist cards and lists. You can prioritize newer or older releases, recently added albums, ratings or favourites. In the editorial row, **Latest releases** puts the newest album on the right. **Random** picks a new selection when you open the view. **Least played recently** counts track plays in the latest 200 history entries from each library. Albums with unavailable history are ordered by release date.
+
 ## Artwork cache
 
 In **Settings → Libraries → Image cache**, choose an **Artist**, then **Refresh artwork** to clear only that artist’s cached portraits, banners, backgrounds and logos on this device. Available artwork reloads from the library when next displayed, without restarting Phémios. Album covers, other artists and original files are retained. This action does not search the Internet.

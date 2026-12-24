@@ -5,7 +5,8 @@ import { referenceSource, type SourceId } from "../library/sources";
 import { CATALOGUE_PAGE_SIZE } from "../library/catalogue-window";
 import { browseCataloguePage } from "../library/catalogue-request";
 import { annotateAlbum } from "../library/album-annotation";
-import { catalogAlbumEditions } from "../library/group-album-editions";
+import { albumEditionKey, catalogAlbumEditions } from "../library/group-album-editions";
+import { createArtistAlbumListening } from "../library/artist-album-listening";
 import { Feedback } from "./Feedback";
 import {
   For,
@@ -22,14 +23,15 @@ import { createKeyedRows } from "../library/keyed-rows";
 import { catalogIndex } from "../library/index";
 import {
   artistDiscography,
-  featuredArtistAlbums,
+  artistAlbumPreviews,
   artistPresentationImage,
   artistPresentationKinds,
   readArtistPreviewAlbums,
+  type ArtistAlbumOrder,
 } from "../library/artist-presentation";
 import type { ArtistView } from "../library/tool-preferences";
 import type { Album, Artist } from "../library/types";
-import { countryName } from "../i18n";
+import { countryName, locale } from "../i18n";
 import { ArtistCard } from "./ArtistCard";
 import { CoverPlay } from "./CoverPlay";
 import { Artwork } from "./Artwork";
@@ -39,6 +41,7 @@ import { Icon } from "./Icon";
 export function ArtistGallery(props: {
   artists: readonly Artist[];
   view: ArtistView;
+  albumOrder?: ArtistAlbumOrder;
   separateEditions?: boolean;
 }) {
   const library = useLibrary();
@@ -54,6 +57,16 @@ export function ArtistGallery(props: {
       policy: library.parental.viewScope(),
     }));
   const scopes = { local: sourceScope("local"), server: sourceScope("server") };
+  const order = () => props.albumOrder ?? "automatic";
+  const seed = Math.floor(Math.random() * 2 ** 32);
+  const history = createArtistAlbumListening({
+    enabled: () => !library.demo && order() === "least-listened",
+    session: (source) => (source === "local" ? library.localSession() : library.serverSession()),
+    policy: library.parental.viewScope,
+    checkpoint: library.listeningCheckpoint,
+  });
+  const editionKey = (album: Album) =>
+    props.separateEditions ? album.reference : albumEditionKey(album);
   type Preview = { scope: ReturnType<typeof scopes.local>; albums: readonly Album[] };
   const [previews, setPreviews] = createSignal(new Map<string, Preview>());
   const previewScope = (ref: string) => {
@@ -134,7 +147,11 @@ export function ArtistGallery(props: {
   return (
     <>
       <Feedback error message={recoveryError()} />
-      <ul class={`artist-presentations artist-presentations-${props.view}`}>
+      <Feedback error message={history.error()} />
+      <ul
+        class={`artist-presentations artist-presentations-${props.view}`}
+        data-album-order={order()}
+      >
         <For each={rows.keys()}>
           {(reference) => {
             const artist = rows.row(reference);
@@ -170,23 +187,43 @@ export function ArtistGallery(props: {
                 });
             });
             const loadedPreview = createMemo(() => preview(reference));
-            const albums = createMemo(() => {
+            const editions = createMemo(() => {
               const loaded = loadedPreview();
-              const rows = loaded
+              return loaded
                 ? loaded.albums.map((album) =>
                     annotateAlbum(album, library.annotations[album.reference]),
                   )
                 : artistDiscography(artist(), index().albumsByArtist.get(reference) ?? []);
-              return catalogAlbumEditions(
-                rows,
+            });
+            const albums = createMemo(() =>
+              catalogAlbumEditions(
+                editions(),
                 "albums",
                 library.annotations,
                 props.separateEditions,
-              );
-            });
-            const selected = createMemo(() =>
-              props.view === "discography" ? featuredArtistAlbums(albums()) : albums().slice(0, 3),
+              ),
             );
+            const visits = createMemo(() => {
+              if (order() !== "least-listened") return;
+              const counts = new Map<string, number>();
+              for (const album of editions()) {
+                const count = history.visits(album.reference);
+                if (count === undefined) continue;
+                const key = editionKey(album);
+                counts.set(key, (counts.get(key) ?? 0) + count);
+              }
+              return counts;
+            });
+            const selected = createMemo(() => {
+              const counts = visits();
+              return artistAlbumPreviews(albums(), {
+                order: order(),
+                view: props.view,
+                locale: locale(),
+                seed,
+                ...(counts && { visits: (album: Album) => counts.get(editionKey(album)) }),
+              });
+            });
             const fallback = () => albums()[0];
             createEffect(() => {
               const loaded = loadedPreview();

@@ -8,6 +8,8 @@ Dans **Raccourcis**, **Recherche** place le curseur dans le champ principal avec
 
 Dans Lecture, Garder l’écran actif pendant la lecture demande temporairement au système de maintenir l’écran. La pause et l’arrêt libèrent la demande. Les politiques et capacités du système peuvent limiter ce comportement ; aucun réglage permanent de verrouillage n’est modifié.
 
+Dans **Préférences → Bibliothèques**, **Albums mis en avant chez les artistes** choisit les pochettes à montrer dans les cartes et les listes d’artistes. Vous pouvez privilégier les parutions récentes ou anciennes, les derniers ajouts, les étoiles ou les favoris. Dans la ligne éditoriale, **Dernières parutions** place l’album le plus récent à droite. **Au hasard** renouvelle la sélection à l’ouverture de la vue. **Moins écoutés récemment** compte les lectures des pistes dans les 200 dernières entrées de l’historique de chaque bibliothèque. Quand cet historique est indisponible, les albums concernés sont classés par date de parution.
+
 ## Cache des visuels
 
 Dans **Réglages → Bibliothèques → Cache des images**, choisissez un **Artiste** puis **Actualiser les visuels** pour retirer seulement ses photos, bannières, arrière-plans et logos du cache de cet appareil. Les visuels disponibles seront rechargés depuis la bibliothèque lors de leur prochain affichage, sans redémarrer Phémios. Les pochettes d’albums, les autres artistes et les fichiers originaux sont conservés. Ce bouton ne lance pas de recherche sur Internet.

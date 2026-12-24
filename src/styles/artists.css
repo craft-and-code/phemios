@@ -386,7 +386,10 @@ main:has(> .artist-featured-library) > :not(.library-page) {
   border-radius: 0;
 }
 @container artist-list (max-width: 900px) {
-  .artist-presentation-editorial .artist-album-preview:nth-child(n + 3) {
+  .artist-presentations-editorial:not([data-album-order="newest"])
+    .artist-album-preview:nth-child(n + 3),
+  .artist-presentations-editorial[data-album-order="newest"]
+    .artist-album-preview:nth-last-child(n + 3) {
     display: none;
   }
 }
@@ -403,19 +406,43 @@ main:has(> .artist-featured-library) > :not(.library-page) {
   }
 }
 @container artist-list (max-width: 620px) {
-  .artist-presentation-editorial .artist-album-preview:nth-child(n + 2) {
+  .artist-presentations-editorial:not([data-album-order="newest"])
+    .artist-album-preview:nth-child(n + 2),
+  .artist-presentations-editorial[data-album-order="newest"]
+    .artist-album-preview:nth-last-child(n + 2) {
     display: none;
   }
 }
 @container artist-list (max-width: 520px) {
   .artist-presentation-editorial {
+    --artist-editorial-inset: 12px;
     grid-template-columns: minmax(120px, 36%) minmax(0, 1fr);
   }
+  .artist-presentation-editorial:has(.artist-album-preview) {
+    grid-template-rows: 1fr auto;
+    height: auto;
+    min-height: var(--artist-row-height);
+  }
+  .artist-presentation-editorial:has(.artist-album-preview) .artist-presentation-picture {
+    grid-row: 1 / -1;
+  }
   .artist-presentation-editorial .artist-presentation-albums {
+    grid-column: 2;
+    padding: 0 var(--artist-editorial-inset) 10px;
+  }
+  .artist-presentation-editorial .artist-presentation-albums:not(:has(.artist-album-preview)) {
     display: none;
   }
+  .artist-presentation-editorial .artist-presentation-thumbnails {
+    height: auto;
+  }
+  .artist-presentation-editorial .artist-album-preview {
+    width: min(88px, 100%);
+    height: auto;
+    aspect-ratio: 1;
+  }
   .artist-presentation-editorial .artist-presentation-name {
-    padding: 10px 12px;
+    padding: 10px var(--artist-editorial-inset);
   }
   .artist-presentation-editorial h2 {
     font-size: 19px;
@@ -424,10 +451,10 @@ main:has(> .artist-featured-library) > :not(.library-page) {
 @container artist-list (max-width: 270px) {
   .artist-presentation-editorial {
     --artist-row-height: 144px;
+    --artist-editorial-inset: var(--control-gap);
     grid-template-columns: 36% minmax(0, 1fr);
   }
   .artist-presentation-editorial .artist-presentation-name {
-    padding-inline: var(--control-gap);
     overflow-wrap: anywhere;
   }
 }

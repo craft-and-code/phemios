@@ -837,6 +837,7 @@ export function LibraryPage(props: LibraryPageProps) {
                 <ArtistGallery
                   artists={artists()}
                   view={props.artistView}
+                  albumOrder={tools.value().artistAlbumOrder}
                   separateEditions={tools.value().artistEditionView === "separate"}
                 />
               </Show>

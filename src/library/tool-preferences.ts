@@ -9,6 +9,7 @@ import { announceSetting } from "./saved-settings";
 import { getOwner, onCleanup } from "solid-js";
 import { batch, createSignal } from "solid-js";
 import { t } from "../i18n";
+import { artistAlbumOrders, type ArtistAlbumOrder } from "./artist-presentation";
 import {
   coverSections,
   createCoverSizing,
@@ -24,6 +25,7 @@ export interface ToolPreferences extends CoverSizes {
   artistView: ArtistView;
   artistPublicationView: "filters" | "sections";
   artistEditionView: "grouped" | "separate";
+  artistAlbumOrder: ArtistAlbumOrder;
   personalResultsView: "mixed" | "sections";
   artistSlideshowSeconds: number;
   full: boolean;
@@ -49,6 +51,7 @@ export const defaultToolPreferences: ToolPreferences = {
   artistView: "discography",
   artistPublicationView: "filters",
   artistEditionView: "grouped",
+  artistAlbumOrder: "automatic",
   personalResultsView: "mixed",
   artistSlideshowSeconds: 3.5,
   full: false,
@@ -122,6 +125,7 @@ function validate(raw: unknown): ToolPreferences {
       !["filters", "sections"].includes(row.artistPublicationView)) ||
     (row.artistEditionView !== undefined &&
       !["grouped", "separate"].includes(row.artistEditionView)) ||
+    (row.artistAlbumOrder !== undefined && !artistAlbumOrders.includes(row.artistAlbumOrder)) ||
     (row.personalResultsView !== undefined &&
       !["mixed", "sections"].includes(row.personalResultsView)) ||
     (row.artistSlideshowSeconds !== undefined &&
@@ -153,6 +157,7 @@ function validate(raw: unknown): ToolPreferences {
     artistView: artistView === "editorial" ? "editorial" : "discography",
     artistPublicationView: row.artistPublicationView ?? "filters",
     artistEditionView: row.artistEditionView ?? "grouped",
+    artistAlbumOrder: row.artistAlbumOrder ?? defaultToolPreferences.artistAlbumOrder,
     personalResultsView: row.personalResultsView ?? "mixed",
     artistSlideshowSeconds:
       row.artistSlideshowSeconds ?? defaultToolPreferences.artistSlideshowSeconds,

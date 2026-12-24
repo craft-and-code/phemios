@@ -1,6 +1,7 @@
 import { createRoot } from "solid-js";
 import { expect, it, vi } from "vitest";
 import { coverSections } from "./cover-sizing";
+import { artistAlbumOrders } from "./artist-presentation";
 import {
   createToolPreferences,
   readToolPreferences,
@@ -161,6 +162,22 @@ it("persists all artist presentations and migrates existing account choices", ()
   expect(readToolPreferences(storage).artistView).toBe("discography");
   expect(() => saveToolPreferences(storage, { artistView: "unknown" as never })).toThrow();
   expect(readToolPreferences(storage).artistView).toBe("discography");
+});
+
+it("persists every artist album order and gives existing profiles the automatic choice", () => {
+  const storage = store();
+  saveToolPreferences(storage, { full: true });
+  const legacy = JSON.parse(storage.getItem()!);
+  delete legacy.artistAlbumOrder;
+  storage.setItem("", JSON.stringify(legacy));
+  expect(readToolPreferences(storage)).toMatchObject({ artistAlbumOrder: "automatic", full: true });
+  for (const artistAlbumOrder of artistAlbumOrders) {
+    saveToolPreferences(storage, { artistAlbumOrder });
+    expect(readToolPreferences(storage)).toMatchObject({ artistAlbumOrder, full: true });
+  }
+  const current = storage.getItem();
+  expect(() => saveToolPreferences(storage, { artistAlbumOrder: "unknown" as never })).toThrow();
+  expect(storage.getItem()).toEqual(current);
 });
 
 it("retains individual analysis disclosures and migrates earlier tool settings", () => {

@@ -1,5 +1,6 @@
 import { createAccountConnection } from "../components/account-connection";
 import { ArtistPublicationChoice } from "../components/ArtistPublicationChoice";
+import { ArtistAlbumOrderChoice } from "../components/ArtistAlbumOrderChoice";
 import { ChoiceSelect } from "../components/ChoiceSelect";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { ExcludedFolders } from "../components/ExcludedFolders";
@@ -129,6 +130,10 @@ export function SettingsLibraries(props: { menu: MenuPreferences }) {
         <ArtistPublicationChoice
           value={prefs.value().artistPublicationView}
           onChange={(artistPublicationView) => prefs.update({ artistPublicationView })}
+        />
+        <ArtistAlbumOrderChoice
+          value={prefs.value().artistAlbumOrder}
+          onChange={(artistAlbumOrder) => prefs.update({ artistAlbumOrder })}
         />
         <label>
           {t("Éditions dans la discographie")}
