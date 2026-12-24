@@ -74,7 +74,8 @@ it("promotes visible preview covers without re-registering albums of an already 
     country: null,
     genre: "",
     artwork: false,
-    principalReleaseCount: id === "guest" ? 0 : 1,
+    ...(id !== "second" && { principalReleaseCount: id === "guest" ? 0 : 1 }),
+    releaseRefs: id === "first" ? ["release:first", "release:appearance"] : [`release:${id}`],
     media: { portrait: false, background: false, banner: false, logo: false },
   }));
   fixture.library.mockReturnValue({
@@ -109,11 +110,16 @@ it("promotes visible preview covers without re-registering albums of an already 
   const mount = () =>
     createRoot((dispose) => {
       ArtistGallery({ artists, view: "discography" });
-      return dispose;
+      return { dispose, owner: getOwner() };
     });
-  let dispose = mount();
+  let mounted = mount();
   try {
     await vi.waitFor(() => expect(visible).toHaveLength(3));
+    runWithOwner(mounted.owner, () => {
+      expect(fixture.card.mock.calls.slice(-3).map(([props]) => props.albumCount)).toEqual([
+        1, 1, 0,
+      ]);
+    });
     notify(
       visible.map((target) => ({ target, isIntersecting: true }) as IntersectionObserverEntry),
       {} as IntersectionObserver,
@@ -134,10 +140,10 @@ it("promotes visible preview covers without re-registering albums of an already 
         expect.objectContaining({ reference, withFavourite: true }),
       );
 
-    dispose();
+    mounted.dispose();
     visible.length = 0;
     register.mockClear();
-    dispose = mount();
+    mounted = mount();
     await vi.waitFor(() => expect(visible).toHaveLength(3));
     notify(
       visible.map((target) => ({ target, isIntersecting: true }) as IntersectionObserverEntry),
@@ -146,7 +152,7 @@ it("promotes visible preview covers without re-registering albums of an already 
     await vi.waitFor(() => expect(register).toHaveBeenCalledTimes(2));
     expect(fixture.request).toHaveBeenCalledTimes(2);
   } finally {
-    dispose();
+    mounted.dispose();
     vi.unstubAllGlobals();
   }
 });

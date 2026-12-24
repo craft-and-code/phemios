@@ -19,10 +19,11 @@ export function ArtistCard(props: {
   play: JSX.Element;
   children?: JSX.Element;
 }) {
+  const singleAlbumCard = () => props.view === "discography" && props.albumCount === 1;
   return (
     <article class={`artist-presentation artist-presentation-${props.view}`}>
       <a class="artist-presentation-open" href={props.href} aria-hidden="true" tabIndex={-1} />
-      {props.bookmark}
+      <Show when={!singleAlbumCard()}>{props.bookmark}</Show>
       <Show when={props.logo && props.view === "discography"}>
         <a class="artist-presentation-logo" href={props.href}>
           <img
@@ -62,7 +63,7 @@ export function ArtistCard(props: {
             <AlbumCount value={props.albumCount} />
           </small>
         </a>
-        <Show when={props.view === "discography"}>
+        <Show when={props.view === "discography" && !singleAlbumCard()}>
           <div class="artist-presentation-play">{props.play}</div>
         </Show>
       </div>

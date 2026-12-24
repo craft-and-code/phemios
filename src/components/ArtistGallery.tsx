@@ -285,7 +285,7 @@ export function ArtistGallery(props: {
                     loadedPreview() ||
                     !library.publicSnapshot(referenceSource(reference))?.catalogueOnDemand
                       ? albums().length
-                      : (artist().releaseRefs?.length ?? 0)
+                      : (artist().principalReleaseCount ?? artist().releaseRefs?.length ?? 0)
                   }
                   image={image()}
                   zoomPhoto={!!photo()}

@@ -438,11 +438,46 @@ export const SidebarEditorial: Story = {
 };
 
 export const SingleAlbum: Story = {
-  args: { albumCount: 1 },
+  decorators: Discography.decorators ?? [],
+  args: {
+    albumCount: 1,
+    bookmark: (
+      <ListenLaterButtonView title="The Northern Lights" selected onToggle={async () => {}} />
+    ),
+    children: (
+      <div class="artist-presentation-thumbnails">
+        <div class="artist-album-preview">
+          <a href="#/album/First">
+            <img class="artwork" src={image} alt="First" />
+          </a>
+          <CoverPlayView reference="release:First" title="First" onPlay={async () => {}} />
+          <ListenLaterButtonView title="First" selected={false} onToggle={async () => {}} />
+        </div>
+      </div>
+    ),
+  },
   play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
     expect(canvasElement.querySelector(".artist-presentation-name small")).toHaveTextContent(
       /^1 album$/,
     );
+    expect(canvas.queryByRole("button", { name: "Lire The Northern Lights" })).toBeNull();
+    expect(
+      canvas.queryByRole("button", { name: "Retirer The Northern Lights de À écouter plus tard" }),
+    ).toBeNull();
+    const cover = canvas.getByRole("link", { name: "First" });
+    expect(cover).toBeVisible();
+    for (const name of ["Lire First", "Ajouter First à À écouter plus tard"]) {
+      const button = canvas.getByRole("button", { name });
+      button.focus();
+      const bounds = button.getBoundingClientRect();
+      expect(
+        canvasElement.ownerDocument
+          .elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
+          ?.closest("button"),
+      ).toBe(button);
+    }
+    canvasElement.dataset.singleAlbumActionsChecked = "passed";
   },
 };
 
