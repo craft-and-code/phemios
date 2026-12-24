@@ -8,6 +8,9 @@ import { PlaybackViewActions } from "../../../src/components/PlaybackViewActions
 import { createJSXDecorator, type Meta, type StoryObj } from "storybook-solidjs-vite";
 import { expect, fireEvent, waitFor, userEvent, within } from "storybook/test";
 import { PlaybackCoverDetails } from "../../../src/components/PlaybackCoverDetails";
+import { PlaybackTrackHeader } from "../../../src/components/PlaybackTrackHeader";
+import { AlbumFormatBadges } from "../../../src/components/AlbumFormatBadges";
+import { TrackAuthenticityBadges } from "../../../src/components/TrackAuthenticityBadges";
 import { PlaybackMeterSettings } from "../../../src/components/PlaybackMeterSettings";
 import { createPlaybackMeterPreference } from "../../../src/library/playback-meter-preference";
 import "../../../src/styles/settings.css";
@@ -84,6 +87,116 @@ const meta = {
 } satisfies Meta<typeof PlaybackCoverDetails>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+const nextTrackTitle = "La persistance d’un souvenir au bord de la mer";
+
+export const SourceBadgesAndGenre: Story = {
+  render: (args) => {
+    const [details, setDetails] = createSignal(false);
+    const [track, setTrack] = createSignal<"initial" | "loading" | "ready">("initial");
+    const badges = () => (
+      <AlbumFormatBadges
+        formats={[{ codec: "flac", container: "flac", sample_rate: 96000, bit_depth: 24 }]}
+      >
+        <TrackAuthenticityBadges
+          analyses={[
+            {
+              source: "flaccompagnon",
+              stale: false,
+              source_data: {
+                analyses_run: ["authenticity"],
+                detections: { summary: "Clean" },
+              },
+            },
+          ]}
+        />
+      </AlbumFormatBadges>
+    );
+    const headerBadges = () => {
+      if (track() === "initial") return badges();
+      if (track() === "ready")
+        return (
+          <AlbumFormatBadges
+            formats={[{ codec: "flac", container: "flac", sample_rate: 44100, bit_depth: 16 }]}
+          />
+        );
+    };
+    return (
+      <>
+        <button type="button" onClick={() => setDetails(true)}>
+          Pochette et détails
+        </button>
+        <button type="button" onClick={() => setTrack("loading")}>
+          Piste suivante
+        </button>
+        <button type="button" onClick={() => setTrack("ready")}>
+          Afficher les badges
+        </button>
+        <Show
+          when={details()}
+          fallback={
+            <div class="playback-main">
+              <div class="playback-stage">
+                <PlaybackTrackHeader
+                  title={track() === "initial" ? args.title : nextTrackTitle}
+                  titleHref="#/track/fixture"
+                  artist={track() === "initial" ? args.artist : "Rivages"}
+                  artistReference="artist:fixture"
+                  cover={<span class="artwork" aria-hidden="true" />}
+                  badges={headerBadges()}
+                />
+              </div>
+            </div>
+          }
+        >
+          <PlaybackCoverDetails {...args} genre="Post-rock · Ambient" badges={badges()} />
+        </Show>
+      </>
+    );
+  },
+  play: async ({ canvasElement, args }) => {
+    await document.fonts.ready;
+    const c = within(canvasElement);
+    const header = c.getByRole("banner");
+    const artist = within(header).getByRole("link", { name: args.artist }).getBoundingClientRect();
+    const badges = within(header).getByText("FLAC").parentElement!;
+    const badgeRow = badges.getBoundingClientRect();
+    expect(badgeRow.top).toBeGreaterThan(artist.bottom);
+    expect(badgeRow.left).toBeCloseTo(artist.left, 0);
+    expect(badgeRow.right).toBeLessThanOrEqual(header.getBoundingClientRect().right);
+    for (const label of ["FLAC", "Hi-Res", "Clean"]) {
+      expect(within(badges).getByText(label)).toBeVisible();
+    }
+    const headerPositions = () =>
+      [".artwork", "h1", "p"].map((selector) => {
+        const { x, y } = header.querySelector(selector)!.getBoundingClientRect();
+        return [x, y];
+      });
+    const initialPositions = headerPositions();
+    const initialBottom = header.getBoundingClientRect().bottom;
+    await userEvent.click(c.getByRole("button", { name: "Piste suivante" }));
+    const nextTitle = within(header).getByRole("link", { name: nextTrackTitle });
+    expect(within(header).queryByText("Clean")).not.toBeInTheDocument();
+    expect(headerPositions()).toEqual(initialPositions);
+    expect(header.getBoundingClientRect().bottom).toBe(initialBottom);
+    expect(nextTitle).toHaveAttribute("title", nextTrackTitle);
+    await userEvent.click(c.getByRole("button", { name: "Afficher les badges" }));
+    const cd = within(header).getByText("Qualité CD");
+    expect(cd.getBoundingClientRect().top).toBeCloseTo(badgeRow.top, 0);
+    expect(headerPositions()).toEqual(initialPositions);
+    expect(header.getBoundingClientRect().bottom).toBe(initialBottom);
+    await userEvent.click(c.getByRole("button", { name: "Pochette et détails" }));
+    const info = canvasElement.querySelector<HTMLElement>(".playback-cover-information")!;
+    const genre = within(info).getByText("Post-rock · Ambient").getBoundingClientRect();
+    const share = within(info).getByRole("button", { name: "Partager" }).getBoundingClientRect();
+    const group = info.querySelector<HTMLElement>(".album-format-badges")!;
+    expect(genre.bottom).toBeLessThan(group.getBoundingClientRect().top);
+    expect(group.getBoundingClientRect().bottom).toBeLessThanOrEqual(share.top);
+    expect(within(group).getByText("Clean")).toBeVisible();
+    expect(info.scrollWidth).toBeLessThanOrEqual(info.clientWidth + 1);
+    canvasElement.dataset.playbackSourceBadgesChecked = "passed";
+  },
+};
+
 export const Stereo: Story = {
   play: async ({ canvasElement, args }) => {
     await document.fonts.ready;

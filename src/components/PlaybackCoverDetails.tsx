@@ -34,6 +34,8 @@ export function PlaybackCoverDetails(props: {
   artistReference?: string | undefined;
   album: string;
   albumReference?: string | undefined;
+  genre?: string | undefined;
+  badges?: JSX.Element;
   artwork: JSX.Element;
   image?: string | undefined;
   renderShare?: (card: ShareCard) => JSX.Element;
@@ -238,11 +240,19 @@ export function PlaybackCoverDetails(props: {
               {(reference) => <a href={musicEntityLink(reference())}>{props.artist}</a>}
             </Show>
           </h2>
-          <p class="playback-cover-album">
-            <Show when={props.album && props.albumReference} fallback={props.album}>
-              {(reference) => <a href={musicEntityLink(reference())}>{props.album}</a>}
+          <div class="playback-cover-summary">
+            <Show when={props.album}>
+              <p class="playback-cover-album">
+                <Show when={props.albumReference} fallback={props.album}>
+                  {(reference) => <a href={musicEntityLink(reference())}>{props.album}</a>}
+                </Show>
+              </p>
             </Show>
-          </p>
+            <Show when={props.genre}>
+              <p class="playback-cover-genre">{props.genre}</p>
+            </Show>
+            {props.badges}
+          </div>
           {props.renderShare?.(shareCard) ?? <ShareNowPlayingView {...shareCard} />}
           <Show when={props.loading}>
             <p role="status">{t("Chargement des informations…")}</p>

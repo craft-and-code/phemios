@@ -636,6 +636,28 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
   color: var(--muted);
   margin: 0;
 }
+.playback-track-header {
+  align-items: flex-start;
+}
+.playback-track-header :is(h1, .playback-view-artist) {
+  min-block-size: 1lh;
+}
+.playback-track-label {
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.playback-track-badges {
+  /* Reserve the first badge row while the current track detail is loading. */
+  min-block-size: 20px;
+  margin-block-start: var(--compact-control-gap);
+}
+.playback-track-badges .album-format-badges {
+  display: flex;
+}
 .audio-scene {
   display: block;
   width: 100%;

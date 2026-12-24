@@ -6,11 +6,17 @@ import { PlaybackPodcast } from "../components/PlaybackPodcast";
 import { PlaybackRadio } from "../components/PlaybackRadio";
 import { activeRadioStation } from "../radio/dial-transport";
 import { loadRadioLogo } from "../radio/logo-provider";
-import { radioStoreListing } from "../platform/desktop";
 import { PlaybackDsp, PlaybackDspReset } from "../components/PlaybackDsp";
 import { PlaybackDetails } from "../components/PlaybackDetails";
+import { PlaybackTrackHeader } from "../components/PlaybackTrackHeader";
+import { AlbumFormatBadges } from "../components/AlbumFormatBadges";
+import { TrackAuthenticityBadges } from "../components/TrackAuthenticityBadges";
+import { createCatalogDetail } from "../library/catalog-detail";
+import { referenceSource } from "../library/sources";
+import { parseTrackDetail } from "../library/track-detail";
+import type { AlbumAudioFormat } from "../library/album-format";
 import { playbackDspOutput } from "../components/playback-dsp-scope";
-import { isNative } from "../platform/desktop";
+import { isNative, radioStoreListing, requestAede } from "../platform/desktop";
 import { PlaybackViewActions } from "../components/PlaybackViewActions";
 import { useViewSession } from "../navigation/ViewSession";
 import { Feedback } from "../components/Feedback";
@@ -20,7 +26,17 @@ import { createUntimedLyrics } from "../visualizer/untimed-lyrics";
 import { PlaybackVisualControls } from "../components/PlaybackVisualControls";
 import { interfacePreferences } from "../library/account-preferences";
 import { lyricAct } from "../visualizer/lyric-treatment";
-import { createSignal, createEffect, on, Match, Show, Switch, onMount, onCleanup } from "solid-js";
+import {
+  createMemo,
+  createSignal,
+  createEffect,
+  on,
+  Match,
+  Show,
+  Switch,
+  onMount,
+  onCleanup,
+} from "solid-js";
 import { t } from "../i18n";
 import { useLibrary } from "../library/context";
 import { createTrackLyrics } from "../library/track-lyrics";
@@ -40,6 +56,13 @@ import { AudioScene } from "../components/AudioScene";
 import { EmptyState } from "../components/EmptyState";
 import { Artwork } from "../components/Artwork";
 import type { PlaybackPresentation } from "../visualizer/layers";
+const audioCdFormat: AlbumAudioFormat = {
+  container: "",
+  codec: "PCM",
+  sample_rate: 44100,
+  bit_depth: 16,
+};
+
 /** Optional playback workspace; the queue and visuals use the same native clock as the footer. */
 export function PlaybackPage(props: {
   presentationOnly?: boolean;
@@ -159,6 +182,46 @@ export function PlaybackPage(props: {
   } = createTimedLyricPlayback(lyrics, player.seekPosition);
   const active = () =>
     !!player.current() && ["playing", "paused", "connecting"].includes(player.state().status);
+  const catalogueTrack = createMemo(() => {
+    const current = player.current();
+    if (
+      (!props.visible && !television()) ||
+      !active() ||
+      scene() === "dsp" ||
+      video.current() ||
+      station() ||
+      episode() ||
+      current?.radio ||
+      current?.video ||
+      !current?.reference.startsWith("track:") ||
+      cdReference(current.reference)
+    )
+      return;
+    return current.reference;
+  });
+  const detail = createCatalogDetail(
+    catalogueTrack,
+    () => {
+      const reference = catalogueTrack();
+      return reference ? library.sessionFor(reference) : undefined;
+    },
+    async (ref, owner) =>
+      parseTrackDetail(
+        await requestAede("/api/v1/track", { ref }, "GET", null, referenceSource(ref), owner),
+        ref,
+      ),
+  );
+  const sourceFormat = () =>
+    cdReference(player.current()?.reference ?? "") ? audioCdFormat : detail.current()?.properties;
+  const badges = () => {
+    const format = sourceFormat();
+    if (!format) return;
+    return (
+      <AlbumFormatBadges formats={[format]}>
+        <TrackAuthenticityBadges analyses={detail.current()?.analyses ?? []} />
+      </AlbumFormatBadges>
+    );
+  };
   const visualScene = () =>
     ["cover", "dsp"].includes(scene())
       ? "off"
@@ -266,42 +329,28 @@ export function PlaybackPage(props: {
                         when={scene() === "cover"}
                         fallback={
                           <>
-                            <header class="playback-view-header">
-                              <Show when={player.current()?.album}>
-                                {(album) => (
-                                  <a href={`#/album/${encodeURIComponent(album().reference)}`}>
-                                    <Artwork album={album()} thumbnail />
-                                  </a>
-                                )}
-                              </Show>
-                              <div>
-                                <h1>
-                                  <a
-                                    href={
-                                      player.current()?.radio
-                                        ? "#/radio"
-                                        : cdReference(player.current()?.reference ?? "")
-                                          ? "#/cd"
-                                          : `#/track/${encodeURIComponent(player.current()?.reference ?? "")}`
-                                    }
-                                  >
-                                    {player.current()?.title}
-                                  </a>
-                                </h1>
-                                <p>
-                                  <Show
-                                    when={player.current()?.album?.artist}
-                                    fallback={player.current()?.artist}
-                                  >
-                                    {(artist) => (
-                                      <a href={`#/artist/${encodeURIComponent(artist())}`}>
-                                        {player.current()?.artist}
-                                      </a>
-                                    )}
-                                  </Show>
-                                </p>
-                              </div>
-                            </header>
+                            <PlaybackTrackHeader
+                              title={player.current()?.title}
+                              titleHref={
+                                player.current()?.radio
+                                  ? "#/radio"
+                                  : cdReference(player.current()?.reference ?? "")
+                                    ? "#/cd"
+                                    : `#/track/${encodeURIComponent(player.current()?.reference ?? "")}`
+                              }
+                              artist={player.current()?.artist}
+                              artistReference={player.current()?.album?.artist}
+                              cover={
+                                <Show when={player.current()?.album}>
+                                  {(album) => (
+                                    <a href={`#/album/${encodeURIComponent(album().reference)}`}>
+                                      <Artwork album={album()} thumbnail />
+                                    </a>
+                                  )}
+                                </Show>
+                              }
+                              badges={badges()}
+                            />
                             <div class="playback-visuals">
                               <Show
                                 when={
@@ -383,7 +432,12 @@ export function PlaybackPage(props: {
                           </>
                         }
                       >
-                        <PlaybackDetails onYear={props.onYear} presentationOnly={television()} />
+                        <PlaybackDetails
+                          onYear={props.onYear}
+                          presentationOnly={television()}
+                          detail={detail}
+                          badges={badges()}
+                        />
                       </Show>
                     </Show>
                   }

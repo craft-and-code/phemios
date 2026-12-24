@@ -1,4 +1,4 @@
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, For, Show, type JSX } from "solid-js";
 import { copyText } from "../platform/clipboard";
 import { useViewSession } from "../navigation/ViewSession";
 import { PlaybackCoverDetails } from "./PlaybackCoverDetails";
@@ -6,33 +6,31 @@ import { ShareNowPlaying } from "./ShareNowPlaying";
 import { Artwork } from "./Artwork";
 import { useLibrary } from "../library/context";
 import { createCatalogDetail } from "../library/catalog-detail";
-import { requestAede } from "../platform/desktop";
-import { referenceSource } from "../library/sources";
-import { parseTrackDetail } from "../library/track-detail";
+import type { TrackDetail } from "../library/track-detail";
 import { albumLabels } from "../library/album-metadata";
 import { trackDuration } from "../library/detail-format";
 import { cdReference } from "../cd/model";
 import { t } from "../i18n";
 import { observedPlaybackMode, playbackModeLabel } from "../library/playback-display";
-/** Optional metadata acquisition begins only after choosing this presentation; no playback is changed. */
+/** This presentation reuses the active track detail and reads the album labels on demand. */
 export function PlaybackDetails(props: {
   onYear: (year: number) => void;
+  detail: ReturnType<typeof createCatalogDetail<TrackDetail>>;
+  badges?: JSX.Element;
   presentationOnly?: boolean | undefined;
 }) {
   const library = useLibrary(),
     player = library.player;
   const [scroll, setScroll] = useViewSession().playbackScroll;
   const reference = createMemo(() => player.current()?.reference ?? "");
-  const detail = createCatalogDetail(
-    () => (reference().startsWith("track:") && !cdReference(reference()) ? reference() : undefined),
-    () => library.sessionFor(reference()),
-    async (ref, owner) =>
-      parseTrackDetail(
-        await requestAede("/api/v1/track", { ref }, "GET", null, referenceSource(ref), owner),
-        ref,
-      ),
-  );
+  const detail = props.detail;
   const album = createMemo(() => player.current()?.album);
+  const genre = createMemo(() => {
+    const trackGenres = Object.entries(detail.current()?.tags ?? {})
+      .filter(([name]) => name.toLowerCase() === "genre")
+      .flatMap(([, values]) => values.map((value) => value.trim()).filter(Boolean));
+    return [...new Set(trackGenres.length ? trackGenres : (album()?.tags ?? []))].join(" · ");
+  });
   const labelReference = createMemo(() =>
     !cdReference(reference()) ? album()?.reference : undefined,
   );
@@ -104,6 +102,8 @@ export function PlaybackDetails(props: {
       artistReference={album()?.artist ?? undefined}
       album={album()?.title ?? ""}
       albumReference={album()?.reference}
+      genre={genre()}
+      badges={props.badges}
       image={album() ? library.image(album()!.reference, "cover") : undefined}
       artwork={<Show when={album()}>{(current) => <Artwork album={current()} />}</Show>}
       facts={facts()}

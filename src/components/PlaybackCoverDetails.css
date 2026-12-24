@@ -68,6 +68,22 @@
   margin: 10px 0 24px;
   font-size: 17px;
 }
+.playback-cover-summary {
+  display: grid;
+  justify-items: start;
+  gap: var(--control-gap);
+  margin: 10px 0 24px;
+}
+.playback-cover-summary:empty {
+  display: none;
+}
+.playback-cover-summary :is(.playback-cover-album, .playback-cover-genre) {
+  margin: 0;
+}
+.playback-cover-genre {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 .playback-signal-facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
