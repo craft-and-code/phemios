@@ -6,13 +6,7 @@ Phémios est l’application de bureau pour parcourir et écouter votre CDthèqu
 
 Téléchargez l’installateur correspondant à votre système depuis les [releases GitHub de Phémios](https://github.com/craft-and-code/phemios/releases). Les noms suivent le modèle `phemios-App-VERSION-PLATEFORME` : `.dmg` pour macOS Apple Silicon, `.msi` ou `.exe` pour Windows x64, `.AppImage`, `.deb` ou `.rpm` pour Linux x86_64. Quand une somme `.sha256` est publiée, vérifiez-la avant d’ouvrir l’installateur. Le moteur Aède local est inclus dans l’application ; un serveur Aède distant reste facultatif.
 
-Sur macOS, ouvrez le fichier `.dmg`, glissez **Phémios** dans **Applications**, puis lancez-le. Si macOS bloque une application téléchargée parce qu’elle porte encore l’attribut de quarantaine, fermez Phémios et exécutez dans **Terminal** :
-
-```
-xattr -dr com.apple.quarantine "/Applications/Phémios.app"
-```
-
-Adaptez le chemin si vous avez installé l’application ailleurs, puis ouvrez-la à nouveau. Cette commande retire uniquement l’attribut de quarantaine de Phémios ; elle ne désactive pas Gatekeeper pour les autres applications.
+Sur macOS, ouvrez le fichier `.dmg`, glissez **Phémios** dans **Applications**, puis lancez-le. Si macOS indique qu’il ne peut pas vérifier l’application, fermez l’alerte et ouvrez **Réglages Système → Confidentialité et sécurité**. Dans **Sécurité**, choisissez **Ouvrir quand même** si macOS propose ce bouton. [Instructions d’Apple](https://support.apple.com/fr-fr/102445)
 
 Sur Windows, lancez le `.msi` ou le `.exe` et confirmez l’ouverture dans SmartScreen si Windows demande une validation. Sur Linux, rendez l’AppImage exécutable (`chmod +x Phémios.AppImage`, puis `./Phémios.AppImage`) ou installez le paquet `.deb`/`.rpm` avec le gestionnaire de votre distribution.
 
