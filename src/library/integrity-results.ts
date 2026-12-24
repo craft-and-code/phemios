@@ -16,6 +16,29 @@ export interface IntegrityResult {
   verifier: string;
   message?: string;
 }
+/** Prefer a complete final report; retain valid partial verdicts alongside a final error. */
+export function readIntegrityJobResults(job: Job, paths: readonly string[]) {
+  let error = "";
+  if (job.status === "completed" || job.status === "failed") {
+    if (job.result) {
+      try {
+        return { verdicts: parseIntegrityResults(job.result, paths), error };
+      } catch (failure) {
+        error = String(failure);
+      }
+    } else {
+      error = job.error?.message || t("Résultat d’intégrité Aède invalide ou incomplet.");
+    }
+  }
+  if (job.status !== "queued" && job.partial_result) {
+    try {
+      return { verdicts: parseIntegrityResults(job.partial_result, paths, true), error };
+    } catch (failure) {
+      error ||= String(failure);
+    }
+  }
+  return { verdicts: undefined, error };
+}
 /** Exact current files must all be represented; truncated/foreign output never becomes a verdict. */
 export function parseIntegrityResults(
   output: NonNullable<Job["result"]>,

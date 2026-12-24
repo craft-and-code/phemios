@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
 import { referenceSource, type SourceId } from "./sources";
 import type { AccountSession } from "./server";
 import type { Job } from "./jobs";
-import { parseIntegrityResults, type IntegrityResult } from "./integrity-results";
+import { readIntegrityJobResults, type IntegrityResult } from "./integrity-results";
 export { integrityPath, parseIntegrityResults, type IntegrityResult } from "./integrity-results";
 /** One mounted album owns only the check it explicitly starts; historical task results stay invisible. */
 export function createAlbumIntegrity(options: {
@@ -98,31 +98,21 @@ export function createAlbumIntegrity(options: {
         task: run,
       });
       if (!scope().owner || !job || !run) return empty();
-      const final = ["completed", "failed"].includes(job.status) ? job.result : undefined;
-      const partial = ["running", "cancelled"].includes(job.status)
-        ? job.partial_result
-        : undefined;
-      const output = final ?? partial;
-      if (!output) return empty();
-      try {
-        const values = new Map(run.retained);
-        for (const [path, verdict] of parseIntegrityResults(output, run.paths, !final))
-          values.set(path, verdict);
-        if (previous?.task === task())
-          for (const [path, next] of values) {
-            const held = previous?.values.get(path);
-            if (
-              held &&
-              held.status === next.status &&
-              held.verifier === next.verifier &&
-              held.message === next.message
-            )
-              values.set(path, held);
-          }
-        return { values, error: "", task: task() };
-      } catch (failure) {
-        return { ...empty(), error: String(failure) };
+      const report = readIntegrityJobResults(job, run.paths);
+      const values = new Map(run.retained);
+      for (const [path, verdict] of report.verdicts ?? []) {
+        const held = previous?.task === run ? previous?.values.get(path) : undefined;
+        values.set(
+          path,
+          held &&
+            held.status === verdict.status &&
+            held.verifier === verdict.verifier &&
+            held.message === verdict.message
+            ? held
+            : verdict,
+        );
       }
+      return { values, error: report.error, task: run };
     },
   );
   return {

@@ -30,7 +30,7 @@ Paramètres → Aède propose les générations à l’échelle de la bibliothè
 
 Une analyse JSON importée peut être consultée sans compte ni serveur. Ses coches indiquent le résultat enregistré par FlacCompagnon ; Phémios ne relance aucun calcul et ne vérifie pas à nouveau les fichiers audio. Un trait signale qu’aucun verdict exploitable n’est fourni, par exemple une signature absente ou non vérifiée.
 
-Dans une page Album, le bouclier demande au moteur Aède un nouveau test d’intégrité. Avec un moteur prenant en charge les résultats progressifs, les coches et erreurs apparaissent piste après piste pendant le test. Arrêter conserve à l’écran les résultats déjà terminés ; quitter la page les efface. Une mise à jour et un redémarrage du moteur Aède sont nécessaires pour activer cette nouvelle capacité.
+Dans une page Album, le bouclier demande au moteur Aède un nouveau test d’intégrité. Avec un moteur prenant en charge les résultats progressifs, les coches et erreurs apparaissent piste après piste pendant le test. Arrêter conserve à l’écran les résultats déjà terminés. Si Aède transmet un rapport final incomplet ou illisible, la page affiche l’erreur et les verdicts partiels valides conservés par Aède. Quitter la page efface ces résultats. Une mise à jour et un redémarrage du moteur Aède sont nécessaires pour activer cette nouvelle capacité.
 
 ## Résultats enregistrés dans la fiche Piste
 

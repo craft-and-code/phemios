@@ -28,7 +28,7 @@ A single animated chevron expands or collapses all additional information: right
 
 Imported JSON can be read without an account or server. Its check marks describe FlacCompagnon's stored result; Phémios neither reruns analysis nor verifies the current audio files. A dash indicates no usable verdict, for example an absent or unverified reference signature.
 
-On an Album page, the shield starts a fresh integrity test through Aède. Engines supporting progressive results expose each completed track while the check continues. Stopping retains already completed results in the mounted page; leaving it clears them. Update and restart Aède to enable the new capability.
+On an Album page, the shield starts a fresh integrity test through Aède. Engines supporting progressive results expose each completed track while the check continues. Stopping retains already completed results in the mounted page. If Aède sends an incomplete or unreadable final report, the page displays the error and any valid partial verdicts retained by Aède. Leaving the page clears these results. Update and restart Aède to enable the new capability.
 
 ## Saved results in a track page
 

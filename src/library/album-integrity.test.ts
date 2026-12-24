@@ -208,6 +208,38 @@ it("publishes each completed file while its explicitly started check is still ru
   expect(view.integrity.result(paths[2])?.status).toBe("ko");
 });
 
+it("keeps authenticated partial verdicts when the final report cannot be read", async () => {
+  const view = setup();
+  await view.integrity.start();
+  const { result: _result, ...job } = complete();
+  const partial = {
+    ...report(),
+    stderr: "",
+    exit_code: 0,
+    stdout: JSON.stringify({
+      version: 1,
+      files: [{ path: paths[0], status: "ok", verifier: "Rust" }],
+    }),
+  };
+  const finalReports = [
+    { ...report(), output_truncated: true },
+    { ...report(), stdout: "{" },
+    undefined,
+  ];
+  for (const result of finalReports) {
+    view.setJobs([{ ...job, ...(result ? { result } : {}), partial_result: partial }]);
+    expect(view.integrity.result(paths[0])?.status).toBe("ok");
+    expect(view.integrity.result(paths[1])).toBeUndefined();
+    expect(view.integrity.error()).not.toBe("");
+    expect(view.integrity.busy()).toBe(false);
+  }
+  view.setJobs([{ ...job, partial_result: { ...partial, output_truncated: true } }]);
+  expect(view.integrity.result(paths[0])).toBeUndefined();
+  view.setJobs([{ ...complete(), partial_result: partial }]);
+  expect(view.integrity.result(paths[2])?.status).toBe("ko");
+  expect(view.integrity.error()).toBe("");
+});
+
 it("validates partial snapshots with the same file, duplicate, truncation and exit guards", () => {
   const output = { ...report(), stderr: "" };
   output.stdout = JSON.stringify({
