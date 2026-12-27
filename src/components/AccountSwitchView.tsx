@@ -10,8 +10,6 @@ import { t } from "../i18n";
 export function AccountSwitchView(props: {
   source: SourceId;
   connecting?: boolean;
-  /** Any authenticated source permits cancellation, including when signing into another source. */
-  canCancel?: boolean;
   local: boolean;
   options: readonly { value: string; label: string }[];
   selected: string;
@@ -34,7 +32,6 @@ export function AccountSwitchView(props: {
   onManagedLogin?: (() => void) | undefined;
 }) {
   const busy = () => !!props.pending;
-  const canCancel = () => !busy() && (props.canCancel ?? !props.connecting);
   let dialog!: HTMLDialogElement;
   const id = createUniqueId();
   let previous: Element | null = null;
@@ -56,7 +53,7 @@ export function AccountSwitchView(props: {
         aria-labelledby={id}
         onCancel={(event) => {
           event.preventDefault();
-          if (canCancel()) props.onClose();
+          if (!busy()) props.onClose();
         }}
       >
         <div class="account-switch-heading">
@@ -175,7 +172,7 @@ export function AccountSwitchView(props: {
             >
               {t("Gérer les comptes")}
             </button>
-            <ActionButton type="button" disabled={!canCancel()} onClick={props.onClose}>
+            <ActionButton type="button" disabled={busy()} onClick={props.onClose}>
               {t("Annuler")}
             </ActionButton>
             <ActionButton

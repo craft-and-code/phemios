@@ -66,7 +66,6 @@ function Demo(props: {
       <Show when={open()}>
         <AccountSwitchView
           connecting={!connected()}
-          canCancel={connected()}
           source="local"
           local
           options={[]}
@@ -157,9 +156,9 @@ export const HiddenProfileWhileSignedOut: Story = {
     expect(c.queryByText("Widget masqué")).toBeNull();
     await userEvent.click(login);
     expect(within(document.body).getByRole("dialog")).toBeVisible();
-    expect(within(document.body).getByRole("button", { name: "Annuler" })).toBeDisabled();
-    await userEvent.keyboard("{Escape}");
-    expect(within(document.body).getByRole("dialog")).toBeVisible();
+    await userEvent.click(within(document.body).getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
+    expect(login).toHaveFocus();
   },
 };
 
@@ -170,12 +169,8 @@ export const ColdStart: Story = {
       body = within(document.body);
     const dialog = await body.findByRole("dialog", { name: "Connexion" });
     const d = within(dialog);
-    expect(c.queryByRole("button", { name: "Connexion" })).toBeNull();
     expect(canvasElement.querySelector("[data-home-widget]")).toBeNull();
     expect(d.getByLabelText("Identifiant")).toHaveFocus();
-    expect(d.getByRole("button", { name: "Annuler" })).toBeDisabled();
-    await userEvent.keyboard("{Escape}");
-    expect(dialog).toBeVisible();
     const bounds = dialog.getBoundingClientRect();
     expect(bounds.left).toBeGreaterThanOrEqual(0);
     expect(bounds.right).toBeLessThanOrEqual(window.innerWidth);
@@ -187,10 +182,17 @@ export const ColdStart: Story = {
     expect(body.queryByRole("dialog")).toBeNull();
     await userEvent.click(c.getByRole("button", { name: "Se déconnecter" }));
     await waitFor(() => expect(body.getByRole("dialog", { name: "Connexion" })).toBeVisible());
-    expect(body.getByRole("button", { name: "Annuler" })).toBeDisabled();
-    await userEvent.keyboard("{Escape}");
+    await userEvent.click(body.getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+    expect(canvasElement.querySelector("[data-home-widget]")).toBeNull();
+    const login = c.getByRole("button", { name: "Connexion" });
+    await userEvent.click(login);
     expect(body.getByRole("dialog", { name: "Connexion" })).toBeVisible();
-    expect(c.queryByRole("button", { name: "Connexion" })).toBeNull();
+    // Synthetic keys do not trigger the browser's native dialog cancellation.
+    body.getByRole("dialog").dispatchEvent(new Event("cancel", { cancelable: true }));
+    await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+    expect(login).toHaveFocus();
+    canvasElement.dataset.anonymousCancelChecked = "passed";
   },
 };
 

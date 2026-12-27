@@ -138,7 +138,6 @@ export function createAccountConnection() {
     <Show when={open()}>
       <AccountSwitchView
         connecting={!owner()}
-        canCancel={!!library.localSession() || !!library.serverSession()}
         source={source()}
         local={isNative()}
         options={choices().map((row) => ({
