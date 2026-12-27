@@ -1,4 +1,5 @@
 import { createFeedback } from "./feedback";
+import { createConfirmationToasts } from "./notification-preference";
 import { batch, createSignal, createMemo, createEffect } from "solid-js";
 import { t } from "../i18n";
 
@@ -84,6 +85,7 @@ export function createNotifications(storage: Pick<Storage, "getItem" | "setItem"
   const [entries, setEntries] = createSignal<readonly NotificationEntry[]>([]);
   const [toasts, setToasts] = createSignal<readonly string[]>([]);
   const [storageError, setStorageError] = createSignal("");
+  const confirmations = createConfirmationToasts(storage);
   const callbacks = new Map<string, () => void>();
   const [identity, setIdentity] = createSignal<object>({});
   let owner: string | undefined,
@@ -133,11 +135,25 @@ export function createNotifications(storage: Pick<Storage, "getItem" | "setItem"
     storageError,
     activate,
     identity,
+    confirmationToasts: confirmations.enabled,
+    preferenceError: confirmations.error,
+    /** Turning confirmations off also retires those on screen; errors always remain visible. */
+    setConfirmationToasts(value: boolean) {
+      batch(() => {
+        confirmations.choose(value);
+        if (confirmations.enabled()) return;
+        setToasts((held) =>
+          held.filter((id) => entries().find((row) => row.id === id)?.kind === "error"),
+        );
+      });
+    },
     unread: () => entries().filter((row) => !row.read).length,
     publish(input: NotificationInput, expected = identity()) {
       if (expected !== identity()) return;
       const message = notificationText(input.message);
       if (!message) return;
+      // Muted confirmations stay in history without replacing the toast by an unread badge.
+      const muted = input.kind !== "error" && !confirmations.enabled();
       const at = now(),
         title = notificationText(input.title).slice(0, 160);
       const prior = entries().find(
@@ -162,7 +178,7 @@ export function createNotifications(storage: Pick<Storage, "getItem" | "setItem"
         message,
         at,
         count: (prior?.count ?? 0) + 1,
-        read: false,
+        read: muted,
       };
       batch(() => {
         setEntries((held) =>
@@ -172,7 +188,7 @@ export function createNotifications(storage: Pick<Storage, "getItem" | "setItem"
           const active = held.filter(
             (id) => entries().some((entry) => entry.id === id) && id !== row.id,
           );
-          return input.toast === false ? active : [...active, row.id].slice(-3);
+          return muted || input.toast === false ? active : [...active, row.id].slice(-3);
         });
         for (const id of callbacks.keys())
           if (!entries().some((entry) => entry.id === id)) callbacks.delete(id);

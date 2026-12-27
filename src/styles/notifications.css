@@ -57,6 +57,10 @@
   margin-top: 6px;
   font-size: 12px;
 }
+.notification-preference p {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
 .notification-history footer {
   margin-top: auto;
   padding-top: 12px;

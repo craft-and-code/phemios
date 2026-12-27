@@ -286,6 +286,8 @@ The native presentation gate routes generated video through the production captu
 
 `Shell/Notifications` covers real bottom-right notifications, the nonmodal 50-message history, unchanged content/footer geometry, navigation retention, account replacement, details and explicit clearing. The bounded/modal scenario records 55 messages, retains 50, shows at most three toasts and keeps corrective pairing feedback accessible inside its modal. Scenarios use memory-only storage. Native Escape closure is checked through a real browser key event because synthetic userEvent cannot invoke that browser default.
 
+`Shell/Notifications/ErrorsOnly` turns confirmations off from the history panel: the visible confirmation disappears, later ones are only recorded, and errors still appear.
+
 `Shell/Notifications/Appearance`, `TimedError`, `AccountSwitch`, `CopyOwnership`, `WithoutPopover` and `FocusedOverflow` cover unframed history closure, copy alignment, five-second expiry, colliding persisted IDs, late toggle/clipboard/focus work, compatibility closure and focused toast retirement. These are production-component fixtures with fictional accounts and no real library changes.
 
 `Library/PersonalResults/InitialNotesLayout` and `InitialTrackFailure` cover the first all-kinds grid with delayed group replies and a settled track failure. Existing retained-card and label scenarios preserve focus and live filters. Controller regressions independently verify query/entity-filter replacement before delayed replies settle.

@@ -13,6 +13,7 @@ import {
 } from "solid-js";
 import { IconButton } from "../../packages/ui/IconButton";
 import { Button } from "../../packages/ui/Button";
+import { CheckboxRow } from "../../packages/ui/CheckboxRow";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
 import { useNotifications } from "./NotificationProvider";
@@ -127,6 +128,26 @@ export function NotificationBell() {
             <Icon name="close" />
           </button>
         </header>
+        <div class="notification-preference">
+          <CheckboxRow
+            checked={center.confirmationToasts()}
+            onChange={(event) => {
+              center.setConfirmationToasts(event.currentTarget.checked);
+              // A refused write leaves the signal unchanged, so restore the native checkbox too.
+              event.currentTarget.checked = center.confirmationToasts();
+            }}
+          >
+            {t("Afficher les confirmations à l’écran")}
+          </CheckboxRow>
+          <p class="muted">
+            {t("Désactivé : seules les erreurs s’affichent. Les confirmations restent ici.")}
+          </p>
+          <Show when={center.preferenceError()}>
+            <p role="alert" class="notification-storage-error">
+              {center.preferenceError()}
+            </p>
+          </Show>
+        </div>
         <Show when={center.storageError()}>
           <p role="alert" class="notification-storage-error">
             {center.storageError()}

@@ -186,6 +186,36 @@ export const History: Story = {
     );
   },
 };
+export const ErrorsOnly: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const toasts = () => canvasElement.querySelectorAll(".notification-toast");
+    const confirm = canvas.getByRole("button", { name: "Confirmer une action" });
+    await userEvent.click(confirm);
+    await waitFor(() => expect(toasts()).toHaveLength(1));
+    await userEvent.click(canvas.getByRole("button", { name: t("Messages") }));
+    const panel = canvas.getByRole("dialog", { name: t("Messages") });
+    const choice = within(panel).getByRole("checkbox", {
+      name: t("Afficher les confirmations à l’écran"),
+    });
+    expect(choice).toBeChecked();
+    await userEvent.click(choice);
+    expect(choice).not.toBeChecked();
+    expect(toasts()).toHaveLength(0);
+    const bounds = panel.getBoundingClientRect(),
+      row = choice.closest("label")!.getBoundingClientRect();
+    expect(row.left).toBeGreaterThanOrEqual(bounds.left);
+    expect(row.right).toBeLessThanOrEqual(bounds.right);
+    expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+    await userEvent.click(within(panel).getByRole("button", { name: t("Fermer") }));
+    await userEvent.click(canvas.getByRole("button", { name: "Ajouter un message distinct" }));
+    expect(canvas.getByTestId("history-count")).toHaveTextContent("2");
+    expect(toasts()).toHaveLength(0);
+    expect(canvasElement.querySelector(".notification-count")).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Provoquer une erreur" }));
+    await waitFor(() => expect(toasts()).toHaveLength(1));
+  },
+};
 export const BoundAndModal: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

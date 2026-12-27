@@ -6,6 +6,8 @@ The gear opens Settings. Language selects French or English. Appearance adjusts 
 
 In **Shortcuts**, **Search** focuses the main search field with **⌘ + F** on Mac or **Ctrl + F** on Windows and Linux. You can customize the binding. With Command or Control it also works from another input field outside a dialog. Settings are retained immediately or through the displayed Save action. A save error remains visible; it is not confirmation.
 
+To stop seeing confirmations such as “Saved in your Aède account”, open **Messages** (the bell at the top right) and clear **Show confirmations on screen**. They remain in the history; errors still appear. This choice applies to every account on this device.
+
 In Playback, Keep the screen active during playback makes a temporary system request. Pause and stop release it. Operating-system capabilities and policies can limit the behaviour; permanent lock settings are not changed.
 
 In **Settings → Libraries**, **Featured albums in Artists** selects the covers shown in artist cards and lists. You can prioritize newer or older releases, recently added albums, ratings or favourites. In the editorial row, **Latest releases** puts the newest album on the right. **Random** picks a new selection when you open the view. **Least played recently** counts track plays in the latest 200 history entries from each library. Albums with unavailable history are ordered by release date.
