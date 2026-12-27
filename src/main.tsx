@@ -1,11 +1,14 @@
 import { interfacePreferences } from "./library/account-preferences";
-import { applyPreferences, readPreferences } from "./library/preferences";
+import { applyPreferences, defaultPreferences, readPreferences } from "./library/preferences";
+import { changeLanguage } from "./i18n";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
 import { LibraryProvider } from "./library/context";
 import { App } from "./App";
 import "./styles.css";
 
+// Unreadable preferences must still leave the interface in its default language.
+changeLanguage(defaultPreferences.language);
 try {
   applyPreferences(readPreferences(interfacePreferences));
 } catch (error) {

@@ -74,10 +74,10 @@ it("persists a local display name without changing the principal, restores it an
   let { settings, dispose } = mount();
   try {
     await settle();
-    expect(settings.accountName()).toBe("Compte local");
+    expect(settings.accountName()).toBe("Local account");
     refuse = true;
     await expect(settings.saveAccountName(owner, "Alice")).rejects.toThrow("Write refused");
-    expect(settings.accountName()).toBe("Compte local");
+    expect(settings.accountName()).toBe("Local account");
     refuse = false;
     await settings.saveAccountName(owner, "  Élodie  ");
     expect(settings.accountName()).toBe("Élodie");
@@ -93,7 +93,7 @@ it("persists a local display name without changing the principal, restores it an
     await settle();
     expect(settings.accountName()).toBe("Élodie");
     await settings.saveAccountName(owner, " ");
-    expect(settings.accountName()).toBe("Compte local");
+    expect(settings.accountName()).toBe("Local account");
     expect(stored).toEqual({ [accountNameKey]: "" });
   } finally {
     dispose();
@@ -124,7 +124,7 @@ it("never publishes a pending display name into a replacement local account", as
     await settle();
     complete({ values: { [accountNameKey]: "Élodie" } });
     await rejected;
-    expect(settings.accountName()).toBe("Compte local");
+    expect(settings.accountName()).toBe("Local account");
     expect(interfacePreferences.getItem(accountNameKey)).toBeNull();
   } finally {
     dispose();
@@ -440,11 +440,11 @@ it.each(["account", "relogin", "source"] as const)(
       completions[0]?.();
       await settle();
       expect(patches()).toHaveLength(2);
-      expect(settings.status()).toContain("Enregistrement");
+      expect(settings.status()).toContain("Saving");
       completions[1]?.();
       await settle();
       expect(settings.error()).toBe("");
-      expect(settings.status()).toContain("Enregistré");
+      expect(settings.status()).toContain("Saved");
     } finally {
       dispose();
       completions.forEach((complete) => complete());
@@ -524,14 +524,14 @@ it("does not acknowledge all preferences when an unrelated save succeeds after a
     expect(stored["phemios.duration"]).toBe(true);
     expect(stored["phemios.home.v1"]).toBeUndefined();
     expect(settings.error()).toContain("Photo write refused");
-    expect(settings.status()).not.toContain("Enregistré dans");
+    expect(settings.status()).not.toContain("Saved in");
     await expect(settings.flush()).rejects.toThrow("Photo write refused");
     refusePhoto = false;
     announceSetting("phemios.home.v1", JSON.stringify(home));
     await settings.flush();
     expect(stored["phemios.home.v1"]).toEqual(home);
     expect(settings.error()).toBe("");
-    expect(settings.status()).toContain("Enregistré dans");
+    expect(settings.status()).toContain("Saved in");
   } finally {
     dispose();
   }
@@ -625,13 +625,13 @@ it.each(["Les données ont changé ou sont occupées. Réessayez.", "Data change
       announceSetting("phemios.home.v1", JSON.stringify(home));
       await settle();
       expect(stored["phemios.home.v1"]).toBeUndefined();
-      expect(settings.status()).toContain("Enregistrement");
+      expect(settings.status()).toContain("Saving");
       await vi.advanceTimersByTimeAsync(3000);
       await settings.flush();
       expect(attempts).toBe(3);
       expect(stored["phemios.home.v1"]).toEqual(home);
       expect(settings.error()).toBe("");
-      expect(settings.status()).toContain("Enregistré dans");
+      expect(settings.status()).toContain("Saved in");
     } finally {
       dispose();
       vi.useRealTimers();
@@ -666,7 +666,7 @@ it("bounds preference conflict retries and retains the local photo without a fal
       home.avatarUrl,
     );
     await expect(settings.flush()).rejects.toThrow("occupées");
-    expect(settings.status()).not.toContain("Enregistré dans");
+    expect(settings.status()).not.toContain("Saved in");
     expect(vi.getTimerCount()).toBe(0);
   } finally {
     dispose();
@@ -691,7 +691,7 @@ it("retires a waiting preference retry when its owner is replaced", async () => 
     await settle();
     announceSetting("phemios.duration", "true");
     await settle();
-    expect(settings.status()).toContain("Enregistrement");
+    expect(settings.status()).toContain("Saving");
     setSession(account("new"));
     await vi.advanceTimersByTimeAsync(5000);
     await settings.flush();

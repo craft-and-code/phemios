@@ -7,7 +7,7 @@ import { t } from "../i18n";
 import { readPreferences, applyPreferences } from "../library/preferences";
 import { announceSetting } from "../library/saved-settings";
 export function SettingsLanguage() {
-  const [language, setLanguage] = createSignal("fr"),
+  const [language, setLanguage] = createSignal("en"),
     [error, setError] = createSignal("");
   onMount(() => {
     try {

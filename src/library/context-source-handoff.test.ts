@@ -119,7 +119,7 @@ it.each(["dvd", "mtv", "network"] as const)(
 it("refuses output while a network receiver remains active after Stop", async () => {
   const f = await fixture();
   f.network.mockResolvedValueOnce(undefined);
-  await expect(f.gates.native(() => true)).rejects.toThrow(/diffusion réseau/);
+  await expect(f.gates.native(() => true)).rejects.toThrow(/network playback/i);
   expect(f.park).not.toHaveBeenCalled();
 });
 it("a superseded handoff cannot retire successor decoders or prepare their output", async () => {
@@ -142,7 +142,7 @@ it.each(["stop_unconfirmed", "failed"])(
   async (status) => {
     const f = await fixture();
     vi.spyOn(f.library.networkAudio, "run").mockReturnValue({ id: 7, status });
-    await expect(f.gates.native(() => true)).rejects.toThrow(/diffusion réseau/);
+    await expect(f.gates.native(() => true)).rejects.toThrow(/network playback/i);
     expect(f.park).not.toHaveBeenCalled();
   },
 );
@@ -152,7 +152,7 @@ it.each(["stop_unconfirmed", "failed"])(
     const f = await fixture();
     f.audible.delete("network");
     vi.spyOn(f.library.networkAudio, "run").mockReturnValue({ id: 7, status });
-    await expect(f.gates.native(() => true)).rejects.toThrow(/diffusion réseau/);
+    await expect(f.gates.native(() => true)).rejects.toThrow(/network playback/i);
     expect(f.network).toHaveBeenCalledOnce();
     expect(f.park).not.toHaveBeenCalled();
   },
@@ -187,7 +187,7 @@ it("a competing source cancels provider preparation without unmounting its frame
   await f.gates.native(() => true);
   expect(f.library.streamingSuspended()).toBe(true);
   held.resolve();
-  await expect(old).rejects.toThrow(/sortie audio/);
+  await expect(old).rejects.toThrow(/audio output/i);
   expect(f.prepare).not.toHaveBeenCalled();
 });
 

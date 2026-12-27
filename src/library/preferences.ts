@@ -12,7 +12,7 @@ export interface Preferences {
   player: string;
 }
 export const defaultPreferences: Preferences = {
-  language: "fr",
+  language: "en",
   background: "#111213",
   accent: "#d8f36a",
   surface: "#1a1c1d",

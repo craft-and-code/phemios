@@ -39,4 +39,4 @@ Visual changes also follow [UI acceptance](docs/coding/ui-acceptance.md#visual-c
 
 ## Documentation and Git
 
-Repository-facing documentation, comments and commits are English; the initial UI is French. Use fictional libraries and generic paths. Keep durable design in `docs/design/`, present status in `docs/coding/current-state.md`, and stable engineering rules here. Markdown has no maximum line length. Commit one coherent part at a time, with imperative English subjects of at most 72 characters. Create commits only when the user requests them; do not publish or push without authorization.
+Repository-facing documentation, comments and commits are English; the initial UI is English. Use fictional libraries and generic paths. Keep durable design in `docs/design/`, present status in `docs/coding/current-state.md`, and stable engineering rules here. Markdown has no maximum line length. Commit one coherent part at a time, with imperative English subjects of at most 72 characters. Create commits only when the user requests them; do not publish or push without authorization.

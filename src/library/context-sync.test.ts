@@ -391,7 +391,7 @@ it.each(["initialize", "switch"] as const)(
     const [a, b] = await Promise.all([first, second]);
     expect(stops).toBe(1);
     expect(a).toBe("accepted");
-    expect(b).toMatch(/opération.*en cours/);
+    expect(b).toMatch(/operation.*in progress/);
   },
 );
 

@@ -4,6 +4,13 @@ describe("appearance persistence", () => {
   it("uses original colours only when no preferences were saved", () => {
     expect(readPreferences({ getItem: () => null })).toEqual(defaultPreferences);
   });
+  it("starts in English until a language is chosen", () => {
+    expect(readPreferences({ getItem: () => null }).language).toBe("en");
+  });
+  it("keeps a saved French choice", () => {
+    const value = { ...defaultPreferences, language: "fr" };
+    expect(readPreferences({ getItem: () => JSON.stringify(value) }).language).toBe("fr");
+  });
   it("retains language and all validated colours", () => {
     const value = { ...defaultPreferences, language: "en", accent: "#123456" };
     expect(readPreferences({ getItem: () => JSON.stringify(value) })).toEqual(value);

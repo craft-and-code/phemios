@@ -67,7 +67,7 @@ it.each(barriers)(
       await held.finish();
       expect(held.firstMedia.play).not.toHaveBeenCalled();
       expect(leaseActions("reserve")).toHaveLength(0);
-      expect(fixture.library.radio.error()).toContain("radios est interdit");
+      expect(fixture.library.radio.error()).toContain("radio is blocked");
     } finally {
       await held.finish();
     }

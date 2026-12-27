@@ -26,10 +26,10 @@ function fail(error: unknown) {
     message = document.createElement("p"),
     trace = document.createElement("pre"),
     retry = document.createElement("button");
-  heading.textContent = "Phémios n’a pas pu démarrer";
-  message.textContent = "Une erreur a interrompu le chargement de l’interface.";
+  heading.textContent = "Phémios could not start";
+  message.textContent = "An error interrupted the interface while it was loading.";
   trace.textContent = detail;
-  retry.textContent = "Recharger l’interface";
+  retry.textContent = "Reload the interface";
   retry.onclick = () => location.reload();
   root.className = "startup-failure";
   root.append(heading, message, trace, retry);

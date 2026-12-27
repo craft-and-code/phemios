@@ -8,6 +8,7 @@ import {
 } from "./preference-backup";
 import { defaultMenuOrder } from "../navigation/menu-preferences";
 import { accountNameKey } from "./account-preference-keys";
+import { defaultPreferences } from "./preferences";
 function store() {
   const values = new Map<string, string>();
   return {
@@ -51,6 +52,7 @@ it("round-trips renamed menus, hidden order, shortcuts and language without nati
       labels: { doctor: "Mon diagnostic" },
     }),
   );
+  from.setItem("phemios.appearance", JSON.stringify({ ...defaultPreferences, language: "fr" }));
   from.setItem("private-key", "not portable");
   const raw = exportPreferenceBackup(from);
   expect(raw).not.toContain("not portable");
