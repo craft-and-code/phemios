@@ -2,6 +2,8 @@
 
 The GitHub Release workflow follows Aède's separate App naming convention. Phémios has no CLI download: its private bundled Aède executable belongs to the App, while standalone Aède CLI releases remain in Aède's repository.
 
+When switching from the sibling development checkout or another reviewed checkout, preparation runs `cargo update --workspace` once to align local crate dependencies, even when the Aède version and FlacCompagnon revision are unchanged. Subsequent builds of the same selection retain the lock. Locked fetch and metadata checks still verify the selected SDK before building the engine.
+
 A push of a `vVERSION` tag builds installers on native macOS Apple Silicon, Windows x64 and Linux x86_64 runners. Ordinary branch pushes do not publish a release. Manual workflow dispatch builds downloadable Actions artifacts without publishing. Every expected installer must exist exactly once before packaging; ambiguous, missing or stale packages fail. SHA-256 sidecars accompany all downloads. The draft release is created only after every platform succeeds; a maintainer reviews it before publication. Version-specific notes in `docs/releases/vVERSION.md` supply its description, including exact per-system download/checksum links. The README badges link to the actual Release and Pages workflows; no badge claims an absent CI or security workflow.
 
 For an approved release, validate all platforms with a manual run on `main` before pushing the annotated version tag. Review the tagged run and all installer/checksum assets before publishing its draft. A workflow rerun does not authorize moving a published tag or replacing prior assets. Campaign closure and release publication remain separate decisions.

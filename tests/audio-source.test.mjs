@@ -326,8 +326,14 @@ test("a reviewed build fetches its commit directly and validates all shared Carg
     assert.equal(readFileSync(join(root, "Cargo.lock"), "utf8"), "original lock\n");
   }));
 
-test("returning from development aligns the FlacCompagnon lock with the reviewed Aède source", async () =>
-  fixture(async ({ root, source, run, calls }) => {
+test("returning from development aligns the FlacCompagnon lock with the reviewed Aède source", () =>
+  checkDevelopmentSwitch(old, ""));
+
+test("returning from development removes extra local crates at the same analysis revision", () =>
+  checkDevelopmentSwitch(revision, '\n[[package]]\nname = "aede-integrity"\nversion = "0.1.0"\n'));
+
+function checkDevelopmentSwitch(previous, extra) {
+  return fixture(async ({ root, source, run, calls }) => {
     const names = ["aede-audio", "aede-autoeq", "aede-devices", "aede-mcp", "aede-dsp"];
     for (const name of [...names, "aede-cli"]) {
       mkdirSync(join(source, "crates", name), { recursive: true });
@@ -336,7 +342,7 @@ test("returning from development aligns the FlacCompagnon lock with the reviewed
     const dep = (rev) =>
       `source = "git+https://github.com/craft-and-code/FlacCompagnon?rev=${rev}#${rev}"\n`;
     writeFileSync(join(source, "Cargo.lock"), dep(revision));
-    writeFileSync(join(root, "Cargo.lock"), dep(old));
+    writeFileSync(join(root, "Cargo.lock"), dep(previous) + extra);
     writeFileSync(
       join(root, "Cargo.toml"),
       '[workspace.dependencies]\naede-audio = { path = "../aede/crates/aede-audio" }\n' +
@@ -366,4 +372,5 @@ test("returning from development aligns the FlacCompagnon lock with the reviewed
     assert.equal(readFileSync(join(root, "Cargo.lock"), "utf8"), dep(revision));
     await prepare();
     assert.equal(calls.filter(({ args }) => args[0] === "update").length, 1);
-  }));
+  });
+}

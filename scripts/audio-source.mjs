@@ -240,14 +240,6 @@ export function pinnedManifest(manifest, revision, { reviewed = false } = {}) {
   return reviewed ? manifest + reviewedAudioPatch(revision) : manifest;
 }
 
-// Local and reviewed Aède are both path dependencies. Switching between them
-// can change the Git revision of their analysis engine without changing its version.
-function lockedAnalysisSource(lock) {
-  return lock.match(
-    /^source = "(git\+https:\/\/github\.com\/craft-and-code\/FlacCompagnon[^"]*)"/m,
-  )?.[1];
-}
-
 /** Prepare dependencies only, never compile an App. Failure cannot silently retain an older source. */
 export async function prepareAudioSource({
   root,
@@ -281,13 +273,13 @@ export async function prepareAudioSource({
     let preparedLock = beforeLock;
     try {
       if (updated !== before) atomicWrite(manifestPath, updated);
-      const analysis = reviewed && updated !== before && lockedAnalysisSource(beforeLock);
-      const changedAnalysis =
-        analysis &&
-        analysis !== lockedAnalysisSource(readFileSync(join(source, "Cargo.lock"), "utf8"));
+      // Cargo records no source path for local crates. A different checkout
+      // can add or remove crates even with identical Aède and FlacCompagnon versions.
+      const changedPath =
+        updated !== before && /^aede-audio\s*=\s*\{[^\n}]*\bpath\s*=/m.test(before);
       if (
         reviewed
-          ? changedAnalysis || beforeLock.includes(`git+${repository}?`)
+          ? changedPath || beforeLock.includes(`git+${repository}?`)
           : updated !== before || !beforeLock.includes(`#${chosen.revision}"`)
       ) {
         run("cargo", ["update", "--workspace"], root);
