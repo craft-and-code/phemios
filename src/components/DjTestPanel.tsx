@@ -1,6 +1,7 @@
 import { createEffect, Show } from "solid-js";
 import {
   characters,
+  djInput,
   type DjPreviewContext,
   type DjTurn,
   type DjSettings,
@@ -85,12 +86,19 @@ export function DjTestPanel(props: DjTestProps) {
           }
         >
           {(queue) => (
-            <ul class="dj-preview-tracks">
-              <li>{t("En cours : {0} — {1}", queue().current.title, queue().current.artist)}</li>
-              <Show when={queue().next}>
-                {(next) => <li>{t("Ensuite : {0} — {1}", next().title, next().artist)}</li>}
-              </Show>
-            </ul>
+            <>
+              <p class="muted">
+                {t(
+                  "Seuls les titres et les artistes affichés sont utilisés. Les sujets cochés servent au programme fictif.",
+                )}
+              </p>
+              <ul class="dj-preview-tracks">
+                <li>{t("En cours : {0} — {1}", queue().current.title, queue().current.artist)}</li>
+                <Show when={queue().next}>
+                  {(next) => <li>{t("Ensuite : {0} — {1}", next().title, next().artist)}</li>}
+                </Show>
+              </ul>
+            </>
           )}
         </Show>
       </Show>
@@ -98,7 +106,7 @@ export function DjTestPanel(props: DjTestProps) {
         {(model) => (
           <p class="muted dj-context">
             {t(
-              "À chaque génération, {0} reçoit le contexte affiché, les consignes de jeu, votre message et jusqu’à trois échanges précédents.",
+              "À chaque génération, {0} reçoit le contexte affiché, le profil et les consignes de chaque DJ actif, votre message et jusqu’à trois échanges précédents.",
               model(),
             )}
           </p>
@@ -133,7 +141,7 @@ export function DjTestPanel(props: DjTestProps) {
           placeholder={t("Pourquoi ce morceau après le précédent ?")}
           value={props.listener}
           disabled={props.busy}
-          onInput={(event) => props.onListener(event.currentTarget.value)}
+          onInput={(event) => props.onListener(djInput(event.currentTarget.value))}
         />
       </label>
       <div class="annotation-edit-actions">

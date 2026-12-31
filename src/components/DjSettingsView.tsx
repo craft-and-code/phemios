@@ -1,7 +1,8 @@
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import {
   cadences,
   characters,
+  hasDjChanges,
   lengths,
   placements,
   styles,
@@ -40,28 +41,19 @@ function DjChoice<T extends string>(props: {
   );
 }
 
-const samples = {
-  marceau:
-    "J’avais promis une émission sans détour. Et là, tu me demandes Lignes de fuite. Bon, le détour est meilleur.",
-  solange:
-    "Tu sais, la petite lumière qui reste quand on éteint la radio ? J’ai envie de lui laisser encore un disque.",
-  professor:
-    "Une ligne de fuite, en dessin, ça sert à donner de la profondeur. J’allais sortir la règle. Tu préfères le disque, j’imagine.",
-  kid: "Attends. Trois secondes. Tu paries que tu vas me demander de le remettre avant la fin ?",
-  grumbler:
-    "Encore celui-là ? Il faudrait quand même penser à varier un peu. Remonte le son, j’adore le début.",
-  zed: "Tu veux la suite ? Moi aussi.",
-} satisfies Record<DjSettings["character"], string>;
-
 /** DJ preferences and text preview, without native or account access. */
 export function DjSettingsView(
   props: DjTestProps & {
     message: string;
+    unreadable: boolean;
     storageError: string;
+    onRestoreDefaults: () => void;
     onChange: (patch: Partial<DjSettings>) => void;
     onSave: () => void;
   },
 ) {
+  const [resetCandidate, setResetCandidate] = createSignal<DjSettings>();
+  const confirming = () => resetCandidate() === props.value;
   const topicIds = Object.keys(topics) as DjTopic[];
   const partnerChoices = () => [
     { value: "solo", label: t("En solo") },
@@ -74,7 +66,7 @@ export function DjSettingsView(
       <p class="eyebrow">{t("DJ en cours de développement")}</p>
       <p class="muted">
         {t(
-          "Testez les textes en solo ou en duo. La voix et les interventions automatiques viendront ensuite.",
+          "Testez le DJ en français, en solo ou en duo. La voix et les interventions automatiques viendront ensuite.",
         )}
       </p>
       <div class="dj-layout">
@@ -131,17 +123,7 @@ export function DjSettingsView(
               onChange={(cadence) => props.onChange({ cadence })}
             />
           </div>
-          <DjCharacterEditor
-            value={props.value}
-            busy={props.busy}
-            onChange={(profiles) => props.onChange({ profiles })}
-          />
-          <Show when={!props.value.profiles[props.value.character]}>
-            <p class="dj-sample">
-              <span class="muted">{t("Exemple de ton")}</span>
-              <q>{t(samples[props.value.character])}</q>
-            </p>
-          </Show>
+          <DjCharacterEditor value={props.value} busy={props.busy} onChange={props.onChange} />
           <fieldset class="dj-topics" disabled={props.busy}>
             <legend>{t("Sujets à aborder")}</legend>
             <div class="dj-options">
@@ -166,9 +148,45 @@ export function DjSettingsView(
               </For>
             </div>
           </fieldset>
-          <ActionButton icon="check" disabled={props.busy} onClick={props.onSave}>
-            {t("Enregistrer")}
-          </ActionButton>
+          <div class="settings-actions">
+            <ActionButton
+              icon="check"
+              disabled={props.busy || confirming() || props.unreadable}
+              onClick={props.onSave}
+            >
+              {t("Enregistrer")}
+            </ActionButton>
+            <ActionButton
+              icon="undo"
+              disabled={
+                props.busy || confirming() || (!props.unreadable && !hasDjChanges(props.value))
+              }
+              onClick={() => setResetCandidate(props.value)}
+            >
+              {t("Réinitialiser les réglages DJ")}
+            </ActionButton>
+          </div>
+          <Show when={confirming()}>
+            <p role="status">
+              {t(
+                "Rétablir les réglages et les six caractères d’origine, et effacer toutes les consignes supplémentaires ? Cliquez ensuite sur Enregistrer pour conserver ces changements.",
+              )}
+            </p>
+            <div class="settings-actions">
+              <ActionButton
+                disabled={props.busy}
+                onClick={() => {
+                  setResetCandidate(undefined);
+                  props.onRestoreDefaults();
+                }}
+              >
+                {t("Confirmer la réinitialisation")}
+              </ActionButton>
+              <ActionButton disabled={props.busy} onClick={() => setResetCandidate(undefined)}>
+                {t("Annuler")}
+              </ActionButton>
+            </div>
+          </Show>
           <Feedback inline message={props.message} />
           <Feedback inline persistent error message={props.storageError} />
         </div>

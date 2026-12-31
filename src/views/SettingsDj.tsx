@@ -3,6 +3,7 @@ import { DjSettingsView } from "../components/DjSettingsView";
 import {
   defaultDjSettings,
   djStorageKey,
+  editDjSettings,
   parseDjSettings,
   type DjSettings,
   type DjTurn,
@@ -26,6 +27,7 @@ export function SettingsDj(props: { onConfigure: () => void }) {
   const [busy, setBusy] = createSignal(false);
   const [message, setMessage] = createSignal("");
   const [error, setError] = createSignal("");
+  const [unreadable, setUnreadable] = createSignal(false);
   const [storageError, setStorageError] = createSignal("");
   let alive = true;
   onCleanup(() => {
@@ -33,9 +35,13 @@ export function SettingsDj(props: { onConfigure: () => void }) {
   });
   try {
     const saved = localStorage.getItem(djStorageKey);
-    if (saved !== null) setSettings(parseDjSettings(JSON.parse(saved)));
+    if (saved !== null) {
+      const value: unknown = JSON.parse(saved);
+      if (!value || typeof value !== "object" || Array.isArray(value)) setUnreadable(true);
+      else setSettings(parseDjSettings(value));
+    }
   } catch {
-    setStorageError(t("Impossible de lire les réglages du DJ."));
+    setUnreadable(true);
   }
 
   const player = library.player;
@@ -118,6 +124,7 @@ export function SettingsDj(props: { onConfigure: () => void }) {
   createEffect(on(scope, reset, { defer: true }));
 
   function save() {
+    if (unreadable()) return;
     setMessage("");
     setStorageError("");
     try {
@@ -129,12 +136,9 @@ export function SettingsDj(props: { onConfigure: () => void }) {
   }
 
   function update(patch: Partial<DjSettings>) {
-    setSettings((previous) => {
-      const updated = { ...previous, ...patch };
-      if (updated.partner === updated.character) updated.partner = null;
-      return updated;
-    });
-    clearTakes();
+    setSettings((previous) => editDjSettings(previous, patch));
+    // Frequency is reserved for automatic playback and has no bearing on the preview.
+    if (Object.keys(patch).some((key) => key !== "cadence")) clearTakes();
     setMessage("");
   }
 
@@ -148,12 +152,16 @@ export function SettingsDj(props: { onConfigure: () => void }) {
     const { character, partner, style, placement, length, topics } = options;
     const direction = options.profiles[character]?.trim();
     const partnerDirection = partner && options.profiles[partner]?.trim();
+    const instructions = options.instructions[character]?.trim();
+    const partnerInstructions = partner && options.instructions[partner]?.trim();
     const input = listener().trim();
     const brief = {
       character,
       partner,
       ...(direction ? { direction } : {}),
       ...(partnerDirection ? { partnerDirection } : {}),
+      ...(instructions ? { instructions } : {}),
+      ...(partnerInstructions ? { partnerInstructions } : {}),
       style,
       placement,
       length,
@@ -199,10 +207,22 @@ export function SettingsDj(props: { onConfigure: () => void }) {
       onListener={setListener}
       onReset={reset}
       message={message()}
-      storageError={storageError()}
+      unreadable={unreadable()}
+      storageError={
+        unreadable()
+          ? t(
+              "Réglages DJ illisibles. Réinitialisez-les pour pouvoir les remplacer sur cet appareil.",
+            )
+          : storageError()
+      }
       error={error() || assistant()?.error || ""}
       onChange={update}
       onSave={save}
+      onRestoreDefaults={() => {
+        setUnreadable(false);
+        setStorageError("");
+        update(defaultDjSettings);
+      }}
       onConfigure={props.onConfigure}
       onPreview={generate}
     />

@@ -1,9 +1,9 @@
 export const characters = {
   marceau: "Marceau · Radio libre",
   solange: "Solange · Nocturne",
-  professor: "Le Professeur · Contexte musical",
+  professor: "Le Professeur · Curieux",
   kid: "Kid · Énergique",
-  grumbler: "Le Grognon · Humour pince-sans-rire",
+  grumbler: "Le Grognon · Pince-sans-rire",
   zed: "Zed · Minimaliste",
 } as const;
 
@@ -55,6 +55,7 @@ export interface DjSettings {
   character: DjCharacter;
   partner: DjCharacter | null;
   profiles: DjProfiles;
+  instructions: DjProfiles;
   style: keyof typeof styles;
   placement: keyof typeof placements;
   length: keyof typeof lengths;
@@ -69,9 +70,11 @@ export interface DjTurn {
 }
 
 /** One request to write a take in the current conversation. */
-export interface DjBrief extends Omit<DjSettings, "cadence" | "profiles"> {
+export interface DjBrief extends Omit<DjSettings, "cadence" | "profiles" | "instructions"> {
   direction?: string;
   partnerDirection?: string;
+  instructions?: string;
+  partnerInstructions?: string;
   language: import("../i18n").Language;
   listener: string;
   recent: readonly DjTurn[];
@@ -90,6 +93,7 @@ export const defaultDjSettings: DjSettings = {
   character: "marceau",
   partner: null,
   profiles: {},
+  instructions: {},
   style: "open",
   placement: "between",
   length: "short",
@@ -104,8 +108,38 @@ function member<T extends Record<string, string>>(choices: T, value: unknown): v
 }
 
 export const profileLimit = 1200;
+export const instructionLimit = 600;
 
-function readProfiles(raw: unknown) {
+/** Keep pasted text compatible with native multi-line directions and listener messages. */
+export function djInput(value: string) {
+  return value.replace(/\p{Cc}/gu, (ch) => (ch === "\n" ? ch : " "));
+}
+
+/** Preserve drafts while editing, but never let both microphones belong to one person. */
+export function editDjSettings(previous: DjSettings, patch: Partial<DjSettings>): DjSettings {
+  const updated = { ...previous, ...patch };
+  if (updated.partner === updated.character) updated.partner = null;
+  return updated;
+}
+
+/** Topic selection is a set. Hidden hosts can also have saved customizations. */
+export function hasDjChanges(value: DjSettings) {
+  const defaults = defaultDjSettings;
+  return (
+    value.character !== defaults.character ||
+    value.partner !== defaults.partner ||
+    value.style !== defaults.style ||
+    value.placement !== defaults.placement ||
+    value.length !== defaults.length ||
+    value.cadence !== defaults.cadence ||
+    Object.keys(value.profiles).length > 0 ||
+    Object.keys(value.instructions).length > 0 ||
+    value.topics.length !== defaults.topics.length ||
+    defaults.topics.some((topic) => !value.topics.includes(topic))
+  );
+}
+
+function readProfiles(raw: unknown, limit: number) {
   const profiles: DjProfiles = {};
   if (raw && typeof raw === "object") {
     for (const [id, text] of Object.entries(raw)) {
@@ -113,8 +147,8 @@ function readProfiles(raw: unknown) {
         member(characters, id) &&
         typeof text === "string" &&
         text.trim() &&
-        text.length <= profileLimit &&
-        !/\p{Cc}/u.test(text.replaceAll("\n", ""))
+        text.length <= limit &&
+        djInput(text) === text
       )
         profiles[id] = text;
     }
@@ -131,7 +165,8 @@ export function parseDjSettings(raw: unknown): DjSettings {
     : defaultDjSettings.character;
   return {
     character,
-    profiles: readProfiles(value.profiles),
+    profiles: readProfiles(value.profiles, profileLimit),
+    instructions: readProfiles(value.instructions, instructionLimit),
     partner:
       member(characters, value.partner) && value.partner !== character ? value.partner : null,
     style: member(styles, value.style) ? value.style : defaultDjSettings.style,

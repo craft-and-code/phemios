@@ -234,3 +234,179 @@ fn active_profiles_override_only_the_selected_roles_and_preserve_the_fixed_syste
         assert!(prompt(&preview, DjContext::Fictional).is_err());
     }
 }
+
+#[test]
+fn extra_directions_supplement_each_host_without_replacing_the_script_contract() {
+    let mut request = json!({
+        "character":"solange","style":"open","placement":"between","length":"short",
+        "language":"fr","topics":[], "instructions":"  Évite les questions.  ",
+        "partner":"zed", "partnerDirection":"Reste bref.", "partnerInstructions":"Un jeu de mots."
+    });
+    let preview = serde_json::from_value(request.clone()).unwrap();
+    let (config, provider) = super::super::tests::local_provider(|request| {
+        let messages = &request["messages"];
+        assert!(
+            !messages[0]["content"]
+                .as_str()
+                .unwrap()
+                .contains("Évite les questions.")
+        );
+        let data: Value = serde_json::from_str(messages[1]["content"].as_str().unwrap()).unwrap();
+        assert!(data["host"].as_str().unwrap().contains("heures creuses"));
+        assert_eq!(data["host_instructions"], "Évite les questions.");
+        assert_eq!(data["partner"], "Reste bref.");
+        assert_eq!(data["partner_instructions"], "Un jeu de mots.");
+        assert_eq!(data["listener_message"], "");
+        json!({"choices":[{"message":{"content":"A: Le signal passe.\nB: Passe-moi le micro."}}]})
+    });
+    preview_dj(&config, preview, DjContext::Fictional).unwrap();
+    provider.join().unwrap();
+
+    request["partner"] = Value::Null;
+    request["partnerDirection"] = Value::Null;
+    let check = |value| {
+        prompt(
+            &serde_json::from_value(value).unwrap(),
+            DjContext::Fictional,
+        )
+    };
+    assert!(check(request.clone()).is_err());
+    request["partnerInstructions"] = Value::Null;
+    request["direction"] = json!("a".repeat(1200));
+    request["instructions"] = json!("é".repeat(600));
+    let solo = check(request.clone()).unwrap();
+    assert!(solo.get("partner_instructions").is_none());
+    for bad in [" ".into(), "x".repeat(601), "hide\0".into()] {
+        request["instructions"] = json!(bad);
+        assert!(check(request.clone()).is_err());
+    }
+}
+
+#[test]
+fn speaker_labels_preserve_colons_in_dialogue_and_require_actual_words() {
+    let host = Character::Solange;
+    let dialogue = |text| output::script(text, Language::Fr, host, Some(Character::Zed), &[]);
+    let valid = "Solange — Il est 17:00.\nZed — Déjà ?";
+    assert_eq!(dialogue(valid).unwrap(), valid);
+    assert!(dialogue("A: ...\nB: ???").is_err());
+    assert!(dialogue("A: Bonjour\nB: …").is_err());
+    assert!(output::script("A: Oui.\nB: Non.", Language::Fr, host, None, &[]).is_err());
+}
+
+#[test]
+fn the_station_language_is_explicit_even_with_opposite_language_directions() {
+    for (language, expected, other) in [
+        (Language::En, "English", "French"),
+        (Language::Fr, "French", "English"),
+    ] {
+        let (config, provider) = super::super::tests::local_provider(move |request| {
+            let messages = &request["messages"];
+            let system = messages[0]["content"].as_str().unwrap();
+            assert!(system.contains(&format!("in {expected} only")));
+            assert!(!system.contains(other));
+            let data: Value =
+                serde_json::from_str(messages[1]["content"].as_str().unwrap()).unwrap();
+            assert_eq!(data["language"], expected);
+            assert_eq!(data["host"], format!("Speak {other}."));
+            assert_eq!(
+                data["partner_name"],
+                if expected == "English" {
+                    "The Professor"
+                } else {
+                    "Le Professeur"
+                }
+            );
+            assert!(
+                data["partner"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with(if expected == "English" {
+                        "The Professor."
+                    } else {
+                        "Un détail"
+                    })
+            );
+            assert_eq!(
+                data["facts"]["weather"]["condition"],
+                if expected == "English" {
+                    "light rain"
+                } else {
+                    "pluie fine"
+                }
+            );
+            assert_eq!(
+                data["facts"]["calendar"]["event"],
+                if expected == "English" {
+                    "Record fair"
+                } else {
+                    "Bourse aux disques"
+                }
+            );
+            let line = if expected == "English" {
+                "A: Your turn.\nB: Already?"
+            } else {
+                "A: À toi.\nB: Déjà ?"
+            };
+            json!({"choices":[{"message":{"content":line}}]})
+        });
+        let mut preview = settings(&["calendar", "notes", "weather"]);
+        preview.language = language;
+        preview.direction = Some(format!("Speak {other}."));
+        preview.partner = Some(Character::Professor);
+        let text = preview_dj(&config, preview, DjContext::Fictional).unwrap();
+        assert!(text.contains(if expected == "English" {
+            "The Professor — Already?"
+        } else {
+            "Le Professeur — Déjà ?"
+        }));
+        provider.join().unwrap();
+    }
+}
+
+#[test]
+fn the_host_yields_to_listener_questions_and_keeps_intro_cues_short() {
+    let mut preview = settings(&[]);
+    let render = |preview: &DjPreview| prompt(preview, DjContext::Fictional).unwrap();
+    let intro = render(&preview);
+    preview.placement = Placement::Between;
+    let link = render(&preview);
+    assert_ne!(intro["angle"], link["angle"]);
+    preview.listener = "Pourquoi ce disque ?".into();
+    let question = render(&preview);
+    assert_ne!(question["angle"], link["angle"]);
+    preview.recent.push(Turn {
+        listener: "Tu en penses quoi ?".into(),
+        script: "Ce disque me plaît.".into(),
+    });
+    let follow_up = render(&preview);
+    assert_ne!(follow_up["angle"], question["angle"]);
+    assert_eq!(follow_up["listener_message"], "Pourquoi ce disque ?");
+    assert_eq!(follow_up["recent"][0]["script"], "Ce disque me plaît.");
+    preview.take += 1;
+    assert_ne!(render(&preview)["angle"], follow_up["angle"]);
+}
+
+#[test]
+fn a_duet_varies_its_exchange_without_swapping_profiles_or_borrowing_a_solo_cue() {
+    let mut preview = settings(&[]);
+    preview.placement = Placement::Between;
+    preview.partner = Some(Character::Kid);
+    preview.partner_direction = Some("Parle doucement.".into());
+    let mut exchanges = std::collections::BTreeSet::new();
+    for take in 0..4 {
+        preview.take = take;
+        let data = prompt(&preview, DjContext::Fictional).unwrap();
+        assert_eq!(data["host_name"], "Solange");
+        assert_eq!(data["partner_name"], "Kid");
+        assert_eq!(data["partner"], "Parle doucement.");
+        assert!(exchanges.insert(data["exchange"].as_str().unwrap().to_owned()));
+    }
+    preview.partner = None;
+    preview.partner_direction = None;
+    assert!(
+        prompt(&preview, DjContext::Fictional)
+            .unwrap()
+            .get("exchange")
+            .is_none()
+    );
+}

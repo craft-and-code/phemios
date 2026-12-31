@@ -4,7 +4,7 @@ import { expect, userEvent, within } from "storybook/test";
 import { DjSettingsView } from "../../../src/components/DjSettingsView";
 import {
   defaultDjSettings,
-  parseDjSettings,
+  editDjSettings,
   type DjPreviewContext,
   type DjTurn,
 } from "../../../src/dj/settings";
@@ -26,7 +26,9 @@ const meta = {
     listener: "",
     turns: [],
     message: "",
+    unreadable: false,
     storageError: "",
+    onRestoreDefaults: () => {},
     error: "",
     onChange: () => {},
     onSave: () => {},
@@ -59,13 +61,13 @@ export const Preview: Story = {
           programme={programme()}
           listener={listener()}
           turns={turns()}
-          onChange={(patch) => {
-            setValue((old) =>
-              patch.profiles
-                ? { ...old, profiles: patch.profiles }
-                : parseDjSettings({ ...old, ...patch }),
-            );
+          onRestoreDefaults={() => {
+            setValue(defaultDjSettings);
             setTurns([]);
+          }}
+          onChange={(patch) => {
+            setValue((old) => editDjSettings(old, patch));
+            if (Object.keys(patch).some((key) => key !== "cadence")) setTurns([]);
           }}
           onProgramme={(kind) => {
             setProgramme(kind);
@@ -96,8 +98,15 @@ export const Preview: Story = {
       expect(field).toHaveTextContent(name);
     };
     expect(canvas.getByText("DJ en cours de développement")).toBeVisible();
+    for (const host of ["Le Professeur · Curieux", "Le Grognon · Pince-sans-rire"]) {
+      await choose("Personnage", host);
+      const caption = canvas.getByText(host);
+      expect(caption.scrollWidth).toBeLessThanOrEqual(caption.clientWidth + 1);
+    }
     await choose("Personnage", "Zed · Minimaliste");
-    expect(canvas.getByText("Tu veux la suite ? Moi aussi.")).toBeVisible();
+    const question = canvas.getByText("Vous — On en écoute encore un ?");
+    expect(question).toBeVisible();
+    expect(canvas.getByText("Zed — Deux.")).toBeVisible();
     const calendar = canvas.getByRole("checkbox", { name: "Calendrier" });
     expect(calendar).not.toBeChecked();
     await userEvent.click(calendar);
@@ -110,6 +119,22 @@ export const Preview: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Effacer l’échange" }));
     expect(script).toHaveValue("");
     await choose("Partenaire d’antenne", "Marceau · Radio libre");
+    const extras = (name: string) =>
+      canvas.getByRole("textbox", { name: "Consignes supplémentaires · " + name });
+    const reset = canvas.getByRole("button", { name: "Réinitialiser les réglages DJ" });
+    const marceauSample = canvas.getByText(/^Marceau — Si on te demande/);
+    expect(marceauSample).toBeVisible();
+    expect(canvas.getByText("Zed — Deux.")).toBeVisible();
+    const sampleBox = marceauSample.getBoundingClientRect();
+    const cardBox = canvasElement.querySelector(".dj-settings")!.getBoundingClientRect();
+    expect(sampleBox.width).toBeGreaterThan(0);
+    expect(sampleBox.right).toBeLessThanOrEqual(cardBox.right);
+    await userEvent.type(extras("Zed"), "Fais une pause.");
+    expect(canvas.queryByText("Zed — Deux.")).toBeNull();
+    expect(marceauSample).toBeVisible();
+    await userEvent.type(extras("Marceau"), "Plus direct.");
+    expect(canvas.queryByText("Exemple de ton")).toBeNull();
+    expect(canvas.queryByText("Vous — On en écoute encore un ?")).toBeNull();
     await userEvent.click(canvas.getByText("Caractère du DJ"));
     const zed = canvas.getByRole("textbox", { name: "Caractère de Zed" });
     const marceau = canvas.getByRole("textbox", { name: "Caractère de Marceau" });
@@ -122,6 +147,8 @@ export const Preview: Story = {
     expect(zed).toHaveValue("Une phrase.");
     await userEvent.click(canvas.getByRole("button", { name: "Rétablir le caractère de Zed" }));
     expect(zed).toHaveValue(zedOriginal);
+    expect(extras("Zed")).toHaveValue("Fais une pause.");
+    expect(extras("Marceau")).toHaveValue("Plus direct.");
     expect(marceau).toHaveValue("Prends le contre-pied.");
     await userEvent.click(canvas.getByText("Caractère du DJ"));
     await choose("Contexte de l’essai", "Lecture en cours");
@@ -147,6 +174,28 @@ export const Preview: Story = {
     }
     for (const card of canvasElement.querySelectorAll<HTMLElement>(".dj-settings")) {
       expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
+    }
+    await userEvent.click(reset);
+    await userEvent.click(canvas.getByRole("button", { name: "Annuler" }));
+    expect(extras("Marceau")).toHaveValue("Plus direct.");
+    expect(script).not.toHaveValue("");
+    await userEvent.click(reset);
+    await userEvent.click(canvas.getByRole("button", { name: "Confirmer la réinitialisation" }));
+    expect(script).toHaveValue("");
+    expect(calendar).not.toBeChecked();
+    expect(extras("Marceau")).toHaveValue("");
+    expect(canvas.getByRole("combobox", { name: "Partenaire d’antenne" })).toHaveTextContent(
+      "En solo",
+    );
+    expect(reset).toBeDisabled();
+    await choose("Personnage", "Zed · Minimaliste");
+    expect(extras("Zed")).toHaveValue("");
+    const card = canvasElement.querySelector(".dj-settings")!.getBoundingClientRect();
+    for (const element of [extras("Zed"), reset]) {
+      const box = element.getBoundingClientRect();
+      expect(box.width).toBeGreaterThan(0);
+      expect(box.left).toBeGreaterThanOrEqual(card.left);
+      expect(box.right).toBeLessThanOrEqual(card.right);
     }
     canvasElement.dataset.djChecked = "passed";
   },

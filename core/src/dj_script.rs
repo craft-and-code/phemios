@@ -11,9 +11,13 @@ fn spoken(line: &str) -> &str {
     line
 }
 
+fn labelled(line: &str) -> Option<(&str, &str)> {
+    let (name, words) = line.split_once([':', '—'])?;
+    Some((name.trim().trim_matches('*'), words))
+}
+
 fn speaker<'a>(line: &'a str, host: Character, label: &str) -> Option<&'a str> {
-    let (name, words) = line.split_once(':').or_else(|| line.split_once(" — "))?;
-    let name = name.trim().trim_matches('*');
+    let (name, words) = labelled(line)?;
     (name.eq_ignore_ascii_case(label)
         || name.eq_ignore_ascii_case(host.name(Language::Fr))
         || name.eq_ignore_ascii_case(host.name(Language::En)))
@@ -53,14 +57,23 @@ pub(super) fn script(
                 (partner, "B")
             };
             let words = speaker(line, who, label)
-                .filter(|s| !s.is_empty())
+                .filter(|s| s.chars().any(char::is_alphanumeric))
                 .ok_or(FORMAT)?;
             output.push(format!("{} — {words}", who.name(language)));
         }
         output.join("\n")
     } else {
         let line = spoken(raw);
-        speaker(line, host, "DJ").unwrap_or(line).to_owned()
+        if line
+            .lines()
+            .any(|part| labelled(part).is_some_and(|(name, _)| name.eq_ignore_ascii_case("B")))
+        {
+            return Err(RESPONSE.into());
+        }
+        speaker(line, host, "DJ")
+            .or_else(|| speaker(line, host, "A"))
+            .unwrap_or(line)
+            .to_owned()
     };
     if !text(&result, 2048) || result.chars().any(|c| c.is_control() && c != '\n') {
         return Err(RESPONSE.into());

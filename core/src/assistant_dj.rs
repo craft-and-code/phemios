@@ -37,6 +37,15 @@ enum Language {
     En,
 }
 
+impl Language {
+    fn localized(self, fr: &'static str, en: &'static str) -> &'static str {
+        match self {
+            Self::Fr => fr,
+            Self::En => en,
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Topic {
@@ -57,6 +66,8 @@ pub struct DjPreview {
     partner: Option<Character>,
     direction: Option<String>,
     partner_direction: Option<String>,
+    instructions: Option<String>,
+    partner_instructions: Option<String>,
     #[serde(default)]
     listener: String,
     #[serde(default)]
@@ -109,7 +120,8 @@ fn valid_listener(message: &str) -> bool {
 fn prompt(preview: &DjPreview, context: DjContext) -> Result<Value, String> {
     if preview.topics.len() > 7
         || preview.partner == Some(preview.character)
-        || (preview.partner.is_none() && preview.partner_direction.is_some())
+        || (preview.partner.is_none()
+            && (preview.partner_direction.is_some() || preview.partner_instructions.is_some()))
         || preview.recent.len() > 3
         || !valid_listener(&preview.listener)
         || preview
@@ -152,12 +164,18 @@ fn prompt(preview: &DjPreview, context: DjContext) -> Result<Value, String> {
             ),
             Topic::Notes => (
                 "sample_personal_note",
-                json!({"current_track": "Une batterie qui donne envie de marcher plus vite"}),
+                json!({"current_track": preview.language.localized(
+                    "Une batterie qui donne envie de marcher plus vite",
+                    "Drums that make me walk faster",
+                )}),
             ),
-            Topic::Weather => ("weather", json!({"condition": "light rain", "celsius": 12})),
+            Topic::Weather => (
+                "weather",
+                json!({"condition": preview.language.localized("pluie fine", "light rain"), "celsius": 12}),
+            ),
             Topic::Calendar => (
                 "calendar",
-                json!({"event": "Record fair / Bourse aux disques", "local_time": "17:00"}),
+                json!({"event": preview.language.localized("Bourse aux disques", "Record fair"), "local_time": "17:00"}),
             ),
         };
         facts[key] = fact;
@@ -167,10 +185,7 @@ fn prompt(preview: &DjPreview, context: DjContext) -> Result<Value, String> {
 
 fn brief(preview: &DjPreview, facts: Value) -> Result<Value, String> {
     let mut data = json!({
-        "language": match preview.language {
-            Language::Fr => "French",
-            Language::En => "English",
-        },
+        "language": preview.language.localized("French", "English"),
         "host_name": preview.character.name(preview.language),
         "host": preview.character.direction(preview.language, preview.direction.as_deref())?,
         "editorial_style": preview.style.direction(),
@@ -184,17 +199,32 @@ fn brief(preview: &DjPreview, facts: Value) -> Result<Value, String> {
             (_, Length::Standard) => "At most 65 words in total.",
         },
         "facts": facts,
-        "angle": host::angle(preview.take),
+        "angle": host::angle(preview),
         "listener_message": preview.listener.trim(),
         "recent": preview.recent,
         "format": "Solo. Only the host's words, without a speaker label.",
     });
+    for (field, instructions) in [
+        ("host_instructions", preview.instructions.as_deref()),
+        (
+            "partner_instructions",
+            preview.partner_instructions.as_deref(),
+        ),
+    ] {
+        if let Some(value) = instructions {
+            if !host::valid_direction(value, 600) {
+                return Err("Consignes du DJ invalides ou trop longues.".into());
+            }
+            data[field] = json!(value.trim());
+        }
+    }
     if let Some(partner) = preview.partner {
         data["partner_name"] = json!(partner.name(preview.language));
         data["partner"] =
             json!(partner.direction(preview.language, preview.partner_direction.as_deref())?);
+        data["exchange"] = json!(host::exchange(preview.take));
         data["format"] = json!(
-            "Two distinct hosts share one microphone. A is the host. B is the partner. Write 2 to 4 short alternating lines, each prefixed exactly A: or B:, starting with A:. B must pick up a precise word from A and challenge it, misinterpret it playfully or complete the thought. Let A concede or push back if there is room. One shared hand-off, no greetings or repeated billing. The word budget covers both voices."
+            "A is the host, B the partner. Write 2 to 4 alternating lines, each prefixed exactly A: or B:, starting with A:. If the listener addresses B, A gives B the floor right away. One shared word budget. Prefer two short lines over an intro. No greetings or repeated billing."
         );
     }
     Ok(data)
@@ -207,7 +237,7 @@ pub fn preview_dj(
     context: DjContext,
 ) -> Result<String, String> {
     let data = prompt(&settings, context)?;
-    let result = complete(config, host::SYSTEM, data, false)?;
+    let result = complete(config, &host::system(settings.language), data, false)?;
     output::script(
         &result,
         settings.language,
