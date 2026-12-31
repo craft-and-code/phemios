@@ -428,13 +428,16 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
     catalogueCoverSections.find((scope) => scope === catalogSection());
   const pagedCatalog = () =>
     !navigation.collectionMenu() &&
+    (section() !== "countries" || !!library.localSession() || !!library.serverSession()) &&
     ["albums", "artists", "boxsets", "compilations", "countries", "genres", "composers"].includes(
       section(),
     ) &&
     (["local", "server"] as const).some(
       (source) => !!library.publicSnapshot(source)?.catalogueOnDemand,
     );
-  const hasCatalogue = () => library.artists().length > 0 || pagedCatalog();
+  const hasCatalogue = () =>
+    pagedCatalog() ||
+    (section() === "countries" ? principalArtists() : library.artists()).length > 0;
   const [demandCount, setDemandCount] = createSignal<number>();
   const [demandHistogram, setDemandHistogram] = createSignal<TrackHistogram>();
   const collectionTarget = createMemo(() => {

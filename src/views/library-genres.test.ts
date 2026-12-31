@@ -19,6 +19,9 @@ function element() {
 }
 const fixture = vi.hoisted(() => ({
   request: vi.fn(),
+  countryConnect: vi.fn(() => undefined),
+  explorer: vi.fn(() => undefined),
+  alert: vi.fn(),
   library: vi.fn(),
   grid: undefined as Parameters<typeof AlbumGrid>[0] | undefined,
   chips: undefined as Extract<Parameters<typeof ChoiceChips>[0], { choices: unknown }> | undefined,
@@ -58,7 +61,16 @@ vi.mock("../components/Pagination", () => ({
   },
 }));
 vi.mock("../components/PageLoader", () => ({ PageLoader: () => undefined }));
-vi.mock("../components/Feedback", () => ({ Feedback: () => undefined }));
+vi.mock("../components/Feedback", () => ({
+  Feedback: (props: { message?: string }) =>
+    createEffect(() => {
+      if (props.message) fixture.alert(props.message);
+    }),
+}));
+vi.mock("../components/CountryExplorer", () => ({ CountryExplorer: fixture.explorer }));
+vi.mock("../components/LibraryConnectionPrompt", () => ({
+  LibraryConnectionPrompt: fixture.countryConnect,
+}));
 
 it.each([true, false])(
   "counts album editions in Genres from a cold indexed catalogue (genre capability %s)",
@@ -260,6 +272,66 @@ it("offers compilation contributors' genres from the offline catalogue without u
     expect(fixture.chips?.choices.map((choice) => choice.id)).toEqual(["Rock", "Jazz"]);
     fixture.chips!.onSelect("Jazz", false);
     expect(fixture.grid?.albums).toEqual([album]);
+    expect(fixture.request).not.toHaveBeenCalled();
+  } finally {
+    dispose();
+  }
+});
+
+it("shows connection guidance for Countries with a disconnected indexed catalogue", async () => {
+  const snapshot: Snapshot = {
+    artists: [],
+    albums: [],
+    server: "https://fixture.invalid",
+    accountId: "user",
+    scannedAt: 1,
+    tracksOnDemand: true,
+    catalogueOnDemand: { artists: 5, albums: 62, labels: 0, tracks: 62, revision: "9" },
+  };
+  fixture.request.mockClear();
+  fixture.alert.mockClear();
+  fixture.countryConnect.mockClear();
+  fixture.explorer.mockClear();
+  const [restoring, setRestoring] = createSignal(true);
+  fixture.library.mockReturnValue({
+    albums: () => [],
+    artists: () => [],
+    publicSnapshot: (source: string) => (source === "server" ? snapshot : undefined),
+    serverSession: () => undefined,
+    localSession: () => undefined,
+    restoringSessions: restoring,
+    busy: () => false,
+    parental: { viewScope: () => "" },
+    rememberCatalogue: vi.fn(),
+    listeningCheckpoint: () => undefined,
+    annotations: {},
+  });
+  const dispose = createRoot((dispose) => {
+    LibraryPage({
+      section: "countries",
+      compact: true,
+      artistView: "discography",
+      now: 0,
+      filters: {
+        mode: "none",
+        years: [1900, 2026],
+        alphabet: [0, 26],
+        query: "",
+        includeUnknownYear: true,
+      },
+      setFilters: vi.fn(),
+      reverse: false,
+      coverPosition: {} as never,
+    });
+    return dispose;
+  });
+  try {
+    await Promise.resolve();
+    expect(fixture.countryConnect).not.toHaveBeenCalled();
+    setRestoring(false);
+    expect(fixture.explorer).not.toHaveBeenCalled();
+    expect(fixture.alert).not.toHaveBeenCalled();
+    expect(fixture.countryConnect).toHaveBeenCalledOnce();
     expect(fixture.request).not.toHaveBeenCalled();
   } finally {
     dispose();

@@ -9,3 +9,9 @@ it("does not displace playback or request reconnection for connected albumless t
   );
   expect(needsCatalogPrompt({ kind: "section", section: "artists" }, 0, false, true)).toBe(false);
 });
+
+it("lets Countries own its connection prompt during offline browsing", () => {
+  expect(needsCatalogPrompt({ kind: "section", section: "countries" }, 0, false, false)).toBe(
+    false,
+  );
+});

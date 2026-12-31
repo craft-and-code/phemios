@@ -30,6 +30,7 @@ import { AlbumCount } from "../components/AlbumCount";
 import { ArtistGallery } from "../components/ArtistGallery";
 import type { ArtistView } from "../library/tool-preferences";
 import { createAlbumListening } from "../library/album-listening";
+import { LibraryConnectionPrompt } from "../components/LibraryConnectionPrompt";
 import { Feedback } from "../components/Feedback";
 import { ChoiceChips } from "../components/ChoiceChips";
 import type { CoverPosition } from "../visualizer/cover-position";
@@ -116,6 +117,9 @@ export function LibraryPage(props: LibraryPageProps) {
     );
   };
   const principals = createMemo(() => browseArtists(library.artists(), library.albums()));
+  const countrySignedOut = () =>
+    props.section === "countries" && !library.localSession() && !library.serverSession();
+  const countryNeedsConnection = () => countrySignedOut() && !library.demo && !principals().length;
   const continuousAlbums = () =>
     props.baseAlbums === undefined && continuousAlbumCatalogue(props.section);
   const scrollComposers = () => props.section === "composers" && props.baseAlbums === undefined;
@@ -193,7 +197,7 @@ export function LibraryPage(props: LibraryPageProps) {
   const deferredArtists = createDemandCatalogue(
     "artists",
     () =>
-      artistCatalog(props.section)
+      artistCatalog(props.section) && !countrySignedOut()
         ? {
             alphabet: railEligible(),
             query: {
@@ -603,7 +607,7 @@ export function LibraryPage(props: LibraryPageProps) {
             onSelect={jump}
           />
         </Show>
-        <Show when={props.section === "countries"}>
+        <Show when={props.section === "countries" && !countryNeedsConnection()}>
           <CountryExplorer
             artists={countryOrigins()}
             selected={countries()}
@@ -622,6 +626,14 @@ export function LibraryPage(props: LibraryPageProps) {
           <Feedback error persistent message={listening.error()} />
           <Feedback error persistent message={deferred().current()?.error || deferred().error()} />
           <Feedback error persistent message={facets.current()?.error || facets.error()} />
+          <Show when={countryNeedsConnection()}>
+            <Show
+              when={library.restoringSessions() || library.busy()}
+              fallback={<LibraryConnectionPrompt />}
+            >
+              <PageLoader deferred />
+            </Show>
+          </Show>
           <Show when={cataloguePending() && !(props.coverFlow && deferredAlbums.pageDuringJump())}>
             <PageLoader deferred />
           </Show>
@@ -668,7 +680,7 @@ export function LibraryPage(props: LibraryPageProps) {
           </Show>
           <Show
             when={
-              (!cataloguePending() && !catalogueUnavailable()) ||
+              (!countryNeedsConnection() && !cataloguePending() && !catalogueUnavailable()) ||
               (props.coverFlow && !!deferredAlbums.pageDuringJump())
             }
           >

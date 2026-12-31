@@ -11,8 +11,6 @@ export function needsCatalogPrompt(
     artists === 0 &&
     !busy &&
     route.kind === "section" &&
-    ["artists", "albums", "boxsets", "compilations", "countries", "genres", "composers"].includes(
-      route.section,
-    )
+    ["artists", "albums", "boxsets", "compilations", "genres", "composers"].includes(route.section)
   );
 }
