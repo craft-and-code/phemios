@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -94,6 +94,72 @@ test("local development admits owned crates but refuses changed or escaped vendo
     await assert.rejects(localDevelopmentPackages(root, metadata), /vendor source changed/);
     await writeFile(join(root, "Cargo.toml"), "[workspace]\n");
     assert.equal((await localDevelopmentPackages(root, metadata)).size, 0);
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
+test("the audio SDK and devices admit only their reviewed shared Aède crates", async () => {
+  const parent = await mkdtemp(join(await realpath(tmpdir()), "shared-aede-provenance-"));
+  const root = join(parent, "phemios");
+  const source = join(parent, "aede");
+  try {
+    await mkdir(root);
+    const audio =
+      '[workspace.dependencies]\naede-audio = { path = "../aede/crates/aede-audio" }\naede-autoeq = { path = "../aede/crates/aede-autoeq" }\n';
+    const shared = [
+      "aede-artwork",
+      "aede-backup",
+      "aede-browse",
+      "aede-catalogue",
+      "aede-contents",
+      "aede-copy",
+      "aede-db",
+      "aede-doctor",
+      "aede-file-edit",
+      "aede-fingerprint",
+      "aede-identity",
+      "aede-integrity",
+      "aede-metadata",
+      "aede-physical",
+      "aede-playlists",
+      "aede-preferences",
+      "aede-reconciliation",
+      "aede-reset",
+      "aede-roots",
+      "aede-sources",
+      "aede-stats",
+    ];
+    const packages = [];
+    for (const name of [...shared, "aede-server", "aede-unknown"]) {
+      const directory = join(source, "crates", name);
+      await mkdir(directory, { recursive: true });
+      const path = join(directory, "Cargo.toml");
+      await writeFile(path, '[package]\nname = "' + name + '"\nversion = "0.1.0"\n');
+      packages.push({ id: name, name, source: null, version: "0.1.0", manifest_path: path });
+    }
+    const artwork = packages.find(({ name }) => name === "aede-artwork");
+    packages.push(
+      {
+        ...artwork,
+        id: "wrong-path",
+        manifest_path: join(source, "crates/aede-backup/Cargo.toml"),
+      },
+      { ...artwork, id: "remote", source: "registry+https://fixture.invalid" },
+    );
+    const admitted = async () => [...(await localDevelopmentPackages(root, { packages }))].sort();
+    await writeFile(join(root, "Cargo.toml"), audio);
+    assert.deepEqual(await admitted(), ["aede-integrity"]);
+    await writeFile(
+      join(root, "Cargo.toml"),
+      audio + 'aede-devices = { path = "../aede/crates/aede-devices" }\n',
+    );
+    assert.deepEqual(await admitted(), shared);
+    await rm(artwork.manifest_path);
+    assert.deepEqual(
+      await admitted(),
+      shared.filter((name) => name !== artwork.name),
+    );
   } finally {
     await rm(parent, { recursive: true, force: true });
   }

@@ -20,6 +20,10 @@ For DVD packaging, the Linux runner builds VLC 3.0.24 from the checksum-verified
 
 ## Source verification without rebuilding products
 
+Run `npm run check:vendor` after preparing the selected Aède source. The offline check uses the locked Cargo graph. Development uses the sibling checkout prepared by `npm run tauri dev`. CI runs `node scripts/audio-source.mjs` first to select the pinned revision.
+
+When Aède splits a shared crate, review the new dependencies in `scripts/development-vendor-source.mjs` and update `tests/development-vendor-source.test.mjs`. The audio SDK includes `aede-integrity`. The device controller also brings in `aede-core` and its catalogue crates. Each approved crate must resolve to its own `crates/<name>/Cargo.toml` in the selected checkout. Dependencies under `vendor/` still require an unchanged Git-tracked source tree.
+
 If an interrupted development launch leaves `.audio-source/prepare.lock`, confirm that audio preparation has stopped, then remove the empty directory with `rmdir .audio-source/prepare.lock` from the Phémios checkout. Retry the development command to resume dependency preparation.
 
 Use `bash tools/check.sh --sources-only` for a locked, offline Rust source cycle. This mode does not call stable-source preparation, `prepare-engine.mjs`, Vite/Storybook/native builds or the App Rust package. It checks frontend behavior, formatting/lint/types, component types, bridge versions and vendor integrity, then tests/lints/documents every non-App workspace package. Original source and installed App/sidecar state remain distinct. An old embedded executable cannot satisfy source compatibility, and a passing source gate cannot certify that executable's coherence or signing. The existing full gate and `--no-native-build` sidecar-coherence mode keep their independent build/installed-artifact requirements.
