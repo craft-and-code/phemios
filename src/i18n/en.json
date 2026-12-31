@@ -3545,6 +3545,7 @@
   "Les dossiers sont ceux du serveur. Les actions système locales ne sont pas disponibles.": "These are server folders. Local system actions are unavailable.",
   "Sélecteur de dossier invalide.": "Invalid library folder selector",
   "Dossier de bibliothèque indisponible.": "Library folder unavailable",
+  "Le dossier de cet album est introuvable. Vérifiez le volume et rouvrez la fiche de l’album.": "This album’s folder could not be found. Check the drive and reopen the album.",
   "Le dossier a changé ; actualisez la vue.": "Library folder changed; refresh",
   "La limite de lecture du dossier est dépassée.": "Library folder inspection limit exceeded",
   "Aucune piste indexée dans le dossier ou le fichier sélectionné.": "no indexed tracks in the selected folder entry",

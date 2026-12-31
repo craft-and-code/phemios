@@ -65,7 +65,7 @@ The assembled [website and user manual](../../site/README.md) includes this same
 
 `Catalog/BiographyMore/DuringArtistPlayback` reproduces the artist-page current-track/biography adjacency. Real hit testing ensures the playing-track link cannot intercept Read more; the catalogue track row retains its full-width click target. This scenario requires no account or audio playback.
 
-`Data/AnalysisReport` exercises the reusable guided rendering, remembered expand/collapse controls and mouse/touch marker hints, compact shield block, aligned disclosure arrows, whole-album JSON selection, read-only import and literal diagnostics. `npm run analysis:build` exports the same renderer for non-Solid sites; see [integration and limits](../design/analysis-report.md).
+`Data/AnalysisReport` exercises the reusable guided rendering, remembered expand/collapse controls and mouse/touch marker hints, compact shield block, aligned disclosure arrows, whole-album JSON selection, read-only import and literal diagnostics. `MissingAlbumFolder` checks the bilingual album import tooltip, disabled picker and recovery once the volume returns. `npm run analysis:build` exports the same renderer for non-Solid sites; see [integration and limits](../design/analysis-report.md).
 
 AnalysisReport scenarios also verify the single rotating expansion control, green aggregate integrity only for confirmed good verdicts, mouse/touch and focus hint dismissal, and interactive click/dropout timing aligned with the complete chart width.
 

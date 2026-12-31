@@ -9,6 +9,7 @@ export function AnalysisImportView(
     label?: string;
     title?: string | undefined;
     disabled?: boolean | undefined;
+    folderUnavailable?: boolean;
     onError: (message: string) => void;
   } & (
     | { onImport: (files: unknown[], document: string) => void | Promise<void> }
@@ -16,17 +17,24 @@ export function AnalysisImportView(
   ),
 ) {
   const [busy, setBusy] = createSignal(false);
+  const disabled = () => !!props.disabled || !!props.folderUnavailable;
+  const reason = () =>
+    props.folderUnavailable
+      ? t(
+          "Le dossier de cet album est introuvable. Vérifiez le volume et rouvrez la fiche de l’album.",
+        )
+      : props.title;
   let input!: HTMLInputElement,
     disposed = false;
   onCleanup(() => {
     disposed = true;
   });
   async function load(read: () => Promise<string | null>) {
-    if (busy() || props.disabled) return;
+    if (busy() || disabled()) return;
     setBusy(true);
     try {
       const document = await read();
-      if (disposed || document === null) return;
+      if (disposed || disabled() || document === null) return;
       if ("onDocument" in props) {
         await props.onDocument(document);
       } else {
@@ -42,9 +50,10 @@ export function AnalysisImportView(
     <>
       <ActionButton
         icon={"onImport" in props ? "eye" : "download"}
-        title={props.title}
+        title={reason()}
+        aria-description={reason()}
         busy={busy()}
-        disabled={props.disabled ?? false}
+        disabled={disabled()}
         onClick={() => {
           if (props.select) void load(props.select);
           else input.click();
@@ -59,7 +68,7 @@ export function AnalysisImportView(
         type="file"
         accept=".json,application/json"
         hidden
-        disabled={props.disabled ?? false}
+        disabled={disabled()}
         aria-label={t("Rapport JSON FlacCompagnon")}
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];

@@ -53,6 +53,7 @@ export function SaveAnalysisImport(props: {
         select={importAnalysis}
         label={props.label ?? t("Importer un rapport JSON")}
         disabled={!!props.disabled || !!unavailable()}
+        folderUnavailable={presence.current()?.folderAvailable === false}
         title={
           presence.current()?.reportPresent
             ? t("Un rapport FlacCompagnon est déjà présent dans les dossiers de cet album.")

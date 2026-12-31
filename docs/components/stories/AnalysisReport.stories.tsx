@@ -4,6 +4,7 @@ import { createSignal, Show } from "solid-js";
 import { AnalysisReport } from "../../../src/analysis-report/AnalysisReport";
 import { AnalysisDocument } from "../../../src/analysis-report/AnalysisDocument";
 import { AnalysisImportView } from "../../../src/components/AnalysisImportView";
+import { locale, t } from "../../../src/i18n";
 import { parseAnalysisDocument } from "../../../src/analysis-report/model";
 import { reportFile, albumReport } from "./analysis-report-fixtures";
 const meta = {
@@ -327,5 +328,67 @@ export const CompleteImport: Story = {
     await userEvent.click(c.getByRole("button", { name: "Importer une analyse" }));
     expect(c.getByTestId("reads")).toHaveTextContent("0");
     canvasElement.dataset.completeImportChecked = "passed";
+  },
+};
+
+export const MissingAlbumFolder: Story = {
+  render: () => {
+    const [offline, setOffline] = createSignal(true);
+    const [reads, setReads] = createSignal(0);
+    return (
+      <section class="album-analysis-jobs" style={{ "max-width": "320px" }}>
+        <div class="section-heading">
+          <h2>{t("Analyse de l’album")}</h2>
+        </div>
+        <section class="job-controls">
+          <div class="job-actions">
+            <div class="job-report-import">
+              <AnalysisImportView
+                label={t("Importer un rapport JSON")}
+                folderUnavailable={offline()}
+                select={async () => {
+                  setReads(reads() + 1);
+                  return null;
+                }}
+                onDocument={() => {}}
+                onError={() => {}}
+              />
+            </div>
+          </div>
+        </section>
+        <label>
+          <input
+            type="checkbox"
+            checked={offline()}
+            onChange={(e) => setOffline(e.currentTarget.checked)}
+          />
+          {locale() === "fr" ? "Volume déconnecté" : "Drive disconnected"}
+        </label>
+        <output data-testid="reads" hidden>
+          {reads()}
+        </output>
+      </section>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const button = c.getByRole("button", { name: t("Importer un rapport JSON") });
+    const picker = c.getByLabelText(t("Rapport JSON FlacCompagnon"));
+    const toggle = c.getByRole("checkbox");
+    expect(button).toBeDisabled();
+    expect(picker).toBeDisabled();
+    expect(button.title).toMatch(/dossier de cet album|album’s folder/);
+    expect(button).toHaveAttribute("aria-description", button.title);
+    await userEvent.click(button);
+    expect(c.getByTestId("reads")).toHaveTextContent("0");
+    await userEvent.click(toggle);
+    expect(button).toBeEnabled();
+    expect(picker).toBeEnabled();
+    expect(button.title).toBe("");
+    await userEvent.click(button);
+    expect(c.getByTestId("reads")).toHaveTextContent("1");
+    await userEvent.click(toggle);
+    expect(button).toBeDisabled();
+    canvasElement.dataset.missingFolderChecked = "passed";
   },
 };

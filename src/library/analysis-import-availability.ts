@@ -20,16 +20,22 @@ export async function analysisImportAvailability(
   if (!current()) return;
   if (!status.capabilities?.includes("analysis_import_status_v1"))
     return { supported: false, reportPresent: false };
-  const value = await requestAede<{ reference?: unknown; report_present?: unknown }>(
-    "/api/admin/v1/analysis/import",
-    { ref: reference },
-    "GET",
-    null,
-    source,
-    owner,
-  );
+  const value = await requestAede<{
+    reference?: unknown;
+    report_present?: unknown;
+    folder_available?: unknown;
+  }>("/api/admin/v1/analysis/import", { ref: reference }, "GET", null, source, owner);
   if (!current()) return;
-  if (value.reference !== reference || typeof value.report_present !== "boolean")
+  if (
+    value.reference !== reference ||
+    typeof value.report_present !== "boolean" ||
+    (value.folder_available !== undefined && typeof value.folder_available !== "boolean") ||
+    (value.folder_available === false && value.report_present)
+  )
     throw Error(t("Disponibilité du rapport invalide. Actualisez l’album."));
-  return { supported: true, reportPresent: value.report_present };
+  return {
+    supported: true,
+    reportPresent: value.report_present,
+    folderAvailable: value.folder_available,
+  };
 }
