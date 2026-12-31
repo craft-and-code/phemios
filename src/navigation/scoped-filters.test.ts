@@ -213,3 +213,16 @@ it("reads the saved Tracks query while another catalogue has the focus", () =>
     expect(filters.forSection("tracks").query).toBe("nacre");
     dispose();
   }));
+
+it("starts Tracks with both rails collapsed and retains an explicit choice on return", () => {
+  createRoot((dispose) => {
+    const [section, setSection] = createSignal<Section>("tracks");
+    const filters = createScopedFilters(section, () => [1980, 2025]);
+    expect(filters.value().mode).toBe("none");
+    filters.set({ ...filters.value(), mode: "alphabet" });
+    setSection("countries");
+    setSection("tracks");
+    expect(filters.value().mode).toBe("alphabet");
+    dispose();
+  });
+});

@@ -22,9 +22,16 @@ export function createScopedFilters(
   const defaults = (scope: FilterScope): Filters => ({
     mode:
       isCollectionMenuId(scope) ||
-      ["countries", "artists", "albums", "boxsets", "compilations", "composers", "genres"].includes(
-        scope,
-      )
+      [
+        "countries",
+        "tracks",
+        "artists",
+        "albums",
+        "boxsets",
+        "compilations",
+        "composers",
+        "genres",
+      ].includes(scope)
         ? "none"
         : "years",
     years: domain(),

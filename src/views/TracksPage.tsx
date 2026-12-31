@@ -54,9 +54,13 @@ export function TracksPage(props: {
     local: library.localSession(),
     server: library.serverSession(),
   }));
-  const sources = createMemo(() =>
-    publicCatalogSources(library.publicSnapshot, library.trackSources()),
-  );
+  const sources = createMemo(() => {
+    const choices = publicCatalogSources(library.publicSnapshot, library.trackSources());
+    // An indexed summary cannot supply track rows after the last session closes.
+    return choices.some(({ online }) => online)
+      ? choices
+      : choices.filter(({ snapshot }) => snapshot?.tracks !== undefined);
+  });
   const [revision, setRevision] = createSignal(0),
     [retry, setRetry] = createSignal<{ source: SourceId } | false>(false);
   const recovery = createDiagnosticRead(retry, async (key, admission) => {
@@ -240,6 +244,11 @@ export function TracksPage(props: {
     const result = page();
     return result && result.unavailable.length < sources().length ? result.total : undefined;
   };
+  const showPagination = () =>
+    (total() ?? 0) > 0 ||
+    // A failed or cancelled page must not strand the listener past the first page.
+    ((read.pending() || (offset() > 0 && total() === undefined)) &&
+      sources().some(({ online, snapshot }) => online || !!snapshot?.tracks?.length));
   const rows = createKeyedRows(
     () => page()?.items ?? [],
     (track) => track.reference,
@@ -329,7 +338,7 @@ export function TracksPage(props: {
             <EmptyState icon="list">{t("Aucune piste dans cette recherche.")}</EmptyState>
           </Show>
         </Show>
-        <Feedback error persistent message={recovery.error() || read.error()} />
+        <Feedback error inline persistent message={recovery.error() || read.error()} />
         <Show when={(library.restoringSessions() || library.busy() || read.loading()) && !page()}>
           <PageLoader inline label={t("Chargement des pistes…")} />
         </Show>
@@ -404,14 +413,17 @@ export function TracksPage(props: {
           )}
         </Show>
       </div>
-      <Pagination
-        offset={offset()}
-        size={props.size}
-        {...pageTotal()}
-        count={page()?.items.length ?? 0}
-        busy={recovery.pending() || read.pending()}
-        onOffset={setOffset}
-      />
+      <Show when={showPagination()}>
+        <Pagination
+          offset={offset()}
+          size={props.size}
+          {...pageTotal()}
+          count={page()?.items.length ?? 0}
+          compact={!page()?.items.length}
+          busy={recovery.pending() || read.pending()}
+          onOffset={setOffset}
+        />
+      </Show>
     </section>
   );
 }
