@@ -3,6 +3,16 @@ name: Phémios CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "site/**"
+      - "docs/manual/**"
+      - "docs/mcp/**"
+      - "scripts/build-site.mjs"
+      - "scripts/check-site.mjs"
+      - "scripts/site-content.mjs"
+      - "scripts/site-downloads.mjs"
+      - "tests/site.test.mjs"
+      - ".github/workflows/pages.yml"
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:

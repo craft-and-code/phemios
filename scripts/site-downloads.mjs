@@ -25,11 +25,11 @@ export function releaseBadge(release) {
   const width = labelWidth + valueWidth;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="20" role="img" aria-labelledby="badge-title">
   <title id="badge-title">download: ${version}</title>
-  <rect width="${width}" height="20" rx="3" fill="#d8f36a"/>
-  <path d="M${labelWidth} 4v12" stroke="#121314" stroke-opacity=".35"/>
-  <g fill="#121314" font-family="Verdana, sans-serif" font-size="11" text-anchor="middle">
-    <text x="${labelWidth / 2}" y="14">download</text>
-    <text x="${labelWidth + valueWidth / 2}" y="14">${version}</text>
+  <rect width="${width}" height="20" rx="3" fill="#555"/>
+  <path fill="#d8f36a" d="M${labelWidth} 0H${width - 3}a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H${labelWidth}z"/>
+  <g font-family="Verdana, sans-serif" font-size="11" text-anchor="middle">
+    <text fill="#fff" x="${labelWidth / 2}" y="14">download</text>
+    <text fill="#121314" x="${labelWidth + valueWidth / 2}" y="14">${version}</text>
   </g>
 </svg>\n`;
 }
