@@ -30,10 +30,12 @@ it("offers entered names only for discs that cannot be tagged", () => {
   expect(isDisc(undefined)).toBe(false);
 });
 
-it("offers chapters only for Matroska films with AC-3 sound", () => {
+it("offers chapters only for Matroska and MP4 films with AC-3 sound", () => {
   expect(isFilm([{ container: "matroska", codec: "ac3" }])).toBe(true);
   expect(isFilm([{ container: "Matroska", codec: "EAC3" }])).toBe(true);
   expect(isFilm([{ container: "matroska", codec: "flac" }])).toBe(false);
-  expect(isFilm([{ container: "mp4", codec: "ac3" }])).toBe(false);
+  expect(isFilm([{ container: "mp4", codec: "ac3" }])).toBe(true);
+  expect(isFilm([{ container: "mp4", codec: "alac" }])).toBe(false);
+  expect(isFilm([{ container: "avi", codec: "ac3" }])).toBe(false);
   expect(isFilm(undefined)).toBe(false);
 });

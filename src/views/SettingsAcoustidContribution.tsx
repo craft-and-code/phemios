@@ -8,6 +8,7 @@ import { PageLoader } from "../components/PageLoader";
 import { t } from "../i18n";
 import {
   contributeTracks,
+  mayOfferKnownTracks,
   readContribution,
   sendContribution,
   type ContributionOutcome,
@@ -115,13 +116,11 @@ function ContributionLibrary(props: { source: SourceId }) {
     },
     (key, admission) => readContribution(key.source, key.owner, key.offset, admission.current),
   );
-  // A conflicting identity is offered unticked: it needs a decision of its own.
+  // Nothing starts ticked: a contribution is public and cannot be withdrawn.
   createEffect(
-    on(read.current, (page) => {
+    on(read.current, () => {
       setConfirming(false);
-      setChosen(
-        new Set(page?.items.filter((row) => !row.conflict).map((row) => row.reference) ?? []),
-      );
+      setChosen(new Set<string>());
     }),
   );
   const selected = () => read.current()?.items.filter((row) => chosen().has(row.reference)) ?? [];
@@ -181,6 +180,7 @@ function ContributionLibrary(props: { source: SourceId }) {
           {(page) => (
             <AcoustidContributionView
               page={page()}
+              unasked={mayOfferKnownTracks(page())}
               chosen={chosen()}
               progress={progress()}
               stopping={stopping()}

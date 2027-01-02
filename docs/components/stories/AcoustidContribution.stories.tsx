@@ -33,9 +33,41 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+function Contribution(args: { page: ContributionPage; unasked: boolean }) {
+  const [chosen, setChosen] = createSignal<ReadonlySet<string>>(new Set<string>());
+  const [sending, setSending] = createSignal(false);
+  const [stopping, setStopping] = createSignal(false);
+  return (
+    <section class="page">
+      <div class="settings-card settings-services">
+        <AcoustidContributionView
+          page={args.page}
+          unasked={args.unasked}
+          chosen={chosen()}
+          progress={sending() ? { done: 1, total: 3 } : undefined}
+          stopping={stopping()}
+          onChoose={(references, add) =>
+            setChosen(
+              new Set(
+                add
+                  ? [...chosen(), ...references]
+                  : [...chosen()].filter((row) => !references.includes(row)),
+              ),
+            )
+          }
+          onOffset={() => {}}
+          onSend={() => setSending(true)}
+          onStop={() => setStopping(true)}
+        />
+      </div>
+    </section>
+  );
+}
+
 export const Review: Story = {
   args: {
     page,
+    unasked: false,
     chosen: new Set<string>(),
     stopping: false,
     onChoose: () => {},
@@ -43,35 +75,7 @@ export const Review: Story = {
     onSend: () => {},
     onStop: () => {},
   },
-  render: () => {
-    const [chosen, setChosen] = createSignal<ReadonlySet<string>>(new Set(["track:0", "track:2"]));
-    const [sending, setSending] = createSignal(false);
-    const [stopping, setStopping] = createSignal(false);
-    return (
-      <section class="page">
-        <div class="settings-card settings-services">
-          <AcoustidContributionView
-            page={page}
-            chosen={chosen()}
-            progress={sending() ? { done: 1, total: 3 } : undefined}
-            stopping={stopping()}
-            onChoose={(references, add) =>
-              setChosen(
-                new Set(
-                  add
-                    ? [...chosen(), ...references]
-                    : [...chosen()].filter((row) => !references.includes(row)),
-                ),
-              )
-            }
-            onOffset={() => {}}
-            onSend={() => setSending(true)}
-            onStop={() => setStopping(true)}
-          />
-        </div>
-      </section>
-    );
-  },
+  render: Contribution,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const all = canvas.getByRole("checkbox", { name: "Toutes les pistes de cette page" });
@@ -79,7 +83,8 @@ export const Review: Story = {
     expect(canvas.getByRole("link", { name: "Voir l’autre enregistrement" })).toBeVisible();
     expect(canvas.getByText(/12 déjà envoyées/)).toBeVisible();
     expect(canvas.queryByText(/image de disque/)).toBeNull();
-    expect(canvas.getByRole("button", { name: "Envoyer les pistes cochées (2)" })).toBeEnabled();
+    expect(canvas.queryByText(/lancez d’abord la recherche/)).toBeNull();
+    expect(canvas.getByRole("button", { name: "Envoyer les pistes cochées (0)" })).toBeDisabled();
     await userEvent.click(all);
     expect(all).toBeChecked();
     await userEvent.click(canvas.getByRole("button", { name: "Envoyer les pistes cochées (3)" }));
@@ -87,6 +92,23 @@ export const Review: Story = {
     expect(canvas.getByRole("status")).toHaveTextContent("1 / 3 pistes traitées");
     await userEvent.click(canvas.getByRole("button", { name: "Arrêter l’envoi" }));
     expect(canvas.getByRole("button", { name: "Arrêt après ce groupe…" })).toBeDisabled();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    canvasElement.dataset.contributionChecked = "passed";
+  },
+};
+
+/** AcoustID has not been asked about any track yet. */
+export const NeverLookedUp: Story = {
+  args: {
+    ...Review.args,
+    unasked: true,
+    page: { ...page, known: 0, items: page.items.map((row) => ({ ...row, conflict: null })) },
+  },
+  render: Contribution,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getByText(/lancez d’abord la recherche/)).toBeVisible();
+    for (const box of canvas.getAllByRole("checkbox")) expect(box).not.toBeChecked();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     canvasElement.dataset.contributionChecked = "passed";
   },

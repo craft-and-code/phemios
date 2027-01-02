@@ -3,6 +3,7 @@ vi.mock("../platform/desktop", () => ({ requestAede: vi.fn(), getRuntimeInfo: vi
 import { requestAede } from "../platform/desktop";
 import {
   contributeTracks,
+  mayOfferKnownTracks,
   parseContributionPage,
   sendContribution,
   type ContributionStatus,
@@ -47,6 +48,15 @@ it("reads the offered tracks and why the others are left out", () => {
     { ...page(), items: [{ ...page().items[0], recording_id: null }] },
   ])
     expect(() => parseContributionPage(raw, 0)).toThrow();
+});
+
+it("points to the lookup only while AcoustID has not been asked", () => {
+  const read = (changes: object) => parseContributionPage({ ...page(), ...changes }, 0);
+  const unasked = { ...page().items[0], acoustid_recording_id: null };
+  expect(mayOfferKnownTracks(read({ known: 0, items: [unasked] }))).toBe(true);
+  expect(mayOfferKnownTracks(read({ known: 1, items: [unasked] }))).toBe(false);
+  expect(mayOfferKnownTracks(read({ known: 0 }))).toBe(false);
+  expect(mayOfferKnownTracks(read({ known: 0, total: 0, items: [] }))).toBe(false);
 });
 
 it("refuses a result about other tracks or with an unknown state", async () => {

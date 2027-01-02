@@ -9,6 +9,8 @@ import { Pagination } from "./Pagination";
 /** The list a person reviews before anything is sent. Only the ticked tracks of this page leave. */
 export function AcoustidContributionView(props: {
   page: ContributionPage;
+  /** AcoustID was never asked about this library, so known tracks may be on the list. */
+  unasked: boolean;
   /** References the person has ticked. */
   chosen: ReadonlySet<string>;
   /** Number of tracks processed out of those being sent. */
@@ -35,6 +37,13 @@ export function AcoustidContributionView(props: {
         when={props.page.total > 0}
         fallback={<p class="notice">{t("Aucune piste à proposer pour le moment.")}</p>}
       >
+        <Show when={props.unasked}>
+          <p class="notice">
+            {t(
+              "Cette liste peut contenir des pistes qu’AcoustID connaît déjà. Pour les écarter, lancez d’abord la recherche AcoustID dans « Enrichir la bibliothèque ».",
+            )}
+          </p>
+        </Show>
         <CheckboxRow
           checked={props.page.items.length > 0 && count() === props.page.items.length}
           disabled={sending()}

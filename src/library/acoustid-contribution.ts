@@ -29,6 +29,10 @@ export interface ContributionPage {
   sharedSource: number;
   items: ContributionTrack[];
 }
+/** AcoustID was never asked about this library, so nothing it already knows could be left out. */
+export const mayOfferKnownTracks = (page: ContributionPage): boolean =>
+  page.total > 0 && page.known === 0 && page.items.every((track) => !track.conflict);
+
 export const contributionStatuses = [
   "accepted",
   "refused",

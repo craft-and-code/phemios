@@ -36,9 +36,14 @@ it("separates entered names from the reading of the disc", () => {
   const names = parseDiscNames(answer(), reference);
   expect(names).toMatchObject({ album: "", artist: "Northern Ensemble", shown: "EXAMPLE_DISC" });
   expect(names.tracks.map((track) => [track.shown, track.title])).toEqual([
-    ["Overture", "Overture"],
+    ["", "Overture"],
     ["Track 2", ""],
   ]);
+});
+
+it("does not present an entered name as the reading of the disc", () => {
+  const named = { ...answer(), shown: "Shoreline Live", album: "Shoreline Live" };
+  expect(parseDiscNames(named, reference)).toMatchObject({ album: "Shoreline Live", shown: "" });
 });
 
 it("refuses an answer about another album or with unusable tracks", () => {

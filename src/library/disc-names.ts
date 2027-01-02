@@ -12,7 +12,7 @@ export interface DiscTrackName {
   reference: string;
   disc: number | null;
   number: number | null;
-  /** Current reading, which can already be an entered name. */
+  /** The disc's own reading; empty while an entered name hides it from Aède's answer. */
   shown: string;
   title: string;
 }
@@ -58,19 +58,15 @@ export function parseDiscNames(raw: unknown, expected: string): DiscNames {
       number === undefined
     )
       throw invalid();
-    return {
-      reference: item.reference,
-      disc,
-      number,
-      shown: item.shown,
-      title: entered(item.title),
-    };
+    const title = entered(item.title);
+    return { reference: item.reference, disc, number, shown: title ? "" : item.shown, title };
   });
   if (new Set(tracks.map((track) => track.reference)).size !== tracks.length) throw invalid();
+  const album = entered(row.album);
   return {
     reference: expected,
-    shown: row.shown,
-    album: entered(row.album),
+    shown: album ? "" : row.shown,
+    album,
     artist: entered(row.artist),
     year: entered(row.year ?? null),
     tracks,

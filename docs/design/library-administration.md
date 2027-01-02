@@ -28,7 +28,7 @@ In the French interface, open **Préférences → Aède → Administration de la
 
 ## Film chapters
 
-A concert film is one long track. When a Matroska file with AC-3 or E-AC-3 sound has at least two chapters, its album page shows **Film chapters** to an administrator, with one **Split into chapters** switch per film, off by default. A film without an album has the same switch on its track page. Pages without such a film show nothing.
+A concert film is one long track. When a Matroska, MP4 or M4V file with AC-3 or E-AC-3 sound has at least two chapters, its album page shows **Film chapters** to an administrator, with one **Split into chapters** switch per film, off by default. A film without an album has the same switch on its track page. Pages without such a film show nothing.
 
 The switch saves a choice in Aède and starts a scan, which applies it. The file is never modified. Ratings, notes and playlist entries belong to the tracks they were given to, so they are hidden, not moved, while the other form is shown. Phémios reads these facts again at each change and asks for confirmation when the present tracks have any, in either direction. Switching off brings the long track back with its own.
 

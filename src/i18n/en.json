@@ -7015,5 +7015,6 @@
   "Diviser le film": "Split the film",
   "Réunir le film": "Use a single track",
   "Choix enregistré. Après le scan, retrouvez ce film dans la bibliothèque.": "Choice saved. After the scan, find this film in the library.",
+  "Cette liste peut contenir des pistes qu’AcoustID connaît déjà. Pour les écarter, lancez d’abord la recherche AcoustID dans « Enrichir la bibliothèque ».": "This list may include tracks AcoustID already knows. To leave them out, run the AcoustID lookup under “Enrich the library” first.",
   "Choix enregistré, mais le scan n’a pas démarré : {0}": "Choice saved, but the scan did not start: {0}"
 }
