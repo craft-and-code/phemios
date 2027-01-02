@@ -51,6 +51,7 @@ pub fn request(
     client: &crate::network::Client,
     id: &str,
     reveal: bool,
+    file_only: bool,
     roots: impl Fn() -> Result<Vec<PathBuf>, String>,
     current: impl Fn() -> Result<(), String>,
 ) -> Result<(), String> {
@@ -79,18 +80,25 @@ pub fn request(
     if configured != roots()? {
         return Err("Les dossiers locaux ont changé.".into());
     }
-    handoff(&path, reveal)
+    handoff_target(&path, reveal, file_only)
 }
 /// Use fixed OS helpers with a validated literal path, never a webview command or URL.
 pub fn handoff(path: &Path, reveal: bool) -> Result<(), String> {
+    handoff_target(path, reveal, false)
+}
+fn handoff_target(path: &Path, reveal: bool, file_only: bool) -> Result<(), String> {
     crate::external_links::handoff(
-        system_command(path, reveal)?,
+        system_command(path, reveal, file_only)?,
         "Ouverture système impossible.",
     )
 }
-fn system_command(path: &Path, reveal: bool) -> Result<std::process::Command, String> {
+fn system_command(
+    path: &Path,
+    reveal: bool,
+    file_only: bool,
+) -> Result<std::process::Command, String> {
     let meta = fs::symlink_metadata(path).map_err(|_| "Fichier local indisponible.")?;
-    if meta.file_type().is_symlink() {
+    if meta.file_type().is_symlink() || (file_only && !meta.is_file()) {
         return Err("Le fichier local a changé.".into());
     }
     if !reveal {

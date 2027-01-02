@@ -2,6 +2,7 @@ import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { TrackHero } from "../../../src/components/TrackHero";
+import { TrackFileButton } from "../../../src/components/TrackFileButton";
 import { TrackPosition } from "../../../src/components/TrackPosition";
 import { AlbumFormatBadges } from "../../../src/components/AlbumFormatBadges";
 import { ListenLaterButtonView } from "../../../src/components/ListenLaterButtonView";
@@ -24,6 +25,7 @@ export const ActionsAndMetadata: StoryObj = {
   render: () => {
     const [selected, setSelected] = createSignal(false);
     const [opened, setOpened] = createSignal(false);
+    const [revealed, setRevealed] = createSignal(false);
     return (
       <article class="page track-page">
         <TrackHero
@@ -54,6 +56,7 @@ export const ActionsAndMetadata: StoryObj = {
           actions={
             <>
               <RelationsEntry reference="track:example" buttonStyle />
+              <TrackFileButton onReveal={() => setRevealed(true)} />
               <TrackDiscoveryLink reference="track:example" onOpen={() => setOpened(true)} />
               <a
                 class="phemios-button"
@@ -128,6 +131,7 @@ export const ActionsAndMetadata: StoryObj = {
           </CatalogueDisclosure>
         </CatalogueDisclosureGroup>
         <output aria-label="Discovery opened">{String(opened())}</output>
+        <output aria-label="File revealed">{String(revealed())}</output>
       </article>
     );
   },
@@ -135,6 +139,16 @@ export const ActionsAndMetadata: StoryObj = {
     await document.fonts.ready;
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     const canvas = within(canvasElement);
+    const reveal = canvas.getByRole("button", {
+      name: /Afficher dans le Finder|Afficher dans l’explorateur|Show in (Finder|file explorer)/,
+    });
+    expect(reveal.closest(".track-navigation-actions")).not.toBeNull();
+    const revealBounds = reveal.getBoundingClientRect();
+    reveal.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(canvas.getByLabelText("File revealed")).toHaveTextContent("true"));
+    expect(reveal).toBeEnabled();
+    expect(reveal.getBoundingClientRect().width).toBeCloseTo(revealBounds.width, 0);
     const hero = canvasElement.querySelector(".track-hero")!;
     const cover = hero.querySelector(".detail-cover-actions")!;
     await waitFor(() => expect(cover.getBoundingClientRect().width).toBeGreaterThan(0));

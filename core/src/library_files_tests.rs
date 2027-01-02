@@ -30,12 +30,12 @@ fn system_folder_actions_open_contents_while_file_actions_select_the_file() {
     std::fs::create_dir_all(&root).unwrap();
     let file = root.join("notes.txt");
     std::fs::write(&file, b"notes").unwrap();
-    let folder_args = system_command(&root, true)
+    let folder_args = system_command(&root, true, false)
         .unwrap()
         .get_args()
         .map(|s| s.to_string_lossy().into_owned())
         .collect::<Vec<_>>();
-    let file_args = system_command(&file, true)
+    let file_args = system_command(&file, true, true)
         .unwrap()
         .get_args()
         .map(|s| s.to_string_lossy().into_owned())
@@ -51,5 +51,6 @@ fn system_folder_actions_open_contents_while_file_actions_select_the_file() {
             .any(|s| s == "-R" || s.starts_with("/select,"))
     );
     assert!(folder_args.iter().any(|s| s == root.to_str().unwrap()));
+    assert!(system_command(&root, true, true).is_err());
     std::fs::remove_dir_all(root).unwrap();
 }

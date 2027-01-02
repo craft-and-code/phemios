@@ -1044,7 +1044,7 @@ export const playbackPresets = (request: string) =>
 /** OS actions accept only a current local engine selector, never a frontend path. */
 export const libraryFolderAction = (
   id: string,
-  action: "open" | "reveal",
+  action: "open" | "reveal" | "reveal-file",
   source: SourceId,
   account: import("../library/server").AccountSession,
 ) =>

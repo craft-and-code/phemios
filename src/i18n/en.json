@@ -6832,5 +6832,8 @@
   "Profil AirPlay : {0}. États reçus : {1}.": "AirPlay profile: {0}. States received: {1}.",
   "HTTP GET (demandés/envoyés) : index {0}, variante {1}, initialisation {2}, fragments {3}. HEAD {4}, OPTIONS {5}, ressources indisponibles (404) {6}, refus {7}, erreurs réseau {8}. GET avec Range {9}, délais d’écriture dépassés {10}, déconnexions {11}. Fragments : {12} octets écrits, taille maximale demandée {13} octets.": "HTTP GET (requested/sent): index {0}, variant {1}, initialization {2}, segments {3}. HEAD {4}, OPTIONS {5}, unavailable resources (404) {6}, refusals {7}, network errors {8}. GET with Range {9}, write timeouts {10}, disconnections {11}. Segments: {12} bytes written, maximum requested size {13} bytes.",
   "Transfert MTP interrompu ; nettoyage impossible : {0}": "The MTP transfer was interrupted; cleaning up failed: {0}",
-  "{0} ; nettoyage impossible : {1}": "{0}; cleaning up failed: {1}"
+  "{0} ; nettoyage impossible : {1}": "{0}; cleaning up failed: {1}",
+  "Afficher dans le Finder": "Show in Finder",
+  "Afficher {0} dans l’explorateur": "Show {0} in file explorer",
+  "Ce fichier n’est plus à cet emplacement. Vérifiez le disque, puis actualisez la bibliothèque.": "This file is no longer at this location. Check the disk, then refresh the library."
 }
