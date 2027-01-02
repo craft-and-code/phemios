@@ -61,6 +61,8 @@ export async function prepareEngine({
       target,
       "-p",
       "aede-cli",
+      "--features",
+      "experimental-ac3",
     ],
     selected.source,
     { ...selected.environment, AEDE_ACOUSTID_DEFAULT_APP_KEY: appKey },

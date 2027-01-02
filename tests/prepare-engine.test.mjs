@@ -41,7 +41,7 @@ async function fixture(work) {
   }
 }
 
-test("the embedded engine builds offline from the exact prepared client source", async () =>
+test("the embedded engine builds offline with AC-3 and E-AC-3 from the exact prepared source", async () =>
   fixture(async ({ root, source, calls, run }) => {
     const selected = await prepareEngine({
       root,
@@ -67,6 +67,8 @@ test("the embedded engine builds offline from the exact prepared client source",
       join(source, "target"),
       "-p",
       "aede-cli",
+      "--features",
+      "experimental-ac3",
     ]);
     const versions = JSON.parse(
       readFileSync(join(root, "src-tauri", "binaries", "versions.json"), "utf8"),

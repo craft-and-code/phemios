@@ -478,6 +478,8 @@ Central empty-result glyphs use one 38-pixel box and 14-pixel text gap through s
 
 ## Native PCM speaker preservation through 7.1
 
+The embedded Aède build enables native AC-3 and E-AC-3 decoding for the supported MP4 and Matroska profiles. The engine provides PCM through the existing transport. No playback preference is needed.
+
 Native-clock source visits opt into Aède's `native_channels` contract; every multichannel format must confirm a recognized matching WAVE speaker mask. SDK parsing fills an eight-slot bus without changing source order. Before consuming the first source frame, the output negotiates source-width/8-channel hardware or stereo fallback, and the shared role mapper prepares that admitted layout. Sources do not synthesize surround channels. Unknown/mismatched masks are refused. The spectrum and stereo RMS/peak widgets still observe the front pair; whole-bus true-peak protection and `output_channels` diagnostics are separate.
 
 Conversion, source gain/tone, convex mixing, pause/seek ramps, output EQ/mono IR, live transitions and the linked limiter reuse Aède's generic implementations. A change of source speaker layout drains the old converter/filter tail and consumed-frame proof before reopening; overlap does not cross incompatible layouts. Native speaker routes reject headphone crossfeed, independent L/R output EQ and stereo output IR; use the per-source-channel controls for individual speakers. Integer/DoP remain separate mono/stereo profiles. The web renderer retains its stereo contract.
