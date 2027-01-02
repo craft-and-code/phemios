@@ -10,6 +10,8 @@
 
 Phémios is the local-first desktop client for Aède, built with SolidJS, TypeScript and Tauri 2. It presents Aède's graph and capabilities without duplicating the engine or changing source music files.
 
+[Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
+
 ## Native downloads
 
 Download Phémios from the [latest GitHub release](https://github.com/craft-and-code/phemios/releases/latest). Choose one installer for your system. The local Aède engine is included and a separate Aède server is optional. The [download guide](docs/releases/downloads.md) lists the available formats and checksum links.
