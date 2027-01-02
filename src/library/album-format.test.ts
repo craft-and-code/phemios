@@ -62,6 +62,9 @@ it("labels source resolution without calling lossy, unknown or mixed files CD qu
   expect(quality(row("flac", 44100, 24))).toBe("Hi-Res");
   expect(quality(row("pcm", 96000, 16, "wav"))).toBe("Hi-Res");
   expect(quality(row("aac", 96000, 24, "m4a"))).toBe("Avec perte");
+  expect(quality(row("eac3", 48000, null, "mp4"))).toBe("Avec perte");
+  expect(quality(row("ac3", 48000, null, "matroska"))).toBe("Avec perte");
+  expect(quality(row("pcm", 96000, 24, "bluray"))).toBe("Hi-Res");
   expect(quality(row("flac", null, null))).toBeUndefined();
   expect(albumFormatBadges([row("alac", 44100, 16, "m4a")])[0]?.label).toBe("M4A (ALAC)");
   expect(quality(row("dsd", 2822400, 1, "dsf"))).toBe("DSD64");

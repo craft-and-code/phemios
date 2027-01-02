@@ -51,6 +51,7 @@ export function WaveformSeek() {
     <WaveformSeekView
       state={player.state()}
       path={display().path}
+      complete={display().complete}
       duration={duration()}
       position={player.seekPosition()}
       busy={player.busy()}

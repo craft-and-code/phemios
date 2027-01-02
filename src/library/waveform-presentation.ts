@@ -28,6 +28,8 @@ export function createWaveformPresentation(
     const row = current();
     return {
       path: row?.waveform ? draw(row.waveform) : "",
+      // A CD envelope grows during playback; its missing part still needs a line.
+      complete: !!row?.waveform && !row.waveform.peaks.includes(null),
       error: row?.error ?? "",
       duration_ms: row?.waveform?.duration_ms ?? 0,
     };

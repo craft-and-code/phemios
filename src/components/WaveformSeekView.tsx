@@ -9,6 +9,8 @@ import { waveformReference } from "../library/waveform-presentation";
 export function WaveformSeekView(props: {
   state: PlaybackState;
   path: string;
+  /** Whether the envelope covers the whole track; otherwise a plain line marks the timeline. */
+  complete: boolean;
   duration: number;
   position: number;
   busy: boolean;
@@ -46,6 +48,8 @@ export function WaveformSeekView(props: {
       props.onClearPreview();
     },
   });
+  const cursorVisible = () => props.duration > 0 && !!waveformReference(props.state);
+  const lineVisible = () => cursorVisible() && !props.complete;
   const progress = () => Math.max(0, Math.min(100, (props.position / (props.duration || 1)) * 100));
   return (
     <div
@@ -58,11 +62,19 @@ export function WaveformSeekView(props: {
       title={props.title}
     >
       <svg viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
-        <line x1="0" x2="1000" y1="20" y2="20" class="waveform-baseline" />
+        <line
+          x1="0"
+          x2="1000"
+          y1="20"
+          y2="20"
+          class="waveform-baseline"
+          classList={{ "waveform-line": lineVisible() }}
+          vector-effect="non-scaling-stroke"
+        />
         <path class="waveform-envelope" d={props.path} />
         <line
           class="waveform-cursor"
-          visibility={props.duration > 0 && !!waveformReference(props.state) ? "visible" : "hidden"}
+          visibility={cursorVisible() ? "visible" : "hidden"}
           x1={progress() * 10}
           x2={progress() * 10}
           y1="2"
@@ -76,6 +88,15 @@ export function WaveformSeekView(props: {
         aria-hidden="true"
         style={{ "clip-path": `inset(0 ${100 - progress()}% 0 0)` }}
       >
+        <line
+          x1="0"
+          x2="1000"
+          y1="20"
+          y2="20"
+          class="waveform-played waveform-played-line"
+          visibility={lineVisible() ? "visible" : "hidden"}
+          vector-effect="non-scaling-stroke"
+        />
         <path class="waveform-played" d={props.path} />
       </svg>
       <svg

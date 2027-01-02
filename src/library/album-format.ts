@@ -80,7 +80,7 @@ export function albumDiscLabel(count: number | undefined): string {
 
 /** Header characteristics only; FlacCompagnon's content-analysis verdict remains separate. */
 export function albumFormatBadges(formats: readonly AlbumAudioFormat[] | undefined) {
-  const lossy = new Set(["aac", "mp1", "mp2", "mp3", "opus", "vorbis", "wma"]);
+  const lossy = new Set(["aac", "ac3", "eac3", "mp1", "mp2", "mp3", "opus", "vorbis", "wma"]);
   const pcm = new Set(["flac", "alac", "pcm", "wav", "aiff", "aif", "ape", "wavpack", "wv"]);
   const badges = new Map<
     string,

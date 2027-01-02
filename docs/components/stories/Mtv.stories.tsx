@@ -234,6 +234,7 @@ export const RetainedPlayback: Story = {
           <WaveformSeekView
             state={{ ...idlePlayback, status: audio(), reference: "track:fictional" }}
             path="M0 20 L100 4 L200 33 L300 10 L400 25 L500 3 L600 36 L700 9 L800 25 L900 5 L1000 20"
+            complete
             duration={240000}
             position={75000}
             busy={false}

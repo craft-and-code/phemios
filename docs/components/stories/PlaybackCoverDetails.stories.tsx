@@ -684,6 +684,7 @@ export const WaveformSeek: Story = {
           error=""
           title={undefined}
           path="M0 20L1000 20"
+          complete
           onPreview={() => {}}
           onClearPreview={() => {}}
           onSeek={(position) => {

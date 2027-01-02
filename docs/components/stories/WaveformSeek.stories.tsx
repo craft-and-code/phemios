@@ -26,6 +26,7 @@ const meta = {
   args: {
     state,
     path: waveformPath(waveform),
+    complete: true,
     duration: waveform.duration_ms,
     position: state.position_ms,
     busy: false,
@@ -71,6 +72,7 @@ const meta = {
                   {...args}
                   state={current()}
                   path={view().path}
+                  complete={view().complete}
                   position={current().position_ms}
                   onPreview={(position) => setCurrent((s) => ({ ...s, position_ms: position }))}
                 />
@@ -174,5 +176,51 @@ export const PlaybackColour: Story = {
       expect(cursor.getAttribute("x1")).toBe("312.5");
     }
     canvasElement.dataset.waveformColourChecked = "passed";
+  },
+};
+
+/** The timeline stays readable before an envelope exists, and when none can be made. */
+export const WithoutEnvelope: Story = {
+  args: { path: "", complete: false, state: { ...state, status: "playing" } },
+  render: (args) => (
+    <div style={{ display: "grid", gap: "24px", width: "100%" }}>
+      <div style={{ display: "flex" }} data-case="loading">
+        <WaveformSeekView {...args} loading />
+      </div>
+      <div style={{ display: "flex" }} data-case="failed">
+        <WaveformSeekView {...args} error="Unavailable" />
+      </div>
+      <div style={{ display: "flex" }} data-case="partial">
+        <WaveformSeekView
+          {...args}
+          path={waveformPath({ ...waveform, peaks: waveform.peaks.slice(0, 20) })}
+        />
+      </div>
+      <div style={{ display: "flex" }} data-case="drawn">
+        <WaveformSeekView {...args} path={waveformPath(waveform)} complete />
+      </div>
+      <div style={{ display: "flex" }} data-case="empty">
+        <WaveformSeekView {...args} state={idlePlayback} duration={0} position={0} />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const host = (name: string) => canvasElement.querySelector(`[data-case="${name}"]`)!;
+    const line = (name: string) => host(name).querySelector(".waveform-baseline")!;
+    const played = (name: string) => host(name).querySelector(".waveform-played-line")!;
+    for (const name of ["loading", "failed", "partial"]) {
+      const area = host(name).querySelector(".waveform-seek")!.getBoundingClientRect();
+      const box = line(name).getBoundingClientRect();
+      expect(getComputedStyle(line(name)).strokeWidth).toBe("2px");
+      expect(Math.abs(box.width - area.width)).toBeLessThan(3);
+      expect(Math.abs(box.top + box.height / 2 - (area.top + area.height / 2))).toBeLessThan(1);
+      expect(played(name)).toHaveAttribute("visibility", "visible");
+      expect(getComputedStyle(played(name)).stroke).not.toBe(getComputedStyle(line(name)).stroke);
+    }
+    for (const name of ["drawn", "empty"]) {
+      expect(line(name)).not.toHaveClass("waveform-line");
+      expect(played(name)).toHaveAttribute("visibility", "hidden");
+    }
+    canvasElement.dataset.waveformLineChecked = "passed";
   },
 };

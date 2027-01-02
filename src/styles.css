@@ -366,6 +366,11 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
   stroke-width: 1;
   opacity: 0.4;
 }
+/* No envelope yet, or none possible: the timeline itself must stay visible. */
+.waveform-baseline.waveform-line {
+  stroke-width: 2;
+  opacity: 0.6;
+}
 .waveform-seek path {
   fill: none;
 }
@@ -391,6 +396,9 @@ main:has(> .library-page:not(.country-library) .library-results > .empty-state) 
 .waveform-playing .waveform-played,
 .waveform-playing .waveform-cursor {
   stroke: var(--accent);
+}
+.waveform-played-line {
+  stroke-width: 2;
 }
 .waveform-warning {
   position: absolute;

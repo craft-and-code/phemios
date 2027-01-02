@@ -4,6 +4,28 @@ import { expect, it, vi } from "vitest";
 import { idlePlayback, type PlaybackState } from "./playback-state";
 import { createWaveformPresentation, type WaveformResult } from "./waveform-presentation";
 import { waveformPath } from "./waveform";
+it("keeps the plain timeline until all CD waveform buckets are available", () => {
+  createRoot((dispose) => {
+    const reference = "track:cd/0000000000000001/1";
+    const state = () => ({ ...idlePlayback, reference, status: "playing" }) satisfies PlaybackState;
+    const [latest, setLatest] = createSignal<WaveformResult>();
+    const view = createWaveformPresentation(state, latest);
+    expect(view().complete).toBe(false);
+    const waveform = {
+      reference,
+      duration_ms: 2000,
+      sample_rate: 44100,
+      bucket_frames: 44100,
+    };
+    setLatest({ reference, waveform: { ...waveform, peaks: [0.4, null] } });
+    expect(view().complete).toBe(false);
+    expect(view().path).not.toBe("");
+    setLatest({ reference, waveform: { ...waveform, peaks: [0.4, 0.6] } });
+    expect(view().complete).toBe(true);
+    dispose();
+  });
+});
+
 it("keeps the resident drawing through seek buffering, pause and clock updates, rebuilding only for another envelope", () => {
   createRoot((dispose) => {
     const [state, setState] = createSignal<PlaybackState>({
