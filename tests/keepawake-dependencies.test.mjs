@@ -9,7 +9,7 @@ test("the Linux inhibition branch actually removes the retired standalone D-Bus 
     assert.ok(!lock.includes(`name = "${name}"`));
   }
   const block = lock.split("[[package]]").find((part) => part.includes('name = "zbus"'));
-  assert.ok(block?.includes('version = "6.1.0"'));
+  assert.ok(block?.includes('version = "6.12.0"'));
   assert.ok(
     lock.split("[[package]]").filter((part) => part.includes('name = "zbus"')).length === 1,
   );

@@ -46,7 +46,7 @@ function cargo(args, env) {
 try {
   if (!["darwin", "linux"].includes(process.platform))
     throw Error("Run the Linux-backend harness on Linux or the explicit Unix host check.");
-  const version = "6.1.0";
+  const version = "6.12.0";
   const features = 'default-features = false, features = ["tokio", "proxy", "tracing"]';
   await writeFile(
     join(temp, "Cargo.toml"),

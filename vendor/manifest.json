@@ -402,7 +402,7 @@
         ".vscode/settings.json": "71685beb9824475019ecabb33b51eb1b9a58fd982a34b3c13ed4c0d83298ea4b",
         "CHANGELOG.md": "c57c5bf10a3a61acd40888b51eb955e69f9886fdbd58fd7b8a76587e4d9938f6",
         "Cargo.lock": "9d4c6bf040f59affe30375f33076c253705e988f25ef3c4cd736f02042dd145d",
-        "Cargo.toml": "072c769f43379446ff4f08f3214aab1bd3bc946487f68b12e76ef0bcfd3ec2bf",
+        "Cargo.toml": "cc9d1cc07748ea038cb5295ee2b16a0cc70d8e4ddcdb74648a406f8342e52339",
         "Cargo.toml.orig": "30c41dc5e105dbef4d9aa7d2c1faaac601876790ad532f7719a9578398b31ad5",
         "LICENSE": "c563a2559fb0e5134d883ca43c6467af68ab85bebfafb1f17cb246a5d322f3be",
         "README.md": "6e170f550f5dba11383988bed116773ddc90f487352359d3308bf728d3345568",
@@ -443,9 +443,9 @@
       "patches": [
         {
           "path": "vendor/patches/keepawake-0.6.1-zbus6.patch",
-          "sha256": "dda40d1200ab4e1e6c946a190988050373e2fdf802bbbc19c445c122f07f567e",
+          "sha256": "9180129f9b107dd7c1bbd10e6f1a8b031d2678bcecd3f4924b5d62ba24259ca7",
           "baseRevision": "24d6113f91c903ff657a82ce6bcd4224930d98fe",
-          "reason": "Local Linux-only zbus 6.1.0 port with bounded acquisition/cleanup; D-PH-10, docs/quality/lot-4-validation.md. No upstream fix commit exists."
+          "reason": "Local Linux-only zbus 6.12.0 port with bounded acquisition/cleanup; D-PH-10, docs/quality/lot-4-validation.md. No upstream fix commit exists."
         }
       ],
       "advisories": []
