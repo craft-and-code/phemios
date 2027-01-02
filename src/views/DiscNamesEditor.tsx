@@ -17,8 +17,8 @@ import {
 import { referenceSource } from "../library/sources";
 import { requestAede } from "../platform/desktop";
 
-/** Name the tracks of a disc that cannot be tagged. Saving starts the scan that applies the names. */
-export function DiscNamesEditor(props: { reference: string }) {
+/** Name tracks that cannot be tagged: those of a disc, or the chapters of a film. Saving starts the scan that applies the names. */
+export function DiscNamesEditor(props: { reference: string; film?: boolean }) {
   const library = useLibrary();
   const [open, setOpen] = createSignal(false);
   const [draft, setDraft] = createSignal<DiscNames>();
@@ -82,7 +82,9 @@ export function DiscNamesEditor(props: { reference: string }) {
     <Show when={scope()}>
       <CatalogueDisclosure
         class="library-tools-panel"
-        heading={<span>{t("Nommer les pistes du disque")}</span>}
+        heading={
+          <span>{props.film ? t("Nommer les chapitres") : t("Nommer les pistes du disque")}</span>
+        }
         onToggle={(event) => setOpen(event.currentTarget.open)}
       >
         <Feedback error persistent message={read.error()} />
@@ -103,6 +105,7 @@ export function DiscNamesEditor(props: { reference: string }) {
           {(ready) => (
             <DiscNamesView
               names={ready()}
+              film={props.film ?? false}
               busy={busy()}
               changed={!!draft()}
               tooLong={discNameTooLong(ready())}

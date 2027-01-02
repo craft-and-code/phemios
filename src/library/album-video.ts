@@ -16,7 +16,12 @@ const MAX_BYTES = 128 * 1024 * 1024;
 const nibble = (code: number) => (code <= 57 ? code - 48 : code - 87);
 
 function orderAlbumVideos(items: readonly AlbumVideo[]) {
-  return [...items].sort((a, b) => a.name.localeCompare(b.name, locale(), { numeric: true }));
+  // A divided film has no album position, so it follows the numbered clips.
+  return [...items].sort(
+    (a, b) =>
+      Number(!!a.listed_as_tracks) - Number(!!b.listed_as_tracks) ||
+      a.name.localeCompare(b.name, locale(), { numeric: true }),
+  );
 }
 
 /** List only the current release's admitted adjacent videos. */

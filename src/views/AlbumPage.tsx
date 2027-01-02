@@ -1,5 +1,12 @@
 import { DiscNamesEditor } from "./DiscNamesEditor";
-import { discLabel, hasProgrammes, isDisc, missingAlbumArtist } from "../library/album-credit";
+import { FilmChaptersEditor } from "./FilmChaptersEditor";
+import {
+  discLabel,
+  hasProgrammes,
+  isDisc,
+  isFilm,
+  missingAlbumArtist,
+} from "../library/album-credit";
 import { AlbumPreferredEdition } from "../components/AlbumPreferredEdition";
 import { AlbumDspIndicator } from "../components/AlbumDspIndicator";
 import { AlbumEac } from "./AlbumEac";
@@ -408,6 +415,9 @@ export function AlbumPage(props: {
         <AlbumEac reference={props.album.reference} />
         <Show when={isDisc(props.album.audioFormats)}>
           <DiscNamesEditor reference={props.album.reference} />
+        </Show>
+        <Show when={isFilm(props.album.audioFormats)}>
+          <FilmChaptersEditor reference={props.album.reference} />
         </Show>
         <CreditEditor
           reference={props.album.reference}

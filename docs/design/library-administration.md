@@ -26,6 +26,16 @@ Review acknowledgements must retain the selected claim ID, source, reference, pr
 
 In the French interface, open **Préférences → Aède → Administration de la bibliothèque**: **Regrouper des variantes de noms d’artiste**, **Sauvegarde complète d’Aède**, **Exporter le catalogue** (including attributed graph JSON) and **Sources manuelles et règles** share this disclosure. These are administrator actions on the selected engine. Stored identity proposals are reviewed in **Préférences → Sources externes → Correspondances MusicBrainz et AcoustID**, independently from the explicit fingerprint/lookup jobs. The Aède settings heading is **Administration Aède**, rather than a generation-only heading.
 
+## Film chapters
+
+A concert film is one long track. When a Matroska file with AC-3 or E-AC-3 sound has at least two chapters, its album page shows **Film chapters** to an administrator, with one **Split into chapters** switch per film, off by default. A film without an album has the same switch on its track page. Pages without such a film show nothing.
+
+The switch saves a choice in Aède and starts a scan, which applies it. The file is never modified. Ratings, notes and playlist entries belong to the tracks they were given to, so they are hidden, not moved, while the other form is shown. Phémios reads these facts again at each change and asks for confirmation when the present tracks have any, in either direction. Switching off brings the long track back with its own.
+
+Chapters without a name of their own appear as numbered tracks and can be named in **Name the chapters**. The whole film stays in the album’s videos but does not follow its chapters in album playback. A chapter is not a separate file: it cannot be tagged or copied to a player on its own.
+
+Both engine and native runtime must advertise `film_chapters_v1`. Aède decides which files qualify and where chapters begin and end.
+
 ## Integrity and selective forgetting
 
 Diagnostic → File integrity explicitly creates missing references, checks every physical source or resumes interrupted engine work. Initial references are not healthy-file certificates. Optional exact source PCM equality and whole-file SHA-256 remain distinct from acoustic Chromaprint hints. Acoustic rows explicitly leave freshness unverified, without borrowing file-hash dates or SHA baseline labels in Diagnostic → Library duplicates. Playback exclusions do not hide files from these checks; offline roots are not reported as deletions. Task ownership/polling survives navigation, with account/source retirement and real progress. Pending integrity admission is bound to the captured login: replacement sessions can proceed without waiting for an old request, and an old completion cannot release the new session’s duplicate-submit guard.

@@ -1,4 +1,4 @@
-import { missingAlbumArtist } from "../library/album-credit";
+import { isFilm, missingAlbumArtist } from "../library/album-credit";
 import { AlbumFormatBadges } from "../components/AlbumFormatBadges";
 import { TrackAuthenticityBadges } from "../components/TrackAuthenticityBadges";
 import { shortcutTargetIsEditing } from "../navigation/shortcut-target";
@@ -34,6 +34,7 @@ import { parseTrackDetail, trackMainArtists } from "../library/track-detail";
 import { Artwork } from "../components/Artwork";
 import { AnnotationPanel } from "../components/AnnotationPanel";
 import { fileSize, trackDuration } from "../library/detail-format";
+import { FilmChaptersEditor } from "./FilmChaptersEditor";
 import { TrackResults } from "../components/TrackResults";
 import { albumTracks, hasMultipleDiscs } from "../library/album-tracks";
 /** Track facts, credits, annotations and retained results share the catalog detail conventions. */
@@ -357,6 +358,9 @@ export function TrackPage(props: {
                   creditStatus={row().credit_status}
                 />
               </section>
+            </Show>
+            <Show when={isFilm([row().properties])}>
+              <FilmChaptersEditor reference={props.reference} />
             </Show>
             <CatalogueProvenance
               reference={props.reference}

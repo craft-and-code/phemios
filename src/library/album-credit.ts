@@ -14,6 +14,16 @@ export function discLabel(disc: number | null, programmes: boolean) {
 export const hasProgrammes = (formats: readonly { container: string }[] | undefined) =>
   !!formats?.length && formats.every((format) => format.container.toLowerCase() === "bluray");
 
+/** Matroska films with AC-3 sound are the only ones Aède can list by chapter. */
+export const isFilm = (
+  formats: readonly { container: string; codec: string }[] | undefined,
+): boolean =>
+  !!formats?.some(
+    (format) =>
+      format.container.toLowerCase() === "matroska" &&
+      ["ac3", "eac3"].includes(format.codec.toLowerCase()),
+  );
+
 /** SACD images and Blu-ray folders cannot be tagged, so their names are entered in Aède instead. */
 export const isDisc = (formats: readonly { container: string }[] | undefined) =>
   !!formats?.some((format) => ["bluray", "sacd"].includes(format.container.toLowerCase()));

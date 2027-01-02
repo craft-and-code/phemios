@@ -1,5 +1,5 @@
 import { queueAppendReason } from "./queue-append-policy";
-import { albumVideoQueueRows } from "./album-video-model";
+import { albumVideoCount, albumVideoQueueRows } from "./album-video-model";
 import type { AlbumVideoList } from "./album-video";
 import type { createAlbumVideoPlayback } from "./album-video-playback";
 import type { Album } from "./types";
@@ -345,12 +345,7 @@ export function createMixedQueue(
         first: queue()[0]?.reference,
       });
       if (reason) throw Error(reason);
-      const row = albumVideoQueueRows(
-        album,
-        { ...list, excluded: [] },
-        audioCount,
-        album.artistName ?? "",
-      )[index];
+      const row = albumVideoQueueRows(album, list, audioCount, album.artistName ?? "", true)[index];
       if (!row) throw Error(t("Lecture indisponible."));
       return (await appendTracks([row])) ?? 0;
     } catch (failure) {
@@ -376,7 +371,7 @@ export function createMixedQueue(
       music.queue().find((row) => row.album?.reference === album.reference)?.albumTotal ??
       album.trackCount ??
       music.queue().length;
-    const albumTotal = audioCount + list.items.length;
+    const albumTotal = audioCount + albumVideoCount(list.items);
     const appended = albumVideoQueueRows(
       album,
       list,

@@ -4,7 +4,7 @@ import { CoverPlayView } from "./CoverPlayView";
 import { PlaybackActionsView } from "./PlaybackActionsView";
 import { createMemo, For, Show } from "solid-js";
 import { t } from "../i18n";
-import { albumVideoTitle, type AlbumVideo } from "../library/album-video-model";
+import { albumVideoTitle, outsideAlbumRun, type AlbumVideo } from "../library/album-video-model";
 import { AlbumStorage } from "./AlbumStorage";
 import { QueueAppendView } from "./QueueAppendView";
 import { TrackDurationTotal } from "./TrackDurationTotal";
@@ -27,8 +27,7 @@ export function AlbumVideosView(props: {
   appendReason?: string | undefined;
   scope?: object | undefined;
 }) {
-  const isExcluded = (video: AlbumVideo) =>
-    props.excluded?.includes(video.selection_key ?? video.id) ?? false;
+  const isExcluded = (video: AlbumVideo) => outsideAlbumRun(video, props.excluded);
   const included = createMemo(() => props.items.filter((video) => !isExcluded(video)));
   const durations = (items: readonly AlbumVideo[]) =>
     items.map((row) => ({ reference: row.id, duration_ms: row.duration_ms }));
@@ -79,7 +78,7 @@ export function AlbumVideosView(props: {
             >
               <div class="track-main-row">
                 <div class="track-heading">
-                  <Show when={props.excluded && video.selection_key}>
+                  <Show when={props.excluded && video.selection_key && !video.listed_as_tracks}>
                     <AlbumTrackCheckbox
                       title={albumVideoTitle(video)}
                       hidden={isExcluded(video)}
@@ -88,7 +87,9 @@ export function AlbumVideosView(props: {
                     />
                   </Show>
                   <div class="track-heading-content">
-                    <span class="track-number">{props.audioCount + index() + 1}.</span>
+                    <span class="track-number">
+                      {video.listed_as_tracks ? "" : `${props.audioCount + index() + 1}.`}
+                    </span>
                     <button
                       type="button"
                       class="track-title"

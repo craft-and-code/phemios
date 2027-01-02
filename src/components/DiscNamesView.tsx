@@ -6,6 +6,8 @@ import { ActionButton } from "./ActionButton";
 /** Names entered beside a disc. The placeholders show what the disc itself says. */
 export function DiscNamesView(props: {
   names: DiscNames;
+  /** The tracks are the chapters of a film instead of a disc's. */
+  film?: boolean;
   busy: boolean;
   changed: boolean;
   tooLong: boolean;
@@ -26,16 +28,20 @@ export function DiscNamesView(props: {
   return (
     <form
       class="library-tools disc-names"
-      aria-label={t("Nommer les pistes du disque")}
+      aria-label={props.film ? t("Nommer les chapitres") : t("Nommer les pistes du disque")}
       onSubmit={(event) => {
         event.preventDefault();
         if (!props.busy && props.changed && !props.tooLong && !props.yearInvalid) props.onSave();
       }}
     >
       <p class="muted">
-        {t(
-          "Ces noms sont enregistrés dans Aède, jamais sur le disque. Laissez un champ vide pour garder le nom lu sur le disque.",
-        )}
+        {props.film
+          ? t(
+              "Ces noms sont enregistrés dans Aède, jamais dans le film. Laissez un champ vide pour garder le nom lu dans le film.",
+            )
+          : t(
+              "Ces noms sont enregistrés dans Aède, jamais sur le disque. Laissez un champ vide pour garder le nom lu sur le disque.",
+            )}
       </p>
       <div class="library-tools-form">
         <label>

@@ -16,7 +16,7 @@ const outputMatchesPolicy = (policy: string, device: string) =>
       ? device.startsWith("@integer/")
       : !device.startsWith("@dop/") && !device.startsWith("@integer/");
 import { readAlbumVideos } from "./album-video";
-import { albumVideoQueueRows } from "./album-video-model";
+import { albumVideoCount, albumVideoQueueRows } from "./album-video-model";
 import { readPlaybackReference, supportsAlbumVisibility } from "./album-visibility";
 import { readPlaybackProfile, writePlaybackProfile } from "./playback-profile";
 import { cdReference, cdSelection, type CdDisc } from "../cd/model";
@@ -1295,7 +1295,7 @@ export function createPlayback(
             audioCount! > 4096
           )
             throw Error(t("Sélection modifiée ; resynchronisez la bibliothèque."));
-          const albumTotal = audioCount! + videos.items.length;
+          const albumTotal = audioCount! + albumVideoCount(videos.items);
           rows = [
             ...rows.map((row) => ({ ...row, albumTotal })),
             ...albumVideoQueueRows(

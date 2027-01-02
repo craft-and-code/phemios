@@ -1007,6 +1007,22 @@ it("omits an excluded clip without changing the album numbers of the remaining c
   });
 });
 
+it("never repeats a film whose chapters are the album's tracks, but still plays it when chosen", async () => {
+  await createRoot(async (dispose) => {
+    try {
+      const { queue } = videoFixture();
+      const items = [bonusVideos.items[0]!, { ...bonusVideos.items[1]!, listed_as_tracks: true }];
+      const list = { ...bonusVideos, items };
+      await queue.appendAlbumVideos({ ...bonusAlbum, trackCount: 1 }, list, 10, false);
+      const clips = queue.queue().filter((row) => row.video);
+      expect(clips.map((row) => [row.title, row.number, row.albumTotal])).toEqual([["Live", 2, 2]]);
+      expect(albumVideoQueueRows(bonusAlbum, list, 1, "Artist", true)).toHaveLength(2);
+    } finally {
+      dispose();
+    }
+  });
+});
+
 it("attaches the current album's videos before another occurrence of the same edition", async () => {
   await createRoot(async (dispose) => {
     try {

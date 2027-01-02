@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { changeLanguage } from "../i18n";
-import { discLabel, hasProgrammes, missingAlbumArtist, isDisc } from "./album-credit";
+import { discLabel, hasProgrammes, missingAlbumArtist, isDisc, isFilm } from "./album-credit";
 
 afterEach(() => changeLanguage("fr"));
 
@@ -28,4 +28,12 @@ it("offers entered names only for discs that cannot be tagged", () => {
   expect(isDisc([{ container: "flac" }, { container: "sacd" }])).toBe(true);
   expect(isDisc([{ container: "matroska" }])).toBe(false);
   expect(isDisc(undefined)).toBe(false);
+});
+
+it("offers chapters only for Matroska films with AC-3 sound", () => {
+  expect(isFilm([{ container: "matroska", codec: "ac3" }])).toBe(true);
+  expect(isFilm([{ container: "Matroska", codec: "EAC3" }])).toBe(true);
+  expect(isFilm([{ container: "matroska", codec: "flac" }])).toBe(false);
+  expect(isFilm([{ container: "mp4", codec: "ac3" }])).toBe(false);
+  expect(isFilm(undefined)).toBe(false);
 });

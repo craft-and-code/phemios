@@ -10,6 +10,8 @@ export type AlbumVideo = {
   bytes: number;
   duration_ms: number | null;
   mime?: string;
+  /** The album's tracks are this film's chapters, so album playback must not repeat it. */
+  listed_as_tracks?: boolean;
 };
 
 export function albumVideoTitle(video: AlbumVideo) {
@@ -45,19 +47,32 @@ export function isAlbumVideo(value: unknown): value is AlbumVideo {
         Number.isSafeInteger(row.duration_ms) &&
         row.duration_ms >= 0)) &&
     (row.mime === undefined ||
-      (typeof row.mime === "string" && /^video\/[a-z0-9.-]{1,40}$/.test(row.mime)))
+      (typeof row.mime === "string" && /^video\/[a-z0-9.-]{1,40}$/.test(row.mime))) &&
+    (row.listed_as_tracks === undefined || typeof row.listed_as_tracks === "boolean")
   );
 }
 
-/** Number the original album program, retaining gaps for excluded clips. */
+/** Clips that count towards the album program. A divided film is already counted by its chapters. */
+export const albumVideoCount = (items: readonly AlbumVideo[]) =>
+  items.filter((item) => !item.listed_as_tracks).length;
+
+/** Whether album playback leaves this clip out. */
+export const outsideAlbumRun = (item: AlbumVideo, excluded: readonly string[] | undefined) =>
+  !!item.listed_as_tracks || !!excluded?.includes(item.selection_key ?? item.id);
+
+/**
+ * Number the original album program, retaining gaps for excluded clips.
+ * An explicit choice of one clip bypasses every omission.
+ */
 export function albumVideoQueueRows(
   album: Album,
   list: AlbumVideoList,
   audioCount: number,
   artist: string,
+  explicit = false,
 ): PlayableSelection[] {
   return list.items.flatMap((item, index) => {
-    if (list.excluded?.includes(item.selection_key ?? item.id)) return [];
+    if (!explicit && outsideAlbumRun(item, list.excluded)) return [];
     return [
       {
         video: { item, stream: list.stream, compact: list.compact, albumNumbered: true },
@@ -66,7 +81,7 @@ export function albumVideoQueueRows(
         artist,
         album,
         number: audioCount + index + 1,
-        albumTotal: audioCount + list.items.length,
+        albumTotal: audioCount + albumVideoCount(list.items),
         durationMs: item.duration_ms,
       },
     ];
